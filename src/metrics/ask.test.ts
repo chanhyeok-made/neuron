@@ -1,0 +1,126 @@
+/** 재기 읽기: 질문 검사, 표 그리기, 질문마다 답 짓기, MCP 한 줄 주고받기(구현 예의 읽기 모양은 그 구현 시험 ask.<구현>.test.ts) */
+import { describe, expect, it } from "vitest";
+import { answerOf, type EventRow, type Filter, RECIPES, type TrendAsk, type TrendReader } from "./domain/answers";
+import { askProblems, QUESTIONS, questionOf, renderAnswer } from "./domain/questions";
+import { handleMcp, MCP_TOOLS } from "./mcp";
+import type { MetricQuery } from "./ports";
+import { ask } from "./use-cases";
+
+describe("질문", () => {
+  it("모르는 질문, 기간, 규칙 id 모양을 본다", () => {
+    expect(askProblems("nope", { days: 30 })).toHaveLength(1);
+    expect(askProblems("by-rule", { days: 0 })).toHaveLength(1);
+    expect(askProblems("by-rev", { days: 30 })).toHaveLength(1);
+    expect(askProblems("by-rev", { days: 30, rule: "x'); drop" })).toHaveLength(1);
+    expect(askProblems("by-rev", { days: 30, rule: "rule:dna.merge-own" })).toEqual([]);
+  });
+  it("답을 글 표로 그린다", () => {
+    const t = renderAnswer(questionOf("by-rule")!, { days: 30 }, { columns: ["rule", "blocked", "leaked"], rows: [["principle:meta.one-channel", 3, 1]] });
+    expect(t.split("\n")).toHaveLength(3);
+    expect(renderAnswer(questionOf("by-rule")!, { days: 30 }, { columns: [], rows: [] })).toContain("아직 없어요");
+  });
+});
+
+describe("묻기", () => {
+  it("틀린 인자는 읽는 곳에 닿지 않는다", async () => {
+    let called = false;
+    const q: MetricQuery = { ask: async () => { called = true; return { ok: true, answer: { columns: [], rows: [] } }; } };
+    expect((await ask(q, "by-rev", { days: 30 })).ok).toBe(false);
+    expect(called).toBe(false);
+  });
+});
+
+/** 가짜 읽는 곳: 사건·잴 것·거르기마다 정한 값을 준다 */
+type Vals = Record<string, number | null>;
+function fakeReader(values: (a: TrendAsk) => Vals, events: Record<string, EventRow[]> = {}): TrendReader & { asks: TrendAsk[] } {
+  const asks: TrendAsk[] = [];
+  return {
+    asks,
+    async trend(a) { asks.push(a); return new Map(Object.entries(values(a))); },
+    async events(e: string, _f?: readonly Filter[]) { return events[e] ?? []; },
+  };
+}
+const has = (a: TrendAsk, key: string, value?: string) => (a.filters ?? []).some((f) => f.key === key && (value === undefined || ("value" in f && f.value === value)));
+
+describe("질문마다 답 짓기", () => {
+  it("모든 질문에 짓는 법이 있고, 답의 열 수가 선언과 같다", async () => {
+    const r = fakeReader(() => ({ a: 1, "": 2 }), { "session.started": [{ uuid: "1", timestamp: "t", properties: { index: ["x@1"] } }], "said.nudged": [{ uuid: "2", timestamp: "t", properties: { said: "c#1", repo: "r" } }], "rule.leaked": [{ uuid: "3", timestamp: "t", properties: { rule: "rule:a.b", cause: "missing", ref: "c#1" } }] });
+    for (const q of QUESTIONS) {
+      expect(RECIPES[q.id as keyof typeof RECIPES]).toBeTypeOf("function");
+      const ans = await answerOf(r, q.id as keyof typeof RECIPES, { days: 7, rule: "rule:a.b" });
+      expect(ans.columns).toEqual(q.columns);
+      expect(ans.rows.length).toBeGreaterThan(0);
+      for (const row of ans.rows) expect(row).toHaveLength(q.columns.length);
+    }
+  });
+  it("턴의 입력 토큰은 입력·캐시 읽기·캐시 쓰기의 합을 토큰을 적은 턴 수로 나눈다(저장소·판 두 속성으로 묶는다)", async () => {
+    const r = fakeReader((a): Vals => {
+      if (a.by === "repo") return { "o/r": 1 };
+      expect(has(a, "repo", "o/r")).toBe(true);
+      if (a.event === "session.started") return a.measure === "avg" ? { "0.301.0": 1200 } : { "0.301.0": 3 };
+      if (a.measure === "sum") return { "0.301.0": a.property === "tokens_input" ? 100 : a.property === "tokens_cacheRead" ? 800 : 300 };
+      return { "0.301.0": has(a, "tokens_input") ? 4 : 6 };
+    });
+    expect((await answerOf(r, "context", { days: 7 })).rows).toEqual([["o/r", "0.301.0", 3, 1200, 6, 300]]);
+  });
+  it("실패한 명령은 끝 코드가 있고 0이 아닌 것만 센다. 속성이 없는 나눔은 빈 칸(null)이다", async () => {
+    const r = fakeReader((a): Vals => (a.measure === "total" ? (has(a, "exit") ? { prepare: 1 } : { prepare: 5, "": 2 }) : { prepare: a.measure === "max" ? 900.4 : 120.6, "": null }));
+    const rows = (await answerOf(r, "commands", { days: 7 })).rows;
+    expect(rows).toEqual([["prepare", 5, 1, 121, 900], [null, 2, 0, null, null]]);
+    const failed = r.asks.find((a) => has(a, "exit"))!;
+    expect(failed.filters).toEqual([{ key: "exit", operator: "is_set" }, { key: "exit", operator: "neq", value: "0" }]);
+  });
+  it("열린 사람 말은 알린 글(said·옛 saids) 가운데 정한 글이 없는 것이다", async () => {
+    const r = fakeReader(() => ({}), {
+      "said.nudged": [{ uuid: "1", timestamp: "2026-11-02T00:00:00Z", properties: { said: "a#1", repo: "o/b" } }, { uuid: "2", timestamp: "2026-11-01T00:00:00Z", properties: { saids: ["a#1", "a#2"], repo: "o/a" } }],
+      "said.settled": [{ uuid: "3", timestamp: "2026-11-03T00:00:00Z", properties: { said: "a#2" } }],
+    });
+    expect((await answerOf(r, "said-open", { days: 7 })).rows).toEqual([["a#1", "o/a", "2026-11-01T00:00:00Z"]]);
+  });
+  it("뿌리마다 고장은 같은 규칙·같은 ref 하나로 세고, 걸린 때는 샌 때부터 처음 반영을 적은 때까지다", async () => {
+    const leak = (uuid: string, timestamp: string, p: Record<string, string>): EventRow => ({ uuid, timestamp, properties: { cause: "misread", ...p } });
+    const r = fakeReader(() => ({}), {
+      "rule.leaked": [
+        // 같은 고장을 처음 적고(샌 때와 함께), 반영한 뒤 같은 ref로 다시 적었다(뒤 줄의 샌 때가 늦어도 이른 것을 쓴다)
+        leak("1", "2026-11-02T00:00:00Z", { rule: "rule:a.b", ref: "c#1", happened: "2026-11-01T00:00:00.000Z" }),
+        leak("2", "2026-11-03T06:00:00Z", { rule: "rule:a.b", ref: "c#1", happened: "2026-11-01T12:00:00.000Z", fixed: "pr/1" }),
+        // 반영을 두 번 적어도 처음 것
+        leak("3", "2026-11-05T00:00:00Z", { rule: "rule:a.b", ref: "c#2", happened: "2026-11-04T00:00:00.000Z", fixed: "pr/2" }),
+        leak("4", "2026-11-06T00:00:00Z", { rule: "rule:a.b", ref: "c#2", fixed: "pr/3" }),
+        // 반영이 없는 고장, ref가 없는 줄(줄마다 하나, 열린 목록엔 닫을 길이 없어 넣지 않는다)
+        leak("5", "2026-11-07T00:00:00Z", { rule: "rule:a.b", ref: "c#3" }),
+        leak("6", "2026-11-08T00:00:00Z", { rule: "unknown" }),
+        leak("7", "2026-11-09T00:00:00Z", { rule: "unknown" }),
+      ],
+    });
+    expect((await answerOf(r, "roots", { days: 30 })).rows).toEqual([
+      ["rule:a.b", 3, 2, 1, 39, 54, "2026-11-07T00:00:00Z"],
+      ["unknown", 2, 0, 2, null, null, "2026-11-09T00:00:00Z"],
+    ]);
+    expect((await answerOf(r, "roots-open", { days: 30 })).rows).toEqual([["rule:a.b", "c#3", null, "2026-11-07T00:00:00Z"]]);
+  });
+  it("반영한 때(fixed_at)를 적었으면 적은 때 대신 그것으로, 여럿이면 가장 이른 반영으로 잰다", async () => {
+    const r = fakeReader(() => ({}), {
+      "rule.leaked": [
+        // 열하루 뒤에 몰아 적었지만 고친 PR은 샌 다음 날 합쳐졌다
+        { uuid: "1", timestamp: "2026-11-27T00:00:00Z", properties: { rule: "rule:a.b", cause: "ignored", ref: "feedback:r1", happened: "2026-11-16T00:00:00.000Z", fixed: "pr/1", fixed_at: "2026-11-17T06:00:00.000Z" } },
+        { uuid: "2", timestamp: "2026-11-20T00:00:00Z", properties: { rule: "rule:a.b", cause: "ignored", ref: "feedback:r1", fixed: "pr/0" } },
+      ],
+    });
+    expect((await answerOf(r, "roots", { days: 30 })).rows).toEqual([["rule:a.b", 1, 1, 0, 30, 30, "2026-11-16T00:00:00.000Z"]]);
+  });
+});
+
+describe("MCP", () => {
+  const deps = { ask: async (q: string, d: number, r?: string) => ({ ok: true, text: `${q} ${d} ${r ?? ""}`.trim() }), leak: async (x: { rule: string; cause: string | undefined }) => ({ ok: !!x.cause, text: `${x.rule} ${x.cause}` }) };
+  it("처음 인사와 도구 목록", async () => {
+    expect(await handleMcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } }, deps, "0.0.0")).toMatchObject({ result: { protocolVersion: "2025-03-26", serverInfo: { name: "dna" } } });
+    expect(await handleMcp({ jsonrpc: "2.0", id: 2, method: "tools/list" }, deps, "0")).toMatchObject({ result: { tools: MCP_TOOLS } });
+    expect(await handleMcp({ jsonrpc: "2.0", method: "notifications/initialized" }, deps, "0")).toBeNull();
+  });
+  it("도구를 부르면 받은 함수의 답을 글로 돌려준다", async () => {
+    expect(await handleMcp({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "metrics_ask", arguments: { question: "by-rule" } } }, deps, "0")).toMatchObject({ result: { content: [{ text: "by-rule 30" }], isError: false } });
+    expect(await handleMcp({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "record_leak", arguments: { rule: "unknown" } } }, deps, "0")).toMatchObject({ result: { isError: true } });
+    expect(await handleMcp({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "x" } }, deps, "0")).toMatchObject({ error: { code: -32602 } });
+  });
+});

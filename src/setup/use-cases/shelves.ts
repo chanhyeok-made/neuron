@@ -1,0 +1,143 @@
+/**
+ * 받는 선반을 선언에 얹는다(유스케이스): 이 프로젝트의 목록 칸 "받는 선반"(domain/receives)에서 이 세션의 줄(번호)을 고르고, 줄이 가리킨 선반마다 그 선반의 부분(규칙·맥락·메모리)을 읽어
+ * intent.shelves로 둔다. 그리기(깊이마다)는 의도 모듈이 한다. 받는 줄이 없으면 선언 그대로라 지시 글은 바이트까지 같다.
+ * 선반은 목록에서 종류가 선반인 행만이고, 전역 문서는 목록 행이 아니라 줄로 닿지 않는다(메타·전역 원칙은 낮추거나 끌 수 없다).
+ * 설계 문서 3700bfd1(2026-11-22)
+ * @intent principle:data.fail-loudly@1 principle:code.ports-adapters@1 principle:meta.layers@4
+ */
+import { MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX } from "../../contracts/memory";
+import type { ProjectRecord, ProjectStore, Receive } from "../../contracts/project";
+import type { Result } from "../../contracts/source";
+import { DNA_CLI } from "../../contracts/cli-name";
+import type { DnaConfig, IntentShelf } from "../domain/config";
+import { projectFromParts, withProjectParts } from "../domain/project-pack";
+import { REKEY_WAY } from "../domain/key-shape";
+import { changedReceives, sessionReceives } from "../domain/receives";
+import { projectAsked } from "../domain/shared-rules";
+import type { SourceStore } from "../domain/source-schema";
+import { conditionsOf } from "../../intent/format";
+import { enablePart } from "./init";
+
+/** 선반의 부분 사본 이름: 선반 행 id 앞 8자를 붙여 이 프로젝트의 사본과 겹치지 않게 한다 */
+export const shelfTopic = (shelf: string, topic: string) => `shelf-${shelf.slice(0, 8).toLowerCase()}-${topic}`;
+
+/**
+ * fatal: 이 자리를 세우지 않는다(세션 설정의 프로젝트가 선반). problems: 알리고 그 선반 없이 세운다(목록·키를 못 읽음, 틀린 칸)
+ */
+export async function withShelves(projects: ProjectStore | null, storeOf: (home: string) => SourceStore | null, c: DnaConfig, number: string | undefined): Promise<{ config: DnaConfig; problems: string[]; fatal?: string }> {
+  const id = c.project.id;
+  if (!c.intent || !id || !projects?.all) return { config: c, problems: [] };
+  const all = await projects.all();
+  if (!all.ok) return { config: c, problems: [`받는 선반을 보려고 프로젝트 목록을 읽지 못했어요: ${all.error}`] };
+  const self = all.projects.find((p) => p.id === id);
+  if (!self) return { config: c, problems: [] };
+  if (self.kind === "shelf") return { config: c, problems: [], fatal: `${self.name}(${id})는 선반이에요: 선반은 세션을 열지 않아요. 받는 프로젝트의 자리에서 열어요` };
+  const problems: string[] = [];
+  if (self.kindError) problems.push(`${self.name}의 "종류" 칸: ${self.kindError}`);
+  if (self.receivesError) return { config: c, problems: [...problems, `${self.name}의 "받는 선반" 칸을 읽지 못했어요(${self.receivesError}): 선반 없이 세워요. 목록 주인(dna)에게 고쳐 달라고 해요`] };
+  const lines = sessionReceives(self.receives ?? [], number);
+  const shelves: IntentShelf[] = [];
+  for (const shelfId of [...new Set(lines.map((l) => l.shelf))]) {
+    const rec = all.projects.find((p) => p.id === shelfId);
+    if (!rec || rec.kind !== "shelf") { problems.push(`받는 선반 ${shelfId}는 목록에 ${rec ? "선반이 아니에요" : "없어요"}: 그 줄을 빼요`); continue; }
+    const store = storeOf(rec.home);
+    const parts = store ? await store.parts() : { ok: false as const, error: "원천 키가 없어요" };
+    if (!parts.ok) { problems.push(`선반 ${rec.name}(${rec.home})을 읽지 못했어요(${parts.error}): 키를 다시 받으면 읽혀요(${REKEY_WAY})`); continue; }
+    const pack = projectFromParts(parts.parts);
+    for (const p of pack.problems) problems.push(`선반 ${rec.name}: ${p}`);
+    const docs = pack.docs.flatMap((d) => (d.layer === "rule" || d.layer === "context" ? [{ topic: shelfTopic(rec.id, d.topic), doc: d.doc, layer: d.layer as "rule" | "context" }] : []));
+    shelves.push({ id: rec.id, name: rec.name, docs, ...(pack.memory ? { memory: pack.memory } : {}), lines: lines.filter((l) => l.shelf === rec.id) });
+  }
+  return { config: shelves.length ? { ...c, intent: { ...c.intent, shelves } } : c, problems };
+}
+
+/** 선반이 가진 부분: 의도(규칙·맥락), 메모리, 그 의도의 바뀐 기록(intent add --shelf가 쓴다). 작업 기록·제보함·명세는 받는 프로젝트의 것이라 두지 않는다 */
+export const SHELF_PARTS = ["rules", "context", "memory", "changelog"] as const;
+
+/** 목록에서 선반 하나(id나 이름). 선반이 아니면 짐작해 쓰지 않는다 */
+export function shelfAsked(all: readonly ProjectRecord[], ask: string): { ok: true; shelf: ProjectRecord } | { ok: false; error: string } {
+  const s = projectAsked(all, ask);
+  if (!s) return { ok: false, error: `프로젝트 목록에 선반 "${ask}"가 없어요(\`${DNA_CLI} shelf\`로 선반 목록을 봐요)` };
+  if (s.kind !== "shelf") return { ok: false, error: `${s.name}(${s.id})는 선반이 아니라 프로젝트예요: 선반만 줘요` };
+  return { ok: true, shelf: s };
+}
+
+export type NewShelfPorts = {
+  /** 목록(읽기·행 더하기: 목록 주인 dna의 키) */
+  projects: Required<Pick<ProjectStore, "all" | "add">>;
+  /** 이 자리 공간 맨 위에 문서 하나(선반의 .dna) */
+  top(title: string, body: string): Promise<Result<{ id: string }>>;
+  /** 그 .dna의 원천 포트 */
+  sourceAt(home: string): SourceStore;
+};
+
+/**
+ * 새 선반(쓰임새, dna shelf new): 이 자리 공간에 .dna 하나와 선반 부분(SHELF_PARTS)을 두고, 다 만든 뒤에 목록에 종류가 선반인 행을 더한다(행이 있으면 다 만든 선반).
+ * 같은 이름의 선반이 있으면 만들지 않고 그것을 돌려준다. 같은 이름의 프로젝트가 있으면 멈춘다(이름으로 가리키는 길이 둘이 된다)
+ */
+export async function newShelf(p: NewShelfPorts, name: string, owner: { name: string; id?: string }): Promise<Result<{ created: boolean; shelf: Pick<ProjectRecord, "id" | "name" | "home">; added: string[] }>> {
+  if (!name.trim()) return { ok: false, error: "선반 이름을 줘요" };
+  const all = await p.projects.all({ fresh: true });
+  if (!all.ok) return all;
+  const same = all.projects.filter((x) => x.name.toLowerCase() === name.trim().toLowerCase());
+  if (same.some((x) => x.kind !== "shelf")) return { ok: false, error: `프로젝트 목록에 이름 "${name}"인 프로젝트가 이미 있어요: 선반은 다른 이름을 줘요` };
+  if (same[0]) return { ok: true, created: false, shelf: same[0], added: [] };
+  const top = await p.top(`선반 · ${name}`, `${name} 선반이에요. 주인은 ${owner.name}${owner.id ? `(${owner.id})` : ""}이고, 프로젝트마다 목록 칸 "받는 선반"으로 받아요. 받는 쪽은 고치지 않고 주인에게 부탁해요.`);
+  if (!top.ok) return { ok: false, error: `선반의 .dna를 두지 못했어요(아무것도 만들지 않았어요): ${top.error}` };
+  const store = p.sourceAt(top.id);
+  const added: string[] = [];
+  for (const part of SHELF_PARTS) {
+    const r = await enablePart(store, part, name);
+    if (!r.ok) return { ok: false, error: `선반 .dna ${top.id}를 두었지만 ${part} 부분을 만들지 못했어요: ${r.error}. 목록에 행을 더하지 않았어요: 같은 이름으로 다시 부르기 전에 그 문서를 지워요` };
+    added.push(part);
+  }
+  const row = await p.projects.add({ name, home: top.id, kind: "shelf" });
+  if (!row.ok) return { ok: false, error: `선반 .dna ${top.id}와 부분을 다 만들었지만 목록에 행을 더하지 못했어요: ${row.error}` };
+  return { ok: true, created: true, shelf: { id: row.id, name, home: top.id }, added };
+}
+
+/**
+ * "받는 선반" 칸 바꾸기(쓰임새, dna receive): 판정은 domain changedReceives, 쓰기는 목록 포트 하나(목록 주인 dna의 키). 같으면 쓰지 않는다.
+ * 키는 바꾸지 않는다: 받는 쪽이 project-key로 몸을 내 키를 다시 받아야(사람 허락 카드) 선반이 읽힌다
+ */
+export async function changeReceives(p: { projects: ProjectStore }, callerId: string | undefined, ask: string, lines: readonly string[]): Promise<Result<{ project: ProjectRecord; receives: Receive[]; same: boolean; all: readonly ProjectRecord[] }>> {
+  if (!p.projects.all) return { ok: false, error: "이 원천은 프로젝트 목록 전체를 주지 않아요" };
+  const all = await p.projects.all({ fresh: true });
+  if (!all.ok) return all;
+  const target = projectAsked(all.projects, ask);
+  if (!target) return { ok: false, error: `프로젝트 목록에 "${ask}"가 없어요` };
+  const c = changedReceives(callerId, target, all.projects, lines);
+  if (!c.ok) return c;
+  const out = { ok: true as const, project: target, receives: c.receives, same: c.same, all: all.projects };
+  if (c.same) return out;
+  if (!p.projects.setReceives) return { ok: false, error: "이 자리의 프로젝트 목록은 칸을 고칠 수 없어요(쓰기 키 없음)" };
+  const w = await p.projects.setReceives(target.id, c.receives);
+  return w.ok ? out : w;
+}
+
+type I = NonNullable<DnaConfig["intent"]>;
+
+/**
+ * 선반의 의도 선언(순수, intent add|edit|retire --shelf): 이 자리 원천 설정에 선반의 부분만 얹는다. 이 프로젝트의 의도 문서·주인인 전역 문서는 빼서
+ * 바꾸기가 선반의 규칙·맥락과 선반의 바뀐 기록에만 닿는다(같은 바꾸기 길 changeIntent를 탄다)
+ */
+export function shelfIntent(i: I, shelf: Pick<ProjectRecord, "id" | "name" | "home">, parts: Parameters<typeof projectFromParts>[0]): { ok: true; intent: I } | { ok: false; error: string } {
+  const pack = projectFromParts(parts);
+  if (pack.problems.length) return { ok: false, error: `선반 ${shelf.name}: ${pack.problems.join("; ")}` };
+  if (!pack.changelog) return { ok: false, error: `선반 ${shelf.name}에 바뀐 기록 부분이 없어요: \`${DNA_CLI} shelf new ${shelf.name}\`를 다시 불러 채워요` };
+  const bare = { project: { name: shelf.name, id: shelf.id }, intent: { ...i, home: shelf.home, docs: [], owns: [], shelves: undefined, changelog: undefined } } as unknown as DnaConfig;
+  return { ok: true, intent: withProjectParts(bare, pack).config.intent! };
+}
+
+/** 선반 메모리 한 줄(쓰임새, dna shelf remember): 사실 행 하나. 적용 조건을 주면 그 태그로 받는 줄의 깊이를 가른다(domain receives depthOf) */
+export async function shelfRemember(store: SourceStore, memory: string, line: string, whenText: string | undefined, today: string): Promise<Result<{ id: string }>> {
+  const t = line.trim();
+  const when = whenText ? conditionsOf(whenText) : [];
+  if (!t) return { ok: false, error: "더할 한 줄을 줘요" };
+  if (t.length > REMEMBER_MAX) return { ok: false, error: `한 줄은 ${REMEMBER_MAX}자까지예요(${t.length}자)` };
+  if (when.length) {
+    const f = await store.addFields(memory, [{ name: MEMORY_FIELDS.when, type: "text" }]);
+    if (!f.ok) return { ok: false, error: `선반 메모리에 "${MEMORY_FIELDS.when}" 칸을 두지 못했어요(더하지 않았어요): ${f.error}` };
+  }
+  return store.add(memory, { title: t, values: { [MEMORY_FIELDS.date]: today, [MEMORY_FIELDS.state]: MEMORY_STATES.live, ...(when.length ? { [MEMORY_FIELDS.when]: when.join(", ") } : {}) } });
+}

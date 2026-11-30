@@ -1,0 +1,41 @@
+/** @intent principle:meta.lean-context@2 principle:code.same-check@1 */
+import { describe, expect, it } from "vitest";
+import { MEMORY_FIELDS, MEMORY_STATES } from "../../contracts/memory";
+import { renderIntents } from "../../intent/rows";
+import { shelfSection } from "./shelf";
+
+const S = "bcaae1db-8261-494f-8c9a-d3bcc3fc3a37";
+const DOC = renderIntents("", [
+  { id: "rule:ops.tag-deploy", kind: "rule", title: "배포는 태그로만", rev: 2, text: "손으로 올리지 않아요. 태그가 배포를 일으켜요.", links: [], attrs: { "한 줄": "태그가 배포를 일으킨다", "적용 조건": "배포" } },
+  { id: "rule:ops.vault", kind: "rule", title: "키는 금고에서", rev: 1, text: "키를 파일에 두지 않아요.", links: [] },
+  { id: "rule:ops.old", kind: "rule", title: "옛 규칙", rev: 1, text: "안 써요.", links: [], attrs: { "상태": "안 씀" } },
+]);
+const mem = (id: string, title: string, when?: string) => ({ id, title, values: { [MEMORY_FIELDS.date]: "2026-11-22", [MEMORY_FIELDS.state]: MEMORY_STATES.live, ...(when ? { [MEMORY_FIELDS.when]: when } : {}) } });
+const base = { shelf: { id: S, name: "운영 배움" }, docs: [{ topic: "shelf-rules", body: DOC }], show: "node .dna/agent.mjs show <id>" };
+
+describe("선반 절(받는 줄의 깊이로 그리기)", () => {
+  it("태그 줄은 전문, 나머지는 id만, 안 씀은 없고, 메모리는 깊이대로 세며 까닭이 실린 것마다 붙는다", () => {
+    const r = shelfSection({ ...base, memory: { doc: "M", rows: [mem("m1aaaaaaaa", "배포 전 floor", "배포"), mem("m2bbbbbbbb", "키는 한 달")] }, lines: [{ shelf: S, depth: "index", why: "운영" }, { shelf: S, depth: "full", tags: ["배포"] }] });
+    expect(r.problems).toEqual([]);
+    expect(r.items).toEqual([
+      { id: "rule:ops.tag-deploy", from: "shelf-rules", how: "full", depth: "full", why: `${S}:full; 태그=배포` },
+      { id: "rule:ops.vault", from: "shelf-rules", how: "index", depth: "index", why: "운영" },
+    ]);
+    expect(r.body).toContain("#### 배포는 태그로만\n`rule:ops.tag-deploy` · 판 2\n\n손으로 올리지 않아요. 태그가 배포를 일으켜요.");
+    expect(r.body).toContain("- 부를 때 읽는 것: `rule:ops.vault`");
+    expect(r.body).not.toContain("rule:ops.old");
+    expect(r.body).toContain("- 배포 전 floor (2026-11-22, m1aaaaaa)");
+    expect(r.body).toContain("선반 메모리 1줄은 이 세션에 싣지 않았어요");
+    expect(r.memory).toEqual([{ depth: "full", count: 1, why: `${S}:full; 태그=배포` }, { depth: "index", count: 1, why: "운영" }]);
+  });
+  it("한 줄 깊이는 굵은 제목과 한 줄, none이나 맞는 줄이 없으면 아무것도 싣지 않는다", () => {
+    const r = shelfSection({ ...base, lines: [{ shelf: S, depth: "line" }] });
+    expect(r.body).toContain("- **배포는 태그로만** 태그가 배포를 일으킨다 `rule:ops.tag-deploy`");
+    expect(shelfSection({ ...base, lines: [{ shelf: S, depth: "none" }] })).toEqual({ body: "", items: [], memory: [], problems: [] });
+    expect(shelfSection({ ...base, lines: [] }).body).toBe("");
+  });
+  it("같은 좁기의 줄이 다른 깊이를 주면 그 항목은 싣지 않고 문제로 낸다", () => {
+    const r = shelfSection({ ...base, lines: [{ shelf: S, depth: "full", tags: ["배포"] }, { shelf: S, depth: "line", tags: ["배포", "키"] }] });
+    expect(r.problems).toEqual([expect.stringContaining("rule:ops.tag-deploy")]);
+  });
+});

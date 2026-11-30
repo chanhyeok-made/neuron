@@ -1,0 +1,53 @@
+/**
+ * 문(bin/neuron.mjs → 문 고르기 src/door-cli.ts → 우리 층 표가 둔 입구 src/our/door-entry.ts → 틀의 runCli)에서 조직 값을 본다: 틀린 값(DNA_ORG·.neuron/org.json)은 꾸러미를 읽기 전에 쌓임 글 없이 사람이 읽을 글로 멈추고, 맞는 값이면 명령이 그대로 돈다
+ * 문을 건너뛰고 src/cli.ts를 바로 부르면 조직 값이 자리에 없으니 구현이 조직 값을 읽는 그 자리(contracts/org.ts)에서 멈춘다
+ * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 principle:meta.check-over-memory@2
+ */
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import raw from "./__fixtures__/example-org.json" with { type: "json" };
+
+const BIN = fileURLToPath(new URL("./__fixtures__/example-bin.mjs", import.meta.url));
+const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
+// 시험 폴더(tmp)에서는 tsx가 풀리지 않아 이 저장소의 로더를 주소로 준다
+const TSX = import.meta.resolve("tsx");
+const run = (cwd: string, env: Record<string, string> = {}) =>
+  spawnSync(process.execPath, [BIN, "owner", "dna", "--json"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd, ...env } });
+const dir = () => mkdtempSync(join(tmpdir(), "dna-org-"));
+
+describe("문에서 조직 값 보기", () => {
+  it("틀린 DNA_ORG는 쌓임 글 없이 칸을 짚어 멈춘다", () => {
+    const cwd = dir();
+    writeFileSync(join(cwd, "acme.json"), JSON.stringify({ name: "acme" }));
+    const r = run(cwd, { DNA_ORG: "acme.json" });
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain("dna 조직 값(DNA_ORG(acme.json))이 틀렸어요:\n- people가 없거나 모양이 틀렸어요");
+    expect(r.stderr).not.toMatch(/\n\s+at /);
+  }, 60_000);
+  it("틀린 .neuron/org.json도 같다", () => {
+    const cwd = dir();
+    mkdirSync(join(cwd, ".dna"));
+    writeFileSync(join(cwd, ".dna", "org.json"), "{ 깨진");
+    const r = run(cwd);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("dna 조직 값(.neuron/org.json)이 틀렸어요:\n- JSON으로 읽지 못했어요");
+  }, 60_000);
+  it("맞는 값을 주면 명령이 돈다", () => {
+    const cwd = dir();
+    const r = run(cwd, { DNA_ORG: JSON.stringify({ ...raw, name: "acme" }) });
+    expect(r.status, r.stderr).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({ query: "dna" });
+  }, 60_000);
+  it("문을 건너뛰고 src/cli.ts를 바로 부르면 DNA_ORG를 줬어도 꾸러미 조직으로 돌지 않고 멈춘다", () => {
+    const cwd = dir();
+    const r = spawnSync(process.execPath, ["--import", TSX, CLI, "owner", "dna", "--json"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd, DNA_ORG: JSON.stringify({ ...raw, name: "acme" }) } });
+    expect(r.status).not.toBe(0);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain("dna 조직 값을 문이 고르기 전에 읽었어요");
+  }, 60_000);
+});

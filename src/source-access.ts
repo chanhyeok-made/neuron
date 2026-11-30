@@ -1,0 +1,96 @@
+import { harnessTable, sources } from "./assembly";
+import { keyIdOf } from "./contracts/key-ids";
+import type { SourceAt } from "./setup/adapters/sources";
+import { nodeSnapshots, snapshotDocs, snapshotRemote, snapshotScope, stampBook, type SnapshotPolicy, type StampBook, type StaleUse } from "./setup/adapters/snapshot";
+import { type DocSourceConfig, sourceOf } from "./setup/domain/config";
+import { harnessEnvOf } from "./setup/domain/hook-io";
+import type { SourceAdmin, SourceStore } from "./setup/domain/source-schema";
+import type { Remote, Source, SourceKeyInfo } from "./setup/ports";
+
+/**
+ * 원천에 닿는 길(키·주소·어댑터·사본): 조직 값(ORG)을 읽지 않는다. 조직 값을 아직 주지 않은 문(home new)도 이 길로 원천을 세운다.
+ * app.ts가 그대로 다시 내보낸다(부르는 곳은 app 한 문)
+ */
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+/**
+ * 사람이 부르는 원천 명령(제보·제안)의 키: 환경 변수, 없고 클라우드 세션이면 ""(키 없이 보내고 환경의 네트워크 시크릿이 원천 주소로 가는 요청에 머리를 붙인다. 세션은 키를 보지 못한다).
+ * 클라우드 환경은 저장소마다 나누고 그 저장소의 키를 둔다(2026-11-04). 둘 다 아니면 undefined
+ */
+export const sourceKeyOf = (s: DocSourceConfig, env: Env): string | undefined => keyIn(s.keyEnv, env);
+/**
+ * 키 하나의 값: 키 없이 도는 원천(keyEnv 없음)이면 ""(붙일 키가 없다), 환경에 있으면 그것, 클라우드 세션이면 ""(키 없이 보내고 네트워크 시크릿이 붙인다), 아니면 없음
+ * @intent principle:data.fail-loudly@1
+ */
+export function keyIn(keyEnv: string | undefined, env: Env): string | undefined {
+  if (keyEnv === undefined) return "";
+  return env[keyEnv] || (harnessEnvOf(env, harnessTable()).cloud ? "" : undefined);
+}
+
+/** 원천 선언 하나를 이 판의 원천 종류 표로 푼다(dna home new --source: 조직 값이 아직 없는 곳). 모르는 종류·틀린 칸은 멈춘다 */
+export const homeSourceOf = (decl: unknown): DocSourceConfig => sourceOf(decl, sources().SOURCE_KINDS);
+
+/** 원천 사본(기기 한 곳)의 쓰임: 문(cli)이 명령마다 한 번 정한다. 정하지 않으면 사본 없이 원천만 읽는다 */
+export type SourceSnapshots = { dir: string; policy: SnapshotPolicy; onStale?: (s: StaleUse) => void; onServed?: (s: { id: string; at: number; checked?: boolean }) => void };
+let snapshots: SourceSnapshots | null = null;
+/** 사본 자리마다 바뀌었나 물은 답(그 자리의 층들이 나눠 쓴다: 한 번 띄우기에 묻기 한 번) */
+let books = new Map<string, StampBook>();
+export const useSourceSnapshots = (s: SourceSnapshots | null) => { snapshots = s; books = new Map(); };
+
+/**
+ * 원천 하나(원천 포트와 키 정보): 키는 sourceKeyOf, 주소는 sourceOriginOf, 어댑터는 선언의 종류로 조립의 원천 표(assembly().sources)에서 고른다.
+ * 원천 읽기·쓰기·제보함이 모두 이것에서 나온다(원천 어댑터를 고르는 곳은 표 한 곳). 키가 없으면 null
+ * @intent rule:dna.abstract-first@1 principle:code.one-engine@1
+ */
+export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & SourceKeyInfo; origin: string; key: string } | null {
+  const key = sourceKeyOf(s, env);
+  if (key === undefined) return null;
+  const origin = sources().sourceOriginOf(s, env);
+  return { source: sources().sourceAdapterOf(s, { origin, key }), origin, key };
+}
+
+/**
+ * 원천 읽기(feedback list·세우기·프로젝트 목록이 모두 이 길): 키는 sourceKeyOf. 사본을 정했으면 원천 주소와 키마다 가른 자리의 사본 층을 지난다
+ * (키가 다르면 사본도 다르다: 한 키로 읽은 것을 다른 키가 받지 않는다, rule:dna.key-no-fallback). 띄운 쪽이 그 키에 시도를 넘어 같은 이름을 주었으면 그 이름으로 가른다(contracts/key-ids)
+ */
+export function sourceDocsFor(s: DocSourceConfig, env: Env) {
+  const at = sourceFor(s, env);
+  if (!at) return null;
+  const { source: http, origin, key } = at;
+  if (!snapshots) return http;
+  const dir = `${snapshots.dir.replace(/\/+$/, "")}/${snapshotScope(origin, key, keyIdOf(env, key))}`;
+  const stampBookOf = books.get(dir) ?? books.set(dir, stampBook()).get(dir)!;
+  return snapshotDocs(http, nodeSnapshots(dir), snapshots.policy, { stampBook: stampBookOf, ...(snapshots.onStale ? { onStale: snapshots.onStale } : {}), ...(snapshots.onServed ? { onServed: snapshots.onServed } : {}) });
+}
+
+/** 바깥 글 읽기(훅 묶음): 사본을 정했으면 그 자리의 remote 폴더 사본 층을 지난다(키 없이 받는 글이라 키마다 가르지 않는다). 사본은 부를 때 본다(포트를 사본을 정하기 전에 만든다) */
+export function remoteFor(inner: Remote): Remote {
+  let at: { s: SourceSnapshots; r: Remote } | null = null;
+  return {
+    get(url) {
+      if (!snapshots) return inner.get(url);
+      if (at?.s !== snapshots) at = { s: snapshots, r: snapshotRemote(inner, nodeSnapshots(`${snapshots.dir.replace(/\/+$/, "")}/remote`), snapshots.policy) };
+      return at.r.get(url);
+    },
+  };
+}
+
+/** 키 칸(keyEnv)으로 원천에 닿는 곳: 키 칸이 없으면 키 없이 도는 원천(key ""), 키 칸의 키가 없으면 null */
+export function atFor(s: DocSourceConfig, env: Env, keyEnv: string | undefined = s.keyEnv): SourceAt | null {
+  const key = keyIn(keyEnv, env);
+  return key === undefined ? null : { origin: sources().sourceOriginOf(s, env), key };
+}
+
+/** 원천을 처음 세우는 어댑터(init·project new): 원천 설정의 종류로 조립의 원천 표(assembly().sources)의 그 종류 세우기 어댑터를 고른다. 키(keyEnv, 기본은 원천 키)가 없으면 null */
+export function sourceAdminFor(s: DocSourceConfig, env: Env, keyEnv: string | undefined = s.keyEnv): SourceAdmin | null {
+  const at = atFor(s, env, keyEnv);
+  return at && sources().sourceAdminOf(s.kind, at);
+}
+
+/** 프로젝트 DB(SourceStore): 선언의 원천 설정과 부분을 둘 자리(.dna)로, 조립의 원천 표(assembly().sources)의 그 종류 프로젝트 DB를 고른다. 키가 없으면 null */
+export function sourceStoreFor(s: DocSourceConfig, home: string, env: Env): SourceStore | null {
+  const at = atFor(s, env);
+  const read = sourceDocsFor(s, env);
+  return at && read ? sources().sourceStoreOf(s.kind, at, home, read) : null;
+}

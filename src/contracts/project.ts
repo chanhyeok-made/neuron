@@ -1,0 +1,104 @@
+/**
+ * 프로젝트 목록의 계약(순수, 모양만): 프로젝트 하나는 목록의 행 하나이고, 그 행의 id가 프로젝트 id다. 이름과 부분 DB 자리(.dna)는 그 행에만 있다(정본 하나).
+ * 세션 설정·자리 선언은 프로젝트 id 하나만 적고, 이름·부분은 여기서 읽는다. 목록이 어디 있는지(문서 원천의 DNA 공간, 다른 DB의 표)는 어댑터 몫이다.
+ * 설계: 문서 119070d6 판 7(2026-11-09: 단위의 경계가 늘 애매하다는 지적에서)
+ * @intent principle:code.ports-adapters@1 principle:data.fixed-ids@1 principle:data.fail-loudly@1
+ */
+import type { PartRef, Result } from "./source";
+
+/** 프로젝트 id: 어댑터만 아는 목록 행의 자리. dna는 받아 두고 넘길 뿐이다 */
+export type ProjectId = string;
+
+/**
+ * 목록의 행 하나: id, 이름(사람이 부르는 이름, 자리 선언의 project.name), 부분 DB 자리(SourceStore의 home), 코드 저장소(owner/name, 없을 수 있다),
+ * 읽는 프로젝트(reads: 이 프로젝트의 키가 규칙을 읽어도 되는 다른 프로젝트 id들. 정본은 이 칸 하나이고 키 권한·check·dna rules가 여기서 나온다, domain/shared-rules)
+ */
+export type ProjectRecord = { id: ProjectId; name: string; home: PartRef; repo?: string; /** 이 프로젝트를 쓰는 에이전트 번호(전화망 16자리, 칸 "번호"). 번호로 세운 프로젝트만 있다: 같은 번호로 다시 세우지 않는 판정의 열쇠 */ number?: AgentNumber; reads?: readonly ProjectId[]; grants?: readonly DocGrant[]; grantsError?: string;
+  /** 그릇 종류(칸 "종류"): 비면 프로젝트, "선반"이면 선반(세션을 열지 않고 배움·규칙을 담아 남이 받는 그릇). 모르는 값은 kindError에 까닭을 싣는다 */
+  kind?: "shelf"; kindError?: string;
+  /** 받는 선반(칸 "받는 선반", domain/receives): 이 프로젝트가 받는 선반과 깊이. 틀린 칸은 receivesError에 까닭을 싣는다 */
+  receives?: readonly Receive[]; receivesError?: string };
+
+/** 목록 칸 "종류"에 적는 말: 선반 */
+export const SHELF_KIND = "선반";
+/**
+ * 받는 깊이: full 전문, line 굵은 머리와 한 줄, index id만(전문은 부를 때), none 받지 않음.
+ * 선반의 의도·메모리 행마다 받는 쪽 줄(Receive) 가운데 가장 좁은 줄의 깊이로 싣는다(domain/receives depthOf)
+ */
+export const RECEIVE_DEPTHS = ["full", "line", "index", "none"] as const;
+export type ReceiveDepth = (typeof RECEIVE_DEPTHS)[number];
+/**
+ * 받는 선반 줄 하나(목록 행의 칸 "받는 선반"): 어느 선반(행 id)을 어떤 깊이로. number를 주면 그 번호의 세션에만, tags를 주면 그 적용 조건이 붙은 항목에만 맞는다(둘 다 없으면 그 선반 모두).
+ * why는 사람이 읽는 까닭이고 `dna prepare --loads`가 그대로 보인다
+ */
+export type Receive = { shelf: ProjectId; depth: ReceiveDepth; number?: AgentNumber; tags?: readonly string[]; why?: string };
+
+/** 에이전트 번호: 전화망 번호(16자리 소문자 16진수). 프로젝트 행과 에이전트를 잇는 고정 id(이름은 바뀔 수 있다) */
+export type AgentNumber = string;
+export const AGENT_NUMBER = /^[0-9a-f]{16}$/;
+
+/**
+ * 프로젝트 목록 칸 "받는 문서"의 동작 말(목록에 적힌 값, 원천 종류를 모른다): read 읽기, append 새 행 넣기, tail 본문 끝에 덧붙이기만, write 쓰기.
+ * 키 권한으로는 domain/doc-grants가 dna 말(Can)로 옮긴다. 원천마다의 권한 말로 옮기는 것은 그 원천의 키 몸 어댑터(KeyBodies)
+ */
+export const DOC_ACCESS = ["read", "append", "tail", "write"] as const;
+export type DocAccess = (typeof DOC_ACCESS)[number];
+/**
+ * 선언한 자리 권한의 동작 말(목록 칸 "받는 문서"의 자리=캘린더|공간 줄): read 항목·글 읽기, read-docs 글만 읽기(항목 없음), items 항목 쓰기·글 읽기, docs 글만 쓰기(항목 없음), write 항목·글 쓰기
+ */
+export const PLACE_ACCESS = ["read", "read-docs", "items", "docs", "write"] as const;
+export type PlaceAccess = (typeof PLACE_ACCESS)[number];
+/**
+ * 선언한 권한의 자리: 문서 하나(기본), 캘린더 같은 자리, 공간, 그리고 자리 id가 없는 키 몫 둘.
+ * new: 키가 새 공간을 만들기(동작은 만든 공간에 줄 권한의 상한), made: 같은 주인의 다른 키가 만든 공간 전부(동작은 read-docs만, 요청마다 원천이 셈해 나중 공간도 든다)
+ */
+export type GrantAt = "calendar" | "space" | "new" | "made";
+/** 자리 id 대신 머리에 쓰는 말 → 키 몫(칸 글 `공간 만들기:<동작>; 왜=…; 허락=…`) */
+export const GRANT_SCOPE_WORD = { "공간 만들기": "new", "만든 공간": "made" } as const satisfies Readonly<Record<string, GrantAt>>;
+/**
+ * 받는 문서 하나(목록 행의 칸 "받는 문서"): 그 프로젝트의 원천 키 몸에 더할 남의 문서와 동작(판정은 setup/domain/doc-grants).
+ * at을 주면 문서 하나가 아니라 키 모양 밖의 자리(캘린더·공간) 권한을 선언한 줄이다: 그 줄은 까닭(why)과 허락(approval, 대화 id#차례)이 꼭 있다.
+ * at이 new·made면 id는 자리 id가 아니라 그 줄의 머리 말(GRANT_SCOPE_WORD)이다
+ * 칸이 틀리면 행은 그대로 두고 grantsError에 까닭을 실어, 그 프로젝트의 키 몸을 낼 때만 실패한다(한 행의 틀림이 목록 전체를 막지 않게)
+ */
+export type DocGrant =
+  | { id: string; access: DocAccess; at?: undefined; why?: string; approval?: string }
+  | { id: string; access: PlaceAccess; at: GrantAt; why: string; approval: string };
+
+/** 프로젝트 목록 포트 */
+export interface ProjectStore {
+  /** id의 프로젝트. 목록에 없으면 실패(짐작하지 않는다) */
+  get(id: ProjectId): Promise<Result<{ project: ProjectRecord }>>;
+  /** 그 부분 DB를 가리키는 프로젝트. 없으면 project 없이 */
+  byHome(home: PartRef): Promise<Result<{ project?: ProjectRecord }>>;
+  /** 목록의 모든 프로젝트(남의 프로젝트 규칙 읽기가 .dna 자리로 프로젝트를 찾는다). fresh면 사본 말고 원천의 지금 목록(만들기 전 판정). 원천이 주지 않으면 없다 */
+  all?(opts?: { fresh?: boolean }): Promise<Result<{ projects: readonly ProjectRecord[] }>>;
+  /** 목록에 새 프로젝트 행을 더하고 그 id(프로젝트 id)를 돌려준다. 목록에 쓸 수 있는 키(설정 키)로 연 목록에만 있다. number를 주면 칸 "번호"에 적는다(칸이 없으면 먼저 더한다) */
+  add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError">): Promise<Result<{ id: ProjectId }>>;
+  /** 그 행의 "읽는 프로젝트"를 통째로 바꾼다(dna rules grant|revoke). 목록에 쓸 수 있는 키만 된다: 읽는 쪽 키는 목록을 고치지 못해 원천이 막는다 */
+  setReads?(id: ProjectId, reads: readonly ProjectId[]): Promise<Result<Record<never, never>>>;
+  /** 그 행의 "받는 문서"를 통째로 바꾼다(dna project-docs). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
+  setGrants?(id: ProjectId, grants: readonly DocGrant[]): Promise<Result<Record<never, never>>>;
+  /** 그 행의 "받는 선반"을 통째로 바꾼다(dna receive). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
+  setReceives?(id: ProjectId, receives: readonly Receive[]): Promise<Result<Record<never, never>>>;
+}
+
+/** 선언과 목록의 어긋남(순수): 선언의 project.id·name·intent.home이 목록 행과 다르면 한 줄씩. 목록이 정본이라 선언을 고치라고 말한다 */
+export function projectDrift(declared: { id?: string; name: string; home?: string }, found: ProjectRecord): string[] {
+  const out: string[] = [];
+  if (declared.id && declared.id !== found.id) out.push(`선언의 project.id(${declared.id})와 목록에서 이 .dna를 가리키는 프로젝트(${found.id})가 달라요`);
+  if (declared.home && declared.home !== found.home) out.push(`선언의 intent.home(${declared.home})과 목록의 .dna(${found.home})가 달라요`);
+  if (declared.name !== found.name) out.push(`선언의 project.name(${declared.name})과 목록의 이름(${found.name})이 달라요: 목록이 정본이에요`);
+  return out;
+}
+
+/**
+ * `dna project new <이름> --number <번호> --json`의 답(stdout JSON 한 줄): 세우는 쪽(자리의 새 에이전트 세우기)이 대화 없이 읽는 계약.
+ * created: 이번에 만들었나(false면 그 번호의 행이 이미 있어 아무것도 만들지 않았다). key: 이번에 만든 원천 키를 받는 곳(`dna-source-<이름>`)이 받고 준 keyRef.
+ * created가 true면 key는 늘 있고, false면 늘 null이다(키 파일로 돌아가지 않는다: 받는 곳이 없거나 못 받으면 실패).
+ * 실패는 `{ ok: false, error }`이고 종료 코드가 0이 아니다. 성공이면 stdout에는 이 JSON 한 줄만 나온다. 쓰는 법의 정본은 README "새 에이전트의 프로젝트"
+ * 모양은 자리를 띄우는 쪽(자리 new_agent)과 맞췄다(전화 대화 757f6e6a0106b6258490 차례 2)
+ */
+export type NewProjectJson =
+  | { ok: true; created: boolean; projectId: ProjectId; name: string; number: AgentNumber; space: { id: string; name: string } | null; home: PartRef; key: { keyRef: string } | null; parts: { added: readonly string[] } }
+  | { ok: false; error: string };

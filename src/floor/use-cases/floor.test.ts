@@ -1,0 +1,122 @@
+/**
+ * 검사 바닥 한 문(가짜 포트): 늘면 막고, 줄면 통과, 같은 입력은 다시 돌지 않고, 닿지 않으면 돌지 않고, CI는 기록 없이 모두
+ * @intent principle:meta.check-over-memory@2 principle:code.decisive-checks@1
+ */
+import { describe, expect, it } from "vitest";
+import type { FloorCheck, FloorDecl } from "../contract";
+import type { FloorPasses, FloorRepo, FloorTree } from "../ports";
+import { runFloor } from "./floor";
+
+const tree = (files: Record<string, string>): FloorTree => ({ files: () => Object.keys(files), read: (ps) => new Map(ps.filter((p) => p in files).map((p) => [p, files[p]!])) });
+const skip = (n: string) => ["  it", `.skip("${n}", () => {});`].join("");
+const SKIP: FloorCheck = { count: { files: ["src/**/*.test.ts"], pattern: "^\\s*it\\.skip\\(" }, why: "왜", link: "https://example.com/r", instead: "대신" };
+const decl: FloorDecl = { checks: { skip: SKIP, tsc: { run: "tsc", paths: ["src/**"] }, ios: { run: "swift test", paths: ["ios/**"] } } };
+
+function place(work: Record<string, string>, base: Record<string, string>, changed: string[], o: { present?: readonly string[]; code?: number; head?: string } = {}) {
+  let saved: Record<string, string> = {};
+  const ran: string[] = [];
+  const repo: FloorRepo = {
+    head: () => o.head ?? "h1",
+    work: { ...tree(work), digest: (ps) => new Map(ps.map((p) => [p, String(work[p]?.length ?? -1) + work[p]])), present: (p) => p in work || (o.present ?? []).includes(p) },
+    base: () => ({ sha: "b1", how: "갈래", tree: tree(base) }),
+    changed: () => changed,
+  };
+  const passes: FloorPasses = { read: () => saved, write: (p) => { saved = { ...p }; }, hash: (s) => s };
+  return { ports: { repo, passes, runner: { run: async (c: string) => { ran.push(c); return { code: o.code ?? 0, tail: o.code ? "sh: tsc: command not found" : "", ms: 1 }; } } }, ran, saved: () => saved };
+}
+
+describe("검사 바닥 한 문", () => {
+  it("어긋남이 기준 판보다 늘면 막고 왜·근거·대신을 보인다", async () => {
+    const p = place({ "src/a.test.ts": [skip("a"), skip("b")].join("\n") }, { "src/a.test.ts": skip("a") }, ["src/a.test.ts"]);
+    const r = await runFloor(decl, p.ports);
+    expect(r.ok).toBe(false);
+    expect(r.text).toContain("기준선 1개에서 2개로");
+    expect(r.text).toContain("  왜: 왜\n  근거: https://example.com/r\n  대신: 대신");
+    expect(p.saved().skip).toBeUndefined();
+  });
+  it("줄면 통과하고 줄었다고 알린다(기준선을 적는 곳이 없다: 다음 기준 판이 곧 낮은 기준선)", async () => {
+    const p = place({ "src/a.test.ts": "" }, { "src/a.test.ts": [skip("a"), skip("b")].join("\n") }, ["src/a.test.ts"]);
+    const r = await runFloor(decl, p.ports);
+    expect(r.ok).toBe(true);
+    expect(r.text).toContain("기준선 2개에서 줄었어요");
+  });
+  it("바뀐 경로가 닿는 검사만 돌고, 같은 입력의 두 번째는 다시 돌지 않는다", async () => {
+    const p = place({ "src/a.ts": "x", "src/a.test.ts": "" }, { "src/a.ts": "", "src/a.test.ts": "" }, ["src/a.ts", "src/a.test.ts"]);
+    const first = await runFloor(decl, p.ports);
+    expect(first.results.map((r) => [r.id, r.kind])).toEqual([["skip", "count"], ["tsc", "run"], ["ios", "untouched"]]);
+    expect(p.ran).toEqual(["tsc"]);
+    const second = await runFloor(decl, p.ports);
+    expect(second.results.map((r) => r.kind)).toEqual(["cached", "cached", "untouched"]);
+    expect(p.ran).toEqual(["tsc"]);
+  });
+  it("needs의 경로가 없으면 돌리지 않고 준비 안 됨으로 막는다: 어긋남의 까닭(왜·근거·대신) 대신 먼저 할 명령을 보이고, 통과로 적지 않는다", async () => {
+    const d: FloorDecl = { checks: { tsc: { run: "tsc", paths: ["src/**"], needs: { node_modules: "npm ci" }, why: "형이 틀리면", instead: "고쳐요" } } };
+    const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
+    const r = await runFloor(d, p.ports);
+    expect(p.ran).toEqual([]);
+    expect(r.ok).toBe(false);
+    expect(r.text).toBe(["기준 판: b1(갈래) · 바뀐 경로 1개", "🟡 tsc: 준비가 안 돼 막았어요(어긋남이 아니에요)", "  없음: node_modules · 먼저: `npm ci`", "막혔어요: 준비 안 됨 1개 검사(준비한 뒤 다시 돌려요)"].join("\n"));
+    expect(p.saved().tsc).toBeUndefined();
+    const ready = place({ "src/a.ts": "x" }, {}, ["src/a.ts"], { present: ["node_modules"] });
+    expect((await runFloor(d, ready.ports)).ok).toBe(true);
+    expect(ready.ran).toEqual(["tsc"]);
+  });
+  it("명령을 찾지 못하면(127) 어긋남이 아니라 준비 안 됨으로 막는다", async () => {
+    const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"], { code: 127 });
+    const r = await runFloor({ checks: { tsc: { run: "tsc", paths: ["src/**"] } } }, p.ports);
+    expect(r.ok).toBe(false);
+    expect(r.results.map((x) => x.kind)).toEqual(["unready"]);
+    expect(r.text).toContain("🟡 tsc: 준비가 안 돼 막았어요(어긋남이 아니에요)\n  `tsc`가 127로 끝났어요: 명령을 찾지 못했어요");
+    expect(r.text).toContain("    sh: tsc: command not found");
+    expect(r.text).not.toContain("🔴");
+  });
+  it("CI는 모든 검사를 돌리고 통과 기록을 읽지도 쓰지도 않는다", async () => {
+    const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
+    await runFloor(decl, p.ports);
+    const ci = await runFloor(decl, p.ports, { ci: true });
+    expect(ci.results.map((r) => r.kind)).toEqual(["count", "run", "run"]);
+    expect(p.ran).toEqual(["tsc", "tsc", "swift test"]);
+  });
+  it("CI에 changed를 주면 바뀐 경로로 고르고, 기록 없이 돌고, 돌지 않은 검사까지 검사별 결과에 싣는다", async () => {
+    const p = place({ "src/a.ts": "x", "src/a.test.ts": "" }, { "src/a.ts": "", "src/a.test.ts": "" }, ["src/a.ts"]);
+    await runFloor(decl, p.ports);
+    const ci = await runFloor(decl, p.ports, { ci: true, changed: true });
+    expect(ci.results.map((r) => [r.id, r.kind])).toEqual([["skip", "untouched"], ["tsc", "run"], ["ios", "untouched"]]);
+    expect(p.ran).toEqual(["tsc", "tsc"]);
+    expect(ci.report).toEqual({ v: 2, ok: true, base: "b1", select: "changed", changed: 1, checks: { skip: { result: "untouched", kind: "count" }, tsc: { result: "pass", kind: "run", code: 0, ms: 1 }, ios: { result: "untouched", kind: "run" } } });
+  });
+  it("CI에 changed를 줘도 기준 판이 지금 커밋 자신이면 견줄 것이 없어 모두 고르고 그렇다고 적는다(바뀐 경로 0개로 조용히 초록이 되지 않게)", async () => {
+    const p = place({ "src/a.ts": "x" }, { "src/a.ts": "x" }, [], { head: "b1" });
+    const ci = await runFloor(decl, p.ports, { ci: true, changed: true });
+    expect(p.ran).toEqual(["tsc", "swift test"]);
+    expect(ci.report?.select).toBe("all");
+    expect(ci.text).toContain("기준 판이 지금 커밋 자신이라 견줄 바뀐 경로가 없어 모든 검사를 골랐어요");
+  });
+  it("after의 앞 검사가 막히면 뒤 검사는 돌지 않고 skipped로 싣고 통과로 적지 않는다. 앞 검사가 지나면 돈다", async () => {
+    const d: FloorDecl = { checks: { test: { run: "vitest", paths: ["src/**"], after: ["tsc"] }, tsc: { run: "tsc", paths: ["src/**"] } } };
+    const bad = place({ "src/a.ts": "x" }, {}, ["src/a.ts"], { code: 1 });
+    const r = await runFloor(d, bad.ports);
+    expect(bad.ran).toEqual(["tsc"]);
+    expect(r.ok).toBe(false);
+    expect(r.results.map((x) => [x.id, x.kind])).toEqual([["test", "skipped"], ["tsc", "run"]]);
+    expect(r.report?.checks.test).toEqual({ result: "skipped", kind: "run", after: ["tsc"] });
+    expect(r.text).toContain("⏸️ test: 앞 검사(tsc)가 막혀 돌지 않았어요(통과가 아니에요)");
+    expect(bad.saved().test).toBeUndefined();
+    const good = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
+    expect((await runFloor(d, good.ports)).ok).toBe(true);
+    expect(good.ran).toEqual(["tsc", "vitest"]);
+  });
+  it("선언이 없거나 틀리면 돌지 않고 실패한다", async () => {
+    const p = place({}, {}, []);
+    expect((await runFloor(undefined, p.ports)).ok).toBe(false);
+    const bad = await runFloor({ checks: { a: { count: SKIP.count } } }, p.ports);
+    expect(bad.ok).toBe(false);
+    expect(bad.text).toContain("why·link·instead를 꼭 적어요");
+  });
+  it("통과 기록을 못 적어도 막지 않고, 다음에 다시 돈다고 적는다", async () => {
+    const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
+    const r = await runFloor(decl, { ...p.ports, passes: { ...p.ports.passes, write: () => { throw new Error("EPERM"); } } });
+    expect(r.ok).toBe(true);
+    expect(r.text).toContain("통과 기록을 적지 못했어요(다음에 같은 입력도 다시 돌아요): EPERM");
+  });
+});

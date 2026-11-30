@@ -1,0 +1,52 @@
+/**
+ * dna 집 세우기(`dna home new`) 시험: 같은 시나리오(__fixtures__/dna-home-contract)를 메모리 원천으로 돌리고(제안함 모습은 파일 원천 종류), 멈출 때를 본다.
+ * 원천 구현은 자기 구현 시험에서 같은 시나리오를 부른다
+ * @intent rule:dna.one-click@3 rule:dna.abstract-first@1 principle:data.fail-loudly@1
+ */
+import { describe, expect, it } from "vitest";
+import { ORG } from "../../contracts/org";
+import { memoryAdmin, memorySource } from "../adapters/memory-source";
+import { dnaHomeParts } from "../domain/dna-home";
+import { newDnaHome } from "./dna-home";
+import { dnaHomeContract, TOPICS, type Rig } from "./__fixtures__/dna-home-contract";
+
+function memory(): Rig {
+  const admin = memoryAdmin({ can: true });
+  let src: ReturnType<typeof memorySource> | undefined;
+  return {
+    admin,
+    shapeAt: (space) => (src = memorySource(admin.homes.get(space)!.top.map((t) => t.id))),
+    fieldsOf: (id) => src!.store.get(id)!.fields.map((f) => ({ name: f.name, unique: f.unique, noDecrease: f.noDecrease })),
+    kind: "file",
+  };
+}
+
+dnaHomeContract([["메모리", memory]]);
+
+describe("dna 집 세우기: 멈출 때", () => {
+  it("키가 이미 만든 공간이 있으면 그 공간에 세우고 새로 만들지 않는다", async () => {
+    const admin = memoryAdmin({ made: { id: "sp-given", name: "회사" }, can: false });
+    const r = await newDnaHome(admin, (s) => memorySource(admin.homes.get(s)!.top.map((t) => t.id)), "회사", TOPICS);
+    expect(r).toMatchObject({ ok: true, made: false, home: { space: "sp-given" } });
+    expect([...admin.homes.keys()]).toEqual(["sp-given"]);
+  });
+  it("공간을 만들 수 없는 키, 빈 이름, 주제가 없으면 아무것도 만들지 않고 멈춘다", async () => {
+    const admin = memoryAdmin({ can: false });
+    expect(await newDnaHome(admin, () => memorySource(), "회사", TOPICS)).toMatchObject({ ok: false, error: expect.stringContaining("공간을 만들 수 없어요") });
+    expect(await newDnaHome(memoryAdmin(), () => memorySource(), " ", TOPICS)).toMatchObject({ ok: false });
+    expect(await newDnaHome(memoryAdmin(), () => memorySource(), "회사", [])).toMatchObject({ ok: false });
+    expect(admin.homes.size).toBe(0);
+  });
+  it("칸을 두지 못하면 짐작하지 않고 멈추며, 그때까지 만든 문서를 알린다", async () => {
+    const admin = memoryAdmin();
+    const r = await newDnaHome(admin, () => ({ addFields: async () => ({ ok: false, error: "막힘" }) }), "회사", TOPICS);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/메타 규칙\(.+\)에 칸을 두지 못했어요: 막힘 \(공간 .+에 만든 것: 메타 규칙 /);
+  });
+  it("부분 목록은 조직 값 home의 문서 칸과 같다(주제마다 전역 원칙 하나)", () => {
+    const slots = dnaHomeParts("x", TOPICS).map((p) => p.slot);
+    const docSlots = Object.keys(ORG.home).filter((k) => !["space", "calendar"].includes(k));
+    expect([...new Set(slots)].sort()).toEqual(docSlots.sort());
+    expect(slots.filter((s) => s === "principles")).toHaveLength(TOPICS.length);
+  });
+});

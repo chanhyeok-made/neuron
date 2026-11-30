@@ -1,0 +1,76 @@
+{
+  "about": "틀의 칸 지도(한 곳): 틀 안의 구현 예 자리(parts, 적지 않은 src·bin 경로는 모두 틀), 구현 예를 가져오는 틀 파일과 그 까닭(slotUsers), 구현 예가 틀의 문(src/frame.ts) 밖으로 닿는 길과 그 까닭(reach), 그 검사 밖에 둔 것(unchecked: 시험 글), 틀 코드에 남긴 하네스 이름과 그 까닭(harnessWords·harnessLeft: 깐 하네스 id는 조립에서 뽑는다). 틀 위에 얹은 층은 제 폴더의 층 표(src/<층>/frame.json)에 제 칸(parts)과 수(unchecked)를 적고, 이 표는 그 층을 모른다. 선은 docs/framework-line.md, 지키는 검사는 src/framework-code.test.ts",
+  "parts": [
+    {"glob":"src/source/adapters/ikie*.ts","part":"구현 예","why":"원천 종류 하나(ikie)의 구현"},
+    {"glob":"src/setup/adapters/ikie-*.ts","part":"구현 예","why":"원천 종류 하나(ikie)의 세우기·관리 구현"},
+    {"glob":"src/{source,setup}/adapters/notion*.ts","part":"구현 예","why":"원천 종류 하나(Notion)의 구현: 문서 저장 종류라 틀의 문만 가져온다(선언 쪽·저장 짓기는 tools 몫의 문 src/source/frame.ts, 원천 칸 한 줄은 src/frame.ts의 storeSourceKind)"},
+    {"glob":"src/feedback/adapters/http*.ts","part":"구현 예","why":"원천 종류 하나(ikie) 위의 제보 받는 함: 공개 이름(dna-tools의 feedback/http)이라 파일 이름에 종류를 적지 않는다"},
+    {"glob":"src/setup/adapters/phone-approvals*.ts","part":"구현 예","why":"허락·판정 묻기 포트의 전화망 구현과 그 구현의 시험"},
+    {"glob":"src/setup/adapters/seat-key-sink.ts","part":"구현 예","why":"키 받는 곳 자리(KeySinkPlace)의 구현 하나: 자리가 준 받는 명령의 환경 변수 이름"},
+    {"glob":"src/{contracts/receivers,receivers}*.ts","part":"구현 예","why":"전화망 구현 하나의 받는 번호 목록 올리기(그 전화망의 주소 환경 변수를 읽는다, 조정 전화 대화 db1ba94f22412fb1663d 차례 28)"},
+    {"glob":"src/metrics/adapters/tracer*.ts","part":"구현 예","why":"재기 보내기·묻기 포트의 구현 하나"},
+    {"glob":"src/setup/domain/harness/{claude-code,codex,pi,grok,gemini}.ts","part":"구현 예","why":"하네스 계약의 하네스별 구현"},
+    {"glob":"src/setup/domain/harness/{pi,grok,gemini}.test.ts","part":"구현 예","why":"하네스 구현 하나의 시험"},
+    {"glob":"src/setup/agents/{claude,pi,grok,gemini,agents-md}.ts","part":"구현 예","why":"하네스별 지시 글·훅 파일 만들기"},
+    {"glob":"src/setup/agents/claude.test.ts","part":"구현 예","why":"하네스 구현 하나(Claude 지시 글의 폴더 목록 listingOf)의 시험: 0.391.0에 틀 context에서 구현으로 옮겼다"},
+    {"glob":"src/**/*.{ikie,tracer}.test.ts","part":"구현 예","why":"구현 예(원천 종류 ikie, 재기 싱크 tracer)를 끼워 그 구현의 동작을 보는 시험. 틀 시험은 구현 없이 돈다"},
+    {"glob":"src/example/**","part":"구현 예","why":"보기 문(층 표가 하나도 없는 트리가 도는 문, src/contracts/door.ts EXAMPLE_DOOR): 공개 트리의 구현 예를 틀의 조립 모양으로 잇고 조직 값의 기본값을 두지 않는다. 시험 조립(src/__fixtures__/example-assembly.ts)이 그 조각을 쓴다"},
+    {"glob":"src/__fixtures__/example-*","part":"구현 예","why":"보기 조립(시험 조립): 구현 예를 골라 틀의 조립 모양으로 잇고 중립 조직 값·선언을 둔다. 틀의 시험(src/__fixtures__/test-setup.ts)과 보기 입구(example-bin.mjs)가 이 조립으로 돈다. 꾸러미에 싣지 않는다"}
+  ],
+  "slotUsers": {},
+  "reach": {},
+  "unchecked": {
+    "tests": {
+      "what": "틀의 시험 글(*.test.ts)과 시험 받침(__fixtures__)이 구현 예를 가져오는 것: 구현 없이는 돌지 않는 틀 시험",
+      "why": "꾸러미에 실리지 않아 깔린 곳의 틀이 구현을 이름으로 부르는 일은 없다. 다만 다른 구현으로 갈아 끼우면 이 시험들이 고쳐져야 하므로 수를 여기 두고 검사가 지금 수와 맞춘다. 35 가운데 11은 Claude Code·Codex 런타임과 claude·agents-md 어댑터의 낱 함수(턴 기록·훅 올리기·허락·지시 글 자리)를 틀의 검사에 넣어 보는 시험이고, 24는 시험 조립·보기 조직 값·보기 선언(src/__fixtures__/example-*)으로 도는 시험과 받침이다(우리 조직 값 대신 보기 조직으로 돌게 바꿔 우리 층 22에서 옮겨 왔다, 조정 대화 6cd37f173d0708d046e1 차례 5)",
+      "files": {
+        "구현 예": 35
+      },
+      "remove": "틀 시험이 구현을 __fixtures__의 가짜 구현이나 <이름>.<구현>.test.ts로 떼면 수가 준다(0이 되면 이 줄을 걷는다)"
+    },
+    "implTests": {
+      "what": "구현 예의 시험 글(*.test.ts)과 그 시험 받침이 틀에 문(src/frame.ts) 밖으로 닿는 것: 구현을 틀의 안쪽 모듈(검사·쓰임새)에 끼워 보는 시험",
+      "why": "꾸러미에 실리지 않고, 구현이 틀 안에서 맞게 도는지는 틀의 안쪽을 불러야 볼 수 있다. 다만 저장소를 나누면 이 시험들은 문만 보거나 틀 쪽에 남아야 하므로 수를 여기 두고 검사가 지금 수와 맞춘다",
+      "files": {
+        "구현 예": 22
+      },
+      "remove": "나눌 때 이 시험들을 틀 쪽 시험(<이름>.<구현>.test.ts를 틀 저장소에 두고 구현 꾸러미를 개발 의존으로)으로 옮기거나 문만 쓰게 고치면 수가 준다(0이 되면 이 줄을 걷는다)"
+    }
+  },
+  "reasons": {
+    "h1": {
+      "kind": "dated",
+      "until": "2026-12-15",
+      "why": "기기 디스패처가 옛 판(0.162.0까지) 자리를 부르는 길(placeCall의 옛 갈래): 그 판의 자리 입구는 하네스마다 다른 문(Claude Code는 dispatch, Codex는 자리의 .dna/hook.mjs)만 알아 하네스 이름으로 가른다",
+      "remove": "2026-12-15 뒤 src/setup/domain/device-dispatch.ts placeCall의 옛 갈래 두 줄과 그 시험을 걷는다(기기 자리의 입구가 모두 dna-place-hooks를 안다, 코드의 @until과 같은 날)"
+    },
+    "h2": {
+      "kind": "dated",
+      "until": "2026-12-31",
+      "why": "클라우드 씨앗(src/setup/domain/cloud-boot.ts): 세션 생성기가 세션을 띄우기 전에 dna를 세울 수 없는 클라우드 하네스가 지금 Claude Code 하나라, 씨앗이 Claude Code 사용자 설정 자리와 하네스 id를 바로 적는다",
+      "remove": "2026-12-31까지 씨앗의 하네스 몫(사용자 설정 자리·디스패처 줄·하네스 id)을 하네스 구현(HarnessScript의 칸, Claude Code 구현 예)으로 옮기고 틀은 깐 하네스 표의 cloud 줄로 고른다. 그러면 cloud-boot.ts의 두 줄이 걷힌다"
+    },
+    "w1": {
+      "kind": "field",
+      "why": "틀의 훅 글 모양(Claude 모양, docs/frame-door.md의 받침)의 칸: 자리 뿌리는 CLAUDE_PROJECT_DIR로 싣고, 저장소 훅 명령의 건너뛰기(HOIST_SKIP)는 Claude 사용자 설정(CLAUDE_CONFIG_DIR)에 옮긴 훅 표시가 있나 본다. 세운 저장소의 훅 명령 글과 Codex 믿기 허락(명령 글 해시)이 이 글자를 품어, 하네스를 갈아 끼워도 바뀌지 않는 칸이다",
+      "remove": "훅 글 모양을 하네스 이름 없는 모양으로 새로 짓는 판에서 받침(CLAUDE_EVENTS 등)과 함께 바꾼다. 세운 저장소의 명령 글과 믿기 허락이 모두 바뀌므로 옛 글을 읽는 길(hoistSkipOf의 옛 글처럼)을 dated로 함께 둔다"
+    }
+  },
+  "harnessWords": {
+    "CLAUDE_PROJECT_DIR": "Claude Code가 훅에 주는 자리 뿌리 환경 변수. 틀의 훅 글 모양(Claude 모양)이 이 이름으로 자리 뿌리를 싣는다",
+    "CLAUDE_CONFIG_DIR": "Claude Code 사용자 설정 폴더 환경 변수"
+  },
+  "harnessLeft": [
+    {"file":"src/setup/domain/device-dispatch.ts","name":"claude-code","lines":1,"why":"h1"},
+    {"file":"src/setup/domain/device-dispatch.ts","name":"codex","lines":1,"why":"h1"},
+    {"file":"src/setup/domain/cloud-boot.ts","name":"claude-code","lines":1,"why":"h2"},
+    {"file":"src/setup/domain/cloud-boot.ts","name":"CLAUDE_CONFIG_DIR","lines":1,"why":"h2"},
+    {"file":"src/setup/domain/device-dispatch.ts","name":"CLAUDE_PROJECT_DIR","lines":2,"why":"w1"},
+    {"file":"src/setup/domain/hook-io.ts","name":"CLAUDE_PROJECT_DIR","lines":1,"why":"w1"},
+    {"file":"src/setup/domain/hook-settings.ts","name":"CLAUDE_PROJECT_DIR","lines":3,"why":"w1"},
+    {"file":"src/setup/domain/hook-settings.ts","name":"CLAUDE_CONFIG_DIR","lines":2,"why":"w1"},
+    {"file":"src/setup/modules/agent.ts","name":"CLAUDE_PROJECT_DIR","lines":2,"why":"w1"},
+    {"file":"src/setup/use-cases/cloud-boot.ts","name":"CLAUDE_PROJECT_DIR","lines":1,"why":"w1"},
+    {"file":"src/selftest/adapters/node.ts","name":"CLAUDE_PROJECT_DIR","lines":1,"why":"w1"}
+  ]
+}

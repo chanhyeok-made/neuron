@@ -1,0 +1,104 @@
+/**
+ * release 일의 판 내기를 실제 git(맨 저장소 origin)과 가짜 GitHub API로 돌린다: 같은 판의 두 PR이 몇 초 사이로 합쳐진 꼴(2026-11-18 #533·#534)
+ * @intent principle:meta.check-over-memory@2 principle:data.fail-loudly@1
+ */
+import { execFile, execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { promisify } from "node:util";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { BUMP_BRANCH } from "./versions";
+
+const GATE = resolve(__dirname, "version-gate.ts");
+const TSX = resolve(__dirname, "..", "node_modules", ".bin", "tsx");
+
+function world() {
+  const root = mkdtempSync(join(tmpdir(), "dna-release-"));
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: join(root, "gitconfig"), GIT_CONFIG_NOSYSTEM: "1" };
+  writeFileSync(env.GIT_CONFIG_GLOBAL, "[user]\n\tname = t\n\temail = t@example.invalid\n[init]\n\tdefaultBranch = main\n");
+  const git = (cwd: string, ...a: string[]) => execFileSync("git", a, { cwd, env, encoding: "utf8" }).trim();
+  const origin = join(root, "origin.git");
+  const work = join(root, "work");
+  git(root, "init", "-q", "--bare", origin);
+  git(root, "clone", "-q", origin, work);
+  const pkg = (v: string) => { writeFileSync(join(work, "package.json"), JSON.stringify({ name: "x", version: v, private: true }, null, 2) + "\n"); };
+  const commit = (msg: string) => { writeFileSync(join(work, msg), msg); git(work, "add", "-A"); git(work, "commit", "-qm", msg); return git(work, "rev-parse", "HEAD"); };
+  const run = async (sha: string, extra: Record<string, string> = {}) => {
+    const out = join(root, `out-${sha.slice(0, 7)}`);
+    writeFileSync(out, "");
+    git(work, "checkout", "-q", "--detach", sha);
+    const { stdout: log } = await promisify(execFile)(TSX, [GATE, "release"], { cwd: work, env: { ...env, GITHUB_SHA: sha, GITHUB_OUTPUT: out, ...extra }, encoding: "utf8" });
+    return { log, output: readFileSync(out, "utf8").trim() };
+  };
+  return { git, origin, work, pkg, commit, run };
+}
+
+describe("release 일의 판 내기(version-gate release)", () => {
+  it("같은 판이 다른 커밋에 이미 태그돼 있고 이 커밋이 main 머리면, 다음 빈 판으로 올린 커밋을 판 올림 가지에 밀고 PR을 연다(main에는 밀지 않고 이번에는 내지 않는다)", async () => {
+    const w = world();
+    w.pkg("0.367.0");
+    const a = w.commit("a");
+    w.git(w.work, "push", "-q", "origin", "HEAD:main");
+    expect((await w.run(a)).output).toBe("release=true");
+    expect(w.git(w.origin, "rev-parse", "v0.367.0")).toBe(a);
+    // 같은 0.367.0으로 합쳐진 뒤 PR
+    w.git(w.work, "checkout", "-q", "main"); w.git(w.work, "reset", "-q", "--hard", a);
+    const b = w.commit("b");
+    w.git(w.work, "push", "-q", "origin", "HEAD:main");
+    const asked: { method?: string; url?: string; auth?: string; body: string }[] = [];
+    const api = createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => { body += c; });
+      req.on("end", () => {
+        asked.push({ method: req.method, url: req.url, auth: req.headers.authorization, body });
+        res.setHeader("content-type", "application/json");
+        res.end(req.method === "GET" ? "[]" : JSON.stringify({ number: 7 }));
+      });
+    });
+    await new Promise<void>((ok) => api.listen(0, "127.0.0.1", ok));
+    try {
+      const r = await w.run(b, { DNA_APP_TOKEN: "app-token", GITHUB_REPOSITORY: "o/r", GITHUB_API_URL: `http://127.0.0.1:${(api.address() as AddressInfo).port}` });
+      expect(r.output).toBe("release=false");
+    } finally { api.close(); }
+    expect(w.git(w.origin, "rev-parse", "main")).toBe(b);
+    expect(w.git(w.origin, "tag", "--list")).toBe("v0.367.0");
+    const bump = w.git(w.origin, "rev-parse", BUMP_BRANCH);
+    expect(w.git(w.origin, "rev-parse", `${bump}^`)).toBe(b);
+    expect(JSON.parse(w.git(w.origin, "show", `${bump}:package.json`)).version).toBe("0.368.0");
+    // 판 파일만 바뀐다
+    expect(w.git(w.origin, "diff", "--name-only", b, bump)).toBe("package.json");
+    expect(asked.map((x) => `${x.method} ${x.url}`)).toEqual([`GET /repos/o/r/pulls?state=open&base=main&head=o%3A${encodeURIComponent(BUMP_BRANCH)}`, "POST /repos/o/r/pulls"]);
+    expect(asked.every((x) => x.auth === "Bearer app-token")).toBe(true);
+    expect(JSON.parse(asked[1]!.body)).toMatchObject({ base: "main", head: BUMP_BRANCH });
+  }, 60_000);
+
+  it("손으로 단 주석 태그(-a)가 이 커밋에 있으면 같은 커밋으로 보고 내기만 한다(판을 올리지 않는다, 2026-11-22 #593)", async () => {
+    const w = world();
+    w.pkg("0.367.0");
+    const a = w.commit("a");
+    w.git(w.work, "push", "-q", "origin", "HEAD:main");
+    w.git(w.origin, "tag", "-a", "v0.367.0", "-m", "v0.367.0", a);
+    const r = await w.run(a);
+    expect(r.output).toBe("release=true");
+    expect(r.log).toContain("이미 이 커밋에 있어요");
+    expect(w.git(w.origin, "branch", "--list", BUMP_BRANCH)).toBe("");
+  }, 60_000);
+
+  it("겹쳤어도 main이 앞서 있으면 내지 않는다(release=false, 태그·커밋을 더하지 않는다)", async () => {
+    const w = world();
+    w.pkg("0.367.0");
+    const a = w.commit("a");
+    w.git(w.work, "push", "-q", "origin", "HEAD:main");
+    w.git(w.origin, "tag", "v0.367.0", a);
+    const b = w.commit("b");
+    w.pkg("0.368.0");
+    const c = w.commit("c");
+    w.git(w.work, "push", "-q", "origin", "HEAD:main");
+    expect((await w.run(b)).output).toBe("release=false");
+    expect(w.git(w.origin, "rev-parse", "main")).toBe(c);
+    expect(w.git(w.origin, "tag", "--list")).toBe("v0.367.0");
+  }, 60_000);
+});

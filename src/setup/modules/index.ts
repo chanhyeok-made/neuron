@@ -1,0 +1,21 @@
+/** 모듈 목록(차례대로 지시 글이 놓인다). 모듈은 서로를 가져오지 않는다(layers.test.ts). 새 모듈은 파일 하나를 더하고 여기에 넣는다 */
+import type { DnaModule } from "../domain/module";
+import { agentModule } from "./agent";
+import { contractsModule } from "./contracts";
+import { copyModule } from "./copy";
+import { dnaModule } from "./dna";
+import { feedbackModule } from "./feedback";
+import { floorModule } from "./floor";
+import { intentModule } from "./intent";
+import { metricsModule } from "./metrics";
+import { orgModule } from "./org";
+import { permissionsModule } from "./permissions";
+import { productsModule } from "./products";
+import { runnerModule } from "./runner";
+import { sessionModule } from "./session";
+import { skillsModule } from "./skills";
+import { toolsModule } from "./tools";
+import { vaultModule } from "./vault";
+import { worklogModule } from "./worklog";
+
+export const MODULES: readonly DnaModule[] = [dnaModule, intentModule, worklogModule, sessionModule, feedbackModule, runnerModule, toolsModule, vaultModule, metricsModule, agentModule, floorModule, permissionsModule, productsModule, contractsModule, orgModule, skillsModule, copyModule];

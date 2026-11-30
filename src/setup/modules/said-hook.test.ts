@@ -1,0 +1,129 @@
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { AGENT_FILE } from "../domain/agent-cli";
+import { agentModule } from "./agent";
+import { assembly } from "../../assembly";
+
+/** 이 실행의 조립이 정한 재기·전화기 환경 변수 이름 */
+const M = () => assembly().metrics.wire.env;
+const phoneEnv = (url: string) => ((n) => ({ [n.url]: url, [n.number]: "0000000000000b01", [n.key]: "k", [n.phone]: "p", [n.conv]: CONV }))(assembly().phone.env);
+
+/**
+ * 만든 입구(.neuron/agent.mjs)의 끝 훅 said를 가짜 전화망에 붙여 그대로 돌린다(contracts/said)
+ * @intent principle:meta.check-over-memory@2
+ */
+const CONV = "feb30c2f60eed0ab2efa";
+const OWNER = "0000000000000b03";
+/** 옛 글: 장치를 켜기 전에 쓴 후보가 많은 대화(차례 1~40, 모두 거르기에 걸린다) */
+const old = Array.from({ length: 40 }, (_, i) => ({ seq: i + 1, from: OWNER, kind: "say", body: `앞으로 ${i}번은 항상 이렇게 해줘`, at: "2026-11-01T00:00:00.000Z" }));
+let messages: Record<string, unknown>[] = [];
+const fresh = (seq: number, body: string, extra: Record<string, unknown> = {}) => ({ seq, from: OWNER, kind: "say", body, at: new Date(Date.now() + 1000).toISOString(), ...extra });
+const calls: string[] = [];
+const sent: { url: string; auth?: string; body: { batch: Record<string, unknown>[] } }[] = [];
+const server = createServer((req, res) => {
+  calls.push(req.url ?? "");
+  res.setHeader("content-type", "application/json");
+  if (req.url?.endsWith("/call/read")) return res.end(JSON.stringify({ conv: CONV, messages }));
+  if (req.url?.endsWith("/call/contacts")) return res.end(JSON.stringify({ owner: { number: OWNER } }));
+  if (req.url?.endsWith("/v1/ingest.events") || req.url?.endsWith("/batch/")) {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => { sent.push({ url: req.url!, auth: req.headers.authorization, body: JSON.parse(body) }); res.end("{}"); });
+    return;
+  }
+  res.statusCode = 404;
+  res.end("{}");
+});
+afterAll(() => new Promise<void>((r) => server.close(() => r())));
+
+function run(root: string, env: Record<string, string>, stdin: string): Promise<{ code: number | null; out: string }> {
+  return new Promise((resolve) => {
+    const p = spawn(process.execPath, [join(root, AGENT_FILE), "said"], { cwd: root, env: { PATH: process.env.PATH ?? "", ...env } });
+    let out = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.on("close", (code) => resolve({ code, out }));
+    p.stdin.end(stdin);
+  });
+}
+
+describe("끝 훅 said", () => {
+  it.each(["claude-code", "codex"])("%s: 처음 도는 기기는 옛 글을 알리지 않고 시작한 때만 둔다. 그 뒤 판정 없는 후보만 한 번 알리고(본문 없이), 판정 폴더가 지워져도 옛 글이 한꺼번에 올라오지 않는다. 전화 세션이 아니면 부르지도 않는다", async (harness) => {
+    if (!server.listening) await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const root = mkdtempSync(join(tmpdir(), "dna-said-hook-"));
+    const home = join(root, "home");
+    mkdirSync(join(root, ".neuron"), { recursive: true });
+    const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] } } as never, {} as never);
+    writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
+    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: harness, ...phoneEnv(url) };
+    const stop = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root });
+
+    // 켜는 날: 옛 후보 40개가 있어도 알리지 않고 시작한 때만 둔다
+    messages = [...old];
+    expect((await run(root, env, stop)).out.trim()).toBe("");
+    expect(Date.parse(readFileSync(join(home, "said", "since"), "utf8").trim())).not.toBeNaN();
+
+    // 그 뒤에 쓴 글: 판정 글이 있는 것(53)·거르기 밖(56)은 빼고 55만
+    messages = [...old, fresh(53, "앞으로 효율화는 성능이 떨어지지 않게 해줘"), { seq: 54, from: "0000000000000b06", kind: "say", body: "넣었어요", at: new Date().toISOString(), refs: [`said:${CONV}#53`] }, fresh(55, "항상 실측으로 판단해"), fresh(56, "PR 올렸어?")];
+    const first = await run(root, env, stop);
+    expect(first.code).toBe(0);
+    const out = JSON.parse(first.out) as { decision?: string; reason?: string };
+    expect(out.decision).toBe("block");
+    expect(out.reason).toContain("차례 55이");
+    for (const n of ["53", "56", "차례 1·", "차례 40"]) expect(out.reason).not.toContain(n);
+    expect(out.reason).not.toContain("실측으로 판단");
+    expect(JSON.parse(readFileSync(join(home, "said", `${CONV}.json`), "utf8"))).toEqual({ settled: [], nudged: [55] });
+    expect((await run(root, env, stop)).out.trim()).toBe("");
+
+    // 남의 훅이 첫 끝을 막아 이어 가는 끝(stop_hook_active)도 건너뛰지 않는다: 그사이 온 새 후보(57)는 알리고, 알린 것은 표시가 다시 막지 않는다
+    const again = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: true, cwd: root });
+    messages = [...messages, fresh(57, "앞으로 절대 그렇게 하지 마")];
+    const late = JSON.parse((await run(root, env, again)).out) as { decision?: string; reason?: string };
+    expect([late.decision, late.reason?.includes("차례 57이")]).toEqual(["block", true]);
+    expect((await run(root, env, again)).out.trim()).toBe("");
+
+    // 판정 폴더가 지워진 뒤: 다시 시작한 때만 두고 아무것도 알리지 않는다
+    rmSync(join(home, "said"), { recursive: true });
+    expect((await run(root, env, stop)).out.trim()).toBe("");
+
+    const before = calls.length;
+    const noPhone = { ...env, [assembly().phone.env.conv]: undefined };
+    expect((await run(root, noPhone, stop)).out.trim()).toBe("");
+    expect(calls.length).toBe(before);
+  });
+
+  it("알린 글마다 said.nudged 한 건을 재기 싱크로 보내고 PostHog로는 아무것도 보내지 않는다(본문 없이). 시작한 때 파일을 못 쓰면 조용히 넘어가지 않는다", async () => {
+    if (!server.listening) await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const root = mkdtempSync(join(tmpdir(), "dna-said-sink-"));
+    const home = join(root, "home");
+    mkdirSync(join(root, ".neuron"), { recursive: true });
+    mkdirSync(join(home, "said"), { recursive: true });
+    writeFileSync(join(home, "said", "since"), "2026-11-14T00:00:00.000Z\n");
+    const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] }, metrics: {} } as never, {} as never);
+    writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
+    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [M().key]: "tk", [M().host]: url, ...phoneEnv(url) };
+    const stop = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root });
+    messages = [fresh(55, "항상 실측으로 판단해"), fresh(57, "앞으로 절대 그렇게 하지 마")];
+    sent.length = 0;
+    expect(JSON.parse((await run(root, env, stop)).out).decision).toBe("block");
+    const sink = sent.filter((x) => x.url.endsWith("/v1/ingest.events"));
+    expect(sink.map((x) => x.auth)).toEqual(["Bearer tk"]);
+    expect(sink[0]!.body.batch.filter((b) => b.event === "said.nudged").map((b) => [b.event, (b.properties as Record<string, unknown>).said, b.distinct_id])).toEqual([["said.nudged", `${CONV}#55`, "s1"], ["said.nudged", `${CONV}#57`, "s1"]]);
+    expect(sent.filter((x) => !x.url.endsWith("/v1/ingest.events") && x.url.includes("/batch"))).toEqual([]);
+    expect(JSON.stringify(sent)).not.toContain("실측으로");
+
+    // 시작한 때 파일을 쓸 수 없는 기기(판정 자리가 파일): 판정이 예외로 멈췄다고 알리고 hook.ran에 crashed로 남긴다
+    const broken = join(root, "broken");
+    writeFileSync(broken, "");
+    sent.length = 0;
+    const r = await run(root, { ...env, DNA_HOME: broken }, stop);
+    expect(r.out).toContain("said");
+    expect(sent.flatMap((x) => x.body.batch).find((b) => b.event === "hook.ran")?.properties).toMatchObject({ judges: ["said"], crashed: "judge" });
+  });
+});

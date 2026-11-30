@@ -1,0 +1,201 @@
+/**
+ * 질문마다 답을 짓는 법(읽는 곳만 받는다): 재기 싱크의 질의는 사건 하나를 속성 하나로 나눠 한 값(세기·합·평균·중앙값·최대)을 내므로,
+ * 질문의 열마다 질의 하나를 하고 열을 나눈 값(속성 값)으로 맞춰 표를 짓는다. 비율·두 속성 묶기·배열 펼치기는 여기서 한다
+ * (2026-11-15 전화 대화 4cf6401b3251a278e480 차례 11·13·15: 나누기는 하나, 비율은 dna가, 안쪽 칸은 `칸_키`로 펴서 보낸다).
+ * 읽는 곳(TrendReader)은 기간(최근 N일)을 쥐고 있고, 실패는 던진다(묻기가 받아 알린다)
+ * @intent principle:code.ports-adapters@1 principle:code.pure-largest@1
+ */
+import { LEAK_CAUSES, SETUP_OUTCOMES, type EventKind } from "./event";
+import type { Answer, QuestionArgs, QuestionId } from "./questions";
+import { QUESTIONS } from "./questions";
+
+export type Filter = { key: string; operator: "eq" | "neq"; value: string } | { key: string; operator: "is_set" | "is_not_set" };
+/** 사건 하나를 속성 하나(by)로 나눈 기간 전체의 값 하나. property는 sum·avg·p50·max가 셈하는 수 칸 */
+export type TrendAsk = { event: EventKind; by: string; measure: "total" | "sum" | "avg" | "p50" | "max"; property?: string; filters?: readonly Filter[] };
+export type EventRow = { uuid: string; timestamp: string; properties: Record<string, unknown> };
+
+/** 읽는 곳: 나눈 값(속성이 없으면 빈 글)마다 값 하나, 그리고 원본 사건 줄. 기간은 읽는 곳이 쥔다 */
+export interface TrendReader {
+  trend(a: TrendAsk): Promise<ReadonlyMap<string, number | null>>;
+  events(event: EventKind, filters?: readonly Filter[]): Promise<readonly EventRow[]>;
+}
+
+type Cell = string | number | null;
+type Row = Cell[];
+const LIMIT = 500;
+
+/** 나눈 값이 이 값인 줄만(빈 글은 그 속성이 없는 줄) */
+export const whereIs = (key: string, label: string): Filter => (label === "" ? { key, operator: "is_not_set" } : { key, operator: "eq", value: label });
+const eq = (key: string, value: string): Filter => ({ key, operator: "eq", value });
+
+const round = (v: number | null | undefined, digits = 0): number | null => (v === null || v === undefined || !Number.isFinite(v) ? null : Math.round(v * 10 ** digits) / 10 ** digits);
+const label = (k: string): string | null => (k === "" ? null : k);
+const n = (m: ReadonlyMap<string, number | null>, k: string): number => m.get(k) ?? 0;
+const keysOf = (...ms: ReadonlyMap<string, unknown>[]): string[] => [...new Set(ms.flatMap((m) => [...m.keys()]))];
+const byText = (a: Cell, b: Cell) => String(a ?? "").localeCompare(String(b ?? ""));
+/** 앞 열부터 견주는 차례(desc는 큰 것이 먼저) */
+const order = (...cols: [number, "asc" | "desc"][]) => (a: Row, b: Row): number => {
+  for (const [i, dir] of cols) {
+    const x = a[i] ?? null, y = b[i] ?? null;
+    const c = typeof x === "number" && typeof y === "number" ? x - y : byText(x, y);
+    if (c) return dir === "asc" ? c : -c;
+  }
+  return 0;
+};
+
+/** 같은 나눔(by)에 여러 열: 열마다 질의 하나를 함께 보낸다 */
+async function columns<T extends string>(r: TrendReader, by: string, cols: Record<T, Omit<TrendAsk, "by">>, filters: readonly Filter[] = []): Promise<Record<T, ReadonlyMap<string, number | null>>> {
+  const names = Object.keys(cols) as T[];
+  const got = await Promise.all(names.map((c) => r.trend({ ...cols[c], by, filters: [...filters, ...(cols[c].filters ?? [])] })));
+  return Object.fromEntries(names.map((c, i) => [c, got[i]!])) as Record<T, ReadonlyMap<string, number | null>>;
+}
+const total = (event: EventKind, ...filters: Filter[]): Omit<TrendAsk, "by"> => ({ event, measure: "total", filters });
+const of = (event: EventKind, measure: TrendAsk["measure"], property: string, ...filters: Filter[]): Omit<TrendAsk, "by"> => ({ event, measure, property, filters });
+
+/** 두 속성으로 묶기(나누기는 하나라): 첫 속성으로 나눈 값마다 거르고 둘째 속성으로 다시 묻는다 */
+async function twoBy(r: TrendReader, first: string, firstOf: Omit<TrendAsk, "by">[], second: string, rows: (filters: readonly Filter[]) => Promise<Row[]>): Promise<Row[]> {
+  const heads = await Promise.all(firstOf.map((a) => r.trend({ ...a, by: first })));
+  const parts = await Promise.all(keysOf(...heads).map(async (k) => (await rows([whereIs(first, k)])).map((row) => [label(k), ...row])));
+  return parts.flat();
+}
+
+async function blockedLeaked(r: TrendReader, by: string, filters: readonly Filter[] = []): Promise<Row[]> {
+  const c = await columns(r, by, { blocked: total("rule.blocked"), leaked: total("rule.leaked") }, filters);
+  return keysOf(c.blocked, c.leaked).map((k) => [label(k), n(c.blocked, k), n(c.leaked, k)]);
+}
+
+/** 고장 하나: 같은 규칙·같은 ref의 샌 줄들(ref가 없는 줄은 줄 하나가 고장 하나) */
+export type Incident = { rule: string; ref: string | null; happened: string | null; recorded: string; fixedAt: string | null; fixed: string | null };
+
+/**
+ * 샌 줄(rule.leaked) → 고장들(순수): 샌 때는 줄들의 happened 가운데 가장 이른 것, 적은 때는 가장 이른 줄, 반영은 fixed가 있는 줄 가운데 가장 이른 반영한 때(fixed_at, 없으면 적은 때)와 그 주소.
+ * 고장 하나를 여러 번 적어도(처음 적고 반영한 뒤 같은 ref로 다시) 한 번만 센다
+ * @intent principle:meta.measure@3 principle:data.facts-only@3
+ */
+export function incidentsOf(rows: readonly EventRow[]): Incident[] {
+  const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+  const min = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : a < b ? a : b);
+  const out = new Map<string, Incident>();
+  for (const e of [...rows].sort((a, b) => byText(a.timestamp, b.timestamp))) {
+    const rule = str(e.properties.rule) ?? "unknown", ref = str(e.properties.ref), fixed = str(e.properties.fixed);
+    const key = ref === null ? `${rule}\u0000#${e.uuid}` : `${rule}\u0000${ref}`;
+    const was = out.get(key) ?? { rule, ref, happened: null, recorded: e.timestamp, fixedAt: null, fixed: null };
+    // 반영한 때는 그 줄이 적은 fixed_at(고친 PR이 합쳐진 때 같은 사실), 없으면 적은 때. 반영 줄이 여럿이면 가장 이른 반영
+    const at = fixed ? (str(e.properties.fixed_at) ?? e.timestamp) : null;
+    out.set(key, { ...was, happened: min(was.happened, str(e.properties.happened)), ...(at && (was.fixedAt === null || at < was.fixedAt) ? { fixedAt: at, fixed } : {}) });
+  }
+  return [...out.values()];
+}
+
+const median = (xs: readonly number[]): number | null => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+const hours = (from: string, to: string): number | null => { const d = Date.parse(to) - Date.parse(from); return Number.isFinite(d) ? Math.max(0, d) / 3_600_000 : null; };
+
+type Recipe = (r: TrendReader, a: QuestionArgs) => Promise<Row[]>;
+
+/** 질문 → 답 짓기(답의 열 차례는 질문 선언의 columns와 같다) */
+export const RECIPES: Record<QuestionId, Recipe> = {
+  "by-rule": async (r) => (await blockedLeaked(r, "rule")).sort(order([2, "desc"], [1, "desc"], [0, "asc"])),
+  "by-repo": async (r) => (await blockedLeaked(r, "repo")).sort(order([2, "desc"], [1, "desc"], [0, "asc"])),
+  "by-rev": async (r, a) => (await blockedLeaked(r, "rev", [eq("rule", a.rule ?? "")])).map(([k, ...rest]): Row => [k !== null && k !== undefined && /^\d+$/.test(String(k)) ? Number(k) : (k ?? null), ...rest]).sort(order([0, "asc"])),
+  roots: async (r) => {
+    const by = new Map<string, Incident[]>();
+    for (const i of incidentsOf(await r.events("rule.leaked"))) by.set(i.rule, [...(by.get(i.rule) ?? []), i]);
+    return [...by].map(([rule, xs]): Row => {
+      const lags = xs.flatMap((i) => (i.happened && i.fixedAt ? [hours(i.happened, i.fixedAt)] : [])).filter((h): h is number => h !== null);
+      const fixed = xs.filter((i) => i.fixedAt !== null).length;
+      const last = xs.map((i) => i.happened ?? i.recorded).sort().at(-1)!;
+      return [rule, xs.length, fixed, xs.length - fixed, round(median(lags), 1), lags.length ? round(Math.max(...lags), 1) : null, last];
+    }).sort(order([1, "desc"], [0, "asc"]));
+  },
+  "roots-open": async (r) => incidentsOf(await r.events("rule.leaked")).filter((i) => i.ref !== null && i.fixedAt === null).map((i): Row => [i.rule, i.ref, i.happened, i.recorded]).sort(order([3, "asc"])),
+  "leak-causes": async (r) => {
+    const c = await columns(r, "rule", Object.fromEntries(LEAK_CAUSES.map((x) => [x, total("rule.leaked", eq("cause", x))])) as Record<(typeof LEAK_CAUSES)[number], Omit<TrendAsk, "by">>);
+    const rows = keysOf(...Object.values(c)).map((k) => [label(k), ...LEAK_CAUSES.map((x) => n(c[x], k))]);
+    const sum = (row: Row) => row.slice(1).reduce<number>((s, v) => s + Number(v), 0);
+    return rows.sort((x, y) => sum(y) - sum(x) || byText(x[0]!, y[0]!));
+  },
+  rates: async (r) => {
+    const c = await columns(r, "repo", { sessions: total("session.started"), turns: total("turn.ended"), blocked: total("rule.blocked"), leaked: total("rule.leaked"), asked: total("correction.asked") });
+    const per100 = (x: number, s: number) => (s === 0 ? null : round((x * 100) / s, 1));
+    return keysOf(...Object.values(c)).map((k) => {
+      const s = n(c.sessions, k), b = n(c.blocked, k), l = n(c.leaked, k);
+      return [label(k), s, n(c.turns, k), b, l, per100(b, s), per100(l, s), n(c.asked, k)];
+    }).sort(order([1, "desc"], [0, "asc"]));
+  },
+  // 색인 노출(session.started의 index: `id@판` 목록)은 원본 줄을 펼쳐 세고, 연 때(rule.opened)와 규칙 id로 맞춘다.
+  // 실린 세션은 세션 id마다 한 번 센다: 이어 열기·압축마다 session.started가 다시 와서, 줄을 세면 세션 수의 세 배쯤이 됐다(2026-11-24, 시작 5,993줄에 세션 1,932개). 세션 id가 없는 줄은 줄마다 센다
+  opened: async (r) => {
+    const [started, opened] = await Promise.all([r.events("session.started"), r.trend({ event: "rule.opened", by: "rule", measure: "total" })]);
+    const exposed = new Map<string, Set<string>>();
+    for (const e of started) {
+      const who = typeof e.properties.session === "string" ? e.properties.session : e.uuid;
+      for (const x of Array.isArray(e.properties.index) ? e.properties.index : []) { const id = String(x).split("@")[0]!; const s = exposed.get(id) ?? new Set<string>(); s.add(who); exposed.set(id, s); }
+    }
+    return [...exposed].map(([k, s]) => [k, s.size, n(opened, k)] as Row).sort(order([2, "asc"], [1, "desc"], [0, "asc"]));
+  },
+  // 턴의 입력 토큰 = 입력 + 캐시 읽기 + 캐시 쓰기(토큰을 적은 턴마다 평균)
+  context: async (r) => twoBy(r, "repo", [total("session.started"), total("turn.ended")], "dna", async (f) => {
+    const c = await columns(r, "dna", { sessions: total("session.started"), chars: of("session.started", "avg", "chars"), turns: total("turn.ended"), counted: total("turn.ended", { key: "tokens_input", operator: "is_set" }), input: of("turn.ended", "sum", "tokens_input"), read: of("turn.ended", "sum", "tokens_cacheRead"), write: of("turn.ended", "sum", "tokens_cacheWrite") }, f);
+    return keysOf(c.sessions, c.turns).map((k) => { const m = n(c.counted, k); return [label(k), n(c.sessions, k), round(c.chars.get(k)), n(c.turns, k), m === 0 ? null : round((n(c.input, k) + n(c.read, k) + n(c.write, k)) / m)]; });
+  }).then((rows) => rows.sort(order([0, "asc"], [1, "asc"]))),
+  commands: async (r) => {
+    const c = await columns(r, "command", { runs: total("command.ran"), failed: total("command.ran", { key: "exit", operator: "is_set" }, { key: "exit", operator: "neq", value: "0" }), avg: of("command.ran", "avg", "ms"), max: of("command.ran", "max", "ms") });
+    return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.failed, k), round(c.avg.get(k)), round(c.max.get(k))] as Row).sort(order([1, "desc"], [0, "asc"]));
+  },
+  sources: async (r) => {
+    const c = await columns(r, "repo", { reads: total("source.read"), docs: of("source.read", "avg", "docs"), rows: of("source.read", "avg", "rows"), auth: of("source.read", "sum", "unread_auth"), network: of("source.read", "sum", "unread_network"), missing: of("source.read", "sum", "unread_missing") });
+    return keysOf(c.reads).map((k) => [label(k), n(c.reads, k), round(c.docs.get(k), 1), round(c.rows.get(k), 1), n(c.auth, k), n(c.network, k), n(c.missing, k)] as Row).sort(order([1, "desc"], [0, "asc"]));
+  },
+  composed: async (r) => twoBy(r, "repo", [total("context.composed")], "dna", async (f) => {
+    const c = await columns(r, "dna", { times: total("context.composed"), always: of("context.composed", "avg", "always"), indexed: of("context.composed", "avg", "indexed"), path: of("context.composed", "avg", "pathRules"), chars: of("context.composed", "avg", "chars") }, f);
+    return keysOf(c.times).map((k) => [label(k), n(c.times, k), round(c.always.get(k), 1), round(c.indexed.get(k), 1), round(c.path.get(k), 1), round(c.chars.get(k))]);
+  }).then((rows) => rows.sort(order([0, "asc"], [1, "asc"]))),
+  hooks: async (r) => {
+    const c = await columns(r, "hook", { runs: total("hook.ran"), block: total("hook.ran", eq("verdict", "block")), note: total("hook.ran", eq("verdict", "note")), crashed: total("hook.ran", { key: "crashed", operator: "is_set" }), avg: of("hook.ran", "avg", "ms"), max: of("hook.ran", "max", "ms") });
+    return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.block, k), n(c.note, k), n(c.crashed, k), round(c.avg.get(k)), round(c.max.get(k))] as Row).sort(order([1, "desc"], [0, "asc"]));
+  },
+  models: async (r) => {
+    const c = await columns(r, "model", { calls: total("llm.called"), input: of("llm.called", "sum", "tokens_input"), output: of("llm.called", "sum", "tokens_output"), read: of("llm.called", "sum", "tokens_cacheRead"), write: of("llm.called", "sum", "tokens_cacheWrite"), ms: of("llm.called", "avg", "ms") });
+    return keysOf(c.calls).map((k) => [label(k), n(c.calls, k), n(c.input, k), n(c.output, k), n(c.read, k), n(c.write, k), round(c.ms.get(k))] as Row).sort(order([1, "desc"], [0, "asc"]));
+  },
+  setup: async (r) => {
+    const c = await columns(r, "repo", Object.fromEntries(SETUP_OUTCOMES.map((o) => [o, total("setup.prepared", eq("outcome", o))])) as Record<(typeof SETUP_OUTCOMES)[number], Omit<TrendAsk, "by">>);
+    return keysOf(...Object.values(c)).map((k) => [label(k), ...SETUP_OUTCOMES.map((o) => n(c[o], k))] as Row).sort(order([4, "desc"], [0, "asc"]));
+  },
+  ci: async (r) => twoBy(r, "repo", [total("ci.ran")], "job", async (f) => {
+    const c = await columns(r, "job", { runs: total("ci.ran"), success: total("ci.ran", eq("outcome", "success")), failure: total("ci.ran", eq("outcome", "failure")), merged: total("ci.ran", eq("merged", "true")) }, f);
+    return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.success, k), n(c.failure, k), n(c.merged, k)]);
+  }).then((rows) => rows.sort(order([0, "asc"], [1, "asc"]))),
+  // 그때 스스로 정함(self)·알린 뒤 정함(hook)·규칙 아님·거르기가 놓침(cue 없이 규칙으로 간 것)·걸린 초(중앙값·최대)
+  said: async (r) => {
+    const s = "said.settled" as const;
+    const c = await columns(r, "repo", { all: total(s), self: total(s, eq("found", "self")), hooked: total(s, eq("found", "hook")), notRule: total(s, eq("settle", "not-rule")), cueMissed: total(s, eq("cue", "false"), { key: "settle", operator: "neq", value: "not-rule" }), median: of(s, "p50", "ms"), max: of(s, "max", "ms") });
+    const sec = (v: number | null | undefined) => (v === null || v === undefined ? null : round(v / 1000));
+    return keysOf(c.all).map((k) => [label(k), n(c.self, k), n(c.hooked, k), n(c.notRule, k), n(c.cueMissed, k), sec(c.median.get(k)), sec(c.max.get(k))] as Row).sort(order([0, "asc"]));
+  },
+  // 알린 글(said.nudged의 said, 0.289.0 훅은 saids 목록)을 펼쳐 정한 글(said.settled의 said)과 맞춘다
+  "said-open": async (r) => {
+    const [nudged, settled] = await Promise.all([r.events("said.nudged"), r.events("said.settled")]);
+    const done = new Set(settled.map((e) => String(e.properties.said)));
+    const open = new Map<string, { repo: Cell; at: string }>();
+    for (const e of nudged) {
+      const saids = e.properties.said !== undefined ? [e.properties.said] : Array.isArray(e.properties.saids) ? e.properties.saids : [];
+      for (const x of saids.map(String)) {
+        if (done.has(x)) continue;
+        const was = open.get(x);
+        if (!was || e.timestamp < was.at) open.set(x, { repo: typeof e.properties.repo === "string" ? e.properties.repo : null, at: e.timestamp });
+      }
+    }
+    return [...open].map(([k, v]) => [k, v.repo, v.at] as Row).sort(order([2, "asc"]));
+  },
+};
+
+/** 질문 하나의 답: 짓고 줄 수를 상한까지 자른다 */
+export async function answerOf(r: TrendReader, id: QuestionId, a: QuestionArgs): Promise<Answer> {
+  const q = QUESTIONS.find((x) => x.id === id)!;
+  return { columns: q.columns, rows: (await RECIPES[id](r, a)).slice(0, LIMIT) };
+}

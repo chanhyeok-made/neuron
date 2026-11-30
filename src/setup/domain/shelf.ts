@@ -1,0 +1,73 @@
+/**
+ * 받은 선반 하나를 지시 글 절로 그린다(순수): 선반의 의도(규칙·맥락 사본)와 메모리 행마다 받는 줄의 깊이(domain/receives depthOf)로 싣는다.
+ * full은 전문, line은 굵은 머리와 한 줄(intent/format lineOf, 메모리는 제목), index는 id만(전문은 부를 때), none은 싣지 않는다. 안 씀인 의도·대체된 메모리는 싣지 않는다.
+ * 실린 의도는 맥락 묶음에 들어가 상한(context.maxListed)과 --loads에 그대로 센다(전문은 늘, 한 줄·색인은 부를 때 몫).
+ * 설계 문서 3700bfd1(2026-11-22)
+ * @intent principle:meta.lean-context@2 principle:code.same-check@1 principle:data.fail-loudly@1
+ */
+import type { Receive, ReceiveDepth } from "../../contracts/project";
+import { foldedIds, liveMemory, memoryLine, MEMORY_FIELDS, type MemoryRow } from "../../contracts/memory";
+import { conditionsOf, lineOf, parseIntents } from "../../intent/format";
+import { depthOf, receivesText } from "./receives";
+
+/** 선반에서 실은 것 하나: 의도 id(메모리 행이면 memory), 어떻게 실었나, 그 깊이를 준 줄의 까닭 */
+export type ShelfItem = { id: string; how: "full" | "index"; depth: Exclude<ReceiveDepth, "none">; why?: string };
+export type ShelfMemoryLoad = { depth: Exclude<ReceiveDepth, "none">; count: number; why?: string };
+
+const RETIRED = "안 씀";
+const whyOf = (l?: Receive) => (l ? l.why ?? receivesText([l]) : undefined);
+
+export function shelfSection(x: {
+  shelf: { id: string; name: string };
+  docs: readonly { topic: string; body: string }[];
+  memory?: { doc: string; rows: readonly MemoryRow[] };
+  lines: readonly Receive[];
+  when?: ReadonlySet<string>;
+  show: string;
+}): { body: string; items: (ShelfItem & { from: string })[]; memory: ShelfMemoryLoad[]; problems: string[] } {
+  const problems: string[] = [];
+  const items: (ShelfItem & { from: string })[] = [];
+  const full: string[] = [], line: string[] = [], index: string[] = [];
+  for (const d of x.docs) {
+    for (const it of parseIntents(d.body).intents) {
+      if (it.attrs?.["상태"] === RETIRED) continue;
+      const tags = it.attrs?.["적용 조건"] ? conditionsOf(it.attrs["적용 조건"]) : [];
+      const r = depthOf(x.lines, tags, x.when);
+      if (!r.ok) { problems.push(`선반 ${x.shelf.name}의 ${it.id}: ${r.error}`); continue; }
+      if (r.depth === "none") continue;
+      const why = whyOf(r.line);
+      items.push({ id: it.id, from: d.topic, how: r.depth === "full" ? "full" : "index", depth: r.depth, ...(why ? { why } : {}) });
+      if (r.depth === "full") full.push(`#### ${it.title}\n\`${it.id}\` · 판 ${it.rev}\n\n${it.text.trim()}`);
+      else if (r.depth === "line") { const l = lineOf(it); line.push(`- **${it.title}**${l && l !== it.title ? ` ${l}` : ""} \`${it.id}\``); }
+      else index.push(`\`${it.id}\``);
+    }
+  }
+  // 메모리: 쓰는 중이고 묶음에 접히지 않은 행(묶음은 한 줄로). 제목이 곧 한 줄이라 full·line이 같은 글이다
+  const memory: ShelfMemoryLoad[] = [];
+  const memLines: string[] = [];
+  let memIndex = 0;
+  if (x.memory) {
+    const folded = foldedIds(x.memory.rows);
+    const by = new Map<string, ShelfMemoryLoad>();
+    for (const row of liveMemory(x.memory.rows).filter((r) => !folded.has(r.id))) {
+      const w = row.values[MEMORY_FIELDS.when];
+      const r = depthOf(x.lines, typeof w === "string" && w.trim() ? conditionsOf(w) : [], x.when);
+      if (!r.ok) { problems.push(`선반 ${x.shelf.name}의 메모리 ${row.id.slice(0, 8)}: ${r.error}`); continue; }
+      if (r.depth === "none") continue;
+      const why = whyOf(r.line);
+      const key = `${r.depth}\n${why ?? ""}`;
+      by.set(key, { depth: r.depth, count: (by.get(key)?.count ?? 0) + 1, ...(why ? { why } : {}) });
+      if (r.depth === "index") memIndex++;
+      else memLines.push(memoryLine(row, x.memory.rows));
+    }
+    memory.push(...by.values());
+  }
+  const blocks = [
+    `선반 **${x.shelf.name}**(\`${x.shelf.id}\`)에서 받은 것이에요. 이 선반은 고치지 않고 주인에게 부탁해요. 한 줄·id만 실린 의도의 전문은 \`${x.show}\`로 읽어요.`,
+    ...full,
+    [...line, ...(index.length ? [`- 부를 때 읽는 것: ${index.join(" ")}`] : [])].join("\n"),
+    memLines.length ? `선반 메모리:\n${memLines.join("\n")}` : "",
+    memIndex ? `- 선반 메모리 ${memIndex}줄은 이 세션에 싣지 않았어요(선반 메모리 ${x.memory!.doc})` : "",
+  ].filter(Boolean);
+  return { body: items.length || memory.length ? blocks.join("\n\n") : "", items, memory, problems };
+}

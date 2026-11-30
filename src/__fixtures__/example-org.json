@@ -1,0 +1,40 @@
+{
+  "name": "example",
+  "registry": {
+    "scope": "@example",
+    "url": "https://npm.example.test/example/",
+    "downloadHost": "dl.example.test",
+    "tokenEnv": "DNA_NPM_TOKEN",
+    "readVault": "dna-npm-read"
+  },
+  "repo": "example-org/example-dna",
+  "app": { "name": "example-dna-update", "id": "1000", "actor": 1000, "keyVault": "dna-app-key", "environment": "dna-app" },
+  "ways": [
+    "보기 조직이 고른 일하는 법 한 줄이에요.",
+    "이 저장소에서 올린 내 PR은 CI가 초록이고 충돌이 없으면 내가 합쳐요."
+  ],
+  "people": { "approver": "승인자", "coordinator": "coordinator" },
+  "phone": {
+    "owner": "0000000000000a01",
+    "receiversKeyVault": "dna-phone-receivers-key",
+    "receiversKeySecret": "MB_RECEIVERS_KEY",
+    "services": {
+      "0000000000000a02": "보기 서비스 번호: 제품 주인이 아닌데 받는 번호"
+    }
+  },
+  "standIn": "mbd_[A-Za-z0-9_-]+",
+  "metrics": { "host": "https://metrics.example.test", "key": "trc_ing_example" },
+  "home": {
+    "meta": { "doc": "00000000-0000-4000-8000-00000000a001", "was": ["00000000-0000-4000-8000-00000000a002"] },
+    "principles": [
+      { "topic": "principles-data", "doc": "00000000-0000-4000-8000-00000000a003", "was": ["00000000-0000-4000-8000-00000000a004"] },
+      { "topic": "principles-code", "doc": "00000000-0000-4000-8000-00000000a005", "was": ["00000000-0000-4000-8000-00000000a006"] }
+    ],
+    "proposals": "00000000-0000-4000-8000-00000000a007",
+    "calendar": "00000000-0000-4000-8000-00000000a008",
+    "space": "00000000-0000-4000-8000-00000000a009",
+    "feedback": "00000000-0000-4000-8000-00000000a00a",
+    "products": "00000000-0000-4000-8000-00000000a00b",
+    "projects": "00000000-0000-4000-8000-00000000a00c"
+  }
+}

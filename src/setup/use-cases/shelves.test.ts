@@ -1,0 +1,62 @@
+/**
+ * 받는 선반을 선언에 얹기·새 선반: 받는 줄이 없으면 선언 그대로(지시 글이 바이트까지 같다), 선반 자리는 세우지 않고, 못 읽은 선반은 알리고 빼고 세운다
+ * @intent principle:data.fail-loudly@1 principle:meta.layers@4
+ */
+import { describe, expect, it } from "vitest";
+import type { ProjectRecord, ProjectStore } from "../../contracts/project";
+import type { FoundPart, SourceStore } from "../../contracts/source";
+import type { DnaConfig } from "../domain/config";
+import { newShelf, shelfIntent, withShelves } from "./shelves";
+
+const S = "bcaae1db-8261-494f-8c9a-d3bcc3fc3a37";
+const shelf: ProjectRecord = { id: S, name: "운영 배움", home: "H-S", kind: "shelf" };
+const me: ProjectRecord = { id: "P", name: "helper", home: "H-P" };
+const list = (ps: ProjectRecord[]): ProjectStore => ({ byHome: async () => ({ ok: true, project: null }), all: async () => ({ ok: true, projects: ps }) }) as unknown as ProjectStore;
+const parts: FoundPart[] = [{ part: "rules", ref: "R", topic: "rules" }, { part: "context", ref: "C", topic: "context" }, { part: "memory", ref: "M", topic: "memory" }, { part: "changelog", ref: "L", topic: "changelog" }] as FoundPart[];
+const storeOf = (ok: boolean) => () => ({ parts: async () => (ok ? { ok: true, parts, loose: [] } : { ok: false, error: "404" }) }) as unknown as SourceStore;
+const config = { project: { name: "helper", id: "P" }, intent: { source: { kind: "x", origin: "o" }, home: "H-P", docs: [{ topic: "own", doc: "O" }], owns: ["own", "meta"], changelog: "OL", dir: "intents" } } as unknown as DnaConfig;
+
+describe("withShelves", () => {
+  it("받는 줄이 없거나 이 세션 번호의 줄이 아니면 선언 그대로(같은 객체)", async () => {
+    expect((await withShelves(list([me, shelf]), storeOf(true), config, undefined)).config).toBe(config);
+    const mine = { ...me, receives: [{ shelf: S, depth: "line" as const, number: "0123456789abcdef" }] };
+    expect((await withShelves(list([mine, shelf]), storeOf(true), config, "0000000000000000")).config).toBe(config);
+  });
+  it("줄의 선반마다 규칙·맥락과 메모리를 얹는다(사본 이름은 선반 id 앞 8자로 겹치지 않게)", async () => {
+    const lines = [{ shelf: S, depth: "line" as const, why: "운영" }];
+    const r = await withShelves(list([{ ...me, receives: lines }, shelf]), storeOf(true), config, undefined);
+    expect(r.problems).toEqual([]);
+    expect(r.config.intent!.shelves).toEqual([{ id: S, name: "운영 배움", docs: [{ topic: "shelf-bcaae1db-rules", doc: "R", layer: "rule" }, { topic: "shelf-bcaae1db-context", doc: "C", layer: "context" }], memory: "M", lines }]);
+    expect(r.config.intent!.docs).toEqual(config.intent!.docs);
+  });
+  it("세션 프로젝트가 선반이면 세우지 않고, 못 읽은 선반·선반 아닌 줄은 알리고 빼고 세운다", async () => {
+    expect((await withShelves(list([{ ...shelf, id: "P" }]), storeOf(true), config, undefined)).fatal).toContain("선반은 세션을 열지 않아요");
+    const r = await withShelves(list([{ ...me, receives: [{ shelf: S, depth: "line" }] }, shelf]), storeOf(false), config, undefined);
+    expect(r.config).toBe(config);
+    expect(r.problems).toEqual([expect.stringContaining("project-key")]);
+    const bad = await withShelves(list([{ ...me, receivesError: "틀림" }, shelf]), storeOf(true), config, undefined);
+    expect(bad.problems).toEqual([expect.stringContaining("틀림")]);
+  });
+});
+
+describe("선반 세우기와 선반 의도", () => {
+  it("다 만든 뒤에 종류가 선반인 행을 더하고, 같은 이름의 선반이 있으면 만들지 않으며, 같은 이름의 프로젝트면 멈춘다", async () => {
+    const added: unknown[] = [];
+    const made: string[] = [];
+    const ports = (ps: ProjectRecord[]) => ({
+      projects: { all: async () => ({ ok: true as const, projects: ps }), add: async (p: unknown) => { added.push(p); return { ok: true as const, id: "NEW" }; } },
+      top: async () => ({ ok: true as const, id: "H-NEW" }),
+      sourceAt: () => ({ provision: async (s: { part: string }) => { made.push(s.part); return { ok: true, ref: s.part }; } }) as unknown as SourceStore,
+    });
+    expect(await newShelf(ports([me]), "운영 배움", { name: "주인" })).toEqual({ ok: true, created: true, shelf: { id: "NEW", name: "운영 배움", home: "H-NEW" }, added: ["rules", "context", "memory", "changelog"] });
+    expect(made).toEqual(["rules", "context", "memory", "changelog"]);
+    expect(added).toEqual([{ name: "운영 배움", home: "H-NEW", kind: "shelf" }]);
+    expect(await newShelf(ports([shelf]), "운영 배움", { name: "주인" })).toMatchObject({ ok: true, created: false, added: [] });
+    expect(await newShelf(ports([{ ...me, name: "운영 배움" }]), "운영 배움", { name: "주인" })).toMatchObject({ ok: false });
+  });
+  it("선반 의도는 이 프로젝트의 문서·주인 자리를 빼고 선반의 부분과 바뀐 기록만 쓴다", () => {
+    const r = shelfIntent(config.intent!, shelf, parts);
+    expect(r.ok && { docs: r.intent.docs, owns: r.intent.owns, changelog: r.intent.changelog, home: r.intent.home }).toEqual({ docs: [{ topic: "rules", doc: "R", layer: "rule" }, { topic: "context", doc: "C", layer: "context" }], owns: ["rules", "context"], changelog: "L", home: "H-S" });
+    expect(shelfIntent(config.intent!, shelf, parts.filter((p) => p.part !== "changelog"))).toMatchObject({ ok: false, error: expect.stringContaining("바뀐 기록") });
+  });
+});

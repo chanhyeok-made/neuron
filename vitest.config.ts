@@ -1,0 +1,4 @@
+/** 시험 설정: 시험 한 번의 임시 폴더(vitest.tmp.ts)와, 시험 파일마다 시험 조립을 두는 것(src/__fixtures__/test-setup.ts: 틀의 모듈은 조립을 문에서 받는다). 나머지는 vitest 기본값 */
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({ test: { globalSetup: ["./vitest.tmp.ts"], setupFiles: ["./src/__fixtures__/test-setup.ts"] } });

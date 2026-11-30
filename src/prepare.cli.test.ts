@@ -1,0 +1,178 @@
+/**
+ * prepare가 멈추면 까닭은 stderr의 마지막 줄이다: 부르는 쪽(자리)은 실패면 stderr를 보여 주는데, 알림(적용 조건)만 stderr에 있으면 그것이 까닭처럼 보였다
+ * (전화 대화 de7767ad0938190dc174 차례 1, 2026-11-15)
+ * @intent principle:data.fail-loudly@1
+ */
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { EXAMPLE_SOURCES, sourceOriginEnv } from "./__fixtures__/example-assembly";
+
+/** 기본 원천 종류의 주소를 바꾸는 환경 변수(그 종류가 정한 이름)와 예 키 이름 */
+const ORIGIN_ENV = sourceOriginEnv({ origin: EXAMPLE_SOURCES.trusted[0]!, docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" })!;
+import { HOOK_DEADLINE_ENV, HOOK_RESERVE_MS } from "./setup/domain/hook-io";
+import { PAST_DEADLINE } from "./setup/domain/source-snapshot";
+
+const BIN = fileURLToPath(new URL("./__fixtures__/example-bin.mjs", import.meta.url));
+const made: string[] = [];
+afterEach(() => { for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
+describe("prepare의 실패 까닭", () => {
+  it("원천을 못 읽어 멈추면 까닭이 stderr의 마지막 줄이고 끝 코드는 1이다(적용 조건 알림이 앞에 있어도)", () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "dna-prepare-")));
+    made.push(home);
+    const repo = join(home, "repo");
+    mkdirSync(join(repo, ".dna"), { recursive: true });
+    mkdirSync(join(home, "claude"));
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
+    writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${EXAMPLE_SOURCES.trusted[0]}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [] } };\n`);
+    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", [ORIGIN_ENV]: "http://127.0.0.1:9", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", when: ["x"] }) };
+    const r = spawnSync(process.execPath, [BIN, "prepare"], { cwd: repo, encoding: "utf8", env });
+    const lines = r.stderr.trim().split("\n");
+    expect([r.status, lines[0]!.startsWith("적용 조건: x"), lines.at(-1)!.startsWith("지시 글을 세우지 못했어요"), lines.at(-1)!.includes("원천 키(DOCS_KEY)가 없어요"), r.stdout.includes("세우지 못했어요")]).toEqual([1, true, true, true, false]);
+  }, 120_000);
+});
+
+/**
+ * 원천이 느려도 세션이 뜬다: 시작 훅(prepare --hook)은 부른 쪽이 끊을 때(훅 기한) 전에 끝나고, 지난 사본으로 열었다고 알린다.
+ * 2026-11-15 원천이 한 읽기에 10~30초 걸려 prepare가 60초에 끊기고(code null) 시작 훅 증거가 서지 않아 자리가 14번 띄우지 못했다(전화 대화 3437c6bb31eabe2fbe7c)
+ * @intent principle:code.contain-failure@1
+ */
+describe("느린 원천과 시작 훅", () => {
+  it("원천이 답하지 않아도 prepare --hook은 0으로 끝나고 사본·기한 소진을 알린다", async () => {
+    let hang = false;
+    const asked: string[] = [];
+    const server = createServer((q, res) => {
+      asked.push(`${q.url}`);
+      if (hang) return; // 답하지 않는다(끊지도 않는다)
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ title: "규칙", body: "데모 규칙이에요.\n", revision: 1 }));
+    });
+    await new Promise<void>((go) => server.listen(0, "127.0.0.1", go));
+    try {
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const home = realpathSync(mkdtempSync(join(tmpdir(), "dna-slow-")));
+      made.push(home);
+      const repo = join(home, "repo");
+      mkdirSync(join(repo, ".dna"), { recursive: true });
+      mkdirSync(join(home, "claude"));
+      writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
+      writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
+      const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", [ORIGIN_ENV]: origin, DOCS_KEY: "k", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo" }) };
+      const run = (args: string[], more: Record<string, string> = {}) => new Promise<{ code: number | null; out: string }>((done) => {
+        const p = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...env, ...more } });
+        let out = "";
+        p.stdout.on("data", (d) => (out += d));
+        p.on("close", (code) => done({ code, out }));
+      });
+      // 원천이 답할 때 한 번 세워 기기에 사본을 둔다
+      expect((await run(["prepare"])).code).toBe(0);
+      expect(asked.some((u) => u.includes("doc-1"))).toBe(true);
+      // 사본을 묵혀(그대로 쓰는 동안을 넘겨) 다음 띄우기가 원천에 묻게 한다
+      const src = join(home, ".dna", "source");
+      for (const d of readdirSync(src)) for (const f of readdirSync(join(src, d)).filter((n) => n.endsWith(".json"))) {
+        const p = join(src, d, f);
+        const j = JSON.parse(readFileSync(p, "utf8")) as { at: number };
+        writeFileSync(p, JSON.stringify({ ...j, at: j.at - 3_600_000 }));
+      }
+      // 이제 원천은 답하지 않는다. 읽기 하나가 10초 × 세 번을 기다리던 판에서는 기한 안에 끝나지 못했다.
+      // 남길 몫 위로 2초의 요청 예산을 준다. CLI 로딩 중 소진되면 요청을 생략하는 것도 정상이다.
+      // 벽시계 속도나 요청 시작을 요구하지 않고 사본으로 복구한 실제 결과를 본다(기한 계산은 hook-io의 순수 시험).
+      hang = true;
+      asked.length = 0;
+      const deadline = HOOK_RESERVE_MS + 2_000;
+      const r = await run(["prepare", "--hook"], { [HOOK_DEADLINE_ENV]: String(Date.now() + deadline) });
+      const context = String(JSON.parse(r.out || "{}").hookSpecificOutput?.additionalContext ?? "");
+      expect([r.code, context.includes("이 기기의 사본"), context.includes("열었어요"), context.includes(PAST_DEADLINE), context.includes("doc-1")]).toEqual([0, true, true, true, true]);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }, 120_000);
+});
+
+/**
+ * 시작 훅(prepare --hook)은 prepare 갈래에 닿기 전에 멈춰도 세션을 막지 않는다: 끝 코드 0이고, 멈춘 까닭을 시작 글로 싣는다.
+ * 2026-11-17 키를 세션에 주지 않는 저장소 없는 pi 자리에서 세션 설정의 프로젝트를 읽다(원천 키 없음) 1로 끝나 시작 증거가 .fail이 됐다(전화 대화 b2984334afe7b122ce54)
+ * @intent principle:code.contain-failure@1 principle:data.fail-loudly@1
+ */
+describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
+  const bare = () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "dna-prepare-bare-")));
+    made.push(home);
+    const place = join(home, "place");
+    mkdirSync(place);
+    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), DNA_HARNESS: "claude-code", [ORIGIN_ENV]: "http://127.0.0.1:9", DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p-1", harness: "pi" }) };
+    return { place, env };
+  };
+  it("원천 키가 없어 세션 설정의 프로젝트를 못 읽으면 prepare는 1, prepare --hook은 0이고 까닭을 시작 글로 싣는다", () => {
+    const { place, env } = bare();
+    const plain = spawnSync(process.execPath, [BIN, "prepare"], { cwd: place, encoding: "utf8", env });
+    const hook = spawnSync(process.execPath, [BIN, "prepare", "--hook"], { cwd: place, encoding: "utf8", env });
+    const context = String(JSON.parse(hook.stdout || "{}").hookSpecificOutput?.additionalContext ?? "");
+    expect([plain.status, hook.status, context.includes("dna 시작 훅(prepare)"), context.includes("원천 키(keys.source)가 없어"), hook.stderr.includes("원천 키(keys.source)가 없어")]).toEqual([1, 0, true, true, true]);
+  }, 120_000);
+});
+
+/**
+ * 세울 때 미리 받기(키 자신·바깥 글)는 이 실행이 정한 원천 키로만 묻는다: 정하기 전의 실행 환경에 있는 다른 키(저장소 키)로 키 자신을 묻거나 그 답을 그 키의 사본에 두지 않는다.
+ * 2026-11-26 0.454.0이 세션 설정의 키를 정하기 전에 실행 환경의 키로 GET agent/key를 띄웠다(판정 전화 대화 6830421d728ad01276b7)
+ * @intent rule:dna.key-no-fallback@1
+ */
+describe("미리 받기는 정한 키로만", () => {
+  const place = async (answer: (key: string | undefined, url: string) => { status: number; body: unknown }) => {
+    const seen: { url: string; key: string | undefined }[] = [];
+    const server = createServer((q, res) => {
+      const auth = q.headers.authorization;
+      const key = typeof auth === "string" ? auth.replace(/^Bearer /, "") : (q.headers["x-k"] as string | undefined);
+      seen.push({ url: `${q.url}`, key });
+      const a = answer(key, `${q.url}`);
+      res.writeHead(a.status, { "content-type": "application/json" });
+      res.end(JSON.stringify(a.body));
+    });
+    await new Promise<void>((go) => server.listen(0, "127.0.0.1", go));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const home = realpathSync(mkdtempSync(join(tmpdir(), "dna-warm-key-")));
+    made.push(home);
+    const repo = join(home, "repo");
+    mkdirSync(join(repo, ".dna"), { recursive: true });
+    mkdirSync(join(home, "claude"));
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
+    writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
+    // 실행 환경에는 저장소 키(DOCS_KEY)가 있고, 세션 설정은 다른 키 자리(SESSION_KEY)를 말한다
+    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", [ORIGIN_ENV]: origin, DOCS_KEY: "repo-key" };
+    const run = (session: object, more: Record<string, string> = {}, args: string[] = []) => new Promise<number | null>((done) => {
+      const p = spawn(process.execPath, [BIN, "prepare", ...args], { cwd: repo, env: { ...env, DNA_SESSION_CONFIG: JSON.stringify(session), ...more } });
+      p.stdout.resume();
+      p.stderr.resume();
+      p.on("close", (code) => done(code));
+    });
+    return { seen, run, close: () => { server.closeAllConnections(); server.close(); } };
+  };
+  const ok = (url: string) => ({ status: 200, body: url.includes("/agent/key") ? { name: "k", daysLeft: 30, access: { madeSpace: { id: "s-1", name: "w" }, spaces: [] } } : { title: "규칙", body: "데모 규칙이에요.\n", revision: 1 } });
+
+  it("세션 설정의 키가 있으면 키 자신도 문서도 그 키로만 묻고 세운다(prepare와 시작 훅)", async () => {
+    const p = await place((_k, url) => ok(url));
+    try {
+      const code = await p.run({ project: "demo", keys: { source: "SESSION_KEY" } }, { SESSION_KEY: "sess" });
+      const hook = await p.run({ project: "demo", keys: { source: "SESSION_KEY" } }, { SESSION_KEY: "sess" }, ["--hook"]);
+      expect([code, hook, [...new Set(p.seen.map((s) => s.key))], p.seen.some((s) => s.url.includes("/agent/key")), p.seen.some((s) => s.url.includes("doc-1"))]).toEqual([0, 0, ["sess"], true, true]);
+    } finally { p.close(); }
+  }, 120_000);
+
+  it("세션 설정의 키가 거절되거나 비면 멈추고, 다른 키로는 아무것도 묻지 않는다", async () => {
+    const p = await place((key, url) => (key === "sess" ? { status: 401, body: { error: "unauthorized" } } : ok(url)));
+    try {
+      const rejected = await p.run({ projectId: "p-1", keys: { source: "SESSION_KEY" } }, { SESSION_KEY: "sess" });
+      const empty = await p.run({ projectId: "p-1", keys: { source: "SESSION_KEY" } });
+      // 시작 훅도 같은 길이다(멈춰도 세션을 막지 않아 0으로 끝난다)
+      const hook = await p.run({ projectId: "p-1", keys: { source: "SESSION_KEY" } }, { SESSION_KEY: "sess" }, ["--hook"]);
+      expect([rejected, empty, hook, p.seen.some((s) => s.key === "sess"), p.seen.filter((s) => s.key !== "sess")]).toEqual([1, 1, 0, true, []]);
+    } finally { p.close(); }
+  }, 120_000);
+});
