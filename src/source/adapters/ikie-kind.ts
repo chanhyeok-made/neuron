@@ -11,8 +11,10 @@ export const IKIE_ORIGIN = "https://ikie.app";
 export const IKIE_ORIGIN_ENV = "IKIE_ORIGIN";
 /** ikie 원천 키가 든 환경 변수 이름: 모든 저장소가 같다 */
 export const IKIE_KEY_ENV = "IKIE_AGENT_KEY";
-/** ikie 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수 */
-export const IKIE_SETUP_KEY_ENV = "IKIE_SETUP_KEY";
+/** 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수: 넘기는 쪽(자리 플러그인 등)이 원천 종류를 몰라도 되게 조직·서비스 이름 없는 이름(대화 bef04ad0377b7e3a89d6) */
+export const SETUP_KEY_ENV = "DNA_SETUP_KEY";
+// @until 2026-12-31 옛 이름 받기를 걷는다(contracts/source.ts formerSetupEnv와 함께)
+export const FORMER_SETUP_KEY_ENV = "IKIE_SETUP_KEY";
 
 /**
  * ikie 원천(HTTP): GET {origin}{docPath의 {id}}, 머리글 {header}: 비밀(keyEnv 환경 변수). 답은 { body, revision }.
@@ -92,7 +94,7 @@ export const IKIE_KIND: SourceKind = {
   originEnvOf: (s) => s.originEnv ?? (s.origin.replace(/\/+$/, "") === IKIE_ORIGIN ? IKIE_ORIGIN_ENV : null),
   trustProblems,
   box,
-  key: { name: (project) => `ikie-key-${project}`, setupEnv: IKIE_SETUP_KEY_ENV },
+  key: { name: (project) => `ikie-key-${project}`, setupEnv: SETUP_KEY_ENV, formerSetupEnv: FORMER_SETUP_KEY_ENV },
   // 작업 문서는 ikie 도구(create_doc·edit_doc)로 쓴다: 그 역할 이름(조직 값 tools의 ikie 줄)
   workTool: "ikie",
   upgrade: (s) => {

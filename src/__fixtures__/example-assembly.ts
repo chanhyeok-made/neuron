@@ -42,7 +42,7 @@ export const EXAMPLE_SOURCES: InstalledSources = {
 };
 
 export const {
-  SOURCE_KINDS, kindName, sourceKindOf, sourceWireOf, keyProbeOf, sourceOriginEnv, sourceOriginOf, proposalBoxOf, keyNameOf, setupKeyEnvOfKind, workToolOfKind,
+  SOURCE_KINDS, kindName, sourceKindOf, sourceWireOf, keyProbeOf, sourceOriginEnv, sourceOriginOf, proposalBoxOf, keyNameOf, setupKeyEnvOfKind, withFormerSetupKey, workToolOfKind,
   sourceAdapterOf, sourceAdminOf, sourceStoreOf, keyBodiesOf, proposalsOf, worklogToolOf,
 } = setupSourceLookups(EXAMPLE_SOURCES);
 

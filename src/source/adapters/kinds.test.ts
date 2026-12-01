@@ -55,6 +55,22 @@ describe("기본 종류가 없는 표", () => {
   });
 });
 
+describe("설정 키의 옛 이름", () => {
+  // @until 2026-12-31 formerSetupEnv를 걷을 때 이 시험도 걷는다
+  const withFormer: InstalledSourceKind = { ...A, kind: { ...A.kind, key: { name: (p) => p, setupEnv: "NEW_KEY", formerSetupEnv: "OLD_KEY" } } };
+  const L = sourceLookups({ kinds: { a: withFormer, b: B } });
+  it("지금 이름이 비었을 때만 옛 이름의 값을 지금 이름으로 옮기고, 준 환경은 그대로 둔다", () => {
+    const env = { OLD_KEY: "old" };
+    expect(L.withFormerSetupKey("a", env)).toEqual({ OLD_KEY: "old", NEW_KEY: "old" });
+    expect(env).toEqual({ OLD_KEY: "old" });
+    expect(L.withFormerSetupKey("a", { OLD_KEY: "old", NEW_KEY: "new" })).toEqual({ OLD_KEY: "old", NEW_KEY: "new" });
+    const none = { X: "1" };
+    expect(L.withFormerSetupKey("a", none)).toBe(none);
+    const other = { OLD_KEY: "old" };
+    expect(L.withFormerSetupKey("b", other)).toBe(other);
+  });
+});
+
 describe("기본 종류가 있는 표", () => {
   it("kind를 비우면 표가 고른 기본 종류", () => {
     const L = sourceLookups({ default: "b", kinds: { a: A, b: B } });

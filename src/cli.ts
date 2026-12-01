@@ -16,7 +16,7 @@ import { homedir, tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { initTrailsAt, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor } from "./app";
+import { initTrailsAt, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, adoptFormerSetupKey, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor } from "./app";
 import { AUDIT_DEFAULTS, renderAudit } from "./testaudit/domain/audit";
 import { checkFloorArgs, floorAt } from "./floor/door";
 import { publishAt, publishSay } from "./publish/door";
@@ -306,6 +306,7 @@ if (initing) {
   // 세션이 준 원천 키·세션 설정(다른 프로젝트 것)은 이 실행에서 걷는다(initsWithSetupKey, 제보 17ce844a)
   // dna가 키를 만들지 않는 원천(setupKeyEnv null: 키가 없는 파일 원천, 사람이 준 키 하나를 쓰는 SQL 원천)은 키를 만들지 않고 그 원천에 바로 세운다
   const setupKeyEnv = setupKeyEnvOf(HOME_SOURCE);
+  adoptFormerSetupKey(HOME_SOURCE, process.env);
   const label = sourceLabelOf(HOME_SOURCE);
   // 원천에 세우는 차례는 use-cases/init-source: 만든 것마다 이 기기의 자취에 적어, 멈춘 뒤 다시 돌리면 이어 받는다(키·공간·홈·목록 행은 하나씩).
   // 다 세우고 끝 코드 0으로 끝나면 자취를 걷는다(apply가 뒤에서 멈추면 저장소의 선언도 되돌아가니 자취는 남아야 한다)
@@ -468,6 +469,7 @@ if (words[0] === "project" && words[1] === "new") {
   const name = words[2];
   const number = opt("number");
   const setupKeyEnv = setupKeyEnvOf(HOME_SOURCE) ?? "";
+  adoptFormerSetupKey(HOME_SOURCE, process.env);
   if (!setupKeyEnv || !HOME_SOURCE.keyEnv) done({ ok: false, error: `${sourceLabelOf(HOME_SOURCE)}는 dna가 키를 만들지 않는 원천이에요: 새 프로젝트는 그 저장소에서 ${DNA_CLI} init으로 세워요(설정 키가 없어요)` });
   const repoKeyEnv = HOME_SOURCE.keyEnv!;
   if (!name || !number) done({ ok: false, error: `쓰는 법: ${DNA_CLI} project new <이름> --number <번호(16자리)> [--json] (${setupKeyEnv}가 든 자리에서)` });

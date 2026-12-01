@@ -28,6 +28,8 @@ export type SourceLookups = {
   keyNameOf(kind: string | undefined, project: string): string | null;
   /** 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수: 그 종류가 정한다. dna가 키를 만들지 않는 종류(키가 없거나, 사람이 준 키 하나를 쓰는)면 null */
   setupKeyEnvOfKind(kind: string | undefined): string | null;
+  /** 환경에서 설정 키의 옛 이름(formerSetupEnv)을 지금 이름으로 옮긴 환경(지금 이름이 비었을 때만, 준 env는 그대로 둔다) */
+  withFormerSetupKey<E extends Readonly<Record<string, string | undefined>>>(kind: string | undefined, env: E): E;
   /** 작업 기록 도구의 역할 이름: 그 종류가 정한다. 작업 문서를 쓰는 도구가 없는 종류면 null */
   workToolOfKind(kind: string | undefined): string | null;
 };
@@ -67,6 +69,10 @@ export function sourceLookups(installed: InstalledSourceKinds): SourceLookups {
     },
     keyNameOf: (kind, project) => sourceKindOf(kind).key?.name(project) ?? null,
     setupKeyEnvOfKind: (kind) => sourceKindOf(kind).key?.setupEnv ?? null,
+    withFormerSetupKey: (kind, env) => {
+      const k = sourceKindOf(kind).key;
+      return k?.setupEnv && k.formerSetupEnv && !env[k.setupEnv] && env[k.formerSetupEnv] ? { ...env, [k.setupEnv]: env[k.formerSetupEnv] } : env;
+    },
     workToolOfKind: (kind) => sourceKindOf(kind).workTool ?? null,
   };
 }

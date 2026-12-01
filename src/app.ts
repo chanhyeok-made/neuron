@@ -160,6 +160,8 @@ export const sourceKeyNameOf = (s: DocSourceConfig, project: string): string | n
 export const sourceLabelOf = (s: DocSourceConfig): string => sources().sourceKindOf(s.kind).label;
 /** 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수: 원천 종류가 정한다. 키 없이 도는 원천이면 null(설정 키 없이 세운다) */
 export const setupKeyEnvOf = (s: DocSourceConfig): string | null => sources().setupKeyEnvOfKind(s.kind);
+/** 설정 키의 옛 이름(원천 종류의 key.formerSetupEnv)만 있으면 이 실행의 환경(process.env)에 지금 이름으로 옮긴다: 뒤의 읽기(키 넣기 뒤에도)가 모두 같은 환경을 본다 */
+export const adoptFormerSetupKey = (s: DocSourceConfig, env: NodeJS.ProcessEnv): void => { const e = sources().withFormerSetupKey(s.kind, env); if (e !== env) Object.assign(env, e); };
 export const kindName = (kind: string | undefined): string => sources().kindName(kind);
 export const sourceOriginOf = (s: DocSourceConfig, env: Env): string => sources().sourceOriginOf(s, env);
 
