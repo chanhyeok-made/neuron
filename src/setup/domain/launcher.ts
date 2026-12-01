@@ -6,6 +6,7 @@ import type { ExecutionBinding } from "./facts";
  * 레지스트리 키는 dna 모듈의 requires(꾸러미 받기)가 장소에 바라는 그대로다. 레지스트리 자리는 .npmrc 없이도 npm에 넘긴다(저장소 없는 자리).
  * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
  */
+import { PRODUCT } from "../../contracts/dna-package";
 import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PIN_VERSION, readVersion, VERSION_ENV } from "./pin";
 import { DNA_REGISTRY, NO_REGISTRY } from "./update";
 import { embedFunctions, embedValues } from "./script";
@@ -37,13 +38,23 @@ export function authFailed(npmStderr: string): boolean {
 }
 
 /**
- * 깔린 꾸러미 자리(DNA_PACKAGE_DIR)를 써도 되나(순수): 안 되면 까닭. 절대 경로이고, dna 꾸러미(이름)이고, 명령 입구(BIN_FILES 중 하나)가 있고, 판을 고정했으면 그 판이어야 한다.
+ * dna 꾸러미의 이름인가(순수): 조직 값에서 지은 이름(names)이거나, 범위가 무엇이든 제품 이름의 꾸러미(<범위>/<제품>·<제품>)다.
+ * 레지스트리가 없는 조직은 범위를 몰라 공개 레지스트리에 낸 꾸러미(예: npmjs의 <범위>/<제품>)의 이름을 지을 수 없다: 제품 이름으로 알아본다
+ * (2026-12-01 깨끗한 자리 시험: registry 없는 조직의 실행기가 npmjs에서 받은 꾸러미를 DNA_PACKAGE_DIR로 거절했다, 대화 90304c0d7ae949375c5f 차례 1)
+ */
+export function isDnaPackageName(name: unknown, names: readonly string[], product: string): boolean {
+  const n = String(name);
+  return names.includes(n) || n === product || (/^@[^/]+\//.test(n) && n.slice(n.indexOf('/') + 1) === product);
+}
+
+/**
+ * 깔린 꾸러미 자리(DNA_PACKAGE_DIR)를 써도 되나(순수): 안 되면 까닭. 절대 경로이고, dna 꾸러미(이름, isDnaPackageName)이고, 명령 입구(BIN_FILES 중 하나)가 있고, 판을 고정했으면 그 판이어야 한다.
  * 안 되면 레지스트리로 돌아가지 않는다: 준 쪽은 받기 토큰을 뺐을 수 있고, 다른 판을 조용히 띄우게 된다
  */
-export function packageDirProblem(dir: string, pkg: { name?: unknown; version?: unknown } | null, hasBin: boolean, names: readonly string[], want: string | undefined, bins: readonly string[]): string | null {
+export function packageDirProblem(dir: string, pkg: { name?: unknown; version?: unknown } | null, hasBin: boolean, names: readonly string[], product: string, want: string | undefined, bins: readonly string[]): string | null {
   if (!/^(\/|[A-Za-z]:[\\/])/.test(dir)) return `절대 경로가 아니에요(${dir})`;
   if (!pkg) return `${dir}에 package.json이 없어요`;
-  if (!names.includes(String(pkg.name))) return `${dir}는 dna 꾸러미가 아니에요(이름 ${String(pkg.name)})`;
+  if (!isDnaPackageName(pkg.name, names, product)) return `${dir}는 dna 꾸러미가 아니에요(이름 ${String(pkg.name)})`;
   if (!hasBin) return `${dir}에 명령 입구(${bins.join("·")})가 없어요`;
   if (want && pkg.version !== want) return `${dir}의 판(${String(pkg.version)})이 고정한 판(${want})과 달라요`;
   return null;
@@ -61,9 +72,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const { argv, env, execPath, exit, platform, stderr } = globalThis['process'];
-${embedValues({ VERSION_ENV, PIN_VERSION, LAUNCH_PACKAGE, LAUNCH_BEFORE, INSTALLED_NAMES, PACKAGE_DIR_ENV, BIN_FILES })}
+${embedValues({ VERSION_ENV, PIN_VERSION, LAUNCH_PACKAGE, LAUNCH_BEFORE, INSTALLED_NAMES, PRODUCT, PACKAGE_DIR_ENV, BIN_FILES })}
 ${embedValues({ DNA_REGISTRY, NO_REGISTRY })}
-${embedFunctions([readVersion, launchPackageOf, authFailed, registryArgs, npmUserConfig, packageDirProblem, ...HOOK_RUN_FUNCTIONS])}
+${embedFunctions([readVersion, launchPackageOf, authFailed, registryArgs, npmUserConfig, isDnaPackageName, packageDirProblem, ...HOOK_RUN_FUNCTIONS])}
 const root = ${execution ? JSON.stringify(execution.place) : "dirname(".repeat(depth) + "fileURLToPath(import.meta.url)" + ")".repeat(depth)};
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return null; } };
 const want = readVersion(env[VERSION_ENV]);
@@ -98,7 +109,7 @@ if (self) stderr.write('dna 실행기: 이 자리는 dna 자신이지만 의존�
 if (given) {
   const pkg = (() => { try { return JSON.parse(read(join(given, 'package.json')) ?? ''); } catch { return null; } })();
   const givenBin = binIn(given);
-  const bad = packageDirProblem(given, pkg, !!givenBin, INSTALLED_NAMES, want.version, BIN_FILES);
+  const bad = packageDirProblem(given, pkg, !!givenBin, INSTALLED_NAMES, PRODUCT, want.version, BIN_FILES);
   if (bad) { stderr.write('dna 실행기: ' + PACKAGE_DIR_ENV + '로 받은 꾸러미를 쓸 수 없어요: ' + bad + '(레지스트리로 돌아가지 않아요)' + '\\n'); exit(2); }
   run(execPath, [givenBin, ...args]);
 }

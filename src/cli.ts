@@ -691,6 +691,8 @@ if (!capturedExecution && !declared.project.id && declared.intent?.home) {
   for (const p of r.problems) console.error(`프로젝트 목록: ${p}`);
   declared = r.config;
 }
+// 처음 세울 때 프로젝트 id를 알린다: 세션 생성기(자리)가 세션 설정 projectId로 줄 값이고, 키 없는 원천(파일·SQL)은 keys.source가 없어 이 값으로만 프로젝트를 고른다(대화 90304c0d7ae949375c5f 차례 1의 2)
+if (initing && declared.project.id) console.log(`프로젝트 id: ${declared.project.id}(세션 생성기가 세션 설정 ${SESSION_CONFIG_ENV}의 projectId로 줘요)`);
 // 프로젝트는 원천의 프로젝트 DB(.dna, 프로젝트 id)가 정본이다: 그 부분이 선언의 같은 칸을 이긴다(설계 문서 119070d6). apply가 옛 .dna를 옮기기 전에는 선언 그대로다
 // 세션 설정이 이 프로젝트에서 뺀 부분(waive): 세션 설정이 고른 프로젝트가 이 프로젝트일 때만 얹는다(다른 프로젝트를 세우는 실행에 새지 않게)
 const sessionWaive = sessionRead.kind === "ok" && sessionRead.config.projectId && sessionRead.config.projectId === declared.project.id ? sessionRead.config.waive ?? [] : [];

@@ -47,6 +47,8 @@ node .neuron/agent.mjs boot
 
 `boot`가 `## 프로젝트 메모리`로 시작하는 글을 내면 첫 세션까지 선 거예요. 이제 이 폴더에서 Claude Code나 Codex를 열면 같은 글과 훅이 저절로 실려요.
 
+세션을 띄우는 쪽(세션 생성기)이 세션 설정(`DNA_SESSION_CONFIG`)을 주면, `init`이 낸 `프로젝트 id: …` 줄의 값을 `projectId`로 줘요. 파일 원천처럼 키가 없는 원천은 이 값으로만 프로젝트를 골라요.
+
 ## 조직 값
 
 조직 값은 dna가 어느 조직으로 도는지 정하는 JSON 파일이에요. `DNA_ORG`에 그 파일의 경로(또는 JSON 글)를 주고, `init`이 저장소의 `.neuron/org.json`에 사본을 남겨요. 사본이 생긴 뒤에는 `DNA_ORG` 없이도 그 조직으로 돌아요.
