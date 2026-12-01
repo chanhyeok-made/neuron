@@ -1242,6 +1242,14 @@ process.exit(2);
       const endMine = async () => { const o = await r.run(["end"], { session_id: "e4" }, mine); return o.out ? (JSON.parse(o.out) as { decision: string; reason: string }) : null; };
       expect(await endMine()).toBeNull();
       writeFileSync(join(nb, "x.txt"), "셸로 남의 자리에 씀");
+      // 답하지 않는 자리(git이 멈춤)는 기한 안에서 넘어간다: 짐작해 막지 않고, 훅이 한도에 끊기지 않는다(2026-12-01 자리 실측: 10초 한도에 끊김)
+      const bin = join(r.tmp, "slow-git-bin"), real = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+      mkdirSync(bin, { recursive: true });
+      writeFileSync(join(bin, "git"), `#!/bin/sh\nif [ "$(pwd -P)" = "${realpathSync(nb)}" ]; then sleep 30; fi\nexec "${real}" "$@"\n`);
+      chmodSync(join(bin, "git"), 0o755);
+      const t0 = Date.now();
+      const slow = await r.run(["end"], { session_id: "e4" }, { ...mine, PATH: bin + ":" + (process.env.PATH ?? ""), [HOOK_DEADLINE_ENV]: String(Date.now() + HOOK_RESERVE_MS + 1500) });
+      expect([slow.out, Date.now() - t0 < 15000]).toEqual(["", true]);
       const m = await endMine();
       expect(m?.decision).toBe("block");
       expect(m?.reason).toContain(`${nb}(other)에 바뀐 것이 남았어요`);

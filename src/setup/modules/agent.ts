@@ -347,6 +347,20 @@ function guard(f) {
 function startedOf(lines) { const s = lines.filter((l) => l.t === "started" && Array.isArray(l.dirty)); return s.find((l) => l.root === root) ?? s.find((l) => !l.root); }
 const workLines = () => (read(workPath()) ?? "").split("\\n").flatMap((l) => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } });
 function gitChanged(dir = root) { try { return changedOfStatus(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })); } catch { return []; } }
+// 기한 안에서 여러 자리를 함께 본다(끝 훅): 차례로 동기로 돌면 자리가 많을 때(예: 61곳에 4초) 훅 한도를 넘어 끊긴다(2026-12-01 자리 실측: 10초 한도에 ETIMEDOUT).
+// ms 안에 답하지 않은 자리는 null(모른다: 짐작하지 않고 그 자리는 넘어간다)
+function gitChangedWithin(dirs, ms) {
+  return Promise.all(dirs.map((dir) => ms <= 0 ? null : new Promise((done) => {
+    let out = "", over = false;
+    const finish = (v) => { if (over) return; over = true; clearTimeout(t); done(v); };
+    // 기한에 끊고 바로 넘어간다: 자식의 자손이 출력을 쥐고 있어도 닫힘을 기다리지 않는다
+    const t = later(() => { try { p.kill("SIGKILL"); } catch {} finish(null); }, ms);
+    const p = spawn("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: dir, stdio: ["ignore", "pipe", "ignore"] });
+    p.stdout.setEncoding("utf8").on("data", (d) => (out += d));
+    p.on("error", () => finish(null));
+    p.on("close", (code) => finish(code === 0 ? changedOfStatus(out) : null));
+  })));
+}
 function ruleFilesIn(dir) { try { return readdirSync(at(dir), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? ruleFilesIn(dir + "/" + e.name) : e.name.endsWith(".md") ? [dir + "/" + e.name] : []); } catch { return []; } }
 async function paths(f) {
   if (!session) return;
@@ -570,7 +584,7 @@ async function request() {
   say(C.project + " 받은함에 작업 요청을 넣었어요" + (id ? "(행 " + id + ")" : "") + ". 이 일의 작업 기록에 요청 링크를 남겨요: " + wire.docLink(C.inbox.origin, id ?? C.inbox.id));
 }
 // 끝낼 때(Claude Stop): 이 자리가 남의 자리인데 이 세션에 새로 바뀐 것이 남았으면 한 번 막는다(고치기 직전 훅을 지나지 않는 셸 고치기까지). 시작 기준이 없으면 짐작하지 않고 넘어간다
-function end(f) {
+async function end(f) {
   if (!session) return;
   const ctx = sessionContext(loadState(), pickProject(injected(openedCwdOf(f))));
   if (!ctx.state.project) return;
@@ -580,7 +594,8 @@ function end(f) {
   // 남의 세션이면 이 자리에 바뀐 것을, 제 세션이면 이 기기의 다른 자리(시작 때 기준을 둔 곳)에 바뀐 것을 본다: 어느 길(편집 도구·셸)로 썼든 결과로 잡는다
   const mine = ctx.state.project === C.project;
   const others = mine ? devicePlaces().filter((p) => Array.isArray(base.others?.[p.root])) : [];
-  const changed = mine ? others.flatMap((p) => gitChanged(p.root).filter((f) => !base.others[p.root].includes(f)).map((f) => join(p.root, f))) : gitChanged().filter((f) => !base.dirty.includes(f)).map((f) => join(root, f));
+  const seen = mine ? await gitChangedWithin(others.map((p) => p.root), hookWait(10000)) : [];
+  const changed = mine ? others.flatMap((p, i) => (seen[i] ?? []).filter((f) => !base.others[p.root].includes(f)).map((f) => join(p.root, f))) : gitChanged().filter((f) => !base.dirty.includes(f)).map((f) => join(root, f));
   if (mine && !changed.length) return;
   const v = endVerdict(ctx.state, changed, mine ? others : myPlaces());
   if (v.kind !== "block") return;
