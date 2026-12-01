@@ -12,6 +12,7 @@ import { productSpaceOf, type Facts } from "../domain/facts";
 import type { Contribution, DnaModule, Need } from "../domain/module";
 import type { Hook, HookEvent } from "../domain/setup";
 import { ownOf } from "../../contracts/own";
+import { DNA_CLI } from "../../contracts/cli";
 import type { WorklogTool } from "../domain/worklog-tool";
 
 /**
@@ -147,11 +148,21 @@ function docsOnly(c: DnaConfig, t: WorklogTool, needs: Need[], edits: Contributi
 }
 
 /**
- * 작업 문서를 쓰는 도구가 없는 원천(workTool 없음, 파일 원천): 훅 묶음·키·도구 없이, 한 일을 어디 남기나만 알린다.
- * 작업 기록 부분(자리)은 원천에 그대로 서 있어, 도구가 생기면 그 자리에 쓴다
+ * 작업 문서를 쓰는 도구가 없는 원천(workTool 없음, 파일·SQL 원천): 훅 묶음·키·도구 없이, dna 명령(worklog new·note·find·show, 원천 포트로 쓴다)으로 작업 기록 묶음 아래에 남기라고 알린다.
+ * 묶음(worklog.docs)을 모르는 선언이면 남길 자리가 없어 PR 본문에 남기라고 한다
+ * @intent rule:dna.worklog-bundle@1
  */
-function noTool(c: DnaConfig): Contribution {
-  const body = `이 원천(${sources().sourceKindOf(c.intent?.source.kind).label})에는 에이전트가 작업 문서를 쓰는 도구가 아직 없어요. 부탁 하나마다 무엇을 왜 했고 어떻게 끝났는지를 PR 본문(PR이 없으면 커밋 글)에 남겨요.`;
+export function noTool(c: DnaConfig): Contribution {
+  const label = sources().sourceKindOf(c.intent?.source.kind).label;
+  const docs = c.worklog?.docs;
+  const body = docs
+    ? [
+      `부탁 하나마다 작업 기록 묶음 ${docs.name}(${docs.id}) 아래에 작업 문서 하나를 두고, 무엇을 왜 했고 어떻게 끝났는지와 결과(PR·배포) 링크를 그 문서에 남겨요. 이 원천(${label})에는 따로 된 도구가 없어 dna 명령으로 써요.`,
+      `- 일을 시작하기 전에 \`${DNA_CLI} worklog find [<말>]\`로 비슷한 일을 전에 한 기록이 있나 보고, \`${DNA_CLI} worklog show <id>\`로 읽어요.`,
+      `- 시작: \`${DNA_CLI} worklog new "<부탁>" --why "<까닭>"\`(만든 문서 id가 나와요).`,
+      `- 한 일·결과: \`${DNA_CLI} worklog note <id> "<한 일>" --link <PR·배포 주소>\`, 끝낼 때 \`--done\`을 붙여 어떻게 끝났는지 적어요.`,
+    ].join("\n")
+    : `이 원천(${label})에는 작업 기록 묶음(worklog.docs)이 없어요. 부탁 하나마다 무엇을 왜 했고 어떻게 끝났는지를 PR 본문(PR이 없으면 커밋 글)에 남겨요.`;
   return { edits: [], needs: [], setup: { sections: [{ id: "worklog", title: "작업 기록", body }] } };
 }
 

@@ -80,7 +80,8 @@ export const CLI_COMMANDS = {
   // said [<대화>#<차례> --not-rule --why <까닭> | --handed <넘긴 대화> | --intent <의도 id> | --proposal <제안 id>] [--conv <대화>] [--all]: 사람 말 판정(contracts/said)
   said: { options: ["why", "handed", "intent", "proposal", "conv", "said-via"], flags: ["not-rule", "all"] },
   // worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off: 할 일 줄 켜고 끄기, 작업 기록 부분 빼기·되살리기(프로젝트 DB의 작업 기록 행)
-  worklog: { options: ["why", "approval"], flags: ["off"] },
+  // worklog new "<부탁>" [--why <까닭>] | worklog note <id> "<글>" [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id>: 작업 기록 묶음 아래 작업 문서(원천 포트로, 작업 기록 도구가 없는 원천의 길)
+  worklog: { options: ["why", "approval", "link"], flags: ["off", "done"] },
   tool: "any",
 } as const satisfies Record<string, CliOptions | "any">;
 

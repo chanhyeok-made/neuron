@@ -46,7 +46,10 @@ describe("작업 문서를 쓰는 도구가 없는 원천(파일 원천, SourceK
     expect(c.edits).toEqual([]);
     expect(c.setup!.hooks ?? []).toEqual([]);
     expect(c.setup!.sections!.map((s) => s.title)).toEqual(["작업 기록"]);
-    expect(c.setup!.sections![0]!.body).toContain("PR 본문");
+    // 묶음 아래에 dna 명령으로 남기라고 한다(PR 본문으로 돌리지 않는다)
+    expect(c.setup!.sections![0]!.body).toContain("docs-1");
+    expect(c.setup!.sections![0]!.body).toMatch(/worklog new[\s\S]*worklog note[\s\S]*--done/);
+    expect(c.setup!.sections![0]!.body).not.toContain("PR 본문");
     expect(TOOLS.length).toBeGreaterThan(0);
     for (const t of TOOLS) for (const name of [t.packDir, t.keyEnv, t.say.pack]) expect(JSON.stringify(c)).not.toContain(name);
   });

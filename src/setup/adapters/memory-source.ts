@@ -61,7 +61,7 @@ export function memorySource(loose: readonly PartRef[] = []): SourceStore & Sour
       const p = at(ref);
       if (p) {
         const doc: SourceDoc = { revision: p.revision ?? 1, body: p.body ?? "", title: p.name, ...(p.parent !== undefined ? { parent: p.parent } : {}) };
-        return { ok: true, ...doc, ...(p.database ? { fields: p.fields.map(docField), rows: p.rows.map((r) => ({ id: r.id, title: r.title, body: r.body, revision: r.revision ?? 1, values: r.values as DocRow["values"] })) } : {}), children: p.rows.map((r) => r.id) };
+        return { ok: true, ...doc, ...(p.database ? { fields: p.fields.map(docField), rows: p.rows.map((r) => ({ id: r.id, title: r.title, body: r.body, revision: r.revision ?? 1, values: r.values as DocRow["values"] })) } : {}), children: [...p.rows.map((r) => r.id), ...[...parts].filter(([, x]) => x.parent === ref).map(([id]) => id)] };
       }
       const h = rowAt(ref);
       if (!h) return { ok: false, error: `문서 ${ref}이 없어요` };
@@ -76,6 +76,9 @@ export function memorySource(loose: readonly PartRef[] = []): SourceStore & Sour
       return { ok: true };
     },
     async append(row, text) {
+      // addDoc으로 만든 문서에도 덧붙인다(원천 어댑터들처럼 문서·행을 가리지 않는다)
+      const d = at(row);
+      if (d?.parent !== undefined) { d.body = d.body ? `${d.body}\n\n${text}` : text; d.revision = (d.revision ?? 1) + 1; return { ok: true }; }
       const h = rowAt(row);
       if (!h) return { ok: false, error: `행 ${row}이 없어요` };
       h.p.rows[h.i] = { ...h.r, body: h.r.body ? `${h.r.body}\n\n${text}` : text, revision: (h.r.revision ?? 1) + 1 };
