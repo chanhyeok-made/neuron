@@ -220,8 +220,9 @@ describe("Notion 원천(가짜 Notion)", () => {
     const old = fake.staleLine(lock.id, 4 * 60_000);
     expect((await send(at, { op: "append", row: top.id, text: "됨" })).error).toBeUndefined();
     expect(fake.blocks.get(old.id.replace(/-/g, ""))!.archived).toBe(true);
-    // 만든 때를 분 단위로 잘라 2분 남짓으로 보이는 줄은 실제로 1분 남짓일 수 있어 걷지 않는다
-    fake.staleLine(lock.id, 2 * 60_000);
+    // 만든 때를 분 단위로 잘라 3분 안으로 보이는 줄은 실제로 1분 남짓일 수 있어 걷지 않는다.
+    // 1분 반 전 줄은 잘려 1분 반~2분 반으로 보여, 기다리는 1.5초를 더해도 3분을 넘지 않는다(2분 전 줄은 분의 끝 초에 돌면 3분을 넘어 흔들렸다)
+    fake.staleLine(lock.id, 90_000);
     const r = await NOTION_SOURCE.wire.send(wireAt(at), { op: "append", row: top.id, text: "못 됨" }, 1500);
     expect(r.error).toMatch(/잠금을 \d+초 기다려도 못 받았어요/);
     expect([...fake.blocks.values()].filter((b) => b.parent === lock.id.replace(/-/g, "") && !b.archived)).toHaveLength(1);

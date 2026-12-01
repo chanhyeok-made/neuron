@@ -1,7 +1,7 @@
 /**
  * 호출 관측 v1의 호출자 몫(공통 호출 관측 계약 0841b84d 판6 2–4절): 직접 자식 훅 호출의 사실(begin·end·skipped), 공급자 예약 줄(영수증·진단), 대기 예산.
  * 수집 창구·저장 서비스·공급자 이름을 모른다. 프로세스·HTTP·시계·id·해시는 부르는 쪽이 포트로 준다(ObservationPorts).
- * 생성 훅 스크립트(dispatcherScript)에 embedFunctions로 옮겨 실으므로 함수마다 스스로 완결되게 둔다(인자·내장·함께 싣는 함수만 부른다).
+ * 생성 훅 스크립트(Codex dispatcherScript, Claude Code 자리 입구의 runClaude)에 embedFunctions로 옮겨 실으므로 함수마다 스스로 완결되게 둔다(인자·내장·함께 싣는 함수만 부른다).
  * @intent principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:code.contain-failure@1 principle:code.one-implementation@1
  */
 import { parseCallObservation as parseObservation } from "../../contracts/call-observation";
@@ -102,7 +102,7 @@ export type ObservedEnd = { status: number | null; signal: string | null; errorC
  * 예약 줄이 정책 출력의 한도를 먼저 쓰지 않는다(계약 3절). 한도를 넘거나(ENOBUFS) 시간이 지나면(ETIMEDOUT) SIGTERM으로 끊는다(spawnSync와 같은 끝).
  * 포트: spawn은 node:child_process의 spawn, after(ms, f)는 ms 뒤에 f를 부르고 그 예약을 거두는 함수를 준다(시계). capture=false면 예약 줄을 떼기만 하고 모으지 않는다(대기 몫 0)
  */
-export function observedSpawn(ports: { spawn: (command: string, options: Record<string, unknown>) => unknown; after: (ms: number, f: () => void) => () => void }, command: string, opts: { env: Record<string, string | undefined>; input: string; ms: number; maxBuffer: number; capture: boolean }): Promise<ObservedEnd> {
+export function observedSpawn(ports: { spawn: (command: string, options: Record<string, unknown>) => unknown; after: (ms: number, f: () => void) => () => void }, command: string, opts: { env: Record<string, string | undefined>; input: string; ms: number; maxBuffer: number; capture: boolean; cwd?: string }): Promise<ObservedEnd> {
   type Child = { stdout: NodeJS.ReadableStream & { destroy(): void }; stderr: NodeJS.ReadableStream & { destroy(): void }; stdin: NodeJS.WritableStream & { on(e: string, f: () => void): unknown }; on(e: string, f: (...a: never[]) => void): unknown; kill(signal: string): boolean };
   return new Promise((done) => {
     const split = observationStderrSplitter();
@@ -129,7 +129,7 @@ export function observedSpawn(ports: { spawn: (command: string, options: Record<
       done({ status, signal, errorCode, stdout: text(out), stderr: text(err), frames });
     };
     const stopTimer = ports.after(opts.ms, () => cut("ETIMEDOUT"));
-    try { p = ports.spawn(command, { shell: true, env: opts.env, stdio: ["pipe", "pipe", "pipe"] }) as Child; }
+    try { p = ports.spawn(command, { shell: true, env: opts.env, ...(opts.cwd ? { cwd: opts.cwd } : {}), stdio: ["pipe", "pipe", "pipe"] }) as Child; }
     catch (e) { errorCode = (e as { code?: string })?.code ?? "spawn-error"; finish(null, null); return; }
     p.stdout.on("data", (x: Uint8Array) => { outBytes = keep(out, x, outBytes); });
     p.stderr.on("data", (x: Uint8Array) => take(split.write(x, opts.capture)));
@@ -143,6 +143,19 @@ export function observedSpawn(ports: { spawn: (command: string, options: Record<
 
 /** 관측이 바깥과 닿는 포트: post는 이벤트 본문 하나를 ms 안에 내고 HTTP 끝 코드를 준다(연결·기한 오류는 던진다) */
 export type ObservationPorts = { post: (body: string, ms: number) => Promise<number>; now: () => number; iso: () => string; uuid: () => string };
+
+/**
+ * 활성 계획의 창구에 내는 post 포트(계약 5절: 창구는 {endpoint}/events 하나, bearer). 하네스마다의 호출자(Codex 디스패처·Claude Code 자리 입구)가 같은 것을 쓴다.
+ * request(fetch 모양)는 부르는 쪽이 준다(포트). 끝 코드만 보고 본문은 읽어 버린다
+ */
+export function observationPostOf(plan: { endpoint: string; token: string }, request: (url: string, init: Record<string, unknown>) => Promise<{ status: number; arrayBuffer(): Promise<unknown> }>): (body: string, ms: number) => Promise<number> {
+  const url = new URL("events", plan.endpoint.endsWith("/") ? plan.endpoint : plan.endpoint + "/").href;
+  return async (body, ms) => {
+    const r = await request(url, { method: "POST", headers: { authorization: "Bearer " + plan.token, "content-type": "application/json" }, body, signal: AbortSignal.timeout(ms) });
+    try { await r.arrayBuffer(); } catch {}
+    return r.status;
+  };
+}
 
 /**
  * 활성 계획 하나의 호출자(계약 4절 순서): 자식마다 caller.begin → 새 callId context와 몫 Wi로 띄움 → 예약 줄을 영수증·진단으로 → caller.end. 기한으로 돌리지 않은 훅은 caller.skipped.
@@ -208,5 +221,5 @@ export function callObserverOf(plan: { requestTimeoutMs: number; parentCallId?: 
   };
 }
 
-/** 호출자 스크립트(dispatcherScript)에 함께 싣는 함수: 세션 설정 읽기(sessionConfigOf와 그것이 부르는 hookSuppliersProblem)까지 */
-export const CALL_OBSERVATION_CALLER_FUNCTIONS = [hookSuppliersProblem, sessionConfigOf, parseCallObservation, observationStderrSplitter, observationPlanOf, sessionFingerprintOf, receiptOfFrame, observedSpawn, callObserverOf] as const;
+/** 호출자 스크립트(Codex dispatcherScript·Claude Code 자리 입구)에 함께 싣는 함수: 세션 설정 읽기(sessionConfigOf와 그것이 부르는 hookSuppliersProblem)까지 */
+export const CALL_OBSERVATION_CALLER_FUNCTIONS = [hookSuppliersProblem, sessionConfigOf, parseCallObservation, observationStderrSplitter, observationPlanOf, sessionFingerprintOf, receiptOfFrame, observedSpawn, observationPostOf, callObserverOf] as const;

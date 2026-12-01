@@ -156,6 +156,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 const { argv, env, exit, execPath, stdout, stderr, getuid } = globalThis['process'];
 ${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();

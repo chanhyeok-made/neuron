@@ -4,7 +4,7 @@
  * @intent principle:code.ports-adapters@1 rule:dna.checks-guard@1
  */
 
-import { CLAUDE_EVENTS, CLAUDE_HOOK_EVENTS, CROSS_PLACE_MODES, DISPATCH_TIMEOUT, factsOfClaudeShape, type HarnessRuntime, type HarnessScript, inputOfClaudeShape, outputOfClaudeShape, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
+import { CALL_OBSERVATION_ALLOWANCE_ENV, CALL_OBSERVATION_CALLER_FUNCTIONS, CALL_OBSERVATION_CONTEXT_ENV, CLAUDE_EVENTS, CLAUDE_HOOK_EVENTS, CROSS_PLACE_MODES, DISPATCH_TIMEOUT, factsOfClaudeShape, type HarnessRuntime, type HarnessScript, inputOfClaudeShape, outputOfClaudeShape, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
 
 
 /** 세울 때 만드는 지시 파일: Claude Code가 CLAUDE.md와 함께 늘 싣는 개인 파일(0.391.0에 틀 session-files에서 이 구현으로 옮김) */
@@ -125,7 +125,7 @@ export function claudeTurnLogOf(lines: readonly string[], promptId?: string): Tu
   return log;
 }
 
-export const CLAUDE_CODE_FUNCTIONS = [oldHoisted, dispatcherOwns, claudeToolKind, claudeTurnLogOf];
+export const CLAUDE_CODE_FUNCTIONS = [oldHoisted, dispatcherOwns, claudeToolKind, claudeTurnLogOf, ...CALL_OBSERVATION_CALLER_FUNCTIONS];
 
 /** 입구 스크립트 조각: 디스패처(dispatch)와 사용자 설정 올리기(hoistClaude), 하네스 표의 한 줄(CLAUDE_CODE). 입구의 공통 이름(read·at·root·say·fail·C 등)을 쓴다 */
 export const CLAUDE_CODE_RUNTIME = `
@@ -163,17 +163,37 @@ async function runClaude(d, event, bg, sessionDir) {
   const table = {};
   for (const [e, groups] of Object.entries(s.hooks ?? {})) table[e] = (Array.isArray(groups) ? groups : []).flatMap((g) => (g.hooks ?? []).filter((h) => h.type === "command" && typeof h.command === "string" && dispatcherOwns(user, d, sessionDir, hoistSkipOf(h.command)?.kind)).map((h) => ({ ...(g.matcher ? { matcher: g.matcher } : {}), command: hoistFree(h.command), ...(h.async ? { async: true } : {}), ...(h.timeout ? { timeout: h.timeout } : {}) })));
   const picked = pickHooks(table, event, input).filter((h) => !!h.async === bg);
+  // 호출 관측(공통 호출 관측 계약 0841b84d 판6, Codex 디스패처와 같은 v1 호출자): 기다리는 훅(동기)만, 켤 수 있을 때만 관측자를 둔다(observationPlanOf).
+  // 물려받은 context·몫은 훅에 넘기지 않는다: 관측할 때만 자식마다 새로 준다(계약 2절). 관측의 실패는 훅 실행과 그 끝을 바꾸지 않는다
+  const base = { ...env, CLAUDE_PROJECT_DIR: d };
+  for (const k of [${JSON.stringify(CALL_OBSERVATION_CONTEXT_ENV)}, ${JSON.stringify(CALL_OBSERVATION_ALLOWANCE_ENV)}]) delete base[k];
+  let observer = null;
+  if (!bg) try {
+    const plan = observationPlanOf(sessionConfigOf(env[C.sessionConfigEnv]), env, outer, Clock.now(), picked.map((h) => Number(h.timeout) || 60));
+    if (plan.active) observer = callObserverOf(plan, { post: observationPostOf(plan, http), now: () => Clock.now(), iso: () => new Clock().toISOString(), uuid }, { event, session: sessionFingerprintOf(stdin, (b) => createHash("sha256").update(b).digest("hex")) });
+  } catch {}
   const ends = [];
   for (const wave of hookWavesOf(picked.map((h) => h.command))) {
     await Promise.all(wave.map(async (i) => {
-      const h = picked[i];
-      const [bin, args] = gated && !direct(h.command) ? [execPath, [entry, "owned", "sh", "-c", h.command]] : ["sh", ["-c", h.command]];
+      const h = picked[i], hook = hookIdOf(h.command), via = gated && !direct(h.command);
+      const [bin, args] = via ? [execPath, [entry, "owned", "sh", "-c", h.command]] : ["sh", ["-c", h.command]];
       // 끊을 때를 훅에 알린다(hookRunOf): 제 한도와 이 때의 바깥 기한(디스패처가 준 것) 가운데 먼저 오는 것. 훅은 그 앞에 바깥 기다리기를 멈추고 가진 것으로 끝까지 돈다.
       // 바깥 기한이 다 됐으면 돌리지 않고 그렇다고 싣는다(돌려도 바깥이 끊어 끝 코드 없이 사라진다)
       const run = hookRunOf(Number(h.timeout) || 60, outer, Clock.now());
-      if (!run) { ends[i] = { code: null, out: hookSkippedOutput(event, hookIdOf(h.command)), err: "", hook: hookIdOf(h.command) }; return; }
-      const r = await runHookProcess(bin, args, { cwd: d, env: { ...env, CLAUDE_PROJECT_DIR: d, ...run.env } }, stdin, run.ms);
-      ends[i] = { code: r.status, out: String(r.stdout ?? ""), err: String(r.stderr ?? ""), hook: hookIdOf(h.command) };
+      if (!run) { ends[i] = { code: null, out: hookSkippedOutput(event, hook), err: "", hook }; if (observer) await observer.skipped(); return; }
+      if (observer) {
+        // 관측하는 직접 자식은 문(owned)을 지나도 같은 자식이다: 문이 stderr·환경을 그대로 물려 예약 줄과 context가 닿는다.
+        // begin을 낸 뒤 그때의 한도로 띄운다(관측 대기가 훅의 한도를 줄이지 않는다: 바깥 기한이 ΣH + W를 담는 것을 켤 때 봤다)
+        const command = via ? [execPath, entry, "owned", "sh", "-c", h.command].map(shq).join(" ") : h.command;
+        const r = await observer.run(hook, (extra, capture) => {
+          const at = hookRunOf(Number(h.timeout) || 60, outer, Clock.now()) ?? run;
+          return observedSpawn({ spawn, after: (ms, f) => { const t = later(f, ms); return () => clearTimeout(t); } }, command, { cwd: d, env: { ...base, ...at.env, ...extra }, input: stdin, ms: at.ms, maxBuffer: 1 << 24, capture });
+        });
+        ends[i] = { code: r.status, out: r.stdout, err: r.stderr, hook };
+        return;
+      }
+      const r = await runHookProcess(bin, args, { cwd: d, env: { ...base, ...run.env } }, stdin, run.ms);
+      ends[i] = { code: r.status, out: String(r.stdout ?? ""), err: String(r.stderr ?? ""), hook };
     }));
   }
   return [...outs, ...ends.filter(Boolean)];
@@ -212,9 +232,9 @@ const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/setting
 `;
 /**
  * Claude Code가 돌 때 쓰는 것(깐 하네스 표의 한 줄): 훅 입출력이 틀의 훅 글 모양(Claude 모양) 그대로라 그 번역을 쓴다.
- * 시작 훅 증거를 낸다(기기 디스패처가 자리 입구의 끝 코드를 그대로 본다). 세션 id는 CLAUDE_CODE_SESSION_ID, 클라우드 세션은 CLAUDE_CODE_REMOTE=true
+ * 시작 훅 증거를 낸다(기기 디스패처가 자리 입구의 끝 코드를 그대로 본다). 호출 관측 v1을 받는다(자리 입구의 runClaude가 Codex 디스패처와 같은 호출자로 동기 훅마다 사실을 낸다). 세션 id는 CLAUDE_CODE_SESSION_ID, 클라우드 세션은 CLAUDE_CODE_REMOTE=true
  */
-export const CLAUDE_CODE_HARNESS: HarnessRuntime = { id: "claude-code", factsOf: factsOfClaudeShape, outputOf: outputOfClaudeShape, startProof: true, sessionEnv: "CLAUDE_CODE_SESSION_ID", cloud: { env: "CLAUDE_CODE_REMOTE", value: "true" } };
+export const CLAUDE_CODE_HARNESS: HarnessRuntime = { id: "claude-code", factsOf: factsOfClaudeShape, outputOf: outputOfClaudeShape, startProof: true, sessionEnv: "CLAUDE_CODE_SESSION_ID", cloud: { env: "CLAUDE_CODE_REMOTE", value: "true" }, hookObservation: { versions: [1] } };
 /** 입구 스크립트에 싣는 몫(HarnessScript): 깐 하네스 표가 고른다 */
 export const CLAUDE_CODE_SCRIPT: HarnessScript = { harness: CLAUDE_CODE_HARNESS, conf: CLAUDE_CODE_CONF, functions: CLAUDE_CODE_FUNCTIONS, runtime: CLAUDE_CODE_RUNTIME };
 

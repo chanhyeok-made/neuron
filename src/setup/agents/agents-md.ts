@@ -108,13 +108,7 @@ const after = (ms, f) => { const t = globalThis['setTimeout'](f, ms); return () 
 try {
   const plan = observationPlanOf(sessionConfigOf(env.DNA_SESSION_CONFIG), env, outer, Clock.now(), picked.filter((h) => !h.async).map((h) => h.timeout ?? 60));
   if (plan.active) {
-    const url = new URL("events", plan.endpoint.endsWith("/") ? plan.endpoint : plan.endpoint + "/").href; // 창구는 {endpoint}/events 하나(계약 5절)
-    const post = async (body, ms) => {
-      const r = await globalThis['fetch'](url, { method: "POST", headers: { authorization: "Bearer " + plan.token, "content-type": "application/json" }, body, signal: AbortSignal.timeout(ms) });
-      try { await r.arrayBuffer(); } catch {}
-      return r.status;
-    };
-    observer = callObserverOf(plan, { post, now: () => Clock.now(), iso: () => new Clock().toISOString(), uuid: () => randomUUID() }, { event, session: sessionFingerprintOf(raw, (b) => createHash("sha256").update(b).digest("hex")) });
+    observer = callObserverOf(plan, { post: observationPostOf(plan, globalThis['fetch']), now: () => Clock.now(), iso: () => new Clock().toISOString(), uuid: () => randomUUID() }, { event, session: sessionFingerprintOf(raw, (b) => createHash("sha256").update(b).digest("hex")) });
   }
 } catch {}
 for (const h of picked) {

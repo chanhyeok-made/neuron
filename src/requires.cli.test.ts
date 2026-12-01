@@ -18,6 +18,6 @@ describe("dna requires --json (선언 없는 폴더)", () => {
     const cwd = mkdtempSync(join(tmpdir(), "dna-requires-"));
     const r = spawnSync(process.execPath, [BIN, "requires", h, "--json"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd, DNA_CLAUDE_BIN: join(cwd, "none"), DNA_CODEX_BIN: join(cwd, "none") } });
     const json = JSON.parse(r.stdout);
-    expect(json).toMatchObject({ harness: h, startProof: startProofFor(h, harnessTable()), hookObservation: ({ codex: [1] } as Record<string, number[]>)[h] ?? [] });
+    expect(json).toMatchObject({ harness: h, startProof: startProofFor(h, harnessTable()), hookObservation: ({ codex: [1], "claude-code": [1] } as Record<string, number[]>)[h] ?? [] });
   }, 60_000);
 });

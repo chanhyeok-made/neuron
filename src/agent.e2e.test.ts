@@ -512,6 +512,63 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(spawnSync("find", [r.tmp, "-name", "start.json"], { encoding: "utf8" }).stdout.trim()).toBe("");
   }, 30_000); // .open 기다림을 실제 시간으로 본다(1.5초)
 
+  it("호출 관측(Claude Code 손): 기기 디스패처로 돈 기다리는 훅마다 Codex 손과 같은 v1 호출자가 begin·영수증·end를 내고, 정책 출력은 꺼졌을 때와 같다. 꺼지면 물려받은 context를 넘기지 않는다", async () => {
+    const r = await repoOf(null);
+    const home = join(r.tmp, "home");
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    const H = { HOME: home, DNA_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") };
+    expect((await r.run(["hoist"], null, H)).code).toBe(0);
+    const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
+    const stop = user.hooks.Stop.flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).find((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch") && !h.async).command as string;
+    // 이 자리의 기다리는 Stop 훅을 가짜 공급자 하나로: 받은 context의 callId로 예약 줄 하나를 내고, 정책 까닭으로 막는다(끝 코드 2)
+    const seen = join(r.tmp, "seen"), provider = join(r.tmp, "provider.mjs");
+    writeFileSync(provider, `import { writeFileSync } from "node:fs";
+const c = process.env.CALL_OBSERVATION_CONTEXT;
+writeFileSync(process.argv[2], (c ?? "-") + " " + (process.env.CALL_OBSERVATION_ALLOWANCE ?? "-"));
+if (c) process.stderr.write("call-observation:" + JSON.stringify({ schema: "call.provider.v1", parentCallId: JSON.parse(c).callId, providerInvocationId: "22222222-2222-4222-8222-222222222222", phase: "begin", at: "2026-12-01T05:00:00.000Z", mode: "stop", session: { kind: "missing" }, file: { basis: "disk-at-entry", read: "error", reason: "io" } }) + "\\n");
+process.stderr.write("정책 까닭\\n");
+process.exit(2);
+`);
+    const settingsPath = join(r.root, ".claude", "settings.local.json");
+    const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+    settings.hooks.Stop = [{ hooks: [{ type: "command", command: `${HOIST_SKIP}node ${JSON.stringify(provider)} ${JSON.stringify(seen)} # .dna/obs.mjs stop`, timeout: 10 }] }];
+    writeFileSync(settingsPath, JSON.stringify(settings));
+    const events: { auth: string | undefined; path: string | undefined; body: Record<string, unknown> }[] = [];
+    const server = createServer((req, res) => { let b = ""; req.on("data", (d) => (b += d)).on("end", () => { events.push({ auth: req.headers.authorization, path: req.url, body: JSON.parse(b) }); res.writeHead(201).end("{}"); }); });
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    // 창구가 같은 프로세스에 있으니 기다리지 않는 spawn으로 부른다
+    const fire = (more: Record<string, string>) => new Promise<{ code: number | null; out: string }>((ok) => {
+      const p = spawn("sh", ["-c", stop], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, CLAUDE_PROJECT_DIR: r.root, ...more } });
+      let out = "";
+      p.stdout.setEncoding("utf8").on("data", (d) => (out += d));
+      p.on("close", (code) => ok({ code, out }));
+      p.stdin.end(JSON.stringify({ session_id: "s", cwd: r.root, hook_event_name: "Stop" }));
+    });
+    const config = JSON.stringify({ project: "demo", hookObservation: { version: 1, endpoint: `http://127.0.0.1:${(server.address() as { port: number }).port}/obs`, tokenEnv: "OBS_TOKEN", requestTimeoutMs: 2000, totalWaitBudgetMs: 4000 } });
+    try {
+      const inherited = { CALL_OBSERVATION_CONTEXT: "x", CALL_OBSERVATION_ALLOWANCE: "y" };
+      const off = await fire({ DNA_SESSION_CONFIG: JSON.stringify({ project: "demo" }), ...inherited });
+      expect(readFileSync(seen, "utf8")).toBe("- -");
+      const bad = await fire({ DNA_SESSION_CONFIG: config, OBS_TOKEN: "t", ...inherited });
+      expect(readFileSync(seen, "utf8"), "틀린 context는 켜지 않고 넘기지 않는다").toBe("- -");
+      expect(events).toEqual([]);
+      const on = await fire({ DNA_SESSION_CONFIG: config, OBS_TOKEN: "t" });
+      expect(on).toEqual(off);
+      expect(bad).toEqual(off);
+      expect(JSON.parse(off.out)).toMatchObject({ decision: "block" });
+      expect(off.out).toContain("정책 까닭");
+      const [context, allowance] = readFileSync(seen, "utf8").split(" ").map((v) => JSON.parse(v));
+      expect(allowance).toEqual({ version: 1, ms: 2000 });
+      expect(events.map((e) => [e.path, e.auth, e.body.phase, e.body.callId === context.callId])).toEqual([
+        ["/obs/events", "Bearer t", "caller.begin", true],
+        ["/obs/events", "Bearer t", "provider.receipt", true],
+        ["/obs/events", "Bearer t", "caller.end", true],
+      ]);
+      expect(events[0]!.body).toMatchObject({ hookId: "obs.stop", event: "Stop", session: { kind: "string", bytes: 1, sha256: "043a718774c572bd8a25adbeb1bfcd5c0256ae11cecf9f9c3f925d0e52beaf89" } });
+      expect(events[1]!.body.receipt).toMatchObject({ parentCallId: context.callId, phase: "begin" });
+      expect(events[2]!.body).toMatchObject({ status: 2, signal: null, errorCode: null, policyOutputParse: "absent" });
+    } finally { server.close(); }
+  });
   it("시작 글의 낭비(contracts/start-waste): 기기 디스패처로 돈 시작마다 session.start_waste 하나를 숫자로만 쌓는다. 아래 훅이 기록 파일에 남긴 메모리 읽기·대체된 행과, 합친 시작 글의 겹친 줄이 드러난다", async () => {
     const r = await repoOf("http://127.0.0.1:9", {}, { session: { memory: { doc: MEM_DOC } } });
     const home = join(r.tmp, "home");
