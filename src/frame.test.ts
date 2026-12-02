@@ -77,6 +77,14 @@ describe("조직 값을 아직 안 줌(입구의 기본값 null)", () => {
     }
   }, 60_000);
 
+  it("declared --json은 선언 파일이 없는 자리면 조직 값 없이도 null로 답한다(세션 생성기 약속)", () => {
+    const declaredHere = runUnset(["declared", "--json"]).r;
+    expect(declaredHere.status).toBe(1); // 선언이 있으면 조직 값 없이 풀지 않는다
+    const r = runUnset(["declared", "--json", "--root", mkdtempSync(join(tmpdir(), "dna-unset-bare-"))]).r;
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim()).toBe("null");
+  }, 60_000);
+
   it("home new는 원천 선언(--source)을 받아 조직 값 없이 집을 세운다. 원천을 주지 않으면 그것을 달라고 멈춘다", () => {
     const { r } = runUnset(["home", "new", "acme", "--source", JSON.stringify({ kind: "file", origin: mkdtempSync(join(tmpdir(), "dna-unset-home-")) }), "--json"]);
     expect(r.stderr).toBe("");

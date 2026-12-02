@@ -196,6 +196,13 @@ async function runUnset(): Promise<void> {
   const args = process.argv.slice(2);
   const { homeNewArgsOf, runHomeNew, UNSET_TOPICS } = await import("./home-new");
   if (args[0] === "home" && args[1] === "new") return runHomeNew(homeNewArgsOf(args), { home: null, topics: UNSET_TOPICS });
+  // declared --json의 "선언 없는 자리 → null"은 조직 값과 상관없는 약속이다(세션 생성기가 가둔 채 부른다). 조직 값이 없어도 선언 파일이 없으면 null로 답한다
+  if (args[0] === "declared" && !args.includes("--config") && !args.includes("--declared")) {
+    const { DECLARATION_FILES } = await import("./contracts/declaration");
+    const { NO_DECLARATION } = await import("./setup/domain/declared");
+    const at = args.indexOf("--root"), root = resolve(at >= 0 ? (args[at + 1] ?? ".") : ".");
+    if (!DECLARATION_FILES.some((f) => existsSync(join(root, f)))) { console.log(NO_DECLARATION); process.exit(0); }
+  }
   const { DNA_CLI } = await import("./contracts/cli-name");
   // 어느 문으로 돌았는지(문 고르기 src/door-cli.ts가 둔 한 줄)를 끝에 붙인다: 틀만 받은 트리는 여기서 처음 멈춘다
   const picked = (globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_PICKED_SLOT)] as string | undefined;
