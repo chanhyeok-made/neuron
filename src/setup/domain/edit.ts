@@ -63,7 +63,7 @@ export function planEdits(edits: readonly FileEdit[], current: (path: string) =>
 /**
  * 고치기의 다른 줄(순수): 지금 글에만 있는 줄(-)과 새 글에만 있는 줄(+), 줄 차례는 보지 않는다. max줄까지, 넘으면 남은 수를 한 줄로.
  * check가 막을 때 무엇이 다른지 보인다: CI에서만 다른 파일(.dna/made.json)이 \`~ 경로\` 한 줄로만 나와, 다른 곳을 가릴 길이 없었다(2026-11-22 한 소비 저장소, 전화 대화 62248189c9ccb64abb9a 차례 3)
- * @intent principle:data.fail-loudly@1 principle:meta.fact-checked@1
+ * @intent principle:data.fail-loudly@1 principle:meta.fact-checked@2
  */
 export function changedLines(c: Pick<Change, "text" | "before" | "kind">, max = 12): string[] {
   if (c.kind !== "update" || c.before == null) return [];
