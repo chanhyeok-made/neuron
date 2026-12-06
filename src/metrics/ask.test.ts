@@ -99,6 +99,19 @@ describe("질문마다 답 짓기", () => {
     ]);
     expect((await answerOf(r, "roots-open", { days: 30 })).rows).toEqual([["rule:a.b", "c#3", null, "2026-11-07T00:00:00Z"]]);
   });
+  it("같은 ref라도 반영한 뒤에 다시 샌 줄은 새 고장이라 열린 목록에 남는다", async () => {
+    const leak = (uuid: string, timestamp: string, p: Record<string, string>): EventRow => ({ uuid, timestamp, properties: { rule: "unknown", cause: "missing", ref: "monitor:deploy/x", ...p } });
+    const r = fakeReader(() => ({}), {
+      "rule.leaked": [
+        leak("1", "2026-11-27T03:00:00Z", { happened: "2026-11-27T01:00:00.000Z" }),
+        leak("2", "2026-11-27T05:00:00Z", { happened: "2026-11-27T01:00:00.000Z", fixed: "pr/1", fixed_at: "2026-11-27T04:00:00.000Z" }),
+        // 고친 뒤 같은 점검이 다시 울렸고 아직 반영이 없다
+        leak("3", "2026-12-05T11:00:00Z", { happened: "2026-12-05T10:00:00.000Z" }),
+      ],
+    });
+    expect((await answerOf(r, "roots", { days: 30 })).rows).toEqual([["unknown", 2, 1, 1, 3, 3, "2026-12-05T10:00:00.000Z"]]);
+    expect((await answerOf(r, "roots-open", { days: 30 })).rows).toEqual([["unknown", "monitor:deploy/x", "2026-12-05T10:00:00.000Z", "2026-12-05T11:00:00Z"]]);
+  });
   it("반영한 때(fixed_at)를 적었으면 적은 때 대신 그것으로, 여럿이면 가장 이른 반영으로 잰다", async () => {
     const r = fakeReader(() => ({}), {
       "rule.leaked": [

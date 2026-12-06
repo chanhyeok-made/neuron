@@ -69,22 +69,28 @@ export type Incident = { rule: string; ref: string | null; happened: string | nu
 
 /**
  * 샌 줄(rule.leaked) → 고장들(순수): 샌 때는 줄들의 happened 가운데 가장 이른 것, 적은 때는 가장 이른 줄, 반영은 fixed가 있는 줄 가운데 가장 이른 반영한 때(fixed_at, 없으면 적은 때)와 그 주소.
- * 고장 하나를 여러 번 적어도(처음 적고 반영한 뒤 같은 ref로 다시) 한 번만 센다
+ * 고장 하나를 여러 번 적어도(처음 적고 반영한 뒤 같은 ref로 다시) 한 번만 센다.
+ * 다만 반영한 뒤에 샌(happened가 반영한 때보다 늦은) 줄은 같은 ref라도 다시 난 고장이다: monitor처럼 ref가 점검마다 고정이면
+ * 고친 뒤 다시 울린 것이 앞 고장의 반영에 묻혀, 열린 고장이 기간(days)에 따라 보였다 숨었다 했다(2026-12-06 돌아보기)
  * @intent principle:meta.measure@3 principle:data.facts-only@3
  */
 export function incidentsOf(rows: readonly EventRow[]): Incident[] {
   const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
   const min = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : a < b ? a : b);
+  const done: Incident[] = [];
   const out = new Map<string, Incident>();
   for (const e of [...rows].sort((a, b) => byText(a.timestamp, b.timestamp))) {
-    const rule = str(e.properties.rule) ?? "unknown", ref = str(e.properties.ref), fixed = str(e.properties.fixed);
+    const rule = str(e.properties.rule) ?? "unknown", ref = str(e.properties.ref), fixed = str(e.properties.fixed), happened = str(e.properties.happened);
     const key = ref === null ? `${rule}\u0000#${e.uuid}` : `${rule}\u0000${ref}`;
-    const was = out.get(key) ?? { rule, ref, happened: null, recorded: e.timestamp, fixedAt: null, fixed: null };
+    let was = out.get(key);
+    // 앞 고장을 반영한 뒤에 샌 줄은 다시 난 고장: 앞 것을 닫아 두고 새로 센다(샌 때를 모르면 가르지 못해 같은 고장으로 둔다)
+    if (was?.fixedAt && happened !== null && Date.parse(happened) > Date.parse(was.fixedAt)) { done.push(was); was = undefined; }
+    was ??= { rule, ref, happened: null, recorded: e.timestamp, fixedAt: null, fixed: null };
     // 반영한 때는 그 줄이 적은 fixed_at(고친 PR이 합쳐진 때 같은 사실), 없으면 적은 때. 반영 줄이 여럿이면 가장 이른 반영
     const at = fixed ? (str(e.properties.fixed_at) ?? e.timestamp) : null;
-    out.set(key, { ...was, happened: min(was.happened, str(e.properties.happened)), ...(at && (was.fixedAt === null || at < was.fixedAt) ? { fixedAt: at, fixed } : {}) });
+    out.set(key, { ...was, happened: min(was.happened, happened), ...(at && (was.fixedAt === null || at < was.fixedAt) ? { fixedAt: at, fixed } : {}) });
   }
-  return [...out.values()];
+  return [...done, ...out.values()];
 }
 
 const median = (xs: readonly number[]): number | null => {
