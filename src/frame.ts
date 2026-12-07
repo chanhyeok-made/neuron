@@ -181,6 +181,8 @@ async function loadHarnessModules(pointers: readonly string[], root: string): Pr
 /** 명령의 입구: 문을 열고 이 실행의 인자(process.argv)로 명령 하나를 돌린다 */
 export async function runCli(entry: CliEntry): Promise<void> {
   const { note, unset } = await openDoor(entry);
+  // start: 처음 쓰는 사람의 한 명령(집·조직 값 파일·프로젝트). 자기 조직 값 파일을 쓰고 읽으니 문이 고른 조직 값과 상관없이 돈다(start.ts)
+  if (process.argv[2] === "start") { const { runStart, startArgsOf } = await import("./start"); return runStart(startArgsOf(process.argv.slice(2))); }
   if (unset) return runUnset();
   // 기본값이 아닐 때 세우고 보는 명령은 어느 조직으로 도는지 한 줄 알린다(stderr: --json 답은 그대로)
   if (note && ["init", "plan", "apply", "check", "prepare", "update"].includes(process.argv[2] ?? "")) console.error(note);
@@ -206,5 +208,5 @@ async function runUnset(): Promise<void> {
   const { DNA_CLI } = await import("./contracts/cli-name");
   // 어느 문으로 돌았는지(문 고르기 src/door-cli.ts가 둔 한 줄)를 끝에 붙인다: 틀만 받은 트리는 여기서 처음 멈춘다
   const picked = (globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_PICKED_SLOT)] as string | undefined;
-  stop(`dna 조직 값을 아직 주지 않았어요: 조직 값 파일을 ${ORG_ENV}로 줘요(칸과 뜻은 dna 꾸러미 docs/README.md의 조직 값 절).\n처음이면 ${DNA_CLI} home new <이름> --source '<원천 선언 JSON>'로 dna 집을 세우고, 그 답의 home을 조직 값 파일에 넣어요.${picked ? `\n${picked}` : ""}`);
+  stop(`dna 조직 값을 아직 주지 않았어요: 조직 값 파일을 ${ORG_ENV}로 줘요(칸과 뜻은 dna 꾸러미 docs/README.md의 조직 값 절).\n처음이면 ${DNA_CLI} start <이름> 한 명령으로 집·조직 값 파일·프로젝트를 세워요(나눠 하려면 home new <이름> --source '<원천 선언 JSON>'의 답의 home을 조직 값 파일에 넣어요).${picked ? `\n${picked}` : ""}`);
 }

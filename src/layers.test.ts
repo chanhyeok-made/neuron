@@ -131,11 +131,12 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   "source-access": { may: ["assembly", "contracts", "setup/adapters", "setup/domain", "setup/ports"] },
   // home new: 조직 값 없이도 도는 문(조직 값을 아직 안 준 문이 이것만 연다)
   "home-new": { may: ["source-access", "contracts", "setup/domain", "setup/use-cases"], nodeOk: true },
+  start: { may: ["home-new", "contracts"], nodeOk: true },
   // 틀의 문(frame, 꾸러미 "./frame"): 조직 값을 고르고 받은 조립을 두고 명령(cli, 늦게 가져온다)을 돌린다. 우리 층을 거치지 않는다
   // 문이 내는 것은 끼울 자리의 계약과 구현이 꼭 써야 하는 받침이다(이름 목록은 docs/frame-door.md)
   // 바깥 하네스 모듈 계약(판정은 순수): 조립의 하네스 표 모양과 하네스 계약만 안다
   "harness-module": { may: ["assembly", "contracts", "setup/domain"] },
-  frame: { may: ["assembly", "harness-module", "home-new", "contracts", "source/frame", "setup/adapters", "setup/domain", "setup/ports", "metrics/ports", "metrics/domain", "evals/frame", "intent", "cli", "directory/index"], nodeOk: true },
+  frame: { may: ["assembly", "harness-module", "home-new", "start", "contracts", "source/frame", "setup/adapters", "setup/domain", "setup/ports", "metrics/ports", "metrics/domain", "evals/frame", "intent", "cli", "directory/index"], nodeOk: true },
   // 우리 층의 조립 지점(our): 깐 구현(원천·세우기 어댑터)을 골라 틀의 조립 모양(assembly)으로 잇고 틀의 문(frame)에 넘긴다. 틀의 어느 층도 구현을 이름으로 가져오지 않게 고르는 곳은 여기 한 곳이다(조립 하나 our/assembly가 표마다 our의 다른 파일을 모은다)
   // 명령의 문 고르기(door: 층 표를 읽어 고르기 contracts/door에 넘긴다, door-cli: 고른 입구로 틀의 문을 연다)와 선언의 입구(index, 꾸러미 "."): 층을 이름으로 모르고 고른 문은 늦게(import()) 가져온다
   door: { may: ["contracts", "framework-names"], nodeOk: true },

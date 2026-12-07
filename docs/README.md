@@ -16,7 +16,22 @@ dna는 원칙·규칙(의도)을 원천 한 곳에 두고, 저장소마다 에�
 
 ## 키 없이 첫 세션까지
 
-필요한 것은 Node 22 이상과 git이에요. 먼저 이 트리를 받아 설치해요.
+필요한 것은 Node 22 이상과 git이에요. 가장 짧은 길은 공개 npm에서 바로 부르는 명령 하나예요(받기·설치 없이). 세울 저장소 폴더에서 불러요. `<꾸러미>`는 이 트리를 공개 npm에 게시한 이름이에요(`@<범위>/<제품>` 꼴).
+
+```sh
+npx <꾸러미> start acme
+```
+
+`start`가 하는 일은 셋이에요.
+- **집(원천):** 원칙·규칙·메모리가 놓일 곳을 `~/.neuron/acme/home`(내 기계의 폴더, 파일 원천)에 세워요. Notion에 두려면 `--notion <쪽 주소>`를 주고 `DNA_NOTION_KEY`에 그 쪽에 더한 연결의 토큰을 둬요.
+- **조직 값 파일:** `~/.neuron/acme/org.json`을 써요(아래 「조직 값」). 다시 부르면 이 파일의 집을 그대로 써요.
+- **프로젝트:** 지금 폴더가 저장소(`.git`)면 거기에, 아니면 `~/.neuron/acme/work`에 지시 글·훅·의도 사본을 세우고 **프로젝트 id**를 알려요.
+
+끝에 나온 `확인:` 줄대로 `node .neuron/agent.mjs boot`가 `## 프로젝트 메모리`로 시작하는 글을 내면 이은 거예요. 이제 그 폴더에서 Claude Code나 Codex를 열면 같은 글과 훅이 저절로 실려요.
+
+### 받은 트리로(네트워크 없이)
+
+이 트리를 받아 설치한 폴더를 `DNA_PACKAGE_DIR`로 주면 같은 명령이 네트워크 없이 돌아요(조직 값에 레지스트리를 넣지 않고 그 폴더를 써요).
 
 ```sh
 git clone <이 저장소 주소> dna
@@ -28,26 +43,20 @@ export DNA_PACKAGE_DIR="$PWD/dna"
 
 <!-- 따라 하기 시험: 시작 -->
 ```sh
-# 1. dna 집: 원칙·규칙·메모리가 놓일 원천이에요. 여기서는 내 기계의 폴더(파일 원천)예요
-mkdir -p acme && cd acme
-node "$DNA_PACKAGE_DIR/bin/neuron.mjs" home new acme --source "{\"kind\":\"file\",\"origin\":\"$PWD/home\"}" --json > home.json
+# 1. 세울 저장소
+mkdir -p acme/app && cd acme/app && git init -q
 
-# 2. 조직 값 파일: 답의 home에 이름과 사람(허락하는 사람·조정)을 붙여요
-node -e 'const fs = require("fs"); const { home } = JSON.parse(fs.readFileSync("home.json", "utf8")); fs.writeFileSync("org.json", JSON.stringify({ name: "acme", people: { approver: "나", coordinator: "나" }, home }, null, 2))'
-export DNA_ORG="$PWD/org.json"
+# 2. 집(~/.neuron/acme)·조직 값 파일·이 저장소의 프로젝트를 한 명령으로
+node "$DNA_PACKAGE_DIR/bin/neuron.mjs" start acme
 
-# 3. 프로젝트: 저장소 하나에 dna를 세워요(지시 글·훅·의도 사본)
-mkdir app && cd app && git init -q
-node "$DNA_PACKAGE_DIR/bin/neuron.mjs" init
-
-# 4. 첫 세션: 하네스가 세션을 열 때 부르는 시작 훅을 손으로 돌려 세션에 실릴 글을 봐요
+# 3. 첫 세션: 하네스가 세션을 열 때 부르는 시작 훅을 손으로 돌려 세션에 실릴 글을 봐요
 node .neuron/agent.mjs boot
 ```
 <!-- 따라 하기 시험: 끝 -->
 
-`boot`가 `## 프로젝트 메모리`로 시작하는 글을 내면 첫 세션까지 선 거예요. 이제 이 폴더에서 Claude Code나 Codex를 열면 같은 글과 훅이 저절로 실려요.
+세션을 띄우는 쪽(세션 생성기)이 세션 설정(`DNA_SESSION_CONFIG`)을 주면, `start`가 낸 `프로젝트 id: …` 줄의 값을 `projectId`로 주고 조직 값 파일 경로를 `DNA_ORG`로 줘요. 파일 원천처럼 키가 없는 원천은 이 값으로만 프로젝트를 골라요. `start --json`은 같은 값을 JSON 한 줄(`org`·`source`·`project.dir`·`project.id`)로 내요.
 
-세션을 띄우는 쪽(세션 생성기)이 세션 설정(`DNA_SESSION_CONFIG`)을 주면, `init`이 낸 `프로젝트 id: …` 줄의 값을 `projectId`로 줘요. 파일 원천처럼 키가 없는 원천은 이 값으로만 프로젝트를 골라요.
+**나눠 세우기:** `start`는 `home new <이름> --source '<원천 선언 JSON>' --json`(집), 그 답의 `home`을 넣은 조직 값 파일, `DNA_ORG=<파일> init`(프로젝트)을 잇기만 해요. 집을 다른 원천에 세우거나 조직 값을 손으로 짜려면 이 셋을 따로 불러요.
 
 ## 조직 값
 

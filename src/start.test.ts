@@ -1,0 +1,18 @@
+/**
+ * start의 레지스트리 판정: npx @<범위>/<제품>으로 돌면 조직 값에 공개 npm을 넣는다(넣지 않으면 세운 자리의 실행기가 DNA_PACKAGE_DIR을 달라고 멈춘다).
+ * 받은 폴더 길은 공개 README 시험(src/our/readme-path.e2e.test.ts)이 덮는다
+ * @intent rule:dna.one-click@3
+ */
+import { describe, expect, it } from "vitest";
+import { startArgsOf, startRegistryOf } from "./start";
+
+describe("start", () => {
+  it("범위 있는 꾸러미로 돌면 공개 npm, 받은 폴더나 범위 없는 이름이면 없음", () => {
+    expect(startRegistryOf("@acme/neuron", undefined)).toEqual({ scope: "@acme", url: "https://registry.npmjs.org/", downloadHost: "registry.npmjs.org", tokenEnv: "NEURON_NPM_TOKEN", readVault: "none" });
+    expect(startRegistryOf("@acme/neuron", "/x/dna")).toBeUndefined();
+    expect(startRegistryOf("neuron", undefined)).toBeUndefined();
+  });
+  it("값을 받는 옵션의 값은 이름이 아니다", () => {
+    expect(startArgsOf(["start", "--notion", "https://notion.so/x", "acme", "--json"])).toEqual({ name: "acme", json: true, notion: "https://notion.so/x", at: undefined });
+  });
+});

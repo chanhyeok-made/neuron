@@ -53,6 +53,8 @@ export const CLI_COMMANDS = {
   publish: { options: ["to", "as", "branch", "source", "title", "source-name", "own"], flags: [] },
   // home new <이름> [--source '<원천 선언 JSON>'] [--json]: 빈 곳에 dna 집을 세우고 조직 값 home 칸을 낸다(원천 키, 키 없이 도는 원천은 키 없이, use-cases/dna-home)
   home: { options: ["source"], flags: ["json"] },
+  // start <이름> [--notion <쪽 주소>] [--at <폴더>] [--json]: 처음 쓰는 사람의 한 명령(집·조직 값 파일·프로젝트를 잇는다, src/start.ts)
+  start: { options: ["notion", "at"], flags: ["json"] },
   // project [--json]: 이 자리의 프로젝트 읽기 · project new <이름> --number <번호> [--json]: 새 에이전트의 프로젝트를 대화 없이(설정 키, contracts/project NewProjectJson)
   places: { options: ["input"], flags: ["json"] },
   project: { options: ["number"], flags: ["json"] },
