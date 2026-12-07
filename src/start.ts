@@ -36,6 +36,14 @@ export function startRegistryOf(packageName: string, packageDir: string | undefi
   return { scope, url: "https://registry.npmjs.org/", downloadHost: "registry.npmjs.org", tokenEnv: "NEURON_NPM_TOKEN", readVault: "none" };
 }
 
+/**
+ * start --json이 내는 한 줄(순수). 이 칸 이름(org·source.origin·project.id·package·registry)은 이 줄을 붙여 넣어 칸을 채우는 쪽의 계약이라 바꾸지 않는다:
+ * 바꿀 일이 생기면 그 쪽 주인에게 먼저 묻는다(대화 65056c10a30020f00014 차례 10). package·registry는 npx로 돌 때만 있다.
+ */
+export function startAnswerOf(orgFile: string, source: unknown, project: { dir: string; id: string }, pkg: string, registryUrl: string | undefined): Record<string, unknown> {
+  return { ok: true, org: orgFile, source, project, ...(registryUrl ? { package: pkg, registry: registryUrl } : {}) };
+}
+
 /** 프로젝트를 세울 폴더(순수 판정에 쓰는 사실만 받는다) */
 export const startProjectDir = (cwd: string, isPlace: boolean, home: string): string => (isPlace ? cwd : join(home, "work"));
 
@@ -76,7 +84,7 @@ export async function runStart(args: StartArgs): Promise<never> {
   if (init.status !== 0) return stop(`프로젝트를 세우지 못했어요(${projectDir}, init 끝 코드 ${init.status}):\n${out.trim()}\n집과 조직 값은 남았어요(${orgFile}): 고친 뒤 같은 명령을 다시 불러요`);
   const projectId = /프로젝트 id: ([^\s(]+)/.exec(out)?.[1];
   if (!projectId) return stop(`init은 끝났는데 프로젝트 id 줄이 없어요(${projectDir}):\n${out.trim()}`);
-  const answer = { ok: true, org: orgFile, source, project: { dir: projectDir, id: projectId }, ...(registry ? { package: pkg.name, registry: registry.url } : {}) };
+  const answer = startAnswerOf(orgFile, source, { dir: projectDir, id: projectId }, pkg.name, registry?.url);
   if (json) { writeSync(1, `${JSON.stringify(answer)}\n`); process.exit(0); }
   writeSync(1, [
     `neuron을 세웠어요: ${said.join(", ")}.`,
