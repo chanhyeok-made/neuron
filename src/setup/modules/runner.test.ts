@@ -41,20 +41,32 @@ describe("만든 스크립트", () => {
     expect(sh(SLOT_FILE, "--", "echo", "돌았어요").trim()).toBe("돌았어요");
     expect(sh(SLOT_FILE, "all", "--", "echo", "다")).toContain("다");
   });
-  it("job-clean.sh는 이 사용자의 고아 xcodebuild만 죽이고 늘 0으로 끝난다", () => {
-    const orphan = execFileSync("sh", ["-c", "sleep 60 >/dev/null 2>&1 & echo $!"], { encoding: "utf8" }).trim();
-    const live = execFileSync("sh", ["-c", "sleep 60 >/dev/null 2>&1 & echo $!"], { encoding: "utf8" }).trim();
+  it("job-clean.sh는 러너를 거치지 않고 launchd에 닿는 고아 나무(xcodebuild와 그 위 셸)만 죽이고 늘 0으로 끝난다", () => {
+    const spawn = () => execFileSync("sh", ["-c", "sleep 60 >/dev/null 2>&1 & echo $!"], { encoding: "utf8" }).trim();
+    const [direct, shell, under, live, unseen] = [spawn(), spawn(), spawn(), spawn(), spawn()];
     const ps = join(dir, "ps");
-    writeFileSync(ps, `#!/bin/sh\necho "${orphan} 1 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild"\necho "${live} 4242 xcodebuild"\necho "1 1 /sbin/launchd"\n`);
+    // 2026-12-07 iso-1: 취소 뒤 xcodebuild(under)를 띄운 셸(shell)이 함께 살아남아 xcodebuild의 부모가 pid 1이 아니었다
+    const rows = [
+      `${direct} 1 /Applications/Xcode 26.app/Contents/Developer/usr/bin/xcodebuild`,
+      `${shell} 1 /bin/bash`,
+      `${under} ${shell} /Applications/Xcode 26.app/Contents/Developer/usr/bin/xcodebuild`,
+      `900 1 /Users/ghr/actions-runner/bin/Runner.Listener`,
+      `901 900 /Users/ghr/actions-runner/bin/Runner.Worker`,
+      `902 901 /bin/bash`,
+      `${live} 902 xcodebuild`,
+      `${unseen} 4242 xcodebuild`,
+    ];
+    writeFileSync(ps, `#!/bin/sh\ncat <<'X'\n${rows.join("\n")}\nX\n`);
     chmodSync(ps, 0o755);
     const alive = (pid: string) => { try { process.kill(Number(pid), 0); return true; } catch { return false; } };
     const clean = (more: object) => execFileSync(join(dir, CLEAN_FILE), { env: { ...env, DNA_RUNNER_XCRUN: "true", ...more }, encoding: "utf8" });
     expect(clean({ DNA_RUNNER_PS: "true" })).toBe(""); // 고아가 없으면 조용히 끝난다
-    expect(clean({ DNA_RUNNER_PS: ps })).toContain(orphan);
-    expect(alive(orphan)).toBe(false);
-    expect(alive(live)).toBe(true);
+    clean({ DNA_RUNNER_PS: ps });
+    expect([direct, shell, under].map(alive)).toEqual([false, false, false]);
+    expect([live, unseen].map(alive)).toEqual([true, true]); // 러너 아래의 것, 부모를 못 본 것은 둔다
     process.kill(Number(live));
-  });
+    process.kill(Number(unseen));
+  }, 30_000);
   it("cache.sh는 넣고 꺼내고, 오래 쓰지 않은 것은 지운다", () => {
     const work = join(dir, "work");
     mkdirSync(work, { recursive: true });

@@ -2,7 +2,7 @@
  * Mac 자체 러너: 잡이 끝나도 남는 Mac 하나를 여러 저장소의 러너가 나눠 쓴다. 저장소마다 다시 쓰지 않게 세 가지를 한 곳에서 낸다.
  * - .dna/runner/slot.sh: Mac 전체 자리 잠금. 무거운 명령(xcodebuild·시험)이 저장소를 건너 한꺼번에 몰리지 않는다(잠금은 명령이 끝나거나 죽으면 풀린다)
  * - .dna/runner/cache.sh: Mac에 남는 캐시(GitHub 캐시처럼 받고 올리지 않고 APFS 복제 cp -c로 꺼낸다). 쓰지 않은 지 오래된 것은 지운다(쌓이기만 하던 캐시, 2026-10-31)
- * - .dna/runner/job-clean.sh: 러너 잡 훅. 취소된 잡이 남긴 이 사용자의 고아 xcodebuild·시뮬레이터를 잡 앞뒤로 걷는다
+ * - .dna/runner/job-clean.sh: 러너 잡 훅. 취소된 잡이 남긴 이 사용자의 고아 나무(xcodebuild와 그 위 셸)·시뮬레이터를 잡 앞뒤로 걷는다
  * - check: GitHub macOS 러너를 쓰는 잡과 시간 한도 없는 자체 러너 잡을 막는다(기억보다 검사)
  * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1
  */
@@ -85,10 +85,29 @@ const cleanScript = () => `#!/bin/sh
 ${HEAD}
 # 러너 잡 훅: 앞 잡이 남긴 이 사용자의 xcodebuild·시뮬레이터를 걷는다. 러너 폴더의 .env에
 #   ACTIONS_RUNNER_HOOK_JOB_STARTED=<이 파일>  ACTIONS_RUNNER_HOOK_JOB_COMPLETED=<이 파일>
-# 고아(부모가 죽어 launchd 아래로 간 것)만 죽인다: 같은 사용자의 다른 러너가 돌리는 것은 건드리지 않는다.
+# 고아 나무만 죽인다: 거슬러 올라가 러너(Runner.Worker·Listener)를 거치지 않고 launchd(pid 1)에 닿는 xcodebuild 등과
+# 그 위의 셸까지(취소 뒤 xcodebuild를 띄운 셸이 함께 살아남아 부모가 pid 1이 아니었다, 2026-12-07 대화 ed28b5b6f68d76e97aa1 차례 7).
+# 러너를 거치는 것(같은 사용자의 다른 러너가 돌리는 것)과 부모를 못 본 것은 건드리지 않는다.
 # 고아를 걷었고 살아 있는 xcodebuild가 없을 때만 시뮬레이터를 모두 끈다(멀쩡한 잡 뒤엔 켜 둬 다음 잡이 다시 띄우지 않는다). 실패해도 잡을 막지 않는다(늘 0으로 끝난다)
 names="\${DNA_RUNNER_ORPHANS:-xcodebuild|xctest|simctl|XCTRunner}"
-pids=$(\${DNA_RUNNER_PS:-ps -o pid=,ppid=,comm= -u $(id -u)} 2>/dev/null | awk -v re="(^|/)($names)\\$" '$2 == 1 && $3 ~ re { print $1 }')
+pids=$(\${DNA_RUNNER_PS:-ps -o pid=,ppid=,comm= -u $(id -u)} 2>/dev/null | awk -v re="(^|/)($names)\\$" '
+  { p = $1; pp[p] = $2; $1 = ""; $2 = ""; n = $0; sub(/^ +/, "", n); nm[p] = n }
+  END {
+    for (p in nm) {
+      if (nm[p] !~ re) continue
+      c = p; live = 0; top = 0; chain = ""
+      for (k = 0; k < 64; k++) {
+        if (nm[c] ~ /Runner\\.(Worker|Listener)$/) { live = 1; break }
+        q = pp[c]
+        if (q == 1) { top = 1; break }
+        if (!(q in nm)) break
+        chain = chain " " q; c = q
+      }
+      if (live || !top) continue
+      kill[p] = 1; m = split(chain, a, " "); for (i = 1; i <= m; i++) kill[a[i]] = 1
+    }
+    for (p in kill) printf "%s ", p
+  }')
 if [ -n "$pids" ]; then
   echo "앞 잡이 남긴 프로세스를 걷어요: $pids"
   kill -TERM $pids 2>/dev/null
