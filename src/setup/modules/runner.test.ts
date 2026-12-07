@@ -59,7 +59,8 @@ describe("만든 스크립트", () => {
     writeFileSync(ps, `#!/bin/sh\ncat <<'X'\n${rows.join("\n")}\nX\n`);
     chmodSync(ps, 0o755);
     const alive = (pid: string) => { try { process.kill(Number(pid), 0); return true; } catch { return false; } };
-    const clean = (more: object) => execFileSync(join(dir, CLEAN_FILE), { env: { ...env, DNA_RUNNER_XCRUN: "true", ...more }, encoding: "utf8" });
+    const clean = (more: object) => execFileSync("bash", ["--noprofile", "--norc", "-e", "-o", "pipefail", join(dir, CLEAN_FILE)], { // 러너가 훅을 돌리는 꼴
+      env: { ...env, DNA_RUNNER_XCRUN: "true", ...more }, encoding: "utf8" });
     expect(clean({ DNA_RUNNER_PS: "true" })).toBe(""); // 고아가 없으면 조용히 끝난다
     clean({ DNA_RUNNER_PS: ps });
     expect([direct, shell, under].map(alive)).toEqual([false, false, false]);

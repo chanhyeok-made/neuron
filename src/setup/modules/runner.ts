@@ -89,6 +89,8 @@ ${HEAD}
 # 그 위의 셸까지(취소 뒤 xcodebuild를 띄운 셸이 함께 살아남아 부모가 pid 1이 아니었다, 2026-12-07 대화 ed28b5b6f68d76e97aa1 차례 7).
 # 러너를 거치는 것(같은 사용자의 다른 러너가 돌리는 것)과 부모를 못 본 것은 건드리지 않는다.
 # 고아를 걷었고 살아 있는 xcodebuild가 없을 때만 시뮬레이터를 모두 끈다(멀쩡한 잡 뒤엔 켜 둬 다음 잡이 다시 띄우지 않는다). 실패해도 잡을 막지 않는다(늘 0으로 끝난다)
+# 러너는 .sh 훅을 bash -e -o pipefail로 돌린다: 이미 죽은 pid에 kill이 1을 돌려줘도 훅(곧 잡)이 실패하지 않게 여기서 -e를 끈다(대화 ed28b5b6f68d76e97aa1 차례 10)
+set +e
 names="\${DNA_RUNNER_ORPHANS:-xcodebuild|xctest|simctl|XCTRunner}"
 pids=$(\${DNA_RUNNER_PS:-ps -o pid=,ppid=,comm= -u $(id -u)} 2>/dev/null | awk -v re="(^|/)($names)\\$" '
   { p = $1; pp[p] = $2; $1 = ""; $2 = ""; n = $0; sub(/^ +/, "", n); nm[p] = n }
