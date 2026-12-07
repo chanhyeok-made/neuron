@@ -2,6 +2,7 @@
  * Mac 자체 러너: 잡이 끝나도 남는 Mac 하나를 여러 저장소의 러너가 나눠 쓴다. 저장소마다 다시 쓰지 않게 세 가지를 한 곳에서 낸다.
  * - .dna/runner/slot.sh: Mac 전체 자리 잠금. 무거운 명령(xcodebuild·시험)이 저장소를 건너 한꺼번에 몰리지 않는다(잠금은 명령이 끝나거나 죽으면 풀린다)
  * - .dna/runner/cache.sh: Mac에 남는 캐시(GitHub 캐시처럼 받고 올리지 않고 APFS 복제 cp -c로 꺼낸다). 쓰지 않은 지 오래된 것은 지운다(쌓이기만 하던 캐시, 2026-10-31)
+ * - .dna/runner/job-clean.sh: 러너 잡 훅. 취소된 잡이 남긴 이 사용자의 고아 xcodebuild·시뮬레이터를 잡 앞뒤로 걷는다
  * - check: GitHub macOS 러너를 쓰는 잡과 시간 한도 없는 자체 러너 잡을 막는다(기억보다 검사)
  * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1
  */
@@ -15,6 +16,7 @@ import { PLACE_DIR } from "../../contracts/place";
 export const RUNNER_DIR = `${PLACE_DIR}/runner`;
 export const SLOT_FILE = `${RUNNER_DIR}/slot.sh`;
 export const CACHE_FILE = `${RUNNER_DIR}/cache.sh`;
+export const CLEAN_FILE = `${RUNNER_DIR}/job-clean.sh`;
 export const DEFAULT_SLOTS = 2;
 export const DEFAULT_CACHE_DAYS = 7;
 /** GitHub macOS 러너를 일부러 쓰는 잡: runs-on 줄이나 그 바로 위 줄에 이 표시와 까닭을 적는다 */
@@ -77,6 +79,29 @@ case "$cmd" in
 esac
 `;
 
+// 러너 잡 훅(ACTIONS_RUNNER_HOOK_JOB_STARTED·COMPLETED)이 부른다: 취소된 잡의 xcodebuild는 러너의 고아 정리에서 빠져 살아남고,
+// 같은 사용자의 다음 잡이 그 시뮬레이터에 막혔다(2026-12-06 iso-1, 대화 ed28b5b6f68d76e97aa1). 잡 앞뒤로 고아만 걷는다
+const cleanScript = () => `#!/bin/sh
+${HEAD}
+# 러너 잡 훅: 앞 잡이 남긴 이 사용자의 xcodebuild·시뮬레이터를 걷는다. 러너 폴더의 .env에
+#   ACTIONS_RUNNER_HOOK_JOB_STARTED=<이 파일>  ACTIONS_RUNNER_HOOK_JOB_COMPLETED=<이 파일>
+# 고아(부모가 죽어 launchd 아래로 간 것)만 죽인다: 같은 사용자의 다른 러너가 돌리는 것은 건드리지 않는다.
+# 고아를 걷었고 살아 있는 xcodebuild가 없을 때만 시뮬레이터를 모두 끈다(멀쩡한 잡 뒤엔 켜 둬 다음 잡이 다시 띄우지 않는다). 실패해도 잡을 막지 않는다(늘 0으로 끝난다)
+names="\${DNA_RUNNER_ORPHANS:-xcodebuild|xctest|simctl|XCTRunner}"
+pids=$(\${DNA_RUNNER_PS:-ps -o pid=,ppid=,comm= -u $(id -u)} 2>/dev/null | awk -v re="(^|/)($names)\\$" '$2 == 1 && $3 ~ re { print $1 }')
+if [ -n "$pids" ]; then
+  echo "앞 잡이 남긴 프로세스를 걷어요: $pids"
+  kill -TERM $pids 2>/dev/null
+  for _ in 1 2 3 4 5 6; do kill -0 $pids 2>/dev/null || break; sleep 0.5; done
+  kill -KILL $pids 2>/dev/null
+  xcrun="\${DNA_RUNNER_XCRUN:-xcrun}"
+  if command -v "$xcrun" >/dev/null 2>&1 && ! pgrep -u "$(id -u)" -x xcodebuild >/dev/null 2>&1; then
+    "$xcrun" simctl shutdown all >/dev/null 2>&1
+  fi
+fi
+exit 0
+`;
+
 export type RunnerFinding = { file: string; job: string; say: string };
 
 /**
@@ -125,12 +150,14 @@ export const runnerModule: DnaModule = {
       `macOS가 필요한 잡은 GitHub macOS 러너(Linux의 10배) 대신 Mac 자체 러너에서 돌려요: \`runs-on: [self-hosted, ${m.label}]\`와 \`timeout-minutes\`. \`${DNA_CLI} check\`가 둘을 봐요.`,
       `- 무거운 명령(xcodebuild·시험)은 \`${SLOT_FILE} -- <명령>\`으로 감싸 Mac 전체 자리 ${slots}개를 나눠 써요(다른 저장소 러너와 함께).`,
       `- 캐시는 \`${CACHE_FILE} restore|save <키> <경로>\`로 Mac에 둬요(APFS 복제). ${days}일 쓰지 않은 것은 지워져요.`,
+      `- 러너마다 러너 폴더의 \`.env\`에 \`ACTIONS_RUNNER_HOOK_JOB_STARTED\`·\`ACTIONS_RUNNER_HOOK_JOB_COMPLETED\`로 \`${CLEAN_FILE}\`을(러너 사용자가 읽는 자리에 둔 사본) 걸어요: 취소된 잡이 남긴 xcodebuild·시뮬레이터를 다음 잡 앞에 걷어요.`,
       `- GitHub macOS 러너를 꼭 써야 하면 runs-on 줄에 \`# ${HOSTED_MAC_MARK} <까닭>\`을 적어요.`,
     ].join("\n");
     return {
       edits: [
         { path: SLOT_FILE, by: "runner", what: "Mac 전체 자리 잠금", executable: true, next: () => slotScript(slots) },
         { path: CACHE_FILE, by: "runner", what: "Mac 캐시(APFS 복제·정리)", executable: true, next: () => cacheScript(c.project.name, days) },
+        { path: CLEAN_FILE, by: "runner", what: "러너 잡 훅(앞 잡의 고아 xcodebuild·시뮬레이터 걷기)", executable: true, next: () => cleanScript() },
       ],
       // 러너 등록은 할 일로 띄우지 않는다: check는 러너가 있는지 볼 수 없어 등록한 뒤에도 늘 떴다(2026-11-06 소비 저장소 셋, 러너는 돌고 있었다).
       // 처음 한 번 하는 사람 손이라 README "사람 허락"에 두고, 등록하지 않으면 자체 러너 잡이 기다리기만 해 드러난다

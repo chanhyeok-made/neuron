@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defineConfig } from "../../__fixtures__/example-assembly";
-import { CACHE_FILE, HOSTED_MAC_MARK, runnerFindings, runnerModule, SLOT_FILE } from "./runner";
+import { CACHE_FILE, CLEAN_FILE, HOSTED_MAC_MARK, runnerFindings, runnerModule, SLOT_FILE } from "./runner";
 
 const wf = (jobs: string) => `name: ci\non: pull_request\njobs:\n${jobs}`;
 
@@ -40,6 +40,20 @@ describe("만든 스크립트", () => {
   it("slot.sh는 자리를 잡고 받은 명령을 그대로 돌린다", () => {
     expect(sh(SLOT_FILE, "--", "echo", "돌았어요").trim()).toBe("돌았어요");
     expect(sh(SLOT_FILE, "all", "--", "echo", "다")).toContain("다");
+  });
+  it("job-clean.sh는 이 사용자의 고아 xcodebuild만 죽이고 늘 0으로 끝난다", () => {
+    const orphan = execFileSync("sh", ["-c", "sleep 60 >/dev/null 2>&1 & echo $!"], { encoding: "utf8" }).trim();
+    const live = execFileSync("sh", ["-c", "sleep 60 >/dev/null 2>&1 & echo $!"], { encoding: "utf8" }).trim();
+    const ps = join(dir, "ps");
+    writeFileSync(ps, `#!/bin/sh\necho "${orphan} 1 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild"\necho "${live} 4242 xcodebuild"\necho "1 1 /sbin/launchd"\n`);
+    chmodSync(ps, 0o755);
+    const alive = (pid: string) => { try { process.kill(Number(pid), 0); return true; } catch { return false; } };
+    const clean = (more: object) => execFileSync(join(dir, CLEAN_FILE), { env: { ...env, DNA_RUNNER_XCRUN: "true", ...more }, encoding: "utf8" });
+    expect(clean({ DNA_RUNNER_PS: "true" })).toBe(""); // 고아가 없으면 조용히 끝난다
+    expect(clean({ DNA_RUNNER_PS: ps })).toContain(orphan);
+    expect(alive(orphan)).toBe(false);
+    expect(alive(live)).toBe(true);
+    process.kill(Number(live));
   });
   it("cache.sh는 넣고 꺼내고, 오래 쓰지 않은 것은 지운다", () => {
     const work = join(dir, "work");
