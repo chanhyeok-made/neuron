@@ -45,7 +45,7 @@ describe("쌓아 보내기(훅과 명령이 같은 차례)", () => {
   const ids = (t: string) => t.trim().split("\n").map((l) => (JSON.parse(l) as RuleEvent).id);
   const io = (text: string | null, ok: boolean) => {
     const w: string[] = [], posted: RuleEvent[][] = [];
-    return { w, posted, io: { read: () => text, write: (t: string) => { w.push(t); }, post: async (es: readonly RuleEvent[]) => { posted.push([...es]); return ok ? ({ ok: true } as const) : ({ ok: false, error: "HTTP 503" } as const); } } };
+    return { w, posted, io: { read: () => text, write: (t: string) => { w.push(t); }, append: (t: string) => { w.push((w.at(-1) ?? text ?? "") + t); }, post: async (es: readonly RuleEvent[]) => { posted.push([...es]); return ok ? ({ ok: true } as const) : ({ ok: false, error: "HTTP 503" } as const); } } };
   };
   const dropMark = (n: { i: number }) => (d: Parameters<SpoolMark>[0]): RuleEvent => ({ ...base, id: `m${++n.i}`, at: "2026-11-09T01:00:00.000Z", source: "hook", ...d });
   it("못 보내면 새것까지 상한만큼 새것만 쌓고, 다음에 쌓인 것과 함께 보내 비운다", async () => {
@@ -59,14 +59,20 @@ describe("쌓아 보내기(훅과 명령이 같은 차례)", () => {
   });
   it("보내는 동안 다른 훅이 더한 줄은 걷지 않고 남겨 다음 보내기가 가져간다", async () => {
     let text = JSON.stringify(ev(1)) + "\n";
-    const sio = { read: () => text, write: (t: string) => { text = t; }, post: async () => { text += JSON.stringify(ev(9)) + "\n"; return { ok: true } as const; } };
+    const sio = { read: () => text, write: (t: string) => { text = t; }, append: (t: string) => { text += t; }, post: async () => { text += JSON.stringify(ev(9)) + "\n"; return { ok: true } as const; } };
     expect(await deliver([ev(2)], sio, lim(10), () => true)).toEqual({ sent: 2, queued: 0, dropped: 0 });
     expect(ids(text)).toEqual(["u9"]);
   });
   it("못 보내 쌓을 때 보내는 동안 다른 훅이 더한 줄을 덮어 잃지 않는다(review F5)", async () => {
     let text = JSON.stringify(ev(1)) + "\n";
-    const sio = { read: () => text, write: (t: string) => { text = t; }, post: async () => { text += JSON.stringify(ev(9)) + "\n"; return { ok: false, error: "HTTP 503" } as const; } };
+    const sio = { read: () => text, write: (t: string) => { text = t; }, append: (t: string) => { text += t; }, post: async () => { text += JSON.stringify(ev(9)) + "\n"; return { ok: false, error: "HTTP 503" } as const; } };
     expect(await deliver([ev(2)], sio, lim(10), () => true)).toEqual({ sent: 0, error: "HTTP 503", queued: 3, dropped: 0 });
+    expect(ids(text)).toEqual(["u1", "u9", "u2"]);
+  });
+  it("못 보내 쌓을 때 다시 읽은 뒤 쓰기 전에 다른 훅이 더한 줄도 잃지 않는다(2026-12-07 CI 끝 훅 재기 줄이 사라짐)", async () => {
+    let text = JSON.stringify(ev(1)) + "\n", reads = 0;
+    const sio = { read: () => { const t = text; if (++reads === 2) text += JSON.stringify(ev(9)) + "\n"; return t; }, write: (t: string) => { text = t; }, append: (t: string) => { text += t; }, post: async () => ({ ok: false, error: "HTTP 503" }) as const };
+    expect(await deliver([ev(2)], sio, lim(10), () => true)).toEqual({ sent: 0, error: "HTTP 503", queued: 2, dropped: 0 });
     expect(ids(text)).toEqual(["u1", "u9", "u2"]);
   });
   it("상한을 넘어 버린 수를 결과로 내고, 그 수를 담은 이벤트를 쌓인 것 끝에 둔다(review F6)", async () => {
@@ -95,7 +101,7 @@ describe("쌓아 보내기(훅과 명령이 같은 차례)", () => {
     expect(checkEvent(sig, SHAPE)).toEqual([]);
     // 못 보내면 쌓이고, 다시 못 보내도 신호는 새 것 하나만
     let file = text;
-    const sio = { read: () => file, write: (t: string) => { file = t; }, post: async () => ({ ok: false, error: "HTTP 503" }) as const };
+    const sio = { read: () => file, write: (t: string) => { file = t; }, append: (t: string) => { file += t; }, post: async () => ({ ok: false, error: "HTTP 503" }) as const };
     await deliver([], sio, lim(10, 1000, 2 * L), () => true, dropMark(n));
     await deliver([], sio, lim(10, 1000, 2 * L), () => true, dropMark(n));
     const kinds = file.trim().split("\n").map((l) => (JSON.parse(l) as RuleEvent).kind);

@@ -36,13 +36,14 @@ export type SpoolMark = (draft: { kind: "metrics.dropped"; dropped: number } | {
 export type SpoolIo = {
   read(): string | null;
   write(text: string): void;
+  append(text: string): void;
   post(events: readonly RuleEvent[]): Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
 /**
  * 쌓인 것과 새것을 가림(ok)을 지난 것만 보내고, 실패하면 새것까지 상한만큼 쌓는다. 보낼 것이 없으면 sent 0.
  * 쌓인 것이 차올랐으면(fillBytes 이상) 쌓인 바이트·수·가장 오래된 것의 나이(초)를 담은 metrics.backlog를 함께 보낸다(못 보내면 함께 쌓되 앞의 것은 하나로 바꾼다).
- * 실패해 쌓을 때는 파일을 다시 읽어 보내는 동안 다른 훅이 더한 줄까지 합친다(처음 읽은 것으로 덮으면 그 줄을 잃는다, review F5).
+ * 실패해 쌓을 때는 파일을 다시 읽어 보내는 동안 다른 훅이 더한 줄까지 합친다(처음 읽은 것으로 덮으면 그 줄을 잃는다, review F5). 상한 안이면 다시 쓰지 않고 새것만 덧붙인다(다시 읽은 뒤 쓰기 전에 더해진 줄도 잃지 않게).
  * 상한을 넘어 버린 오래된 사건의 수는 결과(dropped)로 내고, mark를 주면 그 수를 담은 사건을 쌓인 것 끝에 함께 둔다(다음 보내기가 가져간다, review F6)
  * @intent principle:data.no-loss@2 principle:data.fail-loudly@1
  */
@@ -71,6 +72,13 @@ export async function deliver(fresh: readonly RuleEvent[], io: SpoolIo, limit: S
   try { now = parse(io.read()); } catch { now = old; }
   const seen = new Set<string>();
   const merged = [...now, ...fresh, ...(signal ? [signal] : [])].filter((e) => ok(e) && !(signal && e.kind === "metrics.backlog" && e !== signal) && !seen.has(e.id) && !!seen.add(e.id));
+  // 상한 안이고 바꿀 차오름 신호가 없으면 새것만 덧붙인다. 통째로 쓰면(writeFileSync는 먼저 비운다) 같은 때 도는 훅이 빈 파일을 읽고 제 것만 다시 써 앞의 줄을 모두 잃는다
+  // (2026-12-01·12-07 CI: 끝 훅이 나란히 돌아 첫 끝의 재기 줄이 사라짐, 고장 대화 8417e79e0bae3c8ad6a9)
+  const known = new Set(now.map((e) => e.id)), add = merged.filter((e) => !known.has(e.id));
+  if (!signal && merged.reduce((n, e) => n + Buffer.byteLength(JSON.stringify(e)) + 1, 0) <= limit.maxBytes) {
+    try { if (add.length) io.append(add.map((e) => JSON.stringify(e)).join("\n") + "\n"); } catch {}
+    return { sent: 0, error: r.error, queued: merged.length, dropped: 0 };
+  }
   const { kept, dropped } = capped(merged, limit.maxBytes, mark);
   try { io.write(kept.map((e) => JSON.stringify(e)).join("\n") + (kept.length ? "\n" : "")); } catch {}
   return { sent: 0, error: r.error, queued: kept.length, dropped };
