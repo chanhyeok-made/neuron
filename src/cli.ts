@@ -1326,7 +1326,7 @@ if (cmd === "plan" || cmd === "apply") {
     if (!d.ok) fail([`${id}를 읽지 못했어요: ${(d as { error?: string }).error ?? "읽지 못함"}`, NO_FALLBACK]);
     const doc = d as Extract<typeof d, { ok: true }>;
     if (!doc.fields) fail([`${id}는 데이터베이스가 아니에요`]);
-    out.push({ id, title: doc.title ?? "", fields: doc.fields, rows: doc.rows ?? [] });
+    out.push({ id, title: doc.title ?? "", revision: doc.revision, body: doc.body, fields: doc.fields, rows: doc.rows ?? [] });
   }
   console.log(JSON.stringify({ docs: out }, null, 2));
 } else if (cmd === "project-docs") {

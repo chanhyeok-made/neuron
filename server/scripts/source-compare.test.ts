@@ -20,7 +20,7 @@ describe("원천 행 → neuron → 원천 행", () => {
     const { items, links, refs } = rowsToNeuron(products, "product");
     expect(refs).toBe(3);
     expect(links.get("p2")).toEqual([{ name: "기대는 제품", to: "p1", rev: null }, { name: "기대는 제품", to: "p3", rev: null }]);
-    expect(items[1]!.body).toEqual({ doc: "d1", body: "", revision: 2, values: { 주인: "bbbb" } });
+    expect(items[1]!.body).toEqual({ doc: "d1", body: "", revision: 2, values: { 주인: "bbbb" }, order: 1 });
     const back = rowsFromNeuron(items, asNeuron(items, links), "product");
     expect(back.map((r) => rowKey("product", r))).toEqual(products.rows.map((r) => rowKey("product", r)));
     expect(judgeOf("product", back)).toEqual(judgeOf("product", products.rows));

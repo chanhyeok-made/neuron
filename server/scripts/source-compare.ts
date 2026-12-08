@@ -12,75 +12,11 @@
  */
 import { readFileSync } from "node:fs";
 import { readPermissions } from "../../src/contracts/permissions";
-import type { DocField, DocRow } from "../../src/contracts/source";
-import { PRODUCT_FIELDS } from "../../src/directory/contract";
 import { productProblems, productsOfRows } from "../../src/directory/domain/products";
-import { ID } from "../src/door";
+import { canon, docHead, type ItemOut, type LinkOut, type RowKind as Kind, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc } from "../../src/setup/domain/neuron-rows";
 
-export type Kind = "product" | "change" | "permission" | "project" | "skill";
-export type RowsDoc = { id: string; title: string; fields: readonly DocField[]; rows: readonly DocRow[] };
-export type ItemOut = { id: string; kind: string; line: string; body: Record<string, unknown> };
-export type LinkOut = { from: string; name: string; to: string; rev: number | null };
+export { canon, type ItemOut, type Kind, type LinkOut, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc };
 type Link = { name: string; to: string; rev: null };
-
-/** 가리키는 글 칸: 칸 이름과 값 → 가리킨 id들(못 찾으면 던진다), 항목을 가리키는 값이 아니면 null(글 그대로 둔다) */
-type TextRef = { field: string; to: (value: string, byTitle: ReadonlyMap<string, string>) => string[] | null };
-const list = (v: string) => v.split(/[,，、]/).map((x) => x.trim()).filter(Boolean);
-export const TEXT_REFS: Partial<Record<Kind, TextRef>> = {
-  product: { field: PRODUCT_FIELDS.relies, to: (v, byTitle) => list(v).map((n) => { const id = byTitle.get(n); if (!id) throw new Error(`"${PRODUCT_FIELDS.relies}"의 "${n}"이 표에 없어요`); return id; }) },
-  // 바뀐 기록의 의도 칸은 의도 id 말고 목록 칸 바꿈(목록:<행>/<칸>)도 적는다: 항목 id 모양일 때만 관계 줄로
-  change: { field: "의도", to: (v) => (ID.test(v.trim()) ? [v.trim()] : null) },
-};
-
-/** 행 → 항목 몸: 관계 칸과 가리키는 글 칸은 관계 줄로 가므로 몸에서 뺀다. 원천 판(revision)은 항목 판과 다른 값이다 */
-export type RowBody = { doc: string; body: string; revision: number; values: Record<string, string | number> };
-
-/** 데이터베이스 하나 → 항목과 관계 줄. 같은 행 id·같은 관계 줄이 둘이면 짐작하지 않고 실패한다 */
-export function rowsToNeuron(doc: RowsDoc, kind: Kind): { items: ItemOut[]; links: Map<string, Link[]>; refs: number } {
-  const relations = new Set(doc.fields.filter((f) => f.type === "relation").map((f) => f.name));
-  const ref = TEXT_REFS[kind];
-  const byTitle = new Map(doc.rows.map((r) => [r.title.trim(), r.id]));
-  const items: ItemOut[] = [], links = new Map<string, Link[]>();
-  let refs = 0;
-  for (const r of doc.rows) {
-    if (links.has(r.id)) throw new Error(`같은 행 id가 두 번 있어요: ${r.id}`);
-    const values: Record<string, string | number> = {}, ls: Link[] = [];
-    for (const [name, v] of Object.entries(r.values)) {
-      if (relations.has(name) || Array.isArray(v)) {
-        // 가리킨 행을 못 읽었어도(unread) id는 있다: 관계 줄은 id만 쓴다
-        for (const t of v as readonly { id: string }[]) { ls.push({ name, to: t.id, rev: null }); refs++; }
-      } else if (ref && name === ref.field && ref.to(String(v), byTitle)) {
-        for (const to of ref.to(String(v), byTitle)!) { ls.push({ name, to, rev: null }); refs++; }
-      } else values[name] = v as string | number;
-    }
-    if (new Set(ls.map((l) => `${l.name}\u0000${l.to}`)).size !== ls.length) throw new Error(`${r.id}에 같은 관계 줄이 두 번 있어요`);
-    const body: RowBody = { doc: doc.id, body: r.body, revision: r.revision, values };
-    items.push({ id: r.id, kind, line: r.title, body });
-    links.set(r.id, ls);
-  }
-  return { items, links, refs };
-}
-
-/** neuron에서 읽은 항목·관계 줄 → 판정이 받는 행 모양. 관계 줄은 가리키는 글 칸이면 그 글로(제품은 이름, 차례는 이름 차례), 아니면 관계 값으로 되돌린다 */
-export function rowsFromNeuron(items: readonly ItemOut[], links: readonly LinkOut[], kind: Kind): { id: string; title: string; body: string; revision: number; values: Record<string, unknown> }[] {
-  const mine = items.filter((i) => i.kind === kind);
-  const title = new Map(mine.map((i) => [i.id, i.line]));
-  const by = new Map<string, LinkOut[]>();
-  for (const l of links) by.set(l.from, [...(by.get(l.from) ?? []), l]);
-  const ref = TEXT_REFS[kind];
-  return mine.map((i) => {
-    const b = i.body as unknown as RowBody;
-    const values: Record<string, unknown> = { ...b.values };
-    for (const l of by.get(i.id) ?? []) {
-      if (ref && l.name === ref.field) {
-        const t = kind === "product" ? title.get(l.to) : l.to;
-        if (t === undefined) throw new Error(`${i.id}의 "${l.name}"이 가리키는 ${l.to}가 neuron에 없어요`);
-        values[l.name] = [...(values[l.name] ? list(String(values[l.name])) : []), t].sort().join(", ");
-      } else values[l.name] = [...((values[l.name] as { id: string }[] | undefined) ?? []), { id: l.to }].sort((x, y) => x.id.localeCompare(y.id));
-    }
-    return { id: i.id, title: i.line, body: b.body, revision: b.revision, values };
-  });
-}
 
 /**
  * 같은 판정: 지금 길과 새 길에 같은 판정 함수를 주고 행만 바꾼다(제품 표 문제, 허락 목록). 바뀐 기록·스킬은 판정 없이 자료만 견준다.
@@ -96,16 +32,6 @@ export function judgeOf(kind: Kind, rows: readonly { id?: string; title: string;
 export function shelfToNeuron(shelf: { skills: Record<string, Record<string, unknown>> }): ItemOut[] {
   return Object.entries(shelf.skills).map(([name, s]) => ({ id: `skill:${name}`, kind: "skill", line: name, body: s }));
 }
-
-/** 행 하나의 견줄 꼴: 가리키는 글 칸은 이름 차례를 빼고, 관계 값은 id 차례로 */
-export function rowKey(kind: Kind, r: { title: string; body: string; revision: number; values: Readonly<Record<string, unknown>> }): string {
-  const ref = TEXT_REFS[kind];
-  const values = Object.fromEntries(Object.entries(r.values).map(([k, v]) => [k, ref && k === ref.field ? list(String(v)).sort().join(", ")
-    : Array.isArray(v) ? (v as { id: string }[]).map((t) => t.id).sort() : v]).filter(([k, v]) => !(ref && k === ref.field && v === "")));
-  return canon({ title: r.title, body: r.body, revision: r.revision, values });
-}
-
-export const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 
 const KINDS: readonly Kind[] = ["product", "change", "permission", "project"];
 
@@ -123,7 +49,7 @@ async function main(args: string[]): Promise<number> {
     return { doc: d, kind: kind as Kind };
   });
   if (!parts.length && !shelfFile) throw new Error("견줄 것이 없어요: --rows와 --part, 또는 --shelf");
-  const sets = parts.map(({ doc, kind }) => ({ kind, doc: doc.id, rows: doc.rows, ...rowsToNeuron(doc, kind) }));
+  const sets = parts.map(({ doc, kind }) => ({ kind, doc: doc.id, head: docHead(doc, kind), rows: doc.rows, ...rowsToNeuron(doc, kind) }));
   const skills = shelfFile ? shelfToNeuron(JSON.parse(readFileSync(shelfFile, "utf8"))) : [];
   if (dry) { console.log(JSON.stringify({ parts: sets.map((s) => ({ kind: s.kind, doc: s.doc, rows: s.items.length, sourceRefs: s.refs })), skills: skills.length }, null, 2)); return 0; }
 
@@ -145,7 +71,7 @@ async function main(args: string[]): Promise<number> {
     const r = await call(`/v1/links/${encodeURIComponent(it.id)}`, { method: "PUT", body: JSON.stringify({ links: ls, why: "걸음 1b 원천 행 들이기" }) });
     n.linksAdded += r.added as number; n.linksRemoved += r.removed as number;
   };
-  for (const s of sets) for (const it of s.items) await put(it, s.links.get(it.id)!);
+  for (const s of sets) { await put(s.head, null); for (const it of s.items) await put(it, s.links.get(it.id)!); }
   for (const it of skills) await put(it, null);
 
   const after = (await call("/v1/items")).items as ItemOut[];
