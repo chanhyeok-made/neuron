@@ -353,6 +353,17 @@ async function refreshCopy() {
   } catch {}
 }
 // memory-copy(시작 훅이 사본으로 실은 뒤 떼어 낸 자식): 메모리를 받아 사본을 고친다. 같은 기기에서 하나만 돈다(잠금, 2분 넘은 잠금은 죽은 것으로 본다)
+/**
+ * neuron 걸음 1a 나란히 보기: 원천 메모리의 행을 모두(대체됨 포함) 내고, 지금 시작 훅이 그리는 절(쓰는 중인 행만 읽어 그린 것)도 함께 낸다.
+ * neuron 쪽 들이기·그리기와 견주는 일(server/scripts/memory-compare.ts)이 이 JSON을 받는다. 옛 길을 걷기 전 나란히 돌리는 동안만 쓴다
+ * @intent principle:code.side-by-side@1
+ */
+async function memoryRows() {
+  if (!C.memory) fail("선언에 session.memory가 없어요");
+  const all = await memoryNow(false), live = await memoryNow(true);
+  for (const m of [all, live]) { if (m.error) fail("메모리를 읽지 못했어요(" + why(m.error) + ")"); if (m.doc) fail("메모리가 아직 문서예요: 행이 없어요"); }
+  stdout.write(JSON.stringify({ doc: C.memory.doc, intro: all.intro, rows: all.rows, dropped: all.dropped, now: memoryIndex(live.intro, live.rows).text }) + "\\n");
+}
 async function memoryCopy() {
   if (!C.memory) return;
   const { mkdirSync, rmSync, statSync, writeFileSync } = await import("node:fs");
@@ -836,7 +847,8 @@ else if (mode === "migrate") await migrate();
 else if (mode === "mirror") await mirror();
 else if (mode === "fold") await fold();
 else if (mode === "memory-copy") await memoryCopy();
-else fail("명령: start | remember [--replaces <행 id>] [--in <묶음 id>] [--checked \\"<근거>\\" | --guess] [--distinct] \\"<한 줄>\\" | bundle \\"<요약>\\" <사실 id>… | bundle <묶음 id> [--add <id>…] [--remove <id>…] [--title \\"<요약>\\"] | show <행 id> | list | dream [--max <n>] | confirm <행 id> \\"<근거>\\" | forget <행 id>… | migrate | mirror | fold");
+else if (mode === "memory-rows") await memoryRows();
+else fail("명령: start | remember [--replaces <행 id>] [--in <묶음 id>] [--checked \\"<근거>\\" | --guess] [--distinct] \\"<한 줄>\\" | bundle \\"<요약>\\" <사실 id>… | bundle <묶음 id> [--add <id>…] [--remove <id>…] [--title \\"<요약>\\"] | show <행 id> | list | dream [--max <n>] | confirm <행 id> \\"<근거>\\" | forget <행 id>… | migrate | mirror | fold | memory-rows");
 `;
 }
 
