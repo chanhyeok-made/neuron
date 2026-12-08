@@ -3,4 +3,5 @@
 !package-lock.json
 !tsconfig.json
 !server/
+!src/contracts/
 server/dist/

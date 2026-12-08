@@ -5,7 +5,8 @@
  * - 서비스: 띄워 둔 주소 NEURON_SERVICE_URL과 두 조직의 열쇠 NEURON_SERVICE_KEY_A·_B가 있을 때만
  */
 import type { AddressInfo } from "node:net";
-import { door, type Got, type Item, type ItemIn } from "../src/door";
+import type { MemoryRow } from "../../src/contracts/memory";
+import { door, type Got, type Item, type ItemIn, type MemoryImport } from "../src/door";
 import { httpServer } from "../src/http";
 import { migrate } from "../src/migrate";
 import { enginePglite, enginePostgres } from "./engines";
@@ -14,6 +15,8 @@ export type Client = {
   put(it: ItemIn): Promise<{ status: number; item?: Item }>;
   get(id: string): Promise<{ status: number } & Got>;
   list(): Promise<Item[]>;
+  importMemory(book: string, intro: string, rows: readonly MemoryRow[]): Promise<{ status: number } & Partial<MemoryImport>>;
+  memorySection(book: string): Promise<{ status: number; text?: string; count?: number }>;
 };
 export type Opened = {
   /** 조직 하나의 부르는 쪽(파일 하나 꼴은 늘 같은 조직) */
@@ -33,6 +36,8 @@ function httpClient(base: string, key: string): Client {
     put: async (it) => { const { id, ...rest } = it; const r = await call(`/v1/items/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(rest) }); return { status: r.status, ...(r.body.item ? { item: r.body.item as Item } : {}) }; },
     get: async (id) => { const r = await call(`/v1/items/${encodeURIComponent(id)}`); return { status: r.status, ...(r.body as Got) }; },
     list: async () => ((await call("/v1/items")).body.items as Item[]) ?? [],
+    importMemory: async (book, intro, rows) => { const r = await call(`/v1/memory/${encodeURIComponent(book)}`, { method: "PUT", body: JSON.stringify({ intro, rows }) }); return { status: r.status, ...(r.body as Partial<MemoryImport>) }; },
+    memorySection: async (book) => { const r = await call(`/v1/memory/${encodeURIComponent(book)}`); return { status: r.status, ...(r.body as { text?: string; count?: number }) }; },
   };
 }
 
@@ -47,6 +52,8 @@ const file: Form = {
       put: async (it) => ({ status: 200, item: await d.putItem({ org: "local" }, it) }),
       get: async (id) => { const g = await d.getItem({ org: "local" }, id); return { status: g.ok ? 200 : 403, ...g }; },
       list: () => d.listItems({ org: "local" }),
+      importMemory: async (book, intro, rows) => ({ status: 200, ...(await d.importMemory({ org: "local" }, book, intro, rows)) }),
+      memorySection: async (book) => { const g = await d.memorySection({ org: "local" }, book); return g.ok ? { status: 200, text: g.text, count: g.count } : { status: 403 }; },
     };
     return { org: async () => c, close: e.close };
   },
@@ -74,8 +81,10 @@ const service: Form = {
   open: () => {
     const { NEURON_SERVICE_URL: url, NEURON_SERVICE_KEY_A: a, NEURON_SERVICE_KEY_B: b } = process.env;
     if (!url || !a || !b) return undefined;
-    const keys = [a, b];
-    return Promise.resolve({ org: async () => httpClient(url, keys.shift() ?? a), withKey: (raw: string) => httpClient(url, raw), close: async () => {} });
+    // 조직 이름마다 열쇠 하나(처음 부른 이름이 a, 두 번째가 b): 시나리오 차례와 상관없이 같은 이름은 같은 조직이다
+    const named = new Map<string, string>(), keys = [a, b];
+    const keyOf = (name: string) => { if (!named.has(name)) { const k = keys[named.size]; if (!k) throw new Error(`서비스 꼴의 열쇠는 둘뿐이에요: ${name}`); named.set(name, k); } return named.get(name)!; };
+    return Promise.resolve({ org: async (name: string) => httpClient(url, keyOf(name)), withKey: (raw: string) => httpClient(url, raw), close: async () => {} });
   },
 };
 

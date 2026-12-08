@@ -5,6 +5,7 @@
  * @intent principle:code.one-facade@1 principle:code.one-api@1
  */
 import { createHash, randomBytes } from "node:crypto";
+import { type MemoryRow, memoryIndex } from "../../src/contracts/memory";
 import type { Sql } from "./ports";
 
 export type Caller = { org: string; scope?: string };
@@ -14,7 +15,19 @@ export type Got = { ok: true; item: Item } | { ok: false; blocked: true };
 
 /** 열쇠 원문의 최소 길이(짧은 값은 추측으로 뚫린다) */
 export const MIN_KEY = 32;
-export const ID = /^[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.-]*)*$/;
+/** 항목 id: 의도 id(principle:meta.one-source)와 원천 행 id(uuid, 숫자로 시작할 수 있다)를 그대로 받는다 */
+export const ID = /^[a-z0-9][a-z0-9-]*(?::[a-z0-9][a-z0-9.-]*)*$/;
+/** 메모리 항목의 종류: 행 하나가 memory, 책(소개 글)이 memory-book. 책 id가 행들의 범위다 */
+export const MEMORY_KIND = "memory", MEMORY_BOOK_KIND = "memory-book";
+/**
+ * 메모리 행 하나를 항목으로(걸음 1a): id·제목·칸 값은 원천 그대로, order는 원천이 낸 차례(색인의 줄 차례와 새로움 동률을 이것으로 가른다).
+ * 기한(expires)은 칸만 두고 들일 때 비운다: 원천에 기한이 없고, 짐작으로 채우지 않는다(설계 판 2 5절, 기한은 수명 걸음 7이 정한다)
+ */
+export type MemoryItemBody = { values: Record<string, unknown>; order: number; expires: string | null };
+export type MemoryImport = { added: number; changed: number; same: number; missing: number; count: number };
+/** 값 같음: jsonb는 객체 칸 차례를 바꿔 돌려주므로 칸 이름을 정렬해 견준다 */
+const canon = (v: unknown): unknown => Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, canon(x)])) : v;
+const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 export const hashKey = (raw: string) => createHash("sha256").update(raw).digest("hex");
 
 type Row = { id: string; kind: string; line: string; body: Record<string, unknown>; scope_id: string | null; rev: number };
@@ -64,6 +77,47 @@ export function door(sql: Sql) {
     async getItem(c: Caller, id: string): Promise<Got> {
       const [r] = await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, id]));
       return r ? { ok: true, item: itemOf(r) } : { ok: false, blocked: true };
+    },
+    /**
+     * 메모리 들이기(나란히 도는 동안 세션마다 부른다): 행마다 id 그대로 넣고, 바뀐 행만 판을 올리고 바뀐 기록을 남긴다(같으면 건드리지 않는다).
+     * 원천에 없는 행은 지우지 않고 missing으로 센다(데이터를 잃지 않는다). count는 들인 뒤 이 책의 행 수다
+     * @intent principle:data.no-loss@2 principle:code.side-by-side@1
+     */
+    async importMemory(c: Caller, book: string, intro: string, rows: readonly MemoryRow[], why = "memory import"): Promise<MemoryImport> {
+      for (const id of [book, ...rows.map((r) => r.id)]) if (!ID.test(id)) throw new Error(`항목 id 모양이 아니에요: ${id}`);
+      return asOrg(c.org, async (s) => {
+        const old = new Map((await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book])).map((r) => [r.id, r]));
+        const want: ItemIn[] = [
+          { id: book, kind: MEMORY_BOOK_KIND, line: "", body: { intro }, scope: book },
+          ...rows.map((r, order): ItemIn => ({ id: r.id, kind: MEMORY_KIND, line: r.title, body: { values: { ...r.values }, order, expires: (old.get(r.id)?.body as Partial<MemoryItemBody> | undefined)?.expires ?? null } satisfies MemoryItemBody, scope: book })),
+        ];
+        const n = { added: 0, changed: 0, same: 0 };
+        for (const it of want) {
+          const b = old.get(it.id);
+          if (b && b.kind === it.kind && b.line === it.line && b.scope_id === it.scope && same(b.body, it.body)) { if (it.kind === MEMORY_KIND) n.same++; continue; }
+          if (b && b.scope_id !== it.scope) throw new Error(`id ${it.id}가 이미 다른 범위(${b.scope_id ?? "없음"})에 있어요`);
+          const [row] = await s.query<Row>(
+            `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
+             on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, rev = items.rev + 1, updated_at = now()
+             returning id, kind, line, body, scope_id, rev`,
+            [c.org, it.id, it.kind, it.line, JSON.stringify(it.body), book],
+          );
+          await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, it.id, b ? JSON.stringify(itemOf(b)) : null, JSON.stringify(itemOf(row!)), why, c.scope ?? null]);
+          if (it.kind === MEMORY_KIND) n[b ? "changed" : "added"]++;
+        }
+        const ids = new Set(rows.map((r) => r.id));
+        const mine = [...old.values()].filter((r) => r.kind === MEMORY_KIND);
+        return { ...n, missing: mine.filter((r) => !ids.has(r.id)).length, count: mine.length + n.added };
+      });
+    },
+    /** 메모리 절의 몸(새 길): 들인 행을 원천 차례로 되살려 지금 길과 같은 함수(memoryIndex)로 그린다. 책이 없으면 막힘 */
+    async memorySection(c: Caller, book: string): Promise<({ ok: true; count: number } & ReturnType<typeof memoryIndex>) | { ok: false; blocked: true }> {
+      const rows = await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book]));
+      const head = rows.find((r) => r.id === book && r.kind === MEMORY_BOOK_KIND);
+      if (!head) return { ok: false, blocked: true };
+      const mem = rows.filter((r) => r.kind === MEMORY_KIND).map((r) => ({ r, b: r.body as unknown as MemoryItemBody })).sort((x, y) => x.b.order - y.b.order);
+      const back: MemoryRow[] = mem.map(({ r, b }) => ({ id: r.id, title: r.line, values: b.values }));
+      return { ok: true, count: back.length, ...memoryIndex(String(head.body.intro ?? ""), back) };
     },
     async listItems(c: Caller): Promise<Item[]> {
       return (await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 order by id", [c.org]))).map(itemOf);

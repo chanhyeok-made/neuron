@@ -1,5 +1,6 @@
 /** 세 꼴이 같은 결과를 내야 하는 시나리오. 꼴이 갖지 않은 것(여러 조직·로그인)을 바라는 시나리오는 그 꼴에서 돌지 않는다 */
 import { randomBytes } from "node:crypto";
+import { MEMORY_FIELDS as F, MEMORY_KINDS, MEMORY_STATES, type MemoryRow, memoryIndex } from "../../src/contracts/memory";
 import type { Client, Opened } from "./forms";
 
 export type Scenario = { name: string; needs?: "multiOrg" | "login"; run(o: Opened, expect: Expect): Promise<void> };
@@ -32,6 +33,44 @@ export const SCENARIOS: readonly Scenario[] = [
       await b.put({ id, kind: "rule", line: "B가 쓴 것" });
       const still = await a.get(id);
       x.eq(still.ok && [still.item.line, still.item.rev], ["A의 것", 1], "B가 같은 id로 쓴 뒤 A의 항목");
+    },
+  },
+  {
+    name: "메모리를 id 그대로 들이면 수가 같고, 새 길이 그린 절이 지금 길의 절과 같다(다시 들이면 판이 오르지 않는다)",
+    async run(o, x) {
+      const c = await o.org("org-a");
+      const book = `${randomBytes(4).toString("hex")}-0000-4000-8000-000000000000`;
+      const id = (n: number) => `${n}${randomBytes(3).toString("hex")}0-1111-4111-8111-111111111111`;
+      const [f1, f2, f3, b1, r1] = [1, 2, 3, 4, 5].map(id) as [string, string, string, string, string];
+      const rows: MemoryRow[] = [
+        { id: f1, title: "묶인 사실", values: { [F.date]: "2026-11-01", [F.state]: MEMORY_STATES.live } },
+        { id: r1, title: "바뀐 사실", values: { [F.date]: "2026-11-02", [F.state]: MEMORY_STATES.replaced } },
+        { id: f2, title: "짐작한 사실", values: { [F.date]: "2026-11-03", [F.state]: MEMORY_STATES.live, [F.check]: "짐작" } },
+        { id: b1, title: "주제 요약", values: { [F.date]: "2026-11-04", [F.state]: MEMORY_STATES.live, [F.kind]: MEMORY_KINDS.bundle, [F.members]: [f1] } },
+        { id: f3, title: "생성시각만 있는 사실", values: { [F.created]: "2026-11-05T01:02:03Z", [F.state]: MEMORY_STATES.live } },
+      ];
+      const intro = "같이 보는 사실이에요.";
+      const got = await c.importMemory(book, intro, rows);
+      x.eq([got.status, got.added, got.count], [200, rows.length, rows.length], "들인 수 = 원천 수");
+      const now = memoryIndex(intro, rows).text;
+      const drawn = await c.memorySection(book);
+      x.eq([drawn.status, drawn.text], [200, now], "새 길의 절 = 지금 절");
+      const again = await c.importMemory(book, intro, rows);
+      x.eq([again.added, again.changed, again.same], [0, 0, rows.length], "다시 들이면 그대로");
+      x.eq((await c.get(f1)).ok && (await c.get(f1) as { item: { rev: number } }).item.rev, 1, "판이 그대로");
+      const moved = [rows[0]!, rows[1]!, { ...rows[2]!, values: { ...rows[2]!.values, [F.state]: MEMORY_STATES.replaced } }, rows[3]!, rows[4]!];
+      x.eq((await c.importMemory(book, intro, moved)).changed, 1, "대체된 행 하나만 바뀜");
+      x.eq((await c.memorySection(book)).text, memoryIndex(intro, moved).text, "대체한 뒤에도 같음");
+    },
+  },
+  {
+    name: "메모리 책은 다른 조직 열쇠로 그리지 못한다",
+    needs: "multiOrg",
+    async run(o, x) {
+      const a = await o.org("org-a"), b = await o.org("org-b");
+      const book = `${randomBytes(4).toString("hex")}-2222-4222-8222-222222222222`;
+      await a.importMemory(book, "A의 책", []);
+      x.eq((await b.memorySection(book)).status, 403, "B가 A의 책을 그림");
     },
   },
   {

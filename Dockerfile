@@ -7,6 +7,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY tsconfig.json ./
 COPY server ./server
+# 서버는 메모리 색인 같은 순수 계약을 꾸러미와 같은 코드로 쓴다(그리는 함수는 하나, principle:code.one-implementation)
+COPY src/contracts ./src/contracts
 RUN npm run -s build:server
 
 FROM node:22-alpine
