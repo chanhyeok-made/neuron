@@ -14,9 +14,9 @@ import { openPostgres } from "../src/postgres";
 import type { Sql } from "../src/ports";
 
 /** owner: 마이그레이션을 돌리는 주인, app(): 앱 역할로 도는 쪽(마이그레이션 뒤에 부른다) */
-export type Engine = { name: "pglite" | "postgres"; open(): Promise<{ owner: Sql; app(): Promise<Sql>; close(): Promise<void> }> };
+export type Engine = { name: "pglite" | "postgres"; open(): Promise<{ owner: Sql; app(): Promise<Sql>; close(): Promise<void>; urls?: { owner: string; app: string } }> };
 
-const freePort = () => new Promise<number>((ok, no) => {
+export const freePort = () => new Promise<number>((ok, no) => {
   const s = createServer();
   s.once("error", no);
   s.listen(0, "127.0.0.1", () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); });
@@ -57,6 +57,7 @@ const postgres: Engine = {
     let app: Sql | undefined;
     return {
       owner,
+      urls: { owner: as("neuron_owner"), app: as("neuron_app") },
       app: async () => (app ??= openPostgres(as("neuron_app"))),
       close: async () => {
         await app?.close();

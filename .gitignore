@@ -24,3 +24,4 @@ AGENTS.override.md
 .neuron/grok-hooks.json
 .neuron/gemini-rules.md
 .neuron/gemini-hooks.json
+server/dist/
