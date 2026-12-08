@@ -119,7 +119,7 @@ function relOf(to: string, byId: ReadonlyMap<string, ItemOut>): Rel {
   return { id: (t.body as { row?: IntentRow }).row?.id ?? to, title: t.line, values: plainValues(t) };
 }
 const addRel = (values: Record<string, DocValue>, name: string, one: Rel) => {
-  values[name] = [...((values[name] as readonly Rel[] | undefined) ?? []), one].sort((x, y) => x.id.localeCompare(y.id));
+  values[name] = [...((values[name] as readonly Rel[] | undefined) ?? []), one];
 };
 
 /** 의도 항목 → 의도 데이터베이스의 행(원천 행 id·차례로) */
@@ -192,7 +192,7 @@ export function rowsToNeuron(doc: RowsDoc, kind: RowKind): { items: ItemOut[]; l
 }
 
 /**
- * neuron에서 읽은 항목·관계 줄 → 행(원천이 준 모양). 관계 줄은 가리키는 글 칸이면 그 글로(제품은 이름, 이름 차례), 아니면 관계 값으로 되돌린다:
+ * neuron에서 읽은 항목·관계 줄 → 행(원천이 준 모양). 관계 줄은 가리키는 글 칸이면 그 글로(제품은 이름), 아니면 관계 값으로 되돌린다. 차례는 neuron이 읽어 준 줄 차례(쓴 차례) 그대로:
  * 관계 값은 가리킨 행의 제목·값(한 겹)까지 채우고, 가리킨 행이 neuron에 없으면 원천이 못 읽은 행과 같은 꼴(unread)로 둔다(짐작해 채우지 않는다)
  */
 export function rowsFromNeuron(items: readonly ItemOut[], links: readonly LinkOut[], kind: RowKind, all: readonly ItemOut[] = items): DocRow[] {
@@ -209,7 +209,7 @@ export function rowsFromNeuron(items: readonly ItemOut[], links: readonly LinkOu
       if (ref && l.name === ref.field) {
         const t = kind === "product" ? byId.get(l.to)?.line : l.to;
         if (t === undefined) throw new Error(`${i.id}의 "${l.name}"이 가리키는 ${l.to}가 neuron에 없어요`);
-        values[l.name] = [...(values[l.name] ? nameList(String(values[l.name])) : []), t].sort().join(", ");
+        values[l.name] = [...(values[l.name] ? nameList(String(values[l.name])) : []), t].join(", ");
       } else {
         addRel(values, l.name, relOf(l.to, byId));
       }
@@ -239,11 +239,11 @@ function rowsOf(ref: string, h: DocHeadBody, items: readonly ItemOut[], links: r
   return rowsFromNeuron(mine, links.filter((l) => ids.has(l.from)), h.rowKind, items);
 }
 
-/** 행 하나의 견줄 꼴: 가리키는 글 칸은 이름 차례를 빼고, 관계 값은 id 차례로 */
+/** 행 하나의 견줄 꼴: 가리키는 글 칸은 이름 목록으로, 관계 값은 가리킨 id로(둘 다 원천 차례 그대로: 차례도 사실이다) */
 export function rowKey(kind: RowKind, r: { title: string; body: string; revision: number; values: Readonly<Record<string, unknown>> }): string {
   const ref = TEXT_REFS[kind];
-  const values = Object.fromEntries(Object.entries(r.values).map(([k, v]) => [k, ref && k === ref.field ? nameList(String(v)).sort().join(", ")
-    : Array.isArray(v) ? (v as { id: string }[]).map((t) => t.id).sort() : v]).filter(([k, v]) => !(ref && k === ref.field && v === "")));
+  const values = Object.fromEntries(Object.entries(r.values).map(([k, v]) => [k, ref && k === ref.field ? nameList(String(v)).join(", ")
+    : Array.isArray(v) ? (v as { id: string }[]).map((t) => t.id) : v]).filter(([k, v]) => !(ref && k === ref.field && v === "")));
   return canon({ title: r.title, body: r.body, revision: r.revision, values });
 }
 

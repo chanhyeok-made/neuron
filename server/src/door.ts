@@ -23,6 +23,8 @@ export type Got ={ ok: true; item: Item } | { ok: false; blocked: true };
 /** 관계 줄 하나: 관계 이름과 어디로(id), 기대는 판(rev, 없으면 판을 따지지 않음). 틀은 관계 이름의 뜻을 모른다 */
 export type Link = { name: string; to: string; rev: number | null };
 export type LinkLine = Link & { from: string };
+/** 한 항목에서 나가는 줄의 차례: 쓸 때 준 차례, 차례가 없는 옛 줄은 그 뒤에 이름·가리킨 id 차례로 */
+const LINK_RANK = "position nulls last, name, to_id";
 export type LinksPut = { ok: true; added: number; removed: number; count: number } | { ok: false; blocked: true };
 /** 관계 이름·어디로의 모양: 한 줄, 길이 상한(관계 이름은 원천의 칸 이름 그대로라 한글이 온다) */
 export const LINK_NAME = /^[^\n\r`]{1,100}$/, LINK_TO = /^[^\s`]{1,200}$/;
@@ -206,12 +208,14 @@ export function door(sql: Sql) {
       if (want.size !== links.length) throw new Error(`같은 관계 줄이 두 번 있어요: ${from}`);
       return asOrg(c.org, async (s) => {
         if (!(await s.query("select 1 from items where org_id = $1 and id = $2", [c.org, from])).length) return { ok: false, blocked: true } as const;
-        const old = (await s.query<{ name: string; to_id: string; to_rev: number | null }>("select name, to_id, to_rev from links where org_id = $1 and from_id = $2 order by name, to_id", [c.org, from])).map((r): Link => ({ name: r.name, to: r.to_id, rev: r.to_rev }));
-        const had = new Map(old.map((l) => [key(l), l]));
+        const rows = await s.query<{ name: string; to_id: string; to_rev: number | null; position: number | null }>(`select name, to_id, to_rev, position from links where org_id = $1 and from_id = $2 order by ${LINK_RANK}`, [c.org, from]);
+        const old = rows.map((r): Link => ({ name: r.name, to: r.to_id, rev: r.to_rev }));
+        const had = new Map(rows.map((r) => [key({ name: r.name, to: r.to_id, rev: r.to_rev }), r]));
         const gone = old.filter((l) => !want.has(key(l)));
-        const put = links.filter((l) => had.get(key(l))?.rev !== l.rev || !had.has(key(l)));
+        // 준 차례가 곧 이 줄의 자리: 판이나 자리가 다르면 다시 쓴다
+        const put = links.map((l, position) => ({ ...l, position })).filter((l) => { const h = had.get(key(l)); return !h || h.to_rev !== l.rev || h.position !== l.position; });
         for (const l of gone) await s.query("delete from links where org_id = $1 and from_id = $2 and name = $3 and to_id = $4", [c.org, from, l.name, l.to]);
-        for (const l of put) await s.query("insert into links(org_id, from_id, name, to_id, to_rev) values ($1, $2, $3, $4, $5) on conflict (org_id, from_id, name, to_id) do update set to_rev = excluded.to_rev", [c.org, from, l.name, l.to, l.rev]);
+        for (const l of put) await s.query("insert into links(org_id, from_id, name, to_id, to_rev, position) values ($1, $2, $3, $4, $5, $6) on conflict (org_id, from_id, name, to_id) do update set to_rev = excluded.to_rev, position = excluded.position", [c.org, from, l.name, l.to, l.rev, l.position]);
         if (gone.length || put.length) await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, from, JSON.stringify({ links: old }), JSON.stringify({ links }), why ?? null, c.scope ?? null]);
         return { ok: true, added: put.filter((l) => !had.has(key(l))).length, removed: gone.length, count: links.length } as const;
       });
@@ -219,7 +223,7 @@ export function door(sql: Sql) {
     /** 관계 줄(from을 주면 그 항목에서 나가는 것만), 이 조직 안에서만 */
     async links(c: Caller, from?: string): Promise<LinkLine[]> {
       const rows = await asOrg(c.org, (s) => s.query<{ from_id: string; name: string; to_id: string; to_rev: number | null }>(
-        "select from_id, name, to_id, to_rev from links where org_id = $1 and ($2::text is null or from_id = $2) order by from_id, name, to_id", [c.org, from ?? null]));
+        `select from_id, name, to_id, to_rev from links where org_id = $1 and ($2::text is null or from_id = $2) order by from_id, ${LINK_RANK}`, [c.org, from ?? null]));
       return rows.map((r) => ({ from: r.from_id, name: r.name, to: r.to_id, rev: r.to_rev }));
     },
     async listItems(c: Caller): Promise<Item[]> {

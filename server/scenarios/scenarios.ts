@@ -105,7 +105,7 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
-    name: "관계 줄은 항목에서 나가는 것을 통째로 바꾸고, 같은 것을 다시 쓰면 그대로다(기대는 판까지)",
+    name: "관계 줄은 항목에서 나가는 것을 통째로 바꾸고, 쓴 차례로 읽히며, 같은 것을 다시 쓰면 그대로다(기대는 판까지)",
     async run(o, x) {
       const c = await o.org("org-a");
       const a = `rule:${uid()}`, b = `principle:${uid()}`;
@@ -113,9 +113,12 @@ export const SCENARIOS: readonly Scenario[] = [
       const two = [{ name: "구체화하는 원칙", to: b, rev: 2 }, { name: "걸리는 개념", to: "concept:consumer", rev: null }];
       const r1 = await c.putLinks(a, two);
       x.eq([r1.status, r1.ok && [r1.added, r1.removed, r1.count]], [200, [2, 0, 2]], "처음 쓴 줄");
-      x.eq((await c.links(a)).map((l) => [l.name, l.to, l.rev]), [["걸리는 개념", "concept:consumer", null], ["구체화하는 원칙", b, 2]], "읽은 줄");
+      x.eq((await c.links(a)).map((l) => [l.name, l.to, l.rev]), [["구체화하는 원칙", b, 2], ["걸리는 개념", "concept:consumer", null]], "읽은 줄(쓴 차례)");
       const again = await c.putLinks(a, two);
       x.eq(again.ok && [again.added, again.removed], [0, 0], "다시 쓰면 그대로");
+      const swapped = await c.putLinks(a, [two[1]!, two[0]!]);
+      x.eq(swapped.ok && [swapped.added, swapped.removed], [0, 0], "차례만 바꿈: 더하거나 빼지 않음");
+      x.eq((await c.links(a)).map((l) => l.to), ["concept:consumer", b], "바꾼 차례로 읽음");
       const r2 = await c.putLinks(a, [{ name: "구체화하는 원칙", to: b, rev: 3 }]);
       x.eq(r2.ok && [r2.added, r2.removed, r2.count], [0, 1, 1], "판이 바뀐 줄 하나, 빠진 줄 하나");
       x.eq((await c.links(a)).map((l) => l.rev), [3], "기대는 판이 오름");

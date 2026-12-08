@@ -40,13 +40,14 @@ describe("docOfNeuron", () => {
 const intents: DbDoc = {
   id: "d6", title: "원칙", revision: 2, body: "머리말", parent: null, fields: [field("id"), field("종류", "select"), field("판", "number"), field("한 줄"), field("기대는 규칙", "relation")],
   rows: [
-    { id: "u2", title: "둘째.", body: "글 둘\n줄", revision: 5, values: { id: "rule:b-app.two", 종류: "규칙", 판: 2, 생성시각: "2026-01-02", "기대는 규칙": [{ id: "u1", title: "첫째", values: { id: "rule:b-app.one", 종류: "규칙", 판: 1, "한 줄": "하나" } }] } },
+    { id: "u2", title: "둘째.", body: "글 둘\n줄", revision: 5, values: { id: "rule:b-app.two", 종류: "규칙", 판: 2, 생성시각: "2026-01-02", "기대는 규칙": [{ id: "u1", title: "첫째", values: { id: "rule:b-app.one", 종류: "규칙", 판: 1, "한 줄": "하나" } }, { id: "u0", title: "영째", values: { id: "rule:b-app.zero", 종류: "규칙", 판: 1 } }] } },
     { id: "u1", title: "첫째", body: "글 하나", revision: 1, values: { id: "rule:b-app.one", 종류: "규칙", 판: 1, "한 줄": "하나" } },
+    { id: "u0", title: "영째", body: "", revision: 1, values: { id: "rule:b-app.zero", 종류: "규칙", 판: 1 } },
   ],
 };
 describe("neuron 고유 모양 되읽기", () => {
   const linksOf = (m: Map<string, { name: string; to: string; rev: null }[]>) => [...m].flatMap(([from, ls]) => ls.map((l): LinkOut => ({ from, ...l })));
-  it("의도: 원천 행 id·차례·제목·글·값·관계 값까지 원천이 준 모양 그대로, 사본에서 온 몸의 다른 칸은 둔다", () => {
+  it("의도: 원천 행 id·차례·제목·글·값·관계 값(가리킨 차례까지) 원천이 준 모양 그대로, 사본에서 온 몸의 다른 칸은 둔다", () => {
     const old: ItemOut = { id: "rule:b-app.two", kind: "rule", line: "둘째", body: { version: 2, text: "글 둘 줄", source: { copy: "x", line: 3 } } };
     const { items, links } = intentItemsOf(intents, new Map([[old.id, old]]));
     expect(items[0]!.body).toMatchObject({ source: { copy: "x", line: 3 }, text: "글 둘\n줄", row: { id: "u2", order: 0, values: { 생성시각: "2026-01-02" } } });
