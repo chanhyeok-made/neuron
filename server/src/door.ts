@@ -11,7 +11,12 @@ import type { Sql } from "./ports";
 export type Caller = { org: string; scope?: string };
 export type ItemIn = { id: string; kind: string; line?: string; body?: Record<string, unknown>; scope?: string };
 export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev: number };
-export type Got = { ok: true; item: Item } | { ok: false; blocked: true };
+/**
+ * 색인 한 줄. 항목 칸 둘은 아직 body 안의 이름으로 둔다(설계 판 2의 항목 칸 출처·상태, 걸음 1b에서 칸으로 올린다):
+ * source = 어디서 왔나(저장소·커밋·경로·라이선스·저작권 표시), state = "off"면 켜지지 않은 것(실행되는 것은 승인 정책을 지나야 켠다)
+ */
+export type IndexLine = { id: string; kind: string; line: string; rev: number; source: unknown; state: string | null };
+export type Got ={ ok: true; item: Item } | { ok: false; blocked: true };
 
 /** 열쇠 원문의 최소 길이(짧은 값은 추측으로 뚫린다) */
 export const MIN_KEY = 32;
@@ -118,6 +123,18 @@ export function door(sql: Sql) {
       const mem = rows.filter((r) => r.kind === MEMORY_KIND).map((r) => ({ r, b: r.body as unknown as MemoryItemBody })).sort((x, y) => x.b.order - y.b.order);
       const back: MemoryRow[] = mem.map(({ r, b }) => ({ id: r.id, title: r.line, values: b.values }));
       return { ok: true, count: back.length, ...memoryIndex(String(head.body.intro ?? ""), back) };
+    },
+    /**
+     * 색인(늘 싣는 쪽): 본문 없이 id·종류·한 줄·판과, 항목 칸 둘(출처 body.source, 상태 body.state)만 준다. 전문은 getItem으로 하나씩.
+     * 종류를 모른다: 어느 종류든 같은 길이고, kind를 주면 그 종류만
+     * @intent principle:meta.lean-context@1 principle:code.one-engine@1
+     */
+    async index(c: Caller, kind?: string): Promise<IndexLine[]> {
+      const rows = await asOrg(c.org, (s) => s.query<{ id: string; kind: string; line: string; rev: number; source: unknown; state: unknown }>(
+        `select id, kind, line, rev, body->'source' as source, body->>'state' as state from items where org_id = $1 and ($2::text is null or kind = $2) order by kind, id`,
+        [c.org, kind ?? null],
+      ));
+      return rows.map((r) => ({ id: r.id, kind: r.kind, line: r.line, rev: r.rev, source: r.source ?? null, state: typeof r.state === "string" ? r.state : null }));
     },
     async listItems(c: Caller): Promise<Item[]> {
       return (await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 order by id", [c.org]))).map(itemOf);

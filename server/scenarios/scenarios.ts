@@ -74,6 +74,36 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    name: "색인은 종류를 모르고 같은 길로, 본문 없이 한 줄·출처·상태만 준다(전문은 항목 하나로 읽는다)",
+    async run(o, x) {
+      const c = await o.org("org-a");
+      const k1 = `k${randomBytes(3).toString("hex")}`, k2 = `k${randomBytes(3).toString("hex")}`;
+      const source = { repo: "acme/kit", commit: "abc123", path: "skills/one/SKILL.md", license: "MIT", copyright: "Copyright (c) 2026 Acme" };
+      await c.put({ id: `${k1}:b`, kind: k1, line: "둘째", body: { text: "전문 B", source } });
+      await c.put({ id: `${k1}:a`, kind: k1, line: "첫째", body: { text: "전문 A", state: "off" } });
+      await c.put({ id: `${k2}:a`, kind: k2, line: "다른 종류" });
+      const got = await c.index(k1);
+      x.eq([got.status, got.lines], [200, [
+        { id: `${k1}:a`, kind: k1, line: "첫째", rev: 1, source: null, state: "off" },
+        { id: `${k1}:b`, kind: k1, line: "둘째", rev: 1, source, state: null },
+      ]], "한 종류의 색인");
+      const all = (await c.index()).lines ?? [];
+      x.eq([k1, k2].map((k) => all.filter((l) => l.kind === k).length), [2, 1], "종류 없이 부르면 모든 종류");
+      const full = await c.get(`${k1}:b`);
+      x.eq(full.ok && full.item.body, { text: "전문 B", source }, "전문");
+    },
+  },
+  {
+    name: "색인에 다른 조직의 항목이 실리지 않는다",
+    needs: "multiOrg",
+    async run(o, x) {
+      const a = await o.org("org-a"), b = await o.org("org-b");
+      const k = `k${randomBytes(3).toString("hex")}`;
+      await a.put({ id: `${k}:a`, kind: k, line: "A의 것" });
+      x.eq((await b.index(k)).lines, [], "B의 색인에 A의 항목");
+    },
+  },
+  {
     name: "열쇠가 틀리면 막는다",
     needs: "login",
     async run(o, x) {

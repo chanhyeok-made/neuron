@@ -67,6 +67,12 @@ export function httpServer(d: Door): Server {
         }
         return send(res, 405, { error: "없는 동작이에요" });
       }
+      if (url.pathname === "/v1/index") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        const kind = url.searchParams.get("kind") ?? undefined;
+        if (kind !== undefined && !ID.test(kind)) return send(res, 400, { error: `종류 모양이 아니에요: ${kind}` });
+        return send(res, 200, { lines: await d.index(caller, kind) });
+      }
       const m = /^\/v1\/items(?:\/([^/]+))?$/.exec(url.pathname);
       if (!m) return send(res, 404, { error: "없는 길이에요" });
       const id = m[1] ? decodeURIComponent(m[1]) : undefined;

@@ -6,7 +6,7 @@
  */
 import type { AddressInfo } from "node:net";
 import type { MemoryRow } from "../../src/contracts/memory";
-import { door, type Got, type Item, type ItemIn, type MemoryImport } from "../src/door";
+import { door, type Got, type IndexLine, type Item, type ItemIn, type MemoryImport } from "../src/door";
 import { httpServer } from "../src/http";
 import { migrate } from "../src/migrate";
 import { enginePglite, enginePostgres } from "./engines";
@@ -15,6 +15,7 @@ export type Client = {
   put(it: ItemIn): Promise<{ status: number; item?: Item }>;
   get(id: string): Promise<{ status: number } & Got>;
   list(): Promise<Item[]>;
+  index(kind?: string): Promise<{ status: number; lines?: IndexLine[] }>;
   importMemory(book: string, intro: string, rows: readonly MemoryRow[]): Promise<{ status: number } & Partial<MemoryImport>>;
   memorySection(book: string): Promise<{ status: number; text?: string; count?: number }>;
 };
@@ -36,6 +37,7 @@ function httpClient(base: string, key: string): Client {
     put: async (it) => { const { id, ...rest } = it; const r = await call(`/v1/items/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(rest) }); return { status: r.status, ...(r.body.item ? { item: r.body.item as Item } : {}) }; },
     get: async (id) => { const r = await call(`/v1/items/${encodeURIComponent(id)}`); return { status: r.status, ...(r.body as Got) }; },
     list: async () => ((await call("/v1/items")).body.items as Item[]) ?? [],
+    index: async (kind) => { const r = await call(`/v1/index${kind === undefined ? "" : `?kind=${encodeURIComponent(kind)}`}`); return { status: r.status, ...(r.body.lines ? { lines: r.body.lines as IndexLine[] } : {}) }; },
     importMemory: async (book, intro, rows) => { const r = await call(`/v1/memory/${encodeURIComponent(book)}`, { method: "PUT", body: JSON.stringify({ intro, rows }) }); return { status: r.status, ...(r.body as Partial<MemoryImport>) }; },
     memorySection: async (book) => { const r = await call(`/v1/memory/${encodeURIComponent(book)}`); return { status: r.status, ...(r.body as { text?: string; count?: number }) }; },
   };
@@ -52,6 +54,7 @@ const file: Form = {
       put: async (it) => ({ status: 200, item: await d.putItem({ org: "local" }, it) }),
       get: async (id) => { const g = await d.getItem({ org: "local" }, id); return { status: g.ok ? 200 : 403, ...g }; },
       list: () => d.listItems({ org: "local" }),
+      index: async (kind) => ({ status: 200, lines: await d.index({ org: "local" }, kind) }),
       importMemory: async (book, intro, rows) => ({ status: 200, ...(await d.importMemory({ org: "local" }, book, intro, rows)) }),
       memorySection: async (book) => { const g = await d.memorySection({ org: "local" }, book); return g.ok ? { status: 200, text: g.text, count: g.count } : { status: 403 }; },
     };
