@@ -34,8 +34,8 @@ export const copiesRootOr = (own: string): string => ((globalThis as Record<symb
 /** 문이 고른 조직 값과 그 값이 온 곳(사람이 읽는 글: "DNA_ORG(/path/org.json)", ".dna/org.json") */
 export type OrgGiven = { value: Org; from: string };
 
-/** dna 집의 전역 문서 하나: 지금 id와 예전 id(옮긴 뒤 옛 선언이 새 원천을 읽게, 없으면 빈 목록) */
-export type OrgDoc = { doc: string; was: readonly string[] };
+/** dna 집의 전역 문서 하나: 원천 문서 id */
+export type OrgDoc = { doc: string };
 
 export type Org = {
   /** 조직 이름(사람이 읽는 메모, 판정에 쓰지 않는다) */
@@ -162,16 +162,14 @@ export function orgProblems(x: unknown): string[] {
   // @until 2026-12-31 옛 칸 이름(OLD_METRICS) 받기를 걷는다: 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json 사본)에 옛 이름이 남았을 수 있어 그때까지 같은 뜻으로 받는다(metricsOfGiven)
   need(OLD_METRICS, sink(x[OLD_METRICS]));
   if (x.metrics !== undefined && x[OLD_METRICS] !== undefined) out.push(`metrics와 옛 칸 ${OLD_METRICS}가 같이 있어요: 하나(metrics)만 둬요`);
-  const doc = (d: unknown) => isObj(d) && isText(d.doc) && texts(d.was);
+  const doc = (d: unknown) => isObj(d) && isText(d.doc);
   if (isObj(h)) {
     const rulesOk = h.rules === undefined || Array.isArray(h.rules) && h.rules.every((g) => doc(g) && isText((g as { topic?: unknown }).topic) && /^[a-z0-9-]+$/.test((g as { topic: string }).topic) && isText((g as { owner?: unknown }).owner));
     need("home.rules", rulesOk);
     if (rulesOk && Array.isArray(h.rules) && h.rules.length) {
       const known = [{ topic: "meta", ...(isObj(h.meta) ? h.meta : {}) }, ...(Array.isArray(h.principles) ? h.principles : [])].filter(isObj);
       for (const rule of h.rules as ({ topic: string } & OrgDoc)[]) {
-        // currentDoc은 옛 id도 같은 원천으로 읽는다. 지금 id만 비교하면 조직 규칙이 다른 층으로 바뀔 수 있다.
-        const ids = new Set([rule.doc, ...rule.was]);
-        if (known.some((g) => g.topic === rule.topic || [g.doc, ...(Array.isArray(g.was) ? g.was : [])].some((id) => ids.has(id)))) out.push(`home.rules ${rule.topic}: 조직 원천의 주제나 문서(옛 id 포함)가 겹쳐요`);
+        if (known.some((g) => g.topic === rule.topic || g.doc === rule.doc)) out.push(`home.rules ${rule.topic}: 조직 원천의 주제나 문서가 겹쳐요`);
         known.push(rule);
       }
     }

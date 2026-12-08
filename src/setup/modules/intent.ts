@@ -99,15 +99,7 @@ export function dnaPlacesAt(kind: string | undefined, home: Pick<Org["home"], "p
   const orgRules = (home.rules ?? []).map((r) => r.doc);
   return { proposals: box.keyRef, proposalsPart: box.part, inbox: home.feedback, projects: home.projects, ...(globals.length ? { globals } : {}), ...(orgRules.length ? { orgRules } : {}), ...(home.space ? { space: home.space } : {}) };
 }
-export const META_DOC = { topic: "meta", doc: ORG.home.meta.doc, was: ORG.home.meta.was } as const;
-/**
- * dna가 주인인 전역 문서(dna 저장소의 owns와 같다): 꾸러미에 사본이 실린다.
- * was는 같은 문서의 예전 원천 id다(2026-11-02 글 문서 → 의도마다 행인 데이터베이스로 옮김): 선언에 예전 id를 적은 저장소도 dna 판을 받으면 새 원천을 읽는다.
- * 옮기는 동안만 쓰는 임시 길이다: 이식한 저장소의 선언이 모두 새 id로 바뀌면 was와 currentDoc을 걷는다(2026-11-02)
- * 2026-12-02 미룸: 이 자리 gh 키는 dna 저장소만 읽어 이식한 저장소의 선언을 볼 수 없었다(남은 옛 id는 새 판 받기의 apply가 아래 stale 고침으로 옮긴다).
- * 걷기 전에 각 저장소 선언을 읽을 수 있는 길(주인에게 묻기)로 옛 id가 0곳인지 본다
- * @until 2026-12-15 이식한 저장소 선언에 예전 전역 문서 id(was)가 남았는지 보고, 없으면 was·currentDoc을 걷는다
- */
+export const META_DOC = { topic: "meta", doc: ORG.home.meta.doc } as const;
 /**
  * 전역 문서(메타·전역 원칙) 고침을 허락하는 사람 번호: 지금은 조직 값의 전화망 주인(phone.owner) 한 사람이다.
  * 사람 표(설계 bade2e13 걸음 3)가 생기면 그 표의 층 허락 역할이 이 목록을 낸다(이 이름은 그대로 둔다).
@@ -116,16 +108,12 @@ export const META_DOC = { topic: "meta", doc: ORG.home.meta.doc, was: ORG.home.m
 export const GLOBAL_APPROVERS: readonly string[] = ORG.phone ? [ORG.phone.owner] : [];
 /** 같은 조직의 모든 프로젝트가 읽는 원천. 조직 운영 규칙은 원칙과 다른 층이며, 두 목록 모두 기존 사본 경로를 쓴다. */
 export const ORG_RULE_DOCS = ORG.home.rules ?? [];
-export const GLOBAL_DOCS: readonly { topic: string; doc: string; was: readonly string[] }[] = [META_DOC, ...ORG.home.principles, ...ORG_RULE_DOCS];
+export const GLOBAL_DOCS: readonly { topic: string; doc: string }[] = [META_DOC, ...ORG.home.principles, ...ORG_RULE_DOCS];
 /**
  * 프로젝트 선언에 싣는 전역 원칙(메타는 docsOf가 늘 앞에 붙여 선언에 적지 않는다). 새 프로젝트의 선언을 짓는 길(init이 쓰는 파일, 저장소 없는 자리의 선언)은 이것 하나를 쓴다:
  * 두 길이 따로 고르면 한쪽만 원칙 없이 선다(2026-11-12 저장소 없는 자리, #346)
  */
 export const PRINCIPLE_DOCS = ORG.home.principles.map((g) => ({ topic: g.topic, doc: g.doc }));
-/** 전역 문서의 예전 id면 지금 id로(아니면 그대로) */
-export const currentDoc = (doc: string): string => GLOBAL_DOCS.find((g) => (g.was as readonly string[]).includes(doc))?.doc ?? doc;
-/** 같은 원천인가: 같은 id이거나, 한쪽이 다른 쪽의 예전 id */
-export const sameSource = (a: string, b: string) => currentDoc(a) === currentDoc(b);
 /** 꾸러미 안 전역 사본 폴더(dna 저장소 자신의 intent.dir) */
 export const BUNDLED_DIR = "intents";
 const bundledPath = (topic: string) => `${BUNDLED_DIR}/${topic}.md`;
@@ -141,7 +129,7 @@ function bundledOf(f: Facts, doc: string) {
   return s && s.doc === doc ? { ...s, text: text! } : null;
 }
 /** 이 저장소가 읽는 원천 문서: 메타·조직 규칙 + 프로젝트가 선언한 것 */
-export const docsOf = (i: I): { topic: string; doc: string }[] => [META_DOC, ...ORG_RULE_DOCS, ...i.docs.filter((d) => !ORG_RULE_DOCS.some((r) => r.doc === currentDoc(d.doc)))].map(({ topic, doc }) => ({ topic, doc: currentDoc(doc) }));
+export const docsOf = (i: I): { topic: string; doc: string }[] => [META_DOC, ...ORG_RULE_DOCS, ...i.docs.filter((d) => !ORG_RULE_DOCS.some((r) => r.doc === d.doc))].map(({ topic, doc }) => ({ topic, doc }));
 /** 이 저장소가 주인인 원천(owns): 이 키로 고칠 수 있어야 한다 */
 const ownedOf = (i: I) => docsOf(i).filter((d) => i.owns?.includes(d.topic));
 /** 받은 선반의 의도 문서(규칙·맥락): 이 프로젝트의 것이 아니라 docsOf에 넣지 않는다(주인·키·품질 판정에 들지 않고, 사본과 지시 글의 선반 절에만) */
@@ -216,7 +204,7 @@ export function changelogNeeds(i: I, f: Facts): Need[] {
 }
 
 /** 저장소 사본의 글(그 문서의 사본일 때만): 초안인 행 대신 둘 지난 의도 */
-const previousOf = (i: I, f: Facts, topic: string, doc: string) => { const s = readSnapshot(f.files[snapshotPath(i, topic)] ?? ""); return s && sameSource(s.doc, doc) ? s.body : null; };
+const previousOf = (i: I, f: Facts, topic: string, doc: string) => { const s = readSnapshot(f.files[snapshotPath(i, topic)] ?? ""); return s && s.doc === doc ? s.body : null; };
 
 /** 문서 하나의 가장 새 글: 원천에서 읽었으면 그것, 아니면 저장소 사본과 꾸러미 사본 중 판이 높은 것 */
 function latest(i: I, f: Facts, topic: string, doc: string) {
@@ -341,8 +329,8 @@ export const intentModule: DnaModule = {
     const out: string[] = [];
     const topics = new Set<string>();
     for (const d of i.docs) {
-      if (d.topic === META_DOC.topic || sameSource(d.doc, META_DOC.doc)) out.push(`intent.docs ${d.topic}: 메타 규칙(${META_DOC.topic})은 dna가 늘 싣는 층이라 선언에 적지 않아요`);
-      if (ORG_RULE_DOCS.some((r) => r.topic === d.topic || sameSource(r.doc, d.doc))) out.push(`intent.docs ${d.topic}: 조직 규칙은 조직 값 home.rules에서 한 번 선언해요`);
+      if (d.topic === META_DOC.topic || d.doc === META_DOC.doc) out.push(`intent.docs ${d.topic}: 메타 규칙(${META_DOC.topic})은 dna가 늘 싣는 층이라 선언에 적지 않아요`);
+      if (ORG_RULE_DOCS.some((r) => r.topic === d.topic || r.doc === d.doc)) out.push(`intent.docs ${d.topic}: 조직 규칙은 조직 값 home.rules에서 한 번 선언해요`);
       if (!/^[a-z0-9-]+$/.test(d.topic)) out.push(`intent.docs topic ${d.topic}: 소문자·숫자·-만 써요(사본 파일 이름)`);
       if (topics.has(d.topic)) out.push(`intent.docs topic ${d.topic}가 두 번 있어요`);
       topics.add(d.topic);
@@ -398,7 +386,7 @@ export const intentModule: DnaModule = {
     // 원천 모양 하나: 의도 원천도 데이터베이스(의도 하나 = 행 하나)여야 한다. 글 원천이 남으면 판·관계를 행으로 보지 못한다
     for (const { topic, doc } of docsOf(i)) { const d = f.docs[doc]; const shape = d && notDatabase(`의도 원천 ${topic}`, doc, d); if (shape) needs.push({ by: "intent", who: "agent", say: `${shape}: 의도 하나를 행 하나로 옮겨요` }); }
     // 층을 모르는 문서: 관계 방향을 볼 수 없다(meta.layers). 선언에 layer를 적으면 사라진다
-    for (const d of i.docs) if (!isGlobal(currentDoc(d.doc)) && !layerOfTopic(i, d.topic)) needs.push({ by: "intent", who: "agent", say: `intent.docs ${d.topic}의 층을 적어요(layer: ${DECLARED_LAYERS.join("·")}): 층을 알아야 관계 방향을 봐요(rule:dna.seven-layers)` });
+    for (const d of i.docs) if (!isGlobal(d.doc) && !layerOfTopic(i, d.topic)) needs.push({ by: "intent", who: "agent", say: `intent.docs ${d.topic}의 층을 적어요(layer: ${DECLARED_LAYERS.join("·")}): 층을 알아야 관계 방향을 봐요(rule:dna.seven-layers)` });
     // .dna를 못 읽은 것도 키 실패면 막는다(읽지 못하면 homeProblems는 그 한 줄만 낸다)
     for (const say of homeProblems(c, f)) needs.push({ by: "intent", who: "agent", say });
     needs.push(...spaceNeeds(c, f), ...keyNeeds(c, f));
@@ -454,17 +442,14 @@ export const intentModule: DnaModule = {
     }
     // 원천 데이터베이스의 내용 품질(세 겹 넘는 마디·옮긴 곳 없는 안 씀): 모양 검사로는 보이지 않는 것 중 정확히 가를 수 있는 것만
     const quality: QualityDoc[] = i.docs.flatMap(({ topic, doc }) => {
-      const d = f.docs[currentDoc(doc)];
-      return d?.rows && !isGlobal(currentDoc(doc)) ? [{ topic, rows: d.rows }] : [];
+      const d = f.docs[doc];
+      return d?.rows && !isGlobal(doc) ? [{ topic, rows: d.rows }] : [];
     });
     for (const say of qualityFindings(quality)) needs.push({ by: "intent", who: "agent", say });
     // 원천이 한 번에 읽는 길을 냈으면 선언에 더한다(행마다 읽던 요청이 데이터베이스마다 한 번이 된다): 새 판 받기 PR의 apply만으로 따라온다
     // 길과 고침은 그 원천 종류가 안다(SourceKind.upgrade): 틀은 원천의 길 이름을 모른다
     const upgrade = sources().sourceKindOf(i.source.kind).upgrade?.(i.source);
     if (upgrade) edits.push(...declarationEdit(f.files, "intent", upgrade.what, upgrade.edit));
-    // 선언에 전역 문서의 예전 id가 있으면 새 id로 옮긴다: 판을 받는 것(새 판 받기 PR의 apply)만으로 선언이 따라와 사람이 고칠 갭이 없다
-    const stale = i.docs.filter((d) => currentDoc(d.doc) !== d.doc);
-    if (stale.length) edits.push(...declarationEdit(f.files, "intent", `선언의 전역 문서 id ← 지금 id(${stale.map((d) => d.topic).join(", ")})`, (text) => GLOBAL_DOCS.reduce((t, g) => g.was.reduce((u, w) => u.split(w).join(g.doc), t), text)));
     // 지시에 전문을 싣는 두 층: 전역 원칙(모든 저장소)과 이 프로젝트의 에이전트 규칙
     // 전역 원칙은 기본으로 색인(전문은 intent show, context.split: false면 전문), 메타 규칙은 한 줄 칸을 채운 행만 색인(굵은 문장 + 한 줄),
     // 프로젝트 규칙은 전문이되 실리는 때를 경로·부를 때로 적은 행은 스펙과 같은 길(색인 한 줄, 경로면 규칙 파일)

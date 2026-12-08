@@ -32,8 +32,8 @@ export function dnaHomeParts(name: string, topics: readonly string[]): HomePart[
 export function homeBlockOf(space: string, made: readonly { part: HomePart; id: string }[]): Org["home"] {
   const one = (slot: HomeSlot) => made.find((m) => m.part.slot === slot)!.id;
   return {
-    meta: { doc: one("meta"), was: [] },
-    principles: made.filter((m) => m.part.slot === "principles").map((m) => ({ topic: m.part.topic!, doc: m.id, was: [] })),
+    meta: { doc: one("meta") },
+    principles: made.filter((m) => m.part.slot === "principles").map((m) => ({ topic: m.part.topic!, doc: m.id })),
     proposals: one("proposals"),
     space,
     feedback: one("feedback"),

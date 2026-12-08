@@ -9,7 +9,7 @@ import { propose, proposalsReadGate } from "../use-cases/propose";
 
 vi.mock("../../contracts/org", async (original) => {
   const m = await original<typeof import("../../contracts/org")>();
-  return { ...m, ORG: m.orgOf({ ...m.ORG, home: { ...m.ORG.home, rules: [{ topic: "team-rules", doc: "team-source", was: ["team-old"], owner: "team-owner" }] } }) };
+  return { ...m, ORG: m.orgOf({ ...m.ORG, home: { ...m.ORG.home, rules: [{ topic: "team-rules", doc: "team-source", owner: "team-owner" }] } }) };
 });
 
 const config = (): DnaConfig => ({ project: { name: "consumer" }, intent: { source: { origin: "https://source.example", docPath: "/docs/{id}", header: "key", keyEnv: "KEY" }, dir: ".dna/intents", docs: [], code: { roots: ["src"], test: "test" } } });

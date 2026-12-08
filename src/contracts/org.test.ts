@@ -25,11 +25,11 @@ describe("조직 값", () => {
     ["people", (o: Loose) => { delete o.people.approver; }],
     ["phone", (o: Loose) => { o.phone.owner = "짧은번호"; }],
     ["metrics", (o: Loose) => { o.metrics.key = ""; }],
-    ["home", (o: Loose) => { o.home.meta.was = "d7ff79ce"; }],
+    ["home", (o: Loose) => { o.home.meta.doc = 1; }],
     ["home", (o: Loose) => { o.home.principles[0].topic = 1; }],
     ["home", (o: Loose) => { delete o.home.projects; }],
-    ["home.rules", (o: Loose) => { o.home.rules = [{ topic: "../outside", doc: "rules", was: [], owner: "o" }]; }],
-    ["home.rules", (o: Loose) => { o.home.rules = [{ topic: "team-rules", doc: "rules", was: [] }]; }],
+    ["home.rules", (o: Loose) => { o.home.rules = [{ topic: "../outside", doc: "rules", owner: "o" }]; }],
+    ["home.rules", (o: Loose) => { o.home.rules = [{ topic: "team-rules", doc: "rules" }]; }],
   ])("%s 칸이 틀리면 그 칸만 짚는다", (field, spoil) => {
     const o = clone();
     spoil(o);
@@ -42,18 +42,16 @@ describe("조직 값", () => {
   });
   // @intent principle:code.checked-at-boundary@1
   it.each([
-    ["doc/doc", { doc: "source-now", was: [] }],
-    ["doc/was", { doc: "source-old", was: [] }],
-    ["was/doc", { doc: "rules-now", was: ["source-now"] }],
-    ["was/was", { doc: "rules-now", was: ["source-old"] }],
-  ])("조직 원천의 %s 식별자가 다른 원천과 겹치면 경계에서 거절한다", (_case, rule) => {
+    ["topic", { topic: "existing", doc: "rules-now" }],
+    ["doc", { topic: "team-rules", doc: "source-now" }],
+  ])("조직 원천의 %s가 다른 원천과 겹치면 경계에서 거절한다", (_case, rule) => {
     for (const layer of ["meta", "principles", "rules"] as const) {
       const o = clone();
-      const source = { topic: "existing", doc: "source-now", was: ["source-old"], owner: "team-owner" };
-      o.home.rules = [{ topic: "team-rules", owner: "team-owner", ...rule }];
+      const source = { topic: "existing", doc: "source-now", owner: "team-owner" };
+      o.home.rules = [{ owner: "team-owner", ...rule }];
       if (layer === "meta") o.home.meta = source;
       else o.home[layer].unshift(source);
-      expect(orgProblems(o), layer).toEqual(["home.rules team-rules: 조직 원천의 주제나 문서(옛 id 포함)가 겹쳐요"]);
+      expect(orgProblems(o), layer).toEqual([`home.rules ${rule.topic}: 조직 원천의 주제나 문서가 겹쳐요`]);
     }
   });
   it("핵심만 쓰는 조직은 app·phone·metrics를 비운다(없는 칸): 모양이 맞다. 있으면 모양을 본다", () => {

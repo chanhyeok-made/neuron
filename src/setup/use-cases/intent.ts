@@ -10,7 +10,7 @@ import type { DnaConfig } from "../domain/config";
 import { pathsOf } from "../domain/context-load";
 import { dnaCopies } from "../domain/copy";
 import { declaredLayer, layerFindings } from "../../intent/layers";
-import { docsOf, layerOfTopic, ORG_RULE_DOCS, sameSource, sourceText } from "../modules/intent";
+import { docsOf, layerOfTopic, ORG_RULE_DOCS, sourceText } from "../modules/intent";
 import type { Files, Ports } from "../ports";
 
 /** 받는 선반(조립이 얹은 것, domain/config IntentShelf): 선반의 부분은 이 저장소 몫이 아니다 */
@@ -102,11 +102,11 @@ export async function lintDoc(c: NonNullable<DnaConfig["intent"]>, p: Ports, doc
   if (!source) return { ok: false, count: 0, findings: [], error: `원천을 읽을 비밀 ${c.source.keyEnv}가 없어요` };
   const r = await source.read(docId);
   if (!r.ok) return { ok: false, count: 0, findings: [], error: `원천 문서 ${docId}를 읽지 못했어요(${r.error})` };
-  const topic = docsOf(c).find((d) => sameSource(d.doc, docId))?.topic;
+  const topic = docsOf(c).find((d) => d.doc === docId)?.topic;
   const prev = topic ? readSnapshot(p.files.read(`${c.dir}/${topic}.md`) ?? "") : null;
   const others = intentsOf(p.files.list(c.dir).filter((f) => f.endsWith(".md") && f !== `${c.dir}/${topic}.md`).map((path) => ({ path, text: p.files.read(path) ?? "" }))).intents;
   const t = sourceText(r);
-  const { intents, findings: lint } = lintIntentDoc(t.body, prev && sameSource(prev.doc, docId) ? prev.body : null, others);
+  const { intents, findings: lint } = lintIntentDoc(t.body, prev && prev.doc === docId ? prev.body : null, others);
   const shape = r.fields ? shapeProblems(FOREIGN_INTENT_SCHEMA, r.fields).map((p) => p.say) : [];
   const fs: LintFinding[] = [...[...shape, ...t.problems].map((message) => ({ level: "error" as const, message })), ...lint];
   return { ok: !fs.some((f) => f.level === "error"), count: intents.length, findings: fs };

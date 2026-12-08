@@ -62,8 +62,8 @@ export const FAKE_ORG = {
   phone: { owner: "aaaaaaaaaaaaaaaa", receiversKeyVault: "acme-receivers", receiversKeySecret: "ACME_RECEIVERS_KEY", services: {} },
   metrics: { host: "https://metrics.acme.test", key: "acme-ingest" },
   home: {
-    meta: { doc: "acme-meta", was: [] },
-    principles: [{ topic: "principles-data", doc: "acme-data", was: [] }],
+    meta: { doc: "acme-meta" },
+    principles: [{ topic: "principles-data", doc: "acme-data" }],
     proposals: "acme-proposals", calendar: "acme-calendar", space: "acme-space", feedback: "acme-feedback", products: "acme-products", projects: "acme-projects",
   },
 };

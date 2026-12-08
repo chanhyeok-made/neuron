@@ -1,48 +1,13 @@
-/** 전역 문서의 예전 id(글 문서) → 지금 id(데이터베이스): 선언에 예전 id를 적은 저장소도 새 원천을 읽는다(옮기는 동안만 쓰는 임시 길). @intent principle:meta.one-source@3 */
 import { describe, expect, it } from "vitest";
 import type { DnaConfig } from "../domain/config";
 import { readFileSync } from "node:fs";
-import { CHANGE_HOW, currentDoc, dnaPlacesOf, docsOf, GLOBAL_DOCS, HOME_MISSING, homeProblems, intentModule, keyNeeds, META_DOC, repoKeyGaps, sameSource, spaceNeeds } from "./intent";
+import { CHANGE_HOW, dnaPlacesOf, docsOf, GLOBAL_DOCS, HOME_MISSING, homeProblems, intentModule, keyNeeds, META_DOC, repoKeyGaps, spaceNeeds } from "./intent";
 import { DNA_FEEDBACK_INBOX, ORG } from "../../contracts/org";
 import { DNA_PROJECT_LIST } from "../../contracts/org";
 import { declaredWants } from "../domain/doc-grants";
 
 type I = NonNullable<DnaConfig["intent"]>;
 const cfg = (docs: I["docs"]): I => ({ source: { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" }, dir: "intents", docs, code: { roots: ["src"], test: "\\.test\\.ts$" } });
-
-describe("전역 문서 옮김", () => {
-  it("예전 id는 지금 id로, 다른 문서는 그대로", () => {
-    for (const g of GLOBAL_DOCS) for (const old of g.was) expect(currentDoc(old)).toBe(g.doc);
-    expect(currentDoc("11111111-1111-4111-8111-111111111111")).toBe("11111111-1111-4111-8111-111111111111");
-    expect(sameSource(META_DOC.was[0]!, META_DOC.doc)).toBe(true);
-    expect(sameSource(META_DOC.doc, GLOBAL_DOCS[1]!.doc)).toBe(false);
-  });
-
-  it("예전 id를 적은 선언도 읽는 원천은 새 데이터베이스다", () => {
-    const docs = docsOf(cfg([{ topic: "principles-data", doc: GLOBAL_DOCS[1]!.was[0]! }, { topic: "rules", doc: "11111111-1111-4111-8111-111111111111" }]));
-    expect(docs).toEqual([
-      { topic: "meta", doc: META_DOC.doc },
-      { topic: "principles-data", doc: GLOBAL_DOCS[1]!.doc },
-      { topic: "rules", doc: "11111111-1111-4111-8111-111111111111" },
-    ]);
-  });
-});
-
-describe("선언 옮기기", () => {
-  it("선언에 예전 id가 있으면 apply가 이 자리의 선언 파일(.ts·.mts)을 지금 id로 고치고, 없으면 고치지 않으며 선언 파일이 없으면 만들지 않는다", async () => {
-    const { intentModule } = await import("./intent");
-    const old = GLOBAL_DOCS[1]!.was[0]!;
-    const text = `docs: [{ topic: "principles-data", doc: "${old}" }]`;
-    const facts = (files: Record<string, string | null>) => ({ secrets: {}, docs: {}, docErrors: {}, bundled: {}, files }) as never;
-    const edits = (files: Record<string, string | null>, doc: string = old) => intentModule.contribute({ project: { name: "x" }, intent: cfg([{ topic: "principles-data", doc }]) } as DnaConfig, facts(files)).edits!.filter((x) => x.path.startsWith("dna.config."));
-    expect(intentModule.wants!({ project: { name: "x" }, intent: cfg([]) } as DnaConfig).files).toEqual(expect.arrayContaining(["dna.config.ts", "dna.config.mts"]));
-    const [ts] = edits({ "dna.config.ts": text, "dna.config.mts": null });
-    expect([ts!.path, ts!.next(text)]).toEqual(["dna.config.ts", `docs: [{ topic: "principles-data", doc: "${GLOBAL_DOCS[1]!.doc}" }]`]);
-    // .mts 저장소(이식 저장소 PR #60, 2026-11-16): 빈 .ts를 만들지 않고 .mts를 고친다
-    expect(edits({ "dna.config.ts": null, "dna.config.mts": text }).map((e) => e.path)).toEqual(["dna.config.mts"]);
-    expect([edits({}), edits({ "dna.config.ts": text }, GLOBAL_DOCS[1]!.doc)]).toEqual([[], []]);
-  });
-});
 
 describe("적용 조건(intent.when)", () => {
   it("원천 어디에도 없는 조건을 적으면 알린다(오타면 맞는 원칙까지 빠진다)", async () => {
