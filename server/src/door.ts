@@ -12,7 +12,7 @@ export type ItemIn = { id: string; kind: string; line?: string; body?: Record<st
 export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev: number };
 export type Got = { ok: true; item: Item } | { ok: false; blocked: true };
 
-const ID = /^[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.-]*)*$/;
+export const ID = /^[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.-]*)*$/;
 export const hashKey = (raw: string) => createHash("sha256").update(raw).digest("hex");
 
 type Row = { id: string; kind: string; line: string; body: Record<string, unknown>; scope_id: string | null; rev: number };

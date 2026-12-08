@@ -1,15 +1,25 @@
 /** HTTP 문(스스로 띄운 서버·우리 서비스 꼴): 열쇠로 부르는 쪽을 찾고 문(door)만 부른다. 판단은 문과 DB에 있다 @intent principle:code.one-api@1 principle:code.checked-at-boundary@1 */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { Door, ItemIn } from "./door";
+import { type Door, ID, type ItemIn } from "./door";
 
 const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
+/** 본문 상한: 넘으면 읽기를 멈추고 413(공개 문 뒤에서 메모리를 지킨다) */
+export const MAX_BODY = 1 << 20;
+class Bad extends Error { constructor(readonly code: number, msg: string) { super(msg); } }
 async function json(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
-  for await (const c of req) chunks.push(c as Buffer);
-  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined;
+  let size = 0;
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > MAX_BODY) throw new Bad(413, `본문이 ${MAX_BODY}바이트를 넘어요`);
+    chunks.push(c as Buffer);
+  }
+  if (!chunks.length) return undefined;
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new Bad(400, "본문이 JSON이 아니에요"); }
 }
 /** 바깥 값은 여기서 한 번 모양을 본다 */
 function itemIn(id: string, v: unknown): (ItemIn & { why?: string }) | string {
+  if (!ID.test(id)) return `항목 id 모양이 아니에요: ${id}`;
   if (!v || typeof v !== "object") return "본문이 JSON 객체가 아니에요";
   const o = v as Record<string, unknown>;
   if (typeof o.kind !== "string" || !o.kind) return "kind가 없어요";
@@ -39,7 +49,10 @@ export function httpServer(d: Door): Server {
       }
       return send(res, 405, { error: "없는 동작이에요" });
     } catch (e) {
-      return send(res, 500, { error: (e as Error).message });
+      if (e instanceof Bad) { res.setHeader("connection", "close"); return send(res, e.code, { error: e.message }); }
+      // 안쪽 실패의 글(SQL·스택)은 밖에 내지 않고 로그에만 남긴다 @intent principle:data.fail-loudly@1
+      console.error(`neuron: ${req.method} ${req.url} 실패: ${(e as Error).stack ?? String(e)}`);
+      return send(res, 500, { error: "서버 안에서 실패했어요" });
     }
   });
 }

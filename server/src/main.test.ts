@@ -22,6 +22,8 @@ it("DATABASE_URL이 없거나 일을 모르면 분명히 실패한다", () => {
   const bad = spawnSync(NODE, [MAIN, "nope"], { env: { ...process.env, DATABASE_URL: e.urls!.owner }, encoding: "utf8" });
   expect(bad.status).toBe(1);
   expect(bad.stderr).toContain("모르는 일이에요: nope");
+  const half = spawnSync(NODE, [MAIN, "issue-key", "org-a"], { env: { ...process.env, DATABASE_URL: e.urls!.app }, encoding: "utf8" });
+  expect(half.status).toBe(1);
 }, 30_000);
 
 it("migrate는 표를 만들고 끝나며, serve는 앱 역할로 문을 열고 SIGTERM에 0으로 닫는다", async () => {
@@ -35,6 +37,17 @@ it("migrate는 표를 만들고 끝나며, serve는 앱 역할로 문을 열고 
   expect((await fetch(`http://127.0.0.1:${port}/healthz`)).status).toBe(200);
   // 앱 역할로 열쇠 표를 읽어 본다(행 보안 아래라 없는 열쇠는 401)
   expect((await fetch(`http://127.0.0.1:${port}/v1/items`, { headers: { authorization: "Bearer nk_nope" } })).status).toBe(401);
+  // 운영자가 파드 안에서 내는 열쇠: 앱 역할 주소로 조직을 만들고 원문을 찍으며, 그 열쇠로 문이 열린다
+  const k = spawnSync(NODE, [MAIN, "issue-key", "org-a", "ops-1"], { env: { ...process.env, DATABASE_URL: e.urls!.app }, encoding: "utf8" });
+  expect(k.stderr).toBe("");
+  const key = k.stdout.trim();
+  expect(key).toMatch(/^nk_/);
+  const hdr = { authorization: `Bearer ${key}`, "content-type": "application/json" };
+  expect((await fetch(`http://127.0.0.1:${port}/v1/items`, { headers: hdr })).status).toBe(200);
+  // 본문 상한과 JSON 아님은 안쪽 실패(500)가 아니라 부르는 쪽 잘못으로 답한다
+  expect((await fetch(`http://127.0.0.1:${port}/v1/items/a`, { method: "PUT", headers: hdr, body: "{" })).status).toBe(400);
+  expect((await fetch(`http://127.0.0.1:${port}/v1/items/A%20B`, { method: "PUT", headers: hdr, body: JSON.stringify({ kind: "x" }) })).status).toBe(400);
+  expect((await fetch(`http://127.0.0.1:${port}/v1/items/a`, { method: "PUT", headers: hdr, body: JSON.stringify({ kind: "x", line: "y".repeat(1 << 20) }) })).status).toBe(413);
   const code = new Promise<number | null>((ok) => p.once("exit", ok));
   p.kill("SIGTERM");
   expect(await code).toBe(0);
