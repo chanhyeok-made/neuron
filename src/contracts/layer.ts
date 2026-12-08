@@ -28,22 +28,31 @@ export type Level = "error" | "warn" | "note";
 /**
  * 지적 하나(모든 층·검사가 같은 모양). key는 지적의 자리(검사 문이 엄격해진 검사를 앞말로 알아본다), value는 잰 값(상한을 넘은 크기)이다
  */
-export type Finding = {
+export type Finding = FindingRule & {
   /** 낸 층(id) */
   layer: string;
-  level: Level;
   /** 사람이 읽는 한 줄: 무엇이 어긋났나 */
   say: string;
-  /** 지키는 의도 id(재기가 막은 횟수를 규칙에 붙인다) */
-  rule?: string;
   /** 고치는 길(명령이나 손일 한 줄) */
   fix?: string;
   key?: string;
   value?: number;
 };
 
+/**
+ * 무게와 지키는 의도 id(재기가 막은 횟수를 규칙에 붙인다). 막는 지적(error)은 규칙 id가 꼭 있다: 없으면 재기가 막음을 unknown에 쌓아
+ * 어느 규칙이 막았는지 모른다(2026-12-08 30일 막음 278건이 unknown, 전화 대화 0a514fc9afabd47b6e5b 걸음 0.5)
+ */
+export type FindingRule = { level: "error"; rule: string } | { level: Exclude<Level, "error">; rule?: string };
+
+/**
+ * 의도 id가 없는 검사가 막을 때 규칙 자리에 다는 id: 막은 검사(모듈·스스로 시험)의 이름. 의도 종류(principle·rule…)와 겹치지 않게 check: 앞말을 단다.
+ * 이름이 id 모양이 아니면 재기 쪽(blockedOf)이 unknown으로 둔다
+ */
+export const checkRuleOf = (by: string): string => `check:${by}`;
+
 /** 층을 붙이기 전의 지적: 검사는 이것을 내고, 검사 목록이 그 검사의 층을 붙인다 */
-export type FindingBody = Omit<Finding, "layer">;
+export type FindingBody = Finding extends infer F ? (F extends Finding ? Omit<F, "layer"> : never) : never;
 
 /**
  * 층 하나. In: 아래 층 결과와 선언, Need: 요구, Built: 이 층 결과, Seen: 보기 어댑터가 읽은 지금 상태.

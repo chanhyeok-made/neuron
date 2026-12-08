@@ -2,7 +2,7 @@
  * 모듈의 모양(순수). 모듈은 서로를 모른다: 바깥에서 필요한 것은 wants로 말하고(쓰임새가 포트로 채운다), 내는 것은 Contribution 하나로 낸다.
  * 모듈끼리 만나는 곳은 가운데 설정(AgentSetup)과 장소에 바라는 것(requires)뿐이라, 어느 모듈을 빼도 나머지는 그대로 돈다
  */
-import type { FindingBody } from "../../contracts/layer";
+import { checkRuleOf, type FindingBody } from "../../contracts/layer";
 import type { Check } from "../../contracts/selftest";
 import type { ToolSpec } from "../../contracts/tool";
 import type { DnaConfig, DocSourceConfig } from "./config";
@@ -16,9 +16,13 @@ import type { AgentSetup } from "./setup";
 /** 할 것 하나. blocks면 check가 막는다(알리기만 하면 아무도 안 보고 쓸 때야 터지는 것: 2026-11-08 키 권한 빠짐으로 dna 제보가 막힌 일) */
 export type Need = { by: string; who: "human" | "agent"; say: string; run?: string; blocks?: true };
 
-/** 할 것도 지적 한 모양으로(검사 문이 한 번 거른다): 막는 할 것은 오류, 나머지는 알림, 고치는 명령은 고칠 길 */
+/**
+ * 할 것도 지적 한 모양으로(검사 문이 한 번 거른다): 막는 할 것은 오류, 나머지는 알림, 고치는 명령은 고칠 길.
+ * 막는 할 것은 낸 모듈을 규칙 자리에 단다(checkRuleOf): 의도 id가 없어도 재기가 어느 검사가 막았는지 센다
+ */
 export function needFindings(ns: readonly Need[]): FindingBody[] {
-  return ns.map((n) => ({ level: n.blocks ? "error" : "note", say: `[${n.who === "human" ? "사람" : "에이전트"}] ${n.say} (${n.by})`, ...(n.run ? { fix: n.run } : {}) }));
+  const body = (n: Need) => ({ say: `[${n.who === "human" ? "사람" : "에이전트"}] ${n.say} (${n.by})`, ...(n.run ? { fix: n.run } : {}) });
+  return ns.map((n): FindingBody => (n.blocks ? { level: "error", rule: checkRuleOf(n.by), ...body(n) } : { level: "note", ...body(n) }));
 }
 
 /** 모듈이 판단에 쓸 바깥 사실: 원천 문서, 저장소 파일, 바깥 파일, 비밀이 있나 */

@@ -3,6 +3,7 @@ import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { DNA_REGISTRY, NO_REGISTRY } from "../domain/update";
 import { sinkAnswerOf } from "../domain/key-sink";
+import { repoOfUrl } from "../../contracts/repo";
 import type { KeySink, Releases, Shell } from "../ports";
 
 const run = (root: string, cmd: string, args: readonly string[], timeout = 600_000, input?: string) =>
@@ -38,11 +39,10 @@ export const registryReleases = (root: string): Releases => {
 
 export const processShell = (root: string): Shell => ({ run: (cmd, args, input) => run(root, cmd, args, 600_000, input) });
 
-/** git origin 주소의 GitHub owner/name(못 읽으면 undefined) */
+/** git origin 주소의 owner/name(못 읽으면 undefined). 주소 읽기는 훅과 같은 함수(repoOfUrl) 하나다 */
 export function repoOf(root: string): string | undefined {
   try {
-    const url = execFileSync("git", ["remote", "get-url", "origin"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    return url.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
+    return repoOfUrl(execFileSync("git", ["remote", "get-url", "origin"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
   } catch { return undefined; }
 }
 

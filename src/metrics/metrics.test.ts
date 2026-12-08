@@ -25,8 +25,8 @@ describe("계약", () => {
     expect(eventProblems({ kind: "rule.blocked", rule: "그거 아니야", source: "dna-check" })).toHaveLength(1);
     expect(eventProblems({ kind: "rule.blocked", rule: "principle:meta.one-source", rev: 0, source: "dna-check" })).toHaveLength(1);
   });
-  it("검사의 오류 줄을 규칙마다 한 번씩 막은 것으로 센다(알림 줄은 빼고, id 없는 것은 unknown)", () => {
-    const d = blockedOf([{ level: "error", rule: "principle:meta.one-channel" }, { level: "error", rule: "principle:meta.one-channel" }, { level: "note", rule: "principle:meta.versioned" }, { level: "error" }], "dna-check", (r) => (r === "principle:meta.one-channel" ? 1 : undefined));
+  it("검사의 오류 줄을 규칙마다 한 번씩 막은 것으로 센다(알림 줄은 빼고, id가 없거나 모양이 아닌 것은 unknown)", () => {
+    const d = blockedOf([{ level: "error", rule: "principle:meta.one-channel" }, { level: "error", rule: "principle:meta.one-channel" }, { level: "note", rule: "principle:meta.versioned" }, { level: "error" }, { level: "error", rule: "check:Bad Name" }], "dna-check", (r) => (r === "principle:meta.one-channel" ? 1 : undefined));
     expect(d).toEqual([{ kind: "rule.blocked", rule: "principle:meta.one-channel", rev: 1, source: "dna-check" }, { kind: "rule.blocked", rule: "unknown", rev: undefined, source: "dna-check" }]);
   });
 });

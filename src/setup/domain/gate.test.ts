@@ -5,7 +5,7 @@ import { verdictFindings } from "../../selftest/domain/judge";
 import { GRACE_DAYS, STRICTER, blocksFrom, gate, stricterSince } from "./gate";
 import { needFindings } from "./module";
 
-const big: Finding = { layer: "context", level: "error", say: "지시 글이 길어요", key: "context.size:claude", value: 90 };
+const big: Finding = { layer: "context", level: "error", rule: "rule:dna.context-size", say: "지시 글이 길어요", key: "context.size:claude", value: 90 };
 const note: Finding = { layer: "parts", level: "note", say: "제보함이 없어요" };
 const table = { "context.": "2026-11-01", "context.size:": "2026-11-03" };
 
@@ -39,9 +39,10 @@ describe("검사 문(gate)", () => {
   it("할 것과 스스로 시험도 같은 모양: 막는 할 것·빨강은 오류, 나머지는 알림, 고치는 명령은 고칠 길", () => {
     expect(needFindings([{ by: "session", who: "agent", say: "메모리를 고쳐요", run: "npx dna fields" }, { by: "keys", who: "human", say: "키에 권한이 없어요", blocks: true }])).toEqual([
       { level: "note", say: "[에이전트] 메모리를 고쳐요 (session)", fix: "npx dna fields" },
-      { level: "error", say: "[사람] 키에 권한이 없어요 (keys)" },
+      // 막는 할 것은 낸 모듈을 규칙 자리에 단다: 재기가 unknown에 쌓지 않는다
+      { level: "error", rule: "check:keys", say: "[사람] 키에 권한이 없어요 (keys)" },
     ]);
     const v = verdictFindings([{ id: "a", title: "가", state: "ok", why: "" }, { id: "b", title: "나", state: "fail", why: "없어요", harness: "claude" }, { id: "c", title: "다", state: "skip", why: "안 봄" }]);
-    expect(v.map((f) => [f.layer, f.level, f.key])).toEqual([["boundary", "error", "selftest:b:claude"], ["boundary", "note", "selftest:c"]]);
+    expect(v.map((f) => [f.layer, f.level, f.key, f.rule])).toEqual([["boundary", "error", "selftest:b:claude", "check:selftest"], ["boundary", "note", "selftest:c", undefined]]);
   });
 });

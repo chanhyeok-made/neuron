@@ -69,6 +69,11 @@ describe("노출·연 때·도구·판", () => {
   it("저장소 이름: GitHub 주소와 세션 프록시 주소", () => {
     expect(repoOfUrl("https://github.com/o/r.git\n")).toBe("o/r");
     expect(repoOfUrl("http://local_proxy@127.0.0.1:1234/git/o/r")).toBe("o/r");
+    expect(repoOfUrl("git@github.com:o/r.git")).toBe("o/r");
+    // 로컬 git 프록시: 토큰 마디 뒤의 끝 두 마디(2026-12-08까지 unknown으로 쌓였다)
+    expect(repoOfUrl("http://127.0.0.1:61662/gh/ayjugTmZ_LwG-dj6/acme/app.git\n")).toBe("acme/app");
+    expect(repoOfUrl("/Users/me/work/repo")).toBeUndefined();
+    expect(repoOfUrl("https://example.com/")).toBeUndefined();
     expect(repoOfUrl(null)).toBeUndefined();
   });
 });

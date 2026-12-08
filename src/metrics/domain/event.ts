@@ -373,6 +373,7 @@ export const eventProblems = (e: EventDraft): string[] => checkEvent(e, SHAPE);
 
 /** 검사 결과의 오류 줄(규칙 id가 붙은 것)에서 막은 이벤트. 같은 규칙은 한 번만 센다(한 번 돌린 검사가 그 규칙으로 막았다) */
 export function blockedOf(lines: readonly { level: string; rule?: string }[], source: EventSource, revOf: (rule: string) => number | undefined): EventDraft[] {
-  const rules = [...new Set(lines.filter((l) => l.level === "error").map((l) => l.rule ?? UNKNOWN_RULE))];
+  // id 모양이 아닌 규칙은 unknown으로(한 줄이 모양을 어기면 도장이 이벤트를 모두 버린다)
+  const rules = [...new Set(lines.filter((l) => l.level === "error").map((l) => (l.rule && RULE_ID.test(l.rule) ? l.rule : UNKNOWN_RULE)))];
   return rules.map((rule) => ({ kind: "rule.blocked", rule, rev: revOf(rule), source }));
 }

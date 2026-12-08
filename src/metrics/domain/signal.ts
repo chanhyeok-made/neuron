@@ -6,6 +6,9 @@
  */
 import type { TurnLog } from "../../contracts/harness";
 import type { Shape } from "./event";
+import { repoOfUrl } from "../../contracts/repo";
+
+export { repoOfUrl };
 
 /** 사본(intents/*.md)과 지시 글에서 의도 id → 판(`id` · 판 N) */
 export function revsIn(texts: readonly string[]): Record<string, number> {
@@ -99,11 +102,6 @@ export function turnDraftsOf(log: TurnLog, trace: string, S: Shape): Record<stri
   return [...calls, ...tools];
 }
 
-/** git origin 주소 → owner/name(GitHub 주소나 세션 프록시의 /git/owner/name). 못 읽으면 undefined */
-export function repoOfUrl(url: string | null | undefined): string | undefined {
-  const u = String(url ?? "").trim();
-  return /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(u)?.[1] ?? /\/git\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(u)?.[1];
-}
 
 /** 훅 스크립트에 글로 옮겨 싣는 함수들(차례대로 싣는다) */
 export const SIGNAL_FUNCTIONS = [revsIn, exposureOf, openedOf, turnOf, turnDraftsOf, repoOfUrl] as const;

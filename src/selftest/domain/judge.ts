@@ -3,7 +3,7 @@
  * @intent rule:dna.abstract-first@1 principle:code.pure-largest@1
  */
 import { DISPATCH_MARK } from "../../contracts/harness";
-import type { Finding } from "../../contracts/layer";
+import { checkRuleOf, type Finding } from "../../contracts/layer";
 import type { Check, Observation, Probe, Verdict } from "../../contracts/selftest";
 
 type Seen = { ok: boolean; why: string } | { skip: string };
@@ -84,7 +84,11 @@ export const needsLaunch = (c: Check) => c.probe === "worklog";
  * @intent principle:code.one-implementation@1
  */
 export function verdictFindings(vs: readonly Verdict[]): Finding[] {
-  return vs.flatMap((v): Finding[] => (v.state === "ok" ? [] : [{ layer: "boundary", level: v.state === "fail" ? "error" : "note", say: `${v.id}${v.harness ? ` [${v.harness}]` : ""} ${v.title}: ${v.why}`, key: `selftest:${v.id}${v.harness ? `:${v.harness}` : ""}` }]));
+  return vs.flatMap((v): Finding[] => {
+    if (v.state === "ok") return [];
+    const body = { layer: "boundary", say: `${v.id}${v.harness ? ` [${v.harness}]` : ""} ${v.title}: ${v.why}`, key: `selftest:${v.id}${v.harness ? `:${v.harness}` : ""}` };
+    return [v.state === "fail" ? { ...body, level: "error", rule: checkRuleOf("selftest") } : { ...body, level: "note" }];
+  });
 }
 
 const MARK = { ok: "🟢", fail: "🔴", skip: "⚪" } as const;

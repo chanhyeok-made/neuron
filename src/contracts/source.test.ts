@@ -18,7 +18,7 @@ describe("shapeProblems: 읽은 칸 × 스키마", () => {
 
 describe("gather: 층들의 지적 모으기", () => {
   it("무게 순으로 모으고 error가 있으면 막는다", () => {
-    const r = gather([[{ layer: "a", level: "note", say: "n" }], [{ layer: "b", level: "error", say: "e" }, { layer: "b", level: "warn", say: "w" }]]);
+    const r = gather([[{ layer: "a", level: "note", say: "n" }], [{ layer: "b", level: "error", rule: "rule:a.b", say: "e" }, { layer: "b", level: "warn", say: "w" }]]);
     expect(r.findings.map((f) => f.say)).toEqual(["e", "w", "n"]);
     expect(r.blocks).toBe(true);
     expect(gather([[{ layer: "a", level: "warn", say: "w" }]]).blocks).toBe(false);
