@@ -6,9 +6,11 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { type MemoryRow, memoryIndex } from "../../src/contracts/memory";
+import { approval } from "./approval";
 import type { Sql } from "./ports";
+import { type Caller, ID } from "./shapes";
 
-export type Caller = { org: string; scope?: string };
+export { type Caller, ID } from "./shapes";
 export type ItemIn = { id: string; kind: string; line?: string; body?: Record<string, unknown>; scope?: string };
 export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev: number };
 /**
@@ -26,8 +28,6 @@ export const LINK_NAME = /^[^\n\r`]{1,100}$/, LINK_TO = /^[^\s`]{1,200}$/;
 
 /** 열쇠 원문의 최소 길이(짧은 값은 추측으로 뚫린다) */
 export const MIN_KEY = 32;
-/** 항목 id: 의도 id(principle:meta.one-source)와 원천 행 id(uuid, 숫자로 시작할 수 있다)를 그대로 받는다 */
-export const ID = /^[a-z0-9][a-z0-9-]*(?::[a-z0-9][a-z0-9.-]*)*$/;
 /** 메모리 항목의 종류: 행 하나가 memory, 책(소개 글)이 memory-book. 책 id가 행들의 범위다 */
 export const MEMORY_KIND = "memory", MEMORY_BOOK_KIND = "memory-book";
 /**
@@ -47,27 +47,43 @@ const itemOf = (r: Row): Item => ({ id: r.id, kind: r.kind, line: r.line, body: 
 export function door(sql: Sql) {
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
     sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
+  const { installDefaults, ...approvals } = approval(sql, asOrg);
 
   return {
-    /** 조직 만들기(가입이 부른다). 이미 있으면 그대로 */
+    /** 조직 만들기(가입이 부른다): 기본 정책 묶음이 함께 들어간다. 이미 있으면 그대로 */
     async createOrg(org: string, plan = "free"): Promise<void> {
       if (!ID.test(org)) throw new Error(`조직 id 모양이 아니에요: ${org}`);
       await asOrg(org, (s) => s.query("insert into orgs(id, plan) values ($1, $2) on conflict (id) do nothing", [org, plan]));
+      await installDefaults(org);
     },
-    /** 열쇠 내기: 원문은 이때 한 번만 돌려주고 DB에는 해시만 둔다 */
-    /** 열쇠를 낸다. raw를 주면 그 원문의 해시만 저장한다(금고가 만든 값을 안 보고 등록하는 길) */
+    ...approvals,
+    /**
+     * 열쇠 내기: 원문은 이때 한 번만 돌려주고 DB에는 해시만 둔다. raw를 주면 그 원문의 해시만 저장한다(금고가 만든 값을 안 보고 등록하는 길).
+     * c.who를 주면 그 계정의 열쇠(제안·표를 낸다), 없으면 조직의 서비스 열쇠
+     */
     async issueKey(c: Caller, id: string, raw = `nk_${randomBytes(24).toString("base64url")}`): Promise<string> {
       if (raw.length < MIN_KEY) throw new Error(`열쇠 원문이 ${MIN_KEY}자보다 짧아요`);
-      await asOrg(c.org, (s) => s.query("insert into keys(org_id, id, key_hash, scope_id) values ($1, $2, $3, $4)", [c.org, id, hashKey(raw), c.scope ?? null]));
+      await asOrg(c.org, (s) => s.query("insert into keys(org_id, id, key_hash, scope_id, who) values ($1, $2, $3, $4, $5)", [c.org, id, hashKey(raw), c.scope ?? null, c.who ?? null]));
       return raw;
+    },
+    /** 구성원의 열쇠(서비스 열쇠만, 가입·초대가 생기기 전까지): 그 계정으로 제안·표를 낸다 */
+    async memberKey(c: Caller, who: string): Promise<{ ok: true; key: string } | { ok: false; blocked: true; reason: string }> {
+      if (c.who !== undefined || c.scope !== undefined) return { ok: false, blocked: true, reason: "구성원 열쇠는 조직의 서비스 열쇠로만 내요" };
+      const raw = `nk_${randomBytes(24).toString("base64url")}`;
+      const made = await asOrg(c.org, async (s) => {
+        if (!(await s.query("select 1 from members where org_id = $1 and who = $2", [c.org, who])).length) return false;
+        await s.query("insert into keys(org_id, id, key_hash, who) values ($1, $2, $3, $4)", [c.org, `member-${who}-${randomBytes(4).toString("hex")}`, hashKey(raw), who]);
+        return true;
+      });
+      return made ? { ok: true, key: raw } : { ok: false, blocked: true, reason: `구성원이 아니에요: ${who}` };
     },
     /** 열쇠 → 부르는 쪽. 끊었거나 모르는 열쇠는 undefined */
     async callerOfKey(raw: string): Promise<Caller | undefined> {
       const h = hashKey(raw);
       return sql.tx(async (s) => {
         await s.query("select set_config('neuron.key', $1, true)", [h]);
-        const [r] = await s.query<{ org_id: string; scope_id: string | null }>("select org_id, scope_id from keys where key_hash = $1 and revoked_at is null", [h]);
-        return r ? { org: r.org_id, ...(r.scope_id ? { scope: r.scope_id } : {}) } : undefined;
+        const [r] = await s.query<{ org_id: string; scope_id: string | null; who: string | null }>("select org_id, scope_id, who from keys where key_hash = $1 and revoked_at is null", [h]);
+        return r ? { org: r.org_id, ...(r.scope_id ? { scope: r.scope_id } : {}), ...(r.who ? { who: r.who } : {}) } : undefined;
       });
     },
     async putItem(c: Caller, it: ItemIn, why?: string): Promise<Item> {

@@ -1,6 +1,7 @@
 /** 세 꼴이 같은 결과를 내야 하는 시나리오. 꼴이 갖지 않은 것(여러 조직·로그인)을 바라는 시나리오는 그 꼴에서 돌지 않는다 */
 import { randomBytes } from "node:crypto";
 import { MEMORY_FIELDS as F, MEMORY_KINDS, MEMORY_STATES, type MemoryRow, memoryIndex } from "../../src/contracts/memory";
+import { APPROVAL_SCENARIOS } from "./approval";
 import type { Client, Opened } from "./forms";
 
 export type Scenario = { name: string; needs?: "multiOrg" | "login"; run(o: Opened, expect: Expect): Promise<void> };
@@ -142,4 +143,5 @@ export const SCENARIOS: readonly Scenario[] = [
       x.eq(r.status, 401, "틀린 열쇠");
     },
   },
+  ...APPROVAL_SCENARIOS,
 ];

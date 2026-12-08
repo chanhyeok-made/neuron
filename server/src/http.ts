@@ -1,7 +1,10 @@
 /** HTTP 문(스스로 띄운 서버·우리 서비스 꼴): 열쇠로 부르는 쪽을 찾고 문(door)만 부른다. 판단은 문과 DB에 있다 @intent principle:code.one-api@1 principle:code.checked-at-boundary@1 */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { MemoryRow } from "../../src/contracts/memory";
+import { proposalIn } from "./approval";
 import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO } from "./door";
+import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
+import { WHO } from "./shapes";
 
 const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
 /** 본문 상한: 넘으면 읽기를 멈추고 413(공개 문 뒤에서 메모리를 지킨다) */
@@ -64,6 +67,24 @@ function linksIn(v: unknown): { links: Link[]; why?: string } | string {
   return { links, ...(typeof o.why === "string" ? { why: o.why } : {}) };
 }
 
+/** 구성원 본문: { kind: person|agent, roles: [{ scope(빈 글이면 조직), role }] } */
+function memberIn(v: unknown): { kind: MemberKind; roles: { scope: string; role: Role }[] } | string {
+  if (!v || typeof v !== "object") return "본문이 JSON 객체가 아니에요";
+  const o = v as Record<string, unknown>;
+  if (!(MEMBER_KINDS as readonly string[]).includes(o.kind as string)) return "kind는 person이나 agent예요";
+  const roles: { scope: string; role: Role }[] = [];
+  for (const [i, r] of (Array.isArray(o.roles) ? o.roles : []).entries()) {
+    const x = r as Record<string, unknown> | null;
+    const scope = (x?.scope ?? ORG_SCOPE) as unknown;
+    if (typeof scope !== "string" || !(scope === ORG_SCOPE || ID.test(scope))) return `roles[${i}]의 scope 모양이 아니에요`;
+    if (!(ROLES as readonly string[]).includes(x?.role as string)) return `roles[${i}]의 role은 ${ROLES.join("·")}예요`;
+    roles.push({ scope, role: x!.role as Role });
+  }
+  return { kind: o.kind as MemberKind, roles };
+}
+/** 막힘의 HTTP: 까닭이 있으면(정책·차례가 막음) 409, 없으면(못 보는 것) 403 */
+const blockedCode = (r: { ok: boolean; reason?: string }) => (r.ok ? 200 : r.reason ? 409 : 403);
+
 export function httpServer(d: Door): Server {
   return createServer(async (req, res) => {
     try {
@@ -83,6 +104,67 @@ export function httpServer(d: Door): Server {
           return send(res, 200, { ok: true, ...(await d.importMemory(caller, book, v.intro, v.rows, v.why)) });
         }
         return send(res, 405, { error: "없는 동작이에요" });
+      }
+      const mb = /^\/v1\/members\/([^/]+)(\/keys)?$/.exec(url.pathname);
+      if (mb) {
+        const who = decodeURIComponent(mb[1]!);
+        if (!WHO.test(who)) return send(res, 400, { error: `계정 모양이 아니에요: ${who}` });
+        if (mb[2] && req.method === "POST") { const r = await d.memberKey(caller, who); return send(res, blockedCode(r), r); }
+        if (!mb[2] && req.method === "PUT") {
+          const v = memberIn(await json(req));
+          if (typeof v === "string") return send(res, 400, { error: v });
+          const r = await d.putMember(caller, who, v.kind, v.roles);
+          return send(res, blockedCode(r), r);
+        }
+        return send(res, 405, { error: "없는 동작이에요" });
+      }
+      const sc = /^\/v1\/scopes\/([^/]+)$/.exec(url.pathname);
+      if (sc) {
+        const id = decodeURIComponent(sc[1]!);
+        if (req.method !== "PUT") return send(res, 405, { error: "없는 동작이에요" });
+        const o = ((await json(req)) ?? {}) as Record<string, unknown>;
+        const parent = o.parent ?? null, owner = o.owner ?? null;
+        if (!ID.test(id) || (parent !== null && (typeof parent !== "string" || !ID.test(parent))) || (owner !== null && (typeof owner !== "string" || !WHO.test(owner)))) return send(res, 400, { error: "범위·위 범위·주인 모양이 아니에요" });
+        const r = await d.putScope(caller, id, parent as string | null, owner as string | null);
+        return send(res, blockedCode(r), r);
+      }
+      const pr = /^\/v1\/proposals(?:\/([^/]+)(\/votes)?)?$/.exec(url.pathname);
+      if (pr) {
+        const id = pr[1] ? decodeURIComponent(pr[1]) : undefined;
+        if (id !== undefined && !/^p-[0-9a-f]{12}$/.test(id)) return send(res, 400, { error: `제안 id 모양이 아니에요: ${id}` });
+        if (!id && req.method === "GET") return send(res, 200, { proposals: await d.proposals(caller, url.searchParams.get("mine") === "1") });
+        if (!id && req.method === "POST") {
+          const v = proposalIn(await json(req));
+          if (typeof v === "string") return send(res, 400, { error: v });
+          const r = await d.propose(caller, v);
+          return send(res, blockedCode(r), r);
+        }
+        if (id && !pr[2] && req.method === "GET") { const r = await d.proposal(caller, id); return send(res, blockedCode(r), r); }
+        if (id && pr[2] && req.method === "POST") {
+          const o = (await json(req)) as Record<string, unknown> | undefined;
+          if (!o || (o.decision !== "approve" && o.decision !== "reject")) return send(res, 400, { error: "decision은 approve나 reject예요" });
+          if (o.why !== undefined && typeof o.why !== "string") return send(res, 400, { error: "why는 글이어야 해요" });
+          const r = await d.vote(caller, id, { decision: o.decision, ...(typeof o.why === "string" ? { why: o.why } : {}), onBehalf: o.onBehalf === true });
+          return send(res, blockedCode(r), r);
+        }
+        return send(res, 405, { error: "없는 동작이에요" });
+      }
+      if (url.pathname === "/v1/policy") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        const scope = url.searchParams.get("scope") ?? ORG_SCOPE;
+        if (scope !== ORG_SCOPE && !ID.test(scope)) return send(res, 400, { error: `범위 모양이 아니에요: ${scope}` });
+        const r = await d.policy(caller, scope);
+        return send(res, blockedCode(r), r);
+      }
+      if (url.pathname === "/v1/events") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        const after = Number(url.searchParams.get("after") ?? 0), proposal = url.searchParams.get("proposal") ?? undefined;
+        if (!Number.isInteger(after) || after < 0) return send(res, 400, { error: "after는 0 이상의 정수예요" });
+        return send(res, 200, { events: await d.events(caller, after, proposal) });
+      }
+      if (url.pathname === "/v1/tick") {
+        if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });
+        return send(res, 200, { ok: true, events: await d.tick(caller) });
       }
       const lk = /^\/v1\/links(?:\/([^/]+))?$/.exec(url.pathname);
       if (lk) {

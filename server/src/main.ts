@@ -1,7 +1,8 @@
 /**
  * 서버 입구: 이미지 하나에 인자로 일을 고른다. 접속 주소는 DATABASE_URL 하나(누구로 접속하나는 주소가 정한다).
  * - migrate: 표 주인 주소로 마이그레이션을 돌리고 끝난다(배포의 앞 컨테이너)
- * - serve: 앱 역할(neuron_app) 주소로 HTTP 문을 연다(PORT, 기본 8080). SIGTERM이면 받은 요청을 마치고 닫는다
+ * - serve: 앱 역할(neuron_app) 주소로 HTTP 문을 연다(PORT, 기본 8080). SIGTERM이면 받은 요청을 마치고 닫는다.
+ *   승인 단계의 기한은 시각이 와야 일어나는 일이라 30초마다 쓸기(sweep)가 기한 지난 제안이 있는 조직만 다시 판정한다
  * - issue-key <조직> <열쇠 id>: 앱 역할 주소로 조직을 (없으면) 만들고 NEURON_KEY의 원문을 열쇠로 등록한다(해시만 저장, 화면엔 조직/열쇠 id만).
  *   원문은 금고가 만들어 {{vault:…}}로 넘긴다: 원문이 운영자 화면·기록에 남지 않게(파드 안에서 부른다. 가입 길이 생기기 전까지)
  * @intent principle:data.fail-loudly@1
@@ -26,11 +27,13 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
   }
   if (cmd === "serve") {
     const sql = openPostgres(url);
-    const server = httpServer(door(sql));
+    const d = door(sql);
+    const server = httpServer(d);
     const port = Number(process.env.PORT ?? 8080);
     await new Promise<void>((ok) => server.listen(port, ok));
     console.log(`neuron: ${port}에서 받아요`);
-    process.once("SIGTERM", () => { server.close(() => { void sql.close().then(() => process.exit(0)); }); });
+    const sweep = setInterval(() => { d.sweep().catch((e: unknown) => console.error(`neuron: 기한 쓸기 실패: ${e instanceof Error ? e.message : String(e)}`)); }, 30_000);
+    process.once("SIGTERM", () => { clearInterval(sweep); server.close(() => { void sql.close().then(() => process.exit(0)); }); });
     return;
   }
   if (cmd === "issue-key") {

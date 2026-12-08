@@ -6,7 +6,8 @@
  */
 import type { AddressInfo } from "node:net";
 import type { MemoryRow } from "../../src/contracts/memory";
-import { door, type Got, type IndexLine, type Item, type ItemIn, type Link, type LinkLine, type LinksPut, type MemoryImport } from "../src/door";
+import type { EventOut, ProposalGot, ProposalIn, ProposalOut, Proposed, TurnOut, Voted } from "../src/approval";
+import { type Caller, door, type Got, type IndexLine, type Item, type ItemIn, type Link, type LinkLine, type LinksPut, type MemoryImport } from "../src/door";
 import { httpServer } from "../src/http";
 import { migrate } from "../src/migrate";
 import { enginePglite, enginePostgres } from "./engines";
@@ -20,6 +21,17 @@ export type Client = {
   memorySection(book: string): Promise<{ status: number; text?: string; count?: number }>;
   putLinks(from: string, links: readonly Link[]): Promise<{ status: number } & LinksPut>;
   links(from?: string): Promise<LinkLine[]>;
+  /** 승인(걸음 1c): 구성원·범위는 서비스 열쇠로, as(계정)는 그 계정으로 부르는 쪽 */
+  member(who: string, kind: "person" | "agent", roles?: { scope: string; role: string }[]): Promise<{ status: number }>;
+  scope(id: string, parent?: string | null, owner?: string | null): Promise<{ status: number }>;
+  as(who: string): Promise<Client>;
+  propose(p: ProposalIn): Promise<{ status: number } & Proposed>;
+  vote(id: string, v: { decision: "approve" | "reject"; why?: string; onBehalf?: boolean }): Promise<{ status: number } & Voted>;
+  proposal(id: string): Promise<{ status: number } & ProposalGot>;
+  inbox(mine?: boolean): Promise<{ proposal: ProposalOut; turn: TurnOut }[]>;
+  policy(scope?: string): Promise<{ status: number; scope?: string | null; lines?: { id: string }[] }>;
+  events(proposal?: string): Promise<EventOut[]>;
+  tick(): Promise<number>;
 };
 export type Opened = {
   /** 조직 하나의 부르는 쪽(파일 하나 꼴은 늘 같은 조직) */
@@ -29,6 +41,8 @@ export type Opened = {
   close(): Promise<void>;
 };
 export type Form = { name: "file" | "self" | "service"; multiOrg: boolean; login: boolean; open(): Promise<Opened> | undefined };
+
+const code = (r: { ok: boolean; reason?: string }) => (r.ok ? 200 : r.reason ? 409 : 403);
 
 function httpClient(base: string, key: string): Client {
   const call = async (path: string, init?: RequestInit) => {
@@ -44,6 +58,20 @@ function httpClient(base: string, key: string): Client {
     memorySection: async (book) => { const r = await call(`/v1/memory/${encodeURIComponent(book)}`); return { status: r.status, ...(r.body as { text?: string; count?: number }) }; },
     putLinks: async (from, links) => { const r = await call(`/v1/links/${encodeURIComponent(from)}`, { method: "PUT", body: JSON.stringify({ links }) }); return { status: r.status, ...(r.body as LinksPut) }; },
     links: async (from) => ((await call(`/v1/links${from === undefined ? "" : `?from=${encodeURIComponent(from)}`}`)).body.links as LinkLine[]) ?? [],
+    member: async (who, kind, roles = []) => ({ status: (await call(`/v1/members/${encodeURIComponent(who)}`, { method: "PUT", body: JSON.stringify({ kind, roles }) })).status }),
+    scope: async (id, parent = null, owner = null) => ({ status: (await call(`/v1/scopes/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ parent, owner }) })).status }),
+    as: async (who) => {
+      const r = await call(`/v1/members/${encodeURIComponent(who)}/keys`, { method: "POST" });
+      if (typeof r.body.key !== "string") throw new Error(`구성원 열쇠를 못 받았어요(${r.status}): ${JSON.stringify(r.body)}`);
+      return httpClient(base, r.body.key);
+    },
+    propose: async (p) => { const r = await call("/v1/proposals", { method: "POST", body: JSON.stringify(p) }); return { status: r.status, ...(r.body as Proposed) }; },
+    vote: async (id, v) => { const r = await call(`/v1/proposals/${id}/votes`, { method: "POST", body: JSON.stringify(v) }); return { status: r.status, ...(r.body as Voted) }; },
+    proposal: async (id) => { const r = await call(`/v1/proposals/${id}`); return { status: r.status, ...(r.body as ProposalGot) }; },
+    inbox: async (mine) => ((await call(`/v1/proposals${mine ? "?mine=1" : ""}`)).body.proposals as { proposal: ProposalOut; turn: TurnOut }[]) ?? [],
+    policy: async (scope) => { const r = await call(`/v1/policy${scope === undefined ? "" : `?scope=${encodeURIComponent(scope)}`}`); return { status: r.status, ...(r.body as { scope?: string | null; lines?: { id: string }[] }) }; },
+    events: async (proposal) => ((await call(`/v1/events${proposal ? `?proposal=${proposal}` : ""}`)).body.events as EventOut[]) ?? [],
+    tick: async () => (await call("/v1/tick", { method: "POST" })).body.events as number,
   };
 }
 
@@ -54,16 +82,31 @@ const file: Form = {
     await migrate(e.owner);
     const d = door(await e.app());
     await d.createOrg("local");
-    const c: Client = {
-      put: async (it) => ({ status: 200, item: await d.putItem({ org: "local" }, it) }),
-      get: async (id) => { const g = await d.getItem({ org: "local" }, id); return { status: g.ok ? 200 : 403, ...g }; },
-      list: () => d.listItems({ org: "local" }),
-      index: async (kind) => ({ status: 200, lines: await d.index({ org: "local" }, kind) }),
-      importMemory: async (book, intro, rows) => ({ status: 200, ...(await d.importMemory({ org: "local" }, book, intro, rows)) }),
-      memorySection: async (book) => { const g = await d.memorySection({ org: "local" }, book); return g.ok ? { status: 200, text: g.text, count: g.count } : { status: 403 }; },
-      putLinks: async (from, links) => { const r = await d.putLinks({ org: "local" }, from, links); return { status: r.ok ? 200 : 403, ...r }; },
-      links: (from) => d.links({ org: "local" }, from),
+    // 파일 하나 꼴은 로그인이 없다: 부르는 쪽을 바로 정한다(조직은 늘 local, as(계정)는 그 계정)
+    const client = (who?: string): Client => {
+      const me: Caller = who ? { org: "local", who } : { org: "local" };
+      return {
+        put: async (it) => ({ status: 200, item: await d.putItem(me, it) }),
+        get: async (id) => { const g = await d.getItem(me, id); return { status: g.ok ? 200 : 403, ...g }; },
+        list: () => d.listItems(me),
+        index: async (kind) => ({ status: 200, lines: await d.index(me, kind) }),
+        importMemory: async (book, intro, rows) => ({ status: 200, ...(await d.importMemory(me, book, intro, rows)) }),
+        memorySection: async (book) => { const g = await d.memorySection(me, book); return g.ok ? { status: 200, text: g.text, count: g.count } : { status: 403 }; },
+        putLinks: async (from, links) => { const r = await d.putLinks(me, from, links); return { status: r.ok ? 200 : 403, ...r }; },
+        links: (from) => d.links(me, from),
+        member: async (w, kind, roles = []) => ({ status: code(await d.putMember(me, w, kind, roles as { scope: string; role: "owner" }[])) }),
+        scope: async (id, parent = null, owner = null) => ({ status: code(await d.putScope(me, id, parent, owner)) }),
+        as: async (w) => client(w),
+        propose: async (p) => { const r = await d.propose(me, p); return { status: code(r), ...r }; },
+        vote: async (id, v) => { const r = await d.vote(me, id, v); return { status: code(r), ...r }; },
+        proposal: async (id) => { const r = await d.proposal(me, id); return { status: code(r), ...r }; },
+        inbox: (mine) => d.proposals(me, mine),
+        policy: async (scope) => { const r = await d.policy(me, scope); return r.ok ? { status: 200, scope: r.scope, lines: r.lines } : { status: code(r) }; },
+        events: (proposal) => d.events(me, 0, proposal),
+        tick: () => d.tick(me),
+      };
     };
+    const c = client();
     return { org: async () => c, close: e.close };
   },
 };
