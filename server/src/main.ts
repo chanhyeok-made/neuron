@@ -2,11 +2,13 @@
  * 서버 입구: 이미지 하나에 인자로 일을 고른다. 접속 주소는 DATABASE_URL 하나(누구로 접속하나는 주소가 정한다).
  * - migrate: 표 주인 주소로 마이그레이션을 돌리고 끝난다(배포의 앞 컨테이너)
  * - serve: 앱 역할(neuron_app) 주소로 HTTP 문을 연다(PORT, 기본 8080). SIGTERM이면 받은 요청을 마치고 닫는다.
+ *   NEURON_AUD(이 서버의 받는 이름)가 있으면 전화망 확인표로도 부른다(걸음 2.5)
  *   승인 단계의 기한은 시각이 와야 일어나는 일이라 30초마다 쓸기(sweep)가 기한 지난 제안이 있는 조직만 다시 판정한다
  * - issue-key <조직> <열쇠 id>: 앱 역할 주소로 조직을 (없으면) 만들고 NEURON_KEY의 원문을 열쇠로 등록한다(해시만 저장, 화면엔 조직/열쇠 id만).
  *   원문은 금고가 만들어 {{vault:…}}로 넘긴다: 원문이 운영자 화면·기록에 남지 않게(파드 안에서 부른다. 가입 길이 생기기 전까지)
  * @intent principle:data.fail-loudly@1
  */
+import { assertionVerifier, fetchJwks } from "./assertion";
 import { door } from "./door";
 import { httpServer } from "./http";
 import { migrate } from "./migrate";
@@ -28,7 +30,10 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
   if (cmd === "serve") {
     const sql = openPostgres(url);
     const d = door(sql);
-    const server = httpServer(d);
+    // 받는 이름(NEURON_AUD: neuron·neuron-staging)이 있을 때만 전화망 확인표를 받는다. 없으면 열쇠만(그렇다고 알린다)
+    const aud = process.env.NEURON_AUD;
+    const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined);
+    if (!aud) console.log("neuron: NEURON_AUD가 없어 전화망 확인표는 받지 않아요(열쇠만)");
     const port = Number(process.env.PORT ?? 8080);
     await new Promise<void>((ok) => server.listen(port, ok));
     console.log(`neuron: ${port}에서 받아요`);

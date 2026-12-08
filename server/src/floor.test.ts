@@ -11,7 +11,7 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
     const p = await engine.open();
     owner = p.owner;
     close = p.close;
-    expect(await migrate(owner)).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql"]);
+    expect(await migrate(owner)).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql", "004_member_numbers.sql"]);
     // 여러 번 돌려도 같다
     expect(await migrate(owner)).toEqual([]);
     // 표마다 조직 id와 행 보안(주인도 따름)을 슈퍼유저일 때 읽어 둔다
@@ -49,6 +49,24 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
       await expect(app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); await s.query("insert into items(org_id, id, kind) values ('org-b', 'rule:x', 'rule')"); })).rejects.toThrow(/row-level security/);
       const n = await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); return s.query("update items set line = 'x' where org_id = 'org-b' returning id"); });
       expect(n).toEqual([]);
+    });
+    it("확인표의 번호는 이어진 조직의 구성원으로만 부르고, 여러 조직이면 골라야 하며, 종류가 다르면 막는다", async () => {
+      const d = door(app);
+      const n = "0123456789abcdef", a = { number: n, kind: "agent" as const, scope: "write" as const };
+      expect(await d.callerOfAssertion(a)).toEqual({ ok: false, reason: expect.stringContaining("없어요") });
+      await d.putMember({ org: "org-a" }, "bot-a", "agent", []);
+      await d.putMember({ org: "org-b" }, "bot-b", "agent", []);
+      expect(await d.memberNumber({ org: "org-a", who: "bot-a" }, "bot-a", n)).toMatchObject({ ok: false });
+      expect(await d.memberNumber({ org: "org-a" }, "nobody", n)).toMatchObject({ ok: false });
+      expect(await d.memberNumber({ org: "org-a" }, "bot-a", n)).toEqual({ ok: true });
+      expect(await d.callerOfAssertion(a)).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a" } });
+      expect(await d.callerOfAssertion({ ...a, scope: "read" })).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a", readOnly: true } });
+      expect(await d.callerOfAssertion({ ...a, kind: "person" })).toMatchObject({ ok: false });
+      await d.memberNumber({ org: "org-b" }, "bot-b", n);
+      expect(await d.callerOfAssertion(a)).toMatchObject({ ok: false, reason: expect.stringContaining("neuron-org") });
+      expect(await d.callerOfAssertion(a, "org-b")).toEqual({ ok: true, caller: { org: "org-b", who: "bot-b" } });
+      // 번호 줄은 번호 하나로만 보이고, 조직을 정하지 않으면 안 보인다
+      expect(await app.query("select number from member_numbers")).toEqual([]);
     });
     it("열쇠는 원문이 아니라 해시로 두고, 열쇠 하나로 제 조직만 찾는다. 끊은 열쇠는 못 쓴다", async () => {
       const d = door(app);

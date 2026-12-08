@@ -67,7 +67,7 @@ it("migrate를 여럿이 동시에 돌려도 한 번만 돌고 아무도 실패�
     const owners = [0, 1, 2, 3].map(() => openPostgres(f.urls!.owner, { max: 1 }));
     const ran = await Promise.all(owners.map((o) => migrate(o)));
     // 파일마다 한 번(누가 돌렸는지는 경주에 달려 owner 차례로 늘어서지 않는다: 2026-12-08 #724 CI에서 002를 앞 owner가 돌렸다). 파일 차례는 migrate가 앞 파일 기록을 본 뒤에만 다음으로 가서 지켜진다
-    expect(ran.flat().sort()).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql"]);
+    expect(ran.flat().sort()).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql", "004_member_numbers.sql"]);
     await Promise.all(owners.map((o) => o.close()));
   } finally {
     await f.close();

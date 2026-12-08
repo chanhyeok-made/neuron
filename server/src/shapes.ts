@@ -1,7 +1,9 @@
 /** 문 안팎이 같이 쓰는 모양(한 곳): 부르는 쪽, 항목 id, 계정 이름 */
 
-/** 부르는 쪽: who가 없는 열쇠는 조직의 서비스 열쇠(들이기·구성원 관리), 제안·표는 who가 있어야 한다 */
-export type Caller = { org: string; scope?: string; who?: string };
+/** 부르는 쪽: who가 없는 열쇠는 조직의 서비스 열쇠(들이기·구성원 관리), 제안·표는 who가 있어야 한다. readOnly는 읽기만 허락한 확인표(scope read) */
+export type Caller = { org: string; scope?: string; who?: string; readOnly?: true };
+/** 전화망 번호(16자리 16진) */
+export const NUMBER = /^[0-9a-f]{16}$/;
 /** 항목 id: 의도 id(principle:meta.one-source)와 원천 행 id(uuid, 숫자로 시작할 수 있다)를 그대로 받는다 */
 export const ID = /^[a-z0-9][a-z0-9-]*(?::[a-z0-9][a-z0-9.-]*)*$/;
 /** 계정(사람·에이전트) 이름 */

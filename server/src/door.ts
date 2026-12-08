@@ -8,7 +8,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { type MemoryRow, memoryIndex } from "../../src/contracts/memory";
 import { approval } from "./approval";
 import type { Sql } from "./ports";
-import { type Caller, ID } from "./shapes";
+import type { Asserted } from "./assertion";
+import { type Caller, ID, NUMBER } from "./shapes";
 
 export { type Caller, ID } from "./shapes";
 export type ItemIn = { id: string; kind: string; line?: string; body?: Record<string, unknown>; scope?: string };
@@ -85,6 +86,35 @@ export function door(sql: Sql) {
         const [r] = await s.query<{ org_id: string; scope_id: string | null; who: string | null }>("select org_id, scope_id, who from keys where key_hash = $1 and revoked_at is null", [h]);
         return r ? { org: r.org_id, ...(r.scope_id ? { scope: r.scope_id } : {}), ...(r.who ? { who: r.who } : {}) } : undefined;
       });
+    },
+    /** 구성원의 전화망 번호 잇기(서비스 열쇠만): 그 번호의 확인표가 이 조직의 그 구성원으로 부른다 */
+    async memberNumber(c: Caller, who: string, number: string): Promise<{ ok: true } | { ok: false; blocked: true; reason: string }> {
+      if (c.who !== undefined || c.scope !== undefined) return { ok: false, blocked: true, reason: "번호는 조직의 서비스 열쇠로만 이어요" };
+      if (!NUMBER.test(number)) return { ok: false, blocked: true, reason: `번호 모양이 아니에요: ${number}` };
+      const done = await asOrg(c.org, async (s) => {
+        if (!(await s.query("select 1 from members where org_id = $1 and who = $2", [c.org, who])).length) return false;
+        await s.query("delete from member_numbers where org_id = $1 and (who = $2 or number = $3)", [c.org, who, number]);
+        await s.query("insert into member_numbers(org_id, number, who) values ($1, $2, $3)", [c.org, number, who]);
+        return true;
+      });
+      return done ? { ok: true } : { ok: false, blocked: true, reason: `구성원이 아니에요: ${who}` };
+    },
+    /**
+     * 확인표 → 부르는 쪽: 번호가 이어진 조직이 하나면 그 조직, 여럿이면 org로 골라야 한다(짐작하지 않는다).
+     * 확인표의 사람·에이전트가 구성원의 종류와 다르면 막는다. scope read면 읽기만
+     */
+    async callerOfAssertion(a: Asserted, org?: string): Promise<{ ok: true; caller: Caller } | { ok: false; reason: string }> {
+      const rows = await sql.tx(async (s) => {
+        await s.query("select set_config('neuron.number', $1, true)", [a.number]);
+        return s.query<{ org_id: string; who: string }>("select org_id, who from member_numbers where number = $1", [a.number]);
+      });
+      const hit = org === undefined ? rows : rows.filter((r) => r.org_id === org);
+      if (!hit.length) return { ok: false, reason: "이 번호가 이어진 조직·구성원이 없어요" };
+      if (hit.length > 1) return { ok: false, reason: "이 번호는 여러 조직의 구성원이에요: neuron-org 머리로 조직을 골라요" };
+      const { org_id, who } = hit[0]!;
+      const [m] = await asOrg(org_id, (s) => s.query<{ kind: string }>("select kind from members where org_id = $1 and who = $2", [org_id, who]));
+      if (m?.kind !== a.kind) return { ok: false, reason: `확인표는 ${a.kind}인데 구성원 ${who}는 ${m?.kind ?? "없음"}이에요` };
+      return { ok: true, caller: { org: org_id, who, ...(a.scope === "read" ? { readOnly: true as const } : {}) } };
     },
     async putItem(c: Caller, it: ItemIn, why?: string): Promise<Item> {
       if (!ID.test(it.id)) throw new Error(`항목 id 모양이 아니에요: ${it.id}`);

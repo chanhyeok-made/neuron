@@ -2,9 +2,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { MemoryRow } from "../../src/contracts/memory";
 import { proposalIn } from "./approval";
+import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
-import { WHO } from "./shapes";
+import { type Caller, WHO } from "./shapes";
 
 const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
 /** 본문 상한: 넘으면 읽기를 멈추고 413(공개 문 뒤에서 메모리를 지킨다) */
@@ -85,14 +86,30 @@ function memberIn(v: unknown): { kind: MemberKind; roles: { scope: string; role:
 /** 막힘의 HTTP: 까닭이 있으면(정책·차례가 막음) 409, 없으면(못 보는 것) 403 */
 const blockedCode = (r: { ok: boolean; reason?: string }) => (r.ok ? 200 : r.reason ? 409 : 403);
 
-export function httpServer(d: Door): Server {
+/**
+ * 부르는 쪽 찾기: Bearer 값이 확인표 모양이면 전화망 확인표(받는 이름이 설정된 서버만), 아니면 열쇠.
+ * 확인표에는 조직이 없어 번호가 여러 조직에 이어졌으면 neuron-org 머리로 고른다
+ */
+async function callerOf(d: Door, check: AssertionCheck | undefined, req: IncomingMessage): Promise<Caller | string> {
+  const raw = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+  if (!raw) return "열쇠가 없어요";
+  if (!looksLikeAssertion(raw)) return (await d.callerOfKey(raw)) ?? "열쇠가 맞지 않아요";
+  if (!check) return "이 서버는 전화망 확인표를 받지 않아요";
+  const a = await check(raw);
+  if (!a.ok) return `확인표가 맞지 않아요: ${a.reason}`;
+  const org = req.headers["neuron-org"];
+  const r = await d.callerOfAssertion(a.who, typeof org === "string" ? org : undefined);
+  return r.ok ? r.caller : r.reason;
+}
+
+export function httpServer(d: Door, check?: AssertionCheck): Server {
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://x");
       if (url.pathname === "/healthz") return send(res, 200, { ok: true });
-      const raw = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
-      const caller = raw ? await d.callerOfKey(raw) : undefined;
-      if (!caller) return send(res, 401, { error: "열쇠가 없거나 맞지 않아요" });
+      const caller = await callerOf(d, check, req);
+      if (typeof caller === "string") return send(res, 401, { error: caller });
+      if (caller.readOnly && req.method !== "GET") return send(res, 403, { error: "읽기만 허락한 확인표예요(scope read)" });
       const mem = /^\/v1\/memory\/([^/]+)$/.exec(url.pathname);
       if (mem) {
         const book = decodeURIComponent(mem[1]!);
@@ -105,11 +122,17 @@ export function httpServer(d: Door): Server {
         }
         return send(res, 405, { error: "없는 동작이에요" });
       }
-      const mb = /^\/v1\/members\/([^/]+)(\/keys)?$/.exec(url.pathname);
+      const mb = /^\/v1\/members\/([^/]+)(\/keys|\/number)?$/.exec(url.pathname);
       if (mb) {
         const who = decodeURIComponent(mb[1]!);
         if (!WHO.test(who)) return send(res, 400, { error: `계정 모양이 아니에요: ${who}` });
-        if (mb[2] && req.method === "POST") { const r = await d.memberKey(caller, who); return send(res, blockedCode(r), r); }
+        if (mb[2] === "/keys" && req.method === "POST") { const r = await d.memberKey(caller, who); return send(res, blockedCode(r), r); }
+        if (mb[2] === "/number" && req.method === "PUT") {
+          const n = ((await json(req)) ?? {}) as Record<string, unknown>;
+          if (typeof n.number !== "string") return send(res, 400, { error: "number는 글이어야 해요" });
+          const r = await d.memberNumber(caller, who, n.number);
+          return send(res, blockedCode(r), r);
+        }
         if (!mb[2] && req.method === "PUT") {
           const v = memberIn(await json(req));
           if (typeof v === "string") return send(res, 400, { error: v });
