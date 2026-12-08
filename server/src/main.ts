@@ -2,7 +2,8 @@
  * 서버 입구: 이미지 하나에 인자로 일을 고른다. 접속 주소는 DATABASE_URL 하나(누구로 접속하나는 주소가 정한다).
  * - migrate: 표 주인 주소로 마이그레이션을 돌리고 끝난다(배포의 앞 컨테이너)
  * - serve: 앱 역할(neuron_app) 주소로 HTTP 문을 연다(PORT, 기본 8080). SIGTERM이면 받은 요청을 마치고 닫는다
- * - issue-key <조직> <열쇠 id>: 앱 역할 주소로 조직을 (없으면) 만들고 열쇠를 내 원문을 한 번 찍는다(파드 안에서 운영자가 부른다. 가입 길이 생기기 전까지)
+ * - issue-key <조직> <열쇠 id>: 앱 역할 주소로 조직을 (없으면) 만들고 NEURON_KEY의 원문을 열쇠로 등록한다(해시만 저장, 화면엔 조직/열쇠 id만).
+ *   원문은 금고가 만들어 {{vault:…}}로 넘긴다: 원문이 운영자 화면·기록에 남지 않게(파드 안에서 부른다. 가입 길이 생기기 전까지)
  * @intent principle:data.fail-loudly@1
  */
 import { door } from "./door";
@@ -34,12 +35,15 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
   }
   if (cmd === "issue-key") {
     const [org, id] = args;
-    if (!org || !id) throw new Error("issue-key <조직> <열쇠 id>");
+    if (!org || !id) throw new Error("issue-key <조직> <열쇠 id> (원문은 NEURON_KEY)");
+    const raw = process.env.NEURON_KEY;
+    if (!raw) throw new Error("NEURON_KEY가 없어요: 금고가 만든 열쇠 원문을 {{vault:…}}로 넘겨요");
     const sql = openPostgres(url, { max: 1 });
     try {
       const d = door(sql);
       await d.createOrg(org);
-      console.log(await d.issueKey({ org }, id));
+      await d.issueKey({ org }, id, raw);
+      console.log(`열쇠를 등록했어요: ${org}/${id}`);
     } finally {
       await sql.close();
     }

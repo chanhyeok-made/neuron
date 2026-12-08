@@ -37,11 +37,17 @@ it("migrate는 표를 만들고 끝나며, serve는 앱 역할로 문을 열고 
   expect((await fetch(`http://127.0.0.1:${port}/healthz`)).status).toBe(200);
   // 앱 역할로 열쇠 표를 읽어 본다(행 보안 아래라 없는 열쇠는 401)
   expect((await fetch(`http://127.0.0.1:${port}/v1/items`, { headers: { authorization: "Bearer nk_nope" } })).status).toBe(401);
-  // 운영자가 파드 안에서 내는 열쇠: 앱 역할 주소로 조직을 만들고 원문을 찍으며, 그 열쇠로 문이 열린다
-  const k = spawnSync(NODE, [MAIN, "issue-key", "org-a", "ops-1"], { env: { ...process.env, DATABASE_URL: e.urls!.app }, encoding: "utf8" });
+  // 운영자가 파드 안에서 등록하는 열쇠: 원문은 NEURON_KEY로 받아 화면에 찍지 않고, 그 열쇠로 문이 열린다
+  const key = "vault-made-0123456789abcdefghijklmnop";
+  const noKey = spawnSync(NODE, [MAIN, "issue-key", "org-a", "ops-1"], { env: { ...process.env, DATABASE_URL: e.urls!.app, NEURON_KEY: "" }, encoding: "utf8" });
+  expect(noKey.status).toBe(1);
+  expect(noKey.stderr).toContain("NEURON_KEY");
+  const short = spawnSync(NODE, [MAIN, "issue-key", "org-a", "ops-1"], { env: { ...process.env, DATABASE_URL: e.urls!.app, NEURON_KEY: "short" }, encoding: "utf8" });
+  expect(short.status).toBe(1);
+  const k = spawnSync(NODE, [MAIN, "issue-key", "org-a", "ops-1"], { env: { ...process.env, DATABASE_URL: e.urls!.app, NEURON_KEY: key }, encoding: "utf8" });
   expect(k.stderr).toBe("");
-  const key = k.stdout.trim();
-  expect(key).toMatch(/^nk_/);
+  expect(k.stdout.trim()).toBe("열쇠를 등록했어요: org-a/ops-1");
+  expect(k.stdout).not.toContain(key);
   const hdr = { authorization: `Bearer ${key}`, "content-type": "application/json" };
   expect((await fetch(`http://127.0.0.1:${port}/v1/items`, { headers: hdr })).status).toBe(200);
   // 본문 상한과 JSON 아님은 안쪽 실패(500)가 아니라 부르는 쪽 잘못으로 답한다

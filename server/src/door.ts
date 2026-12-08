@@ -12,6 +12,8 @@ export type ItemIn = { id: string; kind: string; line?: string; body?: Record<st
 export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev: number };
 export type Got = { ok: true; item: Item } | { ok: false; blocked: true };
 
+/** 열쇠 원문의 최소 길이(짧은 값은 추측으로 뚫린다) */
+export const MIN_KEY = 32;
 export const ID = /^[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9.-]*)*$/;
 export const hashKey = (raw: string) => createHash("sha256").update(raw).digest("hex");
 
@@ -29,8 +31,9 @@ export function door(sql: Sql) {
       await asOrg(org, (s) => s.query("insert into orgs(id, plan) values ($1, $2) on conflict (id) do nothing", [org, plan]));
     },
     /** 열쇠 내기: 원문은 이때 한 번만 돌려주고 DB에는 해시만 둔다 */
-    async issueKey(c: Caller, id: string): Promise<string> {
-      const raw = `nk_${randomBytes(24).toString("base64url")}`;
+    /** 열쇠를 낸다. raw를 주면 그 원문의 해시만 저장한다(금고가 만든 값을 안 보고 등록하는 길) */
+    async issueKey(c: Caller, id: string, raw = `nk_${randomBytes(24).toString("base64url")}`): Promise<string> {
+      if (raw.length < MIN_KEY) throw new Error(`열쇠 원문이 ${MIN_KEY}자보다 짧아요`);
       await asOrg(c.org, (s) => s.query("insert into keys(org_id, id, key_hash, scope_id) values ($1, $2, $3, $4)", [c.org, id, hashKey(raw), c.scope ?? null]));
       return raw;
     },
