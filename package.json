@@ -1,6 +1,6 @@
 {
   "name": "swdid-dna",
-  "version": "0.485.0",
+  "version": "0.486.0",
   "description": "새 프로젝트의 기본 틀(에이전트 지시·훅·권한, 의도 온톨로지, 작업 기록, CI)과 플랫폼 도구(App Store Connect 등). 칸마다 따로 켜고, 부분만 가져다 써도 된다",
   "license": "Apache-2.0",
   "private": true,
@@ -40,7 +40,10 @@
     "@electric-sql/pglite": "^0.6.2",
     "@swdid/neuron": "file:",
     "@types/node": "^22.20.4",
+    "@types/pg": "8.23.1",
+    "embedded-postgres": "18.7.0-beta.19",
     "esbuild": "^0.28.2",
+    "pg": "8.23.1",
     "swdid-dna": "file:",
     "typescript": "5.9.3",
     "vitest": "^5.0.2"

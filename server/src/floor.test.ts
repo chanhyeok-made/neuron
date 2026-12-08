@@ -2,63 +2,66 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { door } from "./door";
 import { migrate } from "./migrate";
-import { openPglite } from "./pglite";
 import type { Sql } from "./ports";
+import { ENGINES } from "../scenarios/engines";
 
-let owner: Sql, app: Sql;
-beforeAll(async () => {
-  const p = await openPglite();
-  owner = p.owner;
-  expect(await migrate(owner)).toEqual(["001_floor.sql"]);
-  // 여러 번 돌려도 같다
-  expect(await migrate(owner)).toEqual([]);
-  // 표마다 조직 id와 행 보안(주인도 따름)을 슈퍼유저일 때 읽어 둔다
-  tables = await owner.query<T>(`select c.relname as name, c.relrowsecurity as rls, c.relforcerowsecurity as force,
-    exists(select 1 from information_schema.columns k where k.table_name = c.relname and k.column_name in ('org_id')) as has_org
-    from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by 1`);
-  role = (await owner.query<{ rolsuper: boolean; rolbypassrls: boolean }>("select rolsuper, rolbypassrls from pg_roles where rolname = 'neuron_app'"))[0];
-  app = await p.asRole();
-  const d = door(app);
-  await d.createOrg("org-a");
-  await d.createOrg("org-b");
-  await d.putItem({ org: "org-a" }, { id: "rule:a", kind: "rule" });
-  await d.putItem({ org: "org-b" }, { id: "rule:b", kind: "rule" });
-});
-afterAll(() => owner.close());
-type T = { name: string; rls: boolean; force: boolean; has_org: boolean };
-let tables: T[] = [];
-let role: { rolsuper: boolean; rolbypassrls: boolean } | undefined;
-
-describe("바닥: 조직 격리", () => {
-  it("앱 역할은 슈퍼유저도 BYPASSRLS도 아니다", () => {
-    expect(role).toEqual({ rolsuper: false, rolbypassrls: false });
-  });
-  it("마이그레이션 기록 말고 모든 표에 조직 id가 있고(조직 표는 제 id), 행 보안을 켜고 주인도 따르게 했다", () => {
-    const bad = tables.filter((t) => t.name !== "neuron_migrations" && !(t.rls && t.force && (t.has_org || t.name === "orgs")));
-    expect(bad.map((t) => t.name)).toEqual([]);
-    expect(tables.length).toBeGreaterThan(4);
-  });
-  it("조직을 정하지 않으면 아무 행도 안 보이고, 조직 A로는 B의 행이 org_id로 콕 집어도 안 보인다", async () => {
-    expect(await app.query("select id from items")).toEqual([]);
-    const seen = await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); return s.query<{ id: string }>("select id from items where org_id in ('org-a', 'org-b')"); });
-    expect(seen.map((r) => r.id)).toEqual(["rule:a"]);
-  });
-  it("조직 A로 B의 행을 쓰거나 고치지 못한다", async () => {
-    await expect(app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); await s.query("insert into items(org_id, id, kind) values ('org-b', 'rule:x', 'rule')"); })).rejects.toThrow(/row-level security/);
-    const n = await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); return s.query("update items set line = 'x' where org_id = 'org-b' returning id"); });
-    expect(n).toEqual([]);
-  });
-  it("열쇠는 원문이 아니라 해시로 두고, 열쇠 하나로 제 조직만 찾는다. 끊은 열쇠는 못 쓴다", async () => {
+describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, engine) => {
+  let owner: Sql, app: Sql, close: () => Promise<void>;
+  beforeAll(async () => {
+    const p = await engine.open();
+    owner = p.owner;
+    close = p.close;
+    expect(await migrate(owner)).toEqual(["001_floor.sql"]);
+    // 여러 번 돌려도 같다
+    expect(await migrate(owner)).toEqual([]);
+    // 표마다 조직 id와 행 보안(주인도 따름)을 슈퍼유저일 때 읽어 둔다
+    tables = await owner.query<T>(`select c.relname as name, c.relrowsecurity as rls, c.relforcerowsecurity as force,
+      exists(select 1 from information_schema.columns k where k.table_name = c.relname and k.column_name in ('org_id')) as has_org
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by 1`);
+    role = (await owner.query<{ rolsuper: boolean; rolbypassrls: boolean }>("select rolsuper, rolbypassrls from pg_roles where rolname = 'neuron_app'"))[0];
+    app = await p.app();
     const d = door(app);
-    const raw = await d.issueKey({ org: "org-a" }, "k1");
-    expect(await d.callerOfKey(raw)).toEqual({ org: "org-a" });
-    expect(await d.callerOfKey("nk_nope")).toBeUndefined();
-    const stored = await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); return s.query<{ key_hash: string }>("select key_hash from keys where id = 'k1'"); });
-    expect(stored[0]!.key_hash).not.toContain(raw);
-    await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); await s.query("update keys set revoked_at = now() where id = 'k1'"); });
-    expect(await d.callerOfKey(raw)).toBeUndefined();
+    await d.createOrg("org-a");
+    await d.createOrg("org-b");
+    await d.putItem({ org: "org-a" }, { id: "rule:a", kind: "rule" });
+    await d.putItem({ org: "org-b" }, { id: "rule:b", kind: "rule" });
   });
-  it("바뀐 기록은 덧붙이기만 한다(앱 역할은 고치거나 지우지 못한다)", async () => {
-    await expect(app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); await s.query("delete from item_changes"); })).rejects.toThrow(/permission denied/);
+  afterAll(() => close());
+  type T = { name: string; rls: boolean; force: boolean; has_org: boolean };
+  let tables: T[] = [];
+  let role: { rolsuper: boolean; rolbypassrls: boolean } | undefined;
+
+  describe("바닥: 조직 격리", () => {
+    it("앱 역할은 슈퍼유저도 BYPASSRLS도 아니다", () => {
+      expect(role).toEqual({ rolsuper: false, rolbypassrls: false });
+    });
+    it("마이그레이션 기록 말고 모든 표에 조직 id가 있고(조직 표는 제 id), 행 보안을 켜고 주인도 따르게 했다", () => {
+      const bad = tables.filter((t) => t.name !== "neuron_migrations" && !(t.rls && t.force && (t.has_org || t.name === "orgs")));
+      expect(bad.map((t) => t.name)).toEqual([]);
+      expect(tables.length).toBeGreaterThan(4);
+    });
+    it("조직을 정하지 않으면 아무 행도 안 보이고, 조직 A로는 B의 행이 org_id로 콕 집어도 안 보인다", async () => {
+      expect(await app.query("select id from items")).toEqual([]);
+      const seen = await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); return s.query<{ id: string }>("select id from items where org_id in ('org-a', 'org-b')"); });
+      expect(seen.map((r) => r.id)).toEqual(["rule:a"]);
+    });
+    it("조직 A로 B의 행을 쓰거나 고치지 못한다", async () => {
+      await expect(app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); await s.query("insert into items(org_id, id, kind) values ('org-b', 'rule:x', 'rule')"); })).rejects.toThrow(/row-level security/);
+      const n = await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); return s.query("update items set line = 'x' where org_id = 'org-b' returning id"); });
+      expect(n).toEqual([]);
+    });
+    it("열쇠는 원문이 아니라 해시로 두고, 열쇠 하나로 제 조직만 찾는다. 끊은 열쇠는 못 쓴다", async () => {
+      const d = door(app);
+      const raw = await d.issueKey({ org: "org-a" }, "k1");
+      expect(await d.callerOfKey(raw)).toEqual({ org: "org-a" });
+      expect(await d.callerOfKey("nk_nope")).toBeUndefined();
+      const stored = await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); return s.query<{ key_hash: string }>("select key_hash from keys where id = 'k1'"); });
+      expect(stored[0]!.key_hash).not.toContain(raw);
+      await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); await s.query("update keys set revoked_at = now() where id = 'k1'"); });
+      expect(await d.callerOfKey(raw)).toBeUndefined();
+    });
+    it("바뀐 기록은 덧붙이기만 한다(앱 역할은 고치거나 지우지 못한다)", async () => {
+      await expect(app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); await s.query("delete from item_changes"); })).rejects.toThrow(/permission denied/);
+    });
   });
 });
