@@ -25,7 +25,7 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 21;
+export const DEVICE_DISPATCH_REV = 22;
 
 
 /** 사용자 설정에 다는 명령 글(순수, 판과 상관없이 늘 같다): 절대 경로를 박아 훅이 다른 사용자로 돌아도 찾는다. 끝 표시는 저장소 훅이 비키는 표시(DISPATCH_MARK) */
@@ -78,17 +78,13 @@ export function placesOf(dir: string, configured: string | undefined, isPlace: (
 }
 
 /**
- * 자리 하나를 부를 명령(순수, 스스로 완결): hooks 문을 아는 자리는 그 문으로, 옛 판 자리는 그 판이 쓰던 길로(옛 판이 다 지나가면 걷는다).
- * @until 2026-12-15 기기 자리의 입구가 모두 dna-place-hooks를 알면 옛 판 갈래를 걷는다
+ * 자리 하나를 부를 명령(순수, 스스로 완결): 자리 입구의 hooks 문으로 부른다. hooks 문을 모르는 입구(dna 0.162.0까지)는 건너뛴다:
+ * 그 판의 갈래(Claude dispatch, Codex .dna/hook.mjs)는 2026-12-08에 걷었다(세션을 띄우는 쪽이 띄울 때마다 자리를 새 입구로 다시 세운다고 확인했다).
  * entry는 그 자리 입구(자리 폴더 이름이 판마다 달라 부르는 쪽이 찾는다, contracts/place placeFileOf). 부를 길이 없으면 null(그 자리는 건너뛴다)
  */
-export function placeCall(place: string, entry: string, entryText: string | null, harness: string, event: string, bg: boolean, hasFile: (p: string) => boolean): string[] | null {
-  if (entryText === null) return null;
-  if (entryText.includes("dna-place-hooks")) return [entry, "hooks", harness, event, ...(bg ? ["async"] : [])];
-  // 옛 판(0.162.0까지): Claude는 자리 입구의 dispatch, Codex는 자리의 훅 디스패처(.dna/hook.mjs, 비동기 훅은 스스로 떼어 돌린다)
-  if (harness === "claude-code") return [entry, "dispatch", event, ...(bg ? ["async"] : [])];
-  if (harness === "codex" && !bg && hasFile(place + "/.dna/hook.mjs")) return [place + "/.dna/hook.mjs", event];
-  return null;
+export function placeCall(entry: string, entryText: string | null, harness: string, event: string, bg: boolean): string[] | null {
+  if (entryText === null || !entryText.includes("dna-place-hooks")) return null;
+  return [entry, "hooks", harness, event, ...(bg ? ["async"] : [])];
 }
 
 /** 기기 디스패처 스크립트(의존성 없이 돈다). 판 표시 줄이 첫머리 둘째 줄이다(deviceRevOf가 읽는다) */
@@ -121,7 +117,7 @@ const outs = [];
 const outer = hookOuterOf(env, globalThis['performance'].timeOrigin, ${DISPATCH_TIMEOUT});
 for (const place of (bound ? [bound.place] : placesOf(dir, cfg.kind === "ok" ? cfg.config.place : undefined, isPlace, children))) {
   const entry = bound ? bound.entry : entryOf(place);
-  const call = entry && placeCall(place, entry, read(entry), harness, event, bg === "async", existsSync);
+  const call = entry && placeCall(entry, read(entry), harness, event, bg === "async");
   if (!call) continue;
   const left = Math.round(outer - globalThis['Date'].now());
   if (left <= 0) { outs.push({ code: null, out: hookSkippedOutput(event, "자리 " + place), err: "" }); continue; }

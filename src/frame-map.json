@@ -38,12 +38,6 @@
     }
   },
   "reasons": {
-    "h1": {
-      "kind": "dated",
-      "until": "2026-12-15",
-      "why": "기기 디스패처가 옛 판(0.162.0까지) 자리를 부르는 길(placeCall의 옛 갈래): 그 판의 자리 입구는 하네스마다 다른 문(Claude Code는 dispatch, Codex는 자리의 .dna/hook.mjs)만 알아 하네스 이름으로 가른다",
-      "remove": "2026-12-15 뒤 src/setup/domain/device-dispatch.ts placeCall의 옛 갈래 두 줄과 그 시험을 걷는다(기기 자리의 입구가 모두 dna-place-hooks를 안다, 코드의 @until과 같은 날)"
-    },
     "h2": {
       "kind": "dated",
       "until": "2026-12-31",
@@ -61,8 +55,6 @@
     "CLAUDE_CONFIG_DIR": "Claude Code 사용자 설정 폴더 환경 변수"
   },
   "harnessLeft": [
-    {"file":"src/setup/domain/device-dispatch.ts","name":"claude-code","lines":1,"why":"h1"},
-    {"file":"src/setup/domain/device-dispatch.ts","name":"codex","lines":1,"why":"h1"},
     {"file":"src/setup/domain/cloud-boot.ts","name":"claude-code","lines":1,"why":"h2"},
     {"file":"src/setup/domain/cloud-boot.ts","name":"CLAUDE_CONFIG_DIR","lines":1,"why":"h2"},
     {"file":"src/setup/domain/device-dispatch.ts","name":"CLAUDE_PROJECT_DIR","lines":2,"why":"w1"},
