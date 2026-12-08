@@ -12,5 +12,5 @@
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["src", "neuron.config.ts", "vitest.config.ts", "vitest.tmp.ts"]
+  "include": ["src", "server", "neuron.config.ts", "vitest.config.ts", "vitest.tmp.ts"]
 }
