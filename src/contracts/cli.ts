@@ -63,6 +63,8 @@ export const CLI_COMMANDS = {
   "project-key": { options: ["name", "read"], flags: ["json"] },
   // project-docs <프로젝트> [<문서 id>:<동작>… | --clear] --why <까닭> [--approval <대화>#<차례>] [--link <근거>]: 목록 칸 "받는 문서"(그 프로젝트의 키 몸에 더할 남의 문서·자리) 보기·바꾸기, 바꾸면 바뀐 기록에 행 하나
   "project-docs": { options: ["why", "approval", "link"], flags: ["clear"] },
+  // source rows <문서 id>…: 원천 데이터베이스 문서의 칸과 행을 JSON으로(neuron 나란히 보기, 걸음 1b)
+  source: { options: [], flags: [] },
   // receive <프로젝트> ["<선반 행 id>:<깊이>[; 번호=…][; 태그=…][; 왜=…]"… | --clear]: 목록 칸 "받는 선반"(그 프로젝트가 받는 선반과 깊이, domain/receives) 보기·바꾸기
   receive: { options: [], flags: ["clear"] },
   // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"]: 선반 보기·세우기·메모리 한 줄(use-cases/shelves)
