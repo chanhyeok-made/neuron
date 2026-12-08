@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 import type { DocField } from "../../contracts/source";
 import { neuronSource } from "../adapters/neuron-source";
-import { docHead, docOfNeuron, type LinkOut, rowsToNeuron, type RowsDoc } from "./neuron-rows";
+import { docHead, docOfNeuron, type LinkOut, rowsToNeuron, type RowsDoc, type DbDoc } from "./neuron-rows";
 
 const field = (name: string, type: DocField["type"] = "text"): DocField => ({ name, type, required: false, unique: false, noDecrease: false });
-const projects: RowsDoc = {
+const projects: DbDoc = {
   id: "d4", title: "프로젝트", revision: 7, body: "목록 머리말", fields: [field(".dna"), field("읽는 프로젝트", "relation")],
   rows: [
     { id: "a2", title: "b-app", body: "", revision: 3, values: { ".dna": "h2", "읽는 프로젝트": [{ id: "a1", title: "dna", values: { ".dna": "h1" } }] } },
@@ -26,6 +26,10 @@ describe("docOfNeuron", () => {
     const { items, links } = asNeuron(projects);
     const rows = docOfNeuron("d4", items.filter((i) => i.id !== "a1"), links)!.rows!;
     expect(rows[0]!.values["읽는 프로젝트"]).toEqual([{ id: "a1", title: "", values: {}, unread: { error: "neuron에 없는 항목이에요" } }]);
+  });
+  it("글 문서(칸·행 없음)는 머리 항목 하나로 판·글·제목 그대로 되읽는다", () => {
+    const text: RowsDoc = { id: "d5", title: "작업 기록", revision: 4, body: "글" };
+    expect(docOfNeuron("d5", [docHead(text, "row")], [])).toEqual({ revision: 4, body: "글", title: "작업 기록" });
   });
   it("머리 항목이 없는 문서는 모른다", () => {
     expect(docOfNeuron("d9", asNeuron(projects).items, [])).toBeUndefined();

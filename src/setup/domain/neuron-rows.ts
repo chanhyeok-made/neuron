@@ -8,8 +8,11 @@
 import type { DocField, DocRow, DocValue, SourceDoc } from "../../contracts/source";
 import { PRODUCT_FIELDS } from "../../directory/index";
 
-export type RowKind = "product" | "change" | "permission" | "project" | "skill";
-export type RowsDoc = { id: string; title: string; revision?: number; body?: string; fields: readonly DocField[]; rows: readonly DocRow[] };
+/** 행 종류: neuron이 따로 모양을 두지 않은 데이터베이스(스펙·맥락·제보·프로젝트 문서 목록)의 행은 row로 들인다 */
+export type RowKind = "product" | "change" | "permission" | "project" | "skill" | "row";
+/** 원천 문서: 데이터베이스면 칸과 행, 글 문서면 둘 다 없다 */
+export type RowsDoc = { id: string; title: string; revision?: number; body?: string; fields?: readonly DocField[]; rows?: readonly DocRow[] };
+export type DbDoc = RowsDoc & { fields: readonly DocField[]; rows: readonly DocRow[] };
 export type ItemOut = { id: string; kind: string; line: string; body: Record<string, unknown> };
 export type LinkOut = { from: string; name: string; to: string; rev: number | null };
 type Link = { name: string; to: string; rev: null };
@@ -34,18 +37,19 @@ export type RowBody = { doc: string; body: string; revision: number; values: Rec
 
 /** 문서 머리 항목(문서 id 그대로) */
 export function docHead(doc: RowsDoc, kind: RowKind): ItemOut {
-  const body: DocHeadBody = { revision: doc.revision ?? 0, body: doc.body ?? "", fields: doc.fields, rowKind: kind };
+  const body: DocHeadBody = { revision: doc.revision ?? 0, body: doc.body ?? "", ...(doc.fields ? { fields: doc.fields, rowKind: kind } : {}) };
   return { id: doc.id, kind: DOC_KIND, line: doc.title, body };
 }
 
 /** 데이터베이스 하나 → 항목과 관계 줄. 같은 행 id·같은 관계 줄이 둘이면 짐작하지 않고 실패한다 */
 export function rowsToNeuron(doc: RowsDoc, kind: RowKind): { items: ItemOut[]; links: Map<string, Link[]>; refs: number } {
-  const relations = new Set(doc.fields.filter((f) => f.type === "relation").map((f) => f.name));
+  const rows = doc.rows ?? [];
+  const relations = new Set((doc.fields ?? []).filter((f) => f.type === "relation").map((f) => f.name));
   const ref = TEXT_REFS[kind];
-  const byTitle = new Map(doc.rows.map((r) => [r.title.trim(), r.id]));
+  const byTitle = new Map(rows.map((r) => [r.title.trim(), r.id]));
   const items: ItemOut[] = [], links = new Map<string, Link[]>();
   let refs = 0;
-  doc.rows.forEach((r, order) => {
+  rows.forEach((r, order) => {
     if (links.has(r.id)) throw new Error(`같은 행 id가 두 번 있어요: ${r.id}`);
     const values: Record<string, string | number> = {}, ls: Link[] = [];
     for (const [name, v] of Object.entries(r.values)) {

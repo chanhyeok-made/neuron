@@ -4,8 +4,9 @@
  * 통과: 항목 수 = 행 수, 관계 줄 수 = 원천이 가리킨 수(관계 칸 값 + 가리키는 글 칸 값), 자료 다름 0, 판정 다름 0.
  *
  *   node .neuron/neuron.mjs source rows <문서 id>… > rows.json   (지금 길: 이 저장소의 원천 키로 읽는다)
- *   NEURON_SERVICE_URL=… NEURON_SERVICE_KEY_A=… npx tsx server/scripts/source-compare.ts --rows rows.json --part <문서 id>=<product|change|permission|project> … [--shelf skills/shelf.json] [--key-env …] [--dry]
+ *   NEURON_SERVICE_URL=… NEURON_SERVICE_KEY_A=… npx tsx server/scripts/source-compare.ts --rows rows.json --part <문서 id>=<product|change|permission|project|row> … [--shelf skills/shelf.json] [--key-env …] [--dry]
  *
+ * 글 문서(칸·행 없음)는 문서 머리 항목 하나로 들인다(걸음 2 새 그리기). neuron이 따로 모양을 둔 메모리·의도는 여기서 row로 다시 들이지 않는다(같은 사실이 둘이 된다): 되읽기 어댑터가 그 모양을 읽는다.
  * 가리키는 글 칸(지금 원천은 관계 칸이 아니라 글로 가리킨다): 제품 표의 "기대는 제품"(제품 이름, 쉼표로 여럿) → 그 제품 행, 바뀐 기록의 "의도"(의도 id) → 그 의도 항목.
  * 가리킨 곳을 찾지 못하면 짐작하지 않고 멈춘다(관계 칸 값은 가리킨 행을 못 읽어도 id가 있어 줄이 된다). 다시 들여도 같은 항목은 쓰지 않는다. 걸음 8에 옛 길과 함께 걷는다.
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 principle:data.fixed-ids@1
@@ -13,9 +14,9 @@
 import { readFileSync } from "node:fs";
 import { readPermissions } from "../../src/contracts/permissions";
 import { productProblems, productsOfRows } from "../../src/directory/domain/products";
-import { canon, docHead, type ItemOut, type LinkOut, type RowKind as Kind, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc } from "../../src/setup/domain/neuron-rows";
+import { canon, type DbDoc, docHead, type ItemOut, type LinkOut, type RowKind as Kind, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc } from "../../src/setup/domain/neuron-rows";
 
-export { canon, type ItemOut, type Kind, type LinkOut, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc };
+export { canon, type DbDoc, type ItemOut, type Kind, type LinkOut, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc };
 type Link = { name: string; to: string; rev: null };
 
 /**
@@ -33,7 +34,7 @@ export function shelfToNeuron(shelf: { skills: Record<string, Record<string, unk
   return Object.entries(shelf.skills).map(([name, s]) => ({ id: `skill:${name}`, kind: "skill", line: name, body: s }));
 }
 
-const KINDS: readonly Kind[] = ["product", "change", "permission", "project"];
+const KINDS: readonly Kind[] = ["product", "change", "permission", "project", "row"];
 
 async function main(args: string[]): Promise<number> {
   const opt = (name: string, d: string) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] ? args[i + 1]! : d; };
@@ -49,7 +50,7 @@ async function main(args: string[]): Promise<number> {
     return { doc: d, kind: kind as Kind };
   });
   if (!parts.length && !shelfFile) throw new Error("견줄 것이 없어요: --rows와 --part, 또는 --shelf");
-  const sets = parts.map(({ doc, kind }) => ({ kind, doc: doc.id, head: docHead(doc, kind), rows: doc.rows, ...rowsToNeuron(doc, kind) }));
+  const sets = parts.map(({ doc, kind }) => ({ kind, doc: doc.id, head: docHead(doc, kind), rows: doc.rows ?? [], ...rowsToNeuron(doc, kind) }));
   const skills = shelfFile ? shelfToNeuron(JSON.parse(readFileSync(shelfFile, "utf8"))) : [];
   if (dry) { console.log(JSON.stringify({ parts: sets.map((s) => ({ kind: s.kind, doc: s.doc, rows: s.items.length, sourceRefs: s.refs })), skills: skills.length }, null, 2)); return 0; }
 

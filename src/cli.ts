@@ -1330,7 +1330,7 @@ if (cmd === "plan" || cmd === "apply") {
   // stdout은 몸 그대로 두고, 이 몸이 키가 아니라는 것을 stderr로 알린다(돌린 쪽이 카드를 기다리지 않게)
   console.error(`이 몸은 키가 아니에요: ${REKEY_WAY}`);
 } else if (cmd === "source" && sub === "rows") {
-  // source rows <문서 id>…: 이 저장소의 원천 키로 데이터베이스 문서의 칸과 행(본문·관계 포함)을 JSON으로 낸다. neuron 나란히 보기(걸음 1b)가 지금 길의 원천 행을 받는 문.
+  // source rows <문서 id>…: 이 저장소의 원천 키로 문서(데이터베이스면 칸과 행, 본문·관계 포함)를 JSON으로 낸다. neuron 나란히 보기(걸음 1b)가 지금 길의 원천 행을 받는 문.
   // 하나라도 못 읽으면 반쯤 낸 것을 주지 않고 멈춘다(빈 값을 없는 행으로 읽지 않게, principle:data.fail-loudly). 다른 권한으로 돌아가지 않는다(rule:dna.key-no-fallback)
   const ids = words.slice(2);
   if (!ids.length || !config.intent) fail([`쓰는 법: ${DNA_CLI} source rows <문서 id>… (선언의 intent.source 키로 읽어요)`]);
@@ -1341,8 +1341,8 @@ if (cmd === "plan" || cmd === "apply") {
     const d = await docs!.read(id, { fresh: true });
     if (!d.ok) fail([`${id}를 읽지 못했어요: ${(d as { error?: string }).error ?? "읽지 못함"}`, NO_FALLBACK]);
     const doc = d as Extract<typeof d, { ok: true }>;
-    if (!doc.fields) fail([`${id}는 데이터베이스가 아니에요`]);
-    out.push({ id, title: doc.title ?? "", revision: doc.revision, body: doc.body, fields: doc.fields, rows: doc.rows ?? [] });
+    // 글 문서는 칸·행 없이(걸음 2 새 그리기가 문서 머리로 들인다)
+    out.push(doc.fields ? { id, title: doc.title ?? "", revision: doc.revision, body: doc.body, fields: doc.fields, rows: doc.rows ?? [] } : { id, title: doc.title ?? "", revision: doc.revision, body: doc.body });
   }
   console.log(JSON.stringify({ docs: out }, null, 2));
 } else if (cmd === "project-docs") {
