@@ -65,6 +65,8 @@ export const CLI_COMMANDS = {
   "project-docs": { options: ["why", "approval", "link"], flags: ["clear"] },
   // source rows <문서 id>…: 원천 데이터베이스 문서의 칸과 행을 JSON으로(neuron 나란히 보기, 걸음 1b)
   source: { options: [], flags: [] },
+  // render diff [--key-env <열쇠 환경 변수>] [--json]: 같은 선언·같은 compose를 지금 원천과 neuron 원천으로 돌려 그린 파일마다 견준다(걸음 2 새 그리기 나란히)
+  render: { options: ["key-env"], flags: ["json"] },
   // receive <프로젝트> ["<선반 행 id>:<깊이>[; 번호=…][; 태그=…][; 왜=…]"… | --clear]: 목록 칸 "받는 선반"(그 프로젝트가 받는 선반과 깊이, domain/receives) 보기·바꾸기
   receive: { options: [], flags: ["clear"] },
   // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"]: 선반 보기·세우기·메모리 한 줄(use-cases/shelves)

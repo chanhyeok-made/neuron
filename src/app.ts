@@ -16,6 +16,7 @@ import type { ToolRun } from "./contracts/tool";
 import { sourceInbox } from "./feedback/adapters/source";
 import type { FeedbackInbox } from "./feedback/ports";
 import { httpRemote } from "./setup/adapters/http";
+import { neuronGet, neuronSource } from "./setup/adapters/neuron-source";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
 import { METRIC_SINK, wireSink } from "./metrics/adapters/wire-sink";
@@ -65,6 +66,17 @@ import type { PlacesPorts } from "./setup/domain/trusted-places";
 export { homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, type SourceSnapshots, useSourceSnapshots } from "./source-access";
 
 type Env = Readonly<Record<string, string | undefined>>;
+
+/**
+ * neuron 원천(걸음 2 새 그리기 나란히): 서비스 주소(NEURON_SERVICE_URL)와 열쇠가 든 환경 변수 이름을 받아 읽기만 하는 원천을 돌려준다. 없으면 무엇이 없는지 글로(짐작해 비우지 않는다)
+ * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1
+ */
+export function neuronDocsFor(env: Env, keyEnv = "NEURON_SERVICE_KEY_A"): DocSource | { error: string } {
+  const url = env.NEURON_SERVICE_URL, key = env[keyEnv];
+  if (!url) return { error: "NEURON_SERVICE_URL이 없어요" };
+  if (!key) return { error: `${keyEnv}가 없어요` };
+  return neuronSource(neuronGet(url, key));
+}
 
 /** dna에 있는 플랫폼 도구(세우기에는 값으로 넘긴다) */
 export const tools = () => TOOLS;

@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { checkSupplierFiles } from "./app";
+import { checkSupplierFiles, neuronDocsFor } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -91,6 +91,7 @@ import { INIT_TRAIL_DIR, initOnSource } from "./setup/use-cases/init-source";
 import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTargetsOf, fixFields, newConfigFile, codeRootsOf, ignoreModules, dnaPlacesOf, repoKeyGaps, makeHome, mintRepoKey, nameOf, repoKeyName, REPO_KEY_DAYS, DNA_SHARED_DOCS, SETUP_KEY_NAME, setupKeyWork, PIN_TOUCHES, initsWithSetupKey, pinDna, withFeedback, withProducts, withSession, withDocPart, type DocPart, writeInitConfig } from "./setup/use-cases/init";
 import { runDerive } from "./setup/use-cases/derive";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
+import { renderDiff } from "./setup/use-cases/render-diff";
 import { applyProject, captured, checkProject, planProject, prepareProject, sessionFileTexts, instructionFilesMade, warmPrepare } from "./setup/use-cases/terraform";
 import { AGENT_FILE, INSTALL_HOOKS_JSON_FLAG, INSTALL_HOOKS_MODE, placedAgentScript } from "./setup/domain/agent-cli";
 import { configKeyOf, keyValueOf, placeClashes, SESSION_CONFIG_ENV, sessionConfigOf } from "./contracts/session-config";
@@ -1024,6 +1025,21 @@ if (cmd === "apply" && config.intent?.home) {
     if (a.claimed.length) console.log(`.dna를 프로젝트 DB로 옮겼어요: ${a.claimed.join(", ")}`);
     for (const f of a.failed) console.log(`프로젝트 DB의 ${f.ref}에 종류·이름을 적지 못했어요(다음 apply가 다시 해요): ${f.error}`);
   }
+}
+if (cmd === "render" && words[1] === "diff") {
+  // 걸음 2 새 그리기 나란히: 못 읽은 문서가 있으면 견주지 않고 그 목록으로 멈춘다(빈 견줌을 같음으로 세지 않는다)
+  const neuron = neuronDocsFor(process.env, opt("key-env"));
+  if ("error" in neuron) fail([neuron.error]);
+  const r = await renderDiff(config, ports, neuron as Exclude<typeof neuron, { error: string }>, tools());
+  if (has("json")) console.log(JSON.stringify(r));
+  else if (!r.ok) fail([`못 읽은 문서가 있어 견주지 않았어요. 지금 원천: ${r.unreadNow.join(", ") || "없음"} · neuron: ${r.unreadNeuron.join(", ") || "없음"}`]);
+  else {
+    console.log(`그린 파일 ${r.files}개 중 같음 ${r.same}, 다름 ${r.differ.length}, 지금만 ${r.onlyNow.length}, neuron만 ${r.onlyNeuron.length}`);
+    for (const d of r.differ) console.log(`- ${d.path}: 지금만 ${d.onlyNow}줄, neuron만 ${d.onlyNeuron}줄${d.first ? `\n    지금:   ${d.first.now ?? "(끝)"}\n    neuron: ${d.first.neuron ?? "(끝)"}` : ""}`);
+    for (const f of r.onlyNow) console.log(`- ${f}: 지금 길에만`);
+    for (const f of r.onlyNeuron) console.log(`- ${f}: neuron 길에만`);
+  }
+  if (!r.ok || r.differ.length || r.onlyNow.length || r.onlyNeuron.length) process.exitCode = 1;
 }
 if (cmd === "plan" || cmd === "apply") {
   // dna 자리가 제 코드로 돌면(실행기가 자리의 소스를 고른 PR 일터) 커밋하는 파일만 짓는다. 세울 때 만드는 파일(세션 입구·지시 글·훅)은 받은 꾸러미로 짓는 prepare 몫이다(#502):
