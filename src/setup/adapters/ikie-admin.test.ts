@@ -1,82 +1,17 @@
 /**
  * ikie를 세우는 어댑터(ikieAdmin)와 ikie 키 요청 몸(IKIE_KEY_BODIES): dna 말의 키 주문(domain key-shape)을 ikie 키 권한으로 옮긴다.
- * 옛 판(ikie 권한 모양을 도메인이 직접 짓던 repoKeyShape·setupKeyGaps·setupKeyAccess·standingKeyAccess)과 나란히 돌려 같은 몸·같은 빠짐을 낸다
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.side-by-side@1
+ * 옛 판(도메인이 ikie 권한 모양을 직접 짓던 0.347.0)과 나란히 돌린 시험은 2026-12-08에 걷었다(그 뒤 어긋남 없음).
+ * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1
  */
 import { describe, expect, it } from "vitest";
 import { keyShapeGaps, keySpaceOf, keyWants, repoKeyOrder, repoKeyWants, setupKeyOrder, standingKeyOrder, type DnaPlaces } from "../domain/key-shape";
 import { ikieKeyView } from "../../source/adapters/ikie-key";
 import type { Can } from "../../contracts/source";
-import { IKIE_KEY_BODIES, IKIE_KEY_FIX, ikieAdmin, ikieKeyShapeOf, ikieMintGaps, newKeyBody, type IkieApi, type IssuerAccess, type KeyMint, type KeyPerms, type KeyShape } from "./ikie-setup";
+import { IKIE_KEY_BODIES, IKIE_KEY_FIX, ikieAdmin, ikieKeyShapeOf, ikieMintGaps, type IkieApi, type IssuerAccess, type KeyMint } from "./ikie-setup";
 
 const dna: DnaPlaces = { proposals: "dna-cal", proposalsPart: false, inbox: "dna-inbox", projects: "dna-projects" };
 const W = { items: "write", docs: "write", propose: "write" };
 const master: IssuerAccess = { all: W, picked: [{ id: "work", ...W }], docs: [{ id: "dna-inbox", access: "write" }, { id: "dna-projects", access: "write" }], makeSpace: W, makeKeys: true };
-
-// @until 2026-12-15 옛 판(0.347.0 domain/key-shape)을 그대로 옮긴 것: 나란히 돌려 새 판과 같은지 본다. 이 판이 나간 뒤 어긋남이 없으면 걷는다
-// 일부러 바꾼 것 하나: 제안함 캘린더의 문서 읽기를 뺐다(2026-11-22, 넣기만. 전화 대화 962b7670eada60672068 차례 12)
-// 일부러 바꾼 것 둘: 설정 키 안에 드나(ikieMintGaps)는 고른 문서를 보지 않는다(ikie가 문서 사실로 본다, 2026-11-22 전화 대화 41d28184b607441e5d04 차례 2). 옛 판의 문서 줄은 빼고 견준다
-const OLD = (() => {
-  const WRITE: KeyPerms = { items: "write", docs: "write", propose: "none" };
-  type OldPlaces = { calendar: string; inbox: string; projects: string };
-  function repoKeyShape(work: string | undefined, dna: OldPlaces): KeyShape {
-    return { calendars: [...(work ? [{ id: work, ...WRITE }] : []), { id: dna.calendar, items: "none", docs: "none", propose: "write" }], space: WRITE, docs: [{ id: dna.inbox, access: "append" }, { id: dna.projects, access: "read" }] };
-  }
-  const RANK: Record<string, number> = { none: 0, read: 1, write: 2 };
-  const levelIn = (a: string, b: string) => (RANK[a] ?? 0) <= (RANK[b] ?? 0);
-  const proposes = (p: KeyPerms) => p.propose === "write" || p.items === "write";
-  const permsIn = (a: KeyPerms, b: KeyPerms) => levelIn(a.items, b.items) && levelIn(a.docs, b.docs) && (a.propose === "none" || proposes(b));
-  const NONE: KeyPerms = { items: "none", docs: "none", propose: "none" };
-  const say = (p: KeyPerms) => [p.items === "write" ? "항목 쓰기" : p.items === "read" ? "항목 읽기" : "", p.docs === "write" ? "문서 쓰기" : p.docs === "read" ? "문서 읽기" : "", p.propose === "write" ? "제안 쓰기" : ""].filter(Boolean).join("·");
-  function setupKeyGaps(issuer: IssuerAccess, child: KeyShape): string[] {
-    const at = (id: string) => issuer.picked.find((c) => c.id === id) ?? issuer.all ?? NONE;
-    const docIn = (a: string, b: string) => b === "write" || a === b;
-    return [
-      ...(issuer.makeKeys ? [] : ["키 만들기"]),
-      ...(issuer.makeSpace && permsIn(child.space, issuer.makeSpace) ? [] : [`공간 만들기(${say(child.space)})`]),
-      ...(permsIn(child.space, issuer.all ?? NONE) ? [] : [`모든 캘린더 ${say(child.space)}(새 공간이 이 권한으로 덮여야 만든 키가 살아요)`]),
-      ...child.calendars.filter((c) => !permsIn(c, at(c.id))).map((c) => `캘린더 ${c.id} ${say(c)}`),
-      ...child.docs.filter((d) => !docIn(d.access, issuer.docs.find((x) => x.id === d.id)?.access ?? "none")).map((d) => `문서 ${d.id} ${d.access === "append" ? "넣기" : d.access === "read" ? "읽기" : "쓰기"}`),
-    ];
-  }
-  function setupKeyAccess(work: string | undefined, dna: OldPlaces): IssuerAccess {
-    const child = repoKeyShape(work, dna);
-    return { all: child.space, picked: work ? [{ id: work, ...WRITE }] : [], docs: child.docs.map((d) => (d.id === dna.projects ? { id: d.id, access: "write" } : d)), makeSpace: child.space, makeKeys: true };
-  }
-  function standingKeyAccess(space: string, work: string | undefined, dna: OldPlaces, reads: readonly { id: string; access: "read" }[]) {
-    const s = repoKeyShape(work, dna);
-    return { picked: s.calendars, spaces: [{ id: space, ...s.space }], docs: [...s.docs, ...reads], makeSpace: null };
-  }
-  return { repoKeyShape, setupKeyGaps, setupKeyAccess, standingKeyAccess };
-})();
-const old: { calendar: string; inbox: string; projects: string } = { calendar: dna.proposals, inbox: dna.inbox, projects: dna.projects };
-
-describe("옛 판과 나란히(ikie 키 권한 모양이 도메인에서 어댑터로 옮겨도 같다)", () => {
-  const issuers: IssuerAccess[] = [
-    master,
-    { ...master, all: null, picked: [{ id: "work", ...W }, { id: "dna-cal", ...W }] },
-    { ...master, docs: [], makeSpace: null },
-    { ...master, makeKeys: false },
-    { ...master, picked: [], all: { items: "write", docs: "write", propose: "none" } },
-    { all: null, picked: [], docs: [{ id: "dna-inbox", access: "append" }], makeSpace: { items: "read", docs: "read", propose: "none" }, makeKeys: true },
-  ];
-  for (const work of ["work", undefined]) {
-    it(`프로젝트 키 모양(작업 캘린더 ${work ?? "없음"})과 설정 키 안에 드나`, () => {
-      const order = repoKeyOrder("x 원천 키", "x", 365, work, dna);
-      expect(ikieKeyShapeOf(order)).toEqual(OLD.repoKeyShape(work, old));
-      for (const i of issuers) expect(ikieMintGaps(i, ikieKeyShapeOf(order))).toEqual(OLD.setupKeyGaps(i, OLD.repoKeyShape(work, old)).filter((g) => !g.startsWith("문서 ")));
-    });
-    it(`설정 키 몸(작업 캘린더 ${work ?? "없음"})`, () => {
-      expect(IKIE_KEY_BODIES.setup({ name: "설정", ...setupKeyOrder(work, dna) })).toEqual(newKeyBody({ name: "설정", expiry: "never", ...OLD.setupKeyAccess(work, old) }));
-    });
-    it(`선 프로젝트 키 몸(작업 캘린더 ${work ?? "없음"})`, () => {
-      const reads = [{ id: "m-rules" }, { id: "m-context" }];
-      const r = IKIE_KEY_BODIES.standing({ name: "x 원천 키", days: 90, ...standingKeyOrder("x", work, dna, reads) });
-      const a = OLD.standingKeyAccess("x", work, old, reads.map((x) => ({ ...x, access: "read" as const })));
-      expect(r).toEqual({ ok: true, body: newKeyBody({ name: "x 원천 키", expiry: 90, ...a }) });
-    });
-  }
-});
 
 describe("ikie 키 요청 몸", () => {
   it("설정 키 몸은 그 키로 만들 프로젝트 키를 품는다(빠진 권한이 없다)", () => {
@@ -152,7 +87,7 @@ describe("ikieAdmin(SourceAdmin)", () => {
     const st = await a.standing();
     expect(st.ok && st.view.mint!.gaps(order)).toEqual([]);
     expect(await a.mintKey!(order)).toEqual({ ok: true, secret: "ikie_hk_x", home: { id: "sp", name: "fresh" } });
-    expect(f.asked[0]).toEqual({ name: "fresh 원천 키", spaceName: "fresh", expiry: 365, ...OLD.repoKeyShape("work", old) });
+    expect(f.asked[0]).toEqual({ name: "fresh 원천 키", spaceName: "fresh", expiry: 365, ...ikieKeyShapeOf(order) });
   });
   it("집은 ikie 공간, 맨 위 문서는 그 공간 맨 위에", async () => {
     const f = fakeApi();
