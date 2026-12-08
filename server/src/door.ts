@@ -116,13 +116,15 @@ export function door(sql: Sql) {
       if (m?.kind !== a.kind) return { ok: false, reason: `확인표는 ${a.kind}인데 구성원 ${who}는 ${m?.kind ?? "없음"}이에요` };
       return { ok: true, caller: { org: org_id, who, ...(a.scope === "read" ? { readOnly: true as const } : {}) } };
     },
+    /** 범위를 말하지 않는 쓰기(범위 없는 열쇠·범위 칸 없는 PUT)는 있던 범위를 둔다: 범위는 몸이 아니라 누가 읽나를 가르는 사실이라 말없이 지우지 않는다
+     * @intent principle:data.no-loss@2 */
     async putItem(c: Caller, it: ItemIn, why?: string): Promise<Item> {
       if (!ID.test(it.id)) throw new Error(`항목 id 모양이 아니에요: ${it.id}`);
       return asOrg(c.org, async (s) => {
         const [before] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, it.id]);
         const [row] = await s.query<Row>(
           `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
-           on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = excluded.scope_id, rev = items.rev + 1, updated_at = now()
+           on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = coalesce(excluded.scope_id, items.scope_id), rev = items.rev + 1, updated_at = now()
            returning id, kind, line, body, scope_id, rev`,
           [c.org, it.id, it.kind, it.line ?? "", JSON.stringify(it.body ?? {}), it.scope ?? c.scope ?? null],
         );
@@ -137,25 +139,28 @@ export function door(sql: Sql) {
     },
     /**
      * 메모리 들이기(나란히 도는 동안 세션마다 부른다): 행마다 id 그대로 넣고, 바뀐 행만 판을 올리고 바뀐 기록을 남긴다(같으면 건드리지 않는다).
-     * 원천에 없는 행은 지우지 않고 missing으로 센다(데이터를 잃지 않는다). count는 들인 뒤 이 책의 행 수다
+     * 원천에 없는 행은 지우지 않고 missing으로 센다(데이터를 잃지 않는다). count는 들인 뒤 이 책의 행 수다. 이 길이 쓰지 않는 몸 칸·책 제목은 둔다
      * @intent principle:data.no-loss@2 principle:code.side-by-side@1
      */
     async importMemory(c: Caller, book: string, intro: string, rows: readonly MemoryRow[], why = "memory import"): Promise<MemoryImport> {
       for (const id of [book, ...rows.map((r) => r.id)]) if (!ID.test(id)) throw new Error(`항목 id 모양이 아니에요: ${id}`);
       return asOrg(c.org, async (s) => {
-        const old = new Map((await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book])).map((r) => [r.id, r]));
+        const old = new Map((await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = any($3))", [c.org, book, rows.map((r) => r.id)])).map((r) => [r.id, r]));
+        // 이 길이 쓰지 않는 칸(문서 머리로 더한 제목·판·칸, 행 글·행 판)은 두고 이 길의 칸만 바꾼다: 다른 들이기가 더한 사실을 지우지 않는다
+        const kept = (id: string) => old.get(id)?.body ?? {};
         const want: ItemIn[] = [
-          { id: book, kind: MEMORY_BOOK_KIND, line: "", body: { intro }, scope: book },
-          ...rows.map((r, order): ItemIn => ({ id: r.id, kind: MEMORY_KIND, line: r.title, body: { values: { ...r.values }, order, expires: (old.get(r.id)?.body as Partial<MemoryItemBody> | undefined)?.expires ?? null } satisfies MemoryItemBody, scope: book })),
+          { id: book, kind: MEMORY_BOOK_KIND, line: old.get(book)?.line ?? "", body: { ...kept(book), intro }, scope: book },
+          ...rows.map((r, order): ItemIn => ({ id: r.id, kind: MEMORY_KIND, line: r.title, body: { ...kept(r.id), values: { ...r.values }, order, expires: (old.get(r.id)?.body as Partial<MemoryItemBody> | undefined)?.expires ?? null } satisfies MemoryItemBody, scope: book })),
         ];
         const n = { added: 0, changed: 0, same: 0 };
         for (const it of want) {
           const b = old.get(it.id);
           if (b && b.kind === it.kind && b.line === it.line && b.scope_id === it.scope && same(b.body, it.body)) { if (it.kind === MEMORY_KIND) n.same++; continue; }
-          if (b && b.scope_id !== it.scope) throw new Error(`id ${it.id}가 이미 다른 범위(${b.scope_id ?? "없음"})에 있어요`);
+          // 범위가 비어 있는 같은 id는 이 책이 거둔다(범위 없는 쓰기가 비운 것을 되돌린다), 다른 범위에 있으면 막는다
+          if (b && b.scope_id !== null && b.scope_id !== it.scope) throw new Error(`id ${it.id}가 이미 다른 범위(${b.scope_id ?? "없음"})에 있어요`);
           const [row] = await s.query<Row>(
             `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
-             on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, rev = items.rev + 1, updated_at = now()
+             on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = excluded.scope_id, rev = items.rev + 1, updated_at = now()
              returning id, kind, line, body, scope_id, rev`,
             [c.org, it.id, it.kind, it.line, JSON.stringify(it.body), book],
           );

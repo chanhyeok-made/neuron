@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { DocField } from "../../contracts/source";
 import { neuronSource } from "../adapters/neuron-source";
-import { docHead, docOfNeuron, type LinkOut, rowsToNeuron, type RowsDoc, type DbDoc } from "./neuron-rows";
+import { type DbDoc, docHead, docOfNeuron, intentItemsOf, type ItemOut, type LinkOut, memoryHead, rowsToNeuron, type RowsDoc } from "./neuron-rows";
 
 const field = (name: string, type: DocField["type"] = "text"): DocField => ({ name, type, required: false, unique: false, noDecrease: false });
 const projects: DbDoc = {
@@ -33,6 +33,46 @@ describe("docOfNeuron", () => {
   });
   it("머리 항목이 없는 문서는 모른다", () => {
     expect(docOfNeuron("d9", asNeuron(projects).items, [])).toBeUndefined();
+  });
+});
+
+// 의도 데이터베이스: 의도 id가 항목 id, 원천 행 id·판·차례는 몸의 row. 관계 칸은 가리킨 의도 id로 줄을 두고 되읽을 때 원천 행 id·값으로
+const intents: DbDoc = {
+  id: "d6", title: "원칙", revision: 2, body: "머리말", parent: null, fields: [field("id"), field("종류", "select"), field("판", "number"), field("한 줄"), field("기대는 규칙", "relation")],
+  rows: [
+    { id: "u2", title: "둘째.", body: "글 둘\n줄", revision: 5, values: { id: "rule:b-app.two", 종류: "규칙", 판: 2, 생성시각: "2026-01-02", "기대는 규칙": [{ id: "u1", title: "첫째", values: { id: "rule:b-app.one", 종류: "규칙", 판: 1, "한 줄": "하나" } }] } },
+    { id: "u1", title: "첫째", body: "글 하나", revision: 1, values: { id: "rule:b-app.one", 종류: "규칙", 판: 1, "한 줄": "하나" } },
+  ],
+};
+describe("neuron 고유 모양 되읽기", () => {
+  const linksOf = (m: Map<string, { name: string; to: string; rev: null }[]>) => [...m].flatMap(([from, ls]) => ls.map((l): LinkOut => ({ from, ...l })));
+  it("의도: 원천 행 id·차례·제목·글·값·관계 값까지 원천이 준 모양 그대로, 사본에서 온 몸의 다른 칸은 둔다", () => {
+    const old: ItemOut = { id: "rule:b-app.two", kind: "rule", line: "둘째", body: { version: 2, text: "글 둘 줄", source: { copy: "x", line: 3 } } };
+    const { items, links } = intentItemsOf(intents, new Map([[old.id, old]]));
+    expect(items[0]!.body).toMatchObject({ source: { copy: "x", line: 3 }, text: "글 둘\n줄", row: { id: "u2", order: 0, values: { 생성시각: "2026-01-02" } } });
+    expect(docOfNeuron("d6", [docHead(intents, "intent"), ...items], linksOf(links))).toEqual({ revision: 2, body: "머리말", title: "원칙", parent: null, fields: intents.fields, rows: intents.rows });
+  });
+  it("의도 종류·판·가리킨 행의 의도 id를 모르면 짐작하지 않고 멈춘다", () => {
+    const bad = (values: Record<string, unknown>) => () => intentItemsOf({ ...intents, rows: [{ id: "u9", title: "x", body: "", revision: 1, values: values as never }] }, new Map());
+    expect(bad({ id: "rule:b-app.x", 종류: "모름", 판: 1 })).toThrow("종류를 몰라요");
+    expect(bad({ id: "rule:b-app.x", 종류: "규칙" })).toThrow("판이 없어요");
+    expect(bad({ id: "rule:b-app.x", 종류: "규칙", 판: 1, "기대는 규칙": [{ id: "u1", title: "첫째", values: {} }] })).toThrow("의도 id를 몰라요");
+  });
+  it("메모리: 책이 머리(글은 intro), 같은 범위의 메모리 항목이 행이고 묶는 관계는 원천 행 값으로", () => {
+    const mem: DbDoc = { id: "m0", title: "메모리", revision: 9, body: "소개", parent: "h0", row: { 종류: "메모리" }, fields: [field("상태", "select"), field("묶는 것", "relation")],
+      rows: [{ id: "m2", title: "묶음", body: "", revision: 2, values: { 상태: "쓰는 중", "묶는 것": [{ id: "m1", title: "사실", values: { 상태: "쓰는 중" } }] } }, { id: "m1", title: "사실", body: "", revision: 1, values: { 상태: "쓰는 중" } }] };
+    const book: ItemOut = { id: "m0", kind: "memory-book", line: "", body: { intro: "소개" }, scope: "m0" };
+    const item = (id: string, order: number, values: Record<string, unknown>, revision: number): ItemOut => ({ id, kind: "memory", line: mem.rows.find((r) => r.id === id)!.title, body: { values, order, expires: null, body: "", revision }, scope: "m0" });
+    const items = [memoryHead(mem, book, 0), item("m2", 0, { 상태: "쓰는 중", "묶는 것": ["m1"] }, 2), item("m1", 1, { 상태: "쓰는 중" }, 1)];
+    expect(docOfNeuron("m0", items, [])).toEqual({ revision: 9, body: "소개", title: "메모리", parent: "h0", row: { 종류: "메모리" }, fields: mem.fields, rows: mem.rows });
+    expect(() => memoryHead({ ...mem, body: "다른 소개" }, book)).toThrow("소개 글이 원천 글과 달라요");
+  });
+  it(".dna: 아래 문서 머리(문서·메모리 책)가 행이고, 그 칸 값은 머리의 row, 차례는 머리의 order", () => {
+    const home: DbDoc = { id: "h0", title: ".dna", revision: 1, body: "", parent: null, fields: [field("종류", "select")],
+      rows: [{ id: "a9", title: "규칙", body: "규칙 글", revision: 4, values: { 종류: "규칙" } }, { id: "m0", title: "메모리", body: "소개", revision: 9, values: { 종류: "메모리" } }] };
+    const rule = docHead({ id: "a9", title: "규칙", revision: 4, body: "규칙 글", parent: "h0", row: { 종류: "규칙" } }, "row", 0);
+    const mem = memoryHead({ id: "m0", title: "메모리", revision: 9, body: "소개", parent: "h0", row: { 종류: "메모리" } }, undefined, 1);
+    expect(docOfNeuron("h0", [mem, docHead(home, "doc"), rule], [])).toEqual({ revision: 1, body: "", title: ".dna", parent: null, fields: home.fields, rows: home.rows });
   });
 });
 

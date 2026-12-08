@@ -6,20 +6,30 @@
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 principle:data.fixed-ids@1 principle:code.one-implementation@1
  */
 import type { DocField, DocRow, DocValue, SourceDoc } from "../../contracts/source";
+import { hasOwnKey } from "../../contracts/own";
 import { PRODUCT_FIELDS } from "../../directory/index";
+import { INTENT_ATTRS, INTENT_KINDS, type IntentKind } from "../../intent/vocabulary";
 
 /** 행 종류: neuron이 따로 모양을 두지 않은 데이터베이스(스펙·맥락·제보·프로젝트 문서 목록)의 행은 row로 들인다 */
 export type RowKind = "product" | "change" | "permission" | "project" | "skill" | "row";
-/** 원천 문서: 데이터베이스면 칸과 행, 글 문서면 둘 다 없다 */
-export type RowsDoc = { id: string; title: string; revision?: number; body?: string; fields?: readonly DocField[]; rows?: readonly DocRow[] };
+/** 원천 문서: 데이터베이스면 칸과 행, 글 문서면 둘 다 없다. 위 문서(parent)·위 데이터베이스의 행 값(row)·아래 문서(children)는 원천이 준 때만 */
+export type RowsDoc = { id: string; title: string; revision?: number; body?: string; fields?: readonly DocField[]; rows?: readonly DocRow[]; parent?: string | null; row?: Readonly<Record<string, string | number>>; children?: readonly string[] };
 export type DbDoc = RowsDoc & { fields: readonly DocField[]; rows: readonly DocRow[] };
-export type ItemOut = { id: string; kind: string; line: string; body: Record<string, unknown> };
+export type ItemOut = { id: string; kind: string; line: string; body: Record<string, unknown>; scope?: string | null };
 export type LinkOut = { from: string; name: string; to: string; rev: number | null };
 type Link = { name: string; to: string; rev: null };
 
-/** 문서 머리 항목의 종류와 몸: 원천 판·글·칸(데이터베이스면). 행 종류(kind)는 되읽을 때 가리키는 글 칸을 고른다 */
-export const DOC_KIND = "doc";
-export type DocHeadBody = { revision: number; body: string; fields?: readonly DocField[]; rowKind?: RowKind };
+/**
+ * 문서 머리 항목의 종류와 몸: 원천 판·글·칸(데이터베이스면). 행 종류(rowKind)는 되읽을 때 무엇이 행인가를 고른다:
+ * 행 항목 종류(RowKind, 문서가 행을 가진다), intent(의도 항목이 행: 의도 id가 항목 id라서 원천 행 id·판·차례는 의도 몸의 row에),
+ * memory(메모리 책이 머리, 같은 범위의 메모리 항목이 행), doc(아래 문서 머리가 행: .dna처럼 행이 곧 아래 문서인 데이터베이스).
+ * parent·row·order는 이 문서가 위 데이터베이스의 행일 때 그 자리(위 문서, 행 값, 행 차례), children은 원천이 아래 문서를 준 글 문서만
+ */
+export const DOC_KIND = "doc", MEMORY_BOOK_KIND = "memory-book", MEMORY_ITEM_KIND = "memory";
+export type HeadRows = RowKind | "intent" | "memory" | "doc";
+export type DocHeadBody = { revision: number; body: string; fields?: readonly DocField[]; rowKind?: HeadRows; parent?: string | null; row?: Readonly<Record<string, string | number>>; order?: number; children?: readonly string[] };
+/** 메모리 책의 몸: 글은 intro(neuron 메모리 길의 이름), 나머지는 문서 머리와 같다 */
+export type MemoryBookBody = Omit<DocHeadBody, "body"> & { intro: string };
 
 /** 가리키는 글 칸: 칸 이름과 값 → 가리킨 id들(못 찾으면 던진다), 항목을 가리키는 값이 아니면 null(글 그대로 둔다) */
 type TextRef = { field: string; to: (value: string, byTitle: ReadonlyMap<string, string>) => string[] | null };
@@ -35,10 +45,123 @@ export const TEXT_REFS: Partial<Record<RowKind, TextRef>> = {
 /** 행 → 항목 몸: 관계 칸과 가리키는 글 칸은 관계 줄로 가므로 몸에서 뺀다. 원천 판(revision)은 항목 판과 다른 값이다. order는 원천의 행 차례 */
 export type RowBody = { doc: string; body: string; revision: number; values: Record<string, string | number>; order?: number };
 
-/** 문서 머리 항목(문서 id 그대로) */
-export function docHead(doc: RowsDoc, kind: RowKind): ItemOut {
-  const body: DocHeadBody = { revision: doc.revision ?? 0, body: doc.body ?? "", ...(doc.fields ? { fields: doc.fields, rowKind: kind } : {}) };
+/** 문서 머리 항목(문서 id 그대로). order는 위 데이터베이스(.dna)의 몇째 행인가(들이는 쪽이 위 문서의 행 차례에서 준다) */
+export function docHead(doc: RowsDoc, kind: HeadRows, order?: number): ItemOut {
+  const body: DocHeadBody = {
+    revision: doc.revision ?? 0, body: doc.body ?? "", ...(doc.fields ? { fields: doc.fields, rowKind: kind } : {}),
+    ...(doc.parent !== undefined ? { parent: doc.parent } : {}), ...(doc.row ? { row: doc.row } : {}), ...(order !== undefined ? { order } : {}), ...(doc.children ? { children: doc.children } : {}),
+  };
   return { id: doc.id, kind: DOC_KIND, line: doc.title, body };
+}
+
+/** 메모리 책을 문서 머리로: 있던 몸(neuron 메모리 길이 쓴 칸)은 두고 머리 칸을 더한다. 글은 intro 하나에만 둔다 */
+export function memoryHead(doc: RowsDoc, before: ItemOut | undefined, order?: number): ItemOut {
+  const { body, ...head } = docHead(doc, "memory", order).body as DocHeadBody;
+  const was = before?.body as Partial<MemoryBookBody> | undefined;
+  if (was?.intro !== undefined && was.intro !== body) throw new Error(`메모리 책 ${doc.id}의 소개 글이 원천 글과 달라요: 메모리를 먼저 다시 들여요`);
+  return { id: doc.id, kind: MEMORY_BOOK_KIND, line: doc.title, body: { ...before?.body, ...head, intro: body } satisfies MemoryBookBody, scope: before?.scope ?? doc.id };
+}
+
+/** 의도 항목의 원천 행 자리: 의도 몸(version·text·attrs)과 관계 줄에 없는 것만(원천 행 id·행 판·차례·남은 칸 값). 같은 사실을 두 번 두지 않는다 */
+export type IntentRow = { doc: string; id: string; revision: number; order: number; values: Record<string, string | number> };
+const ATTR_NAMES = Object.keys(INTENT_ATTRS);
+const kindOfLabel = (label: unknown): IntentKind | undefined => (Object.entries(INTENT_KINDS) as [IntentKind, string][]).find(([, l]) => l === label)?.[0];
+const isIntentKind = (k: string): k is IntentKind => hasOwnKey(INTENT_KINDS, k);
+
+/**
+ * 의도 데이터베이스 → 의도 항목(id = 의도 id)과 관계 줄(가리킨 의도 id). 원천 행이 정본이라 제목·글·판·속성은 행에서 쓰고(그린 사본에서 들인 옛 몸은 사본이 다듬은 글이다),
+ * 있던 몸의 다른 칸(사본 자리 source)은 둔다. 의도 id·종류·판이 없거나 가리킨 행의 의도 id를 모르면 짐작하지 않고 멈춘다
+ */
+export function intentItemsOf(doc: DbDoc, before: ReadonlyMap<string, ItemOut>): { items: ItemOut[]; links: Map<string, Link[]> } {
+  const relations = new Set(doc.fields.filter((f) => f.type === "relation").map((f) => f.name));
+  const items: ItemOut[] = [], links = new Map<string, Link[]>();
+  doc.rows.forEach((r, order) => {
+    const id = r.values.id, kind = kindOfLabel(r.values["종류"]), version = r.values["판"];
+    if (typeof id !== "string" || !ITEM_ID.test(id)) throw new Error(`${doc.id}의 행 ${r.id}에 의도 id가 없어요`);
+    if (!kind) throw new Error(`${id}의 종류를 몰라요: ${String(r.values["종류"])}`);
+    if (typeof version !== "number") throw new Error(`${id}에 판이 없어요`);
+    if (links.has(id)) throw new Error(`같은 의도 id가 두 행에 있어요: ${id}`);
+    const attrs: Record<string, string> = {}, rest: Record<string, string | number> = {}, ls: Link[] = [];
+    for (const [name, v] of Object.entries(r.values)) {
+      if (name === "id" || name === "종류" || name === "판") continue;
+      if (relations.has(name) || Array.isArray(v)) {
+        for (const t of v as readonly { id: string; values: Readonly<Record<string, unknown>> }[]) {
+          const to = t.values.id;
+          if (typeof to !== "string") throw new Error(`${id}의 "${name}"이 가리킨 행 ${t.id}의 의도 id를 몰라요`);
+          ls.push({ name, to, rev: null });
+        }
+      } else if (ATTR_NAMES.includes(name)) { if (v !== "") attrs[name] = String(v); }
+      else rest[name] = v as string | number;
+    }
+    const { attrs: _a, row: _r, ...kept } = (before.get(id)?.body ?? {}) as Record<string, unknown>;
+    const row: IntentRow = { doc: doc.id, id: r.id, revision: r.revision, order, values: rest };
+    items.push({ id, kind, line: r.title, body: { ...kept, version, text: r.body, ...(Object.keys(attrs).length ? { attrs } : {}), row } });
+    links.set(id, ls);
+  });
+  return { items, links };
+}
+
+/** 관계 값에 싣는 가리킨 행의 칸(한 겹, 관계는 빼고): 의도 항목은 되살린 값, 행 항목은 몸의 값 */
+function plainValues(i: ItemOut): Record<string, string | number> {
+  const b = i.body as { values?: Record<string, unknown>; row?: IntentRow };
+  const v = b.row && isIntentKind(i.kind) ? intentValues(i) : (b.values ?? {});
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => !Array.isArray(x))) as Record<string, string | number>;
+}
+function intentValues(i: ItemOut): Record<string, string | number> {
+  const b = i.body as { version: number; attrs?: Record<string, string>; row: IntentRow };
+  return { id: i.id, 종류: INTENT_KINDS[i.kind as IntentKind], 판: b.version, ...b.attrs, ...b.row.values };
+}
+type Rel = Extract<DocValue, readonly unknown[]>[number];
+/** 가리킨 항목 → 관계 값 하나: 원천 행 id(의도 항목은 몸의 row.id)·제목·값. neuron에 없으면 못 읽은 행으로 둔다(짐작해 채우지 않는다) */
+function relOf(to: string, byId: ReadonlyMap<string, ItemOut>): Rel {
+  const t = byId.get(to);
+  if (!t) return { id: to, title: "", values: {}, unread: { error: "neuron에 없는 항목이에요" } };
+  return { id: (t.body as { row?: IntentRow }).row?.id ?? to, title: t.line, values: plainValues(t) };
+}
+const addRel = (values: Record<string, DocValue>, name: string, one: Rel) => {
+  values[name] = [...((values[name] as readonly Rel[] | undefined) ?? []), one].sort((x, y) => x.id.localeCompare(y.id));
+};
+
+/** 의도 항목 → 의도 데이터베이스의 행(원천 행 id·차례로) */
+export function intentRowsFromNeuron(ref: string, items: readonly ItemOut[], links: readonly LinkOut[]): DocRow[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const mine = items.filter((i) => isIntentKind(i.kind) && (i.body as { row?: IntentRow }).row?.doc === ref);
+  const rowOf = (i: ItemOut) => (i.body as { row: IntentRow }).row;
+  return mine.sort((a, b) => rowOf(a).order - rowOf(b).order).map((i) => {
+    const values: Record<string, DocValue> = intentValues(i);
+    for (const l of links) if (l.from === i.id) addRel(values, l.name, relOf(l.to, byId));
+    return { id: rowOf(i).id, title: i.line, body: (i.body as { text: string }).text, revision: rowOf(i).revision, values };
+  });
+}
+
+/**
+ * 메모리 항목 → 메모리 데이터베이스의 행(neuron 메모리 길의 차례로). 관계 칸(묶는 것)은 메모리 몸에 id 목록으로 있어 관계 값으로 되살린다.
+ * 메모리 항목은 행 글·행 판을 두지 않는다(neuron 메모리 길의 모양): 없으면 글은 빈 글, 판은 0(모름)으로 둔다. 그리기에서 메모리는 읽히나만 본다(checkOnly)
+ */
+export function memoryRowsFromNeuron(ref: string, fields: readonly DocField[], items: readonly ItemOut[]): DocRow[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const relations = new Set(fields.filter((f) => f.type === "relation").map((f) => f.name));
+  type MemBody = { values: Record<string, unknown>; order: number; body?: string; revision?: number };
+  const mine = items.filter((i) => i.kind === MEMORY_ITEM_KIND && i.scope === ref);
+  return mine.sort((a, b) => (a.body as MemBody).order - (b.body as MemBody).order).map((i) => {
+    const b = i.body as MemBody;
+    const values: Record<string, DocValue> = {};
+    for (const [k, v] of Object.entries(b.values)) {
+      if (relations.has(k) && Array.isArray(v)) for (const to of v as string[]) addRel(values, k, relOf(to, byId));
+      else values[k] = v as string | number;
+    }
+    return { id: i.id, title: i.line, body: b.body ?? "", revision: b.revision ?? 0, values };
+  });
+}
+
+/** 아래 문서 머리 → 행(.dna처럼 행이 곧 아래 문서): 위 문서가 ref인 머리를 행 차례로, 칸 값은 그 문서의 row */
+export function headRowsFromNeuron(ref: string, items: readonly ItemOut[]): DocRow[] {
+  const heads = items.filter((i) => (i.kind === DOC_KIND || i.kind === MEMORY_BOOK_KIND) && (i.body as DocHeadBody).parent === ref);
+  const at = (i: ItemOut) => (i.body as DocHeadBody).order ?? Number.MAX_SAFE_INTEGER;
+  return heads.sort((a, b) => at(a) - at(b)).map((i) => {
+    const h = i.body as DocHeadBody & { intro?: string };
+    return { id: i.id, title: i.line, body: h.body ?? h.intro ?? "", revision: h.revision, values: { ...h.row } };
+  });
 }
 
 /** 데이터베이스 하나 → 항목과 관계 줄. 같은 행 id·같은 관계 줄이 둘이면 짐작하지 않고 실패한다 */
@@ -88,25 +211,32 @@ export function rowsFromNeuron(items: readonly ItemOut[], links: readonly LinkOu
         if (t === undefined) throw new Error(`${i.id}의 "${l.name}"이 가리키는 ${l.to}가 neuron에 없어요`);
         values[l.name] = [...(values[l.name] ? nameList(String(values[l.name])) : []), t].sort().join(", ");
       } else {
-        const to = byId.get(l.to);
-        const one = to ? { id: l.to, title: to.line, values: ((to.body as { values?: Record<string, string | number> }).values ?? {}) } : { id: l.to, title: "", values: {}, unread: { error: "neuron에 없는 항목이에요" } };
-        type Rel = Extract<DocValue, readonly unknown[]>[number];
-        values[l.name] = [...((values[l.name] as readonly Rel[] | undefined) ?? []), one as Rel].sort((x, y) => x.id.localeCompare(y.id));
+        addRel(values, l.name, relOf(l.to, byId));
       }
     }
     return { id: i.id, title: i.line, body: b.body, revision: b.revision, values };
   });
 }
 
-/** 문서 하나를 neuron에서 되읽는다: 머리 항목이 없으면 undefined(neuron이 모르는 문서). 데이터베이스면 칸과 행까지 */
+/** 문서 하나를 neuron에서 되읽는다: 머리 항목(문서 머리나 메모리 책)이 없으면 undefined(neuron이 모르는 문서). 데이터베이스면 칸과 행까지 */
 export function docOfNeuron(ref: string, items: readonly ItemOut[], links: readonly LinkOut[]): SourceDoc | undefined {
-  const head = items.find((i) => i.id === ref && i.kind === DOC_KIND);
+  const head = items.find((i) => i.id === ref && (i.kind === DOC_KIND || i.kind === MEMORY_BOOK_KIND));
   if (!head) return undefined;
-  const h = head.body as unknown as DocHeadBody;
-  if (!h.fields) return { revision: h.revision, body: h.body, title: head.line };
+  const h = head.body as unknown as DocHeadBody & { intro?: string };
+  const place = { ...(h.parent !== undefined ? { parent: h.parent } : {}), ...(h.row ? { row: h.row } : {}), ...(h.children ? { children: h.children } : {}) };
+  const top = { revision: h.revision, body: h.body ?? h.intro ?? "", title: head.line, ...place };
+  if (!h.fields) return top;
+  return { ...top, fields: h.fields, rows: rowsOf(ref, h, items, links) };
+}
+
+function rowsOf(ref: string, h: DocHeadBody, items: readonly ItemOut[], links: readonly LinkOut[]): DocRow[] {
+  if (h.rowKind === "intent") return intentRowsFromNeuron(ref, items, links);
+  if (h.rowKind === "memory") return memoryRowsFromNeuron(ref, h.fields ?? [], items);
+  if (h.rowKind === "doc") return headRowsFromNeuron(ref, items);
+  if (!h.rowKind) return [];
   const mine = items.filter((i) => (i.body as Partial<RowBody>).doc === ref && i.kind === h.rowKind);
   const ids = new Set(mine.map((i) => i.id));
-  return { revision: h.revision, body: h.body, title: head.line, fields: h.fields, rows: h.rowKind ? rowsFromNeuron(mine, links.filter((l) => ids.has(l.from)), h.rowKind, items) : [] };
+  return rowsFromNeuron(mine, links.filter((l) => ids.has(l.from)), h.rowKind, items);
 }
 
 /** 행 하나의 견줄 꼴: 가리키는 글 칸은 이름 차례를 빼고, 관계 값은 id 차례로 */

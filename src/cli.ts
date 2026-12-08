@@ -1341,8 +1341,9 @@ if (cmd === "plan" || cmd === "apply") {
     const d = await docs!.read(id, { fresh: true });
     if (!d.ok) fail([`${id}를 읽지 못했어요: ${(d as { error?: string }).error ?? "읽지 못함"}`, NO_FALLBACK]);
     const doc = d as Extract<typeof d, { ok: true }>;
-    // 글 문서는 칸·행 없이(걸음 2 새 그리기가 문서 머리로 들인다)
-    out.push(doc.fields ? { id, title: doc.title ?? "", revision: doc.revision, body: doc.body, fields: doc.fields, rows: doc.rows ?? [] } : { id, title: doc.title ?? "", revision: doc.revision, body: doc.body });
+    // 원천이 준 모양 그대로(글 문서는 칸·행 없이, 위·아래 문서와 위 데이터베이스의 행 값까지): 걸음 2 새 그리기가 문서 머리로 들인다
+    const { ok: _ok, ...rest } = doc;
+    out.push({ id, ...rest, title: doc.title ?? "", ...(doc.fields ? { rows: doc.rows ?? [] } : {}) });
   }
   console.log(JSON.stringify({ docs: out }, null, 2));
 } else if (cmd === "project-docs") {
