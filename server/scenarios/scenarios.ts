@@ -104,6 +104,37 @@ export const SCENARIOS: readonly Scenario[] = [
     },
   },
   {
+    name: "관계 줄은 항목에서 나가는 것을 통째로 바꾸고, 같은 것을 다시 쓰면 그대로다(기대는 판까지)",
+    async run(o, x) {
+      const c = await o.org("org-a");
+      const a = `rule:${uid()}`, b = `principle:${uid()}`;
+      await c.put({ id: a, kind: "rule", line: "규칙" });
+      const two = [{ name: "구체화하는 원칙", to: b, rev: 2 }, { name: "걸리는 개념", to: "concept:consumer", rev: null }];
+      const r1 = await c.putLinks(a, two);
+      x.eq([r1.status, r1.ok && [r1.added, r1.removed, r1.count]], [200, [2, 0, 2]], "처음 쓴 줄");
+      x.eq((await c.links(a)).map((l) => [l.name, l.to, l.rev]), [["걸리는 개념", "concept:consumer", null], ["구체화하는 원칙", b, 2]], "읽은 줄");
+      const again = await c.putLinks(a, two);
+      x.eq(again.ok && [again.added, again.removed], [0, 0], "다시 쓰면 그대로");
+      const r2 = await c.putLinks(a, [{ name: "구체화하는 원칙", to: b, rev: 3 }]);
+      x.eq(r2.ok && [r2.added, r2.removed, r2.count], [0, 1, 1], "판이 바뀐 줄 하나, 빠진 줄 하나");
+      x.eq((await c.links(a)).map((l) => l.rev), [3], "기대는 판이 오름");
+      x.eq((await c.putLinks(`rule:${uid()}`, two)).status, 403, "없는 항목에 줄을 닮");
+    },
+  },
+  {
+    name: "다른 조직 항목에는 관계 줄을 달지도 읽지도 못한다",
+    needs: "multiOrg",
+    async run(o, x) {
+      const a = await o.org("org-a"), b = await o.org("org-b");
+      const id = `rule:${uid()}`;
+      await a.put({ id, kind: "rule", line: "A의 것" });
+      await a.putLinks(id, [{ name: "기대는 것", to: "principle:x", rev: 1 }]);
+      x.eq((await b.putLinks(id, [])).status, 403, "B가 A의 항목 줄을 바꿈");
+      x.eq(await b.links(id), [], "B가 A의 줄을 읽음");
+      x.eq((await a.links(id)).length, 1, "A의 줄은 그대로");
+    },
+  },
+  {
     name: "열쇠가 틀리면 막는다",
     needs: "login",
     async run(o, x) {

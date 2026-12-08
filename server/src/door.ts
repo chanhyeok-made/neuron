@@ -17,6 +17,12 @@ export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev
  */
 export type IndexLine = { id: string; kind: string; line: string; rev: number; source: unknown; state: string | null };
 export type Got ={ ok: true; item: Item } | { ok: false; blocked: true };
+/** 관계 줄 하나: 관계 이름과 어디로(id), 기대는 판(rev, 없으면 판을 따지지 않음). 틀은 관계 이름의 뜻을 모른다 */
+export type Link = { name: string; to: string; rev: number | null };
+export type LinkLine = Link & { from: string };
+export type LinksPut = { ok: true; added: number; removed: number; count: number } | { ok: false; blocked: true };
+/** 관계 이름·어디로의 모양: 한 줄, 길이 상한(관계 이름은 원천의 칸 이름 그대로라 한글이 온다) */
+export const LINK_NAME = /^[^\n\r`]{1,100}$/, LINK_TO = /^[^\s`]{1,200}$/;
 
 /** 열쇠 원문의 최소 길이(짧은 값은 추측으로 뚫린다) */
 export const MIN_KEY = 32;
@@ -135,6 +141,35 @@ export function door(sql: Sql) {
         [c.org, kind ?? null],
       ));
       return rows.map((r) => ({ id: r.id, kind: r.kind, line: r.line, rev: r.rev, source: r.source ?? null, state: typeof r.state === "string" ? r.state : null }));
+    },
+    /**
+     * 한 항목에서 나가는 관계 줄을 통째로 바꾼다(원천의 관계 칸이 정본: 들일 때마다 그 칸 그대로). 바뀐 것이 있을 때만 바뀐 기록 한 줄.
+     * 항목이 이 조직에 없으면 막힘(남의 항목에 줄을 달지 못한다)
+     * @intent principle:data.fixed-ids@1 principle:data.one-meaning@1
+     */
+    async putLinks(c: Caller, from: string, links: readonly Link[], why?: string): Promise<LinksPut> {
+      if (!ID.test(from)) throw new Error(`항목 id 모양이 아니에요: ${from}`);
+      for (const l of links) if (!LINK_NAME.test(l.name) || !LINK_TO.test(l.to)) throw new Error(`관계 줄 모양이 아니에요: ${l.name} → ${l.to}`);
+      const key = (l: Link) => `${l.name}\u0000${l.to}`;
+      const want = new Map(links.map((l) => [key(l), l]));
+      if (want.size !== links.length) throw new Error(`같은 관계 줄이 두 번 있어요: ${from}`);
+      return asOrg(c.org, async (s) => {
+        if (!(await s.query("select 1 from items where org_id = $1 and id = $2", [c.org, from])).length) return { ok: false, blocked: true } as const;
+        const old = (await s.query<{ name: string; to_id: string; to_rev: number | null }>("select name, to_id, to_rev from links where org_id = $1 and from_id = $2 order by name, to_id", [c.org, from])).map((r): Link => ({ name: r.name, to: r.to_id, rev: r.to_rev }));
+        const had = new Map(old.map((l) => [key(l), l]));
+        const gone = old.filter((l) => !want.has(key(l)));
+        const put = links.filter((l) => had.get(key(l))?.rev !== l.rev || !had.has(key(l)));
+        for (const l of gone) await s.query("delete from links where org_id = $1 and from_id = $2 and name = $3 and to_id = $4", [c.org, from, l.name, l.to]);
+        for (const l of put) await s.query("insert into links(org_id, from_id, name, to_id, to_rev) values ($1, $2, $3, $4, $5) on conflict (org_id, from_id, name, to_id) do update set to_rev = excluded.to_rev", [c.org, from, l.name, l.to, l.rev]);
+        if (gone.length || put.length) await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, from, JSON.stringify({ links: old }), JSON.stringify({ links }), why ?? null, c.scope ?? null]);
+        return { ok: true, added: put.filter((l) => !had.has(key(l))).length, removed: gone.length, count: links.length } as const;
+      });
+    },
+    /** 관계 줄(from을 주면 그 항목에서 나가는 것만), 이 조직 안에서만 */
+    async links(c: Caller, from?: string): Promise<LinkLine[]> {
+      const rows = await asOrg(c.org, (s) => s.query<{ from_id: string; name: string; to_id: string; to_rev: number | null }>(
+        "select from_id, name, to_id, to_rev from links where org_id = $1 and ($2::text is null or from_id = $2) order by from_id, name, to_id", [c.org, from ?? null]));
+      return rows.map((r) => ({ from: r.from_id, name: r.name, to: r.to_id, rev: r.to_rev }));
     },
     async listItems(c: Caller): Promise<Item[]> {
       return (await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 order by id", [c.org]))).map(itemOf);

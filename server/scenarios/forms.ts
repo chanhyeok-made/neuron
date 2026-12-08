@@ -6,7 +6,7 @@
  */
 import type { AddressInfo } from "node:net";
 import type { MemoryRow } from "../../src/contracts/memory";
-import { door, type Got, type IndexLine, type Item, type ItemIn, type MemoryImport } from "../src/door";
+import { door, type Got, type IndexLine, type Item, type ItemIn, type Link, type LinkLine, type LinksPut, type MemoryImport } from "../src/door";
 import { httpServer } from "../src/http";
 import { migrate } from "../src/migrate";
 import { enginePglite, enginePostgres } from "./engines";
@@ -18,6 +18,8 @@ export type Client = {
   index(kind?: string): Promise<{ status: number; lines?: IndexLine[] }>;
   importMemory(book: string, intro: string, rows: readonly MemoryRow[]): Promise<{ status: number } & Partial<MemoryImport>>;
   memorySection(book: string): Promise<{ status: number; text?: string; count?: number }>;
+  putLinks(from: string, links: readonly Link[]): Promise<{ status: number } & LinksPut>;
+  links(from?: string): Promise<LinkLine[]>;
 };
 export type Opened = {
   /** 조직 하나의 부르는 쪽(파일 하나 꼴은 늘 같은 조직) */
@@ -40,6 +42,8 @@ function httpClient(base: string, key: string): Client {
     index: async (kind) => { const r = await call(`/v1/index${kind === undefined ? "" : `?kind=${encodeURIComponent(kind)}`}`); return { status: r.status, ...(r.body.lines ? { lines: r.body.lines as IndexLine[] } : {}) }; },
     importMemory: async (book, intro, rows) => { const r = await call(`/v1/memory/${encodeURIComponent(book)}`, { method: "PUT", body: JSON.stringify({ intro, rows }) }); return { status: r.status, ...(r.body as Partial<MemoryImport>) }; },
     memorySection: async (book) => { const r = await call(`/v1/memory/${encodeURIComponent(book)}`); return { status: r.status, ...(r.body as { text?: string; count?: number }) }; },
+    putLinks: async (from, links) => { const r = await call(`/v1/links/${encodeURIComponent(from)}`, { method: "PUT", body: JSON.stringify({ links }) }); return { status: r.status, ...(r.body as LinksPut) }; },
+    links: async (from) => ((await call(`/v1/links${from === undefined ? "" : `?from=${encodeURIComponent(from)}`}`)).body.links as LinkLine[]) ?? [],
   };
 }
 
@@ -57,6 +61,8 @@ const file: Form = {
       index: async (kind) => ({ status: 200, lines: await d.index({ org: "local" }, kind) }),
       importMemory: async (book, intro, rows) => ({ status: 200, ...(await d.importMemory({ org: "local" }, book, intro, rows)) }),
       memorySection: async (book) => { const g = await d.memorySection({ org: "local" }, book); return g.ok ? { status: 200, text: g.text, count: g.count } : { status: 403 }; },
+      putLinks: async (from, links) => { const r = await d.putLinks({ org: "local" }, from, links); return { status: r.ok ? 200 : 403, ...r }; },
+      links: (from) => d.links({ org: "local" }, from),
     };
     return { org: async () => c, close: e.close };
   },

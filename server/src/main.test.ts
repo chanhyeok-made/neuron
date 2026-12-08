@@ -66,7 +66,7 @@ it("migrate를 여럿이 동시에 돌려도 한 번만 돌고 아무도 실패�
     const { openPostgres } = await import("./postgres");
     const owners = [0, 1, 2, 3].map(() => openPostgres(f.urls!.owner, { max: 1 }));
     const ran = await Promise.all(owners.map((o) => migrate(o)));
-    expect(ran.flat()).toEqual(["001_floor.sql"]);
+    expect(ran.flat()).toEqual(["001_floor.sql", "002_links.sql"]);
     await Promise.all(owners.map((o) => o.close()));
   } finally {
     await f.close();
