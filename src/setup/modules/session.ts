@@ -15,7 +15,7 @@ import type { ExecutionBinding, Facts } from "../domain/facts";
 import type { DnaModule, Need } from "../domain/module";
 import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
-import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, keyProbeFunctions, keySpaceRuntime, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
+import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, keyProbeFunctions, keyProbeRuntime, SESSION_CONFIG_NOW_RUNTIME, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
 import { CLAUDE_EVENTS, HOOK_BUDGET_ENV, HOOK_DEADLINE_ENV, HOOK_IO_FUNCTIONS } from "../domain/hook-io";
 import { HARNESS_ENV, harnessOf } from "../../contracts/harness";
 import { notDatabase, shapeNeeds } from "../domain/source-shape";
@@ -145,7 +145,7 @@ export function proposalsAsk(kind: string | undefined, home: BoxHome = ORG.home)
 
 export function sessionScript(c: DnaConfig, place?: string, execution?: ExecutionBinding): string {
   const s = c.intent!.source;
-  // 키의 공간·이름을 묻는 길은 선언의 원천 종류가 고른다(모르는 종류는 멈춘다)
+  // 키의 이름을 묻는 길은 선언의 원천 종류가 고른다(모르는 종류는 멈춘다)
   const keyAsk = sources().keyProbeOf(s.kind);
   // 원천에 쓰는 요청과 답 읽기도 같은 종류가 고른다(스크립트는 원천의 길·몸·답 모양을 모른다)
   const wireAt = sources().sourceWireOf(s.kind);
@@ -179,10 +179,10 @@ const fileKey = () => { if (!C.keyFile) return undefined; try { return readFileS
 const H = runtimeOf(harnessOf(env[C.harnessEnv], (() => { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" ? r.config.harness : undefined; })(), Object.keys(HARNESS_TABLE)), HARNESS_TABLE);
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
-${keySpaceRuntime(keyAsk)}
-// 키만 준 세션 설정은 키의 공간으로 프로젝트를 고른다: 이 자리와 이 기기의 다른 자리(hoist가 공간과 함께 적은 것). 묻는 것은 한 번이고 뒤로는 둔 것을 읽는다
+${keyProbeRuntime(keyAsk)}
+${SESSION_CONFIG_NOW_RUNTIME}
+// 프로젝트 id를 준 세션 설정은 그 id를 가리키는 자리로 프로젝트를 고른다: 이 자리와 이 기기의 다른 자리(hoist가 적은 것)
 const devicePlacesOf = () => { if (C.execution?.version === 2) return C.execution.places; try { const j = JSON.parse(readFileSync(deviceHomeOf(env, homedir()) + "/places.json", "utf8")); return Array.isArray(j) ? j.filter((p) => p && typeof p.project === "string") : []; } catch { return []; } };
-await learnKeySpace(); // 못 물었으면 까닭은 에이전트 시작 훅이 알린다(두 번 싣지 않는다)
 const configNow = () => sessionConfigNow(() => [{ project: C.project, ...(C.id ? { id: C.id } : {}), ...(C.space ? { space: C.space } : {}) }, ...devicePlacesOf()]);
 const sourceKey = sourceKeyFor(configNow(), C.project, C.keyEnv ?? undefined, env, fileKey);
 const key = sourceKey.kind === "key" ? sourceKey.key : undefined;

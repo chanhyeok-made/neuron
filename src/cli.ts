@@ -678,9 +678,9 @@ if (given) stableDocs.add(given.home);
 const owned = fileDeclared ? (given ? ownedBy(fileDeclared, given) : { config: fileDeclared, problems: [] }) : { config: bareDeclaration(given!, HOME_SOURCE), problems: [] };
 for (const p of owned.problems) console.error(`프로젝트 목록: ${p}`);
 let declared: DnaConfig = owned.config;
-// 세션 설정: 원천 키만 줬으면 그 키의 공간으로 프로젝트를 고른다(훅과 같은 판단·같은 임시 파일). 이 자리와 이 기기의 다른 자리 이름을 본다
+// 세션 설정: 프로젝트 id를 줬으면 그 id를 가리키는 자리로 고르고, 키만 줬으면 받지 않는다(훅과 같은 판단). 이 자리와 이 기기의 다른 자리 이름을 본다
 const sourceOrigin = sourceOriginOf(declared.intent?.source ?? HOME_SOURCE, process.env);
-const sessionRead = await sessionConfigNowFor(process.env, sourceOrigin, declared.intent?.source.kind, executionSession.kind === "ok" && executionSession.config.hookExecution?.version === 2 ? capturedExecution?.places ?? executionPlaces(executionSession.config, { root, ...spacedPlaceOf(declared) }) : [spacedPlaceOf(declared), ...devicePlacesOf(readDevice)]);
+const sessionRead = sessionConfigNowFor(process.env, executionSession.kind === "ok" && executionSession.config.hookExecution?.version === 2 ? capturedExecution?.places ?? executionPlaces(executionSession.config, { root, ...spacedPlaceOf(declared) }) : [spacedPlaceOf(declared), ...devicePlacesOf(readDevice)]);
 // 이 기기의 원천 키 파일(사람 기기에서 연 세션): 환경 변수가 없을 때만 읽어 이 실행의 환경에 둔다(아래 원천 길은 모두 환경 변수를 본다)
 keyOrStop(deviceKeyInto(process.env, readDevice, declared.project.name, declared.intent?.source, sessionRead));
 // 키를 정했다(위 deviceKeyInto가 실행 환경에 두었다): 원천 문서로 정한 선언으로 띄운다. 파일 선언이 없던 자리(목록 행만)도 미리 받고, 이미 띄운 것은 같은 길이 나눈다(바깥 글은 주소마다 한 번, 키는 기기 사본의 잠금)
@@ -1530,7 +1530,7 @@ if (cmd === "plan" || cmd === "apply") {
   const named = sessionRead.kind === "ok" ? sessionRead.config.name : undefined;
   const out = {
     // 프로젝트 = 원천 공간: id가 정본, name은 원천에서 보이는 이름. 선언 이름(project.name)은 이 기기·저장소가 그 공간을 부르는 이름
-    project: { space, name: named && !named.startsWith("space:") ? named : null },
+    project: { space, name: named ?? null },
     key: { from: keyName ?? keyEnv ?? null },
     place: { root, name: config.project.name, names: config.project.names ?? [], space: here.space ?? null, matches: here.space === space.id },
     places: places.filter((p) => p.space === space.id).map((p) => ({ root: p.root, name: p.project })),

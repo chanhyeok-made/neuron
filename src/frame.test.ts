@@ -17,7 +17,7 @@ import { FAKE_STORE_SOURCE } from "./__fixtures__/fake-store-kind";
 import { defineConfigWith } from "./frame";
 import { PLAIN_PARTS } from "./setup/adapters/part-store";
 import { sourceStoreContract } from "./setup/adapters/__fixtures__/store-contract";
-import { embedFunctions, keyProbeFunctions, wireFunctions, wireRuntime } from "./setup/domain/script";
+import { embedFunctions, wireFunctions, wireRuntime } from "./setup/domain/script";
 import { sourceContract } from "./source/adapters/__fixtures__/source-contract";
 
 const ENTRY = fileURLToPath(new URL("./__fixtures__/fake-entry.ts", import.meta.url));
@@ -127,7 +127,7 @@ describe("틀 밖의 저장 종류(가짜 메모리 저장)", () => {
     const dir = mkdtempSync(join(tmpdir(), "dna-fake-store-"));
     const script = join(dir, "probe.mjs");
     writeFileSync(script, [
-      embedFunctions([...wireFunctions(FAKE.wire), ...keyProbeFunctions(FAKE.probe)]),
+      embedFunctions([...wireFunctions(FAKE.wire)]),
       wireRuntime(FAKE.wire),
       `const at = { where: "mem:script", conf: {} };`,
       `const top = await wire.send(at, { op: "addDoc", parent: null, title: "집", body: "" }, 0);`,

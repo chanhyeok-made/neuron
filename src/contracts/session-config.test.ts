@@ -1,7 +1,7 @@
 import { HARNESS_ID } from "./harness";
 import { describe, expect, it } from "vitest";
 import { approvalRef } from "../intent/changes";
-import { harnessesOf, KEY_NAMES, keySpaceFileName, keySpaceOfCache, configKeyOf, keyValueOf, placeClashes, unknownProjectName, projectOfId, projectOfKeySpace, sessionConfigNotice, sessionConfigOf, sourceKeyFor, spaceProjectName } from "./session-config";
+import { harnessesOf, KEY_NAMES, keySpaceFileName, keySpaceOfCache, configKeyOf, keyValueOf, placeClashes, unknownProjectName, projectOfId, keyOnlyRefused, sessionConfigNotice, sessionConfigOf, sourceKeyFor } from "./session-config";
 
 describe("세션 설정 계약", () => {
   it("비었으면 none", () => {
@@ -83,23 +83,14 @@ describe("세션 설정 계약", () => {
     expect(keySpaceOfCache(keySpaceFileName("ab") && JSON.stringify({ id: "m" }))).toEqual({ id: "m" });
     expect(keySpaceOfCache("깨짐")).toBeUndefined();
   });
-  it("키만 준 설정은 키의 공간을 가리키는 자리 이름으로 프로젝트를 채운다", () => {
-    const keyed = sessionConfigOf('{"keys":{"source":"K"}}');
-    const places = [{ project: "acme", space: "S" }, { project: "acme-dna", space: "D" }, { project: "old" }];
-    expect(projectOfKeySpace(keyed, { id: "S", name: "home" }, places)).toEqual({ kind: "ok", config: { keys: { source: "K" }, name: "acme" } });
-    // 아직 묻지 못했으면 그대로(프로젝트 없음)
-    expect(projectOfKeySpace(keyed, undefined, places)).toBe(keyed);
-    // 이 기기에 그 공간의 자리가 없으면 어느 자리와도 같지 않은 이름: 남의 프로젝트로 판정된다
-    expect(projectOfKeySpace(keyed, { id: "X" }, places)).toEqual({ kind: "ok", config: { keys: { source: "K" }, name: spaceProjectName("X") } });
-    // 한 공간을 두 이름이 가리키면 고르지 않는다
-    expect(projectOfKeySpace(keyed, { id: "S" }, [...places, { project: "other", space: "S" }]).kind).toBe("bad");
-    // 프로젝트 id를 줬으면 키의 공간으로 고르지 않는다(키는 읽을 권한일 뿐)
-    const both = sessionConfigOf('{"projectId":"H","keys":{"source":"K"}}');
-    expect(projectOfKeySpace(both, { id: "S" }, places)).toBe(both);
-    // 옛 모양(이름과 키): 공간이 다르면 실패, 같으면 그대로
-    const named = sessionConfigOf('{"project":"acme-dna","keys":{"source":"K"}}');
-    expect(projectOfKeySpace(named, { id: "S" }, places).kind).toBe("bad");
-    expect(projectOfKeySpace(named, { id: "D" }, places)).toBe(named);
+  it("프로젝트 id도 이름도 없이 원천 키만 준 설정은 받지 않는다(키로 프로젝트를 고르지 않고, 다른 키로 조용히 돌지도 않는다)", () => {
+    expect(keyOnlyRefused(sessionConfigOf('{"keys":{"source":"K"}}')).kind).toBe("bad");
+    const withId = sessionConfigOf('{"projectId":"H","keys":{"source":"K"}}');
+    expect(keyOnlyRefused(withId)).toBe(withId);
+    const named = sessionConfigOf('{"project":"acme","keys":{"source":"K"}}');
+    expect(keyOnlyRefused(named)).toBe(named);
+    const none = sessionConfigOf(undefined);
+    expect(keyOnlyRefused(none)).toBe(none);
   });
   it("프로젝트 id를 준 설정은 그 id를 가리키는 자리 이름으로 채운다(원천에 묻지 않는다)", () => {
     const given = sessionConfigOf('{"projectId":"H1","keys":{"source":"K"}}');
@@ -120,8 +111,8 @@ describe("세션 설정 계약", () => {
     expect(placeClashes([{ project: "a", space: "S" }, { project: "b", space: "S" }])).toHaveLength(1);
     expect(placeClashes([{ project: "a", space: "S" }, { project: "a", space: "T" }])).toHaveLength(1);
   });
-  it("키만 준 설정은 프로젝트를 채운 뒤에야 그 키를 이 프로젝트 키로 쓴다", () => {
-    const filled = projectOfKeySpace(sessionConfigOf('{"keys":{"source":"K_P"}}'), { id: "S" }, [{ project: "p", space: "S" }]);
+  it("프로젝트 id로 프로젝트를 채운 뒤에야 그 키를 이 프로젝트 키로 쓴다", () => {
+    const filled = projectOfId(sessionConfigOf('{"projectId":"H","keys":{"source":"K_P"}}'), [{ project: "p", id: "H" }]);
     expect(sourceKeyFor(filled, "p", "REPO", { K_P: "k", REPO: "r" }, () => undefined)).toEqual({ kind: "key", key: "k", from: "K_P" });
     expect(sourceKeyFor(filled, "q", "REPO", { K_P: "k", REPO: "r" }, () => undefined)).toEqual({ kind: "key", key: "r", from: "REPO" });
   });

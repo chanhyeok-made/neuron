@@ -56,7 +56,7 @@ export function envCandidates(value: unknown): Candidate[] {
 
 /**
  * 세션 설정 주입자: 읽은 세션 설정(contracts/session-config)의 프로젝트 이름. 없거나 모양이 틀리면 후보 없음(틀린 것은 입구가 시작 글에 알린다).
- * 입구가 프로젝트 id(projectOfId)나 키의 공간(projectOfKeySpace)으로 이름을 채운 뒤에 넘긴다: 아직 채우지 못했으면 후보 없음
+ * 입구가 프로젝트 id(projectOfId)로 이름을 채운 뒤에 넘긴다: 아직 채우지 못했으면 후보 없음
  */
 export function sessionConfigCandidates(read: SessionConfigRead | undefined): Candidate[] {
   return read?.kind === "ok" && read.config.name ? [{ from: "config", projects: [read.config.name] }] : [];

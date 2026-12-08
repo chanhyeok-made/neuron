@@ -269,8 +269,8 @@ describe("만든 세션 스크립트", () => {
     got.length = 0;
     const chosen = await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "repo", DNA_SESSION_CONFIG: cfg, KEY_SVC: "cfg" });
     expect(chosen.code).toBe(0);
-    // 처음 하나는 키의 공간 묻기(세션 설정이 이름과 키를 함께 주면 둘이 맞는지 본다)
-    expect(got.map((g) => g.auth)).toEqual(["Bearer cfg", "Bearer cfg", "Bearer cfg"]);
+    // 키의 공간은 묻지 않는다(프로젝트는 이름·id로 고르고 키는 읽을 권한일 뿐이다, 2026-12-08)
+    expect(got.map((g) => g.auth)).toEqual(["Bearer cfg", "Bearer cfg"]);
     got.length = 0;
     const empty = await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "repo", DNA_SESSION_CONFIG: cfg, CLAUDE_CODE_REMOTE: "true" });
     expect(empty.code).toBe(0);

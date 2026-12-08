@@ -2,8 +2,7 @@
  * 세션 설정 계약(순수, 하네스·교환원 이름을 모른다): 바깥이 "원천 키 K의 프로젝트를 하네스 Y로, 자리 Z에서 맡는다"고 정한 것을 dna에 넘기는 모양.
  * dna는 이 모양만 정하고 누가 넘기는지(교환원이 세션을 깨울 때, 클라우드 환경 변수, …)는 모른다. 넘기는 길은 환경 변수 하나(SESSION_CONFIG_ENV, JSON 한 줄)다.
  * 프로젝트는 프로젝트 id(projectId: 원천의 프로젝트 목록 자리, 속을 모르는 값) 하나로 고른다(projectOfId): 이름·공간은 짐작하지 않는다(설계 문서 119070d6 판 6).
- * 프로젝트 id 없이 원천 키(keys.source)만 준 옛 모양은 키의 공간으로 고른다(projectOfKeySpace): 세션 생성기가 프로젝트 id를 넘기게 되면 걷는다.
- * @until 2026-12-15 세션 생성기(자리)가 모두 projectId를 넘기면 projectOfKeySpace를 걷는다(아직이면 자리 주인에게 묻고 미룬다)
+ * 프로젝트 id 없이 원천 키(keys.source)만 준 옛 모양은 받지 않는다(keyOnlyRefused): 키의 공간으로 고르던 옛 길(projectOfKeySpace)은 세션 생성기가 모두 projectId를 넘겨 2026-12-08에 걷었다.
  * 설계 초안 문서 98a48573의 `4번 인터페이스` 절(2026-11-07), 이름 없이 키로(2026-11-08 한 에이전트 부탁).
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1 principle:data.fixed-ids@1
  */
@@ -41,7 +40,7 @@ export type SessionConfig = {
   project?: string;
   /**
    * 이 기기에서 그 프로젝트를 부르는 이름(자리 선언의 project.name). 바깥이 주지 않고 dna가 채운다: 프로젝트 id는 그 id를 가리키는 자리의 이름으로(projectOfId),
-   * 옛 모양(키만)은 키의 공간을 가리키는 자리의 이름으로(projectOfKeySpace), 옛 모양(이름)은 그 이름. 채우기 전에는 비어 있다
+   * 옛 모양(이름)은 그 이름. 채우기 전에는 비어 있다
    */
   name?: string;
   /**
@@ -251,11 +250,6 @@ export function placeClashes(places: readonly SpacedPlace[]): string[] {
   return out;
 }
 
-/** 키의 공간에 맞는 자리가 이 기기에 없을 때의 프로젝트 이름: 어느 자리 이름과도 같지 않아 남의 프로젝트로 판정된다(고치거나 싣지 않는다) */
-export function spaceProjectName(id: string): string {
-  return "space:" + id;
-}
-
 /** 프로젝트 id를 가리키는 자리가 이 기기에 없을 때의 이름: 어느 자리 이름과도 같지 않아 남의 프로젝트로 판정된다 */
 export function unknownProjectName(id: string): string {
   return "project:" + id;
@@ -274,21 +268,12 @@ export function projectOfId(read: SessionConfigRead, places: readonly SpacedPlac
 }
 
 /**
- * 키만 준 세션 설정에 프로젝트 이름을 채운다(순수, 옛 모양): 키의 공간(keySpace, 원천에 물은 것)을 가리키는 자리 선언의 이름.
- * 아직 묻지 못했으면 그대로(프로젝트 없음, 입구가 까닭을 알린다). 맞는 자리가 없으면 spaceProjectName, 서로 다른 이름 둘이 같은 공간을 가리키면 고르지 않고 실패.
- * 이름도 줬으면 그 이름 자리의 공간이 키의 공간과 같은지만 본다(어긋나면 실패: 선언과 키 가운데 하나가 틀렸다)
+ * 프로젝트 id도 이름도 없이 원천 키(keys.source)만 준 세션 설정은 받지 않는다(순수, 스스로 완결: 입구 스크립트에도 싣는다).
+ * 키는 읽을 권한일 뿐 프로젝트를 말하지 않는다: 그대로 두면 그 키를 쓰지 않고 다른 키(이 자리 키·기기 키)로 조용히 돈다(rule:dna.key-no-fallback). 그래서 분명히 실패한다
  */
-export function projectOfKeySpace(read: SessionConfigRead, keySpace: SourceSpace | undefined, places: readonly SpacedPlace[]): SessionConfigRead {
-  if (read.kind !== "ok" || read.config.projectId || !keySpace) return read;
-  const shown = keySpace.name ? keySpace.name + "(" + keySpace.id + ")" : keySpace.id;
-  const named = read.config.project;
-  if (named) {
-    const other = places.find((p) => p.project === named && p.space && p.space !== keySpace.id);
-    return other ? { kind: "bad", reason: "세션 설정의 project(" + named + ")는 공간 " + other.space + "를 가리키는데 원천 키는 공간 " + shown + "의 키예요: projectId를 주거나 그 프로젝트의 키를 줘요" } : read;
-  }
-  const names = [...new Set(places.filter((p) => p.space === keySpace.id).map((p) => p.project))].sort();
-  if (names.length > 1) return { kind: "bad", reason: "원천 공간 " + shown + "를 서로 다른 이름의 선언(" + names.join(", ") + ")이 가리켜요: 한 공간은 한 프로젝트예요. 한쪽 선언의 project.name을 맞춰요" };
-  return { kind: "ok", config: { ...read.config, name: names[0] ?? spaceProjectName(keySpace.id) } };
+export function keyOnlyRefused(read: SessionConfigRead): SessionConfigRead {
+  if (read.kind !== "ok" || read.config.projectId || read.config.project || !read.config.keys?.source) return read;
+  return { kind: "bad", reason: "원천 키(keys.source)만 주고 projectId가 없어요: 키는 읽을 권한일 뿐 프로젝트를 고르지 않아요(키의 공간으로 고르던 옛 길은 2026-12-08에 걷었어요). 세션 설정에 projectId를 넣어요" };
 }
 
 /** 훅을 올릴 하네스: 목록과 꼭(strict: 못 올리면 실패)인지 */
@@ -304,4 +289,4 @@ export function harnessesOf(read: SessionConfigRead, detected: readonly Harness[
 }
 
 /** 런타임 입구에 옮겨 싣는 함수 */
-export const SESSION_CONFIG_FUNCTIONS = [hookSuppliersProblem, sessionConfigOf, sessionConfigNotice, keyValueOf, sourceKeyFor, configKeyOf, harnessesOf, keySpaceFileName, keySpaceOfCache, spaceProjectName, unknownProjectName, projectOfId, projectOfKeySpace, placeClashes] as const;
+export const SESSION_CONFIG_FUNCTIONS = [hookSuppliersProblem, sessionConfigOf, sessionConfigNotice, keyValueOf, sourceKeyFor, configKeyOf, harnessesOf, unknownProjectName, projectOfId, keyOnlyRefused, placeClashes] as const;

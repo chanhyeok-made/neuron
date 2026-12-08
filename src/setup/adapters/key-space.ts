@@ -1,6 +1,6 @@
 /**
  * 원천 키가 가리키는 공간을 알 때 쓰는 바깥(어댑터): 기기 임시 폴더에 둔 파일 읽고 쓰기, 키의 해시, 원천에 키 자신을 묻기.
- * 묻는 요청과 답 → 공간은 원천 종류가 고른 길(KeyProbe, 조립 지점이 넘긴다)이고 보내기는 같은 종류의 원천 길(SourceWire.send), 파일 이름은 계약(contracts/session-config)이 하고, 조립 지점(app.ts keySpaceFor)이 잇는다. 훅 스크립트(domain/script keySpaceRuntime)와 같은 파일·같은 판단을 쓴다
+ * 묻는 요청과 답 → 공간은 원천 종류가 고른 길(KeyProbe, 조립 지점이 넘긴다)이고 보내기는 같은 종류의 원천 길(SourceWire.send), 파일 이름은 계약(contracts/session-config)이 하고, 조립 지점(app.ts keySpaceFor)이 잇는다.
  * @intent principle:code.ports-adapters@1
  */
 import { createHash } from "node:crypto";

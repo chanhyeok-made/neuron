@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PLAIN_PARTS } from "../../setup/adapters/part-store";
 import { sourceStoreContract } from "../../setup/adapters/__fixtures__/store-contract";
-import { embedFunctions, keyProbeFunctions, wireFunctions, wireRuntime } from "../../setup/domain/script";
+import { embedFunctions, wireFunctions, wireRuntime } from "../../setup/domain/script";
 import { sourceContract } from "./__fixtures__/source-contract";
 import { NOTION_SOURCE } from "../../setup/adapters/notion-source";
 import { NOTION_KIND, notionOriginOf } from "./notion-kind";
@@ -256,7 +256,7 @@ describe("Notion 원천(가짜 Notion)", () => {
     const script = join(dir, "probe.mjs");
     const at = atOf();
     writeFileSync(script, [
-      embedFunctions([...wireFunctions(NOTION_SOURCE.wire), ...keyProbeFunctions(NOTION_SOURCE.probe)]),
+      embedFunctions([...wireFunctions(NOTION_SOURCE.wire)]),
       wireRuntime(NOTION_SOURCE.wire),
       `const at = ${JSON.stringify(wireAt(at))};`,
       `const top = await wire.send(at, { op: "addDoc", parent: null, title: "집", body: "" }, 0);`,

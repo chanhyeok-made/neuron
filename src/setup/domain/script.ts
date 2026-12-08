@@ -51,41 +51,20 @@ export const HOOK_WAIT_RUNTIME = `// 훅 기한(${HOOK_DEADLINE_ENV}) 안에서�
 const hookWait = (ms) => hookWaitMs(ms, hookOuterOf(env, globalThis['performance'].timeOrigin), Clock.now());`;
 
 /**
- * 세션 설정의 원천 키가 가리키는 공간을 아는 글 조각(훅 스크립트 둘이 같이 싣는다): 세션 시작 훅이 한 번 원천에 묻고(learnKeySpace) 기기 임시 폴더에 둔다.
- * 파일 이름은 키의 해시라 키 값은 적지 않는다. 다른 훅은 둔 것만 읽는다(묻지 않는다: 고치기 직전처럼 잦은 훅이 원천을 부르지 않게).
- * sessionConfigNow(() => 자리들)는 키만 준 세션 설정에 프로젝트 이름을 채운 것(projectOfKeySpace)이다.
- * 키를 묻는 길(probe)은 선언의 원천 종류가 고른 것(깔린 원천 표의 probe, 조립 지점이 넘긴다)이고, 원천이 없으면 없다(묻지 않고 원천이 없다고 알린다).
- * 앞에 env·hookWait(HOOK_WAIT_RUNTIME)·원천 길(wire, wireRuntime)과 C.sessionDir·C.sessionConfigEnv·C.origin·C.originEnv·C.source(선언의 원천), 함수 sessionConfigOf·configKeyOf·keySpaceFileName·keySpaceOfCache·projectOfKeySpace와
- * 그 길의 함수(keyProbeFunctions)가 있어야 한다. 이 글은 길의 이름만 부른다(keyProbe)
+ * 원천 종류가 고른 키 묻는 길(KeyProbe)을 스크립트에 싣는다: 함수는 keyProbeFunctions로 옮기고(embedFunctions), 이 글이 그 이름을 묶어 \`keyProbe\`로 둔다(원천이 없으면 null).
+ * 세션 시작 훅이 붙인 키의 이름을 알릴 때 쓴다(제보함에 못 쓰는 키)
  */
 export function keyProbeFunctions(probe: KeyProbe | undefined): readonly ((...args: never[]) => unknown)[] {
   return probe ? [...probe.uses, probe.homeOfAnswer, probe.nameOfAnswer] : [];
 }
-const KEY_SPACE_BODY = `// 세션 설정의 원천 키(keys.source)가 가리키는 공간: 세션 시작에 한 번 원천에 묻고 기기 임시 폴더에 둔다(이름은 키의 해시)
-const KS = { fs: await import("node:fs"), path: await import("node:path"), os: await import("node:os"), crypto: await import("node:crypto") };
-const configKey = () => { const k = configKeyOf(sessionConfigOf(env[C.sessionConfigEnv]), C.sessionConfigEnv, env); return k.kind === "key" ? k.key : undefined; };
-const keySpaceFile = (k) => KS.path.join(KS.os.tmpdir(), C.sessionDir, keySpaceFileName(KS.crypto.createHash("sha256").update(k).digest("hex")));
-const keySpaceKnown = () => { const k = configKey(); if (!k) return undefined; try { return keySpaceOfCache(KS.fs.readFileSync(keySpaceFile(k), "utf8")); } catch { return undefined; } };
-async function learnKeySpace() {
-  // 프로젝트 id를 준 설정은 키의 공간을 묻지 않는다(id로 고른다, projectOfId)
-  const read = sessionConfigOf(env[C.sessionConfigEnv]);
-  if (read.kind === "ok" && read.config.projectId) return undefined;
-  const k = configKey();
-  if (!k || keySpaceKnown()) return undefined;
-  const o = (C.originEnv && env[C.originEnv]) || C.origin;
-  if (!o || !keyProbe || !wire) return "세션 설정의 원천 키로 프로젝트를 고르지 못했어요: 이 자리 선언에 원천(intent.source)이 없어요";
-  const r = await wire.send({ where: o, key: k, conf: C.source ?? {} }, keyProbe.call, hookWait(8000));
-  const got = keyProbe.homeOfAnswer(r);
-  if (got.kind !== "ok") return "세션 설정(" + C.sessionConfigEnv + ")의 원천 키로 프로젝트를 고르지 못했어요(" + got.reason + "). 짐작하지 않아요: 설정을 준 쪽(사람·환경)에 알려요";
-  try { KS.fs.mkdirSync(KS.path.dirname(keySpaceFile(k)), { recursive: true }); KS.fs.writeFileSync(keySpaceFile(k), JSON.stringify(got.space), { mode: 0o600 }); } catch {}
-  return undefined;
-}
-// 자리 목록(places, 함수)은 프로젝트 id나 키의 공간을 알 때만 읽는다(잦은 훅이 기기 자리 목록을 매번 읽지 않게)
+export const keyProbeRuntime = (probe: KeyProbe | undefined): string => `const keyProbe = ${probe ? `{ call: ${JSON.stringify(probe.call)}, homeOfAnswer: ${probe.homeOfAnswer.name}, nameOfAnswer: ${probe.nameOfAnswer.name} }` : "null"};`;
+/**
+ * 지금 세션 설정을 읽는 글 조각(훅 스크립트 둘이 같이 싣는다): 프로젝트 id를 줬으면 그 id를 가리키는 자리 이름을 채우고(projectOfId), 키만 줬으면 받지 않는다(keyOnlyRefused).
+ * 앞에 env와 C.sessionConfigEnv, 함수 sessionConfigOf·configKeyOf·projectOfId·keyOnlyRefused가 있어야 한다
+ */
+export const SESSION_CONFIG_NOW_RUNTIME = `// 자리 목록(places, 함수)은 프로젝트 id를 줬을 때만 읽는다(잦은 훅이 기기 자리 목록을 매번 읽지 않게)
 // 설정이 말한 키 자리가 비었으면 설정을 못 읽은 것과 같다(다른 키로 프로젝트를 고르지 않는다)
-const sessionConfigNow = (places) => { const r = sessionConfigOf(env[C.sessionConfigEnv]), k = configKeyOf(r, C.sessionConfigEnv, env); if (k.kind === "bad") return k; if (r.kind === "ok" && r.config.projectId) return projectOfId(r, places()); const ks = r.kind === "ok" ? keySpaceKnown() : undefined; return ks ? projectOfKeySpace(r, ks, places()) : r; };`;
-export const keySpaceRuntime = (probe: KeyProbe | undefined): string => `// 원천 종류가 고른 키 묻는 길: 주소와 답 풀이(원천이 없으면 null)
-const keyProbe = ${probe ? `{ call: ${JSON.stringify(probe.call)}, homeOfAnswer: ${probe.homeOfAnswer.name}, nameOfAnswer: ${probe.nameOfAnswer.name} }` : "null"};
-${KEY_SPACE_BODY}`;
+const sessionConfigNow = (places) => { const r = sessionConfigOf(env[C.sessionConfigEnv]), k = configKeyOf(r, C.sessionConfigEnv, env); if (k.kind === "bad") return k; return r.kind === "ok" && r.config.projectId ? projectOfId(r, places()) : keyOnlyRefused(r); };`;
 
 /**
  * 원천 길(SourceWire)을 스크립트에 싣는다: 함수는 embedFunctions로 옮기고(wireFunctions), 이 글이 그 이름을 묶어 `wire`로 둔다.

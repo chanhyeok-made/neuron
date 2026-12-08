@@ -33,7 +33,7 @@ import type { DnaModule } from "../domain/module";
 import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
 import { SELFTEST_ENV } from "../../contracts/selftest";
-import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, keyProbeFunctions, keySpaceRuntime, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
+import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
 import { builtCommitOf, LAUNCHER_FILE } from "../domain/pin";
 import { DNA_STAMP } from "../domain/stamp";
 import { ownOf } from "../../contracts/own";
@@ -67,8 +67,6 @@ export const BOOT_SAY = `세션 시작 글(훅이 넣는 프로젝트 메모리�
 /** 만든 스크립트의 글(순수 층이라 글로만 든다: 바깥 이름은 따옴표·globalThis로 적어 층 검사가 이 모듈의 가져오기로 읽지 않게) */
 function agentScript(c: DnaConfig, f: Facts): string {
   const m = metricsOf(c);
-  // 키의 공간을 묻는 길은 선언의 원천 종류가 고른다(모르는 종류는 멈춘다). 원천이 없으면 묻지 않는다
-  const keyAsk = c.intent?.source ? sources().keyProbeOf(c.intent.source.kind) : undefined;
   // 받은함에 넣고 읽는 요청도 같은 종류가 고른다(스크립트는 원천의 길·몸·답 모양을 모른다)
   const wireAt = c.intent?.source ? sources().sourceWireOf(c.intent.source.kind) : undefined;
   const conf = {
@@ -162,12 +160,12 @@ ${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();
 const C = ${JSON.stringify(conf)};
 ${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
-${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
+${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
 ${metricWireRuntime(assembly().metrics.wire)}
-${keySpaceRuntime(keyAsk)}
+${SESSION_CONFIG_NOW_RUNTIME}
 const read = (p) => { try { return readFileSync(p, "utf8"); } catch { return null; } };
 const mode = argv[2];
 // install-hooks --json(InstallHooksJson): 사람이 읽는 줄은 stderr로, 실패도 stdout 끝에 JSON 한 줄로(fail이 아래 판정 사실 검사에서 먼저 불리니 여기서 정한다)
@@ -245,11 +243,9 @@ async function start(f) {
   if (session) work({ t: "started", at: new Clock().toISOString(), root, dirty: gitChanged(), others: Object.fromEntries(devicePlaces().map((p) => [p.root, gitChanged(p.root)])) });
   // 세션을 연 폴더를 상태에 적는다(처음 한 번): 뒤의 훅이 지금 폴더(cwd)가 아니라 연 폴더로 폴더 주입자를 읽는다
   if (session) { const st = loadState(), next = openedState(st, openedFolder(sessionConfigOf(env[C.sessionConfigEnv]), f.cwd), myPlaces()); if (next !== st) saveState(next); }
-  // 세션 설정이 원천 키만 줬으면 그 키의 공간을 한 번 물어 둔다(뒤의 훅은 둔 것으로 프로젝트를 고른다)
-  const keyed = await learnKeySpace();
   // 세션 설정이 틀렸거나 세션 프로젝트를 고르지 못했으면 시작 글에 알린다(조용히 건너뛰지 않는다)
   const hooked = installTraceHook();
-  const told = [keyed, hooked, sessionConfigNotice(sessionConfigNow(allPlaces), C.sessionConfigEnv), sessionContext(loadState(), pickProject(injected(openedCwdOf(f)))).notice].filter(Boolean).map((text) => ({ kind: "context", text }));
+  const told = [hooked, sessionConfigNotice(sessionConfigNow(allPlaces), C.sessionConfigEnv), sessionContext(loadState(), pickProject(injected(openedCwdOf(f)))).notice].filter(Boolean).map((text) => ({ kind: "context", text }));
   const lost = await send([stamp({ kind: "session.started", rules: x.rules, index: x.index, chars: x.chars, start: startOf, commit: C.commit, ...(relay.trace ? { trace: relay.trace, parent: relay.parent } : {}), ...(fits(C.shape.model, input.model) ? { model: input.model } : {}) })]);
   // 재기를 못 보내면 조용히 쌓지 않고 세션 시작에 한 번 알린다(2026-11-06: 클라우드 네트워크 정책이 막아 임시 폴더에만 쌓였다가 컨테이너와 사라졌다)
   if (lost) told.push({ kind: "context", text: "재기: " + C.metrics.host + "로 보내지 못했어요(" + lost.error + "). 못 보낸 " + lost.queued + "개는 이 기기 임시 폴더에만 있어요" + (lost.dropped ? "(상한 " + C.spool.maxBytes / 1e6 + "MB를 넘어 오래된 " + lost.dropped + "개는 버렸어요)" : "") + ". 클라우드 세션이면 사람에게 한 번 말해요: 이 환경의 허용 도메인에 " + C.metrics.host.replace(/^https?:\\/\\//, "").replace(/\\/.*$/, "") + "를 더해요." });
@@ -520,7 +516,7 @@ const injected = (opened) => injectedCandidates({ config: sessionConfigNow(allPl
 const openedCwdOf = (f) => (f.moment === "session-start" ? f.cwd : undefined);
 const openedCwdOfInput = () => (input.hook_event_name === "SessionStart" && typeof input.cwd === "string" ? input.cwd : undefined);
 const myPlaces = () => [{ root, project: C.project, ...(C.id ? { id: C.id } : {}), ...(C.space ? { space: C.space } : {}) }];
-// 키의 공간으로 프로젝트 이름을 고를 때 보는 자리: 이 자리와 이 기기의 다른 자리(hoist가 적은 공간과 함께)
+// 프로젝트 id로 프로젝트 이름을 고를 때 보는 자리: 이 자리와 이 기기의 다른 자리(hoist가 적은 것)
 const allPlaces = () => [...myPlaces(), ...devicePlaces()];
 // 고치려는 파일이 든 표시된 자리(위로 올라가며 처음 만난 자리 표시, contracts/place): 어댑터는 파일이 있나만 보고, 주인·판정은 순수 층(knownPlaces·placeVerdict)이 한다
 // 자리 r의 입구(자리 폴더 이름이 판마다 다르다: 새 이름 먼저). 찾지 못하면 이 판이 입구를 두는 자리
@@ -731,7 +727,6 @@ function owned() {
   exit(r.status ?? 1);
 }
 async function inbox(f) {
-  await learnKeySpace(); // 세션 시작 훅끼리는 차례가 없다: 키의 공간을 아직 두지 않았으면 여기서도 묻는다(둔 뒤엔 묻지 않는다)
   if (pickProject(injected(openedCwdOf(f))).project !== C.project && loadState().project !== C.project) return;
   const titles = await received();
   if (titles.length) return { kind: "context", text: receivedSay(titles) };

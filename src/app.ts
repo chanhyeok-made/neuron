@@ -10,7 +10,7 @@ import { SESSION_DIR_ENV } from "./setup/domain/session-files";
 /** 조립 지점: 저장소 폴더와 환경 변수로 포트에 어댑터를 붙인다. 비밀(환경 변수)을 읽는 곳은 여기 하나다 */
 import { DEVICE_KEY_COMMAND } from "./setup/domain/agent-cli";
 import { deviceKeyFile } from "./setup/domain/script";
-import { configKeyOf, harnessesOf, keySpaceFileName, keySpaceOfCache, projectOfId, projectOfKeySpace, SESSION_CONFIG_ENV, type SessionConfigRead, sessionConfigOf, sourceKeyFor, type SourceSpace, type SpacedPlace } from "./contracts/session-config";
+import { configKeyOf, harnessesOf, keyOnlyRefused, keySpaceFileName, keySpaceOfCache, projectOfId, SESSION_CONFIG_ENV, type SessionConfigRead, sessionConfigOf, sourceKeyFor, type SourceSpace, type SpacedPlace } from "./contracts/session-config";
 import { askKeySpace, keep, keySpaceDir, readKept, sha256Hex } from "./setup/adapters/key-space";
 import type { ToolRun } from "./contracts/tool";
 import { sourceInbox } from "./feedback/adapters/source";
@@ -181,7 +181,7 @@ export function deviceKeyInto(env: Record<string, string | undefined>, readDevic
 
 /**
  * 원천 키가 가리키는 공간: 훅이 둔 것(기기 임시 폴더, 이름은 키의 해시)이 있으면 그것, 없으면 원천에 묻고 둔다.
- * 훅 스크립트(keySpaceRuntime)와 같은 파일 이름·같은 판단(원천 종류 kind가 고른 키 묻는 길, 모르는 종류는 멈춘다)이다
+ * 원천 종류 kind가 고른 키 묻는 길을 쓰고, 모르는 종류는 멈춘다(project 명령이 쓴다)
  */
 export async function keySpaceFor(origin: string, key: string, kind: string | undefined): Promise<{ kind: "ok"; space: SourceSpace } | { kind: "bad"; reason: string }> {
   const file = `${keySpaceDir()}/${keySpaceFileName(sha256Hex(key))}`;
@@ -206,19 +206,14 @@ export function devicePlacesOf(readDevice: (rel: string) => string | null): (Spa
 export const spacedPlaceOf = (c: DnaConfig): SpacedPlace => ({ project: c.project.name, ...(c.project.id ? { id: c.project.id } : {}), ...(c.intent?.space ? { space: c.intent.space } : {}) });
 
 /**
- * 지금 세션 설정(입구 하나): 원천 키(keys.source)를 줬으면 그 키의 공간으로 프로젝트 이름을 채운다(projectOfKeySpace, 훅과 같은 판단).
- * 키의 공간을 묻지 못하면 짐작하지 않고 bad와 까닭. origin·kind는 이 자리 선언의 원천(주소·종류), 자리 밖이면 넘긴 것
+ * 지금 세션 설정(입구 하나, 훅과 같은 판단): 프로젝트 id를 줬으면 그 id를 가리키는 자리 이름을 채우고(projectOfId), 키만 줬으면 받지 않는다(keyOnlyRefused).
+ * 원천 키는 읽을 권한일 뿐 프로젝트를 고르지 않는다(설계 문서 119070d6 판 6)
  */
-export async function sessionConfigNowFor(env: Env, origin: string, kind: string | undefined, places: readonly SpacedPlace[]): Promise<SessionConfigRead> {
+export function sessionConfigNowFor(env: Env, places: readonly SpacedPlace[]): SessionConfigRead {
   const read = sessionConfigOf(env[SESSION_CONFIG_ENV]);
   const k = configKeyOf(read, SESSION_CONFIG_ENV, env);
   if (k.kind === "bad") return k;
-  // 프로젝트 id를 줬으면 그 id로만 고른다: 키는 읽을 권한일 뿐 프로젝트를 말하지 않는다(설계 문서 119070d6 판 6)
-  if (read.kind === "ok" && read.config.projectId) return projectOfId(read, places);
-  if (k.kind === "none") return read;
-  const got = await keySpaceFor(origin, k.key, kind);
-  if (got.kind === "bad") return { kind: "bad", reason: `원천 키(${k.name})로 프로젝트를 고르지 못했어요: ${got.reason}` };
-  return projectOfKeySpace(read, got.space, places);
+  return read.kind === "ok" && read.config.projectId ? projectOfId(read, places) : keyOnlyRefused(read);
 }
 
 /** 원천 키가 아무 데도 없을 때(클라우드도 아니고 환경 변수도 키 파일도 없다): 이 기기에 키 파일을 두는 길을 말한다 */
