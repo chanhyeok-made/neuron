@@ -88,6 +88,8 @@ export interface ProjectStore {
   setGrants?(id: ProjectId, grants: readonly DocGrant[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 선반"을 통째로 바꾼다(dna receive). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setReceives?(id: ProjectId, receives: readonly Receive[]): Promise<Result<Record<never, never>>>;
+  /** 그 행의 "그리기"를 바꾼다(dna project draw, 걸음 4 자리 넘기기와 되돌리기). 값은 DRAW_NOW·DRAW_NEURON만. 걸음 8에 칸과 함께 걷는다 */
+  setDraw?(id: ProjectId, draw: typeof DRAW_NOW | typeof DRAW_NEURON): Promise<Result<Record<never, never>>>;
 }
 
 /** 선언과 목록의 어긋남(순수): 선언의 project.id·name·intent.home이 목록 행과 다르면 한 줄씩. 목록이 정본이라 선언을 고치라고 말한다 */

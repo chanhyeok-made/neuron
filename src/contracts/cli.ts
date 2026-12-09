@@ -56,7 +56,7 @@ export const CLI_COMMANDS = {
   home: { options: ["source"], flags: ["json"] },
   // start <이름> [--notion <쪽 주소>] [--at <폴더>] [--json]: 처음 쓰는 사람의 한 명령(집·조직 값 파일·프로젝트를 잇는다, src/start.ts)
   start: { options: ["notion", "at"], flags: ["json"] },
-  // project [--json]: 이 자리의 프로젝트 읽기 · project new <이름> --number <번호> [--json]: 새 에이전트의 프로젝트를 대화 없이(설정 키, contracts/project NewProjectJson)
+  // project [--json]: 이 자리의 프로젝트 읽기 · project new <이름> --number <번호> [--json]: 새 에이전트의 프로젝트를 대화 없이(설정 키, contracts/project NewProjectJson) · project draw <id> <neuron|지금>: 목록 행의 그리기(걸음 4 넘기기·되돌리기)
   places: { options: ["input"], flags: ["json"] },
   project: { options: ["number"], flags: ["json"] },
   "setup-key": { options: ["work", "name"], flags: [] },

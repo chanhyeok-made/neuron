@@ -121,6 +121,16 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
       expect(set).toEqual([["S", { "받는 문서": "doc-aaaa-1:read\ndoc-bbbb-2:tail" }]]);
     }
   });
+  it("그리기 쓰기: 칸이 없으면 글 칸을 먼저 더하고 값을 쓴다(넘기기·되돌리기)", async () => {
+    const added: unknown[] = [];
+    const set: unknown[] = [];
+    const read: DocSource = { read: async () => ({ ok: true as const, revision: 1, body: "", title: "프로젝트", fields: [], children: [], parent: null }) } as unknown as DocSource;
+    const store = sourceProjects(read, "L", undefined, { addFields: async (db: string, f: unknown) => { added.push([db, f]); return { ok: true }; }, set: async (id: string, v: unknown) => { set.push([id, v]); return { ok: true }; } } as never);
+    expect(await store.setDraw!("S", "neuron")).toEqual({ ok: true });
+    expect(await store.setDraw!("S", "지금")).toEqual({ ok: true });
+    expect(added).toEqual([["L", [{ name: "그리기", type: "text" }]], ["L", [{ name: "그리기", type: "text" }]]]);
+    expect(set).toEqual([["S", { 그리기: "neuron" }], ["S", { 그리기: "지금" }]]);
+  });
   it("목록 행을 프로젝트로 읽고, .dna가 빈 행은 건너뛴다", () => {
     expect(projectsOfRows(listed)).toEqual([{ id: "P1", name: "demo", home: "H1", repo: "o/demo" }, { id: "P2", name: "other", home: "H2" }]);
   });

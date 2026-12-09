@@ -117,6 +117,13 @@ export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST,
         const r = await write.set(id, { [name]: receivesText(receives) });
         return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
       },
+      async setDraw(id: string, draw: typeof DRAW_NOW | typeof DRAW_NEURON) {
+        const name = PROJECT_LIST_FIELDS.draw;
+        const f = await ensureText(name);
+        if (!f.ok) return f;
+        const r = await write.set(id, { [name]: draw });
+        return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
+      },
     } : {}),
   };
 }
