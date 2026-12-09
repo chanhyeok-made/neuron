@@ -42,3 +42,29 @@ describe("HTTP 부르는 쪽", () => {
     expect((await call("x.x.x", "GET", "/v1/proposals")).status).toBe(401);
   });
 });
+
+describe("웹 껍데기", () => {
+  let base = "", close: () => Promise<void>, stop: () => void;
+  beforeAll(async () => {
+    const p = await engine.open();
+    await migrate(p.owner);
+    const s = httpServer(door(await p.app()));
+    await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+    base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    close = p.close;
+    stop = () => s.close();
+  });
+  afterAll(async () => { stop(); await close(); });
+
+  it("껍데기는 열쇠 없이 CSP와 함께 내주고, 데이터 길은 여전히 열쇠가 있어야 한다", async () => {
+    const page = await fetch(`${base}/web`);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(page.headers.get("content-security-policy")).toContain("script-src 'self'");
+    expect(await page.text()).toContain('<script src="/web/app.js">');
+    expect((await fetch(`${base}/web/app.js`)).headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    expect((await fetch(`${base}/web/app.css`)).status).toBe(200);
+    expect((await fetch(`${base}/web`, { method: "POST" })).status).toBe(401);
+    expect((await fetch(`${base}/v1/index`)).status).toBe(401);
+  });
+});

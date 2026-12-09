@@ -7,6 +7,7 @@ import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
 import { type Caller, WHO } from "./shapes";
+import { serveWeb } from "./web";
 
 const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
 /** 본문 상한: 넘으면 읽기를 멈추고 413(공개 문 뒤에서 메모리를 지킨다) */
@@ -111,6 +112,8 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer): 
     try {
       const url = new URL(req.url ?? "/", "http://x");
       if (url.pathname === "/healthz") return send(res, 200, { ok: true });
+      // 웹 껍데기(데이터 없음)는 열쇠 없이 내준다: 데이터는 화면이 열쇠로 아래 /v1/*를 불러 받는다
+      if (serveWeb(url.pathname, req.method, res)) return;
       const caller = await callerOf(d, check, req);
       if (typeof caller === "string") return send(res, 401, { error: caller });
       // 그리기는 읽기만 한다(그린 것을 저장하지 않는다): 읽기만 허락한 확인표도 부른다
