@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { checkSupplierFiles, neuronAccessFor, neuronDocsFor, neuronRenderFor, neuronStoreFor, sha256Hex } from "./app";
+import { checkSupplierFiles, neuronAccessFor, neuronDocsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -92,6 +92,8 @@ import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTar
 import { runDerive } from "./setup/use-cases/derive";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
 import { renderDiff } from "./setup/use-cases/render-diff";
+import { drawChoice, drawSay, type DrawTrace, neuronFirst } from "./setup/use-cases/draw-switch";
+import type { DocSourceConfig } from "./setup/domain/source-config";
 import { orgPrint, renderDiffServer } from "./setup/use-cases/render-on";
 import { renderSync } from "./setup/use-cases/render-sync";
 import { applyProject, captured, checkProject, planProject, prepareProject, sessionFileTexts, instructionFilesMade, warmPrepare } from "./setup/use-cases/terraform";
@@ -900,8 +902,22 @@ if (cmd === "fields" && words.length === 1) {
 }
 // prepare: 세션 자리를 열 때 커밋하지 않는 지시 글을 원천에서 세운다(세션 설정의 프로젝트가 이 자리일 때만). 자리를 세우는 쪽(설정 스크립트·hoist·시작 훅)이 부른다.
 // --hook: 시작 훅으로 불렸다. 하네스가 지시 파일을 이미 읽은 뒤라 이번에 처음 세운 지시 글은 시작 글로도 싣고, 실패해도 세션을 막지 않는다
+/**
+ * 그리기 길(걸음 4 자리 넘기기, use-cases/draw-switch): 이 자리 프로젝트 행의 칸 "그리기"가 neuron이면 문서를 neuron에서 먼저 읽는다.
+ * neuron 길(확인표)은 세션 안의 시작 훅에만 있다(자리 지기의 답, 대화 14022255431fa9c1a42e 차례 2): 없으면 지금 원천으로 그리고 까닭(no-access)을 남긴다
+ */
+async function drawOf(): Promise<{ t: DrawTrace; neuron?: Exclude<ReturnType<typeof neuronSeatDocsFor>, { error: string }> }> {
+  const id = given?.id ?? config.project.id;
+  if (!id || !config.intent) return { t: drawChoice(undefined) };
+  const got = given ? { ok: true as const, project: given } : await (projectStoreFor(config.intent.source, process.env)?.get(id) ?? Promise.resolve({ ok: false as const, error: "프로젝트 목록을 읽을 키가 없어요" }));
+  const t = got.ok ? drawChoice(got.project) : drawChoice(null, got.error);
+  if (t.via !== "neuron") return { t };
+  const n = neuronSeatDocsFor(process.env);
+  return "error" in n ? { t: { via: "now", fallback: "no-access", detail: n.error, fellBack: 0 } } : { t, neuron: n };
+}
 /** 세션 설정의 프로젝트가 이 자리면 지시 글을 세운다(prepare와 run이 같이 쓴다). 멈춰도 까닭을 돌려준다 */
 async function prepareHere(files: typeof ports.files = ports.files, trace = true) {
+  const { t: draw, neuron } = await drawOf();
   const read = sessionRead;
   // 이 훅을 부른 하네스(하네스 계약): 늦게 세운 지시 글을 어느 파일에서 골라 어떤 모양으로 낼지 정한다
   const harness = harnessOf(process.env[HARNESS_ENV], read.kind === "ok" ? read.config.harness : undefined, harnessIds());
@@ -919,7 +935,7 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), hookSuppliers, ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
   let r: Awaited<ReturnType<typeof prepareProject>>;
   try {
-    r = await prepareProject(config, { ...ports, files }, session, tools());
+    r = await prepareProject(config, { ...ports, files, ...(neuron ? { docs: (src: DocSourceConfig) => neuronFirst(ports.docs(src), neuron, draw) } : {}) }, session, tools());
     if (execution && r.partial) throw new Error("불변 실행 묶음은 부분 준비를 허용하지 않아요");
     if (execution && !has("hook") && !r.problems.length && !r.partial && !r.skipped && r.executionFiles && trace && read.kind === "ok") {
       const capturedDeclaration = declaredJsonOf(execution.version === 2 ? config : rawDeclared ?? null);
@@ -932,9 +948,9 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   // 원천이 잠깐 막혀 기기의 사본으로 세웠으면 덜 된 세우기로 센다(재기 setup.prepared stale·network)
   const stale = staleReads.length && !r.problems.length && !r.skipped;
   const served = { reads: [...servedReads.values()], checked: checkedReads.size, now: Date.now(), hook: has("hook") };
-  if (trace) runTrace.event(stale ? preparedOf({ ...r, partial: [...(r.partial ?? []), ...staleReads.map((u) => u.id)] }, r.cause ?? "network", served) : preparedOf(r, r.cause, served));
+  if (trace) runTrace.event(stale ? preparedOf({ ...r, partial: [...(r.partial ?? []), ...staleReads.map((u) => u.id)] }, r.cause ?? "network", served, draw) : preparedOf(r, r.cause, served, draw));
   if (trace && r.context) runTrace.event(composedOf(r.context.bundle, r.context.chars));
-  return { r, harness, unread };
+  return { r, harness, unread, draw };
 }
 /** 시작 훅 뒤에 나란히 견주기를 띄우나: 이 자리를 세웠고(건너뜀·실패 아님) 선언에 원천이 있고 neuron 쓰기 길(전화망 확인표)이 있을 때만 */
 const compareInBackground = (r: { problems: readonly string[]; skipped?: string }) => !r.skipped && !r.problems.length && !!config.intent && !("error" in neuronAccessFor(process.env, "write"));
@@ -957,7 +973,7 @@ if (cmd === "prepare" && ownCode) {
 }
 if (cmd === "prepare") {
   const hook = has("hook");
-  const { r, harness, unread } = await prepareHere();
+  const { r, harness, unread, draw } = await prepareHere();
   const failed = r.problems.length ? `지시 글을 세우지 못했어요(\`${DNA_CLI} prepare\`로 다시 세워요): ${r.problems.join("; ")}` : "";
   const say = [
     r.skipped ? `세우지 않았어요: ${r.skipped}${r.changes.length ? `. 남은 세션 파일을 걷었어요(${r.changes.map((c) => c.path).join(", ")})` : ""}` : "",
@@ -965,6 +981,8 @@ if (cmd === "prepare") {
     staleReads.length ? staleSay(staleReads, Date.now()) : "",
     // 사본의 나이: 이 자리를 세웠을 때만(세션 프로젝트가 아닌 자리의 군말은 싣지 않는다)
     r.skipped ? "" : servedSay([...servedReads].map(([id, at]) => ({ id, at })), Date.now()),
+    // 넘긴 자리가 지금 원천으로 돌아갔거나 칸 값을 모르면(조정 답, 대화 63f5be317c5ed412f6fe 차례 90): 조용히 지금 길로 그리지 않는다
+    r.skipped ? "" : drawSay(draw),
     r.partial ? `원천을 잠깐 못 읽어(네트워크) 지난번 세운 지시 글로 열렸어요. 원천의 지금 판이 아닐 수 있어요: ${r.partial.join("; ")}` : "",
     // 빠진 필수 부분: 저장소 없는 자리는 check를 돌지 않아 여기가 그 자리 세션이 아는 유일한 곳이다(전화 대화 de10ef847f9621bea87d)
     !r.skipped && fromSource.missing.length ? missingSay(fromSource.missing) : "",

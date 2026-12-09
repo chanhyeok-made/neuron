@@ -277,6 +277,12 @@ describe("층이 한 일 → 초안", () => {
     expect(preparedOf({ problems: [], changes: [] }, undefined, { reads: [now - 30_000, now - 125_400], checked: 1, now, hook: true })).toMatchObject({ served: 2, checked: 1, age: 125, hook: "session-start" });
     expect(preparedOf({ problems: [], changes: [] }, undefined, { reads: [], now })).not.toHaveProperty("age");
     expect(checkEvent({ ...preparedOf({ problems: [], changes: [] }, undefined, { reads: [now - 1000], now, hook: true }) }, SHAPE)).toEqual([]);
+    // 걸음 4 그리기 길: 고른 길·돌아간 까닭·돌아가 읽은 수가 칸으로 나가고, 모양 검사를 지난다
+    const drew = preparedOf({ problems: [], changes: [] }, undefined, { reads: [], now }, { via: "neuron", fallback: "timeout", fellBack: 3 });
+    expect(drew).toMatchObject({ via: "neuron", fallback: "timeout", fellBack: 3 });
+    expect(checkEvent(drew, SHAPE)).toEqual([]);
+    expect(preparedOf({ problems: [], changes: [] }, undefined, { reads: [], now }, { via: "now", fellBack: 0 })).not.toHaveProperty("fallback");
+    expect(checkEvent({ ...drew, fallback: "guess" } as never, SHAPE)).not.toEqual([]);
   });
   it("새 그리기 나란히: 다름 0이면 success, 다름이 있으면 failure, 못 읽었으면 견주지 않고 skipped(못 읽은 수)", () => {
     const diff = { ok: true as const, files: 12, same: 11, differ: [{}], onlyNow: [], onlyNeuron: ["x"], judges: 8, judgeDiffer: [{}, {}] };

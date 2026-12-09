@@ -97,6 +97,12 @@ export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: s
   return "error" in a ? a : neuronSource(neuronGet(a.url, a.bearer));
 }
 
+/** 넘긴 자리의 prepare가 문서를 먼저 읽는 neuron(걸음 4): 읽은 문서는 지금 원천 포트처럼 시작 낭비 기록(START_LEDGER)에 남긴다 */
+export function neuronSeatDocsFor(env: Env): DocSource | { error: string } {
+  const n = neuronDocsFor(env);
+  return "error" in n ? n : ledgeredDocs(n, env[START_LEDGER_ENV])!;
+}
+
 /** neuron 서버 그리기를 부르는 길(걸음 2 ②, render diff --server): 그리기는 읽기만 하니 읽기 확인표로 */
 export function neuronRenderFor(env: Env, keyEnv?: string): ((req: unknown) => Promise<unknown>) | { error: string } {
   const a = neuronAccessFor(env, "read", keyEnv);

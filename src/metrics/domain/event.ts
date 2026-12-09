@@ -58,6 +58,10 @@ export const VERDICTS = ["allow", "block", "note", "none"] as const;
 export const CRASH_STAGES = ["launch", "judge", "output", "entry"] as const;
 /** 원천을 못 읽은 까닭(2층 ReadCause와 같은 말) */
 export const READ_CAUSES = ["missing", "auth", "network"] as const;
+/** 세우기가 문서를 읽은 길(걸음 4 자리 넘기기, setup/use-cases/draw-switch): 지금 원천 · neuron 먼저 */
+export const DRAW_VIAS = ["now", "neuron"] as const;
+/** 지금 원천으로 돌아간 까닭: 못 닿음 · 상한 넘김 · neuron에 없는 문서 · neuron 길(확인표)이 없음 · 칸 값을 모름 · 칸(프로젝트 목록 행)을 못 읽음 */
+export const DRAW_FALLBACKS = ["unreachable", "timeout", "unread", "no-access", "bad-switch", "no-switch"] as const;
 /** 세우기 결과: 세움 · 같아서 둠 · 옛 글로 열림(네트워크) · 실패 · 세션 프로젝트가 아니라 건너뜀 */
 export const SETUP_OUTCOMES = ["made", "same", "stale", "failed", "skipped"] as const;
 /** 일의 끝: 성공 · 실패 · 시간 넘김 · 건너뜀 · 멈춤(CI에서 취소) */
@@ -143,6 +147,10 @@ export type EventDraft = {
   served?: number;
   /** setup.prepared: served 가운데 원천의 표(바뀌었나 묻기, 요청 하나)로 바뀌지 않았음을 확인하고 쓴 수(그 나이는 0이라 age에 들지 않는다) */
   checked?: number;
+  /** setup.prepared: 문서를 읽은 길 · 지금 원천으로 돌아간 까닭(처음 것) · 돌아가 읽은 문서 수(걸음 8에 지금 길을 걷을 때 없앤다) */
+  via?: (typeof DRAW_VIAS)[number];
+  fallback?: (typeof DRAW_FALLBACKS)[number];
+  fellBack?: number;
   /** source.read: 문서 수 · 행 수 · 바이트 · 까닭마다 못 읽은 수 · 원천 어댑터 */
   docs?: number;
   rows?: number;
@@ -239,7 +247,7 @@ export const SHAPE = {
     name: { t: "re", re: "^[A-Za-z0-9_.-]{1,100}$" },
     ms: { t: "int" }, chars: { t: "int" }, calls: { t: "int" }, turns: { t: "int" }, size: { t: "int" }, tests: { t: "int" }, failed: { t: "int" },
     changed: { t: "int" }, docs: { t: "int" }, rows: { t: "int" }, bytes: { t: "int" }, always: { t: "int" }, indexed: { t: "int" }, pathRules: { t: "int" },
-    exit: { t: "int" }, errors: { t: "int" }, notes: { t: "int" }, woke: { t: "int" }, served: { t: "int" }, checked: { t: "int" }, dropped: { t: "pos" }, queued: { t: "pos" }, age: { t: "int" },
+    exit: { t: "int" }, errors: { t: "int" }, notes: { t: "int" }, woke: { t: "int" }, served: { t: "int" }, checked: { t: "int" }, fellBack: { t: "int" }, dropped: { t: "pos" }, queued: { t: "pos" }, age: { t: "int" },
     files: { t: "int" }, same: { t: "int" }, differ: { t: "int" }, onlyNow: { t: "int" }, onlyNeuron: { t: "int" }, judged: { t: "int" }, judgeDiffer: { t: "int" }, missed: { t: "int" },
     bytes_total: { t: "int" }, bytes_memory: { t: "int" }, memory_reads: { t: "int" }, superseded_rows: { t: "int" }, duplicate_lines: { t: "int" }, index_chars: { t: "int" },
     rev: { t: "pos" },
@@ -263,6 +271,8 @@ export const SHAPE = {
     crashed: { t: "enum", of: CRASH_STAGES },
     outcome: { t: "enum", of: [...OUTCOMES, ...SETUP_OUTCOMES] },
     reason: { t: "enum", of: READ_CAUSES },
+    via: { t: "enum", of: DRAW_VIAS },
+    fallback: { t: "enum", of: DRAW_FALLBACKS },
     command: { t: "enum", of: COMMANDS },
     job: { t: "enum", of: CI_JOBS },
     rules: { t: "list", re: "^[a-z]+:[a-z0-9][a-z0-9.-]*@[1-9][0-9]{0,5}$", what: "`id@판`" },
@@ -292,7 +302,7 @@ export const SHAPE = {
     "tool.called": ["tool", "name", "size", "error", "sub"],
     "hook.ran": ["hook", "verdict", "judges", "crashed", "calls", "failed", "hooks", "blocked", "again"],
     "guard.tested": ["outcome", "tests", "failed"],
-    "setup.prepared": ["outcome", "reason", "changed", "served", "checked", "age", "hook"],
+    "setup.prepared": ["outcome", "reason", "changed", "served", "checked", "age", "hook", "via", "fallback", "fellBack"],
     "source.read": ["docs", "rows", "bytes", "unread", "adapter"],
     "context.composed": ["parts", "chars", "always", "indexed", "pathRules"],
     "command.ran": ["command", "exit", "reason", "errors", "notes"],

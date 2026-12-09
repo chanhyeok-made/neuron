@@ -3,7 +3,7 @@
  * 받는 모양은 구조로만 적는다(층의 타입을 가져오지 않는다). 싣는 것은 열거·수뿐이다(경로·글은 싣지 않는다)
  * @intent rule:dna.measure-events@1 principle:code.ports-adapters@1
  */
-import { CI_JOBS, COMMANDS, type EventDraft, OUTCOMES, READ_CAUSES } from "./event";
+import { CI_JOBS, COMMANDS, type DRAW_FALLBACKS, type DRAW_VIAS, type EventDraft, OUTCOMES, READ_CAUSES } from "./event";
 
 /** dna 명령 하나(뿌리 span): 명령 이름(모르면 other) · 끝난 코드 */
 export function commandOf(name: string | undefined, exit: number): EventDraft {
@@ -18,11 +18,11 @@ export function commandOf(name: string | undefined, exit: number): EventDraft {
  * 띄우는 쪽이 앞 준비를 건너뛰었는지 몰라도 시작 훅의 이 칸으로 사본이 얼마나 낡았나를 가른다(전화 대화 56be89deb4e207daa3f5 차례 17).
  * checked: served 가운데 원천의 표로 확인하고 쓴 수(사본 층이 그 때를 확인한 때로 준다, 2026-11-26 바뀌었나 묻기). hook: 하네스 훅으로 불렸으면(prepare --hook) 그 때
  */
-export function preparedOf(r: { problems: readonly string[]; changes: readonly unknown[]; skipped?: string; partial?: readonly string[] }, cause?: string, served: { reads: readonly number[]; checked?: number; now: number; hook?: boolean } = { reads: [], now: 0 }): EventDraft {
+export function preparedOf(r: { problems: readonly string[]; changes: readonly unknown[]; skipped?: string; partial?: readonly string[] }, cause?: string, served: { reads: readonly number[]; checked?: number; now: number; hook?: boolean } = { reads: [], now: 0 }, draw?: { via: (typeof DRAW_VIAS)[number]; fallback?: (typeof DRAW_FALLBACKS)[number]; fellBack: number }): EventDraft {
   const outcome = r.skipped ? "skipped" : r.problems.length ? "failed" : r.partial?.length ? "stale" : r.changes.length ? "made" : "same";
   const reason = (READ_CAUSES as readonly string[]).includes(cause ?? "") ? (cause as (typeof READ_CAUSES)[number]) : undefined;
   const age = served.reads.length ? Math.max(0, Math.round((served.now - Math.min(...served.reads)) / 1000)) : undefined;
-  return { kind: "setup.prepared", source: "cli", outcome, changed: r.changes.length, ...(reason ? { reason } : {}), served: served.reads.length, checked: served.checked ?? 0, ...(age !== undefined ? { age } : {}), ...(served.hook ? { hook: "session-start" as const } : {}) };
+  return { kind: "setup.prepared", source: "cli", outcome, changed: r.changes.length, ...(reason ? { reason } : {}), served: served.reads.length, checked: served.checked ?? 0, ...(age !== undefined ? { age } : {}), ...(served.hook ? { hook: "session-start" as const } : {}), ...(draw ? { via: draw.via, ...(draw.fallback ? { fallback: draw.fallback } : {}), fellBack: draw.fellBack } : {}) };
 }
 
 /** 맥락 조립(3층) → context.composed: 늘 싣는 의도 수(색인 제외) · 색인으로만 실린 의도 수 · 경로 규칙 수 · 지시 글 글자 수 */

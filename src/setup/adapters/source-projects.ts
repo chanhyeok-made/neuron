@@ -7,7 +7,7 @@ import { DNA_PROJECT_LIST } from "../../contracts/org";
 import { PROJECT_LIST_FIELDS, type DocGrant, type ProjectRecord, type ProjectStore, type Receive } from "../domain/source-schema";
 import { grantsOf, grantsText } from "../domain/doc-grants";
 import { receivesOf, receivesText } from "../domain/receives";
-import { SHELF_KIND } from "../../contracts/project";
+import { DRAW_NEURON, DRAW_NOW, SHELF_KIND } from "../../contracts/project";
 import type { DocSource, Source, SourceWrites } from "../ports";
 
 // 목록의 칸 이름은 dna 말(domain/source-schema PROJECT_LIST_FIELDS, dna 집을 세울 때도 같은 칸). 받는 문서의 판정은 domain/doc-grants
@@ -29,7 +29,10 @@ export function projectsOfRows(rows: readonly { id: string; title: string; value
     const kind = !k ? {} : k === SHELF_KIND ? { kind: "shelf" as const } : { kindError: `종류 "${k}"를 몰라요(비우거나 "${SHELF_KIND}")` };
     const rv = receivesOf(String(r.values[PROJECT_LIST_FIELDS.receives] ?? ""));
     const receives = rv.ok ? (rv.receives.length ? { receives: rv.receives } : {}) : { receivesError: rv.error };
-    return home ? [{ id: r.id, name: r.title.trim(), home, ...(repo ? { repo } : {}), ...(number ? { number } : {}), ...(reads.length ? { reads } : {}), ...grants, ...kind, ...receives }] : [];
+    // 그리기(걸음 4 스위치): 비거나 "지금"이면 기본(지금 원천), 모르는 값은 까닭만 싣는다(조용히 지금 길로 넘어가지 않게 prepare가 시작 글에 알린다)
+    const dw = String(r.values[PROJECT_LIST_FIELDS.draw] ?? "").trim();
+    const draw = !dw || dw === DRAW_NOW ? {} : dw === DRAW_NEURON ? { draw: "neuron" as const } : { drawError: `그리기 "${dw}"를 몰라요(비우거나 "${DRAW_NOW}"·"${DRAW_NEURON}")` };
+    return home ? [{ id: r.id, name: r.title.trim(), home, ...(repo ? { repo } : {}), ...(number ? { number } : {}), ...(reads.length ? { reads } : {}), ...grants, ...kind, ...receives, ...draw }] : [];
   });
 }
 

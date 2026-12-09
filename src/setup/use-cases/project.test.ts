@@ -94,6 +94,15 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     const rows = [{ id: "R", title: "review", values: { ".dna": "HR", "읽는 프로젝트": [{ id: "P1", title: "demo", values: {} }, "P2"] } }, { id: "P1", title: "demo", values: { ".dna": "H1", "읽는 프로젝트": [] } }];
     expect(projectsOfRows(rows)).toEqual([{ id: "R", name: "review", home: "HR", reads: ["P1", "P2"] }, { id: "P1", name: "demo", home: "H1" }]);
   });
+  it("그리기 칸: 비거나 지금이면 싣지 않고, neuron이면 draw, 모르는 값은 그 행에 까닭만 싣는다", () => {
+    const rows = [["A", ""], ["B", "지금"], ["C", "neuron"], ["D", "서버"]].map(([id, v]) => ({ id: id!, title: id!.toLowerCase(), values: { ".dna": `H${id}`, 그리기: v } }));
+    expect(projectsOfRows(rows)).toEqual([
+      { id: "A", name: "a", home: "HA" },
+      { id: "B", name: "b", home: "HB" },
+      { id: "C", name: "c", home: "HC", draw: "neuron" },
+      { id: "D", name: "d", home: "HD", drawError: '그리기 "서버"를 몰라요(비우거나 "지금"·"neuron")' },
+    ]);
+  });
   it("받는 문서(글 칸)를 읽고, 틀린 칸은 그 행에 까닭만 싣는다(다른 행은 그대로)", () => {
     const rows = [{ id: "S", title: "helper", values: { ".dna": "HS", "받는 문서": "doc-aaaa-1:read\ndoc-bbbb-2:tail" } }, { id: "X", title: "x", values: { ".dna": "HX", "받는 문서": "doc-aaaa-1:own" } }, { id: "P", title: "p", values: { ".dna": "HP", "받는 문서": "" } }];
     const got = projectsOfRows(rows);
