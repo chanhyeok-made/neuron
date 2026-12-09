@@ -21,6 +21,13 @@ export const neuronGet = (url: string, bearer: NeuronBearer, fetcher: typeof fet
   return r.json();
 };
 
+/** neuron 서버 그리기(POST /v1/renders, 계약 contracts/render)를 부르는 길: 본문을 보내고 응답 JSON을 돌려준다(모양은 쓰임새가 경계에서 본다). 실패는 던진다 */
+export const neuronRender = (url: string, bearer: NeuronBearer, fetcher: typeof fetch = fetch) => async (req: unknown): Promise<unknown> => {
+  const r = await fetcher(`${url.replace(/\/$/, "")}/v1/renders`, { method: "POST", body: JSON.stringify(req), headers: { authorization: `Bearer ${await bearer()}`, "content-type": "application/json" } });
+  if (!r.ok) throw new Error(`neuron POST /v1/renders ${r.status}: ${await r.text()}`);
+  return r.json();
+};
+
 const READ_ONLY = "neuron 원천은 나란히 도는 동안 읽기만 해요(쓰기는 지금 원천이 정본)";
 
 export function neuronSource(get: NeuronGet): Source {

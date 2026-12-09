@@ -6,13 +6,15 @@
  *   승인 단계의 기한은 시각이 와야 일어나는 일이라 30초마다 쓸기(sweep)가 기한 지난 제안이 있는 조직만 다시 판정한다
  * - issue-key <조직> <열쇠 id>: 앱 역할 주소로 조직을 (없으면) 만들고 NEURON_KEY의 원문을 열쇠로 등록한다(해시만 저장, 화면엔 조직/열쇠 id만).
  *   원문은 금고가 만들어 {{vault:…}}로 넘긴다: 원문이 운영자 화면·기록에 남지 않게(파드 안에서 부른다. 가입 길이 생기기 전까지)
- * @intent principle:data.fail-loudly@1
+ * - serve는 그리기(POST /v1/renders, server/src/render.ts)도 단다: 이 꾸러미의 입구·조직 값으로 그린다
+ * @intent principle:data.fail-loudly@1 principle:code.contain-failure@1
  */
 import { assertionVerifier, fetchJwks } from "./assertion";
 import { door } from "./door";
 import { httpServer } from "./http";
 import { migrate } from "./migrate";
 import { openPostgres } from "./postgres";
+import { openRenderer } from "./render";
 
 async function main(cmd: string | undefined, args: string[]): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -32,7 +34,9 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     const d = door(sql);
     // 받는 이름(NEURON_AUD: neuron·neuron-staging)이 있을 때만 전화망 확인표를 받는다. 없으면 열쇠만(그렇다고 알린다)
     const aud = process.env.NEURON_AUD;
-    const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined);
+    // 그리기(POST /v1/renders)를 달지 못하면 나머지 문은 그대로 열고 그리기만 501로 둔다(한 부분의 실패는 그 안에, principle:code.contain-failure)
+    const render = await openRenderer().catch((e: unknown) => { console.error(`neuron: 그리기를 달지 못했어요(POST /v1/renders는 501): ${e instanceof Error ? e.message : String(e)}`); return undefined; });
+    const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined, render);
     if (!aud) console.log("neuron: NEURON_AUD가 없어 전화망 확인표는 받지 않아요(열쇠만)");
     const port = Number(process.env.PORT ?? 8080);
     await new Promise<void>((ok) => server.listen(port, ok));

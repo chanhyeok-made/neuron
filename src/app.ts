@@ -12,11 +12,13 @@ import { DEVICE_KEY_COMMAND } from "./setup/domain/agent-cli";
 import { deviceKeyFile } from "./setup/domain/script";
 import { configKeyOf, harnessesOf, keyOnlyRefused, keySpaceFileName, keySpaceOfCache, projectOfId, SESSION_CONFIG_ENV, type SessionConfigRead, sessionConfigOf, sourceKeyFor, type SourceSpace, type SpacedPlace } from "./contracts/session-config";
 import { askKeySpace, keep, keySpaceDir, readKept, sha256Hex } from "./setup/adapters/key-space";
+/** sha256 16진수(순수 쓰임새에 넣는 해시, 예: 서버 그리기의 조직 값 지문) */
+export { sha256Hex };
 import type { ToolRun } from "./contracts/tool";
 import { sourceInbox } from "./feedback/adapters/source";
 import type { FeedbackInbox } from "./feedback/ports";
 import { httpRemote } from "./setup/adapters/http";
-import { type NeuronBearer, neuronGet, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
+import { type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
 import { assertionBearer } from "./setup/adapters/neuron-assertion";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
@@ -95,6 +97,12 @@ export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: s
   return "error" in a ? a : neuronSource(neuronGet(a.url, a.bearer));
 }
 
+/** neuron 서버 그리기를 부르는 길(걸음 2 ②, render diff --server): 그리기는 읽기만 하니 읽기 확인표로 */
+export function neuronRenderFor(env: Env, keyEnv?: string): ((req: unknown) => Promise<unknown>) | { error: string } {
+  const a = neuronAccessFor(env, "read", keyEnv);
+  return "error" in a ? a : neuronRender(a.url, a.bearer);
+}
+
 /** neuron에 들이는 길(걸음 2 자리마다): 쓰기 확인표로(쓰기 표는 읽기도 된다) */
 export function neuronStoreFor(env: Env, keyEnv?: string): NeuronStore | { error: string } {
   const a = neuronAccessFor(env, "write", keyEnv);
@@ -105,8 +113,7 @@ export function neuronStoreFor(env: Env, keyEnv?: string): NeuronStore | { error
 export const tools = () => TOOLS;
 
 /** 꾸러미 파일(읽기만): 조직이 싣는 사본(COPIES_DIRS 아래)은 문이 받은 사본 뿌리, 나머지(틀 코드·package.json)는 이 꾸러미 폴더 */
-function bundledFiles(): NonNullable<Ports["bundled"]> {
-  const own = new URL("..", import.meta.url).pathname;
+export function bundledFiles(own: string = new URL("..", import.meta.url).pathname): NonNullable<Ports["bundled"]> {
   const pkg = nodeFiles(own), copies = nodeFiles(copiesRootOr(own));
   const at = (p: string) => (COPIES_DIRS.some((d) => p === d || p.startsWith(`${d}/`)) ? copies : pkg);
   return { read: (p) => at(p).read(p), list: (d) => at(d).list(d) };

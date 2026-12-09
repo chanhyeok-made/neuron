@@ -28,7 +28,9 @@ export type RenderDiff =
  * 그린 것: 파일들(경로 → 글, 지금 파일을 모르는 것으로 두고(새로 짓는 꼴) 판 표시는 빼서 두 길이 같은 바탕에서 견준다)과 판정마다의 훅.
  * 훅은 고른 하네스의 파일로도 나오지만, 판정으로 따로 견주어 고르지 않은 하네스에 실릴 훅까지 본다
  */
-function rendered(c: DnaConfig, facts: Parameters<typeof compose>[1], d: Draw) {
+export type Drawn = { files: ReadonlyMap<string, string>; judges: ReadonlyMap<JudgeId, readonly string[]> };
+/** 순수: 자리와 서버(POST /v1/renders)가 같은 함수로 그린다(principle:code.one-implementation) */
+export function drawn(c: DnaConfig, facts: Parameters<typeof compose>[1], d: Draw = { modules: MODULES }): Drawn {
   const made = compose(c, facts, d.modules, d.agents);
   const files = new Map(planEdits(made.edits, () => null, null).filter((ch) => ch.kind !== "delete").map((ch) => [ch.path, ch.text]));
   const line = (h: Hook) => `${h.event} ${h.run}${h.async ? " async" : ""}${h.timeoutSec ? ` ${h.timeoutSec}s` : ""}`;
@@ -70,7 +72,11 @@ export async function renderDiff(c: DnaConfig, p: Ports, neuron: DocSource, tool
   const [fNow, fNeuron] = await Promise.all([gatherFacts(c, p, d.modules, tools), gatherFacts(c, { ...p, docs: (s) => neuronPath(p.docs(s), neuron) }, d.modules, tools)]);
   const unreadNow = unreadable(fNow), unreadNeuron = unreadable(fNeuron);
   if (unreadNow.length || unreadNeuron.length) return { ok: false, unreadNow, unreadNeuron };
-  const now = rendered(c, fNow, d), neu = rendered(c, fNeuron, d);
+  return compareDrawn(drawn(c, fNow, d), drawn(c, fNeuron, d));
+}
+
+/** 두 그린 것의 견줌(순수): 파일마다 줄 다름, 판정마다 훅 다름. 지금 길과 neuron 길(자리에서 그린 것이든 서버가 그린 것이든)을 같은 셈으로 센다 */
+export function compareDrawn(now: Drawn, neu: Drawn): Extract<RenderDiff, { ok: true }> {
   const a = now.files, b = neu.files;
   const differ: FileDiff[] = [];
   let same = 0;

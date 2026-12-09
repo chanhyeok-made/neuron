@@ -1,6 +1,7 @@
 /** HTTP 문(스스로 띄운 서버·우리 서비스 꼴): 열쇠로 부르는 쪽을 찾고 문(door)만 부른다. 판단은 문과 DB에 있다 @intent principle:code.one-api@1 principle:code.checked-at-boundary@1 */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { MemoryRow } from "../../src/contracts/memory";
+import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../src/contracts/render";
 import { proposalIn } from "./approval";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO } from "./door";
@@ -102,13 +103,25 @@ async function callerOf(d: Door, check: AssertionCheck | undefined, req: Incomin
   return r.ok ? r.caller : r.reason;
 }
 
-export function httpServer(d: Door, check?: AssertionCheck): Server {
+/** 서버 그리기 포트(계약 src/contracts/render): 부른 쪽이 볼 수 있는 항목·관계 줄로 그린다. 입구가 조직 값·조립을 둔 뒤에 단다(없으면 이 서버는 그리지 않는다) */
+export type Renderer = (req: RenderRequest, items: Awaited<ReturnType<Door["listItems"]>>, links: Awaited<ReturnType<Door["links"]>>) => RenderResponse;
+
+export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer): Server {
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://x");
       if (url.pathname === "/healthz") return send(res, 200, { ok: true });
       const caller = await callerOf(d, check, req);
       if (typeof caller === "string") return send(res, 401, { error: caller });
+      // 그리기는 읽기만 한다(그린 것을 저장하지 않는다): 읽기만 허락한 확인표도 부른다
+      if (url.pathname === "/v1/renders") {
+        if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });
+        if (!render) return send(res, 501, { error: "이 서버는 그리기를 달지 않았어요" });
+        const v = renderRequestIn(await json(req));
+        if (typeof v === "string") return send(res, 400, { error: v });
+        const [items, links] = await Promise.all([d.listItems(caller), d.links(caller)]);
+        return send(res, 200, render(v, items, links));
+      }
       if (caller.readOnly && req.method !== "GET") return send(res, 403, { error: "읽기만 허락한 확인표예요(scope read)" });
       const mem = /^\/v1\/memory\/([^/]+)$/.exec(url.pathname);
       if (mem) {

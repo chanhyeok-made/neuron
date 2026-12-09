@@ -3,5 +3,11 @@
 !package-lock.json
 !tsconfig.json
 !server/
-!src/contracts/
+!src/
+!bin/
+!intents/
+!skills/
+!docs/
+!LICENSE
+!NOTICE
 server/dist/

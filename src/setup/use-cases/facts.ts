@@ -12,7 +12,7 @@ import type { KeyView, Result } from "../domain/source-schema";
 import { readPlaced } from "../../contracts/place";
 
 /** scope session: 세션을 세울 때(prepare). 검사에만 쓰는 문서(checkOnly)는 읽지 않는다(시작마다 쓰지 않을 원천 읽기를 하지 않게) */
-const wantsOf = (c: DnaConfig, modules: readonly DnaModule[], scope?: "session") => {
+export const wantsOf = (c: DnaConfig, modules: readonly DnaModule[], scope?: "session") => {
   const wanted = modules.filter((m) => m.enabled(c) && m.wants).map((m) => m.wants!(c));
   return scope === "session" ? wanted.map((w) => (w.docs ? { ...w, docs: w.docs.map((d) => (d.checkOnly?.length ? { ...d, ids: d.ids.filter((id) => !d.checkOnly!.includes(id)) } : d)).filter((d) => d.ids.length) } : w)) : wanted;
 };
@@ -35,6 +35,13 @@ export function warmFacts(c: DnaConfig, p: Ports, modules: readonly DnaModule[],
     if (reader) keyed.set(env, reader);
   }
   for (const reader of keyed.values()) { quiet(reader.daysLeft?.()); quiet(reader.whoami?.()); }
+}
+
+/** 꾸러미 파일 사실(모듈이 wants.bundled·bundledDirs로 말한 것): 자리의 모으기와 서버 그리기(자기 꾸러미에서 읽는다)가 같이 쓴다 */
+export function bundledFacts(wants: ReturnType<typeof wantsOf>, b: Ports["bundled"]): { bundled: Record<string, string | null>; bundledListed: Record<string, readonly string[]> } {
+  const bundledListed = Object.fromEntries([...new Set(wants.flatMap((w) => w.bundledDirs ?? []))].map((d) => [d, b?.list?.(d) ?? []]));
+  const bundled = Object.fromEntries([...new Set([...wants.flatMap((w) => w.bundled ?? []), ...Object.values(bundledListed).flat()])].map((f) => [f, b?.read(f) ?? null]));
+  return { bundled, bundledListed };
 }
 
 export async function gatherFacts(c: DnaConfig, p: Ports, modules: readonly DnaModule[], tools: readonly ToolSpec[], scope?: "session"): Promise<Facts> {
@@ -83,8 +90,7 @@ export async function gatherFacts(c: DnaConfig, p: Ports, modules: readonly DnaM
   for (const [k, d] of views) { const v = await d; if (!v) continue; if (!v.ok) { keyErrors[k] = v.error; continue; } keyViews[k] = v.key; const s = keySpaceOf(v.key); if (s) keySpace[k] = s; }
   const files = Object.fromEntries([...new Set([...wants.flatMap((w) => w.files ?? []), ...agentFilesOf(c)])].map((f) => [f, readPlaced(f, (x) => p.files.read(x))]));
   const listed = Object.fromEntries([...new Set([...wants.flatMap((w) => w.dirs ?? []), ...agentDirsOf(c)])].map((d) => [d, p.files.list(d)]));
-  const bundledListed = Object.fromEntries([...new Set(wants.flatMap((w) => w.bundledDirs ?? []))].map((d) => [d, p.bundled?.list?.(d) ?? []]));
-  const bundled = Object.fromEntries([...new Set([...wants.flatMap((w) => w.bundled ?? []), ...Object.values(bundledListed).flat()])].map((f) => [f, p.bundled?.read(f) ?? null]));
+  const { bundled, bundledListed } = bundledFacts(wants, p.bundled);
   const remote = Object.fromEntries(remoteEntries);
   // CI 비밀(dna를 받는 토큰·새 판 받기 App)도 본다: 있으면 "비밀을 넣어요" 할 일을 띄우지 않는다
   const ciSecrets = c.ci?.provider === "github" ? requirementsAt(requirementsOf(c, modules), "ci").flatMap((r) => (r.kind === "secret" ? [r.env] : [])) : [];

@@ -113,6 +113,20 @@ export function useOrgDefault(org: unknown): void {
   if (slots[Symbol.for(ORG_DEFAULT_SLOT)] === undefined) slots[Symbol.for(ORG_DEFAULT_SLOT)] = org;
 }
 
+/**
+ * 명령 줄 없이 입구 하나를 연다(서버 그리기처럼 꾸러미를 가져다 그리는 프로세스): 입구의 조직 값을 기본값 자리에, 조립과 사본 뿌리를 둔다.
+ * 준 조직 값(DNA_ORG·org.json)은 읽지 않는다: 이 프로세스는 입구의 조직 값으로만 그린다(자리와 다르면 부르는 쪽이 지문으로 가른다).
+ * 입구의 조직 값이 바깥 하네스 모듈을 가리키면 열지 않고 멈춘다(여기는 저장소 뿌리가 없어 풀 곳이 없다)
+ */
+export async function openEntry(entry: CliEntry): Promise<void> {
+  const pointers = (entry.org as { harnesses?: readonly string[] } | null)?.harnesses ?? [];
+  if (pointers.length) throw new Error(`입구의 조직 값이 바깥 하네스 모듈을 가리켜요(${pointers.join(", ")}): 명령 줄 없이 여는 곳에서는 풀지 않아요`);
+  const slots = globalThis as Record<symbol, unknown>;
+  slots[Symbol.for(ORG_DEFAULT_SLOT)] = entry.org;
+  installAssembly(await entry.assembly());
+  if (entry.copies) slots[Symbol.for(COPIES_SLOT)] = fileURLToPath(entry.copies);
+}
+
 /** 문을 연 뒤 이 실행의 조직 값(준 값이 있으면 그것, 없으면 입구가 준 기본값). 열기 전에 부르면 멈춘다 */
 export const orgNow = async (): Promise<Org> => (await import("./contracts/org")).ORG;
 
