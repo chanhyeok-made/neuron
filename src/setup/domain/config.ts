@@ -177,7 +177,7 @@ export type DnaConfig = {
 };
 
 /** 받는 선반 하나: 선반 행 id·이름, 싣는 부분(규칙·맥락, topic은 사본 이름), 메모리 데이터베이스, 이 세션의 받는 줄 */
-export type IntentShelf = { id: string; name: string; docs: readonly { topic: string; doc: string; layer: "rule" | "context" }[]; memory?: string; lines: readonly Receive[] };
+export type IntentShelf = { id: string; name: string; docs: readonly { topic: string; doc: string; layer: "rule" | "context" }[]; memory?: string; changelog?: string; lines: readonly Receive[] };
 
 /** 선언 파일이 적는 모양: intent.source는 원천 종류와 그 설정(SourceDecl, 비운 칸은 그 종류의 기본값) */
 export type DnaDeclaration = Omit<DnaConfig, "intent"> & { intent?: Omit<NonNullable<DnaConfig["intent"]>, "source"> & { source: SourceDecl } };

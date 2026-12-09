@@ -46,7 +46,7 @@ export async function withShelves(projects: ProjectStore | null, storeOf: (home:
     const pack = projectFromParts(parts.parts);
     for (const p of pack.problems) problems.push(`선반 ${rec.name}: ${p}`);
     const docs = pack.docs.flatMap((d) => (d.layer === "rule" || d.layer === "context" ? [{ topic: shelfTopic(rec.id, d.topic), doc: d.doc, layer: d.layer as "rule" | "context" }] : []));
-    shelves.push({ id: rec.id, name: rec.name, docs, ...(pack.memory ? { memory: pack.memory } : {}), lines: lines.filter((l) => l.shelf === rec.id) });
+    shelves.push({ id: rec.id, name: rec.name, docs, ...(pack.memory ? { memory: pack.memory } : {}), ...(pack.changelog ? { changelog: pack.changelog } : {}), lines: lines.filter((l) => l.shelf === rec.id) });
   }
   return { config: shelves.length ? { ...c, intent: { ...c.intent, shelves } } : c, problems };
 }

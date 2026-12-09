@@ -26,7 +26,7 @@ describe("withShelves", () => {
     const lines = [{ shelf: S, depth: "line" as const, why: "운영" }];
     const r = await withShelves(list([{ ...me, receives: lines }, shelf]), storeOf(true), config, undefined);
     expect(r.problems).toEqual([]);
-    expect(r.config.intent!.shelves).toEqual([{ id: S, name: "운영 배움", docs: [{ topic: "shelf-bcaae1db-rules", doc: "R", layer: "rule" }, { topic: "shelf-bcaae1db-context", doc: "C", layer: "context" }], memory: "M", lines }]);
+    expect(r.config.intent!.shelves).toEqual([{ id: S, name: "운영 배움", docs: [{ topic: "shelf-bcaae1db-rules", doc: "R", layer: "rule" }, { topic: "shelf-bcaae1db-context", doc: "C", layer: "context" }], memory: "M", changelog: "L", lines }]);
     expect(r.config.intent!.docs).toEqual(config.intent!.docs);
   });
   it("세션 프로젝트가 선반이면 세우지 않고, 못 읽은 선반·선반 아닌 줄은 알리고 빼고 세운다", async () => {

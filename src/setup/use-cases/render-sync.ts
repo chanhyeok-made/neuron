@@ -35,6 +35,7 @@ export function syncParts(c: DnaConfig): SyncPart[] {
     for (const s of i.shelves ?? []) {
       for (const d of s.docs) add(d.doc, d.layer === "context" ? "row" : "intent");
       add(s.memory, "memory");
+      add(s.changelog, "change");
     }
   }
   add(c.session?.memory?.doc, "memory");

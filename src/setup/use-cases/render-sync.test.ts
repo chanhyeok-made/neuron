@@ -27,8 +27,8 @@ describe("syncParts", () => {
     expect(ORG_RULE_DOCS.every((r) => !syncParts(config()).some((p) => p.doc === r.doc))).toBe(true);
   });
   it("받은 선반의 의도 문서와 메모리를 들인다: 규칙은 의도, 맥락은 행(2026-12-09)", () => {
-    const shelves = [{ id: "s", name: "선반", docs: [{ topic: "sr", doc: "sr1", layer: "rule" as const }, { topic: "sc", doc: "sc1", layer: "context" as const }], memory: "sm1", lines: [] }];
-    expect(syncParts(config({ shelves })).slice(4)).toEqual([{ doc: "sr1", kind: "intent" }, { doc: "sc1", kind: "row" }, { doc: "sm1", kind: "memory" }]);
+    const shelves = [{ id: "s", name: "선반", docs: [{ topic: "sr", doc: "sr1", layer: "rule" as const }, { topic: "sc", doc: "sc1", layer: "context" as const }], memory: "sm1", changelog: "sch1", lines: [] }];
+    expect(syncParts(config({ shelves })).slice(4)).toEqual([{ doc: "sr1", kind: "intent" }, { doc: "sc1", kind: "row" }, { doc: "sm1", kind: "memory" }, { doc: "sch1", kind: "change" }]);
   });
   it("그리기가 원천에서 읽는 문서(모듈의 wants, 꾸러미 사본으로 도는 전역 문서는 빼고)는 모두 들인다", () => {
     const shelves = [{ id: "s", name: "선반", docs: [{ topic: "sr", doc: "sr1", layer: "rule" as const }], memory: "sm1", lines: [] }];
