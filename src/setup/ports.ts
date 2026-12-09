@@ -3,6 +3,8 @@ import type { DocSourceConfig } from "./domain/config";
 import type { SourceRow } from "./domain/facts";
 import type { ProjectStore, Result, Source, SourceAccess } from "./domain/source-schema";
 import type { SeenDoc } from "./domain/shared-rules";
+import type { ItemOut } from "./domain/neuron-rows";
+import type { MemoryImport } from "./domain/neuron-sync";
 import type { RoutineMessage, RoutineWake, WakeNow } from "./domain/routine";
 export type { ReadFailure, Source, SourceStore } from "./domain/source-schema";
 
@@ -40,6 +42,14 @@ export interface SourceKeyInfo extends Partial<SourceAccess> {
 
 /** 원천 문서(원칙·의도) 읽기: 원천 포트(Source)의 읽기(바뀌었나 묻기 stamps 포함)와 키 정보. 데이터베이스 문서면 칸과 행까지 */
 export type DocSource = Pick<Source, "read" | "stamps"> & SourceKeyInfo;
+
+/** neuron에 들이는 포트(걸음 2 자리마다, 어댑터: adapters/neuron-source neuronStore) */
+export type NeuronStore = {
+  items(): Promise<ItemOut[]>;
+  putItem(it: ItemOut, why: string): Promise<void>;
+  putLinks(id: string, links: readonly { name: string; to: string; rev: null }[], why: string): Promise<{ added: number; removed: number }>;
+  putMemory(m: MemoryImport, why: string): Promise<{ added: number; changed: number; same: number }>;
+};
 
 /** 제안: 이식한 저장소가 전역 문서(메타 규칙·전역 원칙)를 바꾸자고 dna 제안함에 낸다(고치지 않는다) */
 /** repo(출처 저장소 owner/name)는 원격이 없는 저장소엔 없다: 그 사실을 지어내지 않고 비운다. 꼭 받아야 하는 제안함(서버가 owner/name을 본다)은 repoRequired로 밝힌다 */

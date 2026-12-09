@@ -17,10 +17,12 @@
 import { readFileSync } from "node:fs";
 import { readPermissions } from "../../src/contracts/permissions";
 import { productProblems, productsOfRows } from "../../src/directory/domain/products";
-import { canon, type DbDoc, docHead, docOfNeuron, type HeadRows, intentItemsOf, type ItemOut, type LinkOut, MEMORY_ITEM_KIND, memoryHead, type RowKind as Kind, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc } from "../../src/setup/domain/neuron-rows";
+import { neuronStore } from "../../src/setup/adapters/neuron-source";
+import { canon, type DbDoc, docOfNeuron, type HeadRows, type ItemOut, type LinkOut, type RowKind as Kind, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc } from "../../src/setup/domain/neuron-rows";
+import { syncPlan } from "../../src/setup/domain/neuron-sync";
 
 export { canon, type DbDoc, type ItemOut, type Kind, type LinkOut, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc };
-type Link = { name: string; to: string; rev: null };
+const WHY = "걸음 1b·2 원천 들이기(나란히 보기)";
 
 /**
  * 같은 판정: 지금 길과 새 길에 같은 판정 함수를 주고 행만 바꾼다(제품 표 문제, 허락 목록). 바뀐 기록·스킬은 판정 없이 자료만 견준다.
@@ -59,49 +61,34 @@ async function main(args: string[]): Promise<number> {
     if (!d) throw new Error(`${rowsFile}에 ${doc}가 없어요`);
     return { doc: d, kind: kind as HeadRows };
   });
-  // 위 데이터베이스(.dna)에서 몇째 행인가: 위 문서가 받은 문서들에 있으면 그 행 차례
-  const orderIn = (d: RowsDoc) => { const up = d.parent ? docs.find((x) => x.id === d.parent) : undefined; const i = up?.rows?.findIndex((r) => r.id === d.id) ?? -1; return i >= 0 ? i : undefined; };
   if (!parts.length && !shelfFile) throw new Error("견줄 것이 없어요: --rows와 --part, 또는 --shelf");
   const skills = shelfFile ? shelfToNeuron(JSON.parse(readFileSync(shelfFile, "utf8"))) : [];
   const rowParts = parts.filter((p) => !OWN_SHAPE.has(p.kind)) as { doc: RowsDoc; kind: Kind }[];
-  const sets = rowParts.map(({ doc, kind }) => ({ kind, doc: doc.id, head: docHead(doc, kind, orderIn(doc)), rows: doc.rows ?? [], ...rowsToNeuron(doc, kind) }));
+  const sets = rowParts.map(({ doc, kind }) => ({ kind, doc: doc.id, rows: doc.rows ?? [], ...rowsToNeuron(doc, kind) }));
   if (dry) { console.log(JSON.stringify({ parts: sets.map((s) => ({ kind: s.kind, doc: s.doc, rows: s.items.length, sourceRefs: s.refs })), own: parts.filter((p) => OWN_SHAPE.has(p.kind)).map((p) => ({ kind: p.kind, doc: p.doc.id, rows: p.doc.rows?.length ?? 0 })), skills: skills.length }, null, 2)); return 0; }
 
   const url = process.env.NEURON_SERVICE_URL?.replace(/\/$/, ""), key = process.env[keyEnv];
   if (!url) throw new Error("NEURON_SERVICE_URL이 없어요");
   if (!key) throw new Error(`${keyEnv}가 없어요`);
-  const call = async (path: string, init?: RequestInit) => {
-    const r = await fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${key}`, "content-type": "application/json" } });
-    if (!r.ok) throw new Error(`${init?.method ?? "GET"} ${path} ${r.status}: ${await r.text()}`);
+  const call = async (path: string) => {
+    const r = await fetch(`${url}${path}`, { headers: { authorization: `Bearer ${key}` } });
+    if (!r.ok) throw new Error(`GET ${path} ${r.status}: ${await r.text()}`);
     return (await r.json()) as Record<string, unknown>;
   };
-  const before = new Map(((await call("/v1/items")).items as ItemOut[]).map((i) => [i.id, i]));
-  const n = { written: 0, same: 0, linksAdded: 0, linksRemoved: 0 };
-  const put = async (it: ItemOut, ls: Link[] | null) => {
+  // 들이기는 render sync와 같은 계획 하나(domain/neuron-sync syncPlan)와 같은 어댑터(neuronStore)로 쓴다: 이 스크립트는 그 위에 되읽어 견주기만 더한다
+  const store = neuronStore(url, key);
+  const before = new Map((await store.items()).map((i) => [i.id, i]));
+  const plan = syncPlan(parts.map((p) => ({ doc: p.doc.id, kind: p.kind })), docs, before);
+  const n = { written: 0, same: plan.same, linksAdded: 0, linksRemoved: 0 };
+  for (const p of plan.puts) {
+    if (p.item) { await store.putItem(p.item, WHY); n.written++; }
+    if (p.links) { const r = await store.putLinks(p.id, p.links, WHY); n.linksAdded += r.added; n.linksRemoved += r.removed; }
+  }
+  for (const it of skills) {
     const b = before.get(it.id);
     if (b && b.kind === it.kind && b.line === it.line && canon(b.body) === canon(it.body)) n.same++;
-    else { await call(`/v1/items/${encodeURIComponent(it.id)}`, { method: "PUT", body: JSON.stringify({ kind: it.kind, line: it.line, body: it.body, ...(it.scope ? { scope: it.scope } : {}), why: "걸음 1b·2 원천 들이기" }) }); n.written++; }
-    if (!ls) return;
-    const r = await call(`/v1/links/${encodeURIComponent(it.id)}`, { method: "PUT", body: JSON.stringify({ links: ls, why: "걸음 1b 원천 행 들이기" }) });
-    n.linksAdded += r.added as number; n.linksRemoved += r.removed as number;
-  };
-  for (const s of sets) { await put(s.head, null); for (const it of s.items) await put(it, s.links.get(it.id)!); }
-  for (const it of skills) await put(it, null);
-  // neuron이 따로 모양을 둔 셋: 의도 항목은 원천 행에서 다시 쓰고, 메모리는 책에 머리 칸·항목에 행 글·판만 더하고, .dna는 머리만
-  const missing: string[] = [];
-  for (const { doc, kind } of parts.filter((p) => OWN_SHAPE.has(p.kind))) {
-    const db = doc as DbDoc;
-    if (kind === "intent") {
-      await put(docHead(doc, "intent", orderIn(doc)), null);
-      const { items, links } = intentItemsOf(db, before);
-      for (const it of items) await put(it, links.get(it.id)!);
-    } else if (kind === "memory") {
-      // 행은 neuron 메모리 길(importMemory)만 쓴다: 이 문이 메모리 항목을 쓰지 않는다(범위 없는 PUT이 책 범위를 비운 일이 있었다, 2026-12-09 스테이징)
-      await put(memoryHead(doc, before.get(doc.id), orderIn(doc)), null);
-      for (const r of db.rows) { const b = before.get(r.id); if (!b || b.kind !== MEMORY_ITEM_KIND) missing.push(r.id); }
-    } else await put(docHead(doc, "doc", orderIn(doc)), null);
+    else { await store.putItem(it, WHY); n.written++; }
   }
-
   const after = (await call("/v1/items")).items as ItemOut[];
   const got = (await call("/v1/links")).links as LinkOut[];
   const out = sets.map((s) => {
@@ -126,9 +113,9 @@ async function main(args: string[]): Promise<number> {
     const rowsDiff = back?.rows && doc.rows ? doc.rows.filter((r) => { const x = back.rows!.find((y) => y.id === r.id); return !x || rowKey("row", x) !== rowKey("row", r); }).map((r) => r.id) : [];
     return { kind, doc: doc.id, rows: doc.rows?.length ?? 0, items: back?.rows?.length ?? 0, same: want === have, ...(rowsDiff.length ? { rowsDiff: rowsDiff.slice(0, 20) } : {}) };
   });
-  const result = { ...n, parts: out, own, ...(missing.length ? { missingMemory: missing } : {}), ...(skills.length ? { skills: { shelf: skills.length, items: skillBack.size, sameData: skillDiff.length === 0, ...(skillDiff.length ? { skillDiff } : {}) } } : {}) };
+  const result = { ...n, parts: out, own, ...(skills.length ? { skills: { shelf: skills.length, items: skillBack.size, sameData: skillDiff.length === 0, ...(skillDiff.length ? { skillDiff } : {}) } } : {}) };
   console.log(JSON.stringify(result, null, 2));
-  const ok = out.every((p) => p.countMatch && p.sameData && p.sameJudge !== false) && own.every((p) => p.same) && !missing.length && (!skills.length || (skillBack.size === skills.length && skillDiff.length === 0));
+  const ok = out.every((p) => p.countMatch && p.sameData && p.sameJudge !== false) && own.every((p) => p.same) && (!skills.length || (skillBack.size === skills.length && skillDiff.length === 0));
   return ok ? 0 : 1;
 }
 

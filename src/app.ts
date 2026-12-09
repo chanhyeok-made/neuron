@@ -16,7 +16,7 @@ import type { ToolRun } from "./contracts/tool";
 import { sourceInbox } from "./feedback/adapters/source";
 import type { FeedbackInbox } from "./feedback/ports";
 import { httpRemote } from "./setup/adapters/http";
-import { neuronGet, neuronSource } from "./setup/adapters/neuron-source";
+import { neuronGet, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
 import { METRIC_SINK, wireSink } from "./metrics/adapters/wire-sink";
@@ -36,7 +36,7 @@ import { commandKeySink, runAway, registryReleases, processShell, repoOf as gitR
 export { initTrailsAt } from "./setup/adapters/init-trail";
 import { ghRepoFiles } from "./setup/adapters/github-repo-files";
 import type { RepoFiles } from "./setup/ports";
-import type { Approvals, Dirs, NoPhone, DocSource, KeySink, Ports, Proposals, RoutinePhone, RulesPorts, SaidPhone, ShelfUpstream, SourceWrites, UpdatePorts } from "./setup/ports";
+import type { Approvals, Dirs, NoPhone, DocSource, KeySink, NeuronStore, Ports, Proposals, RoutinePhone, RulesPorts, SaidPhone, ShelfUpstream, SourceWrites, UpdatePorts } from "./setup/ports";
 import { TOOLS } from "./tools";
 import { type AscSettings, ascRun } from "./tools/asc";
 import { ascHttp } from "./tools/asc/adapters/http";
@@ -76,6 +76,14 @@ export function neuronDocsFor(env: Env, keyEnv = "NEURON_SERVICE_KEY_A"): DocSou
   if (!url) return { error: "NEURON_SERVICE_URL이 없어요" };
   if (!key) return { error: `${keyEnv}가 없어요` };
   return neuronSource(neuronGet(url, key));
+}
+
+/** neuron에 들이는 길(걸음 2 자리마다): neuronDocsFor와 같은 주소·열쇠로. 없으면 무엇이 없는지 글로 */
+export function neuronStoreFor(env: Env, keyEnv = "NEURON_SERVICE_KEY_A"): NeuronStore | { error: string } {
+  const url = env.NEURON_SERVICE_URL, key = env[keyEnv];
+  if (!url) return { error: "NEURON_SERVICE_URL이 없어요" };
+  if (!key) return { error: `${keyEnv}가 없어요` };
+  return neuronStore(url, key);
 }
 
 /** dna에 있는 플랫폼 도구(세우기에는 값으로 넘긴다) */

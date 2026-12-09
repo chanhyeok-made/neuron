@@ -44,3 +44,27 @@ export function neuronSource(get: NeuronGet): Source {
     add: no, set: no, setText: no, append: no, addFields: no, addDoc: no,
   };
 }
+
+/**
+ * neuron에 들이는 길(걸음 2 자리마다, 쓰임새 render-sync의 포트 NeuronStore): 이 자리 키로 읽은 원천을 항목·관계 줄·메모리로 쓴다.
+ * 위의 원천 어댑터는 그대로 읽기만 한다: 들이기는 나란히 보기의 바탕(지금 원천이 정본, neuron은 그 사본)을 놓는 일이라 원천 포트의 쓰기와 다르다
+ */
+export function neuronStore(url: string, bearer: string, fetcher: typeof fetch = fetch) {
+  const call = async (path: string, init?: { method: string; body: unknown }) => {
+    const r = await fetcher(`${url.replace(/\/$/, "")}${path}`, { ...(init ? { method: init.method, body: JSON.stringify(init.body) } : {}), headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" } });
+    if (!r.ok) throw new Error(`neuron ${init?.method ?? "GET"} ${path} ${r.status}: ${await r.text()}`);
+    return (await r.json()) as Record<string, unknown>;
+  };
+  return {
+    items: async () => (await call("/v1/items")).items as ItemOut[],
+    putItem: async (it: ItemOut, why: string) => { await call(`/v1/items/${encodeURIComponent(it.id)}`, { method: "PUT", body: { kind: it.kind, line: it.line, body: it.body, ...(it.scope ? { scope: it.scope } : {}), why } }); },
+    putLinks: async (id: string, links: readonly { name: string; to: string; rev: null }[], why: string) => {
+      const r = await call(`/v1/links/${encodeURIComponent(id)}`, { method: "PUT", body: { links, why } });
+      return { added: r.added as number, removed: r.removed as number };
+    },
+    putMemory: async (m: { doc: string; intro: string; rows: readonly unknown[] }, why: string) => {
+      const r = await call(`/v1/memory/${encodeURIComponent(m.doc)}`, { method: "PUT", body: { intro: m.intro, rows: m.rows, why } });
+      return { added: r.added as number, changed: r.changed as number, same: r.same as number };
+    },
+  };
+}

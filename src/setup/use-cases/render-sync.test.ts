@@ -1,0 +1,75 @@
+/** 자리의 원천을 neuron에 들이기: 무엇을 어떤 모양으로는 선언에서, 못 읽으면 쓰지 않고, 메모리는 메모리 길 먼저, 다시 돌리면 쓰기 0 @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1 */
+import { describe, expect, it } from "vitest";
+import type { DnaConfig } from "../domain/config";
+import { type ItemOut, MEMORY_ITEM_KIND } from "../domain/neuron-rows";
+import { META_DOC, ORG_RULE_DOCS } from "../modules/intent";
+import type { DocSource, NeuronStore } from "../ports";
+import { renderSync, syncParts } from "./render-sync";
+
+const source = { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" };
+const config = (over: Partial<NonNullable<DnaConfig["intent"]>> = {}, rest: Partial<DnaConfig> = {}): DnaConfig => ({
+  project: { name: "x" },
+  intent: { source, dir: "intents", code: { roots: ["src"], test: "\\.test\\.ts$" }, docs: [{ topic: "rules", doc: "r1" }, { topic: "ctx", doc: "c1", layer: "context" }], home: "h1", changelog: "ch1", ...over },
+  ...rest,
+}) as DnaConfig;
+
+describe("syncParts", () => {
+  it("선언 → 들일 문서와 모양: 주인 아닌 전역 문서(메타·조직 규칙)는 빼고, 맥락 층은 행, .dna는 doc", () => {
+    const c = config({}, { session: { memory: { doc: "m1" } }, products: { table: "p1" }, permissions: { doc: "pm1" }, worklog: { docs: { id: "w1" } }, feedback: { inbox: "f1" } } as Partial<DnaConfig>);
+    expect(syncParts(c)).toEqual([
+      { doc: "r1", kind: "intent" }, { doc: "c1", kind: "row" }, { doc: "h1", kind: "doc" }, { doc: "ch1", kind: "change" },
+      { doc: "m1", kind: "memory" }, { doc: "p1", kind: "product" }, { doc: "pm1", kind: "permission" }, { doc: "w1", kind: "row" }, { doc: "f1", kind: "row" },
+    ]);
+  });
+  it("주인인 전역 문서(owns)는 들인다", () => {
+    expect(syncParts(config({ owns: [META_DOC.topic] })).map((p) => p.doc)).toEqual([META_DOC.doc, "r1", "c1", "h1", "ch1"]);
+    expect(ORG_RULE_DOCS.every((r) => !syncParts(config()).some((p) => p.doc === r.doc))).toBe(true);
+  });
+  it("같은 문서가 두 모양으로 선언되면 고르지 않고 멈춘다", () => {
+    expect(() => syncParts(config({ changelog: "h1" }))).toThrow("h1가 doc와 change 두 모양");
+  });
+});
+
+const store = () => {
+  const items = new Map<string, ItemOut>();
+  const log: string[] = [];
+  const s: NeuronStore = {
+    items: async () => { log.push("items"); return [...items.values()]; },
+    putItem: async (it) => { log.push(`item ${it.id}`); items.set(it.id, it); },
+    putLinks: async (id, links) => { log.push(`links ${id}`); return { added: links.length, removed: 0 }; },
+    putMemory: async (m) => {
+      log.push(`memory ${m.doc}`);
+      for (const r of m.rows) items.set(r.id, { id: r.id, kind: MEMORY_ITEM_KIND, line: r.title, body: {}, scope: m.doc });
+      return { added: m.rows.length, changed: 0, same: 0 };
+    },
+  };
+  return { s, items, log };
+};
+const docs: Record<string, object> = {
+  r1: { title: "규칙", revision: 1, body: "글" },
+  h1: { title: ".dna", revision: 2, body: "" },
+  m1: { title: "메모리", revision: 3, body: "소개", fields: [], rows: [{ id: "mr1", title: "사실", body: "", revision: 1, values: {} }] },
+};
+const read: DocSource = { read: async (id) => (docs[id] ? { ok: true, ...docs[id] } : { ok: false, error: "404" }) } as DocSource;
+const small = config({ docs: [{ topic: "rules", doc: "r1" }], changelog: undefined }, { session: { memory: { doc: "m1" } } } as Partial<DnaConfig>);
+
+describe("renderSync", () => {
+  it("하나라도 못 읽으면 아무것도 쓰지 않고 못 읽은 목록을 준다", async () => {
+    const { s, log } = store();
+    expect(await renderSync(config(), read, s)).toEqual({ ok: false, unread: [{ doc: "c1", error: "404" }, { doc: "ch1", error: "404" }] });
+    expect(log).toEqual([]);
+  });
+  it("메모리 책은 메모리 길로 먼저 들이고, 문서 머리를 쓴다", async () => {
+    const { s, log, items } = store();
+    expect(await renderSync(small, read, s)).toMatchObject({ ok: true, parts: 3, written: 3, same: 0, memory: { added: 1 } });
+    expect(log).toEqual(["memory m1", "items", "item r1", "item h1", "item m1"]);
+    expect([...items.keys()].sort()).toEqual(["h1", "m1", "mr1", "r1"]);
+  });
+  it("다시 돌리면 같은 항목은 쓰지 않는다", async () => {
+    const { s, log } = store();
+    await renderSync(small, read, s);
+    log.length = 0;
+    expect(await renderSync(small, read, s)).toMatchObject({ ok: true, written: 0, same: 3 });
+    expect(log.filter((l) => l.startsWith("item "))).toEqual([]);
+  });
+});
