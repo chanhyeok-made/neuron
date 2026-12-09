@@ -1,0 +1,100 @@
+/* 만든 파일: node make.mjs. 손으로 고치지 않아요. */
+:root {
+  --emer-surface-base: #ffffff;
+  --emer-surface-raised: #ffffff;
+  --emer-surface-sunken: #f6f6f6;
+  --emer-surface-fill: #f6f6f6;
+  --emer-text-primary: #000000;
+  --emer-text-secondary: #3a3a3a;
+  --emer-text-muted: #707070;
+  --emer-border-subtle: #dcdcdc;
+  --emer-border-strong: #b8b8b8;
+  --emer-accent: #e5251b;
+  --emer-accent-onAccent: #ffffff;
+  --emer-state-success: #12805c;
+  --emer-state-warning: #9a5b00;
+  --emer-focus-ring: #e5251b;
+  --emer-accent-alt: #e5251b;
+  --emer-font-sans: Inter, Pretendard, system-ui, sans-serif;
+  --emer-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --emer-size-xs: 12px;
+  --emer-size-sm: 14px;
+  --emer-size-md: 16px;
+  --emer-size-lg: 18px;
+  --emer-size-xl: 22px;
+  --emer-size-2xl: 30px;
+  --emer-size-3xl: 44px;
+  --emer-weight-regular: 400;
+  --emer-weight-medium: 500;
+  --emer-weight-bold: 700;
+  --emer-leading-tight: 1.2;
+  --emer-leading-normal: 1.55;
+  --emer-space-1: 4px;
+  --emer-space-2: 8px;
+  --emer-space-3: 12px;
+  --emer-space-4: 16px;
+  --emer-space-5: 24px;
+  --emer-space-6: 32px;
+  --emer-space-7: 48px;
+  --emer-space-8: 72px;
+  --emer-radius-sm: 6px;
+  --emer-radius-md: 10px;
+  --emer-radius-lg: 16px;
+  --emer-radius-full: 9999px;
+  --emer-shadow-raised: 0 1px 2px rgba(0,0,0,.08);
+  --emer-shadow-overlay: 0 12px 32px rgba(0,0,0,.18);
+  --emer-motion-fast: 120ms;
+  --emer-motion-base: 220ms;
+  --emer-motion-easing: cubic-bezier(.2,.7,.2,1);
+}
+@media (prefers-color-scheme: dark) { :root {
+  --emer-surface-base: #000000;
+  --emer-surface-raised: #0a0a0a;
+  --emer-surface-sunken: #000000;
+  --emer-surface-fill: #0a0a0a;
+  --emer-text-primary: #ffffff;
+  --emer-text-secondary: #c8c8c8;
+  --emer-text-muted: #8a8a8a;
+  --emer-border-subtle: #262626;
+  --emer-border-strong: #3d3d3d;
+  --emer-accent: #ff3b30;
+  --emer-accent-onAccent: #000000;
+  --emer-state-success: #3ddc97;
+  --emer-state-warning: #f0b44c;
+  --emer-focus-ring: #ff3b30;
+  --emer-accent-alt: #ff3b30;
+} }
+:root[data-theme="dark"] {
+  --emer-surface-base: #000000;
+  --emer-surface-raised: #0a0a0a;
+  --emer-surface-sunken: #000000;
+  --emer-surface-fill: #0a0a0a;
+  --emer-text-primary: #ffffff;
+  --emer-text-secondary: #c8c8c8;
+  --emer-text-muted: #8a8a8a;
+  --emer-border-subtle: #262626;
+  --emer-border-strong: #3d3d3d;
+  --emer-accent: #ff3b30;
+  --emer-accent-onAccent: #000000;
+  --emer-state-success: #3ddc97;
+  --emer-state-warning: #f0b44c;
+  --emer-focus-ring: #ff3b30;
+  --emer-accent-alt: #ff3b30;
+}
+:root[data-theme="light"] {
+  --emer-surface-base: #ffffff;
+  --emer-surface-raised: #ffffff;
+  --emer-surface-sunken: #f6f6f6;
+  --emer-surface-fill: #f6f6f6;
+  --emer-text-primary: #000000;
+  --emer-text-secondary: #3a3a3a;
+  --emer-text-muted: #707070;
+  --emer-border-subtle: #dcdcdc;
+  --emer-border-strong: #b8b8b8;
+  --emer-accent: #e5251b;
+  --emer-accent-onAccent: #ffffff;
+  --emer-state-success: #12805c;
+  --emer-state-warning: #9a5b00;
+  --emer-focus-ring: #e5251b;
+  --emer-accent-alt: #e5251b;
+}

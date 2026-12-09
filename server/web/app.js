@@ -1,0 +1,198 @@
+"use strict";
+// neuron 웹 화면: 길(#/…)마다 GET /v1/*를 부르고 그리기만 한다. 판정은 서버가 한다.
+// 받은 글은 모두 textContent로 넣는다(항목 글이 스크립트가 되지 않게, CSP도 같은 뜻).
+// 열쇠는 이 탭의 sessionStorage에만 두고 주소에 싣지 않는다.
+const KEY = "neuron-key";
+const $m = document.getElementById("m"), $live = document.getElementById("live");
+const $nav = document.getElementById("nav"), $out = document.getElementById("out");
+const key = () => sessionStorage.getItem(KEY);
+const enc = encodeURIComponent;
+
+/** 요소 만들기: 글은 textContent, 아이는 노드나 글 */
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : String(v));
+  for (const c of kids.flat(Infinity)) if (c !== undefined && c !== null && c !== false) e.append(c instanceof Node ? c : String(c));
+  return e;
+}
+const link = (text, href, cls) => el("a", { href, class: cls }, text);
+const idLink = (id, href) => link(id, href, "mono");
+const tag = (text, tone) => el("span", { class: "tag" + (tone ? " " + tone : "") }, text);
+/** 값 그리기: 빈 값은 —, 글 목록은 낱낱이(항목 id 모양이면 링크), 그 밖의 묶음은 JSON */
+const ID_LIKE = /^[a-z]+:[\w.-]+$/;
+const one = (v) => (typeof v === "string" && ID_LIKE.test(v) ? idLink(v, "#/item/" + enc(v)) : el("span", {}, String(v)));
+const text = (v) => (v === null || v === undefined || v === "" ? el("span", { class: "muted" }, "—")
+  : Array.isArray(v) && v.every((x) => typeof x !== "object") ? el("ul", { class: "vals" }, v.map((x) => el("li", {}, one(x))))
+  : typeof v === "object" ? el("pre", {}, JSON.stringify(v, null, 2)) : typeof v === "string" && ID_LIKE.test(v) ? one(v) : String(v));
+const when = (v) => { const d = new Date(v); return isNaN(d) ? text(v) : el("time", { datetime: v, title: v }, d.toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })); };
+
+/** 표: 열마다 이름과 값 고르기. 휴대폰 폭에서는 칸 이름(data-label)을 달아 카드로 그린다 */
+// go가 있으면 그 줄은 열리는 줄이다: 첫 링크가 줄 전체를 덮고 끝에 ›를 둔다
+function table(caption, cols, rows, go) {
+  return el("table", {},
+    el("caption", { class: "sr" }, caption),
+    el("thead", {}, el("tr", {}, cols.map((c) => el("th", { scope: "col", class: c.num ? "num" : undefined }, c.name)), go ? el("th", { scope: "col", class: "go" }, el("span", { class: "sr" }, "열기")) : null)),
+    el("tbody", {}, rows.map((r) => el("tr", { class: go ? "go" : undefined }, cols.map((c) => { const v = c.get(r); return el("td", { "data-label": c.name, class: [c.num ? "num" : "", c.role || "aux"].join(" ").trim() }, v instanceof Node ? v : text(v)); }), go ? el("td", { class: "go", "aria-hidden": "true" }, "›") : null))));
+}
+const empty = (title, why) => el("div", { class: "empty", role: "status" }, el("b", {}, title), why);
+const page = (h, ...rest) => [el("div", { class: "head" }, el("div", {}, ...h)), ...rest];
+const h1 = (t) => el("h1", { tabindex: "-1" }, t);
+
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+async function get(path) {
+  let r;
+  try { r = await fetch(path, { headers: { authorization: "Bearer " + key() } }); }
+  catch { throw new HttpError(0, "서버에 닿지 못했어요. 연결을 확인해 주세요."); }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new HttpError(r.status, body.error || body.reason || "요청이 막혔어요");
+  return body;
+}
+
+const views = {
+  async index(kind) {
+    const all = (await get("/v1/index")).lines;
+    const kinds = [...new Set(all.map((l) => l.kind))].sort();
+    const lines = kind ? all.filter((l) => l.kind === kind) : all;
+    const find = el("input", { id: "find", type: "search", placeholder: "id나 한 줄로 찾기", autocomplete: "off" });
+    const body = el("div");
+    const draw = () => {
+      const q = find.value.trim().toLowerCase();
+      const shown = q ? lines.filter((l) => (l.id + " " + (l.line || "")).toLowerCase().includes(q)) : lines;
+      body.replaceChildren(shown.length
+        ? table("색인", [
+          { name: "id", role: "key", get: (l) => idLink(l.id, "#/item/" + enc(l.id)) },
+          { name: "종류", get: (l) => tag(l.kind) },
+          { name: "한 줄", role: "main", get: (l) => l.line },
+          { name: "판", num: true, get: (l) => l.rev },
+          ...(lines.some((l) => l.state) ? [{ name: "상태", get: (l) => l.state }] : []),
+        ], shown, true)
+        : all.length ? empty("맞는 줄이 없어요", "찾는 말이나 종류를 바꿔 보세요.") : empty("아직 항목이 없어요", "원칙·규칙·메모리가 들어오면 여기에 줄로 보여요."));
+      $live.textContent = shown.length + "줄 보임";
+    };
+    find.oninput = draw;
+    draw();
+    const chip = (label, n, href, on) => el("a", { href, "aria-current": on ? "true" : undefined }, label, el("span", { class: "n" }, n));
+    return page([h1("색인"), el("p", { class: "sub" }, "에이전트가 늘 받는 줄이에요. 줄을 누르면 본문과 관계를 봐요.")],
+      all.length ? el("div", { class: "tools" },
+        el("div", { class: "find" }, el("label", { for: "find" }, "찾기"), find),
+        el("nav", { class: "filters", "aria-label": "종류" }, chip("모두", all.length, "#/index", !kind), kinds.map((k) => chip(k, all.filter((l) => l.kind === k).length, "#/index/" + enc(k), k === kind)))) : null,
+      body);
+  },
+  async item(id) {
+    const [g, out, all] = await Promise.all([get("/v1/items/" + enc(id)), get("/v1/links/" + enc(id)), get("/v1/links")]);
+    const it = g.item, inn = all.links.filter((l) => l.to === id);
+    // 나가는 관계와 같은 값(같은 이름, 값이 모두 그 관계의 끝)은 관계에만 그린다
+    const sameAsLinks = (k, v) => Array.isArray(v) && v.length > 0 && v.every((x) => out.links.some((l) => l.name === k && l.to === x));
+    const fields = Object.entries(it.body || {}).filter(([k, v]) => !sameAsLinks(k, v));
+    const rel = (rows, other) => rows.length
+      ? el("ul", { class: "rel" }, rows.map((l) => el("li", {}, el("a", { class: "row", href: "#/item/" + enc(other(l)) },
+        tag(l.name), el("span", { class: "mono id" }, other(l)), l.rev === null || l.rev === undefined ? null : el("span", { class: "tag" }, "판 " + l.rev), el("span", { class: "chev", "aria-hidden": "true" }, "›")))))
+      : null;
+    // 빈 구역은 제목 한 줄로 줄인다("· 없음")
+    const section = (title, n, body, counted = true) => [el("h2", {}, title + (n ? (counted ? " " + n : "") : " · 없음")), n ? body : null];
+    return [
+      el("nav", { class: "crumb", "aria-label": "위치" }, link("색인", "#/index"), "›", link(it.kind, "#/index/" + enc(it.kind))),
+      el("div", { class: "head" }, el("div", {}, h1(it.line || it.id),
+        el("div", { class: "meta" }, el("span", { class: "mono" }, it.id), el("span", { class: "tag" }, [it.kind, "판 " + it.rev, it.scope ? "범위 " + it.scope : null].filter(Boolean).join(" · "))))),
+      section("본문", fields.length, el("dl", { class: "kv" }, fields.map(([k, v]) => [el("dt", {}, k), el("dd", {}, text(v))])), false),
+      section("나가는 관계", out.links.length, rel(out.links, (l) => l.to)),
+      section("들어오는 관계", inn.length, rel(inn, (l) => l.from)),
+      el("details", {}, el("summary", {}, "받은 그대로 보기(JSON)"), el("pre", {}, JSON.stringify(it, null, 2))),
+    ];
+  },
+  async proposals() {
+    const { proposals } = await get("/v1/proposals");
+    const tone = (s) => (s === "waiting" ? "warn" : s === "applied" || s === "approved" ? "ok" : s === "rejected" || s === "blocked" ? "bad" : undefined);
+    return page([h1("제안"), el("p", { class: "sub" }, "원천을 바꾸려는 제안과 지금 누구 차례인지예요.")],
+      proposals.length ? table("제안", [
+        { name: "id", role: "key", get: (x) => idLink(x.proposal.id, "#/proposal/" + enc(x.proposal.id)) },
+        { name: "동작", get: (x) => x.proposal.action },
+        { name: "종류", get: (x) => tag(x.proposal.kind) },
+        { name: "누가", get: (x) => x.proposal.by },
+        { name: "상태", get: (x) => tag(x.turn.state, tone(x.turn.state)) },
+        { name: "누구 차례", get: (x) => (x.turn.state === "waiting" ? x.turn.waitingOn.join(", ") + (x.turn.overdue ? " · 늦음" : "") : x.turn.reason || "") },
+      ], proposals, true) : empty("열린 제안이 없어요", "에이전트나 사람이 원천을 바꾸자고 하면 여기에 차례와 함께 보여요."));
+  },
+  async proposal(id) {
+    const g = await get("/v1/proposals/" + enc(id));
+    const p = g.proposal, t = g.turn;
+    return [
+      el("nav", { class: "crumb", "aria-label": "위치" }, link("제안", "#/proposals")),
+      el("div", { class: "head" }, el("div", {}, h1(p.action + " · " + p.kind), el("div", { class: "meta" }, el("span", { class: "mono" }, p.id), tag(t.state), el("span", {}, "누가 " + p.by), when(p.createdAt)))),
+      el("h2", {}, "차례"),
+      el("dl", { class: "kv" }, Object.entries(t).map(([k, v]) => [el("dt", {}, k), el("dd", {}, text(v))])),
+      el("h2", {}, "표 " + g.votes.length),
+      g.votes.length ? table("표", [
+        { name: "단계", get: (v) => v.stage }, { name: "누가", get: (v) => v.who }, { name: "결정", get: (v) => tag(v.decision, v.decision === "approve" ? "ok" : "bad") },
+        { name: "까닭", role: "main", get: (v) => v.why }, { name: "때", get: (v) => when(v.at) },
+      ], g.votes) : el("p", { class: "muted" }, "아직 표가 없어요"),
+      el("p", {}, link("이 제안의 사건 보기", "#/events/" + enc(id))),
+      el("details", {}, el("summary", {}, "받은 그대로 보기(JSON)"), el("pre", {}, JSON.stringify(p, null, 2))),
+    ];
+  },
+  async events(proposal) {
+    const { events } = await get("/v1/events" + (proposal ? "?proposal=" + enc(proposal) : ""));
+    return page([h1("사건"), el("p", { class: "sub" }, proposal ? "제안 " + proposal + "에 일어난 일이에요." : "제안과 판정에 일어난 일을 차례대로 남겨요.")],
+      events.length ? table("사건", [
+        { name: "차례", num: true, get: (e) => e.seq }, { name: "종류", role: "main", get: (e) => tag(e.kind) },
+        { name: "제안", get: (e) => (e.proposal ? idLink(e.proposal, "#/proposal/" + enc(e.proposal)) : null) },
+        { name: "단계", get: (e) => e.stage }, { name: "때", get: (e) => when(e.at) },
+      ], events) : empty("사건이 없어요", "제안이 생기고 표가 오가면 여기에 쌓여요."));
+  },
+  async policy(scope) {
+    const g = await get("/v1/policy" + (scope ? "?scope=" + enc(scope) : ""));
+    return page([h1("정책"), el("p", { class: "sub" }, (g.scope || "조직") + " 범위에서 어떤 바꿈이 어떤 승인 단계를 거치는지예요.")],
+      g.lines.length ? table("정책", [
+        { name: "줄", role: "key", get: (l) => el("span", { class: "mono" }, l.id) }, { name: "맞춤", role: "main", get: (l) => l.match }, { name: "단계", get: (l) => l.steps },
+      ], g.lines) : empty("정책 줄이 없어요", "정책이 없으면 기본 승인 길을 따라요."));
+  },
+};
+
+function gate(note) {
+  const input = el("input", { id: "k", type: "password", autocomplete: "off", required: true, placeholder: "nk_로 시작하는 열쇠", "aria-describedby": "k-note" });
+  const form = el("form", {}, el("div", {}, el("label", { for: "k" }, "열쇠"), input), el("button", { type: "submit" }, "열기"));
+  form.onsubmit = (e) => { e.preventDefault(); const v = input.value.trim(); if (!v) return; sessionStorage.setItem(KEY, v); input.value = ""; route(); };
+  $m.replaceChildren(el("section", { class: "gate", "aria-labelledby": "gate-h" },
+    el("h1", { id: "gate-h", tabindex: "-1" }, "열쇠로 열기"),
+    el("p", {}, note || "조직의 원칙·규칙·메모리를 읽는 곳이에요. 받은 열쇠를 넣어 열어요."),
+    form, el("small", { id: "k-note" }, "열쇠는 이 탭에만 두고, 탭을 닫거나 '열쇠 닫기'를 누르면 지워요.")));
+  $nav.hidden = true; $out.hidden = true;
+  input.focus();
+}
+
+function loading() {
+  const rows = Array.from({ length: 6 }, () => el("div", { class: "skel-row" }, el("span", { class: "skel" }), el("span", { class: "skel" }), el("span", { class: "skel" })));
+  $m.replaceChildren(el("div", { "aria-busy": "true" }, el("h1", { class: "sr" }, "불러오는 중"), el("span", { class: "skel h" }), ...rows));
+  $live.textContent = "불러오는 중";
+}
+
+function failed(e) {
+  if (e.status === 401) { sessionStorage.removeItem(KEY); return gate("열쇠가 맞지 않거나 끝났어요. 다시 넣어 주세요."); }
+  const retry = el("button", { type: "button" }, "다시 하기");
+  retry.onclick = route;
+  const title = e.status === 403 ? "이 열쇠로는 볼 수 없어요" : e.status === 404 ? "찾는 것이 없어요" : "불러오지 못했어요";
+  $m.replaceChildren(el("section", { class: "state bad", role: "alert" }, h1(title), el("p", {}, e.message + (e.status ? " (" + e.status + ")" : "")),
+    el("div", { class: "acts" }, retry, link("색인으로", "#/index", "btn line"))));
+}
+
+async function route() {
+  if (!key()) return gate();
+  $nav.hidden = false; $out.hidden = false;
+  const [name, arg] = location.hash.replace(/^#\//, "").split("/");
+  const view = views[name] ? name : "index";
+  for (const a of $nav.querySelectorAll("a")) {
+    if (a.dataset.view.split(" ").includes(view)) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  loading();
+  try {
+    const nodes = await views[view](arg ? decodeURIComponent(arg) : undefined);
+    $m.replaceChildren(...[nodes].flat(Infinity).filter((n) => n !== null && n !== undefined));
+    document.title = ($m.querySelector("h1")?.textContent || "neuron") + " · neuron";
+    if ($live.textContent === "불러오는 중") $live.textContent = "다 불러왔어요";
+  } catch (e) { failed(e); }
+  if (!$m.contains(document.activeElement)) $m.querySelector("h1")?.focus({ preventScroll: true });
+}
+$out.onclick = () => { sessionStorage.removeItem(KEY); route(); };
+window.onhashchange = route;
+route();

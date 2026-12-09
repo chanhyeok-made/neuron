@@ -1,0 +1,204 @@
+/**
+ * neuron 웹 화면 질 재기(설계 ikie d8970434 "장치로 재는 것"): PGlite 서버에 시험 데이터를 넣고 헤드리스 Chrome으로 /web을 그려
+ * 쪽마다 PC·휴대폰 폭, 밝은·어두운 판 사진을 찍고, 딱 갈리는 점검(넘침·44px·키보드 포커스·h1·label·th scope·상태 셋·토큰 밖 색)을 돌린다.
+ * 하나라도 어긋나면 1로 끝난다. 보기 좋음·정보 구조는 사진으로 사람이 본다(brander 비평·조정).
+ *   npx tsx server/scripts/web-shots.ts <사진 폴더> [Chrome 경로]
+ * Chrome은 DevTools 프로토콜(Node 내장 WebSocket)로 몬다: 꾸러미를 더하지 않는다
+ * @intent principle:code.decisive-checks@1
+ */
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ENGINES } from "../scenarios/engines";
+import { door } from "../src/door";
+import { httpServer } from "../src/http";
+import { migrate } from "../src/migrate";
+
+const OUT = process.argv[2];
+if (!OUT) throw new Error("사진 폴더를 주세요: npx tsx server/scripts/web-shots.ts <사진 폴더> [Chrome 경로]");
+const CHROME = process.argv[3] ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+mkdirSync(OUT, { recursive: true });
+
+// 1. 서버와 시험 데이터: 조직 둘(데이터 있음·빈 조직)
+const engine = ENGINES.find((e) => e.name === "pglite")!;
+const p = await engine.open();
+await migrate(p.owner);
+const d = door(await p.app());
+await d.createOrg("demo");
+await d.createOrg("empty");
+const KEY = await d.issueKey({ org: "demo" }, "web");
+const EMPTY_KEY = await d.issueKey({ org: "empty" }, "web");
+const me = { org: "demo" };
+const items = [
+  { id: "principle:meta.one-source", kind: "principle", line: "같은 사실·결정은 한 곳에 두고, 나머지는 가리킨다.", body: { why: "두 곳에 두면 곧 어긋나요.", how: "정본은 한 곳, 나머지는 거기서 만들거나 가리키기만 해요.", layer: "meta" } },
+  { id: "principle:meta.fix-at-source", kind: "principle", line: "증상 자리 말고 원인 자리에서 고친다.", body: { why: "덧대면 같은 구멍이 남아요." } },
+  { id: "principle:code.server-judges", kind: "principle", line: "정책·규칙 판단은 모두 서버가 한다. 클라이언트는 그리고 입력만 받는다.", body: { applies: "서버, 클라이언트 앱" } },
+  { id: "rule:dna.self-first", kind: "rule", line: "swdid-dna는 자기가 퍼뜨리는 메타 규칙의 첫 사용자예요.", body: { concretizes: ["principle:meta.fix-at-source", "principle:meta.one-source"] } },
+  { id: "rule:org.reasoning-effort", kind: "rule", line: "깊은 분석이 필요한 경우 외에는 모든 모델의 high 사용을 지양한다", body: { decidedBy: "조정", at: "2026-11-29" } },
+  { id: "concept:consumer", kind: "concept", line: "dna를 받아 쓰는 저장소", body: {} },
+  { id: "memory:swdid-dna.release-tags", kind: "memory", line: "판 태그는 release 일이 단다. 손으로 달지 않는다.", body: { checked: "PR #593" } },
+];
+for (const it of items) await d.putItem(me, it, "web-shots");
+await d.putLinks(me, "rule:dna.self-first", [{ name: "concretizes", to: "principle:meta.fix-at-source", rev: null }, { name: "concretizes", to: "principle:meta.one-source", rev: null }, { name: "touches", to: "concept:consumer", rev: 1 }], "web-shots");
+const server = httpServer(d);
+await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+const BASE = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+// 2. Chrome과 DevTools 프로토콜
+const profile = mkdtempSync(join(tmpdir(), "neuron-web-shots-"));
+const chrome = spawn(CHROME, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--hide-scrollbars", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const wsUrl = await new Promise<string>((ok, no) => {
+  let buf = "";
+  chrome.stderr.on("data", (c: Buffer) => { buf += c.toString(); const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) ok(m[1]!); });
+  chrome.once("exit", (c) => no(new Error(`Chrome이 일찍 끝났어요(${c}): ${buf.slice(-400)}`)));
+  setTimeout(() => no(new Error("Chrome이 10초 안에 뜨지 않았어요")), 10_000);
+});
+const httpBase = wsUrl.replace(/^ws:\/\/([^/]+).*/, "http://$1");
+const target = (await (await fetch(`${httpBase}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((ok) => ws.addEventListener("open", ok, { once: true }));
+let seq = 0;
+const waiting = new Map<number, (v: { result?: unknown; error?: { message: string } }) => void>();
+ws.addEventListener("message", (m) => { const v = JSON.parse(String(m.data)); if (v.id && waiting.has(v.id)) { waiting.get(v.id)!(v); waiting.delete(v.id); } });
+async function cdp<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  const id = ++seq;
+  const v = await new Promise<{ result?: unknown; error?: { message: string } }>((ok) => { waiting.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
+  if (v.error) throw new Error(`${method}: ${v.error.message}`);
+  return v.result as T;
+}
+async function js<T>(expr: string): Promise<T> {
+  const r = await cdp<{ result: { value: T }; exceptionDetails?: unknown }>("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(`화면 스크립트 실패: ${JSON.stringify(r.exceptionDetails).slice(0, 300)}`);
+  return r.result.value;
+}
+const settle = async () => { for (let i = 0; i < 50; i++) { if (await js<boolean>(`!document.querySelector("[aria-busy=true]") && !!document.querySelector("main h1")`)) return; await new Promise((r) => setTimeout(r, 60)); } };
+await cdp("Page.enable");
+await cdp("Runtime.enable");
+
+const SIZES = { pc: { width: 1280, height: 800, mobile: false }, phone: { width: 390, height: 844, mobile: true } } as const;
+type Page = { name: string; key: string | null; hash: string; before?: string };
+const PAGES: Page[] = [
+  { name: "01-gate", key: null, hash: "" },
+  { name: "02-index", key: KEY, hash: "#/index" },
+  { name: "03-index-kind", key: KEY, hash: "#/index/principle" },
+  { name: "04-item", key: KEY, hash: "#/item/" + encodeURIComponent("rule:dna.self-first") },
+  { name: "05-proposals-empty", key: KEY, hash: "#/proposals" },
+  { name: "06-events-empty", key: KEY, hash: "#/events" },
+  { name: "07-policy", key: KEY, hash: "#/policy" },
+  { name: "08-index-empty", key: EMPTY_KEY, hash: "#/index" },
+  { name: "09-not-found", key: KEY, hash: "#/item/" + encodeURIComponent("principle:none") },
+  { name: "10-bad-key", key: "nk_wrong", hash: "#/index" },
+  { name: "11-loading", key: KEY, hash: "#/index", before: "loading()" },
+];
+
+async function open(pg: Page) {
+  await cdp("Page.navigate", { url: `${BASE}/web` });
+  // 화면 스크립트가 다 실릴 때까지(route가 생길 때까지) 기다린다
+  for (let i = 0; i < 50 && !(await js<boolean>(`document.readyState === "complete" && typeof route === "function"`).catch(() => false)); i++) await new Promise((r) => setTimeout(r, 60));
+  await js(`sessionStorage.clear(); ${pg.key ? `sessionStorage.setItem("neuron-key", ${JSON.stringify(pg.key)});` : ""} const h = window.onhashchange; window.onhashchange = null; location.hash = ${JSON.stringify(pg.hash || "#/")}; setTimeout(() => { window.onhashchange = h; }, 100); route(); true`);
+  // 주소를 바꿀 때 hashchange로 route가 한 번 더 돌면 포커스를 뺏으므로 위에서 잠시 끈다
+  await settle();
+  if (pg.before) await js(`${pg.before}; true`);
+}
+
+const fails: string[] = [];
+const fail = (where: string, what: string) => fails.push(`${where}: ${what}`);
+let shots = 0;
+for (const [size, m] of Object.entries(SIZES)) {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: m.width, height: m.height, deviceScaleFactor: 2, mobile: m.mobile });
+  for (const scheme of ["light", "dark"] as const) {
+    await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
+    for (const pg of PAGES) {
+      await open(pg);
+      const shot = await cdp<{ data: string }>("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+      writeFileSync(join(OUT, `${size}-${scheme}-${pg.name}.png`), Buffer.from(shot.data, "base64"));
+      shots++;
+      if (scheme !== "light") continue;
+      const where = `${size} ${pg.name}`;
+      // 점검: 한 판(밝은)에서 쪽마다
+      const r = await js<{ overflow: number; small: string[]; h1: number; lang: string; unlabeled: number; thNoScope: number; hasState: boolean; misaligned: string[] }>(`(() => {
+        const vis = (e) => { const b = e.getBoundingClientRect(); const s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.visibility !== "hidden" && !e.closest(".sr") && !e.classList.contains("skip"); };
+        return {
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          small: [...document.querySelectorAll("a,button,input,summary")].filter(vis).filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.tagName + ":" + (e.textContent || e.id).trim().slice(0, 20)),
+          h1: document.querySelectorAll("h1").length,
+          lang: document.documentElement.lang,
+          unlabeled: [...document.querySelectorAll("input")].filter((i) => !document.querySelector('label[for="' + i.id + '"]')).length,
+          thNoScope: document.querySelectorAll("th:not([scope])").length,
+          hasState: !!document.querySelector(".empty,.state,.gate,[aria-busy=true],table,dl.kv,ul.rel"),
+          // 왼쪽 줄: 제목과 표 첫 열 글자·이동 경로가 같은 선에서 시작한다
+          misaligned: (() => { const h = document.querySelector("main h1:not(.sr)"); if (!h || h.closest(".state,.gate")) return []; const x = h.getBoundingClientRect().left;
+            const at = (e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft);
+            return [...document.querySelectorAll("main th:first-child, main thead ~ tbody td:first-child, main .crumb > :first-child")].filter(vis).filter((e) => getComputedStyle(e).display !== "block" || e.tagName !== "TD" || innerWidth > 720).filter((e) => Math.abs(at(e) - x) > 1).map((e) => e.tagName + ":" + Math.round(at(e) - x) + "px").slice(0, 3); })(),
+        }; })()`);
+      if (r.overflow > 0) fail(where, `가로로 ${r.overflow}px 넘쳐요`);
+      if (size === "phone" && r.small.length) fail(where, `44px보다 작은 누를 곳: ${r.small.slice(0, 5).join(", ")}`);
+      if (r.h1 !== 1) fail(where, `h1이 ${r.h1}개예요`);
+      if (r.lang !== "ko") fail(where, "html lang이 없어요");
+      if (r.unlabeled) fail(where, `label 없는 입력 ${r.unlabeled}개`);
+      if (r.thNoScope) fail(where, `scope 없는 th ${r.thNoScope}개`);
+      if (!r.hasState) fail(where, "그린 상태가 없어요");
+      if (r.misaligned.length) fail(where, `제목과 왼쪽 줄이 어긋나요: ${r.misaligned.join(", ")}`);
+    }
+  }
+}
+
+// 상태 셋이 다 그려지는가(쪽 이름으로 고른 쪽에서 그 상태의 표지)
+await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+const STATES: [string, string][] = [["11-loading", "[aria-busy=true] .skel"], ["08-index-empty", ".empty"], ["05-proposals-empty", ".empty"], ["09-not-found", ".state.bad button"], ["10-bad-key", ".gate form"]];
+for (const [name, sel] of STATES) {
+  await open(PAGES.find((x) => x.name === name)!);
+  if (!(await js<boolean>(`!!document.querySelector(${JSON.stringify(sel)})`))) fail(name, `상태 표지(${sel})가 없어요`);
+}
+
+// 키보드: 색인에서 Tab으로 건너뛰기 링크 → 이름 → 메뉴로 가고, 포커스마다 outline이 보인다
+await open(PAGES[1]!);
+// 쪽 맨 위에서 시작한다(경로를 바꾸면 화면이 h1에 포커스를 두므로, 처음 들어온 사람처럼 문서 처음으로 옮긴다)
+await js(`const r = document.documentElement; r.tabIndex = -1; r.focus(); r.removeAttribute("tabindex"); true`);
+const seen: string[] = [];
+for (let i = 0; i < 8; i++) {
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  const f = await js<{ label: string; outline: string }>(`(() => { const e = document.activeElement; const ring = e.closest("tr.go") || e; return { label: e.tagName + ":" + (e.textContent || e.id || "").trim().slice(0, 16), outline: getComputedStyle(ring).outlineStyle }; })()`);
+  seen.push(f.label);
+  if (f.outline === "none") fail("키보드", `${f.label}에 포커스 링이 안 보여요`);
+}
+for (const want of ["본문으로 건너뛰기", "색인", "제안", "찾기"]) if (!seen.some((s) => s.includes(want) || (want === "찾기" && s.startsWith("INPUT")))) fail("키보드", `Tab으로 ${want}에 닿지 않아요(${seen.join(" → ")})`);
+
+// hover·focus 사진(밝은 PC 한 장): 둘째 줄에 마우스, 넷째 줄 링크에 키보드 포커스
+await open(PAGES[1]!);
+await js(`document.querySelectorAll("tbody td.key a")[3].focus(); true`);
+const hov = await js<{ x: number; y: number }>(`(() => { const b = document.querySelectorAll("tbody tr")[1].getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: hov.x, y: hov.y });
+await new Promise((r) => setTimeout(r, 300));
+writeFileSync(join(OUT, "pc-light-12-hover-focus.png"), Buffer.from((await cdp<{ data: string }>("Page.captureScreenshot", { format: "png" })).data, "base64"));
+shots++;
+// 어두운 판도 같은 자리(brander, 대화 09d47e8e354ca156a46a 차례 10)
+await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+await new Promise((r) => setTimeout(r, 300));
+writeFileSync(join(OUT, "pc-dark-12-hover-focus.png"), Buffer.from((await cdp<{ data: string }>("Page.captureScreenshot", { format: "png" })).data, "base64"));
+shots++;
+await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+
+// 토큰 밖 색: 꾸밈에 색 값을 박지 않는다(토큰 사본은 뺌)
+const css = readFileSync(new URL("../web/app.css", import.meta.url), "utf8");
+const raw = css.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/g);
+if (raw) fail("app.css", `토큰 밖 색 값 ${raw.length}개: ${raw.slice(0, 3).join(", ")}`);
+// 모서리: 알약(radius-full)을 쓰지 않는다(brander 비평, 대화 09d47e8e354ca156a46a 차례 6)
+if (css.includes("--emer-radius-full")) fail("app.css", "알약 모서리(radius-full)를 써요");
+
+ws.close();
+const gone = new Promise((ok) => chrome.once("exit", ok));
+chrome.kill();
+await gone;
+server.close();
+await p.close();
+rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+console.log(`사진 ${shots}장: ${OUT}`);
+console.log(`키보드 차례: ${seen.join(" → ")}`);
+if (fails.length) { console.log(`어긋남 ${fails.length}개`); for (const f of fails) console.log(`- ${f}`); process.exit(1); }
+console.log("점검 모두 통과");

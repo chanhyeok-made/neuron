@@ -26,6 +26,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY --from=build /src/server/dist ./server/dist
 COPY server/migrations ./server/migrations
+COPY server/web ./server/web
 # 서버 그리기는 꾸러미 파일(판·전역 사본·스킬 선반·복사 파일)을 자기 꾸러미에서 읽는다: 꾸러미가 싣는 파일(package.json의 files)과 같은 것을 둔다
 COPY --from=build /src/bin ./bin
 COPY --from=build /src/src ./src
