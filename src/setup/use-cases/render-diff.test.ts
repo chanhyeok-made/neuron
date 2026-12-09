@@ -20,11 +20,20 @@ describe("renderDiff", () => {
   it("같은 문서면 그린 파일이 같다", async () => {
     const r = await run(doc("a\nb"), doc("a\nb"));
     // 그린 파일(모듈의 것과 compose가 늘 더하는 것)이 모두 같고, 견준 파일이 0이 아니다
-    expect(r).toMatchObject({ ok: true, differ: [], onlyNow: [], onlyNeuron: [] });
+    expect(r).toMatchObject({ ok: true, differ: [], onlyNow: [], onlyNeuron: [], judgeDiffer: [] });
     expect(r.ok && r.same === r.files && r.files > 0).toBe(true);
   });
   it("원천 글이 다르면 그 글을 싣는 파일이 다름으로 나온다", async () => {
     expect(await run(doc("a\nb"), doc("a\nc"))).toMatchObject({ ok: true, differ: [{ path: "out.md", onlyNow: 1, onlyNeuron: 1, first: { now: "b", neuron: "c" } }] });
+  });
+  it("파일이 같아도 막는 판정의 훅이 다르면 판정 다름으로 나온다(고르지 않은 하네스에 실릴 훅)", async () => {
+    // 문서 글이 "on"일 때만 memory 판정 훅을 내는 모듈(파일은 내지 않는다, 하네스 없음)
+    const judged = {
+      id: "j", enabled: () => true, wants: () => ({ docs: [{ source, ids: ["d1"], owns: ["d1"] }] }),
+      contribute: (_c: DnaConfig, f: { docs: Record<string, { body: string }> }) => ({ setup: { hooks: f.docs["d1"]!.body === "on" ? [{ by: "j", judge: "memory", event: "session-start", run: "m.mjs" }] : [] } }),
+    } as unknown as DnaModule;
+    const r = await renderDiff({} as DnaConfig, ports(doc("on")), doc("off"), [], { modules: [judged], agents: {} });
+    expect(r).toMatchObject({ ok: true, differ: [], judges: 8, judgeDiffer: [{ judge: "memory", onlyNow: ["session-start m.mjs"], onlyNeuron: [] }] });
   });
   it("neuron이 못 읽은 문서가 있으면 견주지 않고 그 목록을 준다(빈 견줌을 같음으로 세지 않는다)", async () => {
     const r = await run(doc("a"), { read: async () => ({ ok: false, error: "neuron에 d1 문서가 없어요(들이지 않은 문서)" }) });

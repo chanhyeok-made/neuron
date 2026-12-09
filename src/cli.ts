@@ -1035,11 +1035,13 @@ if (cmd === "render" && words[1] === "diff") {
   else if (!r.ok) fail([`못 읽은 문서가 있어 견주지 않았어요. 지금 원천: ${r.unreadNow.join(", ") || "없음"} · neuron: ${r.unreadNeuron.join(", ") || "없음"}`]);
   else {
     console.log(`그린 파일 ${r.files}개 중 같음 ${r.same}, 다름 ${r.differ.length}, 지금만 ${r.onlyNow.length}, neuron만 ${r.onlyNeuron.length}`);
+    console.log(`판정 ${r.judges}개 중 훅이 같음 ${r.judges - r.judgeDiffer.length}, 다름 ${r.judgeDiffer.length}`);
+    for (const j of r.judgeDiffer) console.log(`- 판정 ${j.judge}: 지금만 ${j.onlyNow.join(" | ") || "없음"} · neuron만 ${j.onlyNeuron.join(" | ") || "없음"}`);
     for (const d of r.differ) console.log(`- ${d.path}: 지금만 ${d.onlyNow}줄, neuron만 ${d.onlyNeuron}줄${d.first ? `\n    지금:   ${d.first.now ?? "(끝)"}\n    neuron: ${d.first.neuron ?? "(끝)"}` : ""}`);
     for (const f of r.onlyNow) console.log(`- ${f}: 지금 길에만`);
     for (const f of r.onlyNeuron) console.log(`- ${f}: neuron 길에만`);
   }
-  if (!r.ok || r.differ.length || r.onlyNow.length || r.onlyNeuron.length) process.exitCode = 1;
+  if (!r.ok || r.differ.length || r.onlyNow.length || r.onlyNeuron.length || r.judgeDiffer.length) process.exitCode = 1;
 }
 if (cmd === "plan" || cmd === "apply") {
   // dna 자리가 제 코드로 돌면(실행기가 자리의 소스를 고른 PR 일터) 커밋하는 파일만 짓는다. 세울 때 만드는 파일(세션 입구·지시 글·훅)은 받은 꾸러미로 짓는 prepare 몫이다(#502):
