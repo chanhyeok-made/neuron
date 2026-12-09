@@ -93,6 +93,34 @@ export function incidentsOf(rows: readonly EventRow[]): Incident[] {
   return [...done, ...out.values()];
 }
 
+/** 견줌 한 줄: 자리마다 결과 수와 가장 늦은 견줌(가장 늦은 것이 지금 상태다) */
+export type RenderSeat = { seat: string; runs: number; success: number; failure: number; skipped: number; last: string | null; lastDiffer: number | null; lastJudgeDiffer: number | null; lastAt: string };
+
+/**
+ * 견준 줄(render.compared) → 자리마다(순수). 자리는 dna 프로젝트(저장소 없는 자리는 저장소가 unknown이라), 없으면 저장소다.
+ * 마지막 다름은 지금 길에만·neuron 길에만 있는 파일도 다른 파일로 센다(그린 파일 하나가 한쪽에만 있어도 다름이다)
+ * @intent principle:meta.measure@3 principle:code.side-by-side@1
+ */
+export function renderSeatsOf(rows: readonly EventRow[]): RenderSeat[] {
+  const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const out = new Map<string, RenderSeat>();
+  for (const e of [...rows].sort((a, b) => byText(a.timestamp, b.timestamp))) {
+    const p = e.properties;
+    const seat = typeof p.project === "string" && p.project ? p.project : typeof p.repo === "string" && p.repo ? p.repo : "unknown";
+    const outcome = typeof p.outcome === "string" ? p.outcome : null;
+    const was = out.get(seat) ?? { seat, runs: 0, success: 0, failure: 0, skipped: 0, last: null, lastDiffer: null, lastJudgeDiffer: null, lastAt: e.timestamp };
+    const compared = outcome === "success" || outcome === "failure";
+    out.set(seat, {
+      seat, runs: was.runs + 1,
+      success: was.success + (outcome === "success" ? 1 : 0), failure: was.failure + (outcome === "failure" ? 1 : 0), skipped: was.skipped + (outcome === "skipped" ? 1 : 0),
+      last: outcome, lastAt: e.timestamp,
+      lastDiffer: compared ? num(p.differ) + num(p.onlyNow) + num(p.onlyNeuron) : null,
+      lastJudgeDiffer: compared ? num(p.judgeDiffer) : null,
+    });
+  }
+  return [...out.values()];
+}
+
 const median = (xs: readonly number[]): number | null => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
@@ -172,6 +200,10 @@ export const RECIPES: Record<QuestionId, Recipe> = {
     const c = await columns(r, "repo", Object.fromEntries(SETUP_OUTCOMES.map((o) => [o, total("setup.prepared", eq("outcome", o))])) as Record<(typeof SETUP_OUTCOMES)[number], Omit<TrendAsk, "by">>);
     return keysOf(...Object.values(c)).map((k) => [label(k), ...SETUP_OUTCOMES.map((o) => n(c[o], k))] as Row).sort(order([4, "desc"], [0, "asc"]));
   },
+  // 다름이 남은 자리(마지막이 success가 아닌 것)가 먼저
+  renders: async (r) => renderSeatsOf(await r.events("render.compared"))
+    .map((s): Row => [s.seat, s.runs, s.success, s.failure, s.skipped, s.last, s.lastDiffer, s.lastJudgeDiffer, s.lastAt])
+    .sort((a, b) => Number(a[5] === "success") - Number(b[5] === "success") || byText(a[0]!, b[0]!)),
   ci: async (r) => twoBy(r, "repo", [total("ci.ran")], "job", async (f) => {
     const c = await columns(r, "job", { runs: total("ci.ran"), success: total("ci.ran", eq("outcome", "success")), failure: total("ci.ran", eq("outcome", "failure")), merged: total("ci.ran", eq("merged", "true")) }, f);
     return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.success, k), n(c.failure, k), n(c.merged, k)]);

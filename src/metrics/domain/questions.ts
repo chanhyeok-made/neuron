@@ -31,6 +31,8 @@ const QUESTION_LIST = [
   { id: "hooks", title: "훅 때마다 돈 횟수·막음·알림·죽음·걸린 시간(4층)", columns: ["hook", "runs", "block", "note", "crashed", "avg_ms", "max_ms"] },
   { id: "models", title: "모델마다 호출 수와 토큰(입력·출력·캐시 읽기·쓰기)과 지연(5층)", columns: ["model", "calls", "input", "output", "cache_read", "cache_write", "avg_ms"] },
   { id: "setup", title: "저장소마다 세우기 결과: 세움·같음·옛 글·실패·건너뜀(6층)", columns: ["repo", "made", "same", "stale", "failed", "skipped"] },
+  // 새 그리기 나란히(걸음 2): 자리(dna 프로젝트, 없으면 저장소)마다 견준 횟수와 결과, 그리고 가장 늦은 견줌의 다름 수. 기준은 자리마다 마지막이 success(다름 0)
+  { id: "renders", title: "자리마다 새 그리기 견줌: 횟수·같음·다름·못 봄과 마지막 결과·다른 파일·다른 판정(걸음 2)", columns: ["seat", "runs", "success", "failure", "skipped", "last", "last_differ", "last_judge_differ", "last_at"] },
   { id: "ci", title: "저장소·CI 일마다 돈 횟수·성공·실패·합침", columns: ["repo", "job", "runs", "success", "failure", "merged"] },
   // 사람 말 판정(contracts/said): 그때 스스로 정한 것과 끝 훅이 알린 뒤 정한 것, 규칙 아님, 거르기가 놓친 것(cue 없이 원천에 간 것), 말한 때부터 정한 때까지(초)
   { id: "said", title: "저장소마다 사람 말 판정: 그때 정함·알린 뒤 정함·규칙 아님·거르기가 놓침·걸린 초(중앙값·최대)", columns: ["repo", "self", "hooked", "not_rule", "cue_missed", "median_s", "max_s"] },

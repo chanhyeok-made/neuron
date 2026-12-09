@@ -44,7 +44,7 @@ const has = (a: TrendAsk, key: string, value?: string) => (a.filters ?? []).some
 
 describe("질문마다 답 짓기", () => {
   it("모든 질문에 짓는 법이 있고, 답의 열 수가 선언과 같다", async () => {
-    const r = fakeReader(() => ({ a: 1, "": 2 }), { "session.started": [{ uuid: "1", timestamp: "t", properties: { index: ["x@1"] } }], "said.nudged": [{ uuid: "2", timestamp: "t", properties: { said: "c#1", repo: "r" } }], "rule.leaked": [{ uuid: "3", timestamp: "t", properties: { rule: "rule:a.b", cause: "missing", ref: "c#1" } }] });
+    const r = fakeReader(() => ({ a: 1, "": 2 }), { "session.started": [{ uuid: "1", timestamp: "t", properties: { index: ["x@1"] } }], "said.nudged": [{ uuid: "2", timestamp: "t", properties: { said: "c#1", repo: "r" } }], "rule.leaked": [{ uuid: "3", timestamp: "t", properties: { rule: "rule:a.b", cause: "missing", ref: "c#1" } }], "render.compared": [{ uuid: "4", timestamp: "t", properties: { project: "p", outcome: "success" } }] });
     for (const q of QUESTIONS) {
       expect(RECIPES[q.id as keyof typeof RECIPES]).toBeTypeOf("function");
       const ans = await answerOf(r, q.id as keyof typeof RECIPES, { days: 7, rule: "rule:a.b" });
@@ -69,6 +69,22 @@ describe("질문마다 답 짓기", () => {
     expect(rows).toEqual([["prepare", 5, 1, 121, 900], [null, 2, 0, null, null]]);
     const failed = r.asks.find((a) => has(a, "exit"))!;
     expect(failed.filters).toEqual([{ key: "exit", operator: "is_set" }, { key: "exit", operator: "neq", value: "0" }]);
+  });
+  it("새 그리기 견줌은 자리(프로젝트, 없으면 저장소)마다 세고, 마지막 견줌의 다름은 한쪽에만 있는 파일까지 센다. 다름이 남은 자리가 먼저다", async () => {
+    const ev = (uuid: string, timestamp: string, properties: Record<string, unknown>): EventRow => ({ uuid, timestamp, properties });
+    const r = fakeReader(() => ({}), {
+      "render.compared": [
+        ev("2", "2026-12-09T02:00:00Z", { project: "a", repo: "unknown", outcome: "success", differ: 0, judgeDiffer: 0 }),
+        ev("1", "2026-12-09T01:00:00Z", { project: "a", repo: "unknown", outcome: "failure", differ: 4, judgeDiffer: 1 }),
+        ev("3", "2026-12-09T01:00:00Z", { repo: "o/b", outcome: "failure", differ: 1, onlyNow: 2, onlyNeuron: 1, judgeDiffer: 0 }),
+        ev("4", "2026-12-09T03:00:00Z", { project: "c", outcome: "skipped", missed: 7 }),
+      ],
+    });
+    expect((await answerOf(r, "renders", { days: 7 })).rows).toEqual([
+      ["c", 1, 0, 0, 1, "skipped", null, null, "2026-12-09T03:00:00Z"],
+      ["o/b", 1, 0, 1, 0, "failure", 4, 0, "2026-12-09T01:00:00Z"],
+      ["a", 2, 1, 1, 0, "success", 0, 0, "2026-12-09T02:00:00Z"],
+    ]);
   });
   it("열린 사람 말은 알린 글(said·옛 saids) 가운데 정한 글이 없는 것이다", async () => {
     const r = fakeReader(() => ({}), {
