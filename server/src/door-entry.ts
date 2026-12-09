@@ -1,12 +1,12 @@
 /**
  * 서버 그리기가 여는 입구 고르기(포트 하나): 명령 dna와 같은 문 고르기(src/door.ts, 꾸러미 뿌리의 층 표)로 입구를 가져온다.
- * 이미지 묶음(server/scripts/build.ts)은 이 파일을 고른 입구를 바로 가져오는 파일로 바꿔 묶는다: 묶은 한 파일은 실행 때 TS 입구를 가져오지 못한다
+ * 꾸러미 src는 늦게(동적 import) 가져온다: 이미지 묶음(server/scripts/build.ts)은 그것을 묶지 않고 실행 때 tsx로 가져오는데, 정적 import는 tsx를 붙이기 전에 풀린다
  * @intent principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
-import { doorAt, doorUrl } from "../../src/door";
 import type { CliEntry } from "../../src/frame";
 
 export async function pickedEntry(root: string): Promise<CliEntry> {
+  const { doorAt, doorUrl } = await import("../../src/door");
   const pick = doorAt(root);
   if (!pick.ok) throw new Error(pick.message);
   const entry = ((await import(doorUrl(pick.door.entry, root))) as { default?: CliEntry }).default;
