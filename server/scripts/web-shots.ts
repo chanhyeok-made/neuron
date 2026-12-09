@@ -49,6 +49,15 @@ const BASE = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 // 2. Chrome과 DevTools 프로토콜
 const profile = mkdtempSync(join(tmpdir(), "neuron-web-shots-"));
 const chrome = spawn(CHROME, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--hide-scrollbars", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+// 실패 길에서도 Chrome을 남기지 않는다: 어떻게 끝나든(던짐·신호·상한) 이 프로세스가 끝나기 전에 Chrome을 끝내고 프로필을 지운다.
+// 본체를 끝내면 Helper들은 본체 파이프가 끊겨 따라 끝난다. 기다리는 길이 멈춰도 상한(3분)에서 끝낸다.
+// @intent principle:code.contain-failure@1
+process.on("exit", () => {
+  if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill("SIGKILL");
+  rmSync(profile, { recursive: true, force: true });
+});
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(sig, () => process.exit(130));
+setTimeout(() => { console.error("web-shots가 3분 안에 끝나지 않아 멈춰요"); process.exit(1); }, 180_000).unref();
 const wsUrl = await new Promise<string>((ok, no) => {
   let buf = "";
   chrome.stderr.on("data", (c: Buffer) => { buf += c.toString(); const m = /DevTools listening on (ws:\/\/\S+)/.exec(buf); if (m) ok(m[1]!); });
