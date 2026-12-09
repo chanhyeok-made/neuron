@@ -64,3 +64,21 @@ export function ciRanOf(job: string | undefined, status: string | undefined, mor
 export function saidSettledOf(s: { said: string; settle: string; found: string; cue: boolean; ms?: number }): EventDraft {
   return { kind: "said.settled", source: "cli", said: s.said, settle: s.settle as EventDraft["settle"], found: s.found as EventDraft["found"], cue: s.cue, ...(s.ms !== undefined ? { ms: s.ms } : {}) };
 }
+
+/**
+ * 새 그리기 나란히(걸음 2) → render.compared: 자리 원천을 neuron에 들이고(sync) 두 길로 그려 견준(diff) 수. 글·경로는 싣지 않고 수만.
+ * success 다름 0 · failure 다름이 있음 · skipped 못 읽은 문서가 있어 견주지 않음(missed에 그 수, 빈 견줌을 같음으로 세지 않는다). hook: 시작 훅이 뒤에서 띄웠으면 그 때
+ * @intent principle:code.side-by-side@1 principle:meta.measure@1
+ */
+export function renderComparedOf(
+  sync: { ok: true } | { ok: false; unread: readonly unknown[] },
+  diff: { ok: true; files: number; same: number; differ: readonly unknown[]; onlyNow: readonly unknown[]; onlyNeuron: readonly unknown[]; judges: number; judgeDiffer: readonly unknown[] } | { ok: false; unreadNow: readonly unknown[]; unreadNeuron: readonly unknown[] } | null,
+  hook = false,
+): EventDraft {
+  const at = hook ? { hook: "session-start" as const } : {};
+  if (!sync.ok) return { kind: "render.compared", source: "cli", outcome: "skipped", missed: sync.unread.length, ...at };
+  if (!diff) return { kind: "render.compared", source: "cli", outcome: "skipped", missed: 0, ...at };
+  if (!diff.ok) return { kind: "render.compared", source: "cli", outcome: "skipped", missed: diff.unreadNow.length + diff.unreadNeuron.length, ...at };
+  const off = diff.differ.length + diff.onlyNow.length + diff.onlyNeuron.length + diff.judgeDiffer.length;
+  return { kind: "render.compared", source: "cli", outcome: off ? "failure" : "success", files: diff.files, same: diff.same, differ: diff.differ.length, onlyNow: diff.onlyNow.length, onlyNeuron: diff.onlyNeuron.length, judged: diff.judges, judgeDiffer: diff.judgeDiffer.length, ...at };
+}

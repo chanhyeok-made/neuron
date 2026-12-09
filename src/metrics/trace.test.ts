@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { spoolDue, spooledSink, spoolQueue } from "./adapters/spool";
 import { checkEvent, eventProblems, relayOf, type RuleEvent, SHAPE } from "./domain/event";
-import { ciRanOf, commandOf, composedOf, preparedOf, sourceReadOf, sourceReads, tallyRead } from "./domain/observe";
+import { ciRanOf, commandOf, composedOf, preparedOf, renderComparedOf, sourceReadOf, sourceReads, tallyRead } from "./domain/observe";
 import { sessionConfigOf } from "../contracts/session-config";
 import { capped, deliver, enqueue, sendDue, SPOOL, type SpoolMark } from "./domain/spool";
 import type { MetricQueue, MetricSink, Stamp } from "./ports";
@@ -277,6 +277,15 @@ describe("층이 한 일 → 초안", () => {
     expect(preparedOf({ problems: [], changes: [] }, undefined, { reads: [now - 30_000, now - 125_400], checked: 1, now, hook: true })).toMatchObject({ served: 2, checked: 1, age: 125, hook: "session-start" });
     expect(preparedOf({ problems: [], changes: [] }, undefined, { reads: [], now })).not.toHaveProperty("age");
     expect(checkEvent({ ...preparedOf({ problems: [], changes: [] }, undefined, { reads: [now - 1000], now, hook: true }) }, SHAPE)).toEqual([]);
+  });
+  it("새 그리기 나란히: 다름 0이면 success, 다름이 있으면 failure, 못 읽었으면 견주지 않고 skipped(못 읽은 수)", () => {
+    const diff = { ok: true as const, files: 12, same: 11, differ: [{}], onlyNow: [], onlyNeuron: ["x"], judges: 8, judgeDiffer: [{}, {}] };
+    const d = renderComparedOf({ ok: true }, diff, true);
+    expect(d).toEqual({ kind: "render.compared", source: "cli", outcome: "failure", files: 12, same: 11, differ: 1, onlyNow: 0, onlyNeuron: 1, judged: 8, judgeDiffer: 2, hook: "session-start" });
+    expect(eventProblems(d)).toEqual([]);
+    expect(renderComparedOf({ ok: true }, { ...diff, same: 12, differ: [], onlyNeuron: [], judgeDiffer: [] }).outcome).toBe("success");
+    expect(renderComparedOf({ ok: false, unread: [1, 2] }, null)).toEqual({ kind: "render.compared", source: "cli", outcome: "skipped", missed: 2 });
+    expect(renderComparedOf({ ok: true }, { ok: false, unreadNow: [1], unreadNeuron: [2, 3] })).toMatchObject({ outcome: "skipped", missed: 3 });
   });
   it("맥락: 늘 싣는 의도 · 색인 · 경로 규칙 · 글자 수", () => {
     const d = composedOf({ always: [{ how: "full" }, { how: "guarded" }, { how: "index" }, { how: "skipped" }], onCall: [1, 2], byPath: [1] }, 900);

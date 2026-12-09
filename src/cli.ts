@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { checkSupplierFiles, neuronDocsFor, neuronStoreFor } from "./app";
+import { checkSupplierFiles, neuronAccessFor, neuronDocsFor, neuronStoreFor } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -34,7 +34,7 @@ import { type LeakAsk, leakOf, renderReview, reviewOf, ruleIdsIn, sinceLastRevie
 import { DEFAULT_DAYS, QUESTIONS, renderAnswer } from "./metrics/domain/questions";
 import { handleMcp } from "./metrics/mcp";
 import { ask, offRunTrace, record, recordLine, runTraceOf } from "./metrics/use-cases";
-import { ciRanOf, commandOf, composedOf, preparedOf, sourceReadOf, sourceReads, tallyRead } from "./metrics/domain/observe";
+import { ciRanOf, commandOf, composedOf, preparedOf, renderComparedOf, sourceReadOf, sourceReads, tallyRead } from "./metrics/domain/observe";
 import { openProposals, propose, proposalsReadGate, renderProposal, renderProposals } from "./setup/use-cases/propose";
 import { type Heard, heardOf, heardNotes, openSaid, settleSaid, type SettleRequest } from "./setup/use-cases/said";
 import { runRoutine } from "./setup/use-cases/routine";
@@ -935,6 +935,8 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   if (trace && r.context) runTrace.event(composedOf(r.context.bundle, r.context.chars));
   return { r, harness, unread };
 }
+/** 시작 훅 뒤에 나란히 견주기를 띄우나: 이 자리를 세웠고(건너뜀·실패 아님) 선언에 원천이 있고 neuron 쓰기 길(전화망 확인표)이 있을 때만 */
+const compareInBackground = (r: { problems: readonly string[]; skipped?: string }) => !r.skipped && !r.problems.length && !!config.intent && !("error" in neuronAccessFor(process.env, "write"));
 // dna 자리가 제 코드로 돈 prepare는 자리에 쓰지 않는다: 지을 글은 자리 밖 임시 폴더에 미리 보기로 두고, 세우지 않았다고 실패한다(시작 훅이면 그 까닭이 시작 글에 실린다).
 // 자리는 받은 꾸러미로 짓는 실행기(`dna prepare`)가 세운다(2026-11-21 PR 일터에서 소스 prepare로 견준 지시 글의 입구가 commit unknown을 냈다, 대화 954825ce2c0e625807ed)
 if (cmd === "prepare" && ownCode) {
@@ -984,6 +986,11 @@ if (cmd === "prepare") {
   const fresh = r.late ?? [];
   const text = [...say.filter((line) => !r.skipped || !line.startsWith("세우지 않았어요")), ...fresh.map((c) => `이 세션은 ${unread ? `저장소 위에서 떠서 지시 글(${c.path})을 읽지 못했어요. 지금 글을` : `지시 글(${c.path})이 세워지기 전에 열려서`} 여기 실어요:\n\n${c.text}`)].join("\n\n");
   if (text) process.stdout.write(runtimeOf(harness, harnessTable()).outputOf("session-start", { kind: "context", text }) ?? "");
+  // 걸음 2 나란히: 세운 자리가 neuron에 들 수 있으면(이 자리 전화망 확인표) 들이고 견주기를 뒤에서 띄운다. 기다리지 않고 결과는 재기 render.compared로만 남는다
+  if (compareInBackground(r)) {
+    const { spawn } = await import("node:child_process");
+    try { spawn(process.execPath, [...process.execArgv, process.argv[1]!, "render", "compare", "--hook"], { cwd: root, env: process.env, detached: true, stdio: "ignore" }).unref(); } catch { /* 뒤 일이 못 떠도 세션은 연다 */ }
+  }
   process.exit(0);
 }
 // install-hooks: 훅 놓기(자리 목록·기기 디스패처·하네스마다 훅 올리기)를 꾸러미 코드로 한다. prepare가 세울 입구 글과 같은 글을 일터 밖 임시 파일에 써서 돌린다:
@@ -1055,6 +1062,21 @@ if (cmd === "render" && words[1] === "sync") {
     for (const f of r.onlyNeuron) console.log(`- ${f}: neuron 길에만`);
   }
   if (!r.ok || r.differ.length || r.onlyNow.length || r.onlyNeuron.length || r.judgeDiffer.length) process.exitCode = 1;
+} else if (cmd === "render" && words[1] === "compare") {
+  // 걸음 2 나란히(뒤에서): 들이고(sync) 견준(diff) 수를 재기 render.compared로 남긴다. 시작 훅(prepare --hook)이 세션을 막지 않게 따로 띄운다(--hook).
+  // 길이 없거나 못 읽으면 견주지 않고 그 수만 남긴다(다른 권한으로 돌아가지 않는다, rule:dna.key-no-fallback)
+  if (!config.intent) fail([`선언에 intent가 없어 들일 원천이 없어요`]);
+  const store = neuronStoreFor(process.env, opt("key-env")), neuron = neuronDocsFor(process.env, opt("key-env"));
+  if ("error" in store) fail([store.error]);
+  if ("error" in neuron) fail([neuron.error]);
+  const source = sourceDocsFor(config.intent!.source, process.env);
+  if (!source) fail([noKeySay(config.intent!.source, config.project.name)]);
+  const s = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>);
+  const d = s.ok ? await renderDiff(config, ports, neuron as Exclude<typeof neuron, { error: string }>, tools()) : null;
+  const e = renderComparedOf(s, d, has("hook"));
+  runTrace.event(e);
+  console.log(has("json") ? JSON.stringify(e) : `견줬어요(${e.outcome}): 그린 파일 ${e.files ?? 0}개 중 같음 ${e.same ?? 0}, 다름 ${e.differ ?? 0}, 지금만 ${e.onlyNow ?? 0}, neuron만 ${e.onlyNeuron ?? 0}, 훅이 다른 판정 ${e.judgeDiffer ?? 0}/${e.judged ?? 0}, 못 읽은 문서 ${e.missed ?? 0}. 자세히는 \`${DNA_CLI} render diff\``);
+  if (e.outcome !== "success") process.exitCode = 1;
 } else if (cmd === "plan" || cmd === "apply") {
   // dna 자리가 제 코드로 돌면(실행기가 자리의 소스를 고른 PR 일터) 커밋하는 파일만 짓는다. 세울 때 만드는 파일(세션 입구·지시 글·훅)은 받은 꾸러미로 짓는 prepare 몫이다(#502):
   // 소스로 지은 입구는 세션 시작에 commit unknown을 내 monitor deploy/dna-copies-stale를 울린다(인프라 주인 답, 전화 대화 9d20dcd1c54b4bf7e913 차례 13)

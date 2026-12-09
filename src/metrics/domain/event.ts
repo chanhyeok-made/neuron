@@ -15,14 +15,14 @@ export const METRIC_SCHEMA = 3;
 /**
  * 규칙: 막음(검사) · 샘(사람이 고쳐 줌) · 실림(경로 규칙 글이 실린 때) · 연 때(색인에서 본문을 부른 때) · 교정을 물은 때
  * 추적: 세션 시작·끝 · 시작 글의 낭비(session.start_waste, contracts/start-waste) · 턴 끝(trace) · 모델 호출 · 도구 호출 · 훅 실행 · 턴 끝 검사(span)
- * 층마다 한 일: 세우기 · 원천 읽기 · 맥락 조립 · dna 명령 · CI 일
+ * 층마다 한 일: 세우기 · 원천 읽기 · 맥락 조립 · dna 명령 · CI 일 · 새 그리기 나란히(render.compared: 자리 원천을 neuron에 들이고 두 길로 그려 견준 수, 걸음 2)
  * 사람 말: 판정함(said.settled, 글 하나마다) · 끝 훅이 판정 없는 후보를 알림(said.nudged). `대화#차례`만 싣고 사람 글 본문은 싣지 않는다(contracts/said)
  * 재기 자신: 못 보내 쌓다가 상한을 넘어 버린 이벤트 수(metrics.dropped, 버린 것을 조용히 두지 않는다) · 쌓인 것이 차오름(metrics.backlog, 버리기 전에 바깥에서 보이게)
  */
 export const EVENT_KINDS = [
   "rule.blocked", "rule.leaked", "rule.loaded", "rule.opened", "correction.asked",
   "session.started", "session.ended", "session.start_waste", "turn.ended", "llm.called", "tool.called", "hook.ran", "guard.tested",
-  "setup.prepared", "source.read", "context.composed", "command.ran", "ci.ran",
+  "setup.prepared", "source.read", "context.composed", "command.ran", "ci.ran", "render.compared",
   "said.settled", "said.nudged", "metrics.dropped", "metrics.backlog",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
@@ -63,7 +63,7 @@ export const SETUP_OUTCOMES = ["made", "same", "stale", "failed", "skipped"] as 
 /** 일의 끝: 성공 · 실패 · 시간 넘김 · 건너뜀 · 멈춤(CI에서 취소) */
 export const OUTCOMES = ["success", "failure", "timeout", "skipped", "cancelled"] as const;
 /** 재는 dna 명령 */
-export const COMMANDS = ["check", "graph", "apply", "plan", "prepare", "update", "selftest", "secrets", "feedback", "propose", "metrics", "review", "init", "ci", "other"] as const;
+export const COMMANDS = ["check", "graph", "apply", "plan", "prepare", "update", "selftest", "secrets", "feedback", "propose", "metrics", "review", "init", "ci", "render", "other"] as const;
 /** dna가 만든 CI 일 */
 export const CI_JOBS = ["check", "update", "merge", "wake", "publish"] as const;
 /** 맥락 조립의 부분(3층): 지시 글의 몫마다 글자 수 */
@@ -171,6 +171,15 @@ export type EventDraft = {
   saids?: string[];
   /** metrics.dropped: 쌓는 곳의 상한을 넘어 버린 이벤트 수 */
   dropped?: number;
+  /** render.compared: 그린 파일 수 · 같은 파일 · 다른 파일 · 지금 길에만 · neuron 길에만 · 판정 수 · 훅이 다른 판정 · 못 읽은 문서 수(있으면 견주지 않고 outcome failure) */
+  files?: number;
+  same?: number;
+  differ?: number;
+  onlyNow?: number;
+  onlyNeuron?: number;
+  judged?: number;
+  judgeDiffer?: number;
+  missed?: number;
   /** metrics.backlog: 쌓인 이벤트 수 · 가장 오래된 것의 나이(초). 쌓인 바이트는 bytes */
   queued?: number;
   age?: number;
@@ -231,6 +240,7 @@ export const SHAPE = {
     ms: { t: "int" }, chars: { t: "int" }, calls: { t: "int" }, turns: { t: "int" }, size: { t: "int" }, tests: { t: "int" }, failed: { t: "int" },
     changed: { t: "int" }, docs: { t: "int" }, rows: { t: "int" }, bytes: { t: "int" }, always: { t: "int" }, indexed: { t: "int" }, pathRules: { t: "int" },
     exit: { t: "int" }, errors: { t: "int" }, notes: { t: "int" }, woke: { t: "int" }, served: { t: "int" }, checked: { t: "int" }, dropped: { t: "pos" }, queued: { t: "pos" }, age: { t: "int" },
+    files: { t: "int" }, same: { t: "int" }, differ: { t: "int" }, onlyNow: { t: "int" }, onlyNeuron: { t: "int" }, judged: { t: "int" }, judgeDiffer: { t: "int" }, missed: { t: "int" },
     bytes_total: { t: "int" }, bytes_memory: { t: "int" }, memory_reads: { t: "int" }, superseded_rows: { t: "int" }, duplicate_lines: { t: "int" }, index_chars: { t: "int" },
     rev: { t: "pos" },
     error: { t: "bool" }, sub: { t: "bool" }, merged: { t: "bool" }, cue: { t: "bool" }, again: { t: "bool" },
@@ -287,6 +297,7 @@ export const SHAPE = {
     "context.composed": ["parts", "chars", "always", "indexed", "pathRules"],
     "command.ran": ["command", "exit", "reason", "errors", "notes"],
     "ci.ran": ["job", "outcome", "woke", "merged"],
+    "render.compared": ["outcome", "files", "same", "differ", "onlyNow", "onlyNeuron", "judged", "judgeDiffer", "missed", "hook"],
     "said.settled": ["said", "settle", "found", "cue"],
     // 알린 글마다 한 건(said). saids(목록)는 0.289.0 훅이 낸 옛 모양: 쌓인 것을 버리지 않게 받기만 한다(principle:code.api-compat)
     "said.nudged": ["said", "saids"],
@@ -297,7 +308,7 @@ export const SHAPE = {
   required: {
     "rule.blocked": ["rule"], "rule.leaked": ["rule", "cause"], "rule.loaded": ["rule"], "rule.opened": ["rule"],
     "llm.called": ["trace"], "tool.called": ["trace", "tool"], "hook.ran": ["hook"], "guard.tested": ["outcome"],
-    "setup.prepared": ["outcome"], "command.ran": ["command", "exit"], "ci.ran": ["job", "outcome"],
+    "setup.prepared": ["outcome"], "command.ran": ["command", "exit"], "ci.ran": ["job", "outcome"], "render.compared": ["outcome"],
     "said.settled": ["said", "settle", "found"], "session.start_waste": ["bytes_total", "bytes_memory", "memory_reads", "superseded_rows", "duplicate_lines", "index_chars"], "metrics.dropped": ["dropped"], "metrics.backlog": ["bytes", "queued"],
   },
 } as const;
