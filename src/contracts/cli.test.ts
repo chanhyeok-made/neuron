@@ -69,7 +69,7 @@ describe("dna 명령 글은 한 곳", () => {
 
 describe("runsBare", () => {
   it("원천만 쓰는 명령은 선언 없는 자리에서 돌고, 선언·저장소를 쓰는 것은 아니다(2026-11-10)", () => {
-    expect([["prepare"], ["intent", "check"], ["feedback", "제목"], ["feedback", "list"], ["leak", "r"]].every(runsBare)).toBe(true);
+    expect([["prepare"], ["intent", "check"], ["feedback", "제목"], ["feedback", "list"], ["leak", "r"], ["render", "sync"], ["render", "diff"]].every(runsBare)).toBe(true);
     expect([["apply"], ["check"], ["update"], ["feedback", "init"], ["session", "init"], []].some(runsBare)).toBe(false);
   });
 });

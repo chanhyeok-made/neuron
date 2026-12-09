@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { DnaConfig } from "../domain/config";
 import { type ItemOut, MEMORY_ITEM_KIND } from "../domain/neuron-rows";
+import { MODULES } from "../modules";
 import { META_DOC, ORG_RULE_DOCS } from "../modules/intent";
 import type { DocSource, NeuronStore } from "../ports";
 import { renderSync, syncParts } from "./render-sync";
@@ -24,6 +25,19 @@ describe("syncParts", () => {
   it("주인인 전역 문서(owns)는 들인다", () => {
     expect(syncParts(config({ owns: [META_DOC.topic] })).map((p) => p.doc)).toEqual([META_DOC.doc, "r1", "c1", "h1", "ch1"]);
     expect(ORG_RULE_DOCS.every((r) => !syncParts(config()).some((p) => p.doc === r.doc))).toBe(true);
+  });
+  it("받은 선반의 의도 문서와 메모리를 들인다: 규칙은 의도, 맥락은 행(2026-12-09)", () => {
+    const shelves = [{ id: "s", name: "선반", docs: [{ topic: "sr", doc: "sr1", layer: "rule" as const }, { topic: "sc", doc: "sc1", layer: "context" as const }], memory: "sm1", lines: [] }];
+    expect(syncParts(config({ shelves })).slice(4)).toEqual([{ doc: "sr1", kind: "intent" }, { doc: "sc1", kind: "row" }, { doc: "sm1", kind: "memory" }]);
+  });
+  it("그리기가 원천에서 읽는 문서(모듈의 wants, 꾸러미 사본으로 도는 전역 문서는 빼고)는 모두 들인다", () => {
+    const shelves = [{ id: "s", name: "선반", docs: [{ topic: "sr", doc: "sr1", layer: "rule" as const }], memory: "sm1", lines: [] }];
+    const c = config({ shelves, space: "sp" }, { session: { memory: { doc: "m1" } }, products: { table: "p1" }, permissions: { doc: "pm1" }, worklog: { docs: { name: "w", id: "w1" } }, feedback: { inbox: "f1" } } as Partial<DnaConfig>);
+    const wants = MODULES.filter((m) => m.enabled(c) && m.wants).flatMap((m) => m.wants!(c).docs ?? []);
+    const drawn = new Set(wants.flatMap((d) => d.ids.filter((id) => !d.spare?.includes(id))));
+    expect(drawn.size).toBeGreaterThan(9);
+    const synced = new Set(syncParts(c).map((p) => p.doc));
+    expect([...drawn].filter((id) => !synced.has(id))).toEqual([]);
   });
   it("같은 문서가 두 모양으로 선언되면 고르지 않고 멈춘다", () => {
     expect(() => syncParts(config({ changelog: "h1" }))).toThrow("h1가 doc와 change 두 모양");

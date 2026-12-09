@@ -13,8 +13,9 @@ export { DNA_CLI };
  * 세우기(prepare·env·selftest)와, 지시 글이 부르는 원천 명령(의도 읽기·제보·제안·샌 규칙·돌아보기·재기·프로젝트 읽기·사람 말 판정).
  * 선언·저장소를 읽거나 쓰는 것(apply·plan·check·update·secrets·ci·tool·<부분> init)은 선언이 있는 자리에서만
  * (2026-11-10: 지시 글이 feedback·intent check를 말하는데 prepare·env만 돌았다)
+ * render(sync·diff)는 prepare가 짓는 것을 neuron 길과 견주니 prepare가 도는 자리에서 같이 돈다(2026-12-09: 저장소 없는 자리 13곳에서 막혔다, 대화 63f5be317c5ed412f6fe)
  */
-export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said"];
+export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render"];
 
 /** 명령(첫 두 말)이 선언 없는 자리에서 도는가: <부분> init은 선언에 쓰니 아니다 */
 export const runsBare = (words: readonly string[]): boolean => BARE_COMMANDS.includes(words[0] ?? "") && words[1] !== "init";

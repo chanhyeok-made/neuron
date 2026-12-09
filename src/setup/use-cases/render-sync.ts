@@ -14,6 +14,9 @@ import type { DocSource, NeuronStore } from "../ports";
  * 선언 → 들일 문서와 모양. 의도 원천(메타·조직 규칙·전역 원칙·선언한 docs)은 의도, 그 가운데 맥락 층은 행,
  * 전역 문서(메타·조직 규칙·전역 원칙)는 주인 자리만 들인다(다른 자리는 그 원천을 못 읽을 수 있고 꾸러미 사본으로 돈다: 같은 조직의 neuron에 주인이 들인 것을 같이 읽는다),
  * .dna(home)는 아래 문서 머리가 행인 doc, 바뀐 기록은 change, 메모리는 memory, 제품 표는 product, 권한은 permission, 작업 기록·제보함은 행이다.
+ * 받은 선반(목록 칸 "받는 선반")의 의도 문서와 메모리도 들인다: 그리기가 읽는 문서라서다(2026-12-09 선반을 받는 자리에서 빠져 diff가 멈췄다, 대화 3cec72ec98a0b3727e0f 차례 2).
+ * 선반에는 따로 자리가 없어 받는 자리가 자기 키로 읽어 들인다(같은 글이면 같은 항목이라 여러 자리가 들여도 쓰기 0).
+ * 그리기가 읽는 문서와 이 목록이 어긋나지 않는지는 render-sync.test가 모듈의 wants로 본다
  * 같은 문서가 두 모양으로 걸리면(선언 오류) 어느 쪽도 고르지 않고 멈춘다
  */
 export function syncParts(c: DnaConfig): SyncPart[] {
@@ -29,6 +32,10 @@ export function syncParts(c: DnaConfig): SyncPart[] {
     for (const d of editableOf(i)) add(d.doc, layerOfTopic(i, d.topic) === "context" ? "row" : "intent");
     add(i.home, "doc");
     add(i.changelog, "change");
+    for (const s of i.shelves ?? []) {
+      for (const d of s.docs) add(d.doc, d.layer === "context" ? "row" : "intent");
+      add(s.memory, "memory");
+    }
   }
   add(c.session?.memory?.doc, "memory");
   add(c.products?.table, "product");
