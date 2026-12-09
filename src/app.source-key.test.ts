@@ -125,3 +125,14 @@ describe("원천을 못 읽었을 때 고칠 곳", () => {
     expect(f).not.toContain("키를 고쳐요");
   });
 });
+
+describe("neuronAccessFor", () => {
+  it("기본은 전화망 확인표: 서비스 열쇠가 env에 있어도 --key-env 없이는 쓰지 않고, 확인표 열쇠가 없으면 막힌다(다른 권한으로 돌아가지 않는다)", async () => {
+    const { neuronAccessFor } = await import("./app");
+    const r = neuronAccessFor({ NEURON_SERVICE_KEY_A: "svc", NEURON_SERVICE_URL: "https://local.test" }, "read");
+    expect(r).toEqual({ error: expect.stringContaining("확인표 열쇠를 세션에 주지 않았어요") });
+    const s = neuronAccessFor({ NEURON_SERVICE_KEY_A: "svc", NEURON_SERVICE_URL: "https://local.test" }, "read", "NEURON_SERVICE_KEY_A");
+    expect("url" in s && s.url).toBe("https://local.test");
+    expect("bearer" in s && await s.bearer()).toBe("svc");
+  });
+});

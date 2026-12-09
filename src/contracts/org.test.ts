@@ -25,6 +25,8 @@ describe("조직 값", () => {
     ["people", (o: Loose) => { delete o.people.approver; }],
     ["phone", (o: Loose) => { o.phone.owner = "짧은번호"; }],
     ["metrics", (o: Loose) => { o.metrics.key = ""; }],
+    ["neuron", (o: Loose) => { o.neuron.url = "neuron.example"; }],
+    ["neuron", (o: Loose) => { delete o.neuron.aud; }],
     ["home", (o: Loose) => { o.home.meta.doc = 1; }],
     ["home", (o: Loose) => { o.home.principles[0].topic = 1; }],
     ["home", (o: Loose) => { delete o.home.projects; }],

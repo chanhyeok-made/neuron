@@ -81,6 +81,11 @@ export type Org = {
   /** 규칙 효과 재기를 보내는 곳(재기 싱크): 주소와 넣기만 되는 공개 키. 싱크에 보내는 길은 조립 지점이 고른다(src/our/metrics.ts) */
   metrics?: { host: string; key: string };
   /**
+   * neuron(dna 다음 원천 서비스): 주소와 전화망 확인표의 받는 쪽 이름(aud). 자리는 서비스 열쇠 없이 자기 번호의 확인표로 든다(adapters/neuron-assertion).
+   * 주소와 aud는 짝이라 한 칸에 둔다(주소만 바꾸면 확인표가 다른 곳에 맞아 막힌다). neuron이 없는 조직은 칸째 뺀다
+   */
+  neuron?: { url: string; aud: string };
+  /**
    * 세션을 띄우는 자리가 진짜 열쇠 대신 세션 env에 넣는 표의 모양(정규식 글, 통째로 맞는지 본다). 그 표는 자리의 창구를 거칠 때만 진짜 값이 되니,
    * 이 모양의 값은 바깥(저장소 Actions 비밀)으로 옮기지 않는다(setup/use-cases/secrets). 그런 자리가 없는 조직은 칸째 뺀다
    */
@@ -159,6 +164,8 @@ export function orgProblems(x: unknown): string[] {
   need("standIn", x.standIn === undefined || isText(x.standIn) && compiles(x.standIn));
   const sink = (t: unknown) => t === undefined || isObj(t) && isText(t.host) && /^https?:\/\//.test(t.host) && isText(t.key);
   need("metrics", sink(x.metrics));
+  const n = x.neuron;
+  need("neuron", n === undefined || isObj(n) && isText(n.url) && /^https?:\/\//.test(n.url) && isText(n.aud));
   // @until 2026-12-31 옛 칸 이름(OLD_METRICS) 받기를 걷는다: 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json 사본)에 옛 이름이 남았을 수 있어 그때까지 같은 뜻으로 받는다(metricsOfGiven)
   need(OLD_METRICS, sink(x[OLD_METRICS]));
   if (x.metrics !== undefined && x[OLD_METRICS] !== undefined) out.push(`metrics와 옛 칸 ${OLD_METRICS}가 같이 있어요: 하나(metrics)만 둬요`);

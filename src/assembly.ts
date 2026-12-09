@@ -24,9 +24,10 @@ export type PhoneLine = { readonly approvals: Approvals; readonly said: SaidPhon
 /**
  * 깐 전화기: 이 실행의 환경에서 전화기를 연다. 없으면 빠진 것을 사람이 읽을 글로(부르는 쪽이 그 글로 분명히 실패한다).
  * env는 입구 스크립트(끝낼 때 훅)가 같은 전화기를 읽는 환경 변수 이름이다: 생성 글에 이름 그대로 싣는다.
+ * assertionUrl·assertionKey는 이 번호의 확인표(다른 서비스에 번호로 드는 짧은 서명 글)를 받는 곳과 그 열쇠의 이름이다(neuron에 드는 길, app neuronAccessFor).
  */
 export type InstalledPhone = {
-  readonly env: { readonly url: string; readonly number: string; readonly key: string; readonly phone: string; readonly conv: string };
+  readonly env: { readonly url: string; readonly number: string; readonly key: string; readonly phone: string; readonly conv: string; readonly assertionUrl: string; readonly assertionKey: string };
   open(env: Env): { ok: true; line: PhoneLine } | { ok: false; missing: string };
 };
 

@@ -16,7 +16,8 @@ import type { ToolRun } from "./contracts/tool";
 import { sourceInbox } from "./feedback/adapters/source";
 import type { FeedbackInbox } from "./feedback/ports";
 import { httpRemote } from "./setup/adapters/http";
-import { neuronGet, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
+import { type NeuronBearer, neuronGet, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
+import { assertionBearer } from "./setup/adapters/neuron-assertion";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
 import { METRIC_SINK, wireSink } from "./metrics/adapters/wire-sink";
@@ -68,22 +69,36 @@ export { homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, so
 type Env = Readonly<Record<string, string | undefined>>;
 
 /**
- * neuron 원천(걸음 2 새 그리기 나란히): 서비스 주소(NEURON_SERVICE_URL)와 열쇠가 든 환경 변수 이름을 받아 읽기만 하는 원천을 돌려준다. 없으면 무엇이 없는지 글로(짐작해 비우지 않는다)
- * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1
+ * neuron에 드는 길(걸음 2 새 그리기 나란히): 주소와 Bearer 길을 고른다. 고르는 것은 사람이 준 것 하나뿐이고 실패하면 다른 길로 돌아가지 않는다(rule:dna.key-no-fallback).
+ * - 기본: 이 자리 번호의 전화망 확인표(받는 곳·열쇠 이름은 조립의 전화기 assembly().phone.env, 받는 쪽은 조직 값 neuron.aud). neuron이 번호를 구성원으로 읽어 기록이 자리마다 남는다
+ * - keyEnv를 주면(--key-env): 그 환경 변수의 서비스 열쇠. 주소는 NEURON_SERVICE_URL이 있으면 그것(로컬 서버 시험), 없으면 조직 값 neuron.url
+ * 없으면 무엇이 없는지 글로(짐작해 비우지 않는다)
+ * @intent rule:dna.key-no-fallback@1 principle:code.side-by-side@1 principle:data.fail-loudly@1
  */
-export function neuronDocsFor(env: Env, keyEnv = "NEURON_SERVICE_KEY_A"): DocSource | { error: string } {
-  const url = env.NEURON_SERVICE_URL, key = env[keyEnv];
-  if (!url) return { error: "NEURON_SERVICE_URL이 없어요" };
-  if (!key) return { error: `${keyEnv}가 없어요` };
-  return neuronSource(neuronGet(url, key));
+export function neuronAccessFor(env: Env, scope: "read" | "write", keyEnv?: string): { url: string; bearer: NeuronBearer } | { error: string } {
+  const n = ORG.neuron;
+  if (keyEnv) {
+    const url = env.NEURON_SERVICE_URL ?? n?.url, key = env[keyEnv];
+    if (!url) return { error: "NEURON_SERVICE_URL도 조직 값 neuron.url도 없어요" };
+    if (!key) return { error: `${keyEnv}가 없어요` };
+    return { url, bearer: async () => key };
+  }
+  if (!n) return { error: "조직 값에 neuron(주소·aud)이 없어요: 조직 값에 neuron 칸을 줘요(docs/new-org.md)" };
+  const names = assembly().phone.env, url = env[names.assertionUrl], key = env[names.assertionKey];
+  if (!url || !key) return { error: `${names.assertionUrl}·${names.assertionKey}가 없어요: 자리가 전화망 확인표 열쇠를 세션에 주지 않았어요(자리 주인에게 neuron aud 허락을 부탁해요). 서비스 열쇠로 들려면 --key-env <환경 변수>` };
+  return { url: n.url, bearer: assertionBearer({ url, key, aud: n.aud, scope }) };
 }
 
-/** neuron에 들이는 길(걸음 2 자리마다): neuronDocsFor와 같은 주소·열쇠로. 없으면 무엇이 없는지 글로 */
-export function neuronStoreFor(env: Env, keyEnv = "NEURON_SERVICE_KEY_A"): NeuronStore | { error: string } {
-  const url = env.NEURON_SERVICE_URL, key = env[keyEnv];
-  if (!url) return { error: "NEURON_SERVICE_URL이 없어요" };
-  if (!key) return { error: `${keyEnv}가 없어요` };
-  return neuronStore(url, key);
+/** neuron 원천(읽기만): 모으기·모듈이 지금 원천과 같은 코드로 돈다 */
+export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: string } {
+  const a = neuronAccessFor(env, "read", keyEnv);
+  return "error" in a ? a : neuronSource(neuronGet(a.url, a.bearer));
+}
+
+/** neuron에 들이는 길(걸음 2 자리마다): 쓰기 확인표로(쓰기 표는 읽기도 된다) */
+export function neuronStoreFor(env: Env, keyEnv?: string): NeuronStore | { error: string } {
+  const a = neuronAccessFor(env, "write", keyEnv);
+  return "error" in a ? a : neuronStore(a.url, a.bearer);
 }
 
 /** dna에 있는 플랫폼 도구(세우기에는 값으로 넘긴다) */

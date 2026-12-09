@@ -11,9 +11,12 @@ import { docOfNeuron, type ItemOut, type LinkOut } from "../domain/neuron-rows";
 /** neuron에 GET 하나(경로 → JSON). 실패는 던진다 */
 export type NeuronGet = (path: string) => Promise<unknown>;
 
-/** neuron 서비스 주소와 열쇠(또는 전화망 확인표)로 GET 하는 길 */
-export const neuronGet = (url: string, bearer: string, fetcher: typeof fetch = fetch): NeuronGet => async (path) => {
-  const r = await fetcher(`${url.replace(/\/$/, "")}${path}`, { headers: { authorization: `Bearer ${bearer}` } });
+/** neuron에 내는 Bearer 값을 부를 때마다 주는 길: 서비스 열쇠는 늘 같은 값, 전화망 확인표는 기한 전에 새로 받는다(adapters/neuron-assertion) */
+export type NeuronBearer = () => Promise<string>;
+
+/** neuron 서비스 주소와 Bearer 길(서비스 열쇠나 전화망 확인표)로 GET 하는 길 */
+export const neuronGet = (url: string, bearer: NeuronBearer, fetcher: typeof fetch = fetch): NeuronGet => async (path) => {
+  const r = await fetcher(`${url.replace(/\/$/, "")}${path}`, { headers: { authorization: `Bearer ${await bearer()}` } });
   if (!r.ok) throw new Error(`neuron GET ${path} ${r.status}: ${await r.text()}`);
   return r.json();
 };
@@ -49,9 +52,9 @@ export function neuronSource(get: NeuronGet): Source {
  * neuron에 들이는 길(걸음 2 자리마다, 쓰임새 render-sync의 포트 NeuronStore): 이 자리 키로 읽은 원천을 항목·관계 줄·메모리로 쓴다.
  * 위의 원천 어댑터는 그대로 읽기만 한다: 들이기는 나란히 보기의 바탕(지금 원천이 정본, neuron은 그 사본)을 놓는 일이라 원천 포트의 쓰기와 다르다
  */
-export function neuronStore(url: string, bearer: string, fetcher: typeof fetch = fetch) {
+export function neuronStore(url: string, bearer: NeuronBearer, fetcher: typeof fetch = fetch) {
   const call = async (path: string, init?: { method: string; body: unknown }) => {
-    const r = await fetcher(`${url.replace(/\/$/, "")}${path}`, { ...(init ? { method: init.method, body: JSON.stringify(init.body) } : {}), headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" } });
+    const r = await fetcher(`${url.replace(/\/$/, "")}${path}`, { ...(init ? { method: init.method, body: JSON.stringify(init.body) } : {}), headers: { authorization: `Bearer ${await bearer()}`, "content-type": "application/json" } });
     if (!r.ok) throw new Error(`neuron ${init?.method ?? "GET"} ${path} ${r.status}: ${await r.text()}`);
     return (await r.json()) as Record<string, unknown>;
   };

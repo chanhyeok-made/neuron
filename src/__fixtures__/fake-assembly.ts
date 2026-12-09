@@ -11,7 +11,7 @@ const never = (what: string) => (): never => {
   throw new Error(`가짜 조립의 ${what}를 불렀어요`);
 };
 
-export const FAKE_PHONE_ENV = { url: "FAKE_URL", number: "FAKE_NUMBER", key: "FAKE_KEY", phone: "FAKE_PHONE", conv: "FAKE_CONV" } as const;
+export const FAKE_PHONE_ENV = { url: "FAKE_URL", number: "FAKE_NUMBER", key: "FAKE_KEY", phone: "FAKE_PHONE", conv: "FAKE_CONV", assertionUrl: "FAKE_ASSERTION_URL", assertionKey: "FAKE_ASSERTION_KEY" } as const;
 
 export const FAKE_ASSEMBLY: Assembly = {
   sources: {
@@ -43,7 +43,8 @@ export const FAKE_ASSEMBLY: Assembly = {
   phone: {
     env: FAKE_PHONE_ENV,
     open: (env) => {
-      const missing = Object.values(FAKE_PHONE_ENV).filter((n) => !env[n]);
+      const { assertionUrl: _u, assertionKey: _k, ...line } = FAKE_PHONE_ENV;
+      const missing = Object.values(line).filter((n) => !env[n]);
       return missing.length ? { ok: false, missing: `없는 환경 변수 ${missing.join("·")}` } : never("전화기")();
     },
   },

@@ -76,7 +76,7 @@ async function main(args: string[]): Promise<number> {
     return (await r.json()) as Record<string, unknown>;
   };
   // 들이기는 render sync와 같은 계획 하나(domain/neuron-sync syncPlan)와 같은 어댑터(neuronStore)로 쓴다: 이 스크립트는 그 위에 되읽어 견주기만 더한다
-  const store = neuronStore(url, key);
+  const store = neuronStore(url, async () => key);
   const before = new Map((await store.items()).map((i) => [i.id, i]));
   const plan = syncPlan(parts.map((p) => ({ doc: p.doc.id, kind: p.kind })), docs, before);
   const n = { written: 0, same: plan.same, linksAdded: 0, linksRemoved: 0 };

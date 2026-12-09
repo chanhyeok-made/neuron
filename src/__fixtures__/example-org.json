@@ -23,6 +23,7 @@
     }
   },
   "standIn": "mbd_[A-Za-z0-9_-]+",
+  "neuron": { "url": "https://neuron.example.test", "aud": "neuron-example" },
   "metrics": { "host": "https://metrics.example.test", "key": "trc_ing_example" },
   "home": {
     "meta": { "doc": "00000000-0000-4000-8000-00000000a001" },

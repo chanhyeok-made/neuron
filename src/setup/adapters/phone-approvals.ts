@@ -11,7 +11,7 @@ export type PhoneAccess = { url: string; number: string; key: string; phone: str
  * 이 전화기를 읽는 환경 변수 이름(자리가 띄운 세션에 자리가 넣는다, 지금 대화는 conv). 이 구현의 계약 이름이라 틀은 조립(InstalledPhone.env)으로만 읽는다.
  * 이름은 바꾸지 않는다: 자리·워크플로·만든 입구 스크립트가 같은 이름을 넣고 읽는다(조정 전화 대화 db1ba94f22412fb1663d 차례 24·28)
  */
-export const PHONE_ENV = { url: "MB_URL", number: "MB_NUMBER", key: "MB_KEY", phone: "MB_PHONE", conv: "MB_CONV" } as const;
+export const PHONE_ENV = { url: "MB_URL", number: "MB_NUMBER", key: "MB_KEY", phone: "MB_PHONE", conv: "MB_CONV", assertionUrl: "MB_ASSERTION_URL", assertionKey: "MB_ASSERTION_KEY" } as const;
 
 /** 환경에서 전화기를 읽는다: 넷이 다 있으면 닿는 길, 하나라도 없으면 빠진 이름(사람이 읽을 글) */
 export function phoneAccessOf(env: Readonly<Record<string, string | undefined>>): { ok: true; access: PhoneAccess } | { ok: false; missing: string } {
