@@ -55,8 +55,19 @@ export function lineDiff(path: string, now: string, neuron: string): FileDiff {
 /** 그리는 것: 모듈과 하네스 어댑터(기본은 조립의 것, 시험은 작은 것) */
 export type Draw = { modules: readonly DnaModule[]; agents?: Parameters<typeof compose>[3] };
 
+/**
+ * neuron 길의 원천: 문서 읽기(read·stamps)만 neuron에서, 키 사실(키 모습·남은 날·이름·고칠 수 있나·놓인 공간)은 지금 원천 키에서.
+ * 견주는 것은 문서 입력이고, 키 사실은 에이전트가 계속 쓰는 원천 키의 것이라 두 길이 같다. 키 사실까지 neuron에서 찾으면 없는 것을 다름으로 센다
+ * (2026-12-09 선언 없는 자리 셋에서 키가 가리키는 제품 공간 줄이 neuron 쪽에만 빠졌다, 대화 fef971cb6daa4f9d804d 차례 4)
+ */
+export function neuronPath(now: DocSource | null, neuron: DocSource): DocSource {
+  if (!now) return neuron;
+  const from = <S extends DocSource, K extends keyof DocSource>(s: S, k: K): Partial<DocSource> => (s[k] ? { [k]: (s[k] as (...a: unknown[]) => unknown).bind(s) } : {});
+  return { read: neuron.read.bind(neuron), ...from(neuron, "stamps"), ...from(now, "whoami"), ...from(now, "daysLeft"), ...from(now, "keyName"), ...from(now, "writable"), ...from(now, "space") } as DocSource;
+}
+
 export async function renderDiff(c: DnaConfig, p: Ports, neuron: DocSource, tools: readonly ToolSpec[] = [], d: Draw = { modules: MODULES }): Promise<RenderDiff> {
-  const [fNow, fNeuron] = await Promise.all([gatherFacts(c, p, d.modules, tools), gatherFacts(c, { ...p, docs: () => neuron }, d.modules, tools)]);
+  const [fNow, fNeuron] = await Promise.all([gatherFacts(c, p, d.modules, tools), gatherFacts(c, { ...p, docs: (s) => neuronPath(p.docs(s), neuron) }, d.modules, tools)]);
   const unreadNow = unreadable(fNow), unreadNeuron = unreadable(fNeuron);
   if (unreadNow.length || unreadNeuron.length) return { ok: false, unreadNow, unreadNeuron };
   const now = rendered(c, fNow, d), neu = rendered(c, fNeuron, d);

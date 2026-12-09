@@ -35,6 +35,16 @@ describe("renderDiff", () => {
     const r = await renderDiff({} as DnaConfig, ports(doc("on")), doc("off"), [], { modules: [judged], agents: {} });
     expect(r).toMatchObject({ ok: true, differ: [], judges: 8, judgeDiffer: [{ judge: "memory", onlyNow: ["session-start m.mjs"], onlyNeuron: [] }] });
   });
+  it("키 사실(키가 가리키는 공간)은 두 길 모두 지금 원천 키에서 온다: 문서가 같으면 그 사실을 싣는 파일도 같다", async () => {
+    // 키가 가리키는 공간을 그리는 모듈(선언 없는 자리의 제품 공간 줄과 같은 꼴)
+    const spaced = {
+      id: "s", enabled: () => true, wants: () => ({ docs: [{ source, ids: ["d1"] }] }),
+      contribute: (_c: DnaConfig, f: { keySpaces?: Record<string, string> }) => ({ edits: [{ path: "space.md", by: "s", what: "공간", next: () => `공간 ${f.keySpaces?.["K"] ?? "모름"}` }] }),
+    } as unknown as DnaModule;
+    const now: DocSource = { ...doc("a"), whoami: async () => ({ ok: true, key: { home: { id: "sp1" } } }) } as unknown as DocSource;
+    const r = await renderDiff({} as DnaConfig, ports(now), doc("a"), [], { modules: [spaced], agents: {} });
+    expect(r).toMatchObject({ ok: true, differ: [], onlyNow: [], onlyNeuron: [] });
+  });
   it("neuron이 못 읽은 문서가 있으면 견주지 않고 그 목록을 준다(빈 견줌을 같음으로 세지 않는다)", async () => {
     const r = await run(doc("a"), { read: async () => ({ ok: false, error: "neuron에 d1 문서가 없어요(들이지 않은 문서)" }) });
     expect(r).toMatchObject({ ok: false, unreadNow: [] });
