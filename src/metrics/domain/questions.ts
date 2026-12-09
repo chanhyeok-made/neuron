@@ -33,6 +33,8 @@ const QUESTION_LIST = [
   { id: "setup", title: "저장소마다 세우기 결과: 세움·같음·옛 글·실패·건너뜀(6층)", columns: ["repo", "made", "same", "stale", "failed", "skipped"] },
   // 새 그리기 나란히(걸음 2): 자리(dna 프로젝트, 없으면 저장소)마다 견준 횟수와 결과, 그리고 가장 늦은 견줌의 다름 수. 기준은 자리마다 마지막이 success(다름 0)
   { id: "renders", title: "자리마다 새 그리기 견줌: 횟수·같음·다름·못 봄과 마지막 결과·다른 파일·다른 판정(걸음 2)", columns: ["seat", "runs", "success", "failure", "skipped", "last", "last_differ", "last_judge_differ", "last_at"] },
+  // 자리 넘기기(걸음 4): 자리마다 prepare가 문서를 어디서 읽었나(via가 있는 setup.prepared만). neuron은 돌아가지 않고 다 읽은 것, fell_back은 neuron에서 읽다가 지금 원천으로 돌아간 것. 기준은 넘긴 자리의 fell_back 0. 걸음 8에 걷는다
+  { id: "draw", title: "자리마다 그리기 길: neuron으로 다 읽음·돌아감·지금 길과 마지막 길·까닭(걸음 4)", columns: ["seat", "runs", "neuron", "fell_back", "now", "last_via", "last_fallback", "last_at"] },
   { id: "ci", title: "저장소·CI 일마다 돈 횟수·성공·실패·합침", columns: ["repo", "job", "runs", "success", "failure", "merged"] },
   // 사람 말 판정(contracts/said): 그때 스스로 정한 것과 끝 훅이 알린 뒤 정한 것, 규칙 아님, 거르기가 놓친 것(cue 없이 원천에 간 것), 말한 때부터 정한 때까지(초)
   { id: "said", title: "저장소마다 사람 말 판정: 그때 정함·알린 뒤 정함·규칙 아님·거르기가 놓침·걸린 초(중앙값·최대)", columns: ["repo", "self", "hooked", "not_rule", "cue_missed", "median_s", "max_s"] },

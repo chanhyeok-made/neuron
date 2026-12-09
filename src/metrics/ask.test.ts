@@ -44,7 +44,7 @@ const has = (a: TrendAsk, key: string, value?: string) => (a.filters ?? []).some
 
 describe("질문마다 답 짓기", () => {
   it("모든 질문에 짓는 법이 있고, 답의 열 수가 선언과 같다", async () => {
-    const r = fakeReader(() => ({ a: 1, "": 2 }), { "session.started": [{ uuid: "1", timestamp: "t", properties: { index: ["x@1"] } }], "said.nudged": [{ uuid: "2", timestamp: "t", properties: { said: "c#1", repo: "r" } }], "rule.leaked": [{ uuid: "3", timestamp: "t", properties: { rule: "rule:a.b", cause: "missing", ref: "c#1" } }], "render.compared": [{ uuid: "4", timestamp: "t", properties: { project: "p", outcome: "success" } }] });
+    const r = fakeReader(() => ({ a: 1, "": 2 }), { "session.started": [{ uuid: "1", timestamp: "t", properties: { index: ["x@1"] } }], "said.nudged": [{ uuid: "2", timestamp: "t", properties: { said: "c#1", repo: "r" } }], "rule.leaked": [{ uuid: "3", timestamp: "t", properties: { rule: "rule:a.b", cause: "missing", ref: "c#1" } }], "render.compared": [{ uuid: "4", timestamp: "t", properties: { project: "p", outcome: "success" } }], "setup.prepared": [{ uuid: "5", timestamp: "t", properties: { project: "p", via: "neuron", fellBack: 0 } }] });
     for (const q of QUESTIONS) {
       expect(RECIPES[q.id as keyof typeof RECIPES]).toBeTypeOf("function");
       const ans = await answerOf(r, q.id as keyof typeof RECIPES, { days: 7, rule: "rule:a.b" });
@@ -84,6 +84,24 @@ describe("질문마다 답 짓기", () => {
       ["c", 1, 0, 0, 1, "skipped", null, null, "2026-12-09T03:00:00Z"],
       ["o/b", 1, 0, 1, 0, "failure", 4, 0, "2026-12-09T01:00:00Z"],
       ["a", 2, 1, 1, 0, "success", 0, 0, "2026-12-09T02:00:00Z"],
+    ]);
+  });
+  it("그리기 길은 via가 있는 세우기만 자리마다 세고, neuron에서 돌아간 것을 따로 센다. 마지막에 까닭이 있는 자리가 먼저다", async () => {
+    const ev = (uuid: string, timestamp: string, properties: Record<string, unknown>): EventRow => ({ uuid, timestamp, properties });
+    const r = fakeReader(() => ({}), {
+      "setup.prepared": [
+        ev("1", "2026-12-09T01:00:00Z", { project: "a", via: "neuron", fellBack: 0 }),
+        ev("2", "2026-12-09T02:00:00Z", { project: "a", via: "neuron", fallback: "timeout", fellBack: 3 }),
+        ev("3", "2026-12-09T03:00:00Z", { project: "a", via: "neuron", fellBack: 0 }),
+        ev("4", "2026-12-09T01:00:00Z", { repo: "o/b", via: "now", fallback: "bad-switch", fellBack: 0 }),
+        ev("5", "2026-12-09T01:00:00Z", { project: "c", via: "now", fellBack: 0 }),
+        ev("6", "2026-12-09T01:00:00Z", { project: "d", outcome: "same" }),
+      ],
+    });
+    expect((await answerOf(r, "draw", { days: 7 })).rows).toEqual([
+      ["o/b", 1, 0, 0, 1, "now", "bad-switch", "2026-12-09T01:00:00Z"],
+      ["a", 3, 2, 1, 0, "neuron", null, "2026-12-09T03:00:00Z"],
+      ["c", 1, 0, 0, 1, "now", null, "2026-12-09T01:00:00Z"],
     ]);
   });
   it("열린 사람 말은 알린 글(said·옛 saids) 가운데 정한 글이 없는 것이다", async () => {

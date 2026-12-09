@@ -121,6 +121,27 @@ export function renderSeatsOf(rows: readonly EventRow[]): RenderSeat[] {
   return [...out.values()];
 }
 
+export type DrawSeat = { seat: string; runs: number; neuron: number; fellBack: number; now: number; lastVia: string | null; lastFallback: string | null; lastAt: string };
+/** setup.prepared 가운데 via가 있는 줄(0.513.0 뒤)을 자리마다(프로젝트, 없으면 저장소) 센다. 걸음 4 자리 넘기기의 확인이다 */
+export function drawSeatsOf(rows: readonly EventRow[]): DrawSeat[] {
+  const out = new Map<string, DrawSeat>();
+  for (const e of [...rows].sort((a, b) => byText(a.timestamp, b.timestamp))) {
+    const p = e.properties;
+    if (typeof p.via !== "string") continue;
+    const seat = typeof p.project === "string" && p.project ? p.project : typeof p.repo === "string" && p.repo ? p.repo : "unknown";
+    const fallback = typeof p.fallback === "string" ? p.fallback : null;
+    const was = out.get(seat) ?? { seat, runs: 0, neuron: 0, fellBack: 0, now: 0, lastVia: null, lastFallback: null, lastAt: e.timestamp };
+    out.set(seat, {
+      seat, runs: was.runs + 1,
+      neuron: was.neuron + (p.via === "neuron" && !fallback ? 1 : 0),
+      fellBack: was.fellBack + (p.via === "neuron" && fallback ? 1 : 0),
+      now: was.now + (p.via === "neuron" ? 0 : 1),
+      lastVia: p.via, lastFallback: fallback, lastAt: e.timestamp,
+    });
+  }
+  return [...out.values()];
+}
+
 const median = (xs: readonly number[]): number | null => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
@@ -204,6 +225,10 @@ export const RECIPES: Record<QuestionId, Recipe> = {
   renders: async (r) => renderSeatsOf(await r.events("render.compared"))
     .map((s): Row => [s.seat, s.runs, s.success, s.failure, s.skipped, s.last, s.lastDiffer, s.lastJudgeDiffer, s.lastAt])
     .sort((a, b) => Number(a[5] === "success") - Number(b[5] === "success") || byText(a[0]!, b[0]!)),
+  // 돌아간 자리가 먼저(마지막에 까닭이 있는 것), 그다음 neuron으로 읽은 자리
+  draw: async (r) => drawSeatsOf(await r.events("setup.prepared"))
+    .map((s): Row => [s.seat, s.runs, s.neuron, s.fellBack, s.now, s.lastVia, s.lastFallback, s.lastAt])
+    .sort((a, b) => Number(b[6] !== null) - Number(a[6] !== null) || Number(b[5] === "neuron") - Number(a[5] === "neuron") || byText(a[0]!, b[0]!)),
   ci: async (r) => twoBy(r, "repo", [total("ci.ran")], "job", async (f) => {
     const c = await columns(r, "job", { runs: total("ci.ran"), success: total("ci.ran", eq("outcome", "success")), failure: total("ci.ran", eq("outcome", "failure")), merged: total("ci.ran", eq("merged", "true")) }, f);
     return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.success, k), n(c.failure, k), n(c.merged, k)]);
