@@ -68,7 +68,7 @@ export function saidSettledOf(s: { said: string; settle: string; found: string; 
 /**
  * 새 그리기 나란히(걸음 2) → render.compared: 자리 원천을 neuron에 들이고(sync) 두 길로 그려 견준(diff) 수. 글·경로는 싣지 않고 수만.
  * success 다름 0 · failure 다름이 있음 · skipped 못 읽은 문서가 있어 견주지 않음(missed에 그 수, 빈 견줌을 같음으로 세지 않는다). hook: 시작 훅이 뒤에서 띄웠으면 그 때
- * @intent principle:code.side-by-side@1 principle:meta.measure@1
+ * @intent principle:code.side-by-side@1 principle:meta.measure@3
  */
 export function renderComparedOf(
   sync: { ok: true } | { ok: false; unread: readonly unknown[] },
