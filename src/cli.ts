@@ -1448,8 +1448,10 @@ if (cmd === "render" && words[1] === "sync") {
   // "받는 선반" 칸(목록 행, domain receives): receive <프로젝트>는 지금 칸, 뒤에 줄을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 dna가).
   // --bundle이면 프로젝트 대신 묶음 행(종류 묶음)의 칸이고, 없는 묶음이면 줄을 판정한 뒤 만든다.
   // 그 프로젝트 자리에서는 domain이 막는다(스스로 넓히지 않게). 키는 바꾸지 않는다: 받는 자리가 project-key로 다시 받아야 선반이 읽힌다
-  const store = projectStoreFor(config.intent?.source ?? HOME_SOURCE, process.env);
-  if (!store?.all) fail([noKeySay(config.intent?.source ?? HOME_SOURCE, config.project.name)]);
+  // 새 묶음은 목록에 행을 더한다: project new처럼 설정 키(setupKeyEnvOf)로만 열리고, 키가 없으면 addBundle이 없어 domain이 쓰기 키 없음으로 막는다
+  const receiveSource = config.intent?.source ?? HOME_SOURCE;
+  const store = projectStoreFor(receiveSource, process.env, has("bundle") ? setupKeyEnvOf(receiveSource) : undefined);
+  if (!store?.all) fail([noKeySay(receiveSource, config.project.name)]);
   const [who, ...lines] = words.slice(1);
   const bundle = has("bundle");
   if (!who) fail([`쓰는 법: ${DNA_CLI} receive [--bundle] <프로젝트|묶음> ["<선반 행 id>:<깊이>[; 번호=<16자리>][; 태그=a, b][; 왜=<글>]"… ["빼기:<조직 규칙 id>[; 번호=<16자리>]; 왜=<글>"]… ["묶음:<묶음 행 id>[; 번호=<16자리>]"]… | --clear] (깊이: ${RECEIVE_DEPTHS.join(", ")}, 빼기는 까닭을 꼭 적고 메타 원칙은 못 빼요. 묶음 안에는 묶음 줄·번호를 두지 않아요)`]);
