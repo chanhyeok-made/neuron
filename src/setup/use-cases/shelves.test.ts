@@ -3,15 +3,15 @@
  * @intent principle:data.fail-loudly@1 principle:meta.layers@4
  */
 import { describe, expect, it } from "vitest";
-import type { ProjectRecord, ProjectStore } from "../../contracts/project";
+import type { Bundle, ProjectRecord, ProjectStore } from "../../contracts/project";
 import type { FoundPart, SourceStore } from "../../contracts/source";
 import type { DnaConfig } from "../domain/config";
-import { newShelf, shelfIntent, withShelves } from "./shelves";
+import { changeReceives, newShelf, shelfIntent, withShelves } from "./shelves";
 
 const S = "bcaae1db-8261-494f-8c9a-d3bcc3fc3a37";
 const shelf: ProjectRecord = { id: S, name: "운영 배움", home: "H-S", kind: "shelf" };
 const me: ProjectRecord = { id: "P", name: "helper", home: "H-P" };
-const list = (ps: ProjectRecord[]): ProjectStore => ({ byHome: async () => ({ ok: true, project: null }), all: async () => ({ ok: true, projects: ps }) }) as unknown as ProjectStore;
+const list = (ps: ProjectRecord[], bundles?: Bundle[]): ProjectStore => ({ byHome: async () => ({ ok: true, project: null }), all: async () => ({ ok: true, projects: ps, ...(bundles ? { bundles } : {}) }) }) as unknown as ProjectStore;
 const parts: FoundPart[] = [{ part: "rules", ref: "R", topic: "rules" }, { part: "context", ref: "C", topic: "context" }, { part: "memory", ref: "M", topic: "memory" }, { part: "changelog", ref: "L", topic: "changelog" }] as FoundPart[];
 const storeOf = (ok: boolean) => () => ({ parts: async () => (ok ? { ok: true, parts, loose: [] } : { ok: false, error: "404" }) }) as unknown as SourceStore;
 const config = { project: { name: "helper", id: "P" }, intent: { source: { kind: "x", origin: "o" }, home: "H-P", docs: [{ topic: "own", doc: "O" }], owns: ["own", "meta"], changelog: "OL", dir: "intents" } } as unknown as DnaConfig;
@@ -43,6 +43,38 @@ describe("withShelves", () => {
     expect(r.problems).toEqual([expect.stringContaining("project-key")]);
     const bad = await withShelves(list([{ ...me, receivesError: "틀림" }, shelf]), storeOf(true), config, undefined);
     expect(bad.problems).toEqual([expect.stringContaining("틀림")]);
+  });
+});
+
+describe("withShelves 묶음", () => {
+  const B = "2c6bb829-0b7e-4c1a-9a51-6f2f1a0c9d11";
+  const bundle: Bundle = { id: B, name: "가벼운 자리", receives: [{ shelf: S, depth: "index" }], excludes: [{ id: "rule:org.a", why: "x" }] };
+  it("두 자리가 같은 묶음을 받으면 같은 선반·빼기를 얹고, 묶음을 받지 않는 자리는 목록에 묶음이 있어도 선언 그대로", async () => {
+    const you: ProjectRecord = { id: "Q", name: "other", home: "H-Q", bundles: [{ bundle: B }] };
+    const mine = { ...me, bundles: [{ bundle: B }] };
+    const a = await withShelves(list([mine, you, shelf], [bundle]), storeOf(true), config, undefined);
+    const b = await withShelves(list([mine, you, shelf], [bundle]), storeOf(true), { ...config, project: { name: "other", id: "Q" } } as DnaConfig, undefined);
+    expect(a.problems).toEqual([]);
+    expect(a.config.intent!.excludes).toEqual([{ id: "rule:org.a", why: "x" }]);
+    expect(a.config.intent!.shelves!.map((x) => x.lines)).toEqual([[{ shelf: S, depth: "index" }]]);
+    expect(b.config.intent!.shelves).toEqual(a.config.intent!.shelves);
+    expect(b.config.intent!.excludes).toEqual(a.config.intent!.excludes);
+    expect((await withShelves(list([me, you, shelf], [bundle]), storeOf(true), config, undefined)).config).toBe(config);
+  });
+  it("--bundle: 없는 묶음은 줄을 먼저 판정해 맞을 때만 행을 더하고 그 id로 칸을 쓴다(틀린 줄이면 행을 남기지 않는다)", async () => {
+    const added: string[] = [], set: [string, string][] = [];
+    const store = { ...list([me, shelf]), addBundle: async (name: string) => { added.push(name); return { ok: true, id: B }; }, setReceives: async (id: string, rs: unknown[], xs: { id: string }[]) => { set.push([id, xs.map((x) => x.id).join()]); return { ok: true }; } } as unknown as ProjectStore;
+    expect(await changeReceives({ projects: store }, "D", "가벼운", [`${S}:index; 번호=0123456789abcdef`], { bundle: true })).toMatchObject({ ok: false, error: expect.stringContaining("번호") });
+    expect(added).toEqual([]);
+    expect(await changeReceives({ projects: store }, "D", "helper", ["빼기:rule:org.a; 왜=x"], { bundle: true })).toMatchObject({ ok: false, error: expect.stringContaining("프로젝트 이름") });
+    expect(await changeReceives({ projects: store }, "D", "가벼운", ["빼기:rule:org.a; 왜=x"], { bundle: true })).toMatchObject({ ok: true, created: true, same: false, project: { id: B, name: "가벼운" } });
+    expect(added).toEqual(["가벼운"]);
+    expect(set).toEqual([[B, "rule:org.a"]]);
+  });
+  it("없는 묶음을 받으면 알리고 선반·빼기 없이 세운다", async () => {
+    const r = await withShelves(list([{ ...me, bundles: [{ bundle: B }] }, shelf]), storeOf(true), config, undefined);
+    expect(r.config).toBe(config);
+    expect(r.problems).toEqual([expect.stringContaining("묶음으로 없어요")]);
   });
 });
 

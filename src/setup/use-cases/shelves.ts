@@ -6,13 +6,13 @@
  * @intent principle:data.fail-loudly@1 principle:code.ports-adapters@1 principle:meta.layers@4
  */
 import { MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX } from "../../contracts/memory";
-import type { ProjectRecord, ProjectStore, Receive, RuleExclude } from "../../contracts/project";
+import type { Bundle, BundleUse, ProjectRecord, ProjectStore, Receive, RuleExclude } from "../../contracts/project";
 import type { Result } from "../../contracts/source";
 import { DNA_CLI } from "../../contracts/cli-name";
 import type { DnaConfig, IntentShelf } from "../domain/config";
 import { projectFromParts, withProjectParts } from "../domain/project-pack";
 import { REKEY_WAY } from "../domain/key-shape";
-import { changedReceives, sessionExcludes, sessionReceives } from "../domain/receives";
+import { bundledLines, changedReceives } from "../domain/receives";
 import { projectAsked } from "../domain/shared-rules";
 import type { SourceStore } from "../domain/source-schema";
 import { conditionsOf } from "../../intent/format";
@@ -35,9 +35,11 @@ export async function withShelves(projects: ProjectStore | null, storeOf: (home:
   const problems: string[] = [];
   if (self.kindError) problems.push(`${self.name}의 "종류" 칸: ${self.kindError}`);
   if (self.receivesError) return { config: c, problems: [...problems, `${self.name}의 "받는 선반" 칸을 읽지 못했어요(${self.receivesError}): 선반 없이 세워요. 목록 주인(dna)에게 고쳐 달라고 해요`] };
-  // 빼기 줄(이 세션의 것): 조직 규칙을 지시 글에서 뺀다(modules/intent가 싣고 까닭을 적는다). 선반이 없어도 얹는다
-  const excludes = sessionExcludes(self.excludes ?? [], number);
-  const lines = sessionReceives(self.receives ?? [], number);
+  // 이 세션의 줄: 자기 줄에 묶음 줄을 펼친다(자리 > 묶음, domain bundledLines). 묶음이 틀렸으면 칸이 틀린 것과 같이 선반·빼기 없이 세운다
+  const b = bundledLines(self, all.bundles ?? [], number);
+  if (!b.ok) return { config: c, problems: [...problems, `${b.error}: 선반·빼기 없이 세워요`] };
+  // 빼기 줄: 조직 규칙을 지시 글에서 뺀다(modules/intent가 싣고 까닭을 적는다). 선반이 없어도 얹는다
+  const { excludes, receives: lines } = b;
   const shelves: IntentShelf[] = [];
   for (const shelfId of [...new Set(lines.map((l) => l.shelf))]) {
     const rec = all.projects.find((p) => p.id === shelfId);
@@ -103,20 +105,44 @@ export async function newShelf(p: NewShelfPorts, name: string, owner: { name: st
  * "받는 선반" 칸 바꾸기(쓰임새, dna receive): 판정은 domain changedReceives, 쓰기는 목록 포트 하나(목록 주인 dna의 키). 같으면 쓰지 않는다.
  * 키는 바꾸지 않는다: 받는 쪽이 project-key로 몸을 내 키를 다시 받아야(사람 허락 카드) 선반이 읽힌다
  */
-export async function changeReceives(p: { projects: ProjectStore }, callerId: string | undefined, ask: string, lines: readonly string[]): Promise<Result<{ project: ProjectRecord; receives: Receive[]; excludes: RuleExclude[]; same: boolean; all: readonly ProjectRecord[] }>> {
+export async function changeReceives(p: { projects: ProjectStore }, callerId: string | undefined, ask: string, lines: readonly string[], opts: { bundle?: boolean } = {}): Promise<Result<{ project: Pick<ProjectRecord, "id" | "name">; receives: Receive[]; excludes: RuleExclude[]; bundles: BundleUse[]; same: boolean; created?: boolean; all: readonly ProjectRecord[]; allBundles: readonly Bundle[] }>> {
   if (!p.projects.all) return { ok: false, error: "이 원천은 프로젝트 목록 전체를 주지 않아요" };
   const all = await p.projects.all({ fresh: true });
   if (!all.ok) return all;
-  const target = projectAsked(all.projects, ask);
-  if (!target) return { ok: false, error: `프로젝트 목록에 "${ask}"가 없어요` };
-  const c = changedReceives(callerId, target, all.projects, lines);
+  const bundles = all.bundles ?? [];
+  // 묶음(--bundle): 이름이나 id로 고르고, 없으면 새 묶음 행을 더한다. 프로젝트 이름과 섞어 고르지 않는다
+  let target: Pick<ProjectRecord, "id" | "name" | "kind" | "receives" | "receivesError" | "excludes" | "bundles"> | undefined, created = false, allBundles = bundles;
+  if (opts.bundle) {
+    const found = bundles.find((b) => b.id === ask || b.name === ask);
+    if (found?.error) return { ok: false, error: `묶음 ${found.name}의 칸이 지금 틀려 있어요(${found.error}): 새 줄을 모두 다시 줘요` };
+    if (found) target = { id: found.id, name: found.name, receives: found.receives, excludes: found.excludes };
+    else {
+      if (!p.projects.addBundle) return { ok: false, error: `묶음 "${ask}"가 없고 이 자리의 프로젝트 목록에는 행을 더할 수 없어요(쓰기 키 없음)` };
+      if (projectAsked(all.projects, ask)) return { ok: false, error: `"${ask}"는 프로젝트 이름이에요: 묶음은 다른 이름으로 지어요` };
+      // 줄을 먼저 판정하고(틀리면 빈 묶음 행을 남기지 않게) 맞을 때만 행을 더한다
+      target = { id: NEW_BUNDLE, name: ask };
+      created = true;
+      allBundles = [...bundles, { id: NEW_BUNDLE, name: ask, receives: [], excludes: [] }];
+    }
+  } else target = projectAsked(all.projects, ask);
+  if (!target) return { ok: false, error: `프로젝트 목록에 "${ask}"가 없어요${bundles.some((b) => b.name === ask) ? `(묶음이면 --bundle)` : ""}` };
+  const c = changedReceives(callerId, target, all.projects, lines, allBundles);
   if (!c.ok) return c;
-  const out = { ok: true as const, project: target, receives: c.receives, excludes: c.excludes, same: c.same, all: all.projects };
+  if (created) {
+    const a = await p.projects.addBundle!(ask);
+    if (!a.ok) return a;
+    target = { id: a.id, name: ask };
+    allBundles = [...bundles, { id: a.id, name: ask, receives: c.receives, excludes: c.excludes }];
+  }
+  const out = { ok: true as const, project: { id: target.id, name: target.name }, receives: c.receives, excludes: c.excludes, bundles: c.bundles, same: c.same && !created, ...(created ? { created } : {}), all: all.projects, allBundles };
   if (c.same) return out;
   if (!p.projects.setReceives) return { ok: false, error: "이 자리의 프로젝트 목록은 칸을 고칠 수 없어요(쓰기 키 없음)" };
-  const w = await p.projects.setReceives(target.id, c.receives, c.excludes);
+  const w = await p.projects.setReceives(target.id, c.receives, c.excludes, c.bundles);
   return w.ok ? out : w;
 }
+
+/** 아직 목록에 없는 묶음의 자리 id(판정에만 쓰고 쓰기 전에 받은 행 id로 바꾼다) */
+const NEW_BUNDLE = "new-bundle-pending";
 
 type I = NonNullable<DnaConfig["intent"]>;
 

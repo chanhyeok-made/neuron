@@ -39,7 +39,7 @@ export async function readerKeyDocsOf(p: Pick<RulesPorts, "projects">, selfId: s
   // 목록 칸 "받는 문서"(domain doc-grants): 틀린 칸이면 몸을 내지 않는다(빠진 채 받으면 키를 다시 받을 때 잃는다)
   if (self.grantsError) return { ok: false, error: `${self.name}의 "받는 문서" 칸을 읽지 못했어요(${self.grantsError}): 목록 주인(dna)에게 고쳐 달라고 해요` };
   // 목록 칸 "받는 선반"(domain receives): 선반마다 그 .dna 읽기. 틀리면 몸을 내지 않는다
-  const shelves = receivedHomes(self, all.projects);
+  const shelves = receivedHomes(self, all.projects, all.bundles ?? []);
   if (!shelves.ok) return shelves;
   const r = readerKeyDocs(self, all.projects, given);
   return r.ok ? { ...r, grants: self.grants ?? [], shelves: shelves.homes } : r;

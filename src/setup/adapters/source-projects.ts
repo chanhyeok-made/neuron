@@ -6,8 +6,8 @@
 import { DNA_PROJECT_LIST } from "../../contracts/org";
 import { PROJECT_LIST_FIELDS, type DocGrant, type ProjectRecord, type ProjectStore, type Receive, type RuleExclude } from "../domain/source-schema";
 import { grantsOf, grantsText } from "../domain/doc-grants";
-import { receivesFieldText, receivesOf } from "../domain/receives";
-import { DRAW_NEURON, DRAW_NOW, SHELF_KIND } from "../../contracts/project";
+import { bundleOf, receivesFieldText, receivesOf } from "../domain/receives";
+import { BUNDLE_KIND, DRAW_NEURON, DRAW_NOW, SHELF_KIND, type Bundle, type BundleUse } from "../../contracts/project";
 import type { DocSource, Source, SourceWrites } from "../ports";
 
 // 목록의 칸 이름은 dna 말(domain/source-schema PROJECT_LIST_FIELDS, dna 집을 세울 때도 같은 칸). 받는 문서의 판정은 domain/doc-grants
@@ -15,6 +15,8 @@ import type { DocSource, Source, SourceWrites } from "../ports";
 /** 목록 행 → 프로젝트(순수). .dna 칸이 빈 행은 프로젝트가 아니라 건너뛴다 */
 export function projectsOfRows(rows: readonly { id: string; title: string; values: Readonly<Record<string, unknown>> }[]): ProjectRecord[] {
   return rows.flatMap((r) => {
+    // 묶음 행은 프로젝트가 아니다(bundlesOfRows, .dna가 있어도)
+    if (String(r.values[PROJECT_LIST_FIELDS.kind] ?? "").trim() === BUNDLE_KIND) return [];
     const home = String(r.values[PROJECT_LIST_FIELDS.home] ?? "").trim();
     const repo = String(r.values[PROJECT_LIST_FIELDS.repo] ?? "").trim();
     const number = String(r.values[PROJECT_LIST_FIELDS.number] ?? "").trim();
@@ -26,9 +28,9 @@ export function projectsOfRows(rows: readonly { id: string; title: string; value
     const grants = g.ok ? (g.grants.length ? { grants: g.grants } : {}) : { grantsError: g.error };
     // 종류·받는 선반: 받는 문서와 같이 틀린 칸은 그 행에 까닭만 싣는다(그 행을 쓸 때만 실패)
     const k = String(r.values[PROJECT_LIST_FIELDS.kind] ?? "").trim();
-    const kind = !k ? {} : k === SHELF_KIND ? { kind: "shelf" as const } : { kindError: `종류 "${k}"를 몰라요(비우거나 "${SHELF_KIND}")` };
+    const kind = !k ? {} : k === SHELF_KIND ? { kind: "shelf" as const } : { kindError: `종류 "${k}"를 몰라요(비우거나 "${SHELF_KIND}"·"${BUNDLE_KIND}")` };
     const rv = receivesOf(String(r.values[PROJECT_LIST_FIELDS.receives] ?? ""));
-    const receives = rv.ok ? { ...(rv.receives.length ? { receives: rv.receives } : {}), ...(rv.excludes?.length ? { excludes: rv.excludes } : {}) } : { receivesError: rv.error };
+    const receives = rv.ok ? { ...(rv.receives.length ? { receives: rv.receives } : {}), ...(rv.excludes?.length ? { excludes: rv.excludes } : {}), ...(rv.bundles?.length ? { bundles: rv.bundles } : {}) } : { receivesError: rv.error };
     // 그리기(걸음 4 스위치): 비거나 "지금"이면 기본(지금 원천), 모르는 값은 까닭만 싣는다(조용히 지금 길로 넘어가지 않게 prepare가 시작 글에 알린다)
     const dw = String(r.values[PROJECT_LIST_FIELDS.draw] ?? "").trim();
     const draw = !dw || dw === DRAW_NOW ? {} : dw === DRAW_NEURON ? { draw: "neuron" as const } : { drawError: `그리기 "${dw}"를 몰라요(비우거나 "${DRAW_NOW}"·"${DRAW_NEURON}")` };
@@ -36,19 +38,23 @@ export function projectsOfRows(rows: readonly { id: string; title: string; value
   });
 }
 
+/** 목록 행 → 묶음(순수): 종류가 묶음인 행만. 칸 "받는 선반"의 판정은 domain bundleOf(틀리면 그 묶음에 까닭만 싣는다) */
+export const bundlesOfRows = (rows: readonly { id: string; title: string; values: Readonly<Record<string, unknown>> }[]): Bundle[] =>
+  rows.filter((r) => String(r.values[PROJECT_LIST_FIELDS.kind] ?? "").trim() === BUNDLE_KIND).map((r) => bundleOf(r.id, r.title.trim(), String(r.values[PROJECT_LIST_FIELDS.receives] ?? "")));
+
 /** 목록 행 하나의 칸 값(순수): 쓸 때와 읽을 때(projectsOfRows)가 같은 칸 이름을 쓴다 */
 export const projectRowValues = (p: { home: string; repo?: string; number?: string; kind?: "shelf" }): Record<string, string> => ({ [PROJECT_LIST_FIELDS.home]: p.home, ...(p.repo ? { [PROJECT_LIST_FIELDS.repo]: p.repo } : {}), ...(p.number ? { [PROJECT_LIST_FIELDS.number]: p.number } : {}), ...(p.kind === "shelf" ? { [PROJECT_LIST_FIELDS.kind]: SHELF_KIND } : {}) });
 
 /** create를 주면(목록에 행을 더할 수 있는 키의 원천 쓰기) add가, write를 주면(행 칸 값 바꾸기) setReads·setGrants가 열린다 */
 export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST, create?: Pick<Source, "add">, write?: Pick<SourceWrites, "set" | "addFields">): ProjectStore {
-  type Loaded = { ok: true; projects: ProjectRecord[] } | { ok: false; error: string };
+  type Loaded = { ok: true; projects: ProjectRecord[]; bundles: Bundle[] } | { ok: false; error: string };
   const loads = new Map<boolean, Promise<Loaded>>();
   // fresh: 사본(사본 층)에서 찾던 행이 없으면 원천의 지금 목록을 한 번 더 본다(목록은 띄울 때마다 읽지 않고 사본으로 답한다)
   const load = (fresh = false) => {
     if (!loads.has(fresh)) loads.set(fresh, read.read(list, fresh ? { fresh: true } : undefined).then((d): Loaded => {
       if (!d.ok) return { ok: false as const, error: `프로젝트 목록(${list})을 읽지 못했어요: ${d.error}` };
       if (!d.rows) return { ok: false as const, error: `프로젝트 목록(${list})이 데이터베이스가 아니에요` };
-      return { ok: true as const, projects: projectsOfRows(d.rows) };
+      return { ok: true as const, projects: projectsOfRows(d.rows), bundles: bundlesOfRows(d.rows) };
     }));
     return loads.get(fresh)!;
   };
@@ -75,7 +81,7 @@ export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST,
   return {
     async all(opts?: { fresh?: boolean }) {
       const r = await load(!!opts?.fresh);
-      return r.ok ? { ok: true, projects: r.projects } : r;
+      return r.ok ? { ok: true, projects: r.projects, ...(r.bundles.length ? { bundles: r.bundles } : {}) } : r;
     },
     async get(id) {
       const r = await pick((ps) => ps.find((p) => p.id === id));
@@ -96,6 +102,13 @@ export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST,
         const r = await create.add(list, { title: p.name, body: "", values: projectRowValues(p) });
         return r.ok ? { ok: true as const, id: r.id } : { ok: false as const, error: `프로젝트 목록(${list})에 행을 더하지 못했어요: ${r.error}` };
       },
+      // 묶음 행: 종류 칸만 적고 .dna는 두지 않는다(줄은 setReceives로)
+      async addBundle(name: string) {
+        const f = await ensureText(PROJECT_LIST_FIELDS.kind);
+        if (!f.ok) return f;
+        const r = await create.add(list, { title: name, body: "", values: { [PROJECT_LIST_FIELDS.kind]: BUNDLE_KIND } });
+        return r.ok ? { ok: true as const, id: r.id } : { ok: false as const, error: `프로젝트 목록(${list})에 묶음 행을 더하지 못했어요: ${r.error}` };
+      },
     } : {}),
     ...(write ? {
       // 관계 칸은 가리킬 행 id 배열로 쓴다(빈 배열이면 비운다)
@@ -110,11 +123,11 @@ export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST,
         const r = await write.set(id, { [name]: grantsText(grants) });
         return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
       },
-      async setReceives(id: string, receives: readonly Receive[], excludes: readonly RuleExclude[] = []) {
+      async setReceives(id: string, receives: readonly Receive[], excludes: readonly RuleExclude[] = [], bundles: readonly BundleUse[] = []) {
         const name = PROJECT_LIST_FIELDS.receives;
         const f = await ensureText(name);
         if (!f.ok) return f;
-        const r = await write.set(id, { [name]: receivesFieldText(receives, excludes) });
+        const r = await write.set(id, { [name]: receivesFieldText(receives, excludes, bundles) });
         return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
       },
       async setDraw(id: string, draw: typeof DRAW_NOW | typeof DRAW_NEURON) {

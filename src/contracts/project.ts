@@ -20,6 +20,8 @@ export type ProjectRecord = { id: ProjectId; name: string; home: PartRef; repo?:
   receives?: readonly Receive[]; receivesError?: string;
   /** 뺀 조직 규칙(같은 칸 "받는 선반"의 `빼기:` 줄, domain/receives): 이 프로젝트의 지시 글에서 빼는 조직 규칙과 까닭. 판을 올리지 않고 한 에이전트에서만 뺀다(걸음 4.5) */
   excludes?: readonly RuleExclude[];
+  /** 받는 묶음(같은 칸의 `묶음:<묶음 행 id>[; 번호=…]` 줄, domain/receives): 이름 붙인 묶음의 받는 줄·빼기 줄을 받는다. 자리 자기 줄이 묶음보다 좁다(걸음 4.5) */
+  bundles?: readonly BundleUse[];
   /** 그리기(칸 "그리기", 걸음 4 자리 넘기기): 비거나 "지금"이면 지금 원천에서 읽고, "neuron"이면 문서를 neuron에서 먼저 읽는다. 모르는 값은 drawError에 까닭을 싣는다(지금 길로 그리고 시작 글에 알린다).
    * 지금 길을 걷을 때(걸음 8) 칸과 함께 없앤다 */
   draw?: "neuron"; drawError?: string };
@@ -30,6 +32,8 @@ export const DRAW_NEURON = "neuron";
 
 /** 목록 칸 "종류"에 적는 말: 선반 */
 export const SHELF_KIND = "선반";
+/** 목록 칸 "종류"에 적는 말: 묶음(걸음 4.5) */
+export const BUNDLE_KIND = "묶음";
 /**
  * 받는 깊이: full 전문, line 굵은 머리와 한 줄, index id만(전문은 부를 때), none 받지 않음.
  * 선반의 의도·메모리 행마다 받는 쪽 줄(Receive) 가운데 가장 좁은 줄의 깊이로 싣는다(domain/receives depthOf)
@@ -46,6 +50,13 @@ export type Receive = { shelf: ProjectId; depth: ReceiveDepth; number?: AgentNum
  * why는 꼭 있다(뺀 까닭이 지시 글과 --loads에 보인다). 메타 원칙은 빼지 못한다(모든 일에 참인 원칙이라)
  */
 export type RuleExclude = { id: string; number?: AgentNumber; why: string };
+/** 묶음 받기 줄 하나(칸 "받는 선반"의 `묶음:<묶음 행 id>[; 번호=…]`): number를 주면 그 번호의 세션에서만 */
+export type BundleUse = { bundle: ProjectId; number?: AgentNumber };
+/**
+ * 묶음(목록에서 종류가 묶음인 행, .dna 자리 없음): 여러 자리가 나눠 쓰는 받는 줄·빼기 줄 한 벌. 칸은 같은 "받는 선반"이고, 묶음 안에는 묶음 줄·번호를 두지 않는다.
+ * 틀린 칸은 error에 까닭을 싣는다(그 묶음을 받는 자리에서만 실패). 프로젝트가 아니라 ProjectStore.all의 bundles로 따로 온다(프로젝트를 도는 곳이 묶음을 모르게)
+ */
+export type Bundle = { id: ProjectId; name: string; receives: readonly Receive[]; excludes: readonly RuleExclude[]; error?: string };
 
 /** 에이전트 번호: 전화망 번호(16자리 소문자 16진수). 프로젝트 행과 에이전트를 잇는 고정 id(이름은 바뀔 수 있다) */
 export type AgentNumber = string;
@@ -86,15 +97,17 @@ export interface ProjectStore {
   /** 그 부분 DB를 가리키는 프로젝트. 없으면 project 없이 */
   byHome(home: PartRef): Promise<Result<{ project?: ProjectRecord }>>;
   /** 목록의 모든 프로젝트(남의 프로젝트 규칙 읽기가 .dna 자리로 프로젝트를 찾는다). fresh면 사본 말고 원천의 지금 목록(만들기 전 판정). 원천이 주지 않으면 없다 */
-  all?(opts?: { fresh?: boolean }): Promise<Result<{ projects: readonly ProjectRecord[] }>>;
+  all?(opts?: { fresh?: boolean }): Promise<Result<{ projects: readonly ProjectRecord[]; bundles?: readonly Bundle[] }>>;
+  /** 목록에 묶음 행(종류 묶음, .dna 없음)을 더하고 그 id를 돌려준다. add와 같은 키만 된다 */
+  addBundle?(name: string): Promise<Result<{ id: ProjectId }>>;
   /** 목록에 새 프로젝트 행을 더하고 그 id(프로젝트 id)를 돌려준다. 목록에 쓸 수 있는 키(설정 키)로 연 목록에만 있다. number를 주면 칸 "번호"에 적는다(칸이 없으면 먼저 더한다) */
-  add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError" | "excludes" | "draw" | "drawError">): Promise<Result<{ id: ProjectId }>>;
+  add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError" | "excludes" | "bundles" | "draw" | "drawError">): Promise<Result<{ id: ProjectId }>>;
   /** 그 행의 "읽는 프로젝트"를 통째로 바꾼다(dna rules grant|revoke). 목록에 쓸 수 있는 키만 된다: 읽는 쪽 키는 목록을 고치지 못해 원천이 막는다 */
   setReads?(id: ProjectId, reads: readonly ProjectId[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 문서"를 통째로 바꾼다(dna project-docs). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setGrants?(id: ProjectId, grants: readonly DocGrant[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 선반"을 통째로 바꾼다(dna receive). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
-  setReceives?(id: ProjectId, receives: readonly Receive[], excludes?: readonly RuleExclude[]): Promise<Result<Record<never, never>>>;
+  setReceives?(id: ProjectId, receives: readonly Receive[], excludes?: readonly RuleExclude[], bundles?: readonly BundleUse[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "그리기"를 바꾼다(dna project draw, 걸음 4 자리 넘기기와 되돌리기). 값은 DRAW_NOW·DRAW_NEURON만. 걸음 8에 칸과 함께 걷는다 */
   setDraw?(id: ProjectId, draw: typeof DRAW_NOW | typeof DRAW_NEURON): Promise<Result<Record<never, never>>>;
 }

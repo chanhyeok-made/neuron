@@ -81,7 +81,7 @@ import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
 import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfRemember, withShelves } from "./setup/use-cases/shelves";
-import { excludesText, receivesText } from "./setup/domain/receives";
+import { bundlesText, excludesText, receivesText } from "./setup/domain/receives";
 import { RECEIVE_DEPTHS } from "./contracts/project";
 import { DOC_ACCESS, DRAW_NEURON, DRAW_NOW, PLACE_ACCESS, type DocGrant, type ProjectRecord } from "./contracts/project";
 import { newProject, newProjectSay } from "./setup/use-cases/new-project";
@@ -1446,29 +1446,42 @@ if (cmd === "render" && words[1] === "sync") {
   if (!ok.same) console.log(`키는 그대로예요: ${ok.project.name} 자리에서 키를 다시 받아야 칸대로 열려요(${REKEY_WAY})`);
 } else if (cmd === "receive") {
   // "받는 선반" 칸(목록 행, domain receives): receive <프로젝트>는 지금 칸, 뒤에 줄을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 dna가).
+  // --bundle이면 프로젝트 대신 묶음 행(종류 묶음)의 칸이고, 없는 묶음이면 줄을 판정한 뒤 만든다.
   // 그 프로젝트 자리에서는 domain이 막는다(스스로 넓히지 않게). 키는 바꾸지 않는다: 받는 자리가 project-key로 다시 받아야 선반이 읽힌다
   const store = projectStoreFor(config.intent?.source ?? HOME_SOURCE, process.env);
   if (!store?.all) fail([noKeySay(config.intent?.source ?? HOME_SOURCE, config.project.name)]);
   const [who, ...lines] = words.slice(1);
-  if (!who) fail([`쓰는 법: ${DNA_CLI} receive <프로젝트> ["<선반 행 id>:<깊이>[; 번호=<16자리>][; 태그=a, b][; 왜=<글>]"… ["빼기:<조직 규칙 id>[; 번호=<16자리>]; 왜=<글>"]… | --clear] (깊이: ${RECEIVE_DEPTHS.join(", ")}, 빼기는 까닭을 꼭 적고 메타 원칙은 못 빼요)`]);
-  const show = (name: string, rs: Parameters<typeof receivesText>[0], xs: Parameters<typeof excludesText>[0], all: readonly { id: string; name: string }[]) =>
-    console.log(rs.length || xs.length ? `${name}의 "받는 선반":\n${[...rs.map((r) => `- ${receivesText([r])}  (${all.find((p) => p.id === r.shelf)?.name ?? "목록에 없음"})`), ...xs.map((x) => `- ${excludesText([x])}`)].join("\n")}` : `${name}의 "받는 선반" 칸이 비었어요`);
+  const bundle = has("bundle");
+  if (!who) fail([`쓰는 법: ${DNA_CLI} receive [--bundle] <프로젝트|묶음> ["<선반 행 id>:<깊이>[; 번호=<16자리>][; 태그=a, b][; 왜=<글>]"… ["빼기:<조직 규칙 id>[; 번호=<16자리>]; 왜=<글>"]… ["묶음:<묶음 행 id>[; 번호=<16자리>]"]… | --clear] (깊이: ${RECEIVE_DEPTHS.join(", ")}, 빼기는 까닭을 꼭 적고 메타 원칙은 못 빼요. 묶음 안에는 묶음 줄·번호를 두지 않아요)`]);
+  const named = (all: readonly { id: string; name: string }[], id: string) => all.find((p) => p.id === id)?.name ?? "목록에 없음";
+  const show = (name: string, rs: Parameters<typeof receivesText>[0], xs: Parameters<typeof excludesText>[0], us: Parameters<typeof bundlesText>[0], all: readonly { id: string; name: string }[], bs: readonly { id: string; name: string }[]) =>
+    console.log(rs.length || xs.length || us.length ? `${name}의 "받는 선반":\n${[...rs.map((r) => `- ${receivesText([r])}  (${named(all, r.shelf)})`), ...xs.map((x) => `- ${excludesText([x])}`), ...us.map((u) => `- ${bundlesText([u])}  (${named(bs, u.bundle)})`)].join("\n")}` : `${name}의 "받는 선반" 칸이 비었어요`);
   if (!lines.length && !has("clear")) {
     const all = await store!.all!();
     if (!all.ok) fail([all.error]);
-    const ps = (all as Extract<typeof all, { ok: true }>).projects;
+    const { projects: ps, bundles: bs = [] } = all as Extract<typeof all, { ok: true }>;
+    if (bundle) {
+      const b = bs.find((x) => x.id === who || x.name === who);
+      if (!b) fail([`묶음 "${who}"가 없어요(묶음: ${bs.map((x) => x.name).join(", ") || "없음"})`]);
+      if (b!.error) fail([`묶음 ${b!.name}의 칸이 틀려 있어요: ${b!.error}`]);
+      show(`묶음 ${b!.name}`, b!.receives, b!.excludes, [], ps, bs);
+      const users = ps.filter((p) => p.bundles?.some((u) => u.bundle === b!.id));
+      console.log(`받는 자리: ${users.length ? users.map((p) => p.name).join(", ") : "없음"}`);
+      process.exit(0);
+    }
     const p = projectAsked(ps, who!);
     if (!p) fail([`프로젝트 목록에 "${who}"가 없어요`]);
     if (p!.receivesError) fail([`${p!.name}의 "받는 선반" 칸이 틀려 있어요: ${p!.receivesError}`]);
-    show(p!.name, p!.receives ?? [], p!.excludes ?? [], ps);
+    show(p!.name, p!.receives ?? [], p!.excludes ?? [], p!.bundles ?? [], ps, bs);
     process.exit(0);
   }
-  const r = await changeReceives({ projects: store! }, config.project.id, who!, lines);
+  const r = await changeReceives({ projects: store! }, config.project.id, who!, lines, { bundle });
   if (!r.ok) fail([r.error, NO_FALLBACK]);
   const ok = r as Extract<typeof r, { ok: true }>;
-  console.log(ok.same ? `${ok.project.name}의 "받는 선반"은 이미 그대로예요` : `${ok.project.name}의 "받는 선반"을 바꿨어요`);
-  show(ok.project.name, ok.receives, ok.excludes, ok.all);
-  if (!ok.same) console.log(`키는 그대로예요: ${ok.project.name} 자리에서 키를 다시 받아야 선반이 읽혀요(${REKEY_WAY}). 지시 글은 그 자리의 다음 prepare부터 바뀌어요(목록 사본은 10분, 바로 보려면 --fresh)`);
+  const label = bundle ? `묶음 ${ok.project.name}` : ok.project.name;
+  console.log(ok.created ? `${label}을 목록에 새로 만들었어요(\`${ok.project.id}\`)` : ok.same ? `${label}의 "받는 선반"은 이미 그대로예요` : `${label}의 "받는 선반"을 바꿨어요`);
+  show(label, ok.receives, ok.excludes, ok.bundles, ok.all, ok.allBundles);
+  if (!ok.same) console.log(`키는 그대로예요: ${bundle ? "이 묶음을 받는 자리" : ok.project.name}에서 선반이 새로 붙었으면 키를 다시 받아야 선반이 읽혀요(${REKEY_WAY}). 지시 글은 그 자리의 다음 prepare부터 바뀌어요(목록 사본은 10분, 바로 보려면 --fresh)`);
 } else if (cmd === "shelf") {
   // 선반(목록에서 종류가 선반인 행, use-cases/shelves): shelf는 선반과 받는 쪽, shelf new <이름>은 이 자리 공간에 선반을 세우고, shelf remember <선반> "<줄>" [--when "a, b"]는 선반 메모리에 한 줄.
   // 선반의 규칙·맥락은 intent add|edit|retire … --shelf <선반>으로 고친다(같은 바꾸기 길, 바뀐 기록은 선반 것)

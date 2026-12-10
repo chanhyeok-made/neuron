@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { memorySource } from "../adapters/memory-source";
 import type { DnaConfig } from "../domain/config";
-import { sourceProjects, projectsOfRows } from "../adapters/source-projects";
+import { bundlesOfRows, sourceProjects, projectsOfRows } from "../adapters/source-projects";
 import type { DocSource } from "../ports";
 import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./project";
 
@@ -101,6 +101,19 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
       { id: "B", name: "b", home: "HB" },
       { id: "C", name: "c", home: "HC", draw: "neuron" },
       { id: "D", name: "d", home: "HD", drawError: '그리기 "서버"를 몰라요(비우거나 "지금"·"neuron")' },
+    ]);
+  });
+  it("묶음 행(종류 묶음)은 프로젝트가 아니고 묶음으로만 오며(.dna가 있어도), 자리의 묶음 줄은 bundles로 싣는다", () => {
+    const B = "2c6bb829-0b7e-4c1a-9a51-6f2f1a0c9d11";
+    const rows = [
+      { id: B, title: "가벼운 자리 ", values: { 종류: "묶음", "받는 선반": "빼기:rule:org.a; 왜=x" } },
+      { id: "Z", title: "z", values: { 종류: "묶음", ".dna": "HZ", "받는 선반": "묶음:" + B } },
+      { id: "P", title: "p", values: { ".dna": "HP", "받는 선반": "묶음:" + B } },
+    ];
+    expect(projectsOfRows(rows)).toEqual([{ id: "P", name: "p", home: "HP", bundles: [{ bundle: B }] }]);
+    expect(bundlesOfRows(rows)).toEqual([
+      { id: B, name: "가벼운 자리", receives: [], excludes: [{ id: "rule:org.a", why: "x" }] },
+      { id: "Z", name: "z", receives: [], excludes: [], error: expect.stringContaining("한 단계") },
     ]);
   });
   it("받는 문서(글 칸)를 읽고, 틀린 칸은 그 행에 까닭만 싣는다(다른 행은 그대로)", () => {
