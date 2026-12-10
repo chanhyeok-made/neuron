@@ -24,11 +24,11 @@ function setup() {
 }
 
 describe("전화망 확인표", () => {
-  it("맞는 확인표는 번호·종류·scope를 낸다. sub_kind가 없으면 사람, scope가 없으면 read", async () => {
+  it("맞는 확인표는 번호·종류·scope를 낸다. sub_kind가 없으면 사람", async () => {
     const s = setup();
     expect(await s.check(token(s.a, "ka", base))).toEqual({ ok: true, who: { number: "0123456789abcdef", kind: "agent", scope: "write" } });
-    const { sub_kind: _k, scope: _s, ...bare } = base;
-    expect(await s.check(token(s.a, "ka", bare))).toEqual({ ok: true, who: { number: "0123456789abcdef", kind: "person", scope: "read" } });
+    const { sub_kind: _k, ...bare } = base;
+    expect(await s.check(token(s.a, "ka", { ...bare, scope: "read" }))).toEqual({ ok: true, who: { number: "0123456789abcdef", kind: "person", scope: "read" } });
   });
   it("서명·발급자·받는 이름·기한·알고리즘·번호·scope가 어긋나면 그 까닭으로 막는다", async () => {
     const s = setup();
@@ -41,6 +41,10 @@ describe("전화망 확인표", () => {
     expect(await bad(token(s.a, "ka", { ...base, sub: "../x" }))).toBe("bad_sub");
     expect(await bad(token(s.a, "ka", { ...base, sub_kind: "robot" }))).toBe("bad_sub");
     expect(await bad(token(s.a, "ka", { ...base, scope: "admin" }))).toBe("bad_scope");
+    // 로그인 id_token 꼴(scope 없음, nonce): 같은 열쇠·iss·aud라도 확인표로 받지 않는다
+    const { scope: _s, jti: _j, ...idToken } = base;
+    expect(await bad(token(s.a, "ka", { ...idToken, sub_kind: "human", nonce: "n1" }))).toBe("no_scope");
+    expect(await bad(token(s.a, "ka", { ...base, scope: "" }))).toBe("no_scope");
     expect(await bad("a.b.c")).toBe("bad_form");
     expect(looksLikeAssertion("nk_abcdefghijklmnopqrstuvwxyz012345")).toBe(false);
   });

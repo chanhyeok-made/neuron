@@ -9,12 +9,12 @@ import { createPublicKey, type KeyObject, verify } from "node:crypto";
 
 /** 전화망 발급자(운영) */
 export const PHONE_ISSUER = "https://agent-mailbox.zxccxz620.workers.dev";
-/** 확인표의 scope: 한 값, 없으면 read */
+/** 확인표의 scope: 늘 한 값. 없거나 빈 표는 확인표가 아니다(같은 열쇠로 서명한 로그인 id_token을 가르는 표지, 망 계약 login.md) */
 export const ASSERTION_SCOPES = ["read", "write"] as const;
 export type AssertionScope = (typeof ASSERTION_SCOPES)[number];
 /** 확인한 확인표: 누가(번호)·사람인가 에이전트인가·무엇까지 */
 export type Asserted = { number: string; kind: "person" | "agent"; scope: AssertionScope };
-export type AssertionFail = "bad_form" | "bad_alg" | "unknown_kid" | "bad_signature" | "bad_iss" | "bad_aud" | "expired" | "bad_sub" | "bad_scope";
+export type AssertionFail = "bad_form" | "bad_alg" | "unknown_kid" | "bad_signature" | "bad_iss" | "bad_aud" | "expired" | "bad_sub" | "bad_scope" | "no_scope";
 /** 포트: JWKS 본문(JSON)을 읽는다 */
 export type JwksSource = () => Promise<unknown>;
 
@@ -62,7 +62,9 @@ export function assertionVerifier(o: { aud: string; iss?: string; jwks: JwksSour
     if (body.aud !== o.aud) return { ok: false, reason: "bad_aud" };
     if (typeof body.exp !== "number" || !(now() < body.exp * 1000)) return { ok: false, reason: "expired" };
     if (typeof body.sub !== "string" || !/^[0-9a-f]{16}$/.test(body.sub)) return { ok: false, reason: "bad_sub" };
-    const scope = body.scope ?? "read";
+    // scope가 없으면 로그인 id_token이다: 확인표로 받지 않는다(망 verifyAssertion의 no_scope와 같은 뜻)
+    if (body.scope === undefined || body.scope === "") return { ok: false, reason: "no_scope" };
+    const scope = body.scope;
     if (!(ASSERTION_SCOPES as readonly unknown[]).includes(scope)) return { ok: false, reason: "bad_scope" };
     // sub_kind가 없으면 사람 확인표다(계약). 모르는 값은 짐작하지 않는다
     const kind = body.sub_kind === undefined || body.sub_kind === "human" ? "person" : body.sub_kind === "agent" ? "agent" : undefined;
