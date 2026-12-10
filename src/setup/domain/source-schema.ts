@@ -82,7 +82,7 @@ export const PART_SCHEMAS: Readonly<Record<PartId, PartSchema>> = {
   products: { part: "products", fields: [...PRODUCT_SCHEMA.map((f) => ({ name: f.name, type: f.type })), ...common] },
 };
 
-export type { ProjectId, ProjectRecord, ProjectStore, DocGrant, Receive } from "../../contracts/project";
+export type { ProjectId, ProjectRecord, ProjectStore, DocGrant, Receive, RuleExclude } from "../../contracts/project";
 /** 프로젝트 목록의 칸 이름(dna 말): 행 제목이 이름, .dna가 부분 DB 자리, 저장소, 번호, 읽는 프로젝트(목록 안 관계), 받는 문서(글 칸, 한 줄에 `<문서 id>:<동작>`),
  * 종류(글 칸, 비면 프로젝트·"선반"이면 선반), 받는 선반(글 칸, 줄마다 `<선반 행 id>:<깊이>…`, domain/receives), 그리기(글 칸, 비거나 "지금"·"neuron", 걸음 8에 걷는다) */
 export const PROJECT_LIST_FIELDS = { home: ".dna", repo: "저장소", number: "번호", reads: "읽는 프로젝트", grants: "받는 문서", kind: "종류", receives: "받는 선반", draw: "그리기" } as const;

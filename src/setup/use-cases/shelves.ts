@@ -6,13 +6,13 @@
  * @intent principle:data.fail-loudly@1 principle:code.ports-adapters@1 principle:meta.layers@4
  */
 import { MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX } from "../../contracts/memory";
-import type { ProjectRecord, ProjectStore, Receive } from "../../contracts/project";
+import type { ProjectRecord, ProjectStore, Receive, RuleExclude } from "../../contracts/project";
 import type { Result } from "../../contracts/source";
 import { DNA_CLI } from "../../contracts/cli-name";
 import type { DnaConfig, IntentShelf } from "../domain/config";
 import { projectFromParts, withProjectParts } from "../domain/project-pack";
 import { REKEY_WAY } from "../domain/key-shape";
-import { changedReceives, sessionReceives } from "../domain/receives";
+import { changedReceives, sessionExcludes, sessionReceives } from "../domain/receives";
 import { projectAsked } from "../domain/shared-rules";
 import type { SourceStore } from "../domain/source-schema";
 import { conditionsOf } from "../../intent/format";
@@ -35,6 +35,8 @@ export async function withShelves(projects: ProjectStore | null, storeOf: (home:
   const problems: string[] = [];
   if (self.kindError) problems.push(`${self.name}의 "종류" 칸: ${self.kindError}`);
   if (self.receivesError) return { config: c, problems: [...problems, `${self.name}의 "받는 선반" 칸을 읽지 못했어요(${self.receivesError}): 선반 없이 세워요. 목록 주인(dna)에게 고쳐 달라고 해요`] };
+  // 빼기 줄(이 세션의 것): 조직 규칙을 지시 글에서 뺀다(modules/intent가 싣고 까닭을 적는다). 선반이 없어도 얹는다
+  const excludes = sessionExcludes(self.excludes ?? [], number);
   const lines = sessionReceives(self.receives ?? [], number);
   const shelves: IntentShelf[] = [];
   for (const shelfId of [...new Set(lines.map((l) => l.shelf))]) {
@@ -48,7 +50,8 @@ export async function withShelves(projects: ProjectStore | null, storeOf: (home:
     const docs = pack.docs.flatMap((d) => (d.layer === "rule" || d.layer === "context" ? [{ topic: shelfTopic(rec.id, d.topic), doc: d.doc, layer: d.layer as "rule" | "context" }] : []));
     shelves.push({ id: rec.id, name: rec.name, docs, ...(pack.memory ? { memory: pack.memory } : {}), ...(pack.changelog ? { changelog: pack.changelog } : {}), lines: lines.filter((l) => l.shelf === rec.id) });
   }
-  return { config: shelves.length ? { ...c, intent: { ...c.intent, shelves } } : c, problems };
+  if (!shelves.length && !excludes.length) return { config: c, problems };
+  return { config: { ...c, intent: { ...c.intent, ...(shelves.length ? { shelves } : {}), ...(excludes.length ? { excludes: excludes.map(({ id, why }) => ({ id, why })) } : {}) } }, problems };
 }
 
 /** 선반이 가진 부분: 의도(규칙·맥락), 메모리, 그 의도의 바뀐 기록(intent add --shelf가 쓴다). 작업 기록·제보함·명세는 받는 프로젝트의 것이라 두지 않는다 */
@@ -100,7 +103,7 @@ export async function newShelf(p: NewShelfPorts, name: string, owner: { name: st
  * "받는 선반" 칸 바꾸기(쓰임새, dna receive): 판정은 domain changedReceives, 쓰기는 목록 포트 하나(목록 주인 dna의 키). 같으면 쓰지 않는다.
  * 키는 바꾸지 않는다: 받는 쪽이 project-key로 몸을 내 키를 다시 받아야(사람 허락 카드) 선반이 읽힌다
  */
-export async function changeReceives(p: { projects: ProjectStore }, callerId: string | undefined, ask: string, lines: readonly string[]): Promise<Result<{ project: ProjectRecord; receives: Receive[]; same: boolean; all: readonly ProjectRecord[] }>> {
+export async function changeReceives(p: { projects: ProjectStore }, callerId: string | undefined, ask: string, lines: readonly string[]): Promise<Result<{ project: ProjectRecord; receives: Receive[]; excludes: RuleExclude[]; same: boolean; all: readonly ProjectRecord[] }>> {
   if (!p.projects.all) return { ok: false, error: "이 원천은 프로젝트 목록 전체를 주지 않아요" };
   const all = await p.projects.all({ fresh: true });
   if (!all.ok) return all;
@@ -108,10 +111,10 @@ export async function changeReceives(p: { projects: ProjectStore }, callerId: st
   if (!target) return { ok: false, error: `프로젝트 목록에 "${ask}"가 없어요` };
   const c = changedReceives(callerId, target, all.projects, lines);
   if (!c.ok) return c;
-  const out = { ok: true as const, project: target, receives: c.receives, same: c.same, all: all.projects };
+  const out = { ok: true as const, project: target, receives: c.receives, excludes: c.excludes, same: c.same, all: all.projects };
   if (c.same) return out;
   if (!p.projects.setReceives) return { ok: false, error: "이 자리의 프로젝트 목록은 칸을 고칠 수 없어요(쓰기 키 없음)" };
-  const w = await p.projects.setReceives(target.id, c.receives);
+  const w = await p.projects.setReceives(target.id, c.receives, c.excludes);
   return w.ok ? out : w;
 }
 

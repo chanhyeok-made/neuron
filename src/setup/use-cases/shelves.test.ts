@@ -22,6 +22,13 @@ describe("withShelves", () => {
     const mine = { ...me, receives: [{ shelf: S, depth: "line" as const, number: "0123456789abcdef" }] };
     expect((await withShelves(list([mine, shelf]), storeOf(true), config, "0000000000000000")).config).toBe(config);
   });
+  it("빼기 줄은 선반이 없어도 이 세션 번호의 것만 얹고(번호는 떼고), 다른 번호의 것만 있으면 선언 그대로", async () => {
+    const excludes = [{ id: "rule:org.a", why: "x" }, { id: "rule:org.b", number: "0123456789abcdef", why: "y" }];
+    const r = await withShelves(list([{ ...me, excludes }]), storeOf(true), config, undefined);
+    expect(r.config.intent!.excludes).toEqual([{ id: "rule:org.a", why: "x" }]);
+    expect(r.config.intent!.shelves).toBeUndefined();
+    expect((await withShelves(list([{ ...me, excludes: [excludes[1]!] }]), storeOf(true), config, "0000000000000000")).config).toBe(config);
+  });
   it("줄의 선반마다 규칙·맥락과 메모리를 얹는다(사본 이름은 선반 id 앞 8자로 겹치지 않게)", async () => {
     const lines = [{ shelf: S, depth: "line" as const, why: "운영" }];
     const r = await withShelves(list([{ ...me, receives: lines }, shelf]), storeOf(true), config, undefined);

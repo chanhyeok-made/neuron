@@ -57,7 +57,12 @@ export type DnaConfig = {
      * 받는 선반: 목록 행의 칸 "받는 선반"(domain/receives)과 그 선반의 부분에서 조립이 채운다(use-cases/shelves withShelves). 선언에 적지 않는다(정본은 목록 칸 하나).
      * lines는 이 세션의 줄(번호가 맞는 것)이다. 없으면 받는 것이 없고 지시 글은 바이트까지 그대로다
      */
-    shelves?: readonly IntentShelf[] };
+    shelves?: readonly IntentShelf[];
+    /**
+     * 뺀 조직 규칙: 목록 행의 칸 "받는 선반"의 `빼기:` 줄(domain/receives)에서 조립이 채운다(withShelves). 선언에 적지 않는다(정본은 목록 칸 하나).
+     * 이 세션의 줄만 온다. 조직 규칙 절에서 그 id를 빼고 뺀 까닭을 한 줄 남긴다(modules/intent). 없으면 지시 글은 바이트까지 그대로다
+     */
+    excludes?: readonly { id: string; why: string }[] };
   /** 작업 기록 구현: 훅 묶음은 작업 기록 구현이 내는 것({origin}/agent/)을 그대로 깔고, 작업 캘린더·문서 묶음은 그 구현에서 만든 뒤 id를 적는다 */
   /**
    * tasks: 작업 캘린더의 할 일 줄(start_work·finish_work, 작업 기록 훅 묶음)을 쓰나. false면 작업 문서(docs)만 쓰고 열린 일은 열린 일 도구가 맡는다(작업 기록 훅은 할 일 규칙을 끄는 신호(작업 기록 구현의 tasksOffEnv)로 문서 규칙만 돈다)(2026-11-11 결정: 설계안 4까지 진행, 설계 문서 87d7d9c4).

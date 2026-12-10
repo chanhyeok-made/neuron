@@ -81,7 +81,7 @@ import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
 import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfRemember, withShelves } from "./setup/use-cases/shelves";
-import { receivesText } from "./setup/domain/receives";
+import { excludesText, receivesText } from "./setup/domain/receives";
 import { RECEIVE_DEPTHS } from "./contracts/project";
 import { DOC_ACCESS, DRAW_NEURON, DRAW_NOW, PLACE_ACCESS, type DocGrant, type ProjectRecord } from "./contracts/project";
 import { newProject, newProjectSay } from "./setup/use-cases/new-project";
@@ -1450,9 +1450,9 @@ if (cmd === "render" && words[1] === "sync") {
   const store = projectStoreFor(config.intent?.source ?? HOME_SOURCE, process.env);
   if (!store?.all) fail([noKeySay(config.intent?.source ?? HOME_SOURCE, config.project.name)]);
   const [who, ...lines] = words.slice(1);
-  if (!who) fail([`쓰는 법: ${DNA_CLI} receive <프로젝트> ["<선반 행 id>:<깊이>[; 번호=<16자리>][; 태그=a, b][; 왜=<글>]"… | --clear] (깊이: ${RECEIVE_DEPTHS.join(", ")})`]);
-  const show = (name: string, rs: Parameters<typeof receivesText>[0], all: readonly { id: string; name: string }[]) =>
-    console.log(rs.length ? `${name}의 "받는 선반":\n${rs.map((r) => `- ${receivesText([r])}  (${all.find((p) => p.id === r.shelf)?.name ?? "목록에 없음"})`).join("\n")}` : `${name}의 "받는 선반" 칸이 비었어요`);
+  if (!who) fail([`쓰는 법: ${DNA_CLI} receive <프로젝트> ["<선반 행 id>:<깊이>[; 번호=<16자리>][; 태그=a, b][; 왜=<글>]"… ["빼기:<조직 규칙 id>[; 번호=<16자리>]; 왜=<글>"]… | --clear] (깊이: ${RECEIVE_DEPTHS.join(", ")}, 빼기는 까닭을 꼭 적고 메타 원칙은 못 빼요)`]);
+  const show = (name: string, rs: Parameters<typeof receivesText>[0], xs: Parameters<typeof excludesText>[0], all: readonly { id: string; name: string }[]) =>
+    console.log(rs.length || xs.length ? `${name}의 "받는 선반":\n${[...rs.map((r) => `- ${receivesText([r])}  (${all.find((p) => p.id === r.shelf)?.name ?? "목록에 없음"})`), ...xs.map((x) => `- ${excludesText([x])}`)].join("\n")}` : `${name}의 "받는 선반" 칸이 비었어요`);
   if (!lines.length && !has("clear")) {
     const all = await store!.all!();
     if (!all.ok) fail([all.error]);
@@ -1460,14 +1460,14 @@ if (cmd === "render" && words[1] === "sync") {
     const p = projectAsked(ps, who!);
     if (!p) fail([`프로젝트 목록에 "${who}"가 없어요`]);
     if (p!.receivesError) fail([`${p!.name}의 "받는 선반" 칸이 틀려 있어요: ${p!.receivesError}`]);
-    show(p!.name, p!.receives ?? [], ps);
+    show(p!.name, p!.receives ?? [], p!.excludes ?? [], ps);
     process.exit(0);
   }
   const r = await changeReceives({ projects: store! }, config.project.id, who!, lines);
   if (!r.ok) fail([r.error, NO_FALLBACK]);
   const ok = r as Extract<typeof r, { ok: true }>;
   console.log(ok.same ? `${ok.project.name}의 "받는 선반"은 이미 그대로예요` : `${ok.project.name}의 "받는 선반"을 바꿨어요`);
-  show(ok.project.name, ok.receives, ok.all);
+  show(ok.project.name, ok.receives, ok.excludes, ok.all);
   if (!ok.same) console.log(`키는 그대로예요: ${ok.project.name} 자리에서 키를 다시 받아야 선반이 읽혀요(${REKEY_WAY}). 지시 글은 그 자리의 다음 prepare부터 바뀌어요(목록 사본은 10분, 바로 보려면 --fresh)`);
 } else if (cmd === "shelf") {
   // 선반(목록에서 종류가 선반인 행, use-cases/shelves): shelf는 선반과 받는 쪽, shelf new <이름>은 이 자리 공간에 선반을 세우고, shelf remember <선반> "<줄>" [--when "a, b"]는 선반 메모리에 한 줄.

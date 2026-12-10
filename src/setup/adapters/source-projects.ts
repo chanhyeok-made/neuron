@@ -4,9 +4,9 @@
  * @intent principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
 import { DNA_PROJECT_LIST } from "../../contracts/org";
-import { PROJECT_LIST_FIELDS, type DocGrant, type ProjectRecord, type ProjectStore, type Receive } from "../domain/source-schema";
+import { PROJECT_LIST_FIELDS, type DocGrant, type ProjectRecord, type ProjectStore, type Receive, type RuleExclude } from "../domain/source-schema";
 import { grantsOf, grantsText } from "../domain/doc-grants";
-import { receivesOf, receivesText } from "../domain/receives";
+import { receivesFieldText, receivesOf } from "../domain/receives";
 import { DRAW_NEURON, DRAW_NOW, SHELF_KIND } from "../../contracts/project";
 import type { DocSource, Source, SourceWrites } from "../ports";
 
@@ -28,7 +28,7 @@ export function projectsOfRows(rows: readonly { id: string; title: string; value
     const k = String(r.values[PROJECT_LIST_FIELDS.kind] ?? "").trim();
     const kind = !k ? {} : k === SHELF_KIND ? { kind: "shelf" as const } : { kindError: `종류 "${k}"를 몰라요(비우거나 "${SHELF_KIND}")` };
     const rv = receivesOf(String(r.values[PROJECT_LIST_FIELDS.receives] ?? ""));
-    const receives = rv.ok ? (rv.receives.length ? { receives: rv.receives } : {}) : { receivesError: rv.error };
+    const receives = rv.ok ? { ...(rv.receives.length ? { receives: rv.receives } : {}), ...(rv.excludes?.length ? { excludes: rv.excludes } : {}) } : { receivesError: rv.error };
     // 그리기(걸음 4 스위치): 비거나 "지금"이면 기본(지금 원천), 모르는 값은 까닭만 싣는다(조용히 지금 길로 넘어가지 않게 prepare가 시작 글에 알린다)
     const dw = String(r.values[PROJECT_LIST_FIELDS.draw] ?? "").trim();
     const draw = !dw || dw === DRAW_NOW ? {} : dw === DRAW_NEURON ? { draw: "neuron" as const } : { drawError: `그리기 "${dw}"를 몰라요(비우거나 "${DRAW_NOW}"·"${DRAW_NEURON}")` };
@@ -110,11 +110,11 @@ export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST,
         const r = await write.set(id, { [name]: grantsText(grants) });
         return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
       },
-      async setReceives(id: string, receives: readonly Receive[]) {
+      async setReceives(id: string, receives: readonly Receive[], excludes: readonly RuleExclude[] = []) {
         const name = PROJECT_LIST_FIELDS.receives;
         const f = await ensureText(name);
         if (!f.ok) return f;
-        const r = await write.set(id, { [name]: receivesText(receives) });
+        const r = await write.set(id, { [name]: receivesFieldText(receives, excludes) });
         return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
       },
       async setDraw(id: string, draw: typeof DRAW_NOW | typeof DRAW_NEURON) {

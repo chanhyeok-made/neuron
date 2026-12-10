@@ -18,6 +18,8 @@ export type ProjectRecord = { id: ProjectId; name: string; home: PartRef; repo?:
   kind?: "shelf"; kindError?: string;
   /** 받는 선반(칸 "받는 선반", domain/receives): 이 프로젝트가 받는 선반과 깊이. 틀린 칸은 receivesError에 까닭을 싣는다 */
   receives?: readonly Receive[]; receivesError?: string;
+  /** 뺀 조직 규칙(같은 칸 "받는 선반"의 `빼기:` 줄, domain/receives): 이 프로젝트의 지시 글에서 빼는 조직 규칙과 까닭. 판을 올리지 않고 한 에이전트에서만 뺀다(걸음 4.5) */
+  excludes?: readonly RuleExclude[];
   /** 그리기(칸 "그리기", 걸음 4 자리 넘기기): 비거나 "지금"이면 지금 원천에서 읽고, "neuron"이면 문서를 neuron에서 먼저 읽는다. 모르는 값은 drawError에 까닭을 싣는다(지금 길로 그리고 시작 글에 알린다).
    * 지금 길을 걷을 때(걸음 8) 칸과 함께 없앤다 */
   draw?: "neuron"; drawError?: string };
@@ -39,6 +41,11 @@ export type ReceiveDepth = (typeof RECEIVE_DEPTHS)[number];
  * why는 사람이 읽는 까닭이고 `dna prepare --loads`가 그대로 보인다
  */
 export type Receive = { shelf: ProjectId; depth: ReceiveDepth; number?: AgentNumber; tags?: readonly string[]; why?: string };
+/**
+ * 빼기 줄 하나(칸 "받는 선반"의 `빼기:<의도 id>[; 번호=…]; 왜=<글>`): 이 프로젝트의 지시 글에서 그 조직 규칙을 뺀다. number를 주면 그 번호의 세션에서만.
+ * why는 꼭 있다(뺀 까닭이 지시 글과 --loads에 보인다). 메타 원칙은 빼지 못한다(모든 일에 참인 원칙이라)
+ */
+export type RuleExclude = { id: string; number?: AgentNumber; why: string };
 
 /** 에이전트 번호: 전화망 번호(16자리 소문자 16진수). 프로젝트 행과 에이전트를 잇는 고정 id(이름은 바뀔 수 있다) */
 export type AgentNumber = string;
@@ -81,13 +88,13 @@ export interface ProjectStore {
   /** 목록의 모든 프로젝트(남의 프로젝트 규칙 읽기가 .dna 자리로 프로젝트를 찾는다). fresh면 사본 말고 원천의 지금 목록(만들기 전 판정). 원천이 주지 않으면 없다 */
   all?(opts?: { fresh?: boolean }): Promise<Result<{ projects: readonly ProjectRecord[] }>>;
   /** 목록에 새 프로젝트 행을 더하고 그 id(프로젝트 id)를 돌려준다. 목록에 쓸 수 있는 키(설정 키)로 연 목록에만 있다. number를 주면 칸 "번호"에 적는다(칸이 없으면 먼저 더한다) */
-  add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError" | "draw" | "drawError">): Promise<Result<{ id: ProjectId }>>;
+  add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError" | "excludes" | "draw" | "drawError">): Promise<Result<{ id: ProjectId }>>;
   /** 그 행의 "읽는 프로젝트"를 통째로 바꾼다(dna rules grant|revoke). 목록에 쓸 수 있는 키만 된다: 읽는 쪽 키는 목록을 고치지 못해 원천이 막는다 */
   setReads?(id: ProjectId, reads: readonly ProjectId[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 문서"를 통째로 바꾼다(dna project-docs). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setGrants?(id: ProjectId, grants: readonly DocGrant[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 선반"을 통째로 바꾼다(dna receive). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
-  setReceives?(id: ProjectId, receives: readonly Receive[]): Promise<Result<Record<never, never>>>;
+  setReceives?(id: ProjectId, receives: readonly Receive[], excludes?: readonly RuleExclude[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "그리기"를 바꾼다(dna project draw, 걸음 4 자리 넘기기와 되돌리기). 값은 DRAW_NOW·DRAW_NEURON만. 걸음 8에 칸과 함께 걷는다 */
   setDraw?(id: ProjectId, draw: typeof DRAW_NOW | typeof DRAW_NEURON): Promise<Result<Record<never, never>>>;
 }

@@ -1,7 +1,7 @@
 /** @intent principle:data.fail-loudly@1 principle:code.checked-at-boundary@1 principle:code.same-check@1 */
 import { describe, expect, it } from "vitest";
 import type { ProjectRecord } from "../../contracts/project";
-import { changedReceives, depthOf, receivedHomes, receivesOf, receivesText, sessionReceives, withShelfReads } from "./receives";
+import { changedReceives, depthOf, receivedHomes, receivesFieldText, receivesOf, receivesText, sessionExcludes, sessionReceives, withShelfReads } from "./receives";
 
 const S = "bcaae1db-8261-494f-8c9a-d3bcc3fc3a37";
 const T = "f5fcd79a-bac5-4656-87e4-97ab3c0f147c";
@@ -20,6 +20,30 @@ describe("받는 선반 칸(목록 → 줄)", () => {
     expect(receivesOf(`${S}:line; 번호=12`)).toMatchObject({ ok: false, error: expect.stringContaining("16자리") });
     expect(receivesOf(`${S}:line; 태그=a, b\n${S}:full; 태그=b, a`)).toMatchObject({ ok: false, error: expect.stringContaining("두 번") });
     expect(receivesOf("선반:line")).toMatchObject({ ok: false });
+  });
+});
+
+describe("빼기 줄(조직 규칙을 한 자리에서 빼기)", () => {
+  it("빼기:<id>와 번호·왜를 읽고, 받는 줄과 같은 칸에 두며, 글로 되돌리면 같다", () => {
+    const text = `${S}:line\n빼기:rule:org.reasoning-effort; 번호=${N}; 왜=이 자리는 깊은 분석만 해요; 둘째\n빼기:rule:org.a; 왜=안 씀`;
+    const r = receivesOf(text);
+    expect(r).toEqual({ ok: true, receives: [{ shelf: S, depth: "line" }], excludes: [{ id: "rule:org.reasoning-effort", number: N, why: "이 자리는 깊은 분석만 해요; 둘째" }, { id: "rule:org.a", why: "안 씀" }] });
+    expect(r.ok && receivesFieldText(r.receives, r.excludes)).toBe(text);
+    expect(receivesOf("빼기:rule:org.a; 왜=x")).toEqual({ ok: true, receives: [], excludes: [{ id: "rule:org.a", why: "x" }] });
+  });
+  it("까닭 없음, 메타 원칙, id 아닌 것, 모르는 칸, 틀린 번호, 같은 번호의 두 줄은 짐작하지 않고 실패한다", () => {
+    expect(receivesOf("빼기:rule:org.a")).toMatchObject({ ok: false, error: expect.stringContaining("까닭") });
+    expect(receivesOf("빼기:rule:org.a; 왜=")).toMatchObject({ ok: false, error: expect.stringContaining("까닭") });
+    expect(receivesOf("빼기:principle:meta.one-source; 왜=x")).toMatchObject({ ok: false, error: expect.stringContaining("메타") });
+    expect(receivesOf("빼기:effort; 왜=x")).toMatchObject({ ok: false, error: expect.stringContaining("의도 id") });
+    expect(receivesOf("빼기:rule:org.a; 깊이=full; 왜=x")).toMatchObject({ ok: false, error: expect.stringContaining("깊이") });
+    expect(receivesOf("빼기:rule:org.a; 번호=12; 왜=x")).toMatchObject({ ok: false, error: expect.stringContaining("16자리") });
+    expect(receivesOf("빼기:rule:org.a; 왜=x\n빼기:rule:org.a; 왜=y")).toMatchObject({ ok: false, error: expect.stringContaining("두 번") });
+  });
+  it("번호 줄은 그 번호의 세션에만", () => {
+    const all = { id: "rule:org.a", why: "x" }, mine = { id: "rule:org.b", number: N, why: "y" };
+    expect(sessionExcludes([all, mine], N)).toEqual([all, mine]);
+    expect(sessionExcludes([all, mine], undefined)).toEqual([all]);
   });
 });
 
@@ -60,8 +84,10 @@ describe("칸 바꾸기와 키 몸", () => {
     expect(changedReceives("D", { ...proj, receivesError: "x" }, [shelf], [`${S}:line`])).toMatchObject({ ok: false });
     expect(changedReceives("D", proj, [shelf, other], [`${T}:full`])).toMatchObject({ ok: false, error: expect.stringContaining("선반이 아니에요") });
     expect(changedReceives("D", proj, [shelf], ["0a58f3b9-7bc7-4709-b753-a403a3029033:full"])).toMatchObject({ ok: false, error: expect.stringContaining("없어요") });
-    expect(changedReceives("D", { ...proj, receives: [{ shelf: S, depth: "line" }] }, [shelf], [`${S}:line`])).toEqual({ ok: true, receives: [{ shelf: S, depth: "line" }], same: true });
-    expect(changedReceives("D", proj, [shelf], [])).toEqual({ ok: true, receives: [], same: true });
+    expect(changedReceives("D", { ...proj, receives: [{ shelf: S, depth: "line" }] }, [shelf], [`${S}:line`])).toEqual({ ok: true, receives: [{ shelf: S, depth: "line" }], excludes: [], same: true });
+    expect(changedReceives("D", proj, [shelf], [])).toEqual({ ok: true, receives: [], excludes: [], same: true });
+    // 빼기 줄만 바꿔도 same이 아니다(칸 글 전체로 견준다)
+    expect(changedReceives("D", proj, [shelf], ["빼기:rule:org.x; 왜=안 맞음"])).toEqual({ ok: true, receives: [], excludes: [{ id: "rule:org.x", why: "안 맞음" }], same: false });
   });
   it("받는 선반마다 그 .dna 읽기 하나(줄이 여럿이어도), 몸에 이미 있는 문서면 실패", () => {
     const p = { ...proj, receives: [{ shelf: S, depth: "line" as const }, { shelf: S, depth: "full" as const, number: N }] };

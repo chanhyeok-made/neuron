@@ -70,7 +70,7 @@ export const CLI_COMMANDS = {
   // render compare [--hook] [--key-env <열쇠 환경 변수>] [--json]: sync 뒤 diff를 돌려 수만 재기 render.compared로 남긴다(시작 훅이 뒤에서 띄울 때 --hook)
   // render diff --server: neuron 길을 자리에서 그리지 않고 neuron 서버 그리기(POST /v1/renders)로 받아 견준다(걸음 2 ②)
   render: { options: ["key-env"], flags: ["json", "hook", "server"] },
-  // receive <프로젝트> ["<선반 행 id>:<깊이>[; 번호=…][; 태그=…][; 왜=…]"… | --clear]: 목록 칸 "받는 선반"(그 프로젝트가 받는 선반과 깊이, domain/receives) 보기·바꾸기
+  // receive <프로젝트> ["<선반 행 id>:<깊이>[; 번호=…][; 태그=…][; 왜=…]"… ["빼기:<조직 규칙 id>[; 번호=…]; 왜=…"]… | --clear]: 목록 칸 "받는 선반"(받는 선반과 깊이, 뺀 조직 규칙, domain/receives) 보기·바꾸기
   receive: { options: [], flags: ["clear"] },
   // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"]: 선반 보기·세우기·메모리 한 줄(use-cases/shelves)
   shelf: { options: ["when"], flags: [] },

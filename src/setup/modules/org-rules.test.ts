@@ -16,6 +16,24 @@ const config = (): DnaConfig => ({ project: { name: "consumer" }, intent: { sour
 const body = "## 공용 작업 규칙\n`rule:team.review` · 판 1\n\n결과와 근거를 함께 남겨요.\n";
 
 describe("조직 규칙", () => {
+  // 걸음 4.5 빼기 줄: 한 자리만 조직 규칙 하나를 판을 올리지 않고 뺀다(대화 63f5be317c5ed412f6fe 차례 125)
+  it("빼기 줄의 조직 규칙은 그 자리의 조직 규칙 절에서 빠지고 까닭이 한 줄 남으며, 없는 id는 알리고, 빼기가 없으면 글이 그대로다", () => {
+    const two = `## 규칙\n\n### 공용 작업 규칙\n\`rule:team.review\` · 판 1\n\n결과와 근거를 함께 남겨요.\n\n### 둘째 규칙\n\`rule:team.effort\` · 판 1\n\nhigh를 쓰지 않아요.\n`;
+    const facts = { secrets: {}, docs: {}, docErrors: {}, bundled: { "intents/team-rules.md": snapshotOf("team-source", 1, two) }, files: {} } as never;
+    const org = (c: DnaConfig) => { const r = intentModule.contribute(c, facts); return { body: r.setup!.sections!.find((x) => x.id === "org-rules-team-rules")!.body, needs: (r.needs ?? []).map((n) => n.say) }; };
+    const plain = org(config());
+    expect(plain.body).toContain("high를 쓰지 않아요.");
+    const c = config();
+    c.intent!.excludes = [{ id: "rule:team.effort", why: "깊은 분석만 하는 자리" }, { id: "rule:team.none", why: "x" }];
+    const out = org(c);
+    expect(out.body).not.toContain("high를 쓰지 않아요.");
+    expect(out.body).not.toContain("rule:team.effort` · 판");
+    expect(out.body).toContain("결과와 근거를 함께 남겨요.");
+    expect(out.body).toContain("- 이 자리에서 뺀 조직 규칙: `rule:team.effort` (깊은 분석만 하는 자리)");
+    expect(out.needs).toContainEqual(expect.stringContaining("rule:team.none는 이 자리의 조직 규칙에 없어요"));
+    expect(plain.needs.join()).not.toContain("빼기");
+  });
+
   it("선언 없는 소비 저장소도 꾸러미 사본을 조직 규칙으로 싣고, 코드 구현을 요구하지 않는다", () => {
     const c = config();
     const snapshot = snapshotOf("team-source", 1, body);

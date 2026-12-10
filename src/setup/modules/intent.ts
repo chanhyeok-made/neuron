@@ -483,16 +483,28 @@ export const intentModule: DnaModule = {
         if (paths.length) pathRules.push(pathRuleOf({ ...x, load: "경로", paths }, doc, d.revision, `조건 원칙 경로 규칙 ← ${topic} 판 ${d.revision}`));
       }
     };
+    // 빼기 줄: 조직 규칙 글에 있는 것만 뺀다. 어느 조직 규칙 글에도 없는 id는 아래에서 알린다(조용히 넘기지 않는다)
+    const excludes = i.excludes ?? [];
+    const excludedFound = new Set<string>();
+    const excludedIn = (body: string) => {
+      const ids = new Set(parseIntents(body).intents.map((x) => x.id));
+      const hit = excludes.filter((x) => ids.has(x.id));
+      for (const x of hit) excludedFound.add(x.id);
+      return hit;
+    };
     const inline = (topics: readonly string[] | undefined, kind: "meta" | "principles" | "org-rules" | "rules", base: string): Section[] => (topics ?? []).flatMap((topic) => {
       const label = kind === "principles" && layerOfTopic(i, topic) === "product-principle" ? "제품 원칙" : base;
       const d = latest(i, f, topic, docsOf(i).find((x) => x.topic === topic)!.doc);
       if (!d) { needs.push({ by: "intent", who: "agent", say: `${label} ${topic}의 원천도 사본도 없어 지시에 싣지 못했어요` }); return []; }
       const how = INJECT[layerOfTopic(i, topic) as "meta" | "principle" | "org-rule" | "product-principle" | "rule"];
-      const later = how === "full" ? laterRules(topic, d) : [];
+      // 뺀 조직 규칙(빼기 줄): 조직 규칙 절에서만 뺀다(메타·원칙·프로젝트 규칙은 빼기 줄이 닿지 않는다)
+      const out = kind === "org-rules" ? excludedIn(d.body) : [];
+      const gone = new Set(out.map((x) => x.id));
+      const later = (how === "full" ? laterRules(topic, d) : []).filter((x) => !gone.has(x.id));
       if (how === "index" && i.whenPaths) conditionalRules(topic, d);
-      const loaded = agentLoads(d.body, { index: split && (how === "index" || (how === "line" && "line")), drop: new Set(later.map((x) => x.id)), ...(i.when && kind !== "meta" ? { when: new Set(i.when) } : {}) });
+      const loaded = agentLoads(d.body, { index: split && (how === "index" || (how === "line" && "line")), drop: new Set([...later.map((x) => x.id), ...gone]), ...(i.when && kind !== "meta" ? { when: new Set(i.when) } : {}) });
       parts.push({ always: loaded.loads.filter((x) => x.how === "full" || x.how === "guarded").map((x) => ({ ...x, from: topic })), onCall: loaded.loads.filter((x) => x.how === "index" || x.how === "skipped").map((x) => ({ ...x, from: topic })) }, contextItems(later, topic));
-      const body = nested(loaded.text);
+      const body = out.length ? `${nested(loaded.text)}\n\n${out.map((x) => `- 이 자리에서 뺀 조직 규칙: \`${x.id}\` (${x.why})`).join("\n")}` : nested(loaded.text);
       // 메타 규칙과 전역 원칙은 어느 프로젝트에나 같은 글이다(제품 원칙·프로젝트 규칙은 아니다)
       const global = kind === "meta" || kind === "org-rules" || (kind === "principles" && layerOfTopic(i, topic) !== "product-principle");
       return [{ id: `${kind}-${topic}`, title: `${label}: ${topic} (판 ${d.revision})`, body: later.length ? `${body}\n\n${contextSection(later, "규칙")}` : body, ...(global ? { scope: "global" as const } : {}) }];
@@ -527,6 +539,7 @@ export const intentModule: DnaModule = {
     });
     // 경로 규칙을 모두 모은 뒤에 이름이 겹치는지 본다(프로젝트 규칙의 경로 행도 경로 규칙이 된다)
     const inlined = [...inline([META_DOC.topic], "meta", "메타 규칙"), ...inline([...topicsAt("principle"), ...topicsAt("product-principle")], "principles", "원칙"), ...inline(topicsAt("org-rule"), "org-rules", "조직 규칙"), ...inline(topicsAt("rule"), "rules", "프로젝트 규칙")];
+    for (const x of excludes.filter((y) => !excludedFound.has(y.id))) needs.push({ by: "intent", who: "agent", say: `빼기 줄의 ${x.id}는 이 자리의 조직 규칙에 없어요: 조직 규칙 id인지 보고 그 줄을 고치거나 지워요(${DNA_CLI} receive)` });
     const names = pathRules.map((r) => r.name);
     for (const n of new Set(names.filter((x, k) => names.indexOf(x) !== k))) needs.push({ by: "intent", who: "agent", say: `경로로 싣는 의도 둘이 같은 이름 ${n}이 돼요(종류를 뺀 id): 한쪽 id의 이름을 바꿔요` });
     // 받은 선반: 줄의 깊이대로 선반마다 제 절에 싣는다(메타·원칙 절은 받는 줄을 읽지 않는다). 실은 의도는 묶음에 들어 상한·--loads가 센다

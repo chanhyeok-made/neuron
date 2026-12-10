@@ -3,10 +3,12 @@
  * 아무것도 받지 않는 프로젝트는 키를 다시 받지 않는다. 칸은 목록 주인(dna)이 고치고 받는 쪽은 제 칸을 고치지 못한다(스스로 넓히지 않게, "받는 문서"와 같다).
  * 칸 글은 줄마다 `<선반 행 id>:<깊이>[; 번호=<16자리>][; 태그=<적용 조건>, …][; 왜=<글>]`이다. 모르는 깊이·칸·모양이 하나라도 있으면 짐작하지 않고 실패한다.
  * 항목(의도·메모리 행)마다 맞는 줄 가운데 가장 좁은 줄(번호 2 + 태그 1)의 깊이로 싣는다. 같은 좁기의 줄이 다른 깊이를 주면 막는다.
+ * 같은 칸의 `빼기:<의도 id>[; 번호=<16자리>]; 왜=<글>` 줄은 빼기다: 그 조직 규칙을 이 프로젝트(번호를 주면 그 세션)의 지시 글에서 판을 올리지 않고 뺀다. 까닭은 꼭 적고, 메타 원칙은 빼지 못한다
+ * (걸음 4.5, 조정 허락 대화 63f5be317c5ed412f6fe 차례 125).
  * 2026-11-22 조정이 맡긴 일(전화 대화 962b7670eada60672068 차례 1·4), 설계 문서 3700bfd1
  * @intent principle:data.fail-loudly@1 principle:code.checked-at-boundary@1 principle:meta.one-source@3 principle:code.same-check@1
  */
-import { AGENT_NUMBER, RECEIVE_DEPTHS, type ProjectRecord, type Receive, type ReceiveDepth } from "../../contracts/project";
+import { AGENT_NUMBER, RECEIVE_DEPTHS, type ProjectRecord, type Receive, type ReceiveDepth, type RuleExclude } from "../../contracts/project";
 import type { KeyWant } from "../../contracts/source";
 import { conditionsOf } from "../../intent/format";
 
@@ -17,9 +19,17 @@ const KEYS = { number: "번호", tags: "태그", why: "왜" } as const;
 const sameTags = (a?: readonly string[], b?: readonly string[]) => [...(a ?? [])].sort().join("\n") === [...(b ?? [])].sort().join("\n");
 
 /** 칸 글 → 받는 선반(순수). 빈 글은 빈 목록 */
-export function receivesOf(text: string): { ok: true; receives: Receive[] } | { ok: false; error: string } {
+export function receivesOf(text: string): { ok: true; receives: Receive[]; excludes?: RuleExclude[] } | { ok: false; error: string } {
   const out: Receive[] = [];
+  const excludes: RuleExclude[] = [];
   for (const raw of text.split("\n").map((x) => x.trim()).filter(Boolean)) {
+    if (raw.startsWith(EXCLUDE_HEAD)) {
+      const x = excludeOf(raw);
+      if (!x.ok) return x;
+      if (excludes.some((e) => e.id === x.exclude.id && e.number === x.exclude.number)) return { ok: false, error: `${x.exclude.id}를 같은 번호로 두 번 빼요: 한 줄로 합쳐요` };
+      excludes.push(x.exclude);
+      continue;
+    }
     const [head, ...rest] = raw.split(";").map((x) => x.trim());
     const m = HEAD.exec(head ?? "");
     if (!m) return { ok: false, error: `"${raw}"는 <선반 행 id>:<깊이> 모양으로 시작하지 않아요` };
@@ -41,8 +51,44 @@ export function receivesOf(text: string): { ok: true; receives: Receive[] } | { 
     if (out.some((x) => x.shelf === r.shelf && x.number === r.number && sameTags(x.tags, r.tags))) return { ok: false, error: `${r.shelf}에 번호·태그가 같은 줄이 두 번 있어요: 한 줄로 합쳐요` };
     out.push({ shelf: r.shelf, depth: r.depth, ...(r.number ? { number: r.number } : {}), ...(r.tags?.length ? { tags: r.tags } : {}), ...(r.why ? { why: r.why } : {}) });
   }
-  return { ok: true, receives: out };
+  return { ok: true, receives: out, ...(excludes.length ? { excludes } : {}) };
 }
+
+/** 빼기 줄의 머리 */
+export const EXCLUDE_HEAD = "빼기:";
+const RULE_ID = /^[a-z]+:[^\s;]+$/;
+/** 메타 원칙은 빼지 못한다: 모든 일에 참인 원칙이라 한 자리에서 빼면 그 층이 깨진다 */
+const META_PREFIX = "principle:meta.";
+
+/** 빼기 줄 하나(순수): `빼기:<의도 id>[; 번호=…]; 왜=<글>`. 까닭이 없거나 메타 원칙이면 짐작하지 않고 실패한다 */
+function excludeOf(raw: string): { ok: true; exclude: RuleExclude } | { ok: false; error: string } {
+  const [head, ...rest] = raw.split(";").map((x) => x.trim());
+  const id = head!.slice(EXCLUDE_HEAD.length).trim();
+  if (!RULE_ID.test(id)) return { ok: false, error: `"${raw}"의 "${id}"는 의도 id(<종류>:<이름>)가 아니에요` };
+  if (id.startsWith(META_PREFIX)) return { ok: false, error: `${id}는 메타 원칙이라 빼지 못해요(모든 일에 참인 원칙)` };
+  let number: string | undefined, why: string | undefined;
+  for (let k = 0; k < rest.length; k++) {
+    const part = rest[k]!;
+    const eq = part.indexOf("=");
+    const key = eq < 0 ? part : part.slice(0, eq).trim(), value = eq < 0 ? "" : part.slice(eq + 1).trim();
+    if (key === KEYS.why) { why = [value, ...rest.slice(k + 1)].join("; ").trim(); break; }
+    if (key === KEYS.number && AGENT_NUMBER.test(value)) { number = value; continue; }
+    if (key === KEYS.number) return { ok: false, error: `"${raw}"의 번호 "${value}"는 16자리 번호가 아니에요` };
+    return { ok: false, error: `"${raw}"의 칸 "${key}"를 몰라요(빼기 줄의 칸: ${KEYS.number}, ${KEYS.why})` };
+  }
+  if (!why) return { ok: false, error: `"${raw}"에 까닭(${KEYS.why}=…)이 없어요: 빼기는 까닭을 꼭 적어요` };
+  return { ok: true, exclude: { id, ...(number ? { number } : {}), why } };
+}
+
+/** 빼기 → 칸 글(순수, excludeOf의 거꾸로) */
+export const excludesText = (xs: readonly RuleExclude[]): string =>
+  xs.map((x) => [`${EXCLUDE_HEAD}${x.id}`, ...(x.number ? [`${KEYS.number}=${x.number}`] : []), `${KEYS.why}=${x.why}`].join("; ")).join("\n");
+
+/** 칸 글 전체(순수): 받는 줄 다음에 빼기 줄 */
+export const receivesFieldText = (rs: readonly Receive[], xs: readonly RuleExclude[] = []): string => [receivesText(rs), excludesText(xs)].filter(Boolean).join("\n");
+
+/** 이 세션의 빼기(순수): 번호가 붙은 줄은 그 번호의 세션에만 */
+export const sessionExcludes = (xs: readonly RuleExclude[], number: string | undefined): RuleExclude[] => xs.filter((x) => !x.number || x.number === number);
 
 /** 받는 선반 → 칸 글(순수, receivesOf의 거꾸로): 한 줄에 하나 */
 export const receivesText = (rs: readonly Receive[]): string =>
@@ -52,7 +98,7 @@ export const receivesText = (rs: readonly Receive[]): string =>
  * 칸 바꾸기(순수, dna receive): 받는 쪽이 제 칸을 고치면 원천에 묻기 전에 실패한다. 줄의 선반은 목록에서 종류가 선반인 행이어야 한다(메타·전역 원칙·남의 프로젝트는 줄로 닿지 않는다).
  * 준 줄로 칸을 통째로 바꾼다(빈 목록이면 비운다)
  */
-export function changedReceives(callerId: string | undefined, target: ProjectRecord, all: readonly ProjectRecord[], lines: readonly string[]): { ok: true; receives: Receive[]; same: boolean } | { ok: false; error: string } {
+export function changedReceives(callerId: string | undefined, target: ProjectRecord, all: readonly ProjectRecord[], lines: readonly string[]): { ok: true; receives: Receive[]; excludes: RuleExclude[]; same: boolean } | { ok: false; error: string } {
   if (callerId === target.id) return { ok: false, error: `${target.name} 자리에서는 제 "받는 선반" 칸을 고치지 못해요: 스스로 넓히지 않게 목록 주인(dna)에게 부탁해요` };
   if (target.kind === "shelf") return { ok: false, error: `${target.name}는 선반이에요: 선반은 받지 않고 주기만 해요` };
   if (target.receivesError) return { ok: false, error: `${target.name}의 "받는 선반" 칸이 지금 틀려 있어요(${target.receivesError}): 새 줄을 모두 다시 줘요` };
@@ -63,7 +109,8 @@ export function changedReceives(callerId: string | undefined, target: ProjectRec
     if (!s) return { ok: false, error: `프로젝트 목록에 ${x.shelf}가 없어요(아무것도 바꾸지 않았어요)` };
     if (s.kind !== "shelf") return { ok: false, error: `${s.name}(${s.id})는 선반이 아니에요: 받는 선반 줄은 종류가 선반인 행만 가리켜요(남의 프로젝트 규칙은 "읽는 프로젝트" 칸)` };
   }
-  return { ok: true, receives: r.receives, same: receivesText(r.receives) === receivesText(target.receives ?? []) };
+  const excludes = r.excludes ?? [];
+  return { ok: true, receives: r.receives, excludes, same: receivesFieldText(r.receives, excludes) === receivesFieldText(target.receives ?? [], target.excludes ?? []) };
 }
 
 /** 이 세션의 줄(순수): 번호가 붙은 줄은 그 번호의 세션에만 맞는다. 번호를 모르는 자리(클라우드 등)는 번호 없는 줄만 */
