@@ -76,7 +76,7 @@ function drawMe() {
 // 첫 길: 할 일마다 이름과 하는 법(그리기), 한 것은 서버가 정한다(me.first)
 const FIRST = {
   items: ["기본 원칙 받기", "에이전트가 원칙·규칙·메모리를 올리면 여기 색인에 줄로 쌓이고 체크돼요."],
-  agent: ["에이전트 잇기", "에이전트를 구성원으로 더하고 열쇠를 주면, 이 조직의 원칙을 읽고 바꿈을 제안해요. 웹에서 잇는 길은 다음 걸음에 열려요."],
+  agent: ["에이전트 잇기", "에이전트를 구성원으로 더하고 열쇠를 주면, 이 조직의 원칙을 읽고 바꿈을 제안해요.", "#/people", "에이전트 잇기"],
   people: ["사람 초대", "함께 볼 사람을 초대하면 제안을 같이 승인해요.", "#/people", "사람 초대하기"],
 };
 function firstPath(steps) {
@@ -84,8 +84,8 @@ function firstPath(steps) {
   return [el("h2", {}, "시작하기 · " + (steps.length - left) + "/" + steps.length),
     el("ol", { class: "first", "aria-label": "시작하기" }, steps.map((s) => {
       const [name, how, href, go] = FIRST[s.id] || [s.id, ""];
-      // 하는 길은 서버가 그 일을 허락했을 때만 그린다(사람 초대는 me.invite)
-      const can = href && !s.done && s.id === "people" && me && me.invite.length;
+      // 하는 길은 서버가 그 일을 허락했을 때만 그린다(사람 초대·에이전트 잇기는 me.give)
+      const can = href && !s.done && me && me.give.length;
       return el("li", { class: s.done ? "done" : undefined }, el("span", { class: "mark", "aria-hidden": "true" }, s.done ? "✓" : ""),
         el("b", {}, name, el("span", { class: "sr" }, s.done ? " (했어요)" : " (아직)")), el("p", {}, how, can ? [" ", link(go + " ›", href)] : null));
     }))];
@@ -208,15 +208,33 @@ const views = {
       ], events) : empty("사건이 없어요", "제안이 생기고 표가 오가면 여기에 쌓여요."));
   },
   async people() {
-    const [{ members }, inv] = await Promise.all([get("/v1/members"), me && me.invite.length ? get("/v1/invites") : null]);
+    const giving = me && me.give.length;
+    const [{ members }, inv, keys] = await Promise.all([get("/v1/members"), giving ? get("/v1/invites") : null, giving ? get("/v1/keys") : null]);
     const kindText = (k) => (k === "agent" ? "에이전트" : "사람");
-    return page([h1("사람"), el("p", { class: "sub" }, "이 조직의 구성원과 보낸 초대예요.")],
+    // 열쇠 더 내기는 서버가 허락한 역할(me.give)의 에이전트 줄에만 그린다
+    const made = el("div", { role: "status" });
+    const moreKey = (m) => {
+      if (!giving || m.kind !== "agent" || !me.give.includes(m.role)) return null;
+      const b = el("button", { type: "button", class: "line" }, "열쇠 내기");
+      b.onclick = async () => {
+        b.disabled = true;
+        try { const r = await call("POST", "/v1/members/" + enc(m.who) + "/keys"); made.replaceChildren(keyBox(m.who, r.key)); if (keyList) keyList.add({ id: r.keyId, who: m.who, createdAt: new Date().toISOString(), revokedAt: null }); }
+        catch (x) { made.replaceChildren(el("p", { class: "bad" }, x.message)); }
+        b.disabled = false;
+      };
+      return b;
+    };
+    const keyList = keys ? agentKeys(keys.keys) : null;
+    return page([h1("사람"), el("p", { class: "sub" }, "이 조직의 구성원(사람·에이전트)과 보낸 초대, 에이전트 열쇠예요.")],
       el("h2", {}, "구성원 " + members.length),
       table("구성원", [
         { name: "계정", role: "key", get: (m) => el("span", { class: "mono" }, m.who) }, { name: "종류", get: (m) => tag(kindText(m.kind)) },
         { name: "역할", role: "main", get: (m) => (m.role ? ROLE[m.role] || m.role : "—") },
+        ...(giving ? [{ name: "다루기", get: moreKey }] : []),
       ], members),
-      inv ? inviting(inv.invites) : el("p", { class: "muted" }, "초대는 조직의 주인·관리만 해요."));
+      made,
+      inv ? inviting(inv.invites) : el("p", { class: "muted" }, "초대와 에이전트 잇기는 조직의 주인·관리만 해요."),
+      keyList ? connecting(keyList) : null);
   },
   async policy(scope) {
     const g = await get("/v1/policy" + (scope ? "?scope=" + enc(scope) : ""));
@@ -228,11 +246,11 @@ const views = {
   },
 };
 
-// 초대: 만들기 칸(역할은 서버가 허락한 것만, me.invite)과 보낸 초대들. 만든 링크는 이때 한 번만 보인다
+// 초대: 만들기 칸(역할은 서버가 허락한 것만, me.give)과 보낸 초대들. 만든 링크는 이때 한 번만 보인다
 const INVITE_STATE = { open: ["열림", "warn"], used: ["받음", "ok"], revoked: ["거둠"], expired: ["끝남", "bad"] };
 function inviting(invites) {
   const who = el("input", { id: "iw", type: "text", required: true, maxlength: "100", autocomplete: "off", autocapitalize: "none", spellcheck: "false", pattern: "[a-z0-9][a-z0-9._\\-]*", placeholder: "예: minji", "aria-describedby": "iw-note" });
-  const role = el("select", { id: "ir" }, me.invite.map((r) => el("option", { value: r }, ROLE[r] || r)));
+  const role = el("select", { id: "ir" }, me.give.map((r) => el("option", { value: r }, ROLE[r] || r)));
   const go = el("button", { type: "submit" }, "초대 링크 만들기");
   const out = el("div", { role: "status" });
   const form = el("form", { class: "invite" },
@@ -276,6 +294,64 @@ function inviting(invites) {
   };
   list.replaceChildren(drawInvites(invites));
   return [el("h2", {}, "초대"), form, el("small", { id: "iw-note" }, "계정 이름은 영문 소문자·숫자로 시작하고 . _ - 까지 써요. 받은 사람이 이 이름으로 들어와요."), out, list];
+}
+
+// 에이전트 열쇠 한 번 보여 주기: 원문은 이때만 받는다. 에이전트 자리에 넣을 두 줄과 확인 명령
+function keyBox(who, k) {
+  const env = "NEURON_URL=" + location.origin + "\nNEURON_KEY=" + k;
+  const copy = el("button", { type: "button", class: "line" }, "복사");
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(env); copy.textContent = "복사했어요"; } catch { copy.textContent = "직접 골라 복사해요"; } };
+  return el("div", { class: "made" }, el("b", {}, who + "의 열쇠"),
+    el("pre", { class: "mono" }, env), el("div", { class: "acts" }, copy),
+    el("small", {}, "이 열쇠는 지금만 보여요. 에이전트 자리의 환경에 두 줄을 넣고, 확인은 ",
+      el("code", { class: "mono" }, 'curl -H "Authorization: Bearer $NEURON_KEY" $NEURON_URL/v1/me'), "로 해요. 새면 아래에서 끊어요."));
+}
+
+// 에이전트 열쇠 목록(원문 없음): 끊기는 서버가 판정한다
+const KEY_STATE = { live: ["씀", "ok"], cut: ["끊음"] };
+function agentKeys(rows) {
+  const box = el("div");
+  let shown = rows;
+  const draw = () => box.replaceChildren(shown.length ? table("에이전트 열쇠", [
+    { name: "에이전트", role: "key", get: (k) => el("span", { class: "mono" }, k.who) },
+    { name: "열쇠", get: (k) => el("span", { class: "mono" }, k.id) },
+    { name: "상태", role: "main", get: (k) => tag(...KEY_STATE[k.revokedAt ? "cut" : "live"]) },
+    { name: "낸 때", get: (k) => when(k.createdAt) },
+    { name: "다루기", get: (k) => (k.revokedAt ? null : cut(k)) },
+  ], shown) : empty("낸 열쇠가 없어요", "위에서 에이전트를 이으면 첫 열쇠가 생겨요."));
+  const cut = (k) => {
+    const b = el("button", { type: "button", class: "line" }, "끊기");
+    b.onclick = async () => {
+      b.disabled = true;
+      try { const r = await call("DELETE", "/v1/keys/" + enc(k.id)); shown = shown.map((x) => (x.id === k.id ? r.key : x)); draw(); $live.textContent = k.who + "의 열쇠를 끊었어요"; }
+      catch (x) { b.disabled = false; $live.textContent = x.message; }
+    };
+    return b;
+  };
+  draw();
+  return { box, add(k) { shown = [k, ...shown]; draw(); } };
+}
+
+// 에이전트 잇기: 계정 이름·역할(서버가 허락한 것만, me.give)로 에이전트 구성원을 만들고 첫 열쇠를 한 번 보여 준다
+function connecting(keyList) {
+  const who = el("input", { id: "aw", type: "text", required: true, maxlength: "100", autocomplete: "off", autocapitalize: "none", spellcheck: "false", pattern: "[a-z0-9][a-z0-9._\\-]*", placeholder: "예: review-bot", "aria-describedby": "aw-note" });
+  const role = el("select", { id: "ar" }, me.give.map((r) => el("option", { value: r }, ROLE[r] || r)));
+  const go = el("button", { type: "submit" }, "에이전트 잇기");
+  const out = el("div", { role: "status" });
+  const form = el("form", { class: "invite agent" },
+    el("div", {}, el("label", { for: "aw" }, "에이전트 이름"), who), el("div", {}, el("label", { for: "ar" }, "역할"), role), go);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    go.disabled = true; out.replaceChildren("잇는 중");
+    try {
+      const r = await call("POST", "/v1/agents", { who: who.value.trim(), role: role.value });
+      out.replaceChildren(keyBox(r.agent.who, r.key));
+      keyList.add({ id: r.keyId, who: r.agent.who, createdAt: new Date().toISOString(), revokedAt: null });
+      who.value = "";
+    } catch (x) { out.replaceChildren(el("p", { class: "bad" }, x.message)); }
+    go.disabled = false;
+  };
+  return [el("h2", {}, "에이전트 잇기"), form, el("small", { id: "aw-note" }, "에이전트도 구성원이에요. 열쇠로 이 조직의 원칙을 읽고, 역할만큼 바꿈을 제안해요."), out, keyList.box];
 }
 
 // 초대 받기: 로그인한 세션으로 받는다. 로그인이 없으면 로그인을 다녀와 다시 여기로 온다(글은 이 탭에 남는다)

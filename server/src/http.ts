@@ -216,6 +216,24 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         }
         return send(res, 405, { error: "없는 동작이에요" });
       }
+      if (url.pathname === "/v1/agents") {
+        if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });
+        const o = ((await json(req)) ?? {}) as Record<string, unknown>;
+        if (typeof o.who !== "string" || typeof o.role !== "string" || !(ROLES as readonly string[]).includes(o.role)) return send(res, 400, { error: "who는 글, role은 owner·admin·edit·read 가운데 하나여야 해요" });
+        const r = await d.addAgent(caller, o.who, o.role as Role);
+        return send(res, r.ok ? 201 : blockedCode(r), r);
+      }
+      if (url.pathname === "/v1/keys") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        const r = await d.agentKeys(caller);
+        return send(res, blockedCode(r), r);
+      }
+      const ky = /^\/v1\/keys\/([^/]+)$/.exec(url.pathname);
+      if (ky) {
+        if (req.method !== "DELETE") return send(res, 405, { error: "없는 동작이에요" });
+        const r = await d.revokeKey(caller, decodeURIComponent(ky[1]!));
+        return send(res, blockedCode(r), r);
+      }
       if (url.pathname === "/v1/members") {
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
         return send(res, 200, { members: await d.members(caller) });

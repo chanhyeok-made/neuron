@@ -47,6 +47,9 @@ const iso = (v: Date | string) => new Date(v).toISOString();
 const inviteOut = (r: InviteRow): InviteOut => ({ id: r.id, who: r.who, role: r.role, by: r.by, createdAt: iso(r.created_at), expiresAt: iso(r.expires_at), usedAt: r.used_at ? iso(r.used_at) : null, state: inviteState(r, new Date(r.now)) });
 const INVITE_COLS = "id, who, role, by, created_at, expires_at, used_at, revoked_at, clock_timestamp() as now";
 type Blocked = { ok: false; blocked: true; reason: string };
+/** 에이전트 열쇠 하나(원문 없음): 언제 냈나·끊었나 */
+export type AgentKey = { id: string; who: string; createdAt: string; revokedAt: string | null };
+const keyOut = (r: { id: string; who: string; created_at: Date | string; revoked_at: Date | string | null }): AgentKey => ({ id: r.id, who: r.who, createdAt: iso(r.created_at), revokedAt: r.revoked_at ? iso(r.revoked_at) : null });
 /** 받지 못한 초대의 까닭(상태마다) */
 const NOT_OPEN: Record<Exclude<InviteState, "open">, string> = { used: "이미 받은 초대예요", revoked: "거둔 초대예요", expired: "기한이 지난 초대예요: 초대한 사람에게 새 초대를 부탁해요" };
 /** 메모리 항목의 종류: 행 하나가 memory, 책(소개 글)이 memory-book. 책 id가 행들의 범위다 */
@@ -68,13 +71,16 @@ const itemOf = (r: Row): Item => ({ id: r.id, kind: r.kind, line: r.line, body: 
 export function door(sql: Sql) {
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
     sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
-  /** 부르는 쪽이 초대로 줄 수 있는 역할(조직 역할에서, 범위 열쇠는 없음) */
-  const canInvite = async (s: Sql, c: Caller): Promise<Role[]> => {
+  /** 부르는 쪽이 줄 수 있는 역할(사람 초대·에이전트 잇기, 조직 역할에서, 범위 열쇠는 없음) */
+  const mayGive = async (s: Sql, c: Caller): Promise<Role[]> => {
     if (c.scope !== undefined) return [];
     if (c.who === undefined) return invitable(null, true);
     const roles = await s.query<{ scope: string; role: Role }>("select scope, role from roles where org_id = $1 and who = $2", [c.org, c.who]);
     return invitable(orgRole(roles), false);
   };
+  /** 한 구성원의 조직 역할 */
+  const roleOf = async (s: Sql, org: string, who: string): Promise<Role | null> =>
+    orgRole(await s.query<{ scope: string; role: Role }>("select scope, role from roles where org_id = $1 and who = $2", [org, who]));
   const { installDefaults, ...approvals } = approval(sql, asOrg);
 
   return {
@@ -119,16 +125,74 @@ export function door(sql: Sql) {
       await asOrg(c.org, (s) => s.query("insert into keys(org_id, id, key_hash, scope_id, who) values ($1, $2, $3, $4, $5)", [c.org, id, hashKey(raw), c.scope ?? null, c.who ?? null]));
       return raw;
     },
-    /** 구성원의 열쇠(서비스 열쇠만, 가입·초대가 생기기 전까지): 그 계정으로 제안·표를 낸다 */
-    async memberKey(c: Caller, who: string): Promise<{ ok: true; key: string } | { ok: false; blocked: true; reason: string }> {
-      if (c.who !== undefined || c.scope !== undefined) return { ok: false, blocked: true, reason: "구성원 열쇠는 조직의 서비스 열쇠로만 내요" };
+    /**
+     * 구성원의 열쇠 더 내기: 조직의 서비스 열쇠는 어느 구성원에게나, 주인·관리는 내가 줄 수 있는 역할의 에이전트에게만(걸음 5g).
+     * 사람의 열쇠는 웹에서 내지 않는다(사람은 로그인으로 든다). 원문은 이때 한 번만 돌려준다
+     * @intent principle:code.server-judges@1
+     */
+    async memberKey(c: Caller, who: string): Promise<{ ok: true; key: string; keyId: string } | Blocked> {
+      if (c.scope !== undefined) return { ok: false, blocked: true, reason: "범위 열쇠로는 열쇠를 내지 않아요" };
       const raw = `nk_${randomBytes(24).toString("base64url")}`;
-      const made = await asOrg(c.org, async (s) => {
-        if (!(await s.query("select 1 from members where org_id = $1 and who = $2", [c.org, who])).length) return false;
-        await s.query("insert into keys(org_id, id, key_hash, who) values ($1, $2, $3, $4)", [c.org, `member-${who}-${randomBytes(4).toString("hex")}`, hashKey(raw), who]);
-        return true;
+      return asOrg(c.org, async (s) => {
+        const [m] = await s.query<{ kind: "person" | "agent" }>("select kind from members where org_id = $1 and who = $2", [c.org, who]);
+        if (!m) return { ok: false, blocked: true, reason: `구성원이 아니에요: ${who}` } as const;
+        if (c.who !== undefined) {
+          const may = await mayGive(s, c);
+          if (!may.length) return { ok: false, blocked: true, reason: "열쇠는 조직의 주인·관리만 내요" } as const;
+          if (m.kind !== "agent") return { ok: false, blocked: true, reason: "사람의 열쇠는 내지 않아요: 사람은 로그인으로 들어와요" } as const;
+          const role = await roleOf(s, c.org, who);
+          if (!role || !may.includes(role)) return { ok: false, blocked: true, reason: `이 계정은 ${may.join("·")} 역할의 에이전트에게만 열쇠를 내요` } as const;
+        }
+        const keyId = `${m.kind === "agent" ? "agent" : "member"}-${who}-${randomBytes(4).toString("hex")}`;
+        await s.query("insert into keys(org_id, id, key_hash, who) values ($1, $2, $3, $4)", [c.org, keyId, hashKey(raw), who]);
+        return { ok: true, key: raw, keyId } as const;
       });
-      return made ? { ok: true, key: raw } : { ok: false, blocked: true, reason: `구성원이 아니에요: ${who}` };
+    },
+    /**
+     * 에이전트 잇기(걸음 5g): 주인·관리가 내 역할보다 낮은 역할의 에이전트 구성원을 만들고 첫 열쇠를 낸다. 원문은 이때 한 번만 돌려주고 해시만 둔다.
+     * 이미 있는 계정 이름은 막는다(있는 구성원을 바꾸지 않는다)
+     * @intent principle:code.server-judges@1 principle:data.fail-loudly@1
+     */
+    async addAgent(c: Caller, who: string, role: Role): Promise<{ ok: true; agent: { who: string; kind: "agent"; role: Role }; key: string; keyId: string } | Blocked> {
+      if (!WHO.test(who)) return { ok: false, blocked: true, reason: `계정 이름 모양이 아니에요(영문 소문자·숫자로 시작, . _ - 까지): ${who}` };
+      const raw = `nk_${randomBytes(24).toString("base64url")}`, keyId = `agent-${who}-${randomBytes(4).toString("hex")}`;
+      return asOrg(c.org, async (s) => {
+        const may = await mayGive(s, c);
+        if (!may.length) return { ok: false, blocked: true, reason: "에이전트는 조직의 주인·관리만 이어요" } as const;
+        if (!may.includes(role)) return { ok: false, blocked: true, reason: `이 계정은 ${may.join("·")} 역할로만 에이전트를 이어요` } as const;
+        if ((await s.query("select 1 from members where org_id = $1 and who = $2", [c.org, who])).length) return { ok: false, blocked: true, reason: `이미 구성원인 계정 이름이에요: ${who}` } as const;
+        if ((await s.query("select 1 from invites where org_id = $1 and who = $2 and used_at is null and revoked_at is null and expires_at > clock_timestamp()", [c.org, who])).length) return { ok: false, blocked: true, reason: `열린 초대가 있는 계정 이름이에요: ${who}` } as const;
+        await s.query("insert into members(org_id, who, kind) values ($1, $2, 'agent')", [c.org, who]);
+        await s.query("insert into roles(org_id, scope, who, role) values ($1, $2, $3, $4)", [c.org, ORG_SCOPE, who, role]);
+        await s.query("insert into keys(org_id, id, key_hash, who) values ($1, $2, $3, $4)", [c.org, keyId, hashKey(raw), who]);
+        return { ok: true, agent: { who, kind: "agent", role }, key: raw, keyId } as const;
+      });
+    },
+    /** 에이전트의 열쇠들(새것부터 100개, 주인·관리만 본다): 원문은 없고 언제 냈나·끊었나만 */
+    async agentKeys(c: Caller): Promise<{ ok: true; keys: AgentKey[] } | Blocked> {
+      return asOrg(c.org, async (s) => {
+        if (!(await mayGive(s, c)).length) return { ok: false, blocked: true, reason: "에이전트 열쇠는 조직의 주인·관리만 봐요" } as const;
+        const rows = await s.query<{ id: string; who: string; created_at: Date | string; revoked_at: Date | string | null }>(
+          `select k.id, k.who, k.created_at, k.revoked_at from keys k join members m on m.org_id = k.org_id and m.who = k.who
+           where k.org_id = $1 and m.kind = 'agent' order by k.created_at desc, k.id limit 100`, [c.org]);
+        return { ok: true, keys: rows.map(keyOut) } as const;
+      });
+    },
+    /** 에이전트 열쇠 끊기: 내가 줄 수 있는 역할의 에이전트 것만, 끊은 때를 사실로 적는다(끊은 열쇠는 곧바로 막힌다) */
+    async revokeKey(c: Caller, id: string): Promise<{ ok: true; key: AgentKey } | Blocked> {
+      return asOrg(c.org, async (s) => {
+        const may = await mayGive(s, c);
+        if (!may.length) return { ok: false, blocked: true, reason: "에이전트 열쇠는 조직의 주인·관리만 끊어요" } as const;
+        const [k] = await s.query<{ who: string | null; kind: string | null; revoked_at: Date | string | null }>(
+          "select k.who, m.kind, k.revoked_at from keys k left join members m on m.org_id = k.org_id and m.who = k.who where k.org_id = $1 and k.id = $2 for update of k", [c.org, id]);
+        if (!k || k.kind !== "agent" || !k.who) return { ok: false, blocked: true, reason: `없는 에이전트 열쇠예요: ${id}` } as const;
+        const role = await roleOf(s, c.org, k.who);
+        if (!role || !may.includes(role)) return { ok: false, blocked: true, reason: `이 계정은 ${may.join("·")} 역할의 에이전트 열쇠만 끊어요` } as const;
+        if (k.revoked_at) return { ok: false, blocked: true, reason: "이미 끊은 열쇠예요" } as const;
+        const [r] = await s.query<{ id: string; who: string; created_at: Date | string; revoked_at: Date | string | null }>(
+          "update keys set revoked_at = clock_timestamp() where org_id = $1 and id = $2 returning id, who, created_at, revoked_at", [c.org, id]);
+        return { ok: true, key: keyOut(r!) } as const;
+      });
     },
     /** 열쇠 → 부르는 쪽. 끊었거나 모르는 열쇠는 undefined */
     async callerOfKey(raw: string): Promise<Caller | undefined> {
@@ -291,7 +355,7 @@ export function door(sql: Sql) {
           org: { id: c.org, name: o?.name ?? null },
           who: c.who ?? null, kind: m?.kind ?? null, role: orgRole(roles), roles,
           first: firstPath({ items: Number(n!.items), agents: Number(n!.agents), people: Number(n!.people) }),
-          invite: await canInvite(s, c),
+          give: await mayGive(s, c),
         };
       });
     },
@@ -304,7 +368,7 @@ export function door(sql: Sql) {
       if (!WHO.test(who)) return { ok: false, blocked: true, reason: `계정 이름 모양이 아니에요(영문 소문자·숫자로 시작, . _ - 까지): ${who}` };
       const token = `ni_${randomBytes(24).toString("base64url")}`;
       return asOrg(c.org, async (s) => {
-        const may = await canInvite(s, c);
+        const may = await mayGive(s, c);
         if (!may.length) return { ok: false, blocked: true, reason: "초대는 조직의 주인·관리만 해요" } as const;
         if (!may.includes(role)) return { ok: false, blocked: true, reason: `이 계정은 ${may.join("·")} 역할로만 초대해요` } as const;
         if ((await s.query("select 1 from members where org_id = $1 and who = $2", [c.org, who])).length) return { ok: false, blocked: true, reason: `이미 구성원인 계정 이름이에요: ${who}` } as const;
@@ -317,7 +381,7 @@ export function door(sql: Sql) {
     /** 이 조직의 초대(새것부터 50개, 초대할 수 있는 계정만 본다) */
     async invites(c: Caller): Promise<{ ok: true; invites: InviteOut[] } | Blocked> {
       return asOrg(c.org, async (s) => {
-        if (!(await canInvite(s, c)).length) return { ok: false, blocked: true, reason: "초대는 조직의 주인·관리만 봐요" } as const;
+        if (!(await mayGive(s, c)).length) return { ok: false, blocked: true, reason: "초대는 조직의 주인·관리만 봐요" } as const;
         const rows = await s.query<InviteRow>(`select ${INVITE_COLS} from invites where org_id = $1 order by created_at desc, id limit 50`, [c.org]);
         return { ok: true, invites: rows.map(inviteOut) } as const;
       });
@@ -325,7 +389,7 @@ export function door(sql: Sql) {
     /** 초대 거두기: 열린 것만(받은 것을 거두지 않는다). 거둔 때를 사실로 적는다 */
     async revokeInvite(c: Caller, id: string): Promise<{ ok: true; invite: InviteOut } | Blocked> {
       return asOrg(c.org, async (s) => {
-        if (!(await canInvite(s, c)).length) return { ok: false, blocked: true, reason: "초대는 조직의 주인·관리만 거둬요" } as const;
+        if (!(await mayGive(s, c)).length) return { ok: false, blocked: true, reason: "초대는 조직의 주인·관리만 거둬요" } as const;
         const [r] = await s.query<InviteRow>(`select ${INVITE_COLS} from invites where org_id = $1 and id = $2 for update`, [c.org, id]);
         if (!r) return { ok: false, blocked: true, reason: `없는 초대예요: ${id}` } as const;
         const st = inviteState(r, new Date(r.now));

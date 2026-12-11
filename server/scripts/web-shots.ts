@@ -46,6 +46,9 @@ const dropped = await d.invite(teamOwner, "sora", "admin");
 if (!took.ok || !left.ok || !dropped.ok) throw new Error("초대를 만들지 못했어요");
 if (!(await d.acceptInvite("00000000000000cc", took.token)).ok || !(await d.revokeInvite(teamOwner, dropped.invite.id)).ok) throw new Error("초대를 받거나 거두지 못했어요");
 const INVITE_TOKEN = left.token;
+// 에이전트(걸음 5g): 웹으로 이은 에이전트 하나, 첫 열쇠는 끊고 새 열쇠 하나
+const bot = await d.addAgent(teamOwner, "review-bot", "edit");
+if (!bot.ok || !(await d.revokeKey(teamOwner, bot.keyId)).ok || !(await d.memberKey(teamOwner, "review-bot")).ok) throw new Error("에이전트를 잇거나 열쇠를 끊지 못했어요");
 const me = { org: "demo" };
 const items = [
   { id: "principle:meta.one-source", kind: "principle", line: "같은 사실·결정은 한 곳에 두고, 나머지는 가리킨다.", body: { why: "두 곳에 두면 곧 어긋나요.", how: "정본은 한 곳, 나머지는 거기서 만들거나 가리키기만 해요.", layer: "meta" } },
@@ -124,6 +127,10 @@ const PAGES: Page[] = [
   // 초대 링크 만들기를 누른 뒤: 링크는 이때 한 번만 보인다
   { name: "16-invite-made", key: TEAM_KEY, hash: "#/people", before: `(async () => { document.getElementById("iw").value = "hana"; document.querySelector("form.invite button").click();
     for (let i = 0; i < 50 && !document.querySelector(".made"); i++) await new Promise((r) => setTimeout(r, 60)); })()` },
+  // 에이전트 잇기를 누른 뒤: 열쇠는 이때 한 번만 보인다(사진마다 새 이름)
+  { name: "18-agent-made", key: TEAM_KEY, hash: "#/people", before: `(async () => { document.getElementById("aw").value = "notes-" + Date.now().toString(36); document.querySelector("form.agent button").click();
+    for (let i = 0; i < 50 && !document.querySelector(".made pre"); i++) await new Promise((r) => setTimeout(r, 60));
+    document.querySelector(".made pre")?.closest(".made")?.scrollIntoView({ block: "center" }); })()` },
   // 초대 링크로 왔지만 로그인 전: 로그인 단추만(열쇠 칸 없음)
   { name: "17-invite-login", key: null, hash: "#/index", invite: INVITE_TOKEN },
 ];
@@ -197,17 +204,23 @@ const first = await js<{ me: string; steps: number; done: number; empty: boolean
 if (!first.me.includes("새 회사") || !first.me.includes("owner") || !first.me.includes("주인")) fail("13-first-path", `머리에 조직 이름·나·역할이 없어요: "${first.me}"`);
 if (first.steps !== 3 || first.done !== 0) fail("13-first-path", `할 일 셋이 모두 아직이어야 해요(${first.steps}개 중 ${first.done}개 함)`);
 if (!first.empty) fail("13-first-path", "빈 색인 상태가 없어요");
-if (!(await js<boolean>(`!!document.querySelector('ol.first a[href="#/people"]')`))) fail("13-first-path", "주인에게 사람 초대 길이 없어요");
-// 사람 쪽(걸음 5b): 구성원 둘, 역할은 서버가 허락한 셋만, 초대 상태가 사람 말로, 열린 초대만 거두기
+if ((await js<number>(`document.querySelectorAll('ol.first a[href="#/people"]').length`)) !== 2) fail("13-first-path", "주인에게 에이전트 잇기·사람 초대 길이 없어요");
+// 사람 쪽(걸음 5b·5g): 구성원 셋(사람 둘·에이전트 하나), 역할은 서버가 허락한 셋만, 초대·열쇠 상태가 사람 말로, 열린 초대·쓰는 열쇠만 거두기·끊기
 await open(PAGES.find((x) => x.name === "15-people")!);
-const ppl = await js<{ tables: number; members: number; roles: string[]; states: string[]; revoke: number }>(`(() => { const t = document.querySelectorAll("main table");
-  return { tables: t.length, members: t[0] ? t[0].querySelectorAll("tbody tr").length : 0, roles: [...document.querySelectorAll("#ir option")].map((o) => o.textContent),
-    states: t[1] ? [...t[1].querySelectorAll("tbody .tag")].map((e) => e.textContent) : [], revoke: t[1] ? [...t[1].querySelectorAll("tbody button")].filter((b) => b.textContent === "거두기").length : 0 }; })()`);
-if (ppl.tables !== 2 || ppl.members !== 2) fail("15-people", `구성원 표(2줄)와 초대 표가 있어야 해요(표 ${ppl.tables}, 구성원 ${ppl.members})`);
-if (ppl.roles.join(",") !== "관리,고치기,읽기") fail("15-people", `초대 역할은 관리·고치기·읽기여야 해요: ${ppl.roles.join(",")}`);
+const ppl = await js<{ tables: number; members: number; more: number; agents: number; roles: string[]; agentRoles: string[]; states: string[]; revoke: number; keys: string[]; cut: number }>(`(() => { const t = document.querySelectorAll("main table");
+  const tags = (i) => (t[i] ? [...t[i].querySelectorAll("tbody .tag")].map((e) => e.textContent) : []), btns = (i, w) => (t[i] ? [...t[i].querySelectorAll("tbody button")].filter((b) => b.textContent === w).length : 0);
+  return { tables: t.length, members: t[0] ? t[0].querySelectorAll("tbody tr").length : 0, more: btns(0, "열쇠 내기"), agents: t[0] ? [...t[0].querySelectorAll("tbody .tag")].filter((e) => e.textContent === "에이전트").length : 0, roles: [...document.querySelectorAll("#ir option")].map((o) => o.textContent),
+    agentRoles: [...document.querySelectorAll("#ar option")].map((o) => o.textContent), states: tags(1), revoke: btns(1, "거두기"), keys: tags(2), cut: btns(2, "끊기") }; })()`);
+// 18-agent-made가 먼저 찍히며 에이전트가 늘어나므로 수는 사진 수에 기대지 않고 견준다
+if (ppl.tables !== 3 || ppl.members < 3 || ppl.members - ppl.agents !== 2) fail("15-people", `구성원 표(사람 둘·에이전트)·초대 표·열쇠 표가 있어야 해요(표 ${ppl.tables}, 구성원 ${ppl.members}, 에이전트 ${ppl.agents})`);
+if (!ppl.agents || ppl.more !== ppl.agents) fail("15-people", `열쇠 내기는 에이전트 줄마다 하나여야 해요(에이전트 ${ppl.agents}, 단추 ${ppl.more})`);
+if (ppl.roles.join(",") !== "관리,고치기,읽기" || ppl.agentRoles.join(",") !== "관리,고치기,읽기") fail("15-people", `초대·잇기 역할은 관리·고치기·읽기여야 해요: ${ppl.roles.join(",")} / ${ppl.agentRoles.join(",")}`);
 if (["받음", "열림", "거둠"].some((w) => !ppl.states.includes(w)) || ppl.revoke !== ppl.states.filter((x) => x === "열림").length) fail("15-people", `초대 상태(받음·열림·거둠)와 열린 것만 거두기: ${ppl.states.join(",")} / 거두기 ${ppl.revoke}`);
+if (["씀", "끊음"].some((w) => !ppl.keys.includes(w)) || ppl.cut !== ppl.keys.filter((x) => x === "씀").length) fail("15-people", `열쇠 상태(씀·끊음)와 쓰는 것만 끊기: ${ppl.keys.join(",")} / 끊기 ${ppl.cut}`);
 await open(PAGES.find((x) => x.name === "16-invite-made")!);
 if (!(await js<boolean>(`/#invite=ni_[\\w-]+$/.test(document.querySelector(".made code")?.textContent || "")`))) fail("16-invite-made", "만든 초대 링크가 안 보여요");
+await open(PAGES.find((x) => x.name === "18-agent-made")!);
+if (!(await js<boolean>(`/NEURON_KEY=nk_[\\w-]+$/m.test(document.querySelector(".made pre")?.textContent || "")`))) fail("18-agent-made", "낸 에이전트 열쇠가 안 보여요");
 await open(PAGES.find((x) => x.name === "17-invite-login")!);
 const inv = await js<{ login: boolean; keyForm: boolean; kept: boolean }>(`({ login: !!document.querySelector('.gate a[href="/web/auth/login"]'), keyForm: !!document.querySelector(".gate form"), kept: !!sessionStorage.getItem("neuron-invite") })`);
 if (!inv.login || inv.keyForm || !inv.kept) fail("17-invite-login", `로그인 단추만 있고 초대 글은 남아야 해요(로그인 ${inv.login}, 열쇠 칸 ${inv.keyForm}, 남음 ${inv.kept})`);
@@ -221,7 +234,7 @@ await open(PAGES[1]!);
 // 쪽 맨 위에서 시작한다(경로를 바꾸면 화면이 h1에 포커스를 두므로, 처음 들어온 사람처럼 문서 처음으로 옮긴다)
 await js(`const r = document.documentElement; r.tabIndex = -1; r.focus(); r.removeAttribute("tabindex"); true`);
 const seen: string[] = [];
-for (let i = 0; i < 10; i++) {
+for (let i = 0; i < 11; i++) {
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   const f = await js<{ label: string; outline: string }>(`(() => { const e = document.activeElement; const ring = e.closest("tr.go") || e; return { label: e.tagName + ":" + (e.textContent || e.id || "").trim().slice(0, 16), outline: getComputedStyle(ring).outlineStyle }; })()`);

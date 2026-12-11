@@ -143,6 +143,7 @@ form.invite + small{display:block;margin:var(--emer-space-2) 0 var(--emer-space-
 .made{display:grid;gap:var(--emer-space-2);max-width:640px;margin-bottom:var(--emer-space-5);padding:var(--emer-space-4);border:1px solid var(--emer-border-subtle);border-radius:var(--emer-radius-md);background:var(--emer-surface-raised)}
 .made b{font-weight:var(--emer-weight-medium)}
 .made code{overflow-wrap:anywhere;user-select:all}
+.made pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
 .made .acts{display:flex}
 .made small{color:var(--emer-text-muted);font-size:var(--emer-size-xs)}
 p.bad{color:var(--emer-accent)}

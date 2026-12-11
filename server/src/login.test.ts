@@ -174,7 +174,7 @@ describe("HTTP 로그인 길", () => {
     expect(await (await read("/v1/me")).json()).toEqual({
       org: { id: org, name: "회사" }, who: "owner", kind: "person", role: "owner", roles: [{ scope: "", role: "owner" }],
       first: [{ id: "items", done: false }, { id: "agent", done: false }, { id: "people", done: false }],
-      invite: ["admin", "edit", "read"],
+      give: ["admin", "edit", "read"],
     });
     expect((await read("/v1/items/secret-1")).status).toBe(403);
     expect((await read("/v1/index", { "neuron-org": "org-a" })).status).toBe(401);
@@ -210,8 +210,8 @@ describe("HTTP 로그인 길", () => {
     expect((await web(guest, "POST", "/web/auth/invite", { token: "ni_x" })).status).toBe(409);
     const took = await web(guest, "POST", "/web/auth/invite", { token });
     expect(await took.json()).toEqual({ ok: true, org, who: "minji" });
-    const meOf = async (session: string) => (await (await fetch(`${base}/v1/me`, { headers: { cookie: session } })).json()) as { who: string; role: string; invite: string[]; first: { done: boolean }[] };
-    expect(await meOf(guest)).toMatchObject({ who: "minji", role: "edit", invite: [] });
+    const meOf = async (session: string) => (await (await fetch(`${base}/v1/me`, { headers: { cookie: session } })).json()) as { who: string; role: string; give: string[]; first: { done: boolean }[] };
+    expect(await meOf(guest)).toMatchObject({ who: "minji", role: "edit", give: [] });
     expect((await web(guest, "GET", "/v1/invites")).status).toBe(409);
     expect((await meOf(owner)).first.map((s) => s.done)).toEqual([false, false, true]);
     expect(await (await web(guest, "GET", "/v1/members")).json()).toEqual({ members: [{ who: "minji", kind: "person", role: "edit" }, { who: "owner", kind: "person", role: "owner" }] });
@@ -230,7 +230,45 @@ describe("HTTP 로그인 길", () => {
     const both = await fetch(`${base}/v1/me`, { headers: { cookie: han } });
     expect(both.status).toBe(401);
     expect(((await both.json()) as { orgs: { id: string; name: string | null }[] }).orgs).toEqual(expect.arrayContaining([{ id: "org-a", name: null }, { id: org, name: "팀" }]));
-    expect(await (await fetch(`${base}/v1/me`, { headers: { cookie: han, "neuron-org": org } })).json()).toMatchObject({ who: "han", role: "admin", invite: ["edit", "read"] });
+    expect(await (await fetch(`${base}/v1/me`, { headers: { cookie: han, "neuron-org": org } })).json()).toMatchObject({ who: "han", role: "admin", give: ["edit", "read"] });
+  });
+  it("주인이 웹에서 에이전트를 잇고 열쇠를 한 번 받으며, 끊은 열쇠는 곧바로 막힌다(걸음 5g)", async () => {
+    const owner = await sessionOf("4444444444444444");
+    const web = (session: string, method: string, path: string, body?: unknown) =>
+      fetch(`${base}${path}`, { method, headers: { cookie: session, "neuron-web": "1", "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const bearer = (k: string, path: string) => fetch(`${base}${path}`, { headers: { authorization: `Bearer ${k}` } });
+    const { org } = (await (await web(owner, "POST", "/web/auth/org", { name: "에이전트 팀" })).json()) as { org: string };
+    // 주인 역할은 못 주고, 모양이 아닌 이름·이미 있는 구성원은 막힌다
+    expect((await web(owner, "POST", "/v1/agents", { who: "bot", role: "owner" })).status).toBe(409);
+    expect((await web(owner, "POST", "/v1/agents", { who: "Bot A", role: "edit" })).status).toBe(409);
+    expect((await web(owner, "POST", "/v1/agents", { who: "owner", role: "edit" })).status).toBe(409);
+    const made = await web(owner, "POST", "/v1/agents", { who: "bot", role: "edit" });
+    expect(made.status).toBe(201);
+    const first = (await made.json()) as { agent: unknown; key: string; keyId: string };
+    expect(first.agent).toEqual({ who: "bot", kind: "agent", role: "edit" });
+    expect(first.key).toMatch(/^nk_/);
+    // 받은 열쇠로 그 에이전트가 부른다
+    expect(await (await bearer(first.key, "/v1/me")).json()).toMatchObject({ org: { id: org }, who: "bot", kind: "agent", role: "edit", give: [] });
+    expect((await web(owner, "GET", "/v1/me").then((r) => r.json()) as { first: { id: string; done: boolean }[] }).first.find((s) => s.id === "agent")?.done).toBe(true);
+    // 열쇠를 더 내고, 목록에는 원문 없이 둘이 보인다. 사람의 열쇠는 웹에서 내지 않는다
+    const more = (await (await web(owner, "POST", "/v1/members/bot/keys")).json()) as { key: string; keyId: string };
+    expect(more.key).toMatch(/^nk_/);
+    expect((await web(owner, "POST", "/v1/members/owner/keys")).status).toBe(409);
+    const listed = (await (await web(owner, "GET", "/v1/keys")).json()) as { keys: { id: string; who: string; revokedAt: string | null }[] };
+    expect(listed.keys.map((k) => [k.id, k.who, k.revokedAt]).sort()).toEqual([[first.keyId, "bot", null], [more.keyId, "bot", null]].sort());
+    expect(JSON.stringify(listed)).not.toContain(first.key);
+    // 끊은 열쇠는 곧바로 막히고 다른 열쇠는 그대로, 또 끊지 못한다
+    const cut = await web(owner, "DELETE", `/v1/keys/${first.keyId}`);
+    expect(((await cut.json()) as { key: { revokedAt: string | null } }).key.revokedAt).not.toBeNull();
+    expect((await bearer(first.key, "/v1/me")).status).toBe(401);
+    expect((await bearer(more.key, "/v1/me")).status).toBe(200);
+    expect((await web(owner, "DELETE", `/v1/keys/${first.keyId}`)).status).toBe(409);
+    // 고치기 역할의 에이전트는 에이전트를 잇거나 열쇠를 보지 못한다
+    const asBot = (method: string, path: string, body?: unknown) => fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${more.key}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    expect((await asBot("POST", "/v1/agents", { who: "bot2", role: "read" })).status).toBe(409);
+    expect((await asBot("GET", "/v1/keys")).status).toBe(409);
+    expect((await asBot("POST", "/v1/members/bot/keys")).status).toBe(409);
+    expect((await asBot("DELETE", `/v1/keys/${more.keyId}`)).status).toBe(409);
   });
   it("틀린 돌아옴은 400이고 로그인 중 쿠키를 지운다", async () => {
     const r = await fetch(`${base}/web/auth/callback?code=x&state=y`, { redirect: "manual" });
