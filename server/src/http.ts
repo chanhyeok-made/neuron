@@ -5,7 +5,7 @@ import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../
 import { proposalIn } from "./approval";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
-import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO } from "./door";
+import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
 import { type Caller, WHO } from "./shapes";
 import { serveWeb } from "./web";
@@ -115,9 +115,11 @@ async function callerOf(d: Door, check: AssertionCheck | undefined, login: Login
 
 /** 사람 로그인을 여는 길(GET, 발급자로 302) */
 export const LOGIN_PATH = "/web/auth/login";
+/** 로그인한 사람이 새 조직을 만드는 길(POST { name }, neuron-web 머리) */
+export const FOUND_PATH = "/web/auth/org";
 
 /** 로그인 길(/web/auth/*): 다룬 길이면 true. 로그인을 달지 않은 서버는 404 */
-async function serveLogin(login: Login | undefined, url: URL, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+async function serveLogin(d: Door, login: Login | undefined, url: URL, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   if (!url.pathname.startsWith("/web/auth/")) return false;
   if (!login) { send(res, 404, { error: "이 서버는 로그인을 달지 않았어요" }); return true; }
   const path = url.pathname.slice("/web/auth/".length);
@@ -136,6 +138,17 @@ async function serveLogin(login: Login | undefined, url: URL, req: IncomingMessa
     }
     res.writeHead(302, { location: "/web", "set-cookie": r.cookies, "cache-control": "no-store", "referrer-policy": "no-referrer" });
     res.end();
+    return true;
+  }
+  if (path === "org" && req.method === "POST") {
+    const number = login.session(req.headers.cookie);
+    if (!number) { send(res, 401, { error: "로그인 세션이 없어요", login: LOGIN_PATH }); return true; }
+    // 다른 사이트의 폼이 쿠키만으로 조직을 만들지 못하게 화면만 다는 머리가 있어야 한다
+    if (req.headers["neuron-web"] !== "1") { send(res, 403, { error: "neuron-web 머리가 있어야 해요" }); return true; }
+    const o = (await json(req)) as Record<string, unknown> | undefined;
+    if (typeof o?.name !== "string") { send(res, 400, { error: "name은 글이어야 해요" }); return true; }
+    const r = await d.foundOrg(number, o.name);
+    send(res, r.ok ? 201 : 409, r);
     return true;
   }
   if (path === "logout" && req.method === "POST") {
@@ -157,10 +170,14 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       if (url.pathname === "/healthz") return send(res, 200, { ok: true });
       // 웹 껍데기(데이터 없음)는 열쇠 없이 내준다: 데이터는 화면이 열쇠로 아래 /v1/*를 불러 받는다
       if (serveWeb(url.pathname, req.method, res)) return;
-      if (await serveLogin(login, url, req, res)) return;
+      if (await serveLogin(d, login, url, req, res)) return;
       const caller = await callerOf(d, check, login, req);
-      // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버)
-      if (typeof caller === "string") return send(res, 401, login ? { error: caller, login: LOGIN_PATH } : { error: caller });
+      // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버).
+      // 로그인 세션의 번호가 어느 조직에도 없으면 새 조직을 만드는 길도 알린다
+      if (typeof caller === "string") {
+        const found = login && caller === NO_ORG && !req.headers.authorization ? { found: FOUND_PATH } : {};
+        return send(res, 401, login ? { error: caller, login: LOGIN_PATH, ...found } : { error: caller });
+      }
       // 그리기는 읽기만 한다(그린 것을 저장하지 않는다): 읽기만 허락한 확인표도 부른다
       if (url.pathname === "/v1/renders") {
         if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });

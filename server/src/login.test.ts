@@ -134,7 +134,7 @@ describe("HTTP 로그인 길", () => {
     // 번호가 구성원에 이어지기 전에는 부르지 못한다(가입은 걸음 5b). 로그인을 단 서버의 401은 로그인 길을 알린다
     const before = await fetch(`${base}/v1/proposals`, { headers: { cookie: session } });
     expect(before.status).toBe(401);
-    expect(await before.json()).toEqual({ error: "이 번호가 이어진 조직·구성원이 없어요", login: "/web/auth/login" });
+    expect(await before.json()).toEqual({ error: "이 번호가 이어진 조직·구성원이 없어요", login: "/web/auth/login", found: "/web/auth/org" });
     const svc = (method: string, path: string, body: unknown) => fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${serviceKey}`, "content-type": "application/json" }, body: JSON.stringify(body) });
     expect((await svc("PUT", "/v1/members/han", { kind: "person", roles: [{ role: "edit" }] })).status).toBe(200);
     expect((await svc("PUT", "/v1/members/han/number", { number: PERSON })).status).toBe(200);
@@ -144,6 +144,41 @@ describe("HTTP 로그인 길", () => {
     expect((await put({ "neuron-web": "1" })).status).toBe(200);
     const out = await fetch(`${base}/web/auth/logout`, { method: "POST" });
     expect(out.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+  /** 번호 sub로 로그인한 세션 쿠키 */
+  const sessionOf = async (sub: string) => {
+    iss.set({ sub });
+    const go = await fetch(`${base}/web/auth/login`, { redirect: "manual" });
+    const back = await fetch(`${base}/web/auth/callback?${iss.authorize(go.headers.get("location")!)}`, { redirect: "manual", headers: { cookie: value(go.headers.get("set-cookie")!) } });
+    iss.set({});
+    return value(back.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`))!);
+  };
+  it("어느 조직에도 없는 번호는 새 조직을 하나 만들어 그 주인으로 읽고 쓰며, 남의 조직은 열지 못한다", async () => {
+    const stranger = "fedcba9876543210";
+    const svc = { authorization: `Bearer ${serviceKey}`, "content-type": "application/json" };
+    expect((await fetch(`${base}/v1/items/secret-1`, { method: "PUT", headers: svc, body: JSON.stringify({ kind: "note", line: "org-a 것" }) })).status).toBe(200);
+    const session = await sessionOf(stranger);
+    const found = (headers: Record<string, string>, name: unknown = "회사") => fetch(`${base}/web/auth/org`, { method: "POST", headers: { cookie: session, "content-type": "application/json", ...headers }, body: JSON.stringify({ name }) });
+    // 다른 사이트의 폼(머리 없음)·로그인 없음·이상한 이름은 만들지 못한다
+    expect((await found({})).status).toBe(403);
+    expect((await fetch(`${base}/web/auth/org`, { method: "POST", headers: { "neuron-web": "1" }, body: "{}" })).status).toBe(401);
+    expect((await found({ "neuron-web": "1" }, "a\nb")).status).toBe(409);
+    const made = await found({ "neuron-web": "1" });
+    expect(made.status).toBe(201);
+    const { org } = (await made.json()) as { org: string };
+    expect(org).toMatch(/^o-[0-9a-f]{12}$/);
+    const read = (path: string, headers: Record<string, string> = {}) => fetch(`${base}${path}`, { headers: { cookie: session, ...headers } });
+    // 새 조직은 비어 있고, 남의 항목은 없는 것과 같이 막힌다
+    expect(await (await read("/v1/index")).json()).toEqual({ lines: [] });
+    expect((await read("/v1/items/secret-1")).status).toBe(403);
+    expect((await read("/v1/index", { "neuron-org": "org-a" })).status).toBe(401);
+    // 주인이라 쓴다(자기 조직 안에서만)
+    expect((await fetch(`${base}/v1/items/mine-1`, { method: "PUT", headers: { cookie: session, "neuron-web": "1", "content-type": "application/json" }, body: JSON.stringify({ kind: "note" }) })).status).toBe(200);
+    expect(((await (await fetch(`${base}/v1/index`, { headers: { authorization: `Bearer ${serviceKey}` } })).json()) as { lines: { id: string }[] }).lines.map((l) => l.id)).not.toContain("mine-1");
+    // 번호 하나에 스스로 만든 조직은 하나까지, 이미 이어진 번호는 만들지 못한다
+    expect((await found({ "neuron-web": "1" }, "또")).status).toBe(409);
+    const member = await sessionOf(PERSON);
+    expect((await fetch(`${base}/web/auth/org`, { method: "POST", headers: { cookie: member, "neuron-web": "1", "content-type": "application/json" }, body: JSON.stringify({ name: "x" }) })).status).toBe(409);
   });
   it("틀린 돌아옴은 400이고 로그인 중 쿠키를 지운다", async () => {
     const r = await fetch(`${base}/web/auth/callback?code=x&state=y`, { redirect: "manual" });

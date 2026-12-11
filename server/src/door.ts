@@ -31,6 +31,12 @@ export const LINK_NAME = /^[^\n\r`]{1,100}$/, LINK_TO = /^[^\s`]{1,200}$/;
 
 /** 열쇠 원문의 최소 길이(짧은 값은 추측으로 뚫린다) */
 export const MIN_KEY = 32;
+/** 번호가 어느 조직에도 이어지지 않았을 때의 막힘(웹이 이 까닭일 때만 「새 조직 만들기」를 그린다) */
+export const NO_ORG = "이 번호가 이어진 조직·구성원이 없어요";
+/** 스스로 만든 조직의 첫 구성원 이름 */
+export const FOUNDER = "owner";
+/** 조직 이름: 한 줄, 60자까지 */
+export const ORG_NAME = /^[^\n\r]{1,60}$/;
 /** 메모리 항목의 종류: 행 하나가 memory, 책(소개 글)이 memory-book. 책 id가 행들의 범위다 */
 export const MEMORY_KIND = "memory", MEMORY_BOOK_KIND = "memory-book";
 /**
@@ -58,6 +64,31 @@ export function door(sql: Sql) {
       if (!ID.test(org)) throw new Error(`조직 id 모양이 아니에요: ${org}`);
       await asOrg(org, (s) => s.query("insert into orgs(id, plan) values ($1, $2) on conflict (id) do nothing", [org, plan]));
       await installDefaults(org);
+    },
+    /**
+     * 스스로 조직 만들기(걸음 5b, 로그인한 사람): 어느 조직에도 이어지지 않은 번호만 새 조직을 하나 만들고 그 주인이 된다.
+     * 이미 이어진 번호는 막는다(번호 하나에 스스로 만든 조직은 하나까지: 아무나 빈 조직을 쌓지 못한다). id는 서버가 지어 남의 조직 id와 겹치거나 고를 수 없다.
+     * 번호 잠금 안에서 세고 만든다(같은 번호의 동시 만들기가 둘을 만들지 못한다)
+     * @intent principle:code.server-judges@1 principle:data.fail-loudly@1
+     */
+    async foundOrg(number: string, name: string): Promise<{ ok: true; org: string } | { ok: false; blocked: true; reason: string }> {
+      if (!NUMBER.test(number)) return { ok: false, blocked: true, reason: `번호 모양이 아니에요: ${number}` };
+      const nm = name.trim();
+      if (!ORG_NAME.test(nm)) return { ok: false, blocked: true, reason: "조직 이름은 한 줄 60자까지예요" };
+      const org = `o-${randomBytes(6).toString("hex")}`;
+      const made = await sql.tx(async (s) => {
+        await s.query("select set_config('neuron.number', $1, true), set_config('neuron.org', $2, true)", [number, org]);
+        await s.query("select pg_advisory_xact_lock(hashtext('neuron.found:' || $1))", [number]);
+        if ((await s.query("select 1 from member_numbers where number = $1", [number])).length) return false;
+        await s.query("insert into orgs(id, plan, name) values ($1, 'free', $2)", [org, nm]);
+        await s.query("insert into members(org_id, who, kind) values ($1, $2, 'person')", [org, FOUNDER]);
+        await s.query("insert into roles(org_id, scope, who, role) values ($1, '', $2, 'owner')", [org, FOUNDER]);
+        await s.query("insert into member_numbers(org_id, number, who) values ($1, $2, $3)", [org, number, FOUNDER]);
+        return true;
+      });
+      if (!made) return { ok: false, blocked: true, reason: "이 번호는 이미 조직에 들어 있어요" };
+      await installDefaults(org);
+      return { ok: true, org };
     },
     ...approvals,
     /**
@@ -111,7 +142,8 @@ export function door(sql: Sql) {
         return s.query<{ org_id: string; who: string }>("select org_id, who from member_numbers where number = $1", [a.number]);
       });
       const hit = org === undefined ? rows : rows.filter((r) => r.org_id === org);
-      if (!hit.length) return { ok: false, reason: "이 번호가 이어진 조직·구성원이 없어요" };
+      if (!rows.length) return { ok: false, reason: NO_ORG };
+      if (!hit.length) return { ok: false, reason: "이 번호는 고른 조직의 구성원이 아니에요" };
       if (hit.length > 1) return { ok: false, reason: "이 번호는 여러 조직의 구성원이에요: neuron-org 머리로 조직을 골라요" };
       const { org_id, who } = hit[0]!;
       const [m] = await asOrg(org_id, (s) => s.query<{ kind: string }>("select kind from members where org_id = $1 and who = $2", [org_id, who]));

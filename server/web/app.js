@@ -39,13 +39,13 @@ const empty = (title, why) => el("div", { class: "empty", role: "status" }, el("
 const page = (h, ...rest) => [el("div", { class: "head" }, el("div", {}, ...h)), ...rest];
 const h1 = (t) => el("h1", { tabindex: "-1" }, t);
 
-class HttpError extends Error { constructor(status, msg, login) { super(msg); this.status = status; this.login = login; } }
+class HttpError extends Error { constructor(status, msg, login, found) { super(msg); this.status = status; this.login = login; this.found = found; } }
 async function get(path) {
   let r;
   try { r = await fetch(path, { headers: key() ? { authorization: "Bearer " + key() } : {} }); }
   catch { throw new HttpError(0, "서버에 닿지 못했어요. 연결을 확인해 주세요."); }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new HttpError(r.status, body.error || body.reason || "요청이 막혔어요", typeof body.login === "string" ? body.login : undefined);
+  if (!r.ok) throw new HttpError(r.status, body.error || body.reason || "요청이 막혔어요", typeof body.login === "string" ? body.login : undefined, typeof body.found === "string" ? body.found : undefined);
   return body;
 }
 
@@ -163,6 +163,31 @@ function gate(note, login) {
   if (!login) input.focus();
 }
 
+// 로그인했지만 어느 조직에도 없는 번호: 서버가 만들 길(found)을 알렸을 때만 그린다. 만들면 그 조직의 주인으로 다시 읽는다
+function founding(path) {
+  const input = el("input", { id: "o", type: "text", required: true, maxlength: "60", autocomplete: "organization", placeholder: "회사·팀 이름" });
+  const note = el("p", { role: "status" });
+  const go = el("button", { type: "submit" }, "새 조직 만들기");
+  const form = el("form", {}, el("div", {}, el("label", { for: "o" }, "조직 이름"), input), go);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) return;
+    go.disabled = true; note.textContent = "만드는 중";
+    try {
+      const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "neuron-web": "1" }, body: JSON.stringify({ name }) });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.reason || b.error || "만들지 못했어요");
+      location.hash = "#/index"; route();
+    } catch (x) { note.textContent = x.message; go.disabled = false; }
+  };
+  $m.replaceChildren(el("section", { class: "gate", "aria-labelledby": "gate-h" },
+    el("h1", { id: "gate-h", tabindex: "-1" }, "조직이 아직 없어요"),
+    el("p", {}, "로그인한 계정이 든 조직이 없어요. 새 조직을 만들면 그 조직의 주인이 되고, 다른 조직의 것은 보이지 않아요. 다른 조직에 들어가려면 그 조직에서 초대를 받아요."),
+    form, note));
+  $nav.hidden = true; $out.hidden = false;
+}
+
 function loading() {
   const rows = Array.from({ length: 6 }, () => el("div", { class: "skel-row" }, el("span", { class: "skel" }), el("span", { class: "skel" }), el("span", { class: "skel" })));
   $m.replaceChildren(el("div", { "aria-busy": "true" }, el("h1", { class: "sr" }, "불러오는 중"), el("span", { class: "skel h" }), ...rows));
@@ -173,6 +198,7 @@ function failed(e) {
   if (e.status === 401) {
     const had = key();
     sessionStorage.removeItem(KEY);
+    if (e.found && !had) return founding(e.found);
     return gate(had ? "열쇠가 맞지 않거나 끝났어요. 다시 넣어 주세요." : undefined, e.login);
   }
   const retry = el("button", { type: "button" }, "다시 하기");
