@@ -64,6 +64,7 @@ node .neuron/agent.mjs boot
 2. 조직 값 파일에 `neuron.url`·`neuron.aud`를 넣고, 열쇠를 환경 변수(예: `NK`)에 둬요.
 3. `node .neuron/neuron.mjs render sync --key-env NK`로 원천(전역 원칙·규칙·메모리·제보·바뀐 기록)을 같은 id로 들여요. 다시 돌려도 바뀐 것만 써요.
 4. `node .neuron/neuron.mjs render diff --key-env NK`가 "다름 0, 지금만 0, neuron만 0"이면 두 길이 같아요.
+   도구 묶음 훅(꾸러미가 올린 `hook` 항목)은 사람이 처음 켜기를 허락해야 그려요: 조직 주인에게 항목 id를 담아 허락을 부탁하고, 받은 허락을 `node .neuron/neuron.mjs render approve <항목 id…> --approval <대화 id>#<차례> --key-env NK`로 적어요.
 5. `node .neuron/neuron.mjs project draw <프로젝트 id> neuron`으로 그리기를 neuron으로 넘겨요(되돌리기는 `지금`).
 
 ## 조직 값

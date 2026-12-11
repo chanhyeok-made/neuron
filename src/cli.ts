@@ -92,6 +92,7 @@ import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTar
 import { runDerive } from "./setup/use-cases/derive";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
 import { renderDiff } from "./setup/use-cases/render-diff";
+import { approveHooks } from "./setup/use-cases/hook-approve";
 import { drawChoice, drawSay, type DrawTrace, neuronFirst } from "./setup/use-cases/draw-switch";
 import type { DocSourceConfig } from "./setup/domain/source-config";
 import { orgPrint, renderDiffServer } from "./setup/use-cases/render-on";
@@ -1095,6 +1096,15 @@ if (cmd === "render" && words[1] === "sync") {
     for (const f of r.onlyNeuron) console.log(`- ${f}: neuron 길에만`);
   }
   if (!r.ok || r.differ.length || r.onlyNow.length || r.onlyNeuron.length || r.judgeDiffer.length || (r.hookItems && r.hookItems.onlyModules.length + r.hookItems.onlyItems.length) || ("toolHooks" in r && r.toolHooks && r.toolHooks.onlyPack.length + r.toolHooks.onlyItems.length + r.toolHooks.excluded.length + r.toolHooks.invalid.length)) process.exitCode = 1;
+} else if (cmd === "render" && words[1] === "approve") {
+  // 걸음 6c: 사람이 누른 허락(--approval <대화>#<차례>)으로 훅 항목의 처음 켜기 승인을 neuron에 쓴다. 판 올림 승인은 주인 에이전트 몫이라 이 길은 사람 승인만 쓴다
+  const ids = words.slice(2), approval = opt("approval");
+  if (!approval) fail([`허락이 없어요: 조직 주인(사람)에게 ask_approval로 처음 켜기를 부탁하고(부탁 글에 항목 id) 받은 허락 글을 \`${DNA_CLI} render approve <항목 id…> --approval <대화 id>#<차례>\`로 줘요`]);
+  const store = neuronStoreFor(process.env, opt("key-env"));
+  if ("error" in store) fail([store.error]);
+  const r = await approveHooks(store as Exclude<typeof store, { error: string }>, approvalsFor(process.env), ids, approval!);
+  if (!r.ok) fail(r.problems);
+  else console.log(`훅 항목 ${ids.length}개의 처음 켜기 승인을 썼어요: ${r.wrote.join(", ")}. 견주려면 \`${DNA_CLI} render diff\``);
 } else if (cmd === "render" && words[1] === "compare") {
   // 걸음 2 나란히(뒤에서): 들이고(sync) 견준(diff) 수를 재기 render.compared로 남긴다. 시작 훅(prepare --hook)이 세션을 막지 않게 따로 띄운다(--hook).
   // 길이 없거나 못 읽으면 견주지 않고 그 수만 남긴다(다른 권한으로 돌아가지 않는다, rule:dna.key-no-fallback)
