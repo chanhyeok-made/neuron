@@ -1,11 +1,12 @@
 /** 훅을 항목으로(걸음 6a): 판정 8개의 when 식이 모듈 표와 모든 사실 조합에서 같고, 경계 확인과 승인·pin 빼기가 맞다 @intent principle:code.side-by-side@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 */
 import { describe, expect, it } from "vitest";
 import type { DnaConfig } from "./config";
-import { checkHookItem, compareJudgeTables, drawHookItems, HOOK_SHADOW_FILE, type HookItem, hookShadowEdits, JUDGE_ITEMS, judgeTableOfItems, shadowTableOf } from "./hook-items";
+import { checkHookApproval, checkHookItem, compareJudgeTables, compareToolHooks, drawHookItems, HOOK_SHADOW_FILE, type HookItem, hookShadowEdits, JUDGE_ITEMS, judgeTableOfItems, shadowTableOf } from "./hook-items";
 import type { Hook } from "./setup";
 import { judgeNeeds } from "./judges";
 
 const SHA = "a".repeat(64), OTHER = "b".repeat(64);
+const PERSON = { number: "0123456789abcdef", as: "person" as const }, OWNER = { number: "fedcba9876543210", as: "owner" as const };
 
 describe("판정 8개: 항목 표와 모듈 표", () => {
   it("선언·만든 설정의 모든 조합(2^9)에서 켜진 판정과 때가 같다", () => {
@@ -58,13 +59,18 @@ describe("그리기: 승인·pin", () => {
   const tool = (id: string, onFail: "block" | "open"): HookItem => ({ id, moment: "stop", call: { command: "h.sh" }, pin: { "h.sh": SHA }, onFail, mayBlock: true });
   it("승인 없는 것과 pin이 다른 것은 빼고, block이면 멈출 까닭으로 낸다", () => {
     const items = [tool("a", "block"), tool("b", "open"), tool("c", "block"), tool("d", "open")];
-    const r = drawHookItems(items, c, m, [{ item: "c", pin: { "h.sh": OTHER } }, { item: "d", pin: { "h.sh": SHA } }]);
+    const r = drawHookItems(items, c, m, [{ item: "c", pin: { "h.sh": OTHER }, by: PERSON }, { item: "d", pin: { "h.sh": SHA }, by: PERSON }]);
     expect(r.drawn.map((i) => i.id)).toEqual(["d"]);
     expect(r.excluded).toEqual([
       { item: "a", why: "not_approved", stop: true },
       { item: "b", why: "not_approved", stop: false },
       { item: "c", why: "pin_mismatch", stop: true },
     ]);
+  });
+  it("처음 켜기는 사람만: 주인 에이전트 승인만 있으면 pin이 같아도 not_approved, 사람이 켠 뒤의 판 올림은 주인 승인으로 그린다", () => {
+    expect(drawHookItems([tool("a", "open")], c, m, [{ item: "a", pin: { "h.sh": SHA }, by: OWNER }]).excluded).toEqual([{ item: "a", why: "not_approved", stop: false }]);
+    const bumped = [{ item: "a", pin: { "h.sh": OTHER }, by: PERSON }, { item: "a", pin: { "h.sh": SHA }, by: OWNER }];
+    expect(drawHookItems([tool("a", "open")], c, m, bumped).drawn.map((i) => i.id)).toEqual(["a"]);
   });
   it("꾸러미 안 판정(builtin)은 승인 없이 그리고, when이 거짓이면 그리지도 빼지도 않는다", () => {
     const r = drawHookItems([{ id: "j", moment: "stop", call: { builtin: "turn-end" }, onFail: "open", mayBlock: true, when: "intent" }, { ...tool("t", "block"), when: "phone" }], { intent: {} } as unknown as DnaConfig, m, []);
@@ -102,5 +108,37 @@ describe("그림자 표(걸음 6b)", () => {
     // 경로 규칙 0인 자리: 경로 규칙 훅은 옛 표에 있어도 판정이 꺼져 싣지 않는다(다름으로 세지 않는다)
     expect(JSON.parse(file.next(null)).hooks).toEqual({ "agent.guard": [{ judge: "turn-end", moment: "stop", item: "hook:judge.turn-end.stop", mayBlock: true }] });
     expect(edits.some((e) => e.path === ".gitignore")).toBe(true);
+  });
+});
+
+describe("도구 묶음 훅 나란히(걸음 6c)", () => {
+  // @intent principle:code.side-by-side@1 principle:code.checked-at-boundary@1
+  const c = {} as DnaConfig, m = { pathRules: 0, workTool: false, phone: false };
+  const pack = { dir: ".neuron/tool", files: ["tool-hook.sh", "tool-hook.mjs"] };
+  const old: Hook[] = [
+    { by: "worklog", judge: "worklog", event: "stop", run: ".neuron/tool/tool-hook.sh stop", timeoutSec: 30 },
+    { by: "worklog", judge: "worklog", event: "after-tool", run: ".neuron/tool/tool-hook.sh post-tool", async: true, timeoutSec: 15, tools: "Bash" },
+  ];
+  const item = (id: string, body: Record<string, unknown>) => ({ id, kind: "hook", body: { call: { command: "tool-hook.sh", args: [id] }, pin: { "tool-hook.sh": SHA }, onFail: "open", ...body } });
+  const stop = item("stop", { moment: "stop", timeoutSec: 30, mayBlock: true });
+  const post = item("post-tool", { moment: "after-tool", match: "Bash", async: true, timeoutSec: 15, mayBlock: false });
+  const ok = (id: string, by: { number: string; as: "person" | "owner" } = PERSON) => ({ id: `ap-${id}-${by.as}`, kind: "hook-approval", body: { item: id, pin: { "tool-hook.sh": SHA }, by } });
+  it("묶음의 항목이 없으면 다름으로 세지 않고 0으로 알린다(남의 묶음·판정 항목은 묶음 것이 아니다)", () => {
+    expect(compareToolHooks(old, [{ id: "hook:judge.memory.stop", kind: "hook", body: JUDGE_ITEMS[0] }, item("x", { moment: "stop", mayBlock: false, call: { command: "other.sh" } })], pack, c, m))
+      .toEqual({ items: 0, same: 0, onlyPack: [], onlyItems: [], excluded: [], invalid: [] });
+  });
+  it("사람이 켠 항목은 지금 길과 같은 줄로 그려 같음으로 센다", () => {
+    expect(compareToolHooks(old, [stop, post, ok("stop"), ok("post-tool")], pack, c, m)).toEqual({ items: 2, same: 2, onlyPack: [], onlyItems: [], excluded: [], invalid: [] });
+  });
+  it("승인 없는 항목은 그리지 않아 묶음만에 남고 뺀 까닭이 나오며, 틀린 항목·승인은 까닭과 함께 받지 않는다", () => {
+    const r = compareToolHooks(old, [stop, post, ok("stop"), ok("post-tool", OWNER), { id: "bad", kind: "hook", body: { ...stop.body, onFail: undefined } }, { id: "ap-bad", kind: "hook-approval", body: { item: "stop" } }], pack, c, m);
+    expect(r.onlyPack).toEqual([".neuron/tool/tool-hook.sh post-tool"].map((x) => `after-tool ${x} async 15s [Bash]`));
+    expect(r.excluded).toEqual([{ item: "post-tool", why: "not_approved", stop: false }]);
+    expect(r.invalid).toEqual(["bad: onFail: block 또는 open(기본값 없음)", "ap-bad: pin: 상대 경로 → 16진 64자(비지 않음), by: { number: 16자리 번호, as: person 또는 owner }"]);
+  });
+  it("승인 기록 경계: 번호 모양과 as를 본다", () => {
+    expect(checkHookApproval({ item: "a", pin: { "h.sh": SHA }, by: { number: "short", as: "person" } }).ok).toBe(false);
+    expect(checkHookApproval({ item: "a", pin: { "h.sh": SHA }, by: { number: "fedcba9876543210", as: "admin" } }).ok).toBe(false);
+    expect(checkHookApproval(ok("a").body)).toEqual({ ok: true, approval: ok("a").body });
   });
 });

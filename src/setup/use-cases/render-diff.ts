@@ -9,7 +9,8 @@ import { compose } from "../compose";
 import type { DnaConfig } from "../domain/config";
 import { planEdits } from "../domain/edit";
 import { unreadable } from "../domain/facts";
-import { compareJudgeTables, JUDGE_ITEMS, judgeTableOfItems, type JudgeTableDiff } from "../domain/hook-items";
+import { compareJudgeTables, compareToolHooks, JUDGE_ITEMS, judgeTableOfItems, type JudgeTableDiff, type ToolHookDiff } from "../domain/hook-items";
+import { worklogPackOf } from "../modules/worklog";
 import { type JudgeId, judgeNeeds, JUDGES } from "../domain/judges";
 import type { Hook } from "../domain/setup";
 import type { DnaModule } from "../domain/module";
@@ -22,7 +23,7 @@ export type FileDiff = { path: string; onlyNow: number; onlyNeuron: number; firs
 /** 판정 하나의 다름: 그 판정의 훅(때·명령·기다림) 가운데 한쪽에만 있는 것 */
 export type JudgeDiff = { judge: JudgeId; onlyNow: string[]; onlyNeuron: string[] };
 export type RenderDiff =
-  | { ok: true; files: number; same: number; differ: FileDiff[]; onlyNow: string[]; onlyNeuron: string[]; judges: number; judgeDiffer: JudgeDiff[]; hookItems?: JudgeTableDiff }
+  | { ok: true; files: number; same: number; differ: FileDiff[]; onlyNow: string[]; onlyNeuron: string[]; judges: number; judgeDiffer: JudgeDiff[]; hookItems?: JudgeTableDiff; toolHooks?: ToolHookDiff }
   | { ok: false; unreadNow: string[]; unreadNeuron: string[] };
 
 /**
@@ -72,11 +73,21 @@ export function neuronPath(now: DocSource | null, neuron: DocSource): DocSource 
   return { read: neuron.read.bind(neuron), ...from(neuron, "stamps"), ...from(now, "whoami"), ...from(now, "daysLeft"), ...from(now, "keyName"), ...from(now, "writable"), ...from(now, "space") } as DocSource;
 }
 
-export async function renderDiff(c: DnaConfig, p: Ports, neuron: DocSource, tools: readonly ToolSpec[] = [], d: Draw = { modules: MODULES }): Promise<RenderDiff> {
+/** neuron 항목 읽기(걸음 6c 도구 훅 나란히): 주면 도구 묶음 훅을 neuron의 종류 hook 항목과 견준다 */
+export type NeuronItems = () => Promise<readonly { id: string; kind: string; body: unknown }[]>;
+
+export async function renderDiff(c: DnaConfig, p: Ports, neuron: DocSource, tools: readonly ToolSpec[] = [], d: Draw = { modules: MODULES }, items?: NeuronItems): Promise<RenderDiff> {
   const [fNow, fNeuron] = await Promise.all([gatherFacts(c, p, d.modules, tools), gatherFacts(c, { ...p, docs: (s) => neuronPath(p.docs(s), neuron) }, d.modules, tools)]);
   const unreadNow = unreadable(fNow), unreadNeuron = unreadable(fNeuron);
   if (unreadNow.length || unreadNeuron.length) return { ok: false, unreadNow, unreadNeuron };
-  return compareDrawn(drawn(c, fNow, d), drawn(c, fNeuron, d));
+  const r = compareDrawn(drawn(c, fNow, d), drawn(c, fNeuron, d));
+  const pack = items ? worklogPackOf(c) : null;
+  if (!pack || !items) return r;
+  // 지금 길의 묶음 훅(packHooks가 옮긴 것)과 도구가 낸 항목을 견준다. 그리는 코드는 하나라 지금 길의 compose를 다시 쓴다
+  const made = compose(c, fNow, d.modules, d.agents);
+  // 세션 프로젝트 자리에서만 도는 훅(scope project)은 그리기가 문(gate)을 앞에 붙인다: 문은 항목이 아니라 그리기 몫이라 떼고 견준다
+  const packHooks = made.setup.hooks.flatMap((h) => { const at = h.by === "worklog" ? h.run.indexOf(`${pack.dir}/`) : -1; return at < 0 ? [] : [{ ...h, run: h.run.slice(at) }]; });
+  return { ...r, toolHooks: compareToolHooks(packHooks, await items(), pack, c, judgeMadeOf(c, made.setup)) };
 }
 
 /** 두 그린 것의 견줌(순수): 파일마다 줄 다름, 판정마다 훅 다름. 지금 길과 neuron 길(자리에서 그린 것이든 서버가 그린 것이든)을 같은 셈으로 센다 */

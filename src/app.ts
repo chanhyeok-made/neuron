@@ -109,6 +109,14 @@ export function neuronRenderFor(env: Env, keyEnv?: string): ((req: unknown) => P
   return "error" in a ? a : neuronRender(a.url, a.bearer);
 }
 
+/** neuron 항목 읽기(걸음 6c 도구 훅 나란히, 읽기 확인표): 길이 없으면 undefined(render diff가 이 견줌만 건너뛴다, 문서 길은 neuronDocsFor가 먼저 막는다) */
+export function neuronItemsFor(env: Env, keyEnv?: string): (() => Promise<readonly { id: string; kind: string; body: unknown }[]>) | undefined {
+  const a = neuronAccessFor(env, "read", keyEnv);
+  if ("error" in a) return undefined;
+  const get = neuronGet(a.url, a.bearer);
+  return async () => ((await get("/v1/items")) as { items: { id: string; kind: string; body: unknown }[] }).items;
+}
+
 /** neuron에 들이는 길(걸음 2 자리마다): 쓰기 확인표로(쓰기 표는 읽기도 된다) */
 export function neuronStoreFor(env: Env, keyEnv?: string): NeuronStore | { error: string } {
   const a = neuronAccessFor(env, "write", keyEnv);

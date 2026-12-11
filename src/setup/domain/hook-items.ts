@@ -155,15 +155,33 @@ export const JUDGE_ITEMS: readonly HookItem[] = (Object.keys(JUDGES) as JudgeId[
   JUDGES[judge].moments.map((moment): HookItem => ({ id: judgeItemId(judge, moment), moment, call: { builtin: judge }, onFail: "open", mayBlock: JUDGE_BLOCKS.has(`${judge} ${moment}`), judge, when: JUDGE_WHEN[judge] })),
 );
 
-/** 승인 기록 하나: 이 항목을 이 pin으로 켰다(누가·언제는 neuron 승인 기록이 가진다) */
-export type HookApproval = { item: string; pin: HookPin };
+/**
+ * 승인 기록 하나: 이 항목을 이 pin으로 켰다, 누가(번호·사람인가 도구 주인 에이전트인가). 언제는 neuron 바뀐 기록이 가진다.
+ * 정책(대화 4eac891327358c8dbf65 차례 69): 처음 켜기는 사람, 이미 켠 항목의 판 올림(pin 바뀜)은 도구 주인 에이전트도 된다
+ */
+export type HookApproval = { item: string; pin: HookPin; by: { number: string; as: "person" | "owner" } };
+/** neuron에서 승인 기록의 종류 */
+export const HOOK_APPROVAL_KIND = "hook-approval";
+const NUMBER = /^[0-9a-f]{16}$/;
+
+/** 바깥(neuron 항목 몸)에서 온 승인 기록을 경계에서 한 번 확인한다 */
+export function checkHookApproval(body: unknown): { ok: true; approval: HookApproval } | { ok: false; errors: string[] } {
+  if (!isObj(body)) return { ok: false, errors: ["몸이 객체가 아니에요"] };
+  const e: string[] = [];
+  if (typeof body.item !== "string" || !body.item) e.push("item: 항목 id");
+  if (!isObj(body.pin) || !Object.keys(body.pin).length || !Object.entries(body.pin).every(([p, h]) => REL.test(p) && typeof h === "string" && SHA.test(h))) e.push("pin: 상대 경로 → 16진 64자(비지 않음)");
+  const by = body.by;
+  if (!isObj(by) || typeof by.number !== "string" || !NUMBER.test(by.number) || (by.as !== "person" && by.as !== "owner")) e.push("by: { number: 16자리 번호, as: person 또는 owner }");
+  return e.length ? { ok: false, errors: e } : { ok: true, approval: { item: body.item as string, pin: body.pin as HookPin, by: { number: (by as Record<string, string>).number!, as: (by as Record<string, "person" | "owner">).as! } } };
+}
 /** 그리지 않은 항목과 까닭. stop이면 세션을 분명히 멈춘다(onFail=block), 아니면 시작 증거에만 적는다 */
 export type HookExcluded = { item: string; why: "not_approved" | "pin_mismatch"; stop: boolean };
 
 const samePin = (a: HookPin, b: HookPin) => { const ka = Object.keys(a).sort(), kb = Object.keys(b).sort(); return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]); };
 
 /**
- * 그리기(순수): 켜진 항목 가운데 그릴 것과 뺀 것. builtin은 늘 그린다. command는 그 항목의 승인 기록 가운데 pin이 같은 것이 있어야 그린다
+ * 그리기(순수): 켜진 항목 가운데 그릴 것과 뺀 것. builtin은 늘 그린다. command는 사람이 한 번은 켰고(처음 켜기, 어느 pin이든) 지금 pin과 같은 승인이 있어야 그린다.
+ * 사람 승인이 없으면 not_approved(주인 에이전트 승인만으로는 처음 켜지 못한다), 있는데 지금 pin의 승인이 없으면 pin_mismatch
  */
 export function drawHookItems(items: readonly HookItem[], c: DnaConfig, m: JudgeMade, approvals: readonly HookApproval[]): { drawn: HookItem[]; excluded: HookExcluded[] } {
   const drawn: HookItem[] = [], excluded: HookExcluded[] = [];
@@ -171,7 +189,7 @@ export function drawHookItems(items: readonly HookItem[], c: DnaConfig, m: Judge
     if (!evalWhen(it.when, c, m)) continue;
     if ("builtin" in it.call) { drawn.push(it); continue; }
     const mine = approvals.filter((a) => a.item === it.id);
-    const why = !mine.length ? "not_approved" : mine.some((a) => samePin(a.pin, it.pin ?? {})) ? null : "pin_mismatch";
+    const why = !mine.some((a) => a.by.as === "person") ? "not_approved" : mine.some((a) => samePin(a.pin, it.pin ?? {})) ? null : "pin_mismatch";
     if (why) excluded.push({ item: it.id, why, stop: it.onFail === "block" }); else drawn.push(it);
   }
   return { drawn, excluded };
@@ -219,4 +237,41 @@ export function hookShadowEdits(c: DnaConfig, hooks: readonly Hook[], m: JudgeMa
   if (!c.intent) return [];
   const table = shadowTableOf(hooks, drawHookItems(JUDGE_ITEMS, c, m, []).drawn, judgeNeeds({ config: c, made: m }));
   return [ignoreSessionFiles("hook-shadow", [HOOK_SHADOW_FILE]), { path: HOOK_SHADOW_FILE, by: "hook-shadow", what: "훅 그림자 표(옛 표와 항목 표의 판정 견주기, 걸음 6b)", at: "session", serves: "guard", next: () => JSON.stringify(table, null, 2) + "\n" }];
+}
+
+/**
+ * 도구 묶음 훅 나란히(걸음 6c, 순수): 지금 길(묶음의 hooks.json을 packHooks로 옮긴 훅)과 새 길(도구가 neuron에 낸 종류 hook 항목 + 승인 기록을 그린 것)을 견준다.
+ * 묶음의 항목은 call.command가 그 묶음의 파일인 것이다(도구 이름을 모른다). 묶음 자리(dir)는 그리기가 정한다(항목은 상대 경로만 적는다, 대화 6fb7923ad9a847cff322 차례 2).
+ * 견주는 칸은 두 길이 다 가진 것(때·부르는 것·무늬·기다림·시간)이고, 새 칸(onFail·mayBlock)은 항목에만 있어 견주지 않는다.
+ * 묶음의 항목이 하나도 없으면 도구가 아직 내지 않은 것이다: items 0으로 알리고 다름으로 세지 않는다(빈 견줌을 같음으로도 세지 않는다)
+ */
+export type ToolHookDiff = { items: number; same: number; onlyPack: string[]; onlyItems: string[]; excluded: HookExcluded[]; invalid: string[] };
+type ItemLike = { id: string; kind: string; body: unknown };
+const TOOL_MOMENTS: readonly string[] = ["before-tool", "after-tool"];
+const hookLine = (moment: string, run: string, async: boolean | undefined, timeoutSec: number | undefined, match: string | undefined) =>
+  `${moment} ${run}${async ? " async" : ""}${timeoutSec ? ` ${timeoutSec}s` : ""}${match !== undefined ? ` [${match}]` : ""}`;
+
+export function compareToolHooks(packHooks: readonly Hook[], items: readonly ItemLike[], pack: { dir: string; files: readonly string[] }, c: DnaConfig, m: JudgeMade): ToolHookDiff {
+  const invalid: string[] = [], mine: HookItem[] = [], approvals: HookApproval[] = [];
+  for (const x of items) {
+    if (x.kind === HOOK_KIND) {
+      const call = isObj(x.body) && isObj(x.body.call) ? x.body.call : null;
+      if (!call || typeof call.command !== "string" || !pack.files.includes(call.command)) continue;
+      const r = checkHookItem(x.id, x.body);
+      if (r.ok) mine.push(r.item); else invalid.push(`${x.id}: ${r.errors.join(", ")}`);
+    } else if (x.kind === HOOK_APPROVAL_KIND) {
+      const r = checkHookApproval(x.body);
+      if (r.ok) approvals.push(r.approval); else invalid.push(`${x.id}: ${r.errors.join(", ")}`);
+    }
+  }
+  const drawn = drawHookItems(mine, c, m, approvals.filter((a) => mine.some((i) => i.id === a.item)));
+  if (!mine.length) return { items: 0, same: 0, onlyPack: [], onlyItems: [], excluded: [], invalid };
+  const a = packHooks.map((h) => hookLine(h.event, h.run, h.async, h.timeoutSec, h.tools));
+  const b = drawn.drawn.map((i) => {
+    const call = i.call as { command: string; args?: readonly string[] };
+    return hookLine(i.moment, [`${pack.dir}/${call.command}`, ...(call.args ?? [])].join(" "), i.async, i.timeoutSec, i.match ?? (TOOL_MOMENTS.includes(i.moment) ? ".*" : undefined));
+  });
+  const left = [...b];
+  const onlyPack = a.filter((x) => { const k = left.indexOf(x); if (k < 0) return true; left.splice(k, 1); return false; });
+  return { items: mine.length, same: a.length - onlyPack.length, onlyPack, onlyItems: left, excluded: drawn.excluded, invalid };
 }

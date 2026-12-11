@@ -31,6 +31,8 @@ const toolOf = (c: DnaConfig): WorklogTool | null => sources().worklogToolOf(c.i
 /** 세션을 열 때 작업 기록 묶음이 글을 넣는 훅 표의 자리(세션 통로 검사가 읽는다): 작업 기록을 쓰지 않으면 null */
 export const worklogStartHook = (c: DnaConfig): string | null => { const t = c.worklog ? toolOf(c) : null; return t ? `${t.packDir}/${t.startFile}` : null; };
 const packFiles = (c: DnaConfig, t: WorklogTool): readonly string[] => (worklogTasks(c) || signalsOnly(c) ? t.packFiles : [...t.packFiles, ...t.docsPackFiles]);
+/** 작업 기록 묶음의 자리와 파일(걸음 6c 나란히: 도구가 neuron에 낸 훅 항목 가운데 이 묶음의 것을 고른다) */
+export const worklogPackOf = (c: DnaConfig): { dir: string; files: readonly string[] } | null => { const t = toolOf(c); return t ? { dir: t.packDir, files: packFiles(c, t) } : null; };
 const originOf = (c: DnaConfig, t: WorklogTool) => c.worklog?.origin ?? t.origin;
 const packUrl = (c: DnaConfig, t: WorklogTool, f: string) => `${originOf(c, t)}/agent/${f}`;
 

@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { checkSupplierFiles, neuronAccessFor, neuronDocsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
+import { checkSupplierFiles, neuronAccessFor, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -1075,7 +1075,7 @@ if (cmd === "render" && words[1] === "sync") {
   if ("error" in neuron) fail([neuron.error as string]);
   const r = server
     ? await renderDiffServer(config, ports, orgPrint(ORG, sha256Hex), neuron as (req: unknown) => Promise<unknown>, tools())
-    : await renderDiff(config, ports, neuron as Exclude<ReturnType<typeof neuronDocsFor>, { error: string }>, tools());
+    : await renderDiff(config, ports, neuron as Exclude<ReturnType<typeof neuronDocsFor>, { error: string }>, tools(), undefined, neuronItemsFor(process.env, opt("key-env")));
   if (has("json")) console.log(JSON.stringify(r));
   else if (!r.ok && "skipped" in r) fail([`서버가 그리지 않았어요: ${r.skipped === "version" ? "꾸러미 판" : "조직 값 지문"}이 달라요(서버 ${r.mine} · 이 자리 ${r.yours})`]);
   else if (!r.ok) fail([`못 읽은 문서가 있어 견주지 않았어요. 지금 원천: ${r.unreadNow.join(", ") || "없음"} · neuron: ${r.unreadNeuron.join(", ") || "없음"}`]);
@@ -1083,12 +1083,18 @@ if (cmd === "render" && words[1] === "sync") {
     console.log(`그린 파일 ${r.files}개 중 같음 ${r.same}, 다름 ${r.differ.length}, 지금만 ${r.onlyNow.length}, neuron만 ${r.onlyNeuron.length}${"id" in r && typeof r.id === "string" ? ` (서버 판 id ${r.id.slice(0, 12)})` : ""}`);
     console.log(`판정 ${r.judges}개 중 훅이 같음 ${r.judges - r.judgeDiffer.length}, 다름 ${r.judgeDiffer.length}`);
     for (const j of r.judgeDiffer) console.log(`- 판정 ${j.judge}: 지금만 ${j.onlyNow.join(" | ") || "없음"} · neuron만 ${j.onlyNeuron.join(" | ") || "없음"}`);
+    if ("toolHooks" in r && r.toolHooks) {
+      const t = r.toolHooks;
+      console.log(t.items ? `도구 묶음 훅과 neuron 훅 항목(${t.items}개): 같음 ${t.same}, 묶음만 ${t.onlyPack.join(" | ") || "없음"} · 항목만 ${t.onlyItems.join(" | ") || "없음"}` : "도구 묶음 훅: neuron에 그 묶음의 훅 항목이 아직 없어요(지금 길만)");
+      for (const x of t.excluded) console.log(`- 그리지 않은 항목 ${x.item}: ${x.why === "not_approved" ? "사람이 켠 승인 없음" : "지금 pin의 승인 없음"}${x.stop ? "(onFail=block이라 세션을 멈출 까닭)" : ""}`);
+      for (const x of t.invalid) console.log(`- 받지 않은 항목 ${x}`);
+    }
     if (r.hookItems) console.log(`훅 항목 표와 모듈 표: ${r.hookItems.onlyModules.length + r.hookItems.onlyItems.length ? `모듈만 ${r.hookItems.onlyModules.join(" | ") || "없음"} · 항목만 ${r.hookItems.onlyItems.join(" | ") || "없음"}` : "같음"}`);
     for (const d of r.differ) console.log(`- ${d.path}: 지금만 ${d.onlyNow}줄, neuron만 ${d.onlyNeuron}줄${d.first ? `\n    지금:   ${d.first.now ?? "(끝)"}\n    neuron: ${d.first.neuron ?? "(끝)"}` : ""}`);
     for (const f of r.onlyNow) console.log(`- ${f}: 지금 길에만`);
     for (const f of r.onlyNeuron) console.log(`- ${f}: neuron 길에만`);
   }
-  if (!r.ok || r.differ.length || r.onlyNow.length || r.onlyNeuron.length || r.judgeDiffer.length || (r.hookItems && r.hookItems.onlyModules.length + r.hookItems.onlyItems.length)) process.exitCode = 1;
+  if (!r.ok || r.differ.length || r.onlyNow.length || r.onlyNeuron.length || r.judgeDiffer.length || (r.hookItems && r.hookItems.onlyModules.length + r.hookItems.onlyItems.length) || ("toolHooks" in r && r.toolHooks && r.toolHooks.onlyPack.length + r.toolHooks.onlyItems.length + r.toolHooks.excluded.length + r.toolHooks.invalid.length)) process.exitCode = 1;
 } else if (cmd === "render" && words[1] === "compare") {
   // 걸음 2 나란히(뒤에서): 들이고(sync) 견준(diff) 수를 재기 render.compared로 남긴다. 시작 훅(prepare --hook)이 세션을 막지 않게 따로 띄운다(--hook).
   // 길이 없거나 못 읽으면 견주지 않고 그 수만 남긴다(다른 권한으로 돌아가지 않는다, rule:dna.key-no-fallback)
