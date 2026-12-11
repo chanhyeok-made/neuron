@@ -24,17 +24,18 @@ a.mono:hover,a.mono:focus-visible,.crumb a:hover{text-decoration:underline;text-
 #nav a[aria-current="page"]{color:var(--emer-text-primary);border-bottom-color:var(--emer-accent)}
 
 /* 단추·입력 */
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
+button:disabled{opacity:.5;cursor:default}
 button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--emer-space-4);border-radius:var(--emer-radius-md);border:1px solid var(--emer-text-primary);background:var(--emer-text-primary);color:var(--emer-surface-base);font-weight:var(--emer-weight-medium);cursor:pointer;transition:opacity var(--emer-motion-fast) var(--emer-motion-easing)}
 button:hover,.btn:hover{opacity:.85}
-.btn.line{background:transparent;color:var(--emer-text-primary);border-color:var(--emer-border-strong)}
-.btn.line:hover{border-color:var(--emer-text-primary);opacity:1}
+.btn.line,button.line{background:transparent;color:var(--emer-text-primary);border-color:var(--emer-border-strong)}
+.btn.line:hover,button.line:hover{border-color:var(--emer-text-primary);opacity:1}
 /* 머리의 나: 조직 이름 · 나 · 내 역할(서버 /v1/me) */
 .me{margin:0;display:flex;align-items:baseline;gap:var(--emer-space-2);min-width:0;font-size:var(--emer-size-sm);color:var(--emer-text-secondary)}
 .me b{color:var(--emer-text-primary);font-weight:var(--emer-weight-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:16em}
 button.ghost{background:transparent;color:var(--emer-text-secondary);border-color:transparent;padding:0 var(--emer-space-3);font-weight:var(--emer-weight-regular)}
 button.ghost:hover{color:var(--emer-text-primary);opacity:1}
-input{min-height:44px;width:100%;padding:0 var(--emer-space-3);border:1px solid var(--emer-border-strong);border-radius:var(--emer-radius-md);background:var(--emer-surface-base)}
+input,select{min-height:44px;width:100%;padding:0 var(--emer-space-3);border:1px solid var(--emer-border-strong);border-radius:var(--emer-radius-md);background:var(--emer-surface-base)}
 input::placeholder{color:var(--emer-text-muted)}
 label{display:block;font-size:var(--emer-size-xs);font-weight:var(--emer-weight-medium);color:var(--emer-text-secondary);margin-bottom:var(--emer-space-1)}
 
@@ -118,6 +119,7 @@ ol.first .mark{grid-row:span 2;display:inline-flex;align-items:center;justify-co
 ol.first li.done .mark{border-color:var(--emer-state-success);color:var(--emer-state-success)}
 ol.first li.done b{color:var(--emer-text-secondary);text-decoration:line-through}
 ol.first b{font-weight:var(--emer-weight-medium)}
+ol.first p a{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0}
 ol.first p{margin:0;color:var(--emer-text-secondary);font-size:var(--emer-size-sm);word-break:keep-all;overflow-wrap:anywhere}
 .empty{padding:var(--emer-space-7) var(--emer-space-4);text-align:center;color:var(--emer-text-secondary);border:1px dashed var(--emer-border-strong);border-radius:var(--emer-radius-md)}
 .empty b{display:block;color:var(--emer-text-primary);margin-bottom:var(--emer-space-1)}
@@ -134,6 +136,18 @@ ol.first p{margin:0;color:var(--emer-text-secondary);font-size:var(--emer-size-s
 .gate .acts{display:grid}
 .gate .or{margin:var(--emer-space-4) 0 var(--emer-space-3);font-size:var(--emer-size-xs);color:var(--emer-text-muted)}
 .gate small{display:block;margin-top:var(--emer-space-4);color:var(--emer-text-muted);font-size:var(--emer-size-xs)}
+
+/* 초대(사람 쪽): 계정 이름·역할·만들기 한 줄, 만든 링크는 한 번만 보이는 상자 */
+form.invite{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:var(--emer-space-3);align-items:end;max-width:640px}
+form.invite + small{display:block;margin:var(--emer-space-2) 0 var(--emer-space-4);color:var(--emer-text-muted);font-size:var(--emer-size-xs)}
+.made{display:grid;gap:var(--emer-space-2);max-width:640px;margin-bottom:var(--emer-space-5);padding:var(--emer-space-4);border:1px solid var(--emer-border-subtle);border-radius:var(--emer-radius-md);background:var(--emer-surface-raised)}
+.made b{font-weight:var(--emer-weight-medium)}
+.made code{overflow-wrap:anywhere;user-select:all}
+.made .acts{display:flex}
+.made small{color:var(--emer-text-muted);font-size:var(--emer-size-xs)}
+p.bad{color:var(--emer-accent)}
+ul.orgs{list-style:none;margin:0;padding:0;display:grid;gap:var(--emer-space-2)}
+ul.orgs button{width:100%;justify-content:flex-start}
 
 /* 휴대폰 폭: 표를 줄마다 카드로 */
 @media (max-width:720px){
@@ -164,5 +178,6 @@ ol.first p{margin:0;color:var(--emer-text-secondary);font-size:var(--emer-size-s
   dl.kv{grid-template-columns:1fr}
   dl.kv dt{border-bottom:0;padding-bottom:0}
   .gate{margin-top:var(--emer-space-6);padding:var(--emer-space-5)}
+  form.invite{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

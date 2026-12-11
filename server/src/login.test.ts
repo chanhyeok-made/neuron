@@ -174,6 +174,7 @@ describe("HTTP 로그인 길", () => {
     expect(await (await read("/v1/me")).json()).toEqual({
       org: { id: org, name: "회사" }, who: "owner", kind: "person", role: "owner", roles: [{ scope: "", role: "owner" }],
       first: [{ id: "items", done: false }, { id: "agent", done: false }, { id: "people", done: false }],
+      invite: ["admin", "edit", "read"],
     });
     expect((await read("/v1/items/secret-1")).status).toBe(403);
     expect((await read("/v1/index", { "neuron-org": "org-a" })).status).toBe(401);
@@ -186,6 +187,50 @@ describe("HTTP 로그인 길", () => {
     expect((await found({ "neuron-web": "1" }, "또")).status).toBe(409);
     const member = await sessionOf(PERSON);
     expect((await fetch(`${base}/web/auth/org`, { method: "POST", headers: { cookie: member, "neuron-web": "1", "content-type": "application/json" }, body: JSON.stringify({ name: "x" }) })).status).toBe(409);
+  });
+  it("주인이 낮은 역할로 초대하고, 로그인한 사람이 초대 글로 그 계정이 되며, 받은·거둔 초대는 다시 못 쓴다", async () => {
+    const owner = await sessionOf("1111111111111111");
+    const web = (session: string, method: string, path: string, body?: unknown, h: Record<string, string> = {}) =>
+      fetch(`${base}${path}`, { method, headers: { cookie: session, "neuron-web": "1", "content-type": "application/json", ...h }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const { org } = (await (await web(owner, "POST", "/web/auth/org", { name: "팀" })).json()) as { org: string };
+    // 주인은 주인을 줄 수 없고, 모양이 아닌 이름·이미 있는 구성원은 막힌다
+    expect((await web(owner, "POST", "/v1/invites", { who: "minji", role: "owner" })).status).toBe(409);
+    expect((await web(owner, "POST", "/v1/invites", { who: "Min Ji", role: "edit" })).status).toBe(409);
+    expect((await web(owner, "POST", "/v1/invites", { who: "owner", role: "edit" })).status).toBe(409);
+    const made = await web(owner, "POST", "/v1/invites", { who: "minji", role: "edit" });
+    expect(made.status).toBe(201);
+    const { token, invite } = (await made.json()) as { token: string; invite: { id: string; state: string; expiresAt: string } };
+    expect(token).toMatch(/^ni_/);
+    expect(invite.state).toBe("open");
+    expect(new Date(invite.expiresAt).getTime() - Date.now()).toBeGreaterThan(6 * 86_400_000);
+    expect(((await (await web(owner, "GET", "/v1/invites")).json()) as { invites: { who: string; state: string }[] }).invites.map((i) => [i.who, i.state])).toEqual([["minji", "open"]]);
+    // 받는 쪽: 머리 없는 폼·틀린 글은 막히고, 맞는 글이면 minji(고치기)로 든다
+    const guest = await sessionOf("2222222222222222");
+    expect((await fetch(`${base}/web/auth/invite`, { method: "POST", headers: { cookie: guest }, body: JSON.stringify({ token }) })).status).toBe(403);
+    expect((await web(guest, "POST", "/web/auth/invite", { token: "ni_x" })).status).toBe(409);
+    const took = await web(guest, "POST", "/web/auth/invite", { token });
+    expect(await took.json()).toEqual({ ok: true, org, who: "minji" });
+    const meOf = async (session: string) => (await (await fetch(`${base}/v1/me`, { headers: { cookie: session } })).json()) as { who: string; role: string; invite: string[]; first: { done: boolean }[] };
+    expect(await meOf(guest)).toMatchObject({ who: "minji", role: "edit", invite: [] });
+    expect((await web(guest, "GET", "/v1/invites")).status).toBe(409);
+    expect((await meOf(owner)).first.map((s) => s.done)).toEqual([false, false, true]);
+    expect(await (await web(guest, "GET", "/v1/members")).json()).toEqual({ members: [{ who: "minji", kind: "person", role: "edit" }, { who: "owner", kind: "person", role: "owner" }] });
+    // 받은 초대는 다시 못 받는다
+    expect(((await (await web(await sessionOf("3333333333333333"), "POST", "/web/auth/invite", { token })).json()) as { reason: string }).reason).toBe("이미 받은 초대예요");
+    // 거둔 초대는 받지 못하고, 거둔 것을 또 거두지 못한다
+    const second = (await (await web(owner, "POST", "/v1/invites", { who: "jun", role: "read" })).json()) as { token: string; invite: { id: string } };
+    const revoked = await web(owner, "DELETE", `/v1/invites/${second.invite.id}`);
+    expect(((await revoked.json()) as { invite: { state: string } }).invite.state).toBe("revoked");
+    expect((await web(owner, "DELETE", `/v1/invites/${second.invite.id}`)).status).toBe(409);
+    expect(((await (await web(await sessionOf("3333333333333333"), "POST", "/web/auth/invite", { token: second.token })).json()) as { reason: string }).reason).toBe("거둔 초대예요");
+    // 이미 다른 조직(org-a의 han)에 든 번호도 받을 수 있고, 그 뒤로는 든 조직들을 알려 고르게 한다
+    const third = (await (await web(owner, "POST", "/v1/invites", { who: "han", role: "admin" })).json()) as { token: string };
+    const han = await sessionOf(PERSON);
+    expect((await web(han, "POST", "/web/auth/invite", { token: third.token })).status).toBe(200);
+    const both = await fetch(`${base}/v1/me`, { headers: { cookie: han } });
+    expect(both.status).toBe(401);
+    expect(((await both.json()) as { orgs: { id: string; name: string | null }[] }).orgs).toEqual(expect.arrayContaining([{ id: "org-a", name: null }, { id: org, name: "팀" }]));
+    expect(await (await fetch(`${base}/v1/me`, { headers: { cookie: han, "neuron-org": org } })).json()).toMatchObject({ who: "han", role: "admin", invite: ["edit", "read"] });
   });
   it("틀린 돌아옴은 400이고 로그인 중 쿠키를 지운다", async () => {
     const r = await fetch(`${base}/web/auth/callback?code=x&state=y`, { redirect: "manual" });

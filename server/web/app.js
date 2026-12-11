@@ -3,10 +3,14 @@
 // 받은 글은 모두 textContent로 넣는다(항목 글이 스크립트가 되지 않게, CSP도 같은 뜻).
 // 열쇠는 이 탭의 sessionStorage에만 두고 주소에 싣지 않는다. 열쇠가 없으면 로그인 세션 쿠키(HttpOnly)로 부른다.
 // 로그인 단추는 서버가 401에 로그인 길(login)을 알렸을 때만 그린다.
-const KEY = "neuron-key";
+// 여러 조직에 든 사람은 고른 조직 id를 이 브라우저(localStorage)에 두고 neuron-org 머리로 싣는다(비밀이 아니다).
+// 초대 글(#invite=…)은 주소에서 곧 걷어 이 탭에만 두고, 로그인을 다녀와서 받는다.
+const KEY = "neuron-key", ORG = "neuron-org", INVITE = "neuron-invite";
 const $m = document.getElementById("m"), $live = document.getElementById("live");
 const $nav = document.getElementById("nav"), $out = document.getElementById("out"), $me = document.getElementById("me");
 const key = () => sessionStorage.getItem(KEY);
+const org = () => localStorage.getItem(ORG);
+const heads = () => (key() ? { authorization: "Bearer " + key() } : org() ? { "neuron-org": org() } : {});
 const enc = encodeURIComponent;
 
 /** 요소 만들기: 글은 textContent, 아이는 노드나 글 */
@@ -39,15 +43,25 @@ const empty = (title, why) => el("div", { class: "empty", role: "status" }, el("
 const page = (h, ...rest) => [el("div", { class: "head" }, el("div", {}, ...h)), ...rest];
 const h1 = (t) => el("h1", { tabindex: "-1" }, t);
 
-class HttpError extends Error { constructor(status, msg, login, found) { super(msg); this.status = status; this.login = login; this.found = found; } }
-async function get(path) {
+class HttpError extends Error {
+  constructor(status, msg, body = {}) {
+    super(msg); this.status = status;
+    this.login = typeof body.login === "string" ? body.login : undefined;
+    this.found = typeof body.found === "string" ? body.found : undefined;
+    this.orgs = Array.isArray(body.orgs) ? body.orgs : undefined;
+  }
+}
+/** 부르기: 쓰기(GET 아닌 것)는 로그인 세션이 받도록 neuron-web 머리를 단다 */
+async function call(method, path, data) {
   let r;
-  try { r = await fetch(path, { headers: key() ? { authorization: "Bearer " + key() } : {} }); }
+  const headers = { ...heads(), ...(method === "GET" ? {} : { "neuron-web": "1", "content-type": "application/json" }) };
+  try { r = await fetch(path, { method, headers, ...(data === undefined ? {} : { body: JSON.stringify(data) }) }); }
   catch { throw new HttpError(0, "서버에 닿지 못했어요. 연결을 확인해 주세요."); }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new HttpError(r.status, body.error || body.reason || "요청이 막혔어요", typeof body.login === "string" ? body.login : undefined, typeof body.found === "string" ? body.found : undefined);
+  if (!r.ok) throw new HttpError(r.status, body.reason || body.error || "요청이 막혔어요", body);
   return body;
 }
+const get = (path) => call("GET", path);
 
 // 나와 내 조직(GET /v1/me): 처음 한 번 읽고, 열쇠·로그인·조직이 바뀌면 다시 읽는다
 let me = null;
@@ -63,15 +77,17 @@ function drawMe() {
 const FIRST = {
   items: ["기본 원칙 받기", "에이전트가 원칙·규칙·메모리를 올리면 여기 색인에 줄로 쌓이고 체크돼요."],
   agent: ["에이전트 잇기", "에이전트를 구성원으로 더하고 열쇠를 주면, 이 조직의 원칙을 읽고 바꿈을 제안해요. 웹에서 잇는 길은 다음 걸음에 열려요."],
-  people: ["사람 초대", "함께 볼 사람을 초대하면 제안을 같이 승인해요. 웹 초대는 다음 걸음에 열려요."],
+  people: ["사람 초대", "함께 볼 사람을 초대하면 제안을 같이 승인해요.", "#/people", "사람 초대하기"],
 };
 function firstPath(steps) {
   const left = steps.filter((s) => !s.done).length;
   return [el("h2", {}, "시작하기 · " + (steps.length - left) + "/" + steps.length),
     el("ol", { class: "first", "aria-label": "시작하기" }, steps.map((s) => {
-      const [name, how] = FIRST[s.id] || [s.id, ""];
+      const [name, how, href, go] = FIRST[s.id] || [s.id, ""];
+      // 하는 길은 서버가 그 일을 허락했을 때만 그린다(사람 초대는 me.invite)
+      const can = href && !s.done && s.id === "people" && me && me.invite.length;
       return el("li", { class: s.done ? "done" : undefined }, el("span", { class: "mark", "aria-hidden": "true" }, s.done ? "✓" : ""),
-        el("b", {}, name, el("span", { class: "sr" }, s.done ? " (했어요)" : " (아직)")), el("p", {}, how));
+        el("b", {}, name, el("span", { class: "sr" }, s.done ? " (했어요)" : " (아직)")), el("p", {}, how, can ? [" ", link(go + " ›", href)] : null));
     }))];
 }
 
@@ -191,6 +207,17 @@ const views = {
         { name: "단계", get: (e) => e.stage }, { name: "때", get: (e) => when(e.at) },
       ], events) : empty("사건이 없어요", "제안이 생기고 표가 오가면 여기에 쌓여요."));
   },
+  async people() {
+    const [{ members }, inv] = await Promise.all([get("/v1/members"), me && me.invite.length ? get("/v1/invites") : null]);
+    const kindText = (k) => (k === "agent" ? "에이전트" : "사람");
+    return page([h1("사람"), el("p", { class: "sub" }, "이 조직의 구성원과 보낸 초대예요.")],
+      el("h2", {}, "구성원 " + members.length),
+      table("구성원", [
+        { name: "계정", role: "key", get: (m) => el("span", { class: "mono" }, m.who) }, { name: "종류", get: (m) => tag(kindText(m.kind)) },
+        { name: "역할", role: "main", get: (m) => (m.role ? ROLE[m.role] || m.role : "—") },
+      ], members),
+      inv ? inviting(inv.invites) : el("p", { class: "muted" }, "초대는 조직의 주인·관리만 해요."));
+  },
   async policy(scope) {
     const g = await get("/v1/policy" + (scope ? "?scope=" + enc(scope) : ""));
     return page([h1("정책"), el("p", { class: "sub" }, (g.scope || "조직") + " 범위에서 어떤 바꿈이 어떤 승인 단계를 거치는지예요.")],
@@ -201,7 +228,90 @@ const views = {
   },
 };
 
-function gate(note, login) {
+// 초대: 만들기 칸(역할은 서버가 허락한 것만, me.invite)과 보낸 초대들. 만든 링크는 이때 한 번만 보인다
+const INVITE_STATE = { open: ["열림", "warn"], used: ["받음", "ok"], revoked: ["거둠"], expired: ["끝남", "bad"] };
+function inviting(invites) {
+  const who = el("input", { id: "iw", type: "text", required: true, maxlength: "100", autocomplete: "off", autocapitalize: "none", spellcheck: "false", pattern: "[a-z0-9][a-z0-9._\\-]*", placeholder: "예: minji", "aria-describedby": "iw-note" });
+  const role = el("select", { id: "ir" }, me.invite.map((r) => el("option", { value: r }, ROLE[r] || r)));
+  const go = el("button", { type: "submit" }, "초대 링크 만들기");
+  const out = el("div", { role: "status" });
+  const form = el("form", { class: "invite" },
+    el("div", {}, el("label", { for: "iw" }, "계정 이름"), who), el("div", {}, el("label", { for: "ir" }, "역할"), role), go);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    go.disabled = true; out.replaceChildren("만드는 중");
+    try {
+      const r = await call("POST", "/v1/invites", { who: who.value.trim(), role: role.value });
+      const url = location.origin + "/web#invite=" + r.token;
+      const copy = el("button", { type: "button", class: "line" }, "복사");
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(url); copy.textContent = "복사했어요"; } catch { copy.textContent = "직접 골라 복사해요"; } };
+      out.replaceChildren(el("div", { class: "made" }, el("b", {}, r.invite.who + "에게 보낼 링크"),
+        el("code", { class: "mono" }, url), el("div", { class: "acts" }, copy),
+        el("small", {}, "이 링크는 지금만 보여요. ", when(r.invite.expiresAt), "까지 한 번 쓸 수 있어요. 받은 사람은 Emer로 로그인해 들어와요.")));
+      who.value = "";
+      list.replaceChildren(drawInvites([r.invite, ...shown]));
+    } catch (x) { out.replaceChildren(el("p", { class: "bad" }, x.message)); }
+    go.disabled = false;
+  };
+  let shown = invites;
+  const list = el("div");
+  function drawInvites(rows) {
+    shown = rows;
+    return rows.length ? table("초대", [
+      { name: "계정", role: "key", get: (i) => el("span", { class: "mono" }, i.who) },
+      { name: "역할", get: (i) => ROLE[i.role] || i.role },
+      { name: "상태", role: "main", get: (i) => tag(...(INVITE_STATE[i.state] || [i.state])) },
+      { name: "기한", get: (i) => when(i.expiresAt) },
+      { name: "다루기", get: (i) => (i.state === "open" ? revoke(i) : null) },
+    ], rows) : empty("보낸 초대가 없어요", "위에서 계정 이름과 역할을 골라 링크를 만들어 보내요.");
+  }
+  const revoke = (i) => {
+    const b = el("button", { type: "button", class: "line" }, "거두기");
+    b.onclick = async () => {
+      b.disabled = true;
+      try { const r = await call("DELETE", "/v1/invites/" + enc(i.id)); list.replaceChildren(drawInvites(shown.map((x) => (x.id === i.id ? r.invite : x)))); $live.textContent = i.who + " 초대를 거뒀어요"; }
+      catch (x) { b.disabled = false; $live.textContent = x.message; }
+    };
+    return b;
+  };
+  list.replaceChildren(drawInvites(invites));
+  return [el("h2", {}, "초대"), form, el("small", { id: "iw-note" }, "계정 이름은 영문 소문자·숫자로 시작하고 . _ - 까지 써요. 받은 사람이 이 이름으로 들어와요."), out, list];
+}
+
+// 초대 받기: 로그인한 세션으로 받는다. 로그인이 없으면 로그인을 다녀와 다시 여기로 온다(글은 이 탭에 남는다)
+async function accepting(token) {
+  try {
+    const r = await call("POST", "/web/auth/invite", { token });
+    sessionStorage.removeItem(INVITE);
+    localStorage.setItem(ORG, r.org);
+    me = null; location.hash = "#/index";
+    return true;
+  } catch (e) {
+    if (e.status === 401 && e.login) { gate("초대를 받았어요. Emer로 로그인하면 이 조직에 들어가요.", e.login, true); return false; }
+    sessionStorage.removeItem(INVITE);
+    const next = el("button", { type: "button" }, "계속");
+    next.onclick = () => { location.hash = "#/index"; route(); };
+    $m.replaceChildren(el("section", { class: "state bad", role: "alert" }, h1("초대를 받지 못했어요"), el("p", {}, e.message), el("div", { class: "acts" }, next)));
+    $nav.hidden = true; me = null; drawMe();
+    return false;
+  }
+}
+
+// 여러 조직에 든 사람: 서버가 알린 조직들(orgs)에서 하나를 고른다
+function choosing(orgs) {
+  localStorage.removeItem(ORG);
+  $m.replaceChildren(el("section", { class: "gate", "aria-labelledby": "gate-h" },
+    el("h1", { id: "gate-h", tabindex: "-1" }, "어느 조직을 열까요"),
+    el("p", {}, "로그인한 계정이 여러 조직에 들어 있어요. 나가기를 누르면 다시 골라요."),
+    el("ul", { class: "orgs" }, orgs.map((o) => {
+      const b = el("button", { type: "button", class: "line" }, o.name || o.id);
+      b.onclick = () => { localStorage.setItem(ORG, o.id); me = null; route(); };
+      return el("li", {}, b);
+    }))));
+  $nav.hidden = true; $out.hidden = false; me = null; drawMe();
+}
+
+function gate(note, login, keyless) {
   const input = el("input", { id: "k", type: "password", autocomplete: "off", required: true, placeholder: "nk_로 시작하는 열쇠", "aria-describedby": "k-note" });
   const form = el("form", {}, el("div", {}, el("label", { for: "k" }, "열쇠"), input), el("button", { type: "submit" }, "열기"));
   form.onsubmit = (e) => { e.preventDefault(); const v = input.value.trim(); if (!v) return; sessionStorage.setItem(KEY, v); input.value = ""; me = null; route(); };
@@ -209,8 +319,8 @@ function gate(note, login) {
     el("h1", { id: "gate-h", tabindex: "-1" }, login ? "로그인" : "열쇠로 열기"),
     el("p", {}, note || (login ? "조직의 원칙·규칙·메모리를 읽는 곳이에요. Emer로 로그인하거나 받은 열쇠를 넣어 열어요." : "조직의 원칙·규칙·메모리를 읽는 곳이에요. 받은 열쇠를 넣어 열어요.")),
     login ? el("div", { class: "acts" }, link("Emer로 로그인", login, "btn")) : null,
-    login ? el("p", { class: "or" }, "또는 열쇠로") : null,
-    form, el("small", { id: "k-note" }, "열쇠는 이 탭에만 두고, 탭을 닫거나 '나가기'를 누르면 지워요.")));
+    login && !keyless ? el("p", { class: "or" }, "또는 열쇠로") : null,
+    keyless ? null : [form, el("small", { id: "k-note" }, "열쇠는 이 탭에만 두고, 탭을 닫거나 '나가기'를 누르면 지워요.")]));
   $nav.hidden = true; $out.hidden = true; me = null; drawMe();
   if (!login) input.focus();
 }
@@ -227,9 +337,8 @@ function founding(path) {
     if (!name) return;
     go.disabled = true; note.textContent = "만드는 중";
     try {
-      const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "neuron-web": "1" }, body: JSON.stringify({ name }) });
-      const b = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(b.reason || b.error || "만들지 못했어요");
+      const b = await call("POST", path, { name });
+      localStorage.setItem(ORG, b.org);
       location.hash = "#/index"; me = null; route();
     } catch (x) { note.textContent = x.message; go.disabled = false; }
   };
@@ -251,6 +360,7 @@ function failed(e) {
     const had = key();
     sessionStorage.removeItem(KEY);
     if (e.found && !had) return founding(e.found);
+    if (e.orgs && !had) return choosing(e.orgs);
     return gate(had ? "열쇠가 맞지 않거나 끝났어요. 다시 넣어 주세요." : undefined, e.login);
   }
   const retry = el("button", { type: "button" }, "다시 하기");
@@ -269,6 +379,8 @@ async function route() {
     else a.removeAttribute("aria-current");
   }
   loading();
+  const invite = sessionStorage.getItem(INVITE);
+  if (invite && !key() && !(await accepting(invite))) return;
   try {
     if (!me) { me = await get("/v1/me"); drawMe(); }
     const nodes = await views[view](arg ? decodeURIComponent(arg) : undefined);
@@ -279,6 +391,9 @@ async function route() {
   if (!$m.contains(document.activeElement)) $m.querySelector("h1")?.focus({ preventScroll: true });
 }
 // 나가기: 탭의 열쇠를 지우고 로그인 세션도 닫는다(로그인을 달지 않은 서버의 404는 상관없다)
-$out.onclick = async () => { sessionStorage.removeItem(KEY); me = null; await fetch("/web/auth/logout", { method: "POST" }).catch(() => {}); route(); };
+$out.onclick = async () => { sessionStorage.removeItem(KEY); localStorage.removeItem(ORG); me = null; await fetch("/web/auth/logout", { method: "POST" }).catch(() => {}); route(); };
+// 초대 링크로 왔으면 글을 이 탭에 옮기고 주소에서 걷는다(주소창·방문 기록에 남지 않게)
+const came = /^#invite=([\w-]+)$/.exec(location.hash);
+if (came) { sessionStorage.setItem(INVITE, came[1]); history.replaceState(null, "", location.pathname + "#/index"); }
 window.onhashchange = route;
 route();

@@ -35,6 +35,17 @@ const EMPTY_KEY = await d.issueKey({ org: "empty" }, "web");
 const founded = await d.foundOrg("00000000000000aa", "새 회사");
 if (!founded.ok) throw new Error(`빈 조직을 만들지 못했어요: ${founded.reason}`);
 const FOUNDER_KEY = await d.issueKey({ org: founded.org, who: "owner" }, "web-owner");
+// 사람 쪽(걸음 5b): 다른 빈 조직에 받은 초대 하나(구성원이 됨)·열린 초대 하나·거둔 초대 하나
+const team = await d.foundOrg("00000000000000bb", "초대 해 본 팀");
+if (!team.ok) throw new Error(`조직을 만들지 못했어요: ${team.reason}`);
+const teamOwner = { org: team.org, who: "owner" };
+const TEAM_KEY = await d.issueKey(teamOwner, "web-team");
+const took = await d.invite(teamOwner, "minji", "edit");
+const left = await d.invite(teamOwner, "jun", "read");
+const dropped = await d.invite(teamOwner, "sora", "admin");
+if (!took.ok || !left.ok || !dropped.ok) throw new Error("초대를 만들지 못했어요");
+if (!(await d.acceptInvite("00000000000000cc", took.token)).ok || !(await d.revokeInvite(teamOwner, dropped.invite.id)).ok) throw new Error("초대를 받거나 거두지 못했어요");
+const INVITE_TOKEN = left.token;
 const me = { org: "demo" };
 const items = [
   { id: "principle:meta.one-source", kind: "principle", line: "같은 사실·결정은 한 곳에 두고, 나머지는 가리킨다.", body: { why: "두 곳에 두면 곧 어긋나요.", how: "정본은 한 곳, 나머지는 거기서 만들거나 가리키기만 해요.", layer: "meta" } },
@@ -94,7 +105,7 @@ await cdp("Page.enable");
 await cdp("Runtime.enable");
 
 const SIZES = { pc: { width: 1280, height: 800, mobile: false }, phone: { width: 390, height: 844, mobile: true } } as const;
-type Page = { name: string; key: string | null; hash: string; before?: string };
+type Page = { name: string; key: string | null; hash: string; before?: string; invite?: string };
 const PAGES: Page[] = [
   { name: "01-gate", key: null, hash: "" },
   { name: "02-index", key: KEY, hash: "#/index" },
@@ -109,16 +120,23 @@ const PAGES: Page[] = [
   { name: "11-loading", key: KEY, hash: "#/index", before: "loading()" },
   { name: "13-first-path", key: FOUNDER_KEY, hash: "#/index" },
   { name: "14-first-policy", key: FOUNDER_KEY, hash: "#/policy" },
+  { name: "15-people", key: TEAM_KEY, hash: "#/people" },
+  // 초대 링크 만들기를 누른 뒤: 링크는 이때 한 번만 보인다
+  { name: "16-invite-made", key: TEAM_KEY, hash: "#/people", before: `(async () => { document.getElementById("iw").value = "hana"; document.querySelector("form.invite button").click();
+    for (let i = 0; i < 50 && !document.querySelector(".made"); i++) await new Promise((r) => setTimeout(r, 60)); })()` },
+  // 초대 링크로 왔지만 로그인 전: 로그인 단추만(열쇠 칸 없음)
+  { name: "17-invite-login", key: null, hash: "#/index", invite: INVITE_TOKEN },
 ];
 
 async function open(pg: Page) {
   await cdp("Page.navigate", { url: `${BASE}/web` });
   // 화면 스크립트가 다 실릴 때까지(route가 생길 때까지) 기다린다
   for (let i = 0; i < 50 && !(await js<boolean>(`document.readyState === "complete" && typeof route === "function"`).catch(() => false)); i++) await new Promise((r) => setTimeout(r, 60));
-  await js(`sessionStorage.clear(); ${pg.key ? `sessionStorage.setItem("neuron-key", ${JSON.stringify(pg.key)});` : ""} const h = window.onhashchange; window.onhashchange = null; location.hash = ${JSON.stringify(pg.hash || "#/")}; setTimeout(() => { window.onhashchange = h; }, 100); route(); true`);
+  // 같은 주소(해시만 다름)로 가면 쪽을 다시 싣지 않으므로 앞 쪽의 나(me)를 비운다
+  await js(`sessionStorage.clear(); localStorage.clear(); me = null; ${pg.key ? `sessionStorage.setItem("neuron-key", ${JSON.stringify(pg.key)});` : ""} ${pg.invite ? `sessionStorage.setItem("neuron-invite", ${JSON.stringify(pg.invite)});` : ""} const h = window.onhashchange; window.onhashchange = null; location.hash = ${JSON.stringify(pg.hash || "#/")}; setTimeout(() => { window.onhashchange = h; }, 100); route(); true`);
   // 주소를 바꿀 때 hashchange로 route가 한 번 더 돌면 포커스를 뺏으므로 위에서 잠시 끈다
   await settle();
-  if (pg.before) await js(`${pg.before}; true`);
+  if (pg.before) await js(pg.before);
 }
 
 const fails: string[] = [];
@@ -179,6 +197,20 @@ const first = await js<{ me: string; steps: number; done: number; empty: boolean
 if (!first.me.includes("새 회사") || !first.me.includes("owner") || !first.me.includes("주인")) fail("13-first-path", `머리에 조직 이름·나·역할이 없어요: "${first.me}"`);
 if (first.steps !== 3 || first.done !== 0) fail("13-first-path", `할 일 셋이 모두 아직이어야 해요(${first.steps}개 중 ${first.done}개 함)`);
 if (!first.empty) fail("13-first-path", "빈 색인 상태가 없어요");
+if (!(await js<boolean>(`!!document.querySelector('ol.first a[href="#/people"]')`))) fail("13-first-path", "주인에게 사람 초대 길이 없어요");
+// 사람 쪽(걸음 5b): 구성원 둘, 역할은 서버가 허락한 셋만, 초대 상태가 사람 말로, 열린 초대만 거두기
+await open(PAGES.find((x) => x.name === "15-people")!);
+const ppl = await js<{ tables: number; members: number; roles: string[]; states: string[]; revoke: number }>(`(() => { const t = document.querySelectorAll("main table");
+  return { tables: t.length, members: t[0] ? t[0].querySelectorAll("tbody tr").length : 0, roles: [...document.querySelectorAll("#ir option")].map((o) => o.textContent),
+    states: t[1] ? [...t[1].querySelectorAll("tbody .tag")].map((e) => e.textContent) : [], revoke: t[1] ? [...t[1].querySelectorAll("tbody button")].filter((b) => b.textContent === "거두기").length : 0 }; })()`);
+if (ppl.tables !== 2 || ppl.members !== 2) fail("15-people", `구성원 표(2줄)와 초대 표가 있어야 해요(표 ${ppl.tables}, 구성원 ${ppl.members})`);
+if (ppl.roles.join(",") !== "관리,고치기,읽기") fail("15-people", `초대 역할은 관리·고치기·읽기여야 해요: ${ppl.roles.join(",")}`);
+if (["받음", "열림", "거둠"].some((w) => !ppl.states.includes(w)) || ppl.revoke !== ppl.states.filter((x) => x === "열림").length) fail("15-people", `초대 상태(받음·열림·거둠)와 열린 것만 거두기: ${ppl.states.join(",")} / 거두기 ${ppl.revoke}`);
+await open(PAGES.find((x) => x.name === "16-invite-made")!);
+if (!(await js<boolean>(`/#invite=ni_[\\w-]+$/.test(document.querySelector(".made code")?.textContent || "")`))) fail("16-invite-made", "만든 초대 링크가 안 보여요");
+await open(PAGES.find((x) => x.name === "17-invite-login")!);
+const inv = await js<{ login: boolean; keyForm: boolean; kept: boolean }>(`({ login: !!document.querySelector('.gate a[href="/web/auth/login"]'), keyForm: !!document.querySelector(".gate form"), kept: !!sessionStorage.getItem("neuron-invite") })`);
+if (!inv.login || inv.keyForm || !inv.kept) fail("17-invite-login", `로그인 단추만 있고 초대 글은 남아야 해요(로그인 ${inv.login}, 열쇠 칸 ${inv.keyForm}, 남음 ${inv.kept})`);
 await open(PAGES.find((x) => x.name === "14-first-policy")!);
 const pol = await js<{ rows: number; jsonOutside: number; text: string }>(`({ rows: document.querySelectorAll("tbody tr").length, jsonOutside: [...document.querySelectorAll("main pre")].filter((e) => !e.closest("details")).length, text: document.querySelector("tbody").textContent })`);
 if (pol.rows !== 3 || pol.jsonOutside) fail("14-first-policy", `정책은 줄 셋을 JSON 없이 그려야 해요(줄 ${pol.rows}, 드러난 JSON ${pol.jsonOutside})`);
@@ -189,7 +221,7 @@ await open(PAGES[1]!);
 // 쪽 맨 위에서 시작한다(경로를 바꾸면 화면이 h1에 포커스를 두므로, 처음 들어온 사람처럼 문서 처음으로 옮긴다)
 await js(`const r = document.documentElement; r.tabIndex = -1; r.focus(); r.removeAttribute("tabindex"); true`);
 const seen: string[] = [];
-for (let i = 0; i < 8; i++) {
+for (let i = 0; i < 10; i++) {
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   const f = await js<{ label: string; outline: string }>(`(() => { const e = document.activeElement; const ring = e.closest("tr.go") || e; return { label: e.tagName + ":" + (e.textContent || e.id || "").trim().slice(0, 16), outline: getComputedStyle(ring).outlineStyle }; })()`);

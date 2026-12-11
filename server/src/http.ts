@@ -118,6 +118,9 @@ export const LOGIN_PATH = "/web/auth/login";
 /** 로그인한 사람이 새 조직을 만드는 길(POST { name }, neuron-web 머리) */
 export const FOUND_PATH = "/web/auth/org";
 
+/** 로그인한 사람이 초대를 받는 길(POST { token }, neuron-web 머리) */
+export const INVITE_PATH = "/web/auth/invite";
+
 /** 로그인 길(/web/auth/*): 다룬 길이면 true. 로그인을 달지 않은 서버는 404 */
 async function serveLogin(d: Door, login: Login | undefined, url: URL, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   if (!url.pathname.startsWith("/web/auth/")) return false;
@@ -151,6 +154,16 @@ async function serveLogin(d: Door, login: Login | undefined, url: URL, req: Inco
     send(res, r.ok ? 201 : 409, r);
     return true;
   }
+  if (path === "invite" && req.method === "POST") {
+    const number = login.session(req.headers.cookie);
+    if (!number) { send(res, 401, { error: "로그인 세션이 없어요", login: LOGIN_PATH }); return true; }
+    if (req.headers["neuron-web"] !== "1") { send(res, 403, { error: "neuron-web 머리가 있어야 해요" }); return true; }
+    const o = (await json(req)) as Record<string, unknown> | undefined;
+    if (typeof o?.token !== "string" || !o.token) { send(res, 400, { error: "token은 글이어야 해요" }); return true; }
+    const r = await d.acceptInvite(number, o.token);
+    send(res, r.ok ? 200 : 409, r);
+    return true;
+  }
   if (path === "logout" && req.method === "POST") {
     res.writeHead(200, { "content-type": "application/json", "set-cookie": login.logout() });
     res.end(JSON.stringify({ ok: true }));
@@ -175,8 +188,11 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버).
       // 로그인 세션의 번호가 어느 조직에도 없으면 새 조직을 만드는 길도 알린다
       if (typeof caller === "string") {
-        const found = login && caller === NO_ORG && !req.headers.authorization ? { found: FOUND_PATH } : {};
-        return send(res, 401, login ? { error: caller, login: LOGIN_PATH, ...found } : { error: caller });
+        const number = login && !req.headers.authorization ? login.session(req.headers.cookie) : undefined;
+        const found = number && caller === NO_ORG ? { found: FOUND_PATH } : {};
+        // 로그인한 번호가 여러 조직에 들었거나 고른 조직에 없으면 든 조직들을 알린다: 화면은 이 칸이 있을 때만 조직 고르기를 그린다
+        const orgs = number && caller !== NO_ORG ? await d.numberOrgs(number) : [];
+        return send(res, 401, login ? { error: caller, login: LOGIN_PATH, ...found, ...(orgs.length ? { orgs } : {}) } : { error: caller });
       }
       // 그리기는 읽기만 한다(그린 것을 저장하지 않는다): 읽기만 허락한 확인표도 부른다
       if (url.pathname === "/v1/renders") {
@@ -199,6 +215,10 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
           return send(res, 200, { ok: true, ...(await d.importMemory(caller, book, v.intro, v.rows, v.why)) });
         }
         return send(res, 405, { error: "없는 동작이에요" });
+      }
+      if (url.pathname === "/v1/members") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        return send(res, 200, { members: await d.members(caller) });
       }
       const mb = /^\/v1\/members\/([^/]+)(\/keys|\/number)?$/.exec(url.pathname);
       if (mb) {
@@ -248,6 +268,19 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
           const r = await d.vote(caller, id, { decision: o.decision, ...(typeof o.why === "string" ? { why: o.why } : {}), onBehalf: o.onBehalf === true });
           return send(res, blockedCode(r), r);
         }
+        return send(res, 405, { error: "없는 동작이에요" });
+      }
+      const inv = /^\/v1\/invites(?:\/([^/]+))?$/.exec(url.pathname);
+      if (inv) {
+        if (!inv[1] && req.method === "GET") { const r = await d.invites(caller); return send(res, blockedCode(r), r); }
+        if (!inv[1] && req.method === "POST") {
+          const o = ((await json(req)) ?? {}) as Record<string, unknown>;
+          if (typeof o.who !== "string") return send(res, 400, { error: "who는 글이어야 해요" });
+          if (!(ROLES as readonly string[]).includes(o.role as string)) return send(res, 400, { error: `role은 ${ROLES.join("·")}예요` });
+          const r = await d.invite(caller, o.who, o.role as Role);
+          return send(res, r.ok ? 201 : blockedCode(r), r);
+        }
+        if (inv[1] && req.method === "DELETE") { const r = await d.revokeInvite(caller, decodeURIComponent(inv[1])); return send(res, blockedCode(r), r); }
         return send(res, 405, { error: "없는 동작이에요" });
       }
       if (url.pathname === "/v1/me") {

@@ -31,4 +31,6 @@ export type Me = {
   role: Role | null;
   roles: { scope: string; role: Role }[];
   first: FirstStep[];
+  /** 초대로 줄 수 있는 역할(빈 목록이면 초대하지 못한다): 화면은 이것이 있을 때만 초대 칸을 그린다 */
+  invite: Role[];
 };
