@@ -201,3 +201,6 @@ details.edit > :not(summary){margin:var(--emer-space-4)}
   form.invite{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.limit{margin:0;padding:var(--emer-space-2) var(--emer-space-6);border-bottom:2px solid var(--emer-state-warning);background:var(--emer-surface-base)}
+.limit a{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0}
+@media (max-width:720px){.limit{padding:var(--emer-space-2) var(--emer-space-4)}}

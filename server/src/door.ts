@@ -11,6 +11,7 @@ import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
 import { firstPath, type Me, orgRole } from "./me";
+import { planUse, plans, RENDER_DAYS } from "./plan";
 import { ORG_SCOPE, type Role } from "./policy";
 import { type Caller, ID, NUMBER, WHO } from "./shapes";
 
@@ -85,6 +86,16 @@ export function door(sql: Sql) {
 
   return {
     /** 조직 만들기(가입이 부른다): 기본 정책 묶음이 함께 들어간다. 이미 있으면 그대로 */
+    /** 주입 요청 하나를 센다(그리기를 받을 때): 오늘 줄에 하나 더한다. 플랜 한도의 주입 요청 수는 이 줄들의 최근 합이다 */
+    async countRender(c: Caller): Promise<void> {
+      await asOrg(c.org, (s) => s.query("insert into render_days(org_id, day, n) values ($1, current_date, 1) on conflict (org_id, day) do update set n = render_days.n + 1", [c.org]));
+    },
+    /** 조직의 플랜 바꾸기(서비스 길, 결제가 붙기 전에는 운영이 손으로): plans.json에 없는 플랜은 짐작하지 않고 막는다 */
+    async setPlan(org: string, plan: string): Promise<{ ok: true } | Blocked> {
+      if (!Object.hasOwn(plans, plan)) return { ok: false, blocked: true, reason: `모르는 플랜이에요: ${plan} (있는 것: ${Object.keys(plans).join("·")})` };
+      const r = await asOrg(org, (s) => s.query<{ id: string }>("update orgs set plan = $2 where id = $1 returning id", [org, plan]));
+      return r.length ? { ok: true } : { ok: false, blocked: true, reason: `없는 조직이에요: ${org}` };
+    },
     async createOrg(org: string, plan = "free"): Promise<void> {
       if (!ID.test(org)) throw new Error(`조직 id 모양이 아니에요: ${org}`);
       await asOrg(org, (s) => s.query("insert into orgs(id, plan) values ($1, $2) on conflict (id) do nothing", [org, plan]));
@@ -345,10 +356,14 @@ export function door(sql: Sql) {
     async me(c: Caller): Promise<Me> {
       return asOrg(c.org, async (s) => {
         const [o] = await s.query<{ name: string | null }>("select name from orgs where id = $1", [c.org]);
-        const [n] = await s.query<{ items: number | string; agents: number | string; people: number | string }>(
+        const [n] = await s.query<{ items: number | string; agents: number | string; people: number | string; agent_keys: number | string; renders: number | string; plan: string }>(
           `select (select count(*) from items where org_id = $1) as items,
                   (select count(*) from members where org_id = $1 and kind = 'agent') as agents,
-                  (select count(*) from members where org_id = $1 and kind = 'person') as people`, [c.org]);
+                  (select count(*) from members where org_id = $1 and kind = 'person') as people,
+                  (select count(*) from keys k join members m on m.org_id = k.org_id and m.who = k.who
+                    where k.org_id = $1 and m.kind = 'agent' and k.revoked_at is null) as agent_keys,
+                  (select coalesce(sum(n), 0) from render_days where org_id = $1 and day > current_date - $2::int) as renders,
+                  (select plan from orgs where id = $1) as plan`, [c.org, RENDER_DAYS]);
         const [m] = c.who ? await s.query<{ kind: "person" | "agent" }>("select kind from members where org_id = $1 and who = $2", [c.org, c.who]) : [];
         const roles = c.who ? await s.query<{ scope: string; role: Role }>("select scope, role from roles where org_id = $1 and who = $2 order by scope, role", [c.org, c.who]) : [];
         return {
@@ -357,6 +372,7 @@ export function door(sql: Sql) {
           first: firstPath({ items: Number(n!.items), agents: Number(n!.agents), people: Number(n!.people) }),
           give: await mayGive(s, c),
           propose: !!c.who && !c.readOnly,
+          plan: planUse(n!.plan, { people: Number(n!.people), agentKeys: Number(n!.agent_keys), items: Number(n!.items), renders: Number(n!.renders) }),
         };
       });
     },

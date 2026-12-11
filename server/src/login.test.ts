@@ -175,6 +175,10 @@ describe("HTTP 로그인 길", () => {
       org: { id: org, name: "회사" }, who: "owner", kind: "person", role: "owner", roles: [{ scope: "", role: "owner" }],
       first: [{ id: "items", done: false }, { id: "agent", done: false }, { id: "people", done: false }],
       give: ["admin", "edit", "read"], propose: true,
+      // 스스로 만든 조직은 개인 무료 플랜으로 시작하고, 만든 사람 하나가 사람 자리 하나를 쓴다
+      plan: { id: "free", name: "개인 무료", known: true, reached: [], lines: [
+        { id: "people", used: 1, limit: 3, reached: false }, { id: "agentKeys", used: 0, limit: 5, reached: false },
+        { id: "items", used: 0, limit: 1000, reached: false }, { id: "renders", used: 0, limit: 5000, reached: false }] },
     });
     expect((await read("/v1/items/secret-1")).status).toBe(403);
     expect((await read("/v1/index", { "neuron-org": "org-a" })).status).toBe(401);

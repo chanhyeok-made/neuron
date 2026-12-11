@@ -200,6 +200,8 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (!render) return send(res, 501, { error: "이 서버는 그리기를 달지 않았어요" });
         const v = renderRequestIn(await json(req));
         if (typeof v === "string") return send(res, 400, { error: v });
+        // 주입 요청을 센다(플랜 한도): 세기가 실패해도 그리기는 그대로 준다(한 부분의 실패는 그 안에)
+        await d.countRender(caller).catch((e: unknown) => console.error(`neuron: 주입 요청을 세지 못했어요(${caller.org}): ${e instanceof Error ? e.message : String(e)}`));
         const [items, links] = await Promise.all([d.listItems(caller), d.links(caller)]);
         return send(res, 200, render(v, items, links));
       }

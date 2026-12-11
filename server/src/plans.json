@@ -1,0 +1,5 @@
+{
+  "free": { "name": "개인 무료", "limits": { "people": 3, "agentKeys": 5, "items": 1000, "renders": 5000 } },
+  "team": { "name": "팀", "limits": { "people": 25, "agentKeys": 50, "items": 10000, "renders": 100000 } },
+  "org": { "name": "조직", "limits": { "people": null, "agentKeys": null, "items": null, "renders": null } }
+}

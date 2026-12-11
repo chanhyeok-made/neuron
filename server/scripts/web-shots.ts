@@ -64,6 +64,12 @@ const soloOwner = { org: solo.org, who: "owner" };
 const SOLO_KEY = await d.issueKey(soloOwner, "web-solo");
 const soloP = await d.propose(soloOwner, { action: "policy", scope: "", lines: [{ id: "default", match: {}, steps: [{ approvers: { role: "admin" }, need: 2 }] }, { id: "default-policy", match: { actions: ["policy"] }, steps: [{ approvers: { role: "owner" }, need: 1 }] }], origin: { kind: "hand" } });
 if (!soloP.ok) throw new Error("정책 제안을 내지 못했어요");
+// 플랜 한도(걸음 5d): 에이전트 열쇠 한도(개인 무료 5)에 닿은 조직. 읽기 역할이라 승인에는 끼지 않는다
+const full = await d.foundOrg("00000000000000ee", "한도 팀");
+if (!full.ok) throw new Error(`조직을 만들지 못했어요: ${full.reason}`);
+const fullOwner = { org: full.org, who: "owner" };
+const FULL_KEY = await d.issueKey(fullOwner, "web-full");
+for (let i = 1; i <= 5; i++) if (!(await d.addAgent(fullOwner, `bot-${i}`, "read")).ok) throw new Error("에이전트를 잇지 못했어요");
 const me = { org: "demo" };
 const items = [
   { id: "principle:meta.one-source", kind: "principle", line: "같은 사실·결정은 한 곳에 두고, 나머지는 가리킨다.", body: { why: "두 곳에 두면 곧 어긋나요.", how: "정본은 한 곳, 나머지는 거기서 만들거나 가리키기만 해요.", layer: "meta" } },
@@ -154,6 +160,9 @@ const PAGES: Page[] = [
   { name: "22-new", key: TEAM_KEY, hash: "#/new/rule" },
   { name: "23-policy-edit", key: TEAM_KEY, hash: "#/policy", before: `document.querySelector("details.edit").open = true; true` },
   { name: "24-proposal-nobody", key: SOLO_KEY, hash: "#/proposal/" + soloP.id },
+  { name: "25-plan", key: TEAM_KEY, hash: "#/plan" },
+  { name: "26-plan-reached", key: FULL_KEY, hash: "#/plan" },
+  { name: "27-index-reached", key: FULL_KEY, hash: "#/index" },
 ];
 
 async function open(pg: Page) {
@@ -271,13 +280,29 @@ await open(PAGES.find((x) => x.name === "24-proposal-nobody")!);
 await waitFor("dl");
 const nob = await js<{ text: string; btns: number; people: number }>(`({ text: document.querySelector("main").textContent, btns: document.querySelectorAll(".decide button").length, people: document.querySelectorAll('main a[href="#/people"]').length })`);
 if (!nob.text.includes("승인할 수 있는 사람이 없어요") || !nob.people || nob.btns) fail("24-proposal-nobody", `혼자인 조직은 정할 단추 없이 사람 쪽 길을 알려야 해요(단추 ${nob.btns}, 길 ${nob.people})`);
+// 플랜(걸음 5d): 칸 넷을 쓴 양·한도로, 닿지 않으면 알림 줄이 없고, 닿으면 그 칸이 닿음이고 어느 쪽에서나 알림 줄이 플랜으로 이끈다
+await open(PAGES.find((x) => x.name === "25-plan")!);
+await waitFor("main table");
+const pl = await js<{ rows: string[]; limit: boolean }>(`({ rows: [...document.querySelectorAll("main tbody tr")].map((r) => r.textContent), limit: !document.getElementById("limit").hidden })`);
+// 팀 조직은 18-agent-made가 사진마다 에이전트를 더해 열쇠 한도에 닿을 수 있으므로, 알림 줄이 없는 것은 빈 조직 첫 길에서 본다
+if (pl.rows.length !== 4 || !pl.rows[0]!.includes("사람 자리") || !pl.rows[0]!.includes("3명")) fail("25-plan", `칸 넷(사람 자리 한도 3명)이어야 해요: ${pl.rows.join(" / ")}`);
+await open(PAGES.find((x) => x.name === "13-first-path")!);
+if (!(await js<boolean>(`document.getElementById("limit").hidden`))) fail("13-first-path", "한도에 닿지 않은 조직에 알림 줄이 있어요");
+for (const name of ["26-plan-reached", "27-index-reached"]) {
+  await open(PAGES.find((x) => x.name === name)!);
+  await waitFor("main table, main .empty, main ol.first");
+  const lim = await js<{ text: string; go: number; reached: string }>(`({ text: document.getElementById("limit").hidden ? "" : document.getElementById("limit").textContent, go: document.querySelectorAll('#limit a[href="#/plan"]').length,
+    reached: [...document.querySelectorAll("main tbody tr")].filter((r) => r.textContent.includes("닿음")).map((r) => r.querySelector("td").textContent).join(",") })`);
+  if (!lim.text.includes("에이전트 열쇠") || !lim.text.includes("막지는 않") || lim.go !== 1) fail(name, `알림 줄이 닿은 칸(에이전트 열쇠)과 플랜 길을 알려야 해요: "${lim.text}"`);
+  if (name === "26-plan-reached" && lim.reached !== "에이전트 열쇠") fail(name, `닿은 칸은 에이전트 열쇠 하나여야 해요: ${lim.reached}`);
+}
 
 // 키보드: 색인에서 Tab으로 건너뛰기 링크 → 이름 → 메뉴로 가고, 포커스마다 outline이 보인다
 await open(PAGES[1]!);
 // 쪽 맨 위에서 시작한다(경로를 바꾸면 화면이 h1에 포커스를 두므로, 처음 들어온 사람처럼 문서 처음으로 옮긴다)
 await js(`const r = document.documentElement; r.tabIndex = -1; r.focus(); r.removeAttribute("tabindex"); true`);
 const seen: string[] = [];
-for (let i = 0; i < 11; i++) {
+for (let i = 0; i < 12; i++) {
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   const f = await js<{ label: string; outline: string }>(`(() => { const e = document.activeElement; const ring = e.closest("tr.go") || e; return { label: e.tagName + ":" + (e.textContent || e.id || "").trim().slice(0, 16), outline: getComputedStyle(ring).outlineStyle }; })()`);

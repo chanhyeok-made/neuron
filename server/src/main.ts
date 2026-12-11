@@ -73,7 +73,20 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     }
     return;
   }
-  throw new Error(`모르는 일이에요: ${cmd ?? "(없음)"} — migrate, serve, issue-key`);
+  if (cmd === "set-plan") {
+    const [org, plan] = args;
+    if (!org || !plan) throw new Error("set-plan <조직> <플랜>(plans.json의 id)");
+    const sql = openPostgres(url, { max: 1 });
+    try {
+      const r = await door(sql).setPlan(org, plan);
+      if (!r.ok) throw new Error(r.reason);
+      console.log(`플랜을 바꿨어요: ${org} → ${plan}`);
+    } finally {
+      await sql.close();
+    }
+    return;
+  }
+  throw new Error(`모르는 일이에요: ${cmd ?? "(없음)"} — migrate, serve, issue-key, set-plan`);
 }
 
 main(process.argv[2], process.argv.slice(3)).catch((e: unknown) => {

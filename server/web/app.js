@@ -7,7 +7,7 @@
 // 초대 글(#invite=…)은 주소에서 곧 걷어 이 탭에만 두고, 로그인을 다녀와서 받는다.
 const KEY = "neuron-key", ORG = "neuron-org", INVITE = "neuron-invite";
 const $m = document.getElementById("m"), $live = document.getElementById("live");
-const $nav = document.getElementById("nav"), $out = document.getElementById("out"), $me = document.getElementById("me");
+const $nav = document.getElementById("nav"), $out = document.getElementById("out"), $me = document.getElementById("me"), $limit = document.getElementById("limit");
 const key = () => sessionStorage.getItem(KEY);
 const org = () => localStorage.getItem(ORG);
 const heads = () => (key() ? { authorization: "Bearer " + key() } : org() ? { "neuron-org": org() } : {});
@@ -66,8 +66,17 @@ const get = (path) => call("GET", path);
 // 나와 내 조직(GET /v1/me): 처음 한 번 읽고, 열쇠·로그인·조직이 바뀌면 다시 읽는다
 let me = null;
 const ROLE = { owner: "주인", admin: "관리", edit: "고치기", read: "읽기" };
+// 플랜 칸 이름과 단위(그리기만: 쓴 양·한도·닿았나는 서버가 정한다, me.plan)
+const LINE = { people: ["사람 자리", "명"], agentKeys: ["에이전트 열쇠", "개"], items: ["항목", "개"], renders: ["주입 요청(최근 30일)", "번"] };
+const lineName = (id) => (LINE[id] || [id])[0];
+function drawLimit() {
+  const r = me && me.plan ? me.plan.reached : [];
+  $limit.hidden = !r.length;
+  $limit.replaceChildren(...(r.length ? [el("b", {}, "플랜 한도에 닿았어요: "), r.map(lineName).join("·") + ". 막지는 않고 그대로 써져요. ", link("플랜 보기 ›", "#/plan")] : []));
+}
 function drawMe() {
   $me.hidden = !me;
+  drawLimit();
   if (!me) return $me.replaceChildren();
   const who = me.who ? me.who + (me.kind === "agent" ? " (에이전트)" : "") : "서비스 열쇠";
   $me.replaceChildren(el("b", { title: me.org.id }, me.org.name || me.org.id), el("span", {}, "· " + who), me.role ? tag(ROLE[me.role] || me.role) : null);
@@ -251,6 +260,20 @@ const views = {
       made,
       inv ? inviting(inv.invites) : el("p", { class: "muted" }, "초대와 에이전트 잇기는 조직의 주인·관리만 해요."),
       keyList ? connecting(keyList) : null);
+  },
+  async plan() {
+    me = await get("/v1/me"); drawMe();
+    const p = me.plan;
+    const n = (v, unit) => (v === null ? el("span", { class: "muted" }, "한도 없음") : v.toLocaleString("ko-KR") + unit);
+    return page([h1("플랜"), el("p", { class: "sub" }, p.known ? p.name + " 플랜이에요. 한도에 닿으면 알리기만 하고 쓰기를 막지 않아요." : "")],
+      p.known ? null : el("p", { class: "bad", role: "alert" }, "이 조직의 플랜(" + p.id + ")을 서버가 몰라요. 한도를 셀 수 없어 쓴 양만 보여요."),
+      table("플랜 쓴 양", [
+        { name: "칸", role: "key", get: (l) => el("b", {}, lineName(l.id)) },
+        { name: "쓴 양", num: true, get: (l) => n(l.used, (LINE[l.id] || [, ""])[1]) },
+        { name: "한도", num: true, get: (l) => n(l.limit, (LINE[l.id] || [, ""])[1]) },
+        { name: "상태", role: "main", get: (l) => (l.reached ? tag("닿음", "warn") : l.limit === null ? el("span", { class: "muted" }, "—") : tag("여유")) },
+      ], p.lines),
+      el("p", { class: "muted" }, "플랜을 바꾸는 길은 아직 웹에 없어요. 바꿀 일이 있으면 운영에 부탁해요."));
   },
   async policy(scope) {
     const g = await get("/v1/policy" + (scope ? "?scope=" + enc(scope) : ""));

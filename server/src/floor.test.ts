@@ -11,7 +11,7 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
     const p = await engine.open();
     owner = p.owner;
     close = p.close;
-    expect(await migrate(owner)).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql", "004_member_numbers.sql", "005_link_order.sql", "006_org_name.sql", "007_invites.sql"]);
+    expect(await migrate(owner)).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql", "004_member_numbers.sql", "005_link_order.sql", "006_org_name.sql", "007_invites.sql", "008_render_days.sql"]);
     // 여러 번 돌려도 같다
     expect(await migrate(owner)).toEqual([]);
     // 표마다 조직 id와 행 보안(주인도 따름)을 슈퍼유저일 때 읽어 둔다

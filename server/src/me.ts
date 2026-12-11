@@ -3,6 +3,7 @@
  * 한 것은 저장하지 않고 지금 있는 것(항목·에이전트·사람 수)에서 낸다. 화면은 그리기만 한다.
  * @intent principle:code.server-judges@1 principle:data.facts-only@1 principle:code.pure-largest@1
  */
+import type { PlanUse } from "./plan";
 import { ORG_SCOPE, type Role, ROLES } from "./policy";
 
 /** 첫 길의 할 일: 항목(원칙·규칙) 받기, 에이전트 잇기, 사람 초대. 화면은 id마다 이름과 하는 법을 그린다 */
@@ -35,4 +36,6 @@ export type Me = {
   give: Role[];
   /** 바꿈을 제안할 수 있나(계정이 있고 읽기만 허락한 확인표가 아님): 화면은 이것이 있을 때만 고치기·더하기·정책 고치기를 그린다. 받을지는 정책이 정한다 */
   propose: boolean;
+  /** 플랜과 칸마다 쓴 양·한도·닿았나(plan.ts가 판정): 화면은 reached가 있으면 알림 줄을 그린다. 닿아도 막지 않는다 */
+  plan: PlanUse;
 };
