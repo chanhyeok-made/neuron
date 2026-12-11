@@ -113,6 +113,9 @@ async function callerOf(d: Door, check: AssertionCheck | undefined, login: Login
   return r.ok ? r.caller : r.reason;
 }
 
+/** 사람 로그인을 여는 길(GET, 발급자로 302) */
+export const LOGIN_PATH = "/web/auth/login";
+
 /** 로그인 길(/web/auth/*): 다룬 길이면 true. 로그인을 달지 않은 서버는 404 */
 async function serveLogin(login: Login | undefined, url: URL, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
   if (!url.pathname.startsWith("/web/auth/")) return false;
@@ -156,7 +159,8 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       if (serveWeb(url.pathname, req.method, res)) return;
       if (await serveLogin(login, url, req, res)) return;
       const caller = await callerOf(d, check, login, req);
-      if (typeof caller === "string") return send(res, 401, { error: caller });
+      // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버)
+      if (typeof caller === "string") return send(res, 401, login ? { error: caller, login: LOGIN_PATH } : { error: caller });
       // 그리기는 읽기만 한다(그린 것을 저장하지 않는다): 읽기만 허락한 확인표도 부른다
       if (url.pathname === "/v1/renders") {
         if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });

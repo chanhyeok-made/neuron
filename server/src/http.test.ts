@@ -65,6 +65,9 @@ describe("웹 껍데기", () => {
     expect((await fetch(`${base}/web/app.js`)).headers.get("content-type")).toBe("text/javascript; charset=utf-8");
     expect((await fetch(`${base}/web/app.css`)).status).toBe(200);
     expect((await fetch(`${base}/web`, { method: "POST" })).status).toBe(401);
-    expect((await fetch(`${base}/v1/index`)).status).toBe(401);
+    const no = await fetch(`${base}/v1/index`);
+    expect(no.status).toBe(401);
+    // 로그인을 달지 않은 서버는 로그인 길을 알리지 않는다(화면은 열쇠 칸만 그린다)
+    expect(await no.json()).toEqual({ error: "열쇠가 없어요" });
   });
 });

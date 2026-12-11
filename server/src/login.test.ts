@@ -131,8 +131,10 @@ describe("HTTP 로그인 길", () => {
     expect(back.status).toBe(302);
     expect(back.headers.get("location")).toBe("/web");
     const session = value(back.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`))!);
-    // 번호가 구성원에 이어지기 전에는 부르지 못한다(가입은 걸음 5b)
-    expect((await fetch(`${base}/v1/proposals`, { headers: { cookie: session } })).status).toBe(401);
+    // 번호가 구성원에 이어지기 전에는 부르지 못한다(가입은 걸음 5b). 로그인을 단 서버의 401은 로그인 길을 알린다
+    const before = await fetch(`${base}/v1/proposals`, { headers: { cookie: session } });
+    expect(before.status).toBe(401);
+    expect(await before.json()).toEqual({ error: "이 번호가 이어진 조직·구성원이 없어요", login: "/web/auth/login" });
     const svc = (method: string, path: string, body: unknown) => fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${serviceKey}`, "content-type": "application/json" }, body: JSON.stringify(body) });
     expect((await svc("PUT", "/v1/members/han", { kind: "person", roles: [{ role: "edit" }] })).status).toBe(200);
     expect((await svc("PUT", "/v1/members/han/number", { number: PERSON })).status).toBe(200);

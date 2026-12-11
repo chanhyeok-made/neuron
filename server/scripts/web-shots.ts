@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { ENGINES } from "../scenarios/engines";
 import { door } from "../src/door";
 import { httpServer } from "../src/http";
+import { login } from "../src/login";
 import { migrate } from "../src/migrate";
 
 const OUT = process.argv[2];
@@ -42,7 +43,9 @@ const items = [
 ];
 for (const it of items) await d.putItem(me, it, "web-shots");
 await d.putLinks(me, "rule:dna.self-first", [{ name: "concretizes", to: "principle:meta.fix-at-source", rev: null }, { name: "concretizes", to: "principle:meta.one-source", rev: null }, { name: "touches", to: "concept:consumer", rev: 1 }], "web-shots");
-const server = httpServer(d);
+// 로그인을 단 서버로 그린다(열쇠 문에 로그인 단추가 함께 나온다). 발급자는 부르지 않는다: 사진은 로그인 문까지만 찍는다
+const noIssuer = async () => { throw new Error("web-shots는 발급자를 부르지 않아요"); };
+const server = httpServer(d, undefined, undefined, login({ clientId: "neuron-web-shots", redirectUri: "http://127.0.0.1/web/auth/callback", secret: "w".repeat(32), jwks: noIssuer, exchange: noIssuer }));
 await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
 const BASE = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 

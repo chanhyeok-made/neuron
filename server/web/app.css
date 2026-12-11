@@ -120,6 +120,8 @@ ul.rel a.row:hover .id{text-decoration:underline}
 .gate h1{margin-bottom:var(--emer-space-2)}
 .gate p{color:var(--emer-text-secondary);margin:0 0 var(--emer-space-5)}
 .gate form{display:grid;gap:var(--emer-space-4)}
+.gate .acts{display:grid}
+.gate .or{margin:var(--emer-space-4) 0 var(--emer-space-3);font-size:var(--emer-size-xs);color:var(--emer-text-muted)}
 .gate small{display:block;margin-top:var(--emer-space-4);color:var(--emer-text-muted);font-size:var(--emer-size-xs)}
 
 /* 휴대폰 폭: 표를 줄마다 카드로 */

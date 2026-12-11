@@ -1,7 +1,8 @@
 "use strict";
 // neuron 웹 화면: 길(#/…)마다 GET /v1/*를 부르고 그리기만 한다. 판정은 서버가 한다.
 // 받은 글은 모두 textContent로 넣는다(항목 글이 스크립트가 되지 않게, CSP도 같은 뜻).
-// 열쇠는 이 탭의 sessionStorage에만 두고 주소에 싣지 않는다.
+// 열쇠는 이 탭의 sessionStorage에만 두고 주소에 싣지 않는다. 열쇠가 없으면 로그인 세션 쿠키(HttpOnly)로 부른다.
+// 로그인 단추는 서버가 401에 로그인 길(login)을 알렸을 때만 그린다.
 const KEY = "neuron-key";
 const $m = document.getElementById("m"), $live = document.getElementById("live");
 const $nav = document.getElementById("nav"), $out = document.getElementById("out");
@@ -38,13 +39,13 @@ const empty = (title, why) => el("div", { class: "empty", role: "status" }, el("
 const page = (h, ...rest) => [el("div", { class: "head" }, el("div", {}, ...h)), ...rest];
 const h1 = (t) => el("h1", { tabindex: "-1" }, t);
 
-class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+class HttpError extends Error { constructor(status, msg, login) { super(msg); this.status = status; this.login = login; } }
 async function get(path) {
   let r;
-  try { r = await fetch(path, { headers: { authorization: "Bearer " + key() } }); }
+  try { r = await fetch(path, { headers: key() ? { authorization: "Bearer " + key() } : {} }); }
   catch { throw new HttpError(0, "서버에 닿지 못했어요. 연결을 확인해 주세요."); }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new HttpError(r.status, body.error || body.reason || "요청이 막혔어요");
+  if (!r.ok) throw new HttpError(r.status, body.error || body.reason || "요청이 막혔어요", typeof body.login === "string" ? body.login : undefined);
   return body;
 }
 
@@ -148,16 +149,18 @@ const views = {
   },
 };
 
-function gate(note) {
+function gate(note, login) {
   const input = el("input", { id: "k", type: "password", autocomplete: "off", required: true, placeholder: "nk_로 시작하는 열쇠", "aria-describedby": "k-note" });
   const form = el("form", {}, el("div", {}, el("label", { for: "k" }, "열쇠"), input), el("button", { type: "submit" }, "열기"));
   form.onsubmit = (e) => { e.preventDefault(); const v = input.value.trim(); if (!v) return; sessionStorage.setItem(KEY, v); input.value = ""; route(); };
   $m.replaceChildren(el("section", { class: "gate", "aria-labelledby": "gate-h" },
-    el("h1", { id: "gate-h", tabindex: "-1" }, "열쇠로 열기"),
-    el("p", {}, note || "조직의 원칙·규칙·메모리를 읽는 곳이에요. 받은 열쇠를 넣어 열어요."),
-    form, el("small", { id: "k-note" }, "열쇠는 이 탭에만 두고, 탭을 닫거나 '열쇠 닫기'를 누르면 지워요.")));
+    el("h1", { id: "gate-h", tabindex: "-1" }, login ? "로그인" : "열쇠로 열기"),
+    el("p", {}, note || (login ? "조직의 원칙·규칙·메모리를 읽는 곳이에요. Emer로 로그인하거나 받은 열쇠를 넣어 열어요." : "조직의 원칙·규칙·메모리를 읽는 곳이에요. 받은 열쇠를 넣어 열어요.")),
+    login ? el("div", { class: "acts" }, link("Emer로 로그인", login, "btn")) : null,
+    login ? el("p", { class: "or" }, "또는 열쇠로") : null,
+    form, el("small", { id: "k-note" }, "열쇠는 이 탭에만 두고, 탭을 닫거나 '나가기'를 누르면 지워요.")));
   $nav.hidden = true; $out.hidden = true;
-  input.focus();
+  if (!login) input.focus();
 }
 
 function loading() {
@@ -167,7 +170,11 @@ function loading() {
 }
 
 function failed(e) {
-  if (e.status === 401) { sessionStorage.removeItem(KEY); return gate("열쇠가 맞지 않거나 끝났어요. 다시 넣어 주세요."); }
+  if (e.status === 401) {
+    const had = key();
+    sessionStorage.removeItem(KEY);
+    return gate(had ? "열쇠가 맞지 않거나 끝났어요. 다시 넣어 주세요." : undefined, e.login);
+  }
   const retry = el("button", { type: "button" }, "다시 하기");
   retry.onclick = route;
   const title = e.status === 403 ? "이 열쇠로는 볼 수 없어요" : e.status === 404 ? "찾는 것이 없어요" : "불러오지 못했어요";
@@ -176,7 +183,6 @@ function failed(e) {
 }
 
 async function route() {
-  if (!key()) return gate();
   $nav.hidden = false; $out.hidden = false;
   const [name, arg] = location.hash.replace(/^#\//, "").split("/");
   const view = views[name] ? name : "index";
@@ -193,6 +199,7 @@ async function route() {
   } catch (e) { failed(e); }
   if (!$m.contains(document.activeElement)) $m.querySelector("h1")?.focus({ preventScroll: true });
 }
-$out.onclick = () => { sessionStorage.removeItem(KEY); route(); };
+// 나가기: 탭의 열쇠를 지우고 로그인 세션도 닫는다(로그인을 달지 않은 서버의 404는 상관없다)
+$out.onclick = async () => { sessionStorage.removeItem(KEY); await fetch("/web/auth/logout", { method: "POST" }).catch(() => {}); route(); };
 window.onhashchange = route;
 route();
