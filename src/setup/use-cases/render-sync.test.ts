@@ -75,15 +75,17 @@ describe("renderSync", () => {
   });
   it("메모리 책은 메모리 길로 먼저 들이고, 문서 머리를 쓴다", async () => {
     const { s, log, items } = store();
-    expect(await renderSync(small, read, s)).toMatchObject({ ok: true, parts: 3, written: 3, same: 0, memory: { added: 1 } });
-    expect(log).toEqual(["memory m1", "items", "item r1", "item h1", "item m1"]);
-    expect([...items.keys()].sort()).toEqual(["h1", "m1", "mr1", "r1"]);
+    expect(await renderSync(small, read, s)).toMatchObject({ ok: true, parts: 3, written: 3, same: 0, memory: { added: 1 }, hooks: { written: 13, same: 0 } });
+    expect(log.filter((l) => !l.startsWith("item hook:"))).toEqual(["memory m1", "items", "item r1", "item h1", "item m1"]);
+    expect([...items.keys()].filter((k) => !k.startsWith("hook:")).sort()).toEqual(["h1", "m1", "mr1", "r1"]);
+    // 판정 8개의 때마다 훅 항목 하나(걸음 6a)
+    expect(items.get("hook:judge.turn-end.stop")).toMatchObject({ kind: "hook", body: { moment: "stop", call: { builtin: "turn-end" }, onFail: "open", mayBlock: true, when: { all: ["intent", "guards"] } } });
   });
   it("다시 돌리면 같은 항목은 쓰지 않는다", async () => {
     const { s, log } = store();
     await renderSync(small, read, s);
     log.length = 0;
-    expect(await renderSync(small, read, s)).toMatchObject({ ok: true, written: 0, same: 3 });
+    expect(await renderSync(small, read, s)).toMatchObject({ ok: true, written: 0, same: 3, hooks: { written: 0, same: 13 } });
     expect(log.filter((l) => l.startsWith("item "))).toEqual([]);
   });
 });

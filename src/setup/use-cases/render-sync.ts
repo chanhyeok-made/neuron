@@ -5,7 +5,10 @@
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
  */
 import type { DnaConfig } from "../domain/config";
+import { HOOK_KIND, JUDGE_ITEMS } from "../domain/hook-items";
+import { JUDGES } from "../domain/judges";
 import type { HeadRows, ItemOut, RowsDoc } from "../domain/neuron-rows";
+import { canon } from "../domain/neuron-rows";
 import { memoryImports, type SyncPart, syncPlan } from "../domain/neuron-sync";
 import { editableOf, layerOfTopic } from "../modules/intent";
 import type { DocSource, NeuronStore } from "../ports";
@@ -47,7 +50,7 @@ export function syncParts(c: DnaConfig): SyncPart[] {
 }
 
 export type SyncResult =
-  | { ok: true; parts: number; written: number; same: number; linksAdded: number; linksRemoved: number; memory: { added: number; changed: number; same: number } }
+  | { ok: true; parts: number; written: number; same: number; linksAdded: number; linksRemoved: number; memory: { added: number; changed: number; same: number }; hooks: { written: number; same: number } }
   | { ok: false; unread: { doc: string; error: string }[] };
 
 const WHY = "걸음 2 자리마다: 자리 원천 들이기";
@@ -76,5 +79,14 @@ export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronS
     if (p.item) { await store.putItem(p.item, WHY); n.written++; }
     if (p.links) { const r = await store.putLinks(p.id, p.links, WHY); n.linksAdded += r.added; n.linksRemoved += r.removed; }
   }
-  return { ok: true, parts: parts.length, same: plan.same, ...n, memory };
+  // 걸음 6a: 판정 8개의 훅 항목(우리 층 데이터, 꾸러미 판이 정본)을 들인다. 같은 글이면 쓰지 않아 여러 자리가 들여도 쓰기 0
+  const hooks = { written: 0, same: 0 };
+  for (const { id, ...body } of JUDGE_ITEMS) {
+    const it: ItemOut = { id, kind: HOOK_KIND, line: `${JUDGES[body.judge as keyof typeof JUDGES].say} · ${body.moment}`, body };
+    const b = before.get(id);
+    if (b && b.kind === it.kind && b.line === it.line && canon(b.body) === canon(it.body)) { hooks.same++; continue; }
+    await store.putItem(it, WHY);
+    hooks.written++;
+  }
+  return { ok: true, parts: parts.length, same: plan.same, ...n, memory, hooks };
 }

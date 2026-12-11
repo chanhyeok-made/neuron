@@ -9,7 +9,10 @@ import { compose } from "../compose";
 import type { DnaConfig } from "../domain/config";
 import { planEdits } from "../domain/edit";
 import { unreadable } from "../domain/facts";
-import { type JudgeId, JUDGES } from "../domain/judges";
+import { ORG } from "../../contracts/org";
+import { compareJudgeTables, JUDGE_ITEMS, judgeTableOfItems, type JudgeTableDiff } from "../domain/hook-items";
+import { type JudgeId, judgeNeeds, JUDGES } from "../domain/judges";
+import { workToolOf } from "../modules/worklog";
 import type { Hook } from "../domain/setup";
 import type { DnaModule } from "../domain/module";
 import { MODULES } from "../modules";
@@ -21,21 +24,24 @@ export type FileDiff = { path: string; onlyNow: number; onlyNeuron: number; firs
 /** 판정 하나의 다름: 그 판정의 훅(때·명령·기다림) 가운데 한쪽에만 있는 것 */
 export type JudgeDiff = { judge: JudgeId; onlyNow: string[]; onlyNeuron: string[] };
 export type RenderDiff =
-  | { ok: true; files: number; same: number; differ: FileDiff[]; onlyNow: string[]; onlyNeuron: string[]; judges: number; judgeDiffer: JudgeDiff[] }
+  | { ok: true; files: number; same: number; differ: FileDiff[]; onlyNow: string[]; onlyNeuron: string[]; judges: number; judgeDiffer: JudgeDiff[]; hookItems?: JudgeTableDiff }
   | { ok: false; unreadNow: string[]; unreadNeuron: string[] };
 
 /**
  * 그린 것: 파일들(경로 → 글, 지금 파일을 모르는 것으로 두고(새로 짓는 꼴) 판 표시는 빼서 두 길이 같은 바탕에서 견준다)과 판정마다의 훅.
  * 훅은 고른 하네스의 파일로도 나오지만, 판정으로 따로 견주어 고르지 않은 하네스에 실릴 훅까지 본다
  */
-export type Drawn = { files: ReadonlyMap<string, string>; judges: ReadonlyMap<JudgeId, readonly string[]> };
+export type Drawn = { files: ReadonlyMap<string, string>; judges: ReadonlyMap<JudgeId, readonly string[]>; hookItems?: JudgeTableDiff };
 /** 순수: 자리와 서버(POST /v1/renders)가 같은 함수로 그린다(principle:code.one-implementation) */
 export function drawn(c: DnaConfig, facts: Parameters<typeof compose>[1], d: Draw = { modules: MODULES }): Drawn {
   const made = compose(c, facts, d.modules, d.agents);
   const files = new Map(planEdits(made.edits, () => null, null).filter((ch) => ch.kind !== "delete").map((ch) => [ch.path, ch.text]));
   const line = (h: Hook) => `${h.event} ${h.run}${h.async ? " async" : ""}${h.timeoutSec ? ` ${h.timeoutSec}s` : ""}`;
   const judges = new Map((Object.keys(JUDGES) as JudgeId[]).map((j) => [j, made.setup.hooks.filter((h) => h.judge === j).map(line)]));
-  return { files, judges };
+  // 걸음 6a 나란히: 판정 8개를 항목(when 식)으로 그린 표와 모듈 표(JUDGES.on)를 같은 선언·만든 설정에 견준다
+  const m = { pathRules: made.setup.pathRules.length, workTool: !!workToolOf(c), phone: !!ORG.phone };
+  const hookItems = compareJudgeTables(judgeNeeds({ config: c, made: m }), judgeTableOfItems(JUDGE_ITEMS, c, m));
+  return { files, judges, hookItems };
 }
 
 /** 한쪽에만 있는 것(여러 벌 집합) */
@@ -90,5 +96,5 @@ export function compareDrawn(now: Drawn, neu: Drawn): Extract<RenderDiff, { ok: 
     const onlyNow = minus(x, y), onlyNeuron = minus(y, x);
     return onlyNow.length || onlyNeuron.length ? [{ judge, onlyNow, onlyNeuron }] : [];
   });
-  return { ok: true, files: a.size, same, differ, onlyNow: [...a.keys()].filter((k) => !b.has(k)), onlyNeuron: [...b.keys()].filter((k) => !a.has(k)), judges: now.judges.size, judgeDiffer };
+  return { ok: true, files: a.size, same, differ, onlyNow: [...a.keys()].filter((k) => !b.has(k)), onlyNeuron: [...b.keys()].filter((k) => !a.has(k)), judges: now.judges.size, judgeDiffer, ...(now.hookItems ? { hookItems: now.hookItems } : {}) };
 }

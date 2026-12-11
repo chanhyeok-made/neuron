@@ -1,0 +1,185 @@
+/**
+ * 훅을 항목으로(걸음 6a, 순수): neuron 종류 hook(판 1)의 모양, 켜지는 조건(when)의 사실 이름 정본 목록, 판정 8개를 우리 층 항목으로 쓴 값,
+ * 항목에서 판정 표를 그리고 승인·pin이 어긋난 항목을 빼는 셈. 설계는 작업 문서 0bf8b7ed(걸음 6 절과 계약 주인 답 반영 절)
+ * - 칸은 틀이다(도구·조직 이름을 모른다). 판정 8개의 값(JUDGE_ITEMS)은 우리 층 데이터이고, 나란히 기간 동안 judges.ts JUDGES와 같아야 한다(render diff가 견준다)
+ * - when은 모델이 풀지 않는 작은 식이다: 사실 이름(WHEN_FACTS)과 all·any·not만
+ * - onFail은 훅 자체가 실패하거나 시간을 넘겼을 때의 동작이고(기본값 없음), 훅이 내는 막음 판정은 mayBlock이 따로 말한다(대화 6fb7923ad9a847cff322 차례 2)
+ * - 실행 파일을 부르는 항목(call.command)은 승인과 pin이 맞아야 그려진다. 안 맞으면 그리지 않고, onFail=block이면 세션을 멈출 까닭으로 낸다(조건 1, 대화 630a2a0ffa1e1b0a7581 차례 2)
+ * @intent principle:code.policy-as-data@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 principle:code.side-by-side@1
+ */
+import { type Moment, MOMENTS, type Need, NEEDS } from "../../contracts/harness";
+import type { DnaConfig } from "./config";
+import { type JudgeId, type JudgeMade, type JudgeNeed, JUDGES } from "./judges";
+
+export const HOOK_KIND = "hook";
+
+/**
+ * when 식의 사실 이름(정본 목록, 대화 630a2a0ffa1e1b0a7581 차례 2의 조건 3): 선언과 만든 설정에서 나오는 참/거짓 하나씩. 이름을 더하면 여기에만 더한다
+ */
+export const WHEN_FACTS = {
+  /** 세션 메모리 부분이 켜짐(session.memory) */
+  memory: (c: DnaConfig) => !!c.session?.memory,
+  /** 받은 작업 요청함이 있음(feedback.inbox) */
+  inbox: (c: DnaConfig) => !!c.feedback?.inbox,
+  /** 작업 기록 부분이 켜짐(worklog) */
+  worklog: (c: DnaConfig) => !!c.worklog,
+  /** 의도 원천이 있음(하네스 입구, intent) */
+  intent: (c: DnaConfig) => !!c.intent,
+  /** 의도 원천에 .dna 문서가 있음(intent.home) */
+  "intent-home": (c: DnaConfig) => !!c.intent?.home,
+  /** 턴 끝 시험을 끄지 않음(guards !== false) */
+  guards: (c: DnaConfig) => c.guards !== false,
+  /** 경로 규칙이 하나 이상(만든 설정) */
+  "path-rules": (_c: DnaConfig, m: JudgeMade) => m.pathRules > 0,
+  /** 원천에 작업 문서를 쓰는 도구가 붙음(만든 설정) */
+  "work-tool": (_c: DnaConfig, m: JudgeMade) => m.workTool,
+  /** 조직 값에 전화망이 있음(만든 설정) */
+  phone: (_c: DnaConfig, m: JudgeMade) => m.phone,
+} as const satisfies Record<string, (c: DnaConfig, m: JudgeMade) => boolean>;
+export type WhenFact = keyof typeof WHEN_FACTS;
+
+/** 켜지는 조건: 사실 이름 하나, 모두(all), 하나라도(any), 아님(not). 없으면 늘 켜진다 */
+export type When = WhenFact | { all: readonly When[] } | { any: readonly When[] } | { not: When };
+
+export function evalWhen(w: When | undefined, c: DnaConfig, m: JudgeMade): boolean {
+  if (w === undefined) return true;
+  if (typeof w === "string") return WHEN_FACTS[w](c, m);
+  if ("all" in w) return w.all.every((x) => evalWhen(x, c, m));
+  if ("any" in w) return w.any.some((x) => evalWhen(x, c, m));
+  return !evalWhen(w.not, c, m);
+}
+
+/** 부르는 것: 꾸러미 안의 판정(builtin, 꾸러미 판이 곧 고정) 또는 묶음 안 상대 경로의 실행 파일(설치 뿌리는 그리기가 정한다) */
+export type HookCall = { builtin: string } | { command: string; args?: readonly string[] };
+/** 실행 파일과 의존 파일의 sha256(묶음 안 상대 경로 → 16진 64자) */
+export type HookPin = Readonly<Record<string, string>>;
+
+/** 종류 hook 항목의 몸(판 1) */
+export type HookItem = {
+  id: string;
+  moment: Moment;
+  /** 도구 이름 무늬(정규식) */
+  match?: string;
+  call: HookCall;
+  /** call.command면 꼭 */
+  pin?: HookPin;
+  timeoutSec?: number;
+  /** 훅 자체가 실패하거나 시간을 넘겼을 때: block 세션을 멈춤, open 지나감. 기본값 없음 */
+  onFail: "block" | "open";
+  /** 결과를 기다리지 않음 */
+  async?: boolean;
+  /** 이 훅이 막음 판정을 낼 수 있나(false인데 막으면 분배기가 막음을 버리고 증거에 남긴다) */
+  mayBlock: boolean;
+  needs?: readonly Need[];
+  /** 판정 id(있으면 결과 모양이 계약: 막음·까닭·풀 길) */
+  judge?: string;
+  /** 자리 파일을 바꾸는 훅: 같은 때 먼저 혼자 */
+  first?: true;
+  when?: When;
+};
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const SHA = /^[0-9a-f]{64}$/;
+/** 묶음 안 상대 경로: 절대 경로·위로 가기·설치 뿌리 이름을 담지 않는다(dna가 없는 저장소에도 같은 묶음이 깔린다) */
+const REL = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._/-]+$/;
+
+function whenErrors(w: unknown, at: string): string[] {
+  if (typeof w === "string") return Object.hasOwn(WHEN_FACTS, w) ? [] : [`${at}: 모르는 사실 이름 ${w}(WHEN_FACTS에 없어요)`];
+  if (!isObj(w)) return [`${at}: 사실 이름이나 all·any·not이어야 해요`];
+  const keys = Object.keys(w);
+  if (keys.length !== 1) return [`${at}: all·any·not 가운데 하나만 적어요`];
+  const [k] = keys as [string];
+  if (k === "not") return whenErrors(w.not, `${at}.not`);
+  if ((k === "all" || k === "any") && Array.isArray(w[k]) && (w[k] as unknown[]).length) return (w[k] as unknown[]).flatMap((x, i) => whenErrors(x, `${at}.${k}[${i}]`));
+  return [`${at}: all·any는 비지 않은 목록이에요`];
+}
+
+/** 바깥(neuron 항목 몸)에서 온 값을 경계에서 한 번 확인한다: 틀리면 까닭 목록, 맞으면 HookItem */
+export function checkHookItem(id: string, body: unknown): { ok: true; item: HookItem } | { ok: false; errors: string[] } {
+  if (!isObj(body)) return { ok: false, errors: ["몸이 객체가 아니에요"] };
+  const e: string[] = [];
+  const b = body;
+  if (!(MOMENTS as readonly string[]).includes(b.moment as string)) e.push(`moment: ${MOMENTS.join("·")} 가운데 하나`);
+  if (b.match !== undefined) { if (typeof b.match !== "string") e.push("match: 글"); else try { new RegExp(b.match); } catch { e.push("match: 정규식이 아니에요"); } }
+  const call = b.call;
+  const command = isObj(call) && typeof call.command === "string" ? call.command : undefined;
+  if (!isObj(call) || (typeof call.builtin !== "string") === (command === undefined)) e.push("call: builtin 또는 command 하나");
+  else if (command !== undefined) {
+    if (!REL.test(command)) e.push("call.command: 묶음 안 상대 경로");
+    if (call.args !== undefined && !(Array.isArray(call.args) && call.args.every((a) => typeof a === "string"))) e.push("call.args: 글 목록");
+    if (!isObj(b.pin) || !Object.keys(b.pin).length) e.push("pin: call.command면 꼭(경로 → sha256)");
+    else {
+      for (const [p, h] of Object.entries(b.pin)) if (!REL.test(p) || typeof h !== "string" || !SHA.test(h)) e.push(`pin.${p}: 상대 경로 → 16진 64자`);
+      if (!Object.hasOwn(b.pin, command)) e.push("pin: call.command 파일이 pin에 있어야 해요");
+    }
+  }
+  if (b.timeoutSec !== undefined && !(Number.isInteger(b.timeoutSec) && (b.timeoutSec as number) >= 1 && (b.timeoutSec as number) <= 60)) e.push("timeoutSec: 1~60 정수");
+  if (b.onFail !== "block" && b.onFail !== "open") e.push("onFail: block 또는 open(기본값 없음)");
+  if (typeof b.mayBlock !== "boolean") e.push("mayBlock: 참/거짓(꼭)");
+  if (b.async !== undefined && typeof b.async !== "boolean") e.push("async: 참/거짓");
+  if (b.async === true && b.mayBlock === true) e.push("async 훅은 막음을 낼 수 없어요(mayBlock false)");
+  if (b.needs !== undefined && !(Array.isArray(b.needs) && b.needs.every((n) => (NEEDS as readonly unknown[]).includes(n)))) e.push(`needs: ${NEEDS.join("·")}`);
+  if (b.judge !== undefined && typeof b.judge !== "string") e.push("judge: 글");
+  if (b.first !== undefined && b.first !== true) e.push("first: true만");
+  if (b.when !== undefined) e.push(...whenErrors(b.when, "when"));
+  return e.length ? { ok: false, errors: e } : { ok: true, item: { id, ...(b as Omit<HookItem, "id">) } };
+}
+
+/**
+ * 판정 8개를 우리 층 항목으로(판정 하나의 때마다 항목 하나). 몸은 judges.ts JUDGES의 on·moments를 when 식으로 옮긴 것이다.
+ * 부르는 것은 꾸러미 안 판정(builtin)이라 pin·승인이 없다(꾸러미 판이 곧 고정). 판정 훅은 막음을 낸다(mayBlock), 판정이 터지면 지금처럼 지나간다(open)
+ */
+const JUDGE_WHEN: Record<JudgeId, When> = {
+  memory: "memory",
+  inbox: "inbox",
+  worklog: { all: ["worklog", "work-tool"] },
+  "doc-signals": { all: ["work-tool", { any: ["worklog", "intent-home"] }] },
+  "one-project": "intent",
+  "path-rules": { all: ["intent", "path-rules"] },
+  "turn-end": { all: ["intent", "guards"] },
+  said: { all: ["intent", "phone"] },
+};
+/** 막음을 내는 판정(나머지는 싣거나 알리기만) */
+const JUDGE_BLOCKS: ReadonlySet<JudgeId> = new Set(["one-project", "path-rules", "turn-end"]);
+
+export const judgeItemId = (judge: JudgeId, moment: Moment) => `hook:judge.${judge}.${moment}`;
+export const JUDGE_ITEMS: readonly HookItem[] = (Object.keys(JUDGES) as JudgeId[]).flatMap((judge) =>
+  JUDGES[judge].moments.map((moment): HookItem => ({ id: judgeItemId(judge, moment), moment, call: { builtin: judge }, onFail: "open", mayBlock: JUDGE_BLOCKS.has(judge), judge, when: JUDGE_WHEN[judge] })),
+);
+
+/** 승인 기록 하나: 이 항목을 이 pin으로 켰다(누가·언제는 neuron 승인 기록이 가진다) */
+export type HookApproval = { item: string; pin: HookPin };
+/** 그리지 않은 항목과 까닭. stop이면 세션을 분명히 멈춘다(onFail=block), 아니면 시작 증거에만 적는다 */
+export type HookExcluded = { item: string; why: "not_approved" | "pin_mismatch"; stop: boolean };
+
+const samePin = (a: HookPin, b: HookPin) => { const ka = Object.keys(a).sort(), kb = Object.keys(b).sort(); return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]); };
+
+/**
+ * 그리기(순수): 켜진 항목 가운데 그릴 것과 뺀 것. builtin은 늘 그린다. command는 그 항목의 승인 기록 가운데 pin이 같은 것이 있어야 그린다
+ */
+export function drawHookItems(items: readonly HookItem[], c: DnaConfig, m: JudgeMade, approvals: readonly HookApproval[]): { drawn: HookItem[]; excluded: HookExcluded[] } {
+  const drawn: HookItem[] = [], excluded: HookExcluded[] = [];
+  for (const it of items) {
+    if (!evalWhen(it.when, c, m)) continue;
+    if ("builtin" in it.call) { drawn.push(it); continue; }
+    const mine = approvals.filter((a) => a.item === it.id);
+    const why = !mine.length ? "not_approved" : mine.some((a) => samePin(a.pin, it.pin ?? {})) ? null : "pin_mismatch";
+    if (why) excluded.push({ item: it.id, why, stop: it.onFail === "block" }); else drawn.push(it);
+  }
+  return { drawn, excluded };
+}
+
+/** 판정 표(항목 쪽): 그린 항목에서 판정마다 때를 모은다. judges.ts의 judgeNeeds(모듈 쪽)와 같은 모양이라 render diff가 견준다 */
+export function judgeTableOfItems(items: readonly HookItem[], c: DnaConfig, m: JudgeMade): JudgeNeed[] {
+  const out = new Map<string, Moment[]>();
+  for (const it of drawHookItems(items, c, m, []).drawn) if (it.judge) out.set(it.judge, [...(out.get(it.judge) ?? []), it.moment]);
+  return [...out].filter(([j]) => Object.hasOwn(JUDGES, j)).map(([judge, moments]) => ({ judge: judge as JudgeId, moments }));
+}
+
+/** 판정 표 하나의 다름: 한쪽에만 켜진 판정의 때 */
+export type JudgeTableDiff = { onlyModules: string[]; onlyItems: string[] };
+export function compareJudgeTables(modules: readonly JudgeNeed[], items: readonly JudgeNeed[]): JudgeTableDiff {
+  const flat = (t: readonly JudgeNeed[]) => new Set(t.flatMap((n) => n.moments.map((m) => `${n.judge} ${m}`)));
+  const a = flat(modules), b = flat(items);
+  return { onlyModules: [...a].filter((x) => !b.has(x)).sort(), onlyItems: [...b].filter((x) => !a.has(x)).sort() };
+}
