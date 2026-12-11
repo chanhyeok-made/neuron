@@ -9,7 +9,7 @@
  */
 import { type Moment, MOMENTS, type Need, NEEDS } from "../../contracts/harness";
 import type { DnaConfig } from "./config";
-import { type JudgeId, type JudgeMade, type JudgeNeed, JUDGES } from "./judges";
+import { type JudgeId, type JudgeMade, type JudgeNeed, judgeNeeds, JUDGES } from "./judges";
 import type { FileEdit } from "./edit";
 import { hookIdOf } from "./hook-dispatch";
 import { ignoreSessionFiles } from "./session-files";
@@ -194,16 +194,20 @@ export function compareJudgeTables(modules: readonly JudgeNeed[], items: readonl
 
 /**
  * 그림자 표(걸음 6b): 자리 분배기가 훅을 돌린 뒤 옛 표(모듈 훅)의 판정과 새 표(그린 항목)의 판정을 견주려고 읽는 파일. 세울 때 만들고 커밋하지 않는다.
- * 훅 이름(hookIdOf) → 그 훅의 판정·때와 맞는 항목(없으면 null)·그 항목이 막을 수 있나. 판정 없는 훅(원천 도구 훅 등, 걸음 6c에 항목이 된다)은 싣지 않는다
+ * 훅 이름(hookIdOf) → 그 훅의 판정·때와 맞는 항목(없으면 null)·그 항목이 막을 수 있나.
+ * 싣는 것은 판정 표(judgeNeeds)가 켠 판정의 그 때 훅뿐이다: 항목 표가 덮겠다고 한 자리만 견준다. 판정 이름을 달았어도 판정이 꺼졌거나(경로 규칙 0인 자리의 경로 규칙 훅)
+ * 판정의 때가 아닌 훅(메모리 옮겨 적기·원천 도구의 도구 앞뒤 훅)은 판정 없는 훅처럼 싣지 않는다. 그런 훅은 아직 항목이 아니고, 옛 표를 걷기(걸음 8) 전에 따로 덮는다
+ * (12-11 실측: agent.paths가 경로 규칙 0인 자리에서 늘 다름으로 세졌다, 대화 63f5be317c5ed412f6fe 차례 180)
  */
 export const HOOK_SHADOW_FILE = `${PLACE_DIR}/hook-shadow.json`;
 export type ShadowRow = { judge: string; moment: Moment; item: string | null; mayBlock: boolean };
 export type ShadowTable = { rev: 1; hooks: Record<string, ShadowRow[]> };
 
-export function shadowTableOf(hooks: readonly Hook[], drawn: readonly HookItem[]): ShadowTable {
+export function shadowTableOf(hooks: readonly Hook[], drawn: readonly HookItem[], needs: readonly JudgeNeed[]): ShadowTable {
+  const judged = new Set(needs.flatMap((n) => n.moments.map((m) => `${n.judge} ${m}`)));
   const out: Record<string, ShadowRow[]> = {};
   for (const h of hooks) {
-    if (!h.judge) continue;
+    if (!h.judge || !judged.has(`${h.judge} ${h.event}`)) continue;
     const it = drawn.find((i) => i.judge === h.judge && i.moment === h.event);
     (out[hookIdOf(h.run)] ??= []).push({ judge: h.judge, moment: h.event, item: it?.id ?? null, mayBlock: it?.mayBlock ?? false });
   }
@@ -213,6 +217,6 @@ export function shadowTableOf(hooks: readonly Hook[], drawn: readonly HookItem[]
 /** 그림자 표 파일 고치기: 하네스 입구(intent)가 있는 자리만(분배기가 그 입구다). 세션 파일이라 .gitignore에 더한다 */
 export function hookShadowEdits(c: DnaConfig, hooks: readonly Hook[], m: JudgeMade): FileEdit[] {
   if (!c.intent) return [];
-  const table = shadowTableOf(hooks, drawHookItems(JUDGE_ITEMS, c, m, []).drawn);
+  const table = shadowTableOf(hooks, drawHookItems(JUDGE_ITEMS, c, m, []).drawn, judgeNeeds({ config: c, made: m }));
   return [ignoreSessionFiles("hook-shadow", [HOOK_SHADOW_FILE]), { path: HOOK_SHADOW_FILE, by: "hook-shadow", what: "훅 그림자 표(옛 표와 항목 표의 판정 견주기, 걸음 6b)", at: "session", serves: "guard", next: () => JSON.stringify(table, null, 2) + "\n" }];
 }
