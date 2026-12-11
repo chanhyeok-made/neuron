@@ -1,0 +1,34 @@
+/**
+ * 나와 내 조직(걸음 5f, 순수): 화면 머리(조직 이름·나·내 역할)와 빈 조직의 첫 길(할 일 셋과 한 것)을 사실에서 계산한다.
+ * 한 것은 저장하지 않고 지금 있는 것(항목·에이전트·사람 수)에서 낸다. 화면은 그리기만 한다.
+ * @intent principle:code.server-judges@1 principle:data.facts-only@1 principle:code.pure-largest@1
+ */
+import { ORG_SCOPE, type Role, ROLES } from "./policy";
+
+/** 첫 길의 할 일: 항목(원칙·규칙) 받기, 에이전트 잇기, 사람 초대. 화면은 id마다 이름과 하는 법을 그린다 */
+export const FIRST_STEPS = ["items", "agent", "people"] as const;
+export type FirstStep = { id: (typeof FIRST_STEPS)[number]; done: boolean };
+/** 첫 길을 낼 사실: 조직의 항목 수, 에이전트 구성원 수, 사람 구성원 수 */
+export type OrgFacts = { items: number; agents: number; people: number };
+
+/** 할 일마다 한 것: 항목이 하나라도 있으면 받음, 에이전트 구성원이 있으면 이음, 사람이 둘 이상이면 초대함(만든 사람 하나는 나) */
+export function firstPath(f: OrgFacts): FirstStep[] {
+  const done: Record<FirstStep["id"], boolean> = { items: f.items > 0, agent: f.agents > 0, people: f.people > 1 };
+  return FIRST_STEPS.map((id) => ({ id, done: done[id] }));
+}
+
+/** 조직 범위에서 가장 높은 역할(범위에만 역할이 있으면 null): 머리에 그리는 내 역할 */
+export function orgRole(roles: readonly { scope: string; role: Role }[]): Role | null {
+  const mine = new Set(roles.filter((r) => r.scope === ORG_SCOPE).map((r) => r.role));
+  return ROLES.find((r) => mine.has(r)) ?? null;
+}
+
+export type Me = {
+  org: { id: string; name: string | null };
+  /** 부르는 계정(서비스 열쇠면 null)과 그 종류 */
+  who: string | null;
+  kind: "person" | "agent" | null;
+  role: Role | null;
+  roles: { scope: string; role: Role }[];
+  first: FirstStep[];
+};

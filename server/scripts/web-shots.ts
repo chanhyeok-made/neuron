@@ -31,6 +31,10 @@ await d.createOrg("demo");
 await d.createOrg("empty");
 const KEY = await d.issueKey({ org: "demo" }, "web");
 const EMPTY_KEY = await d.issueKey({ org: "empty" }, "web");
+// 로그인한 사람이 막 만든 빈 조직(걸음 5f 첫 길): 주인 계정의 열쇠로 그 사람처럼 본다
+const founded = await d.foundOrg("00000000000000aa", "새 회사");
+if (!founded.ok) throw new Error(`빈 조직을 만들지 못했어요: ${founded.reason}`);
+const FOUNDER_KEY = await d.issueKey({ org: founded.org, who: "owner" }, "web-owner");
 const me = { org: "demo" };
 const items = [
   { id: "principle:meta.one-source", kind: "principle", line: "같은 사실·결정은 한 곳에 두고, 나머지는 가리킨다.", body: { why: "두 곳에 두면 곧 어긋나요.", how: "정본은 한 곳, 나머지는 거기서 만들거나 가리키기만 해요.", layer: "meta" } },
@@ -103,6 +107,8 @@ const PAGES: Page[] = [
   { name: "09-not-found", key: KEY, hash: "#/item/" + encodeURIComponent("principle:none") },
   { name: "10-bad-key", key: "nk_wrong", hash: "#/index" },
   { name: "11-loading", key: KEY, hash: "#/index", before: "loading()" },
+  { name: "13-first-path", key: FOUNDER_KEY, hash: "#/index" },
+  { name: "14-first-policy", key: FOUNDER_KEY, hash: "#/policy" },
 ];
 
 async function open(pg: Page) {
@@ -165,6 +171,18 @@ for (const [name, sel] of STATES) {
   await open(PAGES.find((x) => x.name === name)!);
   if (!(await js<boolean>(`!!document.querySelector(${JSON.stringify(sel)})`))) fail(name, `상태 표지(${sel})가 없어요`);
 }
+
+// 빈 조직 첫 길(걸음 5f): 머리에 조직 이름·나·역할, 할 일 셋이 모두 아직, 정책은 JSON이 아니라 사람 말 표
+await open(PAGES.find((x) => x.name === "13-first-path")!);
+const first = await js<{ me: string; steps: number; done: number; empty: boolean }>(`({ me: document.getElementById("me").hidden ? "" : document.getElementById("me").textContent,
+  steps: document.querySelectorAll("ol.first li").length, done: document.querySelectorAll("ol.first li.done").length, empty: !!document.querySelector(".empty") })`);
+if (!first.me.includes("새 회사") || !first.me.includes("owner") || !first.me.includes("주인")) fail("13-first-path", `머리에 조직 이름·나·역할이 없어요: "${first.me}"`);
+if (first.steps !== 3 || first.done !== 0) fail("13-first-path", `할 일 셋이 모두 아직이어야 해요(${first.steps}개 중 ${first.done}개 함)`);
+if (!first.empty) fail("13-first-path", "빈 색인 상태가 없어요");
+await open(PAGES.find((x) => x.name === "14-first-policy")!);
+const pol = await js<{ rows: number; jsonOutside: number; text: string }>(`({ rows: document.querySelectorAll("tbody tr").length, jsonOutside: [...document.querySelectorAll("main pre")].filter((e) => !e.closest("details")).length, text: document.querySelector("tbody").textContent })`);
+if (pol.rows !== 3 || pol.jsonOutside) fail("14-first-policy", `정책은 줄 셋을 JSON 없이 그려야 해요(줄 ${pol.rows}, 드러난 JSON ${pol.jsonOutside})`);
+for (const want of ["그 밖의 모든 바꿈", "관리·주인 중 1명 승인", "아무 사람 중 1명 승인", "정책 고치기"]) if (!pol.text.includes(want)) fail("14-first-policy", `사람 말 "${want}"이 없어요`);
 
 // 키보드: 색인에서 Tab으로 건너뛰기 링크 → 이름 → 메뉴로 가고, 포커스마다 outline이 보인다
 await open(PAGES[1]!);

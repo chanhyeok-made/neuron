@@ -5,7 +5,7 @@
 // 로그인 단추는 서버가 401에 로그인 길(login)을 알렸을 때만 그린다.
 const KEY = "neuron-key";
 const $m = document.getElementById("m"), $live = document.getElementById("live");
-const $nav = document.getElementById("nav"), $out = document.getElementById("out");
+const $nav = document.getElementById("nav"), $out = document.getElementById("out"), $me = document.getElementById("me");
 const key = () => sessionStorage.getItem(KEY);
 const enc = encodeURIComponent;
 
@@ -49,9 +49,59 @@ async function get(path) {
   return body;
 }
 
+// 나와 내 조직(GET /v1/me): 처음 한 번 읽고, 열쇠·로그인·조직이 바뀌면 다시 읽는다
+let me = null;
+const ROLE = { owner: "주인", admin: "관리", edit: "고치기", read: "읽기" };
+function drawMe() {
+  $me.hidden = !me;
+  if (!me) return $me.replaceChildren();
+  const who = me.who ? me.who + (me.kind === "agent" ? " (에이전트)" : "") : "서비스 열쇠";
+  $me.replaceChildren(el("b", { title: me.org.id }, me.org.name || me.org.id), el("span", {}, "· " + who), me.role ? tag(ROLE[me.role] || me.role) : null);
+}
+
+// 첫 길: 할 일마다 이름과 하는 법(그리기), 한 것은 서버가 정한다(me.first)
+const FIRST = {
+  items: ["기본 원칙 받기", "에이전트가 원칙·규칙·메모리를 올리면 여기 색인에 줄로 쌓이고 체크돼요."],
+  agent: ["에이전트 잇기", "에이전트를 구성원으로 더하고 열쇠를 주면, 이 조직의 원칙을 읽고 바꿈을 제안해요. 웹에서 잇는 길은 다음 걸음에 열려요."],
+  people: ["사람 초대", "함께 볼 사람을 초대하면 제안을 같이 승인해요. 웹 초대는 다음 걸음에 열려요."],
+};
+function firstPath(steps) {
+  const left = steps.filter((s) => !s.done).length;
+  return [el("h2", {}, "시작하기 · " + (steps.length - left) + "/" + steps.length),
+    el("ol", { class: "first", "aria-label": "시작하기" }, steps.map((s) => {
+      const [name, how] = FIRST[s.id] || [s.id, ""];
+      return el("li", { class: s.done ? "done" : undefined }, el("span", { class: "mark", "aria-hidden": "true" }, s.done ? "✓" : ""),
+        el("b", {}, name, el("span", { class: "sr" }, s.done ? " (했어요)" : " (아직)")), el("p", {}, how));
+    }))];
+}
+
+// 정책 줄을 사람 말로(그리기만: 어느 줄이 맞고 누가 승인하는지는 서버가 정한다)
+const ACT = { add: "더하기", edit: "고치기", merge: "합치기", retire: "버리기", promote: "올리기", enable: "켜기", policy: "정책 고치기" };
+function matchText(m) {
+  const parts = [];
+  if (m.actions) parts.push(m.actions.map((a) => ACT[a] || a).join("·"));
+  if (m.kinds) parts.push("종류 " + m.kinds.join("·"));
+  if (m.tags) parts.push("태그 " + m.tags.join("·"));
+  if (m.here) parts.push("이 범위 자신의 것만");
+  if (m.byScopeOwner) parts.push("범위 주인이 낸 것");
+  return parts.length ? parts.join(", ") : "그 밖의 모든 바꿈";
+}
+const span = (s) => (s % 86400 === 0 ? s / 86400 + "일" : s % 3600 === 0 ? s / 3600 + "시간" : s % 60 === 0 ? s / 60 + "분" : s + "초");
+const THEN = { next: "다음 단계로", notify: "알리고 계속 기다려요", close: "닫혀요" };
+function stepText(s) {
+  const a = s.approvers;
+  const who = a.who ? a.who.join("·") : a.role === "owner" ? "주인" : a.role === "admin" ? "관리·주인" : a.scopeOwner ? "범위 주인" : a.any === "person" ? "아무 사람" : a.any === "agent" ? "아무 에이전트" : JSON.stringify(a);
+  const need = s.need === "all" ? "모두" : s.need + "명";
+  return who + " 중 " + need + " 승인" + (s.deadline ? " · " + span(s.deadline.seconds) + " 지나면 " + THEN[s.deadline.then] : "");
+}
+const stepsText = (steps) => (steps.length ? (steps.length === 1 ? stepText(steps[0]) : el("ol", { class: "vals" }, steps.map((s) => el("li", {}, stepText(s))))) : "승인 없이 바로");
+
 const views = {
   async index(kind) {
-    const all = (await get("/v1/index")).lines;
+    // 첫 길의 체크는 색인을 열 때마다 새로 읽는다(그사이 에이전트가 항목을 올렸을 수 있다)
+    const [ix, m] = await Promise.all([get("/v1/index"), get("/v1/me")]);
+    const all = ix.lines;
+    me = m; drawMe();
     const kinds = [...new Set(all.map((l) => l.kind))].sort();
     const lines = kind ? all.filter((l) => l.kind === kind) : all;
     const find = el("input", { id: "find", type: "search", placeholder: "id나 한 줄로 찾기", autocomplete: "off" });
@@ -67,13 +117,14 @@ const views = {
           { name: "판", num: true, get: (l) => l.rev },
           ...(lines.some((l) => l.state) ? [{ name: "상태", get: (l) => l.state }] : []),
         ], shown, true)
-        : all.length ? empty("맞는 줄이 없어요", "찾는 말이나 종류를 바꿔 보세요.") : empty("아직 항목이 없어요", "원칙·규칙·메모리가 들어오면 여기에 줄로 보여요."));
+        : all.length ? empty("맞는 줄이 없어요", "찾는 말이나 종류를 바꿔 보세요.") : empty("아직 항목이 없어요", "위의 시작하기를 마치면 원칙·규칙·메모리가 여기에 줄로 보여요."));
       $live.textContent = shown.length + "줄 보임";
     };
     find.oninput = draw;
     draw();
     const chip = (label, n, href, on) => el("a", { href, "aria-current": on ? "true" : undefined }, label, el("span", { class: "n" }, n));
     return page([h1("색인"), el("p", { class: "sub" }, "에이전트가 늘 받는 줄이에요. 줄을 누르면 본문과 관계를 봐요.")],
+      me && me.first.some((s) => !s.done) ? firstPath(me.first) : null,
       all.length ? el("div", { class: "tools" },
         el("div", { class: "find" }, el("label", { for: "find" }, "찾기"), find),
         el("nav", { class: "filters", "aria-label": "종류" }, chip("모두", all.length, "#/index", !kind), kinds.map((k) => chip(k, all.filter((l) => l.kind === k).length, "#/index/" + enc(k), k === kind)))) : null,
@@ -144,22 +195,23 @@ const views = {
     const g = await get("/v1/policy" + (scope ? "?scope=" + enc(scope) : ""));
     return page([h1("정책"), el("p", { class: "sub" }, (g.scope || "조직") + " 범위에서 어떤 바꿈이 어떤 승인 단계를 거치는지예요.")],
       g.lines.length ? table("정책", [
-        { name: "줄", role: "key", get: (l) => el("span", { class: "mono" }, l.id) }, { name: "맞춤", role: "main", get: (l) => l.match }, { name: "단계", get: (l) => l.steps },
-      ], g.lines) : empty("정책 줄이 없어요", "정책이 없으면 기본 승인 길을 따라요."));
+        { name: "어떤 바꿈", role: "key", get: (l) => matchText(l.match) }, { name: "누가 승인", role: "main", get: (l) => stepsText(l.steps) }, { name: "줄", get: (l) => l.id },
+      ], g.lines) : empty("정책 줄이 없어요", "정책이 없으면 기본 승인 길을 따라요."),
+      g.lines.length ? el("details", {}, el("summary", {}, "받은 그대로 보기(JSON)"), el("pre", {}, JSON.stringify(g.lines, null, 2))) : null);
   },
 };
 
 function gate(note, login) {
   const input = el("input", { id: "k", type: "password", autocomplete: "off", required: true, placeholder: "nk_로 시작하는 열쇠", "aria-describedby": "k-note" });
   const form = el("form", {}, el("div", {}, el("label", { for: "k" }, "열쇠"), input), el("button", { type: "submit" }, "열기"));
-  form.onsubmit = (e) => { e.preventDefault(); const v = input.value.trim(); if (!v) return; sessionStorage.setItem(KEY, v); input.value = ""; route(); };
+  form.onsubmit = (e) => { e.preventDefault(); const v = input.value.trim(); if (!v) return; sessionStorage.setItem(KEY, v); input.value = ""; me = null; route(); };
   $m.replaceChildren(el("section", { class: "gate", "aria-labelledby": "gate-h" },
     el("h1", { id: "gate-h", tabindex: "-1" }, login ? "로그인" : "열쇠로 열기"),
     el("p", {}, note || (login ? "조직의 원칙·규칙·메모리를 읽는 곳이에요. Emer로 로그인하거나 받은 열쇠를 넣어 열어요." : "조직의 원칙·규칙·메모리를 읽는 곳이에요. 받은 열쇠를 넣어 열어요.")),
     login ? el("div", { class: "acts" }, link("Emer로 로그인", login, "btn")) : null,
     login ? el("p", { class: "or" }, "또는 열쇠로") : null,
     form, el("small", { id: "k-note" }, "열쇠는 이 탭에만 두고, 탭을 닫거나 '나가기'를 누르면 지워요.")));
-  $nav.hidden = true; $out.hidden = true;
+  $nav.hidden = true; $out.hidden = true; me = null; drawMe();
   if (!login) input.focus();
 }
 
@@ -178,14 +230,14 @@ function founding(path) {
       const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "neuron-web": "1" }, body: JSON.stringify({ name }) });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b.reason || b.error || "만들지 못했어요");
-      location.hash = "#/index"; route();
+      location.hash = "#/index"; me = null; route();
     } catch (x) { note.textContent = x.message; go.disabled = false; }
   };
   $m.replaceChildren(el("section", { class: "gate", "aria-labelledby": "gate-h" },
     el("h1", { id: "gate-h", tabindex: "-1" }, "조직이 아직 없어요"),
     el("p", {}, "로그인한 계정이 든 조직이 없어요. 새 조직을 만들면 그 조직의 주인이 되고, 다른 조직의 것은 보이지 않아요. 다른 조직에 들어가려면 그 조직에서 초대를 받아요."),
     form, note));
-  $nav.hidden = true; $out.hidden = false;
+  $nav.hidden = true; $out.hidden = false; me = null; drawMe();
 }
 
 function loading() {
@@ -218,6 +270,7 @@ async function route() {
   }
   loading();
   try {
+    if (!me) { me = await get("/v1/me"); drawMe(); }
     const nodes = await views[view](arg ? decodeURIComponent(arg) : undefined);
     $m.replaceChildren(...[nodes].flat(Infinity).filter((n) => n !== null && n !== undefined));
     document.title = ($m.querySelector("h1")?.textContent || "neuron") + " · neuron";
@@ -226,6 +279,6 @@ async function route() {
   if (!$m.contains(document.activeElement)) $m.querySelector("h1")?.focus({ preventScroll: true });
 }
 // 나가기: 탭의 열쇠를 지우고 로그인 세션도 닫는다(로그인을 달지 않은 서버의 404는 상관없다)
-$out.onclick = async () => { sessionStorage.removeItem(KEY); await fetch("/web/auth/logout", { method: "POST" }).catch(() => {}); route(); };
+$out.onclick = async () => { sessionStorage.removeItem(KEY); me = null; await fetch("/web/auth/logout", { method: "POST" }).catch(() => {}); route(); };
 window.onhashchange = route;
 route();

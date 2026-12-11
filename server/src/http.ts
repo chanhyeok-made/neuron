@@ -250,6 +250,10 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         }
         return send(res, 405, { error: "없는 동작이에요" });
       }
+      if (url.pathname === "/v1/me") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        return send(res, 200, await d.me(caller));
+      }
       if (url.pathname === "/v1/policy") {
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
         const scope = url.searchParams.get("scope") ?? ORG_SCOPE;

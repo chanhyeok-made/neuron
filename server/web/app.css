@@ -29,6 +29,9 @@ button,.btn{display:inline-flex;align-items:center;justify-content:center;min-he
 button:hover,.btn:hover{opacity:.85}
 .btn.line{background:transparent;color:var(--emer-text-primary);border-color:var(--emer-border-strong)}
 .btn.line:hover{border-color:var(--emer-text-primary);opacity:1}
+/* 머리의 나: 조직 이름 · 나 · 내 역할(서버 /v1/me) */
+.me{margin:0;display:flex;align-items:baseline;gap:var(--emer-space-2);min-width:0;font-size:var(--emer-size-sm);color:var(--emer-text-secondary)}
+.me b{color:var(--emer-text-primary);font-weight:var(--emer-weight-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:16em}
 button.ghost{background:transparent;color:var(--emer-text-secondary);border-color:transparent;padding:0 var(--emer-space-3);font-weight:var(--emer-weight-regular)}
 button.ghost:hover{color:var(--emer-text-primary);opacity:1}
 input{min-height:44px;width:100%;padding:0 var(--emer-space-3);border:1px solid var(--emer-border-strong);border-radius:var(--emer-radius-md);background:var(--emer-surface-base)}
@@ -108,6 +111,14 @@ ul.rel a.row:hover .id{text-decoration:underline}
 .state h1{margin-bottom:var(--emer-space-2)}
 .state p{color:var(--emer-text-secondary);margin:0 0 var(--emer-space-5)}
 .state .acts{display:flex;gap:var(--emer-space-2);justify-content:center;flex-wrap:wrap}
+/* 첫 길: 할 일과 한 것(판정은 서버) */
+ol.first{list-style:none;margin:0 0 var(--emer-space-6);padding:0;border-top:1px solid var(--emer-border-subtle);counter-reset:none}
+ol.first li{display:grid;grid-template-columns:28px 1fr;gap:var(--emer-space-1) var(--emer-space-3);padding:var(--emer-space-4) 0;border-bottom:1px solid var(--emer-border-subtle)}
+ol.first .mark{grid-row:span 2;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--emer-border-strong);font-size:var(--emer-size-xs);color:var(--emer-text-muted)}
+ol.first li.done .mark{border-color:var(--emer-state-success);color:var(--emer-state-success)}
+ol.first li.done b{color:var(--emer-text-secondary);text-decoration:line-through}
+ol.first b{font-weight:var(--emer-weight-medium)}
+ol.first p{margin:0;color:var(--emer-text-secondary);font-size:var(--emer-size-sm);word-break:keep-all;overflow-wrap:anywhere}
 .empty{padding:var(--emer-space-7) var(--emer-space-4);text-align:center;color:var(--emer-text-secondary);border:1px dashed var(--emer-border-strong);border-radius:var(--emer-radius-md)}
 .empty b{display:block;color:var(--emer-text-primary);margin-bottom:var(--emer-space-1)}
 .skel{display:block;height:14px;border-radius:var(--emer-radius-sm);background:var(--emer-surface-fill);animation:pulse 1.2s var(--emer-motion-easing) infinite}
@@ -129,6 +140,7 @@ ul.rel a.row:hover .id{text-decoration:underline}
   .bar{gap:var(--emer-space-2);padding:var(--emer-space-1) var(--emer-space-4) 0;flex-wrap:wrap}
   #nav{order:3;flex-basis:100%;margin:0 calc(-1 * var(--emer-space-4));padding:0 var(--emer-space-2)}
   #out{margin-left:auto}
+  .me{order:2;flex-basis:100%;font-size:var(--emer-size-xs)}
   main{padding:var(--emer-space-5) var(--emer-space-4)}
   .tools .find{max-width:none}
   .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--emer-space-4));padding:0 var(--emer-space-4)}

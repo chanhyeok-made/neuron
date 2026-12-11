@@ -170,11 +170,18 @@ describe("HTTP 로그인 길", () => {
     const read = (path: string, headers: Record<string, string> = {}) => fetch(`${base}${path}`, { headers: { cookie: session, ...headers } });
     // 새 조직은 비어 있고, 남의 항목은 없는 것과 같이 막힌다
     expect(await (await read("/v1/index")).json()).toEqual({ lines: [] });
+    // 머리와 첫 길은 서버가 낸다: 조직 이름·나·주인, 할 일 셋은 아직 하나도 안 했다
+    expect(await (await read("/v1/me")).json()).toEqual({
+      org: { id: org, name: "회사" }, who: "owner", kind: "person", role: "owner", roles: [{ scope: "", role: "owner" }],
+      first: [{ id: "items", done: false }, { id: "agent", done: false }, { id: "people", done: false }],
+    });
     expect((await read("/v1/items/secret-1")).status).toBe(403);
     expect((await read("/v1/index", { "neuron-org": "org-a" })).status).toBe(401);
     // 주인이라 쓴다(자기 조직 안에서만)
     expect((await fetch(`${base}/v1/items/mine-1`, { method: "PUT", headers: { cookie: session, "neuron-web": "1", "content-type": "application/json" }, body: JSON.stringify({ kind: "note" }) })).status).toBe(200);
     expect(((await (await fetch(`${base}/v1/index`, { headers: { authorization: `Bearer ${serviceKey}` } })).json()) as { lines: { id: string }[] }).lines.map((l) => l.id)).not.toContain("mine-1");
+    // 항목이 생기면 첫 할 일이 체크된다(저장한 표시가 아니라 있는 항목에서)
+    expect(((await (await read("/v1/me")).json()) as { first: { id: string; done: boolean }[] }).first.map((s) => s.done)).toEqual([true, false, false]);
     // 번호 하나에 스스로 만든 조직은 하나까지, 이미 이어진 번호는 만들지 못한다
     expect((await found({ "neuron-web": "1" }, "또")).status).toBe(409);
     const member = await sessionOf(PERSON);

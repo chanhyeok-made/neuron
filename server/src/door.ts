@@ -9,6 +9,8 @@ import { type MemoryRow, memoryIndex } from "../../src/contracts/memory";
 import { approval } from "./approval";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
+import { firstPath, type Me, orgRole } from "./me";
+import type { Role } from "./policy";
 import { type Caller, ID, NUMBER } from "./shapes";
 
 export { type Caller, ID } from "./shapes";
@@ -257,6 +259,23 @@ export function door(sql: Sql) {
       const rows = await asOrg(c.org, (s) => s.query<{ from_id: string; name: string; to_id: string; to_rev: number | null }>(
         `select from_id, name, to_id, to_rev from links where org_id = $1 and ($2::text is null or from_id = $2) order by from_id, ${LINK_RANK}`, [c.org, from ?? null]));
       return rows.map((r) => ({ from: r.from_id, name: r.name, to: r.to_id, rev: r.to_rev }));
+    },
+    /** 나와 내 조직(머리·첫 길): 조직 이름, 부르는 계정과 역할, 첫 길의 할 일과 한 것. 판정은 me.ts의 순수 함수 */
+    async me(c: Caller): Promise<Me> {
+      return asOrg(c.org, async (s) => {
+        const [o] = await s.query<{ name: string | null }>("select name from orgs where id = $1", [c.org]);
+        const [n] = await s.query<{ items: number | string; agents: number | string; people: number | string }>(
+          `select (select count(*) from items where org_id = $1) as items,
+                  (select count(*) from members where org_id = $1 and kind = 'agent') as agents,
+                  (select count(*) from members where org_id = $1 and kind = 'person') as people`, [c.org]);
+        const [m] = c.who ? await s.query<{ kind: "person" | "agent" }>("select kind from members where org_id = $1 and who = $2", [c.org, c.who]) : [];
+        const roles = c.who ? await s.query<{ scope: string; role: Role }>("select scope, role from roles where org_id = $1 and who = $2 order by scope, role", [c.org, c.who]) : [];
+        return {
+          org: { id: c.org, name: o?.name ?? null },
+          who: c.who ?? null, kind: m?.kind ?? null, role: orgRole(roles), roles,
+          first: firstPath({ items: Number(n!.items), agents: Number(n!.agents), people: Number(n!.people) }),
+        };
+      });
     },
     async listItems(c: Caller): Promise<Item[]> {
       return (await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 order by id", [c.org]))).map(itemOf);
