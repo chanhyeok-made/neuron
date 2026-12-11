@@ -161,6 +161,9 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     const bare = bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source);
     expect(bare.project).toEqual({ name: "demo", id: "P1" });
     expect(bare.bare).toBe(true);
+    // 재기: 조직 값에 보낼 곳이 있으면 켜고(init과 같다), 없으면 끈다
+    expect(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, { metrics: { host: "https://m.test", key: "k" } }).metrics).toEqual({});
+    expect(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, {}).metrics).toBeUndefined();
     // 전역 원칙은 저장소 없는 자리에도 실린다(init이 쓰는 선언과 같다, 메타는 늘)
     expect(bare.intent).toMatchObject({ source, home: "H1" });
     expect(bare.intent!.docs.map((d) => d.topic)).toEqual(["principles-data", "principles-code"]);
