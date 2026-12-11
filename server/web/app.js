@@ -139,12 +139,13 @@ const views = {
     find.oninput = draw;
     draw();
     const chip = (label, n, href, on) => el("a", { href, "aria-current": on ? "true" : undefined }, label, el("span", { class: "n" }, n));
-    return page([h1("색인"), el("p", { class: "sub" }, "에이전트가 늘 받는 줄이에요. 줄을 누르면 본문과 관계를 봐요.")],
+    return [el("div", { class: "head" }, el("div", {}, h1("색인"), el("p", { class: "sub" }, "에이전트가 늘 받는 줄이에요. 줄을 누르면 본문과 관계를 봐요.")),
+      me && me.propose ? el("div", { class: "acts" }, link("더하기", "#/new" + (kind ? "/" + enc(kind) : ""), "btn line")) : null),
       me && me.first.some((s) => !s.done) ? firstPath(me.first) : null,
       all.length ? el("div", { class: "tools" },
         el("div", { class: "find" }, el("label", { for: "find" }, "찾기"), find),
         el("nav", { class: "filters", "aria-label": "종류" }, chip("모두", all.length, "#/index", !kind), kinds.map((k) => chip(k, all.filter((l) => l.kind === k).length, "#/index/" + enc(k), k === kind)))) : null,
-      body);
+      body];
   },
   async item(id) {
     const [g, out, all] = await Promise.all([get("/v1/items/" + enc(id)), get("/v1/links/" + enc(id)), get("/v1/links")]);
@@ -161,7 +162,9 @@ const views = {
     return [
       el("nav", { class: "crumb", "aria-label": "위치" }, link("색인", "#/index"), "›", link(it.kind, "#/index/" + enc(it.kind))),
       el("div", { class: "head" }, el("div", {}, h1(it.line || it.id),
-        el("div", { class: "meta" }, el("span", { class: "mono" }, it.id), el("span", { class: "tag" }, [it.kind, "판 " + it.rev, it.scope ? "범위 " + it.scope : null].filter(Boolean).join(" · "))))),
+        el("div", { class: "meta" }, el("span", { class: "mono" }, it.id), el("span", { class: "tag" }, [it.kind, "판 " + it.rev, it.scope ? "범위 " + it.scope : null].filter(Boolean).join(" · ")))),
+        me && me.propose ? el("div", { class: "acts" }, link("고치기", "#/edit/" + enc(it.id), "btn line"), it.body && it.body.state === "retired" ? null : retiring(it.id)) : null),
+      el("div", { role: "status", id: "ro" }),
       section("본문", fields.length, el("dl", { class: "kv" }, fields.map(([k, v]) => [el("dt", {}, k), el("dd", {}, text(v))])), false),
       section("나가는 관계", out.links.length, rel(out.links, (l) => l.to)),
       section("들어오는 관계", inn.length, rel(inn, (l) => l.from)),
@@ -170,31 +173,44 @@ const views = {
   },
   async proposals() {
     const { proposals } = await get("/v1/proposals");
-    const tone = (s) => (s === "waiting" ? "warn" : s === "applied" || s === "approved" ? "ok" : s === "rejected" || s === "blocked" ? "bad" : undefined);
-    return page([h1("제안"), el("p", { class: "sub" }, "원천을 바꾸려는 제안과 지금 누구 차례인지예요.")],
-      proposals.length ? table("제안", [
-        { name: "id", role: "key", get: (x) => idLink(x.proposal.id, "#/proposal/" + enc(x.proposal.id)) },
-        { name: "동작", get: (x) => x.proposal.action },
-        { name: "종류", get: (x) => tag(x.proposal.kind) },
-        { name: "누가", get: (x) => x.proposal.by },
-        { name: "상태", get: (x) => tag(x.turn.state, tone(x.turn.state)) },
-        { name: "누구 차례", get: (x) => (x.turn.state === "waiting" ? x.turn.waitingOn.join(", ") + (x.turn.overdue ? " · 늦음" : "") : x.turn.reason || "") },
-      ], proposals, true) : empty("열린 제안이 없어요", "에이전트나 사람이 원천을 바꾸자고 하면 여기에 차례와 함께 보여요."));
+    // 내 차례(서버가 정한 you.vote)를 먼저, 나머지는 아래
+    const mine = proposals.filter((x) => x.you.vote), rest = proposals.filter((x) => !x.you.vote);
+    const cols = [
+      { name: "무엇을", role: "key", get: (x) => link(what(x.proposal), "#/proposal/" + enc(x.proposal.id)) },
+      { name: "누가", get: (x) => el("span", { class: "mono" }, x.proposal.by) },
+      { name: "누구 차례", role: "main", get: (x) => waitingText(x.turn) },
+      { name: "낸 때", get: (x) => when(x.proposal.createdAt) },
+    ];
+    return page([h1("제안"), el("p", { class: "sub" }, "원천을 바꾸려는 열린 제안이에요. 내가 정할 것부터 보여요. 끝난 제안은 사건에 남아요.")],
+      proposals.length ? [
+        el("h2", {}, "내 차례 " + mine.length), mine.length ? table("내 차례", cols, mine, true) : el("p", { class: "muted" }, "지금 내가 정할 제안이 없어요."),
+        rest.length ? [el("h2", {}, "다른 제안 " + rest.length), table("다른 제안", cols, rest, true)] : null,
+      ] : empty("열린 제안이 없어요", "색인에서 항목을 고치거나 더하면 제안이 되고, 여기에서 승인자가 받거나 돌려보내요."));
   },
   async proposal(id) {
     const g = await get("/v1/proposals/" + enc(id));
     const p = g.proposal, t = g.turn;
+    const target = p.payload.item ? p.payload.item.id : p.payload.id;
+    // 기다리는 제안만 지금 것과 견준다(끝난 제안은 이미 바뀌었다)
+    const open = t.state === "waiting";
+    const [cur, pol] = await Promise.all([
+      open && target ? get("/v1/items/" + enc(target)).then((r) => r.item, () => null) : null,
+      open && p.action === "policy" ? get("/v1/policy" + (p.scope ? "?scope=" + enc(p.scope) : "")).catch(() => null) : null,
+    ]);
+    const [stateName, tone] = TURN[t.state] || [t.state];
     return [
       el("nav", { class: "crumb", "aria-label": "위치" }, link("제안", "#/proposals")),
-      el("div", { class: "head" }, el("div", {}, h1(p.action + " · " + p.kind), el("div", { class: "meta" }, el("span", { class: "mono" }, p.id), tag(t.state), el("span", {}, "누가 " + p.by), when(p.createdAt)))),
-      el("h2", {}, "차례"),
-      el("dl", { class: "kv" }, Object.entries(t).map(([k, v]) => [el("dt", {}, k), el("dd", {}, text(v))])),
+      el("div", { class: "head" }, el("div", {}, h1(what(p)), el("div", { class: "meta" }, tag(stateName, tone), el("span", {}, "누가 " + p.by), el("span", {}, ORIGIN[p.origin.kind] || p.origin.kind), when(p.createdAt), el("span", { class: "mono" }, p.id)))),
+      el("h2", {}, "바뀌는 것"), changeOf(p, cur, pol),
+      el("h2", {}, "차례"), turnBox(p, t),
+      deciding(p.id, g.you, t),
       el("h2", {}, "표 " + g.votes.length),
       g.votes.length ? table("표", [
-        { name: "단계", get: (v) => v.stage }, { name: "누가", get: (v) => v.who }, { name: "결정", get: (v) => tag(v.decision, v.decision === "approve" ? "ok" : "bad") },
+        { name: "단계", num: true, get: (v) => v.stage + 1 }, { name: "누가", get: (v) => el("span", { class: "mono" }, v.who) },
+        { name: "결정", get: (v) => tag(DECIDE[v.decision] + (v.onBehalf ? " · 주인이 대신" : ""), v.decision === "approve" ? "ok" : "bad") },
         { name: "까닭", role: "main", get: (v) => v.why }, { name: "때", get: (v) => when(v.at) },
       ], g.votes) : el("p", { class: "muted" }, "아직 표가 없어요"),
-      el("p", {}, link("이 제안의 사건 보기", "#/events/" + enc(id))),
+      el("p", { class: "go" }, link("이 제안의 사건 보기", "#/events/" + enc(id))),
       el("details", {}, el("summary", {}, "받은 그대로 보기(JSON)"), el("pre", {}, JSON.stringify(p, null, 2))),
     ];
   },
@@ -202,9 +218,9 @@ const views = {
     const { events } = await get("/v1/events" + (proposal ? "?proposal=" + enc(proposal) : ""));
     return page([h1("사건"), el("p", { class: "sub" }, proposal ? "제안 " + proposal + "에 일어난 일이에요." : "제안과 판정에 일어난 일을 차례대로 남겨요.")],
       events.length ? table("사건", [
-        { name: "차례", num: true, get: (e) => e.seq }, { name: "종류", role: "main", get: (e) => tag(e.kind) },
+        { name: "차례", num: true, get: (e) => e.seq }, { name: "일", role: "main", get: (e) => tag(...(EVENT[e.kind] || [e.kind])) },
         { name: "제안", get: (e) => (e.proposal ? idLink(e.proposal, "#/proposal/" + enc(e.proposal)) : null) },
-        { name: "단계", get: (e) => e.stage }, { name: "때", get: (e) => when(e.at) },
+        { name: "단계", num: true, get: (e) => (e.stage === null ? null : e.stage + 1) }, { name: "때", get: (e) => when(e.at) },
       ], events) : empty("사건이 없어요", "제안이 생기고 표가 오가면 여기에 쌓여요."));
   },
   async people() {
@@ -238,13 +254,222 @@ const views = {
   },
   async policy(scope) {
     const g = await get("/v1/policy" + (scope ? "?scope=" + enc(scope) : ""));
-    return page([h1("정책"), el("p", { class: "sub" }, (g.scope || "조직") + " 범위에서 어떤 바꿈이 어떤 승인 단계를 거치는지예요.")],
-      g.lines.length ? table("정책", [
-        { name: "어떤 바꿈", role: "key", get: (l) => matchText(l.match) }, { name: "누가 승인", role: "main", get: (l) => stepsText(l.steps) }, { name: "줄", get: (l) => l.id },
-      ], g.lines) : empty("정책 줄이 없어요", "정책이 없으면 기본 승인 길을 따라요."),
+    const at = scope || "";
+    const edit = me && me.propose && g.lines.length ? policyEditor(at, g.lines) : null;
+    return page([h1("정책"), el("p", { class: "sub" }, (g.scope || "조직") + " 범위에서 어떤 바꿈이 어떤 승인 단계를 거치는지예요. 정책을 고치는 것도 제안이 되어 승인을 거쳐요.")],
+      g.lines.length ? policyTable(g.lines) : empty("정책 줄이 없어요", "정책이 없으면 기본 승인 길을 따라요."),
+      edit,
       g.lines.length ? el("details", {}, el("summary", {}, "받은 그대로 보기(JSON)"), el("pre", {}, JSON.stringify(g.lines, null, 2))) : null);
   },
+  // 항목 고치기·더하기: 바로 쓰지 않고 제안을 낸다(받을지는 서버의 정책이 정한다)
+  async edit(id) {
+    const { item: it } = await get("/v1/items/" + enc(id));
+    return [
+      el("nav", { class: "crumb", "aria-label": "위치" }, link("색인", "#/index"), "›", link(it.id, "#/item/" + enc(it.id))),
+      el("div", { class: "head" }, el("div", {}, h1("고치기 제안"), el("p", { class: "sub" }, it.id + " (판 " + it.rev + ")을 고치자고 제안해요. 승인되면 바뀌어요."))),
+      itemForm({ action: "edit", id: it.id, kind: it.kind, line: it.line, body: it.body || {} }),
+    ];
+  },
+  async new(kind) {
+    return [
+      el("nav", { class: "crumb", "aria-label": "위치" }, link("색인", "#/index")),
+      el("div", { class: "head" }, el("div", {}, h1("더하기 제안"), el("p", { class: "sub" }, "새 항목을 더하자고 제안해요. 승인되면 색인에 줄로 생겨요."))),
+      itemForm({ action: "add", kind: kind || "", line: "", body: {} }),
+    ];
+  },
 };
+
+// 버리기 제안: 지우지 않고 버림 상태로 바꾸자고 낸다
+function retiring(id) {
+  const b = el("button", { type: "button", class: "line" }, "버리기 제안");
+  b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await call("POST", "/v1/proposals", { action: "retire", id, origin: { kind: "hand" } }); location.hash = "#/proposal/" + enc(r.id); }
+    catch (x) { b.disabled = false; document.getElementById("ro").replaceChildren(el("p", { class: "bad" }, x.message)); }
+  };
+  return b;
+}
+
+// 제안 그리기: 동작·차례·표·사건을 사람 말로(판정은 서버가 한다)
+const TURN = { waiting: ["기다림", "warn"], accepted: ["받음", "ok"], rejected: ["돌려보냄", "bad"], closed: ["닫힘"], blocked: ["막힘", "bad"] };
+const DECIDE = { approve: "받음", reject: "돌려보냄" };
+const EVENT = { wanted: ["승인 바람", "warn"], overdue: ["기한 지남", "bad"], accepted: ["받음", "ok"], rejected: ["돌려보냄", "bad"], closed: ["닫힘"], "no-policy": ["맞는 정책 없음", "bad"] };
+const ORIGIN = { said: "사람 말에서", memory: "메모리에서", feedback: "제보에서", hand: "손으로", import: "다른 조직에서" };
+const what = (p) => (ACT[p.action] || p.action) + " · " + (p.payload.item ? p.payload.item.id : p.payload.id || (p.action === "policy" ? "정책(" + (p.scope || "조직") + ")" : p.kind));
+const NOBODY = "승인할 수 있는 사람이 없어요";
+const waitingText = (t) => (t.state === "waiting" ? (t.waitingOn.length ? t.waitingOn.join(", ") : NOBODY) + (t.overdue ? " · 기한 지남" : "") : t.reason || (TURN[t.state] || [t.state])[0]);
+
+// 바뀌는 것: 항목은 칸마다 지금·제안(기다리는 동안만 지금이 있다), 정책은 줄 표 둘, 나머지는 한 문장
+function changeOf(p, cur, pol) {
+  const d = p.payload;
+  if (d.item) {
+    const now = cur ? { "한 줄": cur.line, "종류": cur.kind, ...cur.body } : {};
+    const next = { "한 줄": d.item.line ?? "", "종류": d.item.kind, ...(d.item.body || {}) };
+    const keys = [...new Set([...Object.keys(next), ...Object.keys(now)])];
+    const same = (k) => JSON.stringify(now[k]) === JSON.stringify(next[k]);
+    const rows = keys.map((k) => ({ k, changed: !cur || !same(k) }));
+    return [table("바뀌는 것", [
+      { name: "칸", role: "key", get: (r) => (r.changed && cur ? el("b", {}, r.k) : r.k) },
+      ...(cur ? [{ name: "지금", get: (r) => (r.k in now ? now[r.k] : null) }] : []),
+      { name: cur ? "제안" : "제안한 값", role: "main", get: (r) => (r.k in next ? next[r.k] : el("span", { class: "muted" }, "지움")) },
+    ], rows), d.from ? el("p", {}, "합쳐서 버리는 것: ", d.from.join(", ")) : null];
+  }
+  if (p.action === "policy") return [el("p", { class: "muted" }, "제안한 정책"), policyTable(d.lines), pol ? [el("p", { class: "muted" }, "지금 정책"), policyTable(pol.lines)] : null];
+  const sentence = { retire: "이 항목을 버려요(지우지 않고 버림 상태로)", enable: "이 항목을 켜요", promote: "이 항목을 " + (d.to || "조직") + " 범위로 올려요" }[p.action];
+  return el("p", {}, sentence || p.action, " ", d.id ? idLink(d.id, "#/item/" + enc(d.id)) : null);
+}
+
+// 차례: 몇째 단계, 누가 몇 명, 받은 표, 기다리는 사람, 기한. 승인할 사람이 없으면 길을 알려 준다
+function turnBox(p, t) {
+  if (t.state === "blocked") return el("p", { class: "bad" }, t.reason);
+  if (t.state !== "waiting") return el("p", {}, (TURN[t.state] || [t.state])[0], " · ", when(t.at));
+  const steps = p.line ? p.line.steps.length : 0;
+  return [el("dl", { class: "kv" },
+    el("dt", {}, "단계"), el("dd", {}, (t.stage + 1) + " / " + steps + (p.line ? " (정책 줄 " + p.line.id + ")" : "")),
+    el("dt", {}, "누가 승인"), el("dd", {}, stepText({ approvers: t.approvers, need: t.need })),
+    el("dt", {}, "받은 표"), el("dd", {}, t.have.length ? t.have.join(", ") : "아직 없음"),
+    el("dt", {}, "기다리는 사람"), el("dd", {}, t.waitingOn.length ? t.waitingOn.join(", ") : NOBODY),
+    t.due ? [el("dt", {}, "기한"), el("dd", {}, when(t.due), t.overdue ? " · 지났어요" : "")] : null),
+    t.waitingOn.length ? null : el("p", { class: "muted go" }, "제안한 쪽은 자기 제안을 승인하지 못해요. 사람을 초대하거나 관리 역할의 에이전트를 이어 승인하게 해요. ", link("사람 ›", "#/people"))];
+}
+
+// 받음·돌려보냄: 서버가 허락한 것(you)만 그린다. 승인자가 아니어도 조직 주인이면 대신 정한다(기록에 남는다)
+function deciding(id, you, t) {
+  if (t.state !== "waiting") return null;
+  if (!you.vote && !you.onBehalf) return el("p", { class: "muted" }, you.why || "");
+  const why = el("input", { id: "vw", type: "text", maxlength: "500", autocomplete: "off", placeholder: "까닭(돌려보낼 때는 꼭)" });
+  const behalf = you.onBehalf ? el("input", { id: "vb", type: "checkbox", checked: !you.vote, disabled: !you.vote }) : null;
+  const out = el("p", { role: "status" });
+  const go = (decision) => async () => {
+    const w = why.value.trim();
+    if (decision === "reject" && !w) { out.className = "bad"; out.textContent = "돌려보낼 때는 까닭을 적어 주세요."; why.focus(); return; }
+    for (const b of buttons) b.disabled = true;
+    try {
+      await call("POST", "/v1/proposals/" + enc(id) + "/votes", { decision, ...(w ? { why: w } : {}), onBehalf: !!(behalf && behalf.checked) });
+      $live.textContent = DECIDE[decision] + "을 냈어요";
+      await route();
+    } catch (x) { out.className = "bad"; out.textContent = x.message; for (const b of buttons) b.disabled = false; }
+  };
+  const ok = el("button", { type: "button" }, "받음"), no = el("button", { type: "button", class: "line" }, "돌려보냄");
+  ok.onclick = go("approve"); no.onclick = go("reject");
+  const buttons = [ok, no];
+  return el("div", { class: "decide" }, el("h2", {}, you.vote ? "내 차례" : "조직 주인으로 정하기"),
+    el("div", {}, el("label", { for: "vw" }, "까닭"), why),
+    behalf ? el("label", { class: "check", for: "vb" }, behalf, " 조직 주인으로 대신 정해요(이 단계를 한 번에 정하고 기록에 남아요)") : null,
+    el("div", { class: "acts" }, ok, no), out);
+}
+
+// 칸 고치기: 글 칸은 글 그대로, 글이 아닌 칸(목록·묶음·수)은 JSON으로. 칸 이름도 고치고 더한다
+function fieldsEditor(body) {
+  const box = el("div", { class: "fields" });
+  let n = 0;
+  const row = (k, v) => {
+    const json = v !== undefined && typeof v !== "string";
+    const nid = "fn" + n++;
+    const name = el("input", { id: nid, type: "text", class: "mono", value: k, placeholder: "칸 이름", autocomplete: "off", spellcheck: "false" });
+    const val = el("textarea", { rows: json ? "4" : "2", class: json ? "mono" : undefined, "aria-label": (k || "새 칸") + " 값" + (json ? "(JSON)" : "") });
+    val.value = v === undefined ? "" : json ? JSON.stringify(v, null, 2) : v;
+    const drop = el("button", { type: "button", class: "ghost", "aria-label": (k || "새 칸") + " 칸 지우기" }, "지우기");
+    const r = el("div", { class: "field" }, el("label", { for: nid, class: "sr" }, "칸 이름"), name, val, drop);
+    r.dataset.json = json ? "1" : "";
+    drop.onclick = () => r.remove();
+    return r;
+  };
+  for (const [k, v] of Object.entries(body)) box.append(row(k, v));
+  const more = el("button", { type: "button", class: "line" }, "칸 더하기");
+  more.onclick = () => { const r = row("", undefined); box.append(r); r.querySelector("input").focus(); };
+  return {
+    node: [box, el("div", { class: "acts" }, more)],
+    read() {
+      const out = {};
+      for (const r of box.querySelectorAll(".field")) {
+        const k = r.querySelector("input").value.trim(), t = r.querySelector("textarea").value;
+        if (!k) continue;
+        if (k in out) throw new Error("칸 이름이 겹쳐요: " + k);
+        if (r.dataset.json) { try { out[k] = JSON.parse(t); } catch { throw new Error(k + " 칸은 JSON이어야 해요"); } }
+        else out[k] = t;
+      }
+      return out;
+    },
+  };
+}
+
+// 항목 제안 칸: 더하기는 종류·id도 적고, 고치기는 한 줄과 칸만. 낸 뒤에는 그 제안으로 간다
+function itemForm(it) {
+  const adding = it.action === "add";
+  const kind = el("input", { id: "fk", type: "text", required: true, value: it.kind, autocomplete: "off", autocapitalize: "none", spellcheck: "false", pattern: "[a-z0-9][a-z0-9\\-]*", placeholder: "예: principle" });
+  const id = el("input", { id: "fi", type: "text", required: true, autocomplete: "off", autocapitalize: "none", spellcheck: "false", class: "mono", placeholder: "예: principle:data.facts-only", "aria-describedby": "fi-note" });
+  const line = el("input", { id: "fl", type: "text", required: true, value: it.line || "", maxlength: "500", autocomplete: "off", placeholder: "색인에 보일 한 줄" });
+  const fields = fieldsEditor(it.body);
+  const go = el("button", { type: "submit" }, "제안하기");
+  const out = el("p", { role: "status" });
+  const form = el("form", { class: "propose" },
+    adding ? [el("div", {}, el("label", { for: "fk" }, "종류"), kind), el("div", {}, el("label", { for: "fi" }, "id"), id, el("small", { id: "fi-note" }, "종류:이름 꼴, 영문 소문자·숫자·. - 로 써요. 한 번 정하면 바꾸지 않아요."))] : null,
+    el("div", {}, el("label", { for: "fl" }, "한 줄"), line),
+    el("fieldset", {}, el("legend", {}, "본문 칸"), fields.node),
+    el("div", { class: "acts" }, go, link("그만두기", adding ? "#/index" : "#/item/" + enc(it.id), "btn line")), out);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    out.className = ""; out.textContent = "내는 중";
+    go.disabled = true;
+    try {
+      const item = { id: adding ? id.value.trim() : it.id, kind: adding ? kind.value.trim() : it.kind, line: line.value.trim(), body: fields.read() };
+      const r = await call("POST", "/v1/proposals", { action: it.action, item, origin: { kind: "hand" } });
+      location.hash = "#/proposal/" + enc(r.id);
+    } catch (x) { out.className = "bad"; out.textContent = x.message; go.disabled = false; }
+  };
+  return form;
+}
+
+// 정책 표(사람 말)와 고치기: 단계가 하나 이하인 줄만 웹에서 승인자·수를 고르고, 나머지 줄은 그대로 두고 함께 낸다
+function policyTable(lines) {
+  return table("정책", [
+    { name: "어떤 바꿈", role: "key", get: (l) => matchText(l.match) }, { name: "누가 승인", role: "main", get: (l) => stepsText(l.steps) }, { name: "줄", get: (l) => el("span", { class: "mono" }, l.id) },
+  ], lines);
+}
+const WHO_PICK = { none: "승인 없이 바로", admin: "관리·주인", owner: "주인", person: "아무 사람", agent: "아무 에이전트", scope: "범위 주인" };
+const pickOf = (l) => {
+  if (!l.steps.length) return "none";
+  if (l.steps.length > 1) return null;
+  const a = l.steps[0].approvers;
+  return a.role || (a.any ? a.any : a.scopeOwner ? "scope" : null);
+};
+const approversFor = (k) => (k === "admin" || k === "owner" ? { role: k } : k === "person" || k === "agent" ? { any: k } : { scopeOwner: true });
+function policyEditor(scope, lines) {
+  const rows = lines.map((l, i) => {
+    const pick = pickOf(l);
+    if (!pick) return { l, read: () => l, node: el("div", { class: "pline" }, el("b", {}, matchText(l.match)), el("p", { class: "muted" }, stepsText(l.steps), " · 여러 단계라 웹에서는 그대로 둬요")) };
+    const who = el("select", { id: "pw" + i }, Object.entries(WHO_PICK).map(([k, v]) => el("option", { value: k, selected: k === pick }, v)));
+    const need = el("input", { id: "pn" + i, type: "number", min: "1", max: "20", value: l.steps[0] ? (l.steps[0].need === "all" ? "1" : l.steps[0].need) : "1", inputmode: "numeric" });
+    const all = el("input", { id: "pa" + i, type: "checkbox", checked: !!l.steps[0] && l.steps[0].need === "all" });
+    const sync = () => { need.disabled = who.value === "none" || all.checked; all.disabled = who.value === "none"; };
+    who.onchange = sync; all.onchange = sync; sync();
+    const read = () => {
+      if (who.value === "none") return { ...l, steps: [] };
+      const n = Number(need.value);
+      if (!all.checked && !(Number.isInteger(n) && n >= 1)) throw new Error(matchText(l.match) + ": 몇 명은 1 이상의 정수예요");
+      return { ...l, steps: [{ ...(l.steps[0] || {}), approvers: approversFor(who.value), need: all.checked ? "all" : n }] };
+    };
+    return { l, read, node: el("fieldset", { class: "pline" }, el("legend", {}, matchText(l.match)),
+      el("div", {}, el("label", { for: "pw" + i }, "누가 승인"), who), el("div", {}, el("label", { for: "pn" + i }, "몇 명"), need),
+      el("label", { class: "check", for: "pa" + i }, all, " 모두"),
+      l.steps[0] && l.steps[0].deadline ? el("small", {}, "기한(" + span(l.steps[0].deadline.seconds) + " 지나면 " + THEN[l.steps[0].deadline.then] + ")은 그대로 둬요") : null) };
+  });
+  const go = el("button", { type: "submit" }, "정책 고치기 제안");
+  const out = el("p", { role: "status" });
+  const form = el("form", { class: "policy-edit" }, rows.map((r) => r.node), el("div", { class: "acts" }, go), out);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    out.className = ""; out.textContent = "내는 중"; go.disabled = true;
+    try {
+      const next = rows.map((r) => r.read());
+      if (JSON.stringify(next) === JSON.stringify(lines)) throw new Error("바꾼 것이 없어요");
+      const r = await call("POST", "/v1/proposals", { action: "policy", scope, lines: next, origin: { kind: "hand" } });
+      location.hash = "#/proposal/" + enc(r.id);
+    } catch (x) { out.className = "bad"; out.textContent = x.message; go.disabled = false; }
+  };
+  return el("details", { class: "edit" }, el("summary", {}, "정책 고치기"), el("p", { class: "muted" }, "고친 정책은 제안이 되어 지금 정책의 승인(정책 고치기 줄)을 거쳐요."), form);
+}
 
 // 초대: 만들기 칸(역할은 서버가 허락한 것만, me.give)과 보낸 초대들. 만든 링크는 이때 한 번만 보인다
 const INVITE_STATE = { open: ["열림", "warn"], used: ["받음", "ok"], revoked: ["거둠"], expired: ["끝남", "bad"] };

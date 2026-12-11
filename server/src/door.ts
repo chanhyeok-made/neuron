@@ -356,6 +356,7 @@ export function door(sql: Sql) {
           who: c.who ?? null, kind: m?.kind ?? null, role: orgRole(roles), roles,
           first: firstPath({ items: Number(n!.items), agents: Number(n!.agents), people: Number(n!.people) }),
           give: await mayGive(s, c),
+          propose: !!c.who && !c.readOnly,
         };
       });
     },

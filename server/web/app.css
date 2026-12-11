@@ -151,7 +151,26 @@ ul.orgs{list-style:none;margin:0;padding:0;display:grid;gap:var(--emer-space-2)}
 ul.orgs button{width:100%;justify-content:flex-start}
 
 /* 휴대폰 폭: 표를 줄마다 카드로 */
+/* 제안 내기·정하기(걸음 5c): 고치기·더하기 칸, 받음·돌려보냄, 정책 고치기 */
+textarea{font:inherit;color:inherit;width:100%;padding:var(--emer-space-2) var(--emer-space-3);border:1px solid var(--emer-border-strong);border-radius:var(--emer-radius-md);background:var(--emer-surface-base);resize:vertical}
+.head > .acts,.decide .acts,form.propose .acts,form.policy-edit .acts{display:flex;flex-wrap:wrap;gap:var(--emer-space-2)}
+form.propose,form.policy-edit{display:grid;gap:var(--emer-space-4);max-width:720px}
+form.propose small{display:block;margin-top:var(--emer-space-1);color:var(--emer-text-muted);font-size:var(--emer-size-xs)}
+fieldset{margin:0;padding:var(--emer-space-4);border:1px solid var(--emer-border-subtle);border-radius:var(--emer-radius-md)}
+legend{padding:0 var(--emer-space-2);font-size:var(--emer-size-xs);font-weight:var(--emer-weight-medium);color:var(--emer-text-secondary)}
+.fields{display:grid;gap:var(--emer-space-3);margin-bottom:var(--emer-space-3)}
+.field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr) auto;gap:var(--emer-space-2);align-items:start}
+.pline{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:var(--emer-space-3);align-items:end}
+.pline small,.pline p,.pline > b{grid-column:1/-1;margin:0;color:var(--emer-text-muted);font-size:var(--emer-size-xs)}
+.pline > b{color:var(--emer-text-primary);font-size:var(--emer-size-sm);font-weight:var(--emer-weight-medium)}
+label.check{display:inline-flex;align-items:center;gap:var(--emer-space-2);min-height:44px;margin:0;font-size:var(--emer-size-sm);color:var(--emer-text-primary);font-weight:var(--emer-weight-regular)}
+label.check input{flex:none;width:22px;height:44px;min-height:44px;margin:0}
+p.go a{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0}
+.decide{display:grid;gap:var(--emer-space-3);max-width:640px;margin-top:var(--emer-space-5);padding:var(--emer-space-4);border:1px solid var(--emer-border-strong);border-radius:var(--emer-radius-md)}
+.decide h2{margin:0}
+details.edit > :not(summary){margin:var(--emer-space-4)}
 @media (max-width:720px){
+  .field,.pline{grid-template-columns:1fr}
   .bar{gap:var(--emer-space-2);padding:var(--emer-space-1) var(--emer-space-4) 0;flex-wrap:wrap}
   #nav{order:3;flex-basis:100%;margin:0 calc(-1 * var(--emer-space-4));padding:0 var(--emer-space-2)}
   #out{margin-left:auto}

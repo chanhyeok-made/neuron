@@ -26,7 +26,9 @@ export type VoteOut = { stage: number; who: string; decision: "approve" | "rejec
 type Blocked = { ok: false; blocked: true; reason?: string };
 export type Proposed = { ok: true; id: string; turn: TurnOut } | (Blocked & { id?: string });
 export type Voted = { ok: true; turn: TurnOut } | Blocked;
-export type ProposalGot = { ok: true; proposal: ProposalOut; turn: TurnOut; votes: VoteOut[] } | Blocked;
+/** 부르는 계정이 지금 이 제안에 낼 수 있는 것(표: 받음·돌려보냄, 대신 정하기)과 못 내면 그 까닭. 표와 화면이 같은 판정을 쓴다 */
+export type Right = { vote: boolean; onBehalf: boolean; why: string | null };
+export type ProposalGot = { ok: true; proposal: ProposalOut; turn: TurnOut; votes: VoteOut[]; you: Right } | Blocked;
 export type EventOut = { seq: number; kind: string; proposal: string; stage: number | null; data: Record<string, unknown>; at: string };
 
 type PRow = { id: string; scope: string; action: Action; kind: string; tags: string[]; payload: Record<string, unknown>; origin: Origin; by: string; policy_scope: string | null; line: Line | null; blocked: string | null; created_at: Date | string };
@@ -47,6 +49,23 @@ function turnOutOf(t: Turn, people: People, by: string, votes: readonly VRow[]):
   if (t.state !== "waiting") return { state: t.state, stage: t.stage, at: iso(t.at) };
   const voted = new Set(votes.filter((v) => v.stage === t.stage).map((v) => v.who));
   return { state: "waiting", stage: t.stage, since: iso(t.since), approvers: t.approvers, need: t.need, have: t.have, waitingOn: approversOf(t.approvers, people, by).filter((w) => !voted.has(w)), due: t.due ? iso(t.due) : null, overdue: t.overdue };
+}
+
+const NOT_APPROVER = "이 단계의 승인자가 아니에요";
+/**
+ * 지금 표를 낼 수 있나(순수): 기다리는 단계가 있고, 제안한 쪽이 아니고, 이 단계에 아직 표가 없을 때.
+ * 표는 이 단계의 승인자만, 대신 정하기는 조직 주인(사람)만. 표(vote)와 화면(you)이 이 하나를 쓴다
+ * @intent principle:code.same-check@1
+ */
+export function rightOf(t: Turn, p: { by: string; line: Line | null }, people: People, who: string | undefined, votes: readonly { stage: number; who: string }[]): Right {
+  const no = (why: string): Right => ({ vote: false, onBehalf: false, why });
+  if (!who) return no("표는 계정이 있는 열쇠로 내요");
+  if (t.state !== "waiting") return no(`이미 끝난 제안이에요: ${t.state}`);
+  if (who === p.by) return no("제안한 쪽은 그 제안의 승인자로 세지 않아요");
+  if (votes.some((x) => x.stage === t.stage && x.who === who)) return no("이 단계에 이미 표를 냈어요");
+  const vote = approversOf(p.line!.steps[t.stage]!.approvers, people, p.by).includes(who);
+  const onBehalf = orgOwners(people).includes(who);
+  return { vote, onBehalf, why: vote || onBehalf ? null : NOT_APPROVER };
 }
 
 /** 바깥에서 온 제안의 모양(문에서 한 번 더 본다: 파일 하나 꼴은 HTTP를 지나지 않는다) */
@@ -281,14 +300,13 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         if (p.blocked) return blocked(`막힌 제안이에요: ${p.blocked}`);
         const vs = await s.query<VRow>("select stage, who, decision, why, on_behalf, need, at from proposal_votes where org_id = $1 and proposal_id = $2 order by seq", [c.org, id]);
         const t = turnOf(date(p.created_at), p.line!.steps, votesOf(vs), await now(s));
-        if (t.state !== "waiting") return blocked(`이미 끝난 제안이에요: ${t.state}`);
-        if (who === p.by) return blocked("제안한 쪽은 그 제안의 승인자로 세지 않아요");
         const ch = await chainOf(s, c.org, p.scope);
         const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null);
+        const r = rightOf(t, p, people, who, vs);
+        if (v.onBehalf && !r.onBehalf) return blocked(r.why && r.why !== NOT_APPROVER ? r.why : "대신 정하기는 조직 주인(사람)만 해요");
+        if (!v.onBehalf && !r.vote) return blocked(r.why ?? NOT_APPROVER);
+        if (t.state !== "waiting") throw new Error("기다리는 제안만 표를 받아요");
         const step = p.line!.steps[t.stage]!;
-        if (v.onBehalf) { if (!orgOwners(people).includes(who)) return blocked("대신 정하기는 조직 주인(사람)만 해요"); }
-        else if (!approversOf(step.approvers, people, p.by).includes(who)) return blocked("이 단계의 승인자가 아니에요");
-        if (vs.some((x) => x.stage === t.stage && x.who === who)) return blocked("이 단계에 이미 표를 냈어요");
         const need = needOf(step, people, p.by);
         await s.query("insert into proposal_votes(org_id, proposal_id, stage, who, decision, why, on_behalf, need) values ($1, $2, $3, $4, $5, $6, $7, $8)",
           [c.org, id, t.stage, who, v.decision, v.why ?? null, !!v.onBehalf, Number.isFinite(need) ? need : null]);
@@ -302,25 +320,27 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         if (!p) return blocked();
         const vs = await s.query<VRow>("select stage, who, decision, why, on_behalf, need, at from proposal_votes where org_id = $1 and proposal_id = $2 order by seq", [c.org, id]);
         const votes = vs.map((x): VoteOut => ({ stage: x.stage, who: x.who, decision: x.decision, why: x.why, onBehalf: x.on_behalf, at: iso(date(x.at)) }));
-        if (p.blocked) return { ok: true, proposal: proposalOut(p), turn: { state: "blocked", reason: p.blocked }, votes } as const;
+        if (p.blocked) return { ok: true, proposal: proposalOut(p), turn: { state: "blocked", reason: p.blocked }, votes, you: { vote: false, onBehalf: false, why: `막힌 제안이에요: ${p.blocked}` } } as const;
         const ch = await chainOf(s, c.org, p.scope);
         const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null);
-        return { ok: true, proposal: proposalOut(p), turn: turnOutOf(turnOf(date(p.created_at), p.line!.steps, votesOf(vs), await now(s)), people, p.by, vs), votes } as const;
+        const t = turnOf(date(p.created_at), p.line!.steps, votesOf(vs), await now(s));
+        return { ok: true, proposal: proposalOut(p), turn: turnOutOf(t, people, p.by, vs), votes, you: rightOf(t, p, people, c.who, vs) } as const;
       });
     },
-    /** 제안함: 아직 기다리는 제안과 지금 누구 차례인가. mine이면 부르는 계정이 지금 정할 수 있는 것만 */
-    async proposals(c: Caller, mine = false): Promise<{ proposal: ProposalOut; turn: TurnOut }[]> {
+    /** 제안함: 아직 기다리는 제안과 지금 누구 차례인가, 부르는 계정이 낼 수 있는 것(you). mine이면 부르는 계정이 지금 표를 낼 수 있는 것만 */
+    async proposals(c: Caller, mine = false): Promise<{ proposal: ProposalOut; turn: TurnOut; you: Right }[]> {
       return asOrg(c.org, async (s) => {
         const rows = await s.query<PRow>(`select ${PROPOSAL_COLS} from proposals p where org_id = $1 and blocked is null and not exists (select 1 from events e where e.org_id = p.org_id and e.proposal_id = p.id and e.kind = any($2::text[])) order by created_at, id`, [c.org, TERMINAL]);
         const at = await now(s);
-        const out: { proposal: ProposalOut; turn: TurnOut }[] = [];
+        const out: { proposal: ProposalOut; turn: TurnOut; you: Right }[] = [];
         for (const p of rows) {
           const vs = await s.query<VRow>("select stage, who, decision, why, on_behalf, need, at from proposal_votes where org_id = $1 and proposal_id = $2 order by seq", [c.org, p.id]);
           const ch = await chainOf(s, c.org, p.scope);
           const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null);
-          const turn = turnOutOf(turnOf(date(p.created_at), p.line!.steps, votesOf(vs), at), people, p.by, vs);
-          if (turn.state !== "waiting" || (mine && !turn.waitingOn.includes(c.who ?? ""))) continue;
-          out.push({ proposal: proposalOut(p), turn });
+          const t = turnOf(date(p.created_at), p.line!.steps, votesOf(vs), at);
+          const turn = turnOutOf(t, people, p.by, vs), you = rightOf(t, p, people, c.who, vs);
+          if (turn.state !== "waiting" || (mine && !you.vote)) continue;
+          out.push({ proposal: proposalOut(p), turn, you });
         }
         return out;
       });

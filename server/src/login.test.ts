@@ -174,7 +174,7 @@ describe("HTTP 로그인 길", () => {
     expect(await (await read("/v1/me")).json()).toEqual({
       org: { id: org, name: "회사" }, who: "owner", kind: "person", role: "owner", roles: [{ scope: "", role: "owner" }],
       first: [{ id: "items", done: false }, { id: "agent", done: false }, { id: "people", done: false }],
-      give: ["admin", "edit", "read"],
+      give: ["admin", "edit", "read"], propose: true,
     });
     expect((await read("/v1/items/secret-1")).status).toBe(403);
     expect((await read("/v1/index", { "neuron-org": "org-a" })).status).toBe(401);
@@ -269,6 +269,38 @@ describe("HTTP 로그인 길", () => {
     expect((await asBot("GET", "/v1/keys")).status).toBe(409);
     expect((await asBot("POST", "/v1/members/bot/keys")).status).toBe(409);
     expect((await asBot("DELETE", `/v1/keys/${more.keyId}`)).status).toBe(409);
+  });
+  it("웹에서 고치기·더하기는 제안이 되고, 서버가 정한 차례(you)대로 받거나 돌려보낸다(걸음 5c)", async () => {
+    const owner = await sessionOf("5555555555555555");
+    const web = (session: string, method: string, path: string, body?: unknown) =>
+      fetch(`${base}${path}`, { method, headers: { cookie: session, "neuron-web": "1", "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    await web(owner, "POST", "/web/auth/org", { name: "제안 팀" });
+    expect(((await (await web(owner, "GET", "/v1/me")).json()) as { propose: boolean }).propose).toBe(true);
+    const { key } = (await (await web(owner, "POST", "/v1/agents", { who: "keeper", role: "admin" })).json()) as { key: string };
+    const bot = (method: string, path: string, body?: unknown) => fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    type Row = { proposal: { id: string }; turn: { waitingOn: string[] }; you: { vote: boolean; onBehalf: boolean; why: string | null } };
+    const list = async (call: typeof bot, mine = false) => ((await (await call("GET", `/v1/proposals${mine ? "?mine=1" : ""}`)).json()) as { proposals: Row[] }).proposals;
+    // 주인이 웹에서 더하기를 내면 바로 쓰지 않고 기다린다. 주인은 자기 제안을 정하지 못하고, 관리 에이전트의 차례다
+    const add = (await (await web(owner, "POST", "/v1/proposals", { action: "add", item: { id: "rule:one", kind: "rule", line: "하나", body: { why: "까닭" } }, origin: { kind: "hand" } })).json()) as { id: string; turn: { state: string } };
+    expect(add.turn.state).toBe("waiting");
+    expect((await web(owner, "GET", "/v1/items/rule:one")).status).not.toBe(200);
+    expect((await list(web.bind(null, owner) as typeof bot)).map((x) => [x.proposal.id, x.you])).toEqual([[add.id, { vote: false, onBehalf: false, why: "제안한 쪽은 그 제안의 승인자로 세지 않아요" }]]);
+    expect((await list(bot, true)).map((x) => [x.proposal.id, x.turn.waitingOn, x.you])).toEqual([[add.id, ["keeper"], { vote: true, onBehalf: false, why: null }]]);
+    expect((await web(owner, "POST", `/v1/proposals/${add.id}/votes`, { decision: "approve", onBehalf: true })).status).toBe(409);
+    expect(((await (await bot("POST", `/v1/proposals/${add.id}/votes`, { decision: "approve" })).json()) as { turn: { state: string } }).turn.state).toBe("accepted");
+    expect(((await (await web(owner, "GET", "/v1/items/rule:one")).json()) as { item: { line: string; body: unknown } }).item).toMatchObject({ line: "하나", body: { why: "까닭" } });
+    // 에이전트가 고치기를 내면 주인의 차례: 돌려보내면 항목은 그대로이고 열린 제안에서 빠진다
+    const edit = (await (await bot("POST", "/v1/proposals", { action: "edit", item: { id: "rule:one", kind: "rule", line: "둘", body: {} }, origin: { kind: "hand" } })).json()) as { id: string };
+    const got = (await (await web(owner, "GET", `/v1/proposals/${edit.id}`)).json()) as { you: Row["you"] };
+    expect(got.you).toEqual({ vote: true, onBehalf: true, why: null });
+    expect(((await (await bot("GET", `/v1/proposals/${edit.id}`)).json()) as { you: Row["you"] }).you.vote).toBe(false);
+    expect(((await (await web(owner, "POST", `/v1/proposals/${edit.id}/votes`, { decision: "reject", why: "아직" })).json()) as { turn: { state: string } }).turn.state).toBe("rejected");
+    expect(((await (await web(owner, "GET", "/v1/items/rule:one")).json()) as { item: { line: string } }).item.line).toBe("하나");
+    expect(await list(bot)).toEqual([]);
+    // 정책 고치기도 제안: 주인 줄이라 다른 주인이 없으면 기다리는 사람이 없다(화면은 길을 알린다)
+    const lines = [{ id: "default", match: {}, steps: [] }, { id: "default-policy", match: { actions: ["policy"] }, steps: [{ approvers: { role: "owner" }, need: 1 }] }];
+    const pol = (await (await web(owner, "POST", "/v1/proposals", { action: "policy", scope: "", lines, origin: { kind: "hand" } })).json()) as { id: string; turn: { state: string; waitingOn: string[] } };
+    expect([pol.turn.state, pol.turn.waitingOn]).toEqual(["waiting", []]);
   });
   it("틀린 돌아옴은 400이고 로그인 중 쿠키를 지운다", async () => {
     const r = await fetch(`${base}/web/auth/callback?code=x&state=y`, { redirect: "manual" });

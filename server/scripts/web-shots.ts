@@ -49,6 +49,21 @@ const INVITE_TOKEN = left.token;
 // 에이전트(걸음 5g): 웹으로 이은 에이전트 하나, 첫 열쇠는 끊고 새 열쇠 하나
 const bot = await d.addAgent(teamOwner, "review-bot", "edit");
 if (!bot.ok || !(await d.revokeKey(teamOwner, bot.keyId)).ok || !(await d.memberKey(teamOwner, "review-bot")).ok) throw new Error("에이전트를 잇거나 열쇠를 끊지 못했어요");
+// 제안(걸음 5c): 같은 팀에 관리 에이전트를 잇고, 에이전트가 낸 고치기(주인 차례)·주인이 낸 더하기(에이전트 차례)를 둔다
+const keeper = await d.addAgent(teamOwner, "keeper", "admin");
+if (!keeper.ok) throw new Error("관리 에이전트를 잇지 못했어요");
+await d.putItem(teamOwner, { id: "rule:team.review", kind: "rule", line: "합치기 전에 한 사람이 본다", body: { why: "혼자 본 것은 놓쳐요", at: "2026-12-01" } }, "web-shots");
+const asKeeper = { org: team.org, who: "keeper" };
+const editP = await d.propose(asKeeper, { action: "edit", item: { id: "rule:team.review", kind: "rule", line: "합치기 전에 두 사람이 본다", body: { why: "한 사람도 놓쳐요", at: "2026-12-01" } }, origin: { kind: "said", ref: "63f5be317c5ed412f6fe#232" } });
+const addP = await d.propose(teamOwner, { action: "add", item: { id: "rule:team.small", kind: "rule", line: "PR은 작게 나눈다", body: {} }, origin: { kind: "hand" } });
+if (!editP.ok || !addP.ok) throw new Error("제안을 내지 못했어요");
+// 혼자인 조직: 주인이 낸 정책 고치기는 승인할 사람이 없다(화면이 길을 알린다)
+const solo = await d.foundOrg("00000000000000dd", "혼자 팀");
+if (!solo.ok) throw new Error(`조직을 만들지 못했어요: ${solo.reason}`);
+const soloOwner = { org: solo.org, who: "owner" };
+const SOLO_KEY = await d.issueKey(soloOwner, "web-solo");
+const soloP = await d.propose(soloOwner, { action: "policy", scope: "", lines: [{ id: "default", match: {}, steps: [{ approvers: { role: "admin" }, need: 2 }] }, { id: "default-policy", match: { actions: ["policy"] }, steps: [{ approvers: { role: "owner" }, need: 1 }] }], origin: { kind: "hand" } });
+if (!soloP.ok) throw new Error("정책 제안을 내지 못했어요");
 const me = { org: "demo" };
 const items = [
   { id: "principle:meta.one-source", kind: "principle", line: "같은 사실·결정은 한 곳에 두고, 나머지는 가리킨다.", body: { why: "두 곳에 두면 곧 어긋나요.", how: "정본은 한 곳, 나머지는 거기서 만들거나 가리키기만 해요.", layer: "meta" } },
@@ -133,6 +148,12 @@ const PAGES: Page[] = [
     document.querySelector(".made pre")?.closest(".made")?.scrollIntoView({ block: "center" }); })()` },
   // 초대 링크로 왔지만 로그인 전: 로그인 단추만(열쇠 칸 없음)
   { name: "17-invite-login", key: null, hash: "#/index", invite: INVITE_TOKEN },
+  { name: "19-proposals-mine", key: TEAM_KEY, hash: "#/proposals" },
+  { name: "20-proposal-decide", key: TEAM_KEY, hash: "#/proposal/" + editP.id },
+  { name: "21-edit", key: TEAM_KEY, hash: "#/edit/" + encodeURIComponent("rule:team.review") },
+  { name: "22-new", key: TEAM_KEY, hash: "#/new/rule" },
+  { name: "23-policy-edit", key: TEAM_KEY, hash: "#/policy", before: `document.querySelector("details.edit").open = true; true` },
+  { name: "24-proposal-nobody", key: SOLO_KEY, hash: "#/proposal/" + soloP.id },
 ];
 
 async function open(pg: Page) {
@@ -170,7 +191,7 @@ for (const [size, m] of Object.entries(SIZES)) {
           lang: document.documentElement.lang,
           unlabeled: [...document.querySelectorAll("input")].filter((i) => !document.querySelector('label[for="' + i.id + '"]')).length,
           thNoScope: document.querySelectorAll("th:not([scope])").length,
-          hasState: !!document.querySelector(".empty,.state,.gate,[aria-busy=true],table,dl.kv,ul.rel"),
+          hasState: !!document.querySelector(".empty,.state,.gate,[aria-busy=true],table,dl.kv,ul.rel,form"),
           // 왼쪽 줄: 제목과 표 첫 열 글자·이동 경로가 같은 선에서 시작한다
           misaligned: (() => { const h = document.querySelector("main h1:not(.sr)"); if (!h || h.closest(".state,.gate")) return []; const x = h.getBoundingClientRect().left;
             const at = (e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft);
@@ -228,6 +249,28 @@ await open(PAGES.find((x) => x.name === "14-first-policy")!);
 const pol = await js<{ rows: number; jsonOutside: number; text: string }>(`({ rows: document.querySelectorAll("tbody tr").length, jsonOutside: [...document.querySelectorAll("main pre")].filter((e) => !e.closest("details")).length, text: document.querySelector("tbody").textContent })`);
 if (pol.rows !== 3 || pol.jsonOutside) fail("14-first-policy", `정책은 줄 셋을 JSON 없이 그려야 해요(줄 ${pol.rows}, 드러난 JSON ${pol.jsonOutside})`);
 for (const want of ["그 밖의 모든 바꿈", "관리·주인 중 1명 승인", "아무 사람 중 1명 승인", "정책 고치기"]) if (!pol.text.includes(want)) fail("14-first-policy", `사람 말 "${want}"이 없어요`);
+
+// 늦게 온 hashchange가 route를 한 번 더 돌리면 settle 뒤에도 잠시 불러오는 중이 된다: 점검할 표지가 보일 때까지(3초) 기다린다
+const waitFor = async (sel: string) => { for (let i = 0; i < 50 && !(await js<boolean>(`!document.querySelector("[aria-busy=true]") && !!document.querySelector(${JSON.stringify(sel)})`)); i++) await new Promise((r) => setTimeout(r, 60)); };
+// 제안(걸음 5c): 내 차례가 먼저, 받음·돌려보냄은 서버가 허락한 쪽에만, 고치기는 지금 값을 채운 꼴, 혼자인 조직은 길을 알림
+await open(PAGES.find((x) => x.name === "19-proposals-mine")!);
+await waitFor("main table");
+const inbox = await js<{ heads: string[]; firstRow: string }>(`({ heads: [...document.querySelectorAll("main h2")].map((e) => e.textContent), firstRow: document.querySelector("main table tbody tr")?.textContent || "" })`);
+if (inbox.heads[0] !== "내 차례 1" || !inbox.heads.includes("다른 제안 1") || !inbox.firstRow.includes("rule:team.review")) fail("19-proposals-mine", `내 차례(고치기 하나)가 먼저, 다른 제안 하나가 아래여야 해요: ${inbox.heads.join(" / ")} · ${inbox.firstRow.slice(0, 60)}`);
+await open(PAGES.find((x) => x.name === "20-proposal-decide")!);
+await waitFor(".decide");
+const dec = await js<{ btns: string[]; change: string }>(`({ btns: [...document.querySelectorAll(".decide button")].map((b) => b.textContent), change: document.querySelector("main table")?.textContent || "" })`);
+if (dec.btns.join(",") !== "받음,돌려보냄") fail("20-proposal-decide", `받음·돌려보냄 단추가 있어야 해요: ${dec.btns.join(",")}`);
+if (!dec.change.includes("한 사람이 본다") || !dec.change.includes("두 사람이 본다")) fail("20-proposal-decide", "바뀌는 것에 지금 값과 제안 값이 같이 있어야 해요");
+await open(PAGES.find((x) => x.name === "21-edit")!);
+await waitFor("form.propose");
+// 고치기는 id·종류를 바꾸지 않는다(칸이 없고 머리에 보인다), 한 줄과 본문 칸은 지금 값
+const ed = await js<{ id: string; line: string; fields: number }>(`({ id: document.getElementById("fi") ? "칸 있음" : document.querySelector("main h1").textContent + document.querySelector("main").textContent, line: document.getElementById("fl")?.value || "", fields: document.querySelectorAll("form.propose .field").length })`);
+if (!ed.id.includes("rule:team.review") || ed.line !== "합치기 전에 한 사람이 본다" || ed.fields !== 2) fail("21-edit", `고치기는 지금 값을 채워야 해요(${ed.id}, ${ed.line}, 칸 ${ed.fields})`);
+await open(PAGES.find((x) => x.name === "24-proposal-nobody")!);
+await waitFor("dl");
+const nob = await js<{ text: string; btns: number; people: number }>(`({ text: document.querySelector("main").textContent, btns: document.querySelectorAll(".decide button").length, people: document.querySelectorAll('main a[href="#/people"]').length })`);
+if (!nob.text.includes("승인할 수 있는 사람이 없어요") || !nob.people || nob.btns) fail("24-proposal-nobody", `혼자인 조직은 정할 단추 없이 사람 쪽 길을 알려야 해요(단추 ${nob.btns}, 길 ${nob.people})`);
 
 // 키보드: 색인에서 Tab으로 건너뛰기 링크 → 이름 → 메뉴로 가고, 포커스마다 outline이 보인다
 await open(PAGES[1]!);
