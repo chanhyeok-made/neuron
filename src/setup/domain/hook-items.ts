@@ -10,6 +10,11 @@
 import { type Moment, MOMENTS, type Need, NEEDS } from "../../contracts/harness";
 import type { DnaConfig } from "./config";
 import { type JudgeId, type JudgeMade, type JudgeNeed, JUDGES } from "./judges";
+import type { FileEdit } from "./edit";
+import { hookIdOf } from "./hook-dispatch";
+import { ignoreSessionFiles } from "./session-files";
+import type { Hook } from "./setup";
+import { PLACE_DIR } from "../../contracts/place";
 
 export const HOOK_KIND = "hook";
 
@@ -139,12 +144,15 @@ const JUDGE_WHEN: Record<JudgeId, When> = {
   "turn-end": { all: ["intent", "guards"] },
   said: { all: ["intent", "phone"] },
 };
-/** 막음을 내는 판정(나머지는 싣거나 알리기만) */
-const JUDGE_BLOCKS: ReadonlySet<JudgeId> = new Set(["one-project", "path-rules", "turn-end"]);
+/**
+ * 막음을 내는 판정의 때(`판정 때`, 나머지는 싣거나 알리기만). 지금 판정 코드가 막는 곳과 같다: 메모리 접기(session fold)·사람 말 알림(said)·남의 자리·안 읽고 고친 경로 규칙·턴 끝 시험,
+ * 원천 도구의 끝 훅(worklog stop·docs-stop, 대화 6fb7923ad9a847cff322 차례 2의 mayBlock true). 6a 판은 판정 단위로 셋만 적어 끝 훅 넷이 빠졌다: 그림자 견줌(hook.judged)이 다름으로 센다
+ */
+const JUDGE_BLOCKS: ReadonlySet<string> = new Set(["memory stop", "worklog stop", "doc-signals stop", "one-project before-edit", "one-project stop", "path-rules stop", "turn-end stop", "said stop"]);
 
 export const judgeItemId = (judge: JudgeId, moment: Moment) => `hook:judge.${judge}.${moment}`;
 export const JUDGE_ITEMS: readonly HookItem[] = (Object.keys(JUDGES) as JudgeId[]).flatMap((judge) =>
-  JUDGES[judge].moments.map((moment): HookItem => ({ id: judgeItemId(judge, moment), moment, call: { builtin: judge }, onFail: "open", mayBlock: JUDGE_BLOCKS.has(judge), judge, when: JUDGE_WHEN[judge] })),
+  JUDGES[judge].moments.map((moment): HookItem => ({ id: judgeItemId(judge, moment), moment, call: { builtin: judge }, onFail: "open", mayBlock: JUDGE_BLOCKS.has(`${judge} ${moment}`), judge, when: JUDGE_WHEN[judge] })),
 );
 
 /** 승인 기록 하나: 이 항목을 이 pin으로 켰다(누가·언제는 neuron 승인 기록이 가진다) */
@@ -182,4 +190,29 @@ export function compareJudgeTables(modules: readonly JudgeNeed[], items: readonl
   const flat = (t: readonly JudgeNeed[]) => new Set(t.flatMap((n) => n.moments.map((m) => `${n.judge} ${m}`)));
   const a = flat(modules), b = flat(items);
   return { onlyModules: [...a].filter((x) => !b.has(x)).sort(), onlyItems: [...b].filter((x) => !a.has(x)).sort() };
+}
+
+/**
+ * 그림자 표(걸음 6b): 자리 분배기가 훅을 돌린 뒤 옛 표(모듈 훅)의 판정과 새 표(그린 항목)의 판정을 견주려고 읽는 파일. 세울 때 만들고 커밋하지 않는다.
+ * 훅 이름(hookIdOf) → 그 훅의 판정·때와 맞는 항목(없으면 null)·그 항목이 막을 수 있나. 판정 없는 훅(원천 도구 훅 등, 걸음 6c에 항목이 된다)은 싣지 않는다
+ */
+export const HOOK_SHADOW_FILE = `${PLACE_DIR}/hook-shadow.json`;
+export type ShadowRow = { judge: string; moment: Moment; item: string | null; mayBlock: boolean };
+export type ShadowTable = { rev: 1; hooks: Record<string, ShadowRow[]> };
+
+export function shadowTableOf(hooks: readonly Hook[], drawn: readonly HookItem[]): ShadowTable {
+  const out: Record<string, ShadowRow[]> = {};
+  for (const h of hooks) {
+    if (!h.judge) continue;
+    const it = drawn.find((i) => i.judge === h.judge && i.moment === h.event);
+    (out[hookIdOf(h.run)] ??= []).push({ judge: h.judge, moment: h.event, item: it?.id ?? null, mayBlock: it?.mayBlock ?? false });
+  }
+  return { rev: 1, hooks: out };
+}
+
+/** 그림자 표 파일 고치기: 하네스 입구(intent)가 있는 자리만(분배기가 그 입구다). 세션 파일이라 .gitignore에 더한다 */
+export function hookShadowEdits(c: DnaConfig, hooks: readonly Hook[], m: JudgeMade): FileEdit[] {
+  if (!c.intent) return [];
+  const table = shadowTableOf(hooks, drawHookItems(JUDGE_ITEMS, c, m, []).drawn);
+  return [ignoreSessionFiles("hook-shadow", [HOOK_SHADOW_FILE]), { path: HOOK_SHADOW_FILE, by: "hook-shadow", what: "훅 그림자 표(옛 표와 항목 표의 판정 견주기, 걸음 6b)", at: "session", serves: "guard", next: () => JSON.stringify(table, null, 2) + "\n" }];
 }

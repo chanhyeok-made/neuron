@@ -142,6 +142,30 @@ export function drawSeatsOf(rows: readonly EventRow[]): DrawSeat[] {
   return [...out.values()];
 }
 
+export type JudgedSeat = { seat: string; events: number; block: number; shadowBlock: number; differ: number; dropped: number; lastDiffer: string | null; lastDifferAt: string | null };
+/**
+ * 훅 판정 줄(hook.judged) → 자리마다(순수). 자리는 dna 프로젝트, 없으면 저장소. 갈린 때는 갈린 훅(differHooks)이 있는 줄, 버린 막음은 droppedBlocks가 있는 줄이다.
+ * 마지막 갈린 훅은 가장 늦은 갈린 줄의 훅 이름들(무엇을 고칠지 바로 보이게)
+ * @intent principle:meta.measure@3 principle:code.side-by-side@1
+ */
+export function judgedSeatsOf(rows: readonly EventRow[]): JudgedSeat[] {
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  const out = new Map<string, JudgedSeat>();
+  for (const e of [...rows].sort((a, b) => byText(a.timestamp, b.timestamp))) {
+    const p = e.properties;
+    const seat = typeof p.project === "string" && p.project ? p.project : typeof p.repo === "string" && p.repo ? p.repo : "unknown";
+    const was = out.get(seat) ?? { seat, events: 0, block: 0, shadowBlock: 0, differ: 0, dropped: 0, lastDiffer: null, lastDifferAt: null };
+    const differ = list(p.differHooks);
+    out.set(seat, {
+      seat, events: was.events + 1,
+      block: was.block + (p.verdict === "block" ? 1 : 0), shadowBlock: was.shadowBlock + (p.shadow === "block" ? 1 : 0),
+      differ: was.differ + (differ.length ? 1 : 0), dropped: was.dropped + (list(p.droppedBlocks).length ? 1 : 0),
+      ...(differ.length ? { lastDiffer: differ.join(" "), lastDifferAt: e.timestamp } : { lastDiffer: was.lastDiffer, lastDifferAt: was.lastDifferAt }),
+    });
+  }
+  return [...out.values()];
+}
+
 const median = (xs: readonly number[]): number | null => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
@@ -229,6 +253,10 @@ export const RECIPES: Record<QuestionId, Recipe> = {
   draw: async (r) => drawSeatsOf(await r.events("setup.prepared"))
     .map((s): Row => [s.seat, s.runs, s.neuron, s.fellBack, s.now, s.lastVia, s.lastFallback, s.lastAt])
     .sort((a, b) => Number(b[6] !== null) - Number(a[6] !== null) || Number(b[5] === "neuron") - Number(a[5] === "neuron") || byText(a[0]!, b[0]!)),
+  // 갈린 때가 남은 자리가 먼저
+  judged: async (r) => judgedSeatsOf(await r.events("hook.judged"))
+    .map((s): Row => [s.seat, s.events, s.block, s.shadowBlock, s.differ, s.dropped, s.lastDiffer, s.lastDifferAt])
+    .sort((a, b) => Number(b[4]) - Number(a[4]) || byText(a[0]!, b[0]!)),
   ci: async (r) => twoBy(r, "repo", [total("ci.ran")], "job", async (f) => {
     const c = await columns(r, "job", { runs: total("ci.ran"), success: total("ci.ran", eq("outcome", "success")), failure: total("ci.ran", eq("outcome", "failure")), merged: total("ci.ran", eq("merged", "true")) }, f);
     return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.success, k), n(c.failure, k), n(c.merged, k)]);

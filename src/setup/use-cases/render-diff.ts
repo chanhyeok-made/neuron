@@ -9,13 +9,11 @@ import { compose } from "../compose";
 import type { DnaConfig } from "../domain/config";
 import { planEdits } from "../domain/edit";
 import { unreadable } from "../domain/facts";
-import { ORG } from "../../contracts/org";
 import { compareJudgeTables, JUDGE_ITEMS, judgeTableOfItems, type JudgeTableDiff } from "../domain/hook-items";
 import { type JudgeId, judgeNeeds, JUDGES } from "../domain/judges";
-import { workToolOf } from "../modules/worklog";
 import type { Hook } from "../domain/setup";
 import type { DnaModule } from "../domain/module";
-import { MODULES } from "../modules";
+import { judgeMadeOf, MODULES } from "../modules";
 import type { DocSource, Ports } from "../ports";
 import { gatherFacts } from "./facts";
 
@@ -39,7 +37,7 @@ export function drawn(c: DnaConfig, facts: Parameters<typeof compose>[1], d: Dra
   const line = (h: Hook) => `${h.event} ${h.run}${h.async ? " async" : ""}${h.timeoutSec ? ` ${h.timeoutSec}s` : ""}`;
   const judges = new Map((Object.keys(JUDGES) as JudgeId[]).map((j) => [j, made.setup.hooks.filter((h) => h.judge === j).map(line)]));
   // 걸음 6a 나란히: 판정 8개를 항목(when 식)으로 그린 표와 모듈 표(JUDGES.on)를 같은 선언·만든 설정에 견준다
-  const m = { pathRules: made.setup.pathRules.length, workTool: !!workToolOf(c), phone: !!ORG.phone };
+  const m = judgeMadeOf(c, made.setup);
   const hookItems = compareJudgeTables(judgeNeeds({ config: c, made: m }), judgeTableOfItems(JUDGE_ITEMS, c, m));
   return { files, judges, hookItems };
 }

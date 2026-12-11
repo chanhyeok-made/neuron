@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { checkEvent, SHAPE } from "../../metrics/domain/event";
-import { blockedHooks, hookIdOf, hookWavesOf, mergeHookOutputs, windowStartText } from "./hook-dispatch";
+import { blockedHooks, hookIdOf, hookWavesOf, inputPrintOf, judgedOf, mergeHookOutputs, windowStartText } from "./hook-dispatch";
 import { settingsHooks } from "./hook-settings";
 import type { Hook } from "./setup";
 import { PLACE_DIRS } from "../../contracts/place";
@@ -89,5 +89,35 @@ describe("windowStartText", () => {
   it("다시 새 창(압축·비우기)이면 지난 지문을 버리고 모두 싣는다", () => {
     const first = windowStartText(start, [], true);
     expect(windowStartText(start, first.seen, true).text).toBe(start);
+  });
+});
+
+describe("훅 판정 나란히(걸음 6b): 옛 표와 새 표", () => {
+  const table = { rev: 1, hooks: {
+    "agent.end": [{ judge: "one-project", moment: "stop", item: "hook:judge.one-project.stop", mayBlock: true }],
+    "agent.said": [{ judge: "said", moment: "stop", item: "hook:judge.said.stop", mayBlock: false }],
+    "session.start": [{ judge: "memory", moment: "session-start", item: null, mayBlock: false }],
+  } };
+  // @intent principle:code.side-by-side@1 principle:code.tests-earn-place@1
+  it("막지 못한다고 적은 항목의 막음은 새 표가 버리고, 항목 없는 판정 훅은 갈린 것으로, 표에 없는 훅은 두 표에서 같게 센다", () => {
+    expect(judgedOf([{ hook: "agent.end", blocked: false }, { hook: "agent.said", blocked: true }, { hook: "pack.stop", blocked: false }], table))
+      .toEqual({ judges: ["one-project", "said"], moments: ["stop"], verdict: "block", shadow: "none", blocked: ["agent.said"], differ: ["agent.said"], dropped: ["agent.said"] });
+    expect(judgedOf([{ hook: "agent.end", blocked: true }, { hook: "pack.stop", blocked: true }], table))
+      .toEqual({ judges: ["one-project"], moments: ["stop"], verdict: "block", shadow: "block", blocked: ["agent.end", "pack.stop"], differ: [], dropped: [] });
+    expect(judgedOf([{ hook: "session.start", blocked: false }], table))
+      .toEqual({ judges: ["memory"], moments: ["session-start"], verdict: "none", shadow: "none", blocked: [], differ: ["session.start"], dropped: [] });
+  });
+  it("판정 훅이 없는 때와 틀린 표는 견주지 않는다", () => {
+    expect(judgedOf([{ hook: "pack.stop", blocked: true }], table)).toBeNull();
+    for (const t of [null, "x", { hooks: null }, {}]) expect(judgedOf([{ hook: "agent.end", blocked: false }], t)).toBeNull();
+  });
+  it("재기 줄(입구 measureJudged의 모양)은 이벤트 모양을 지나고, 입력은 지문 8자만 싣는다", () => {
+    expect(inputPrintOf("")).toBe("811c9dc5");
+    expect(inputPrintOf('{"a":1}')).toMatch(/^[0-9a-f]{8}$/);
+    expect(inputPrintOf('{"a":1}')).not.toBe(inputPrintOf('{"a":2}'));
+    const line = { kind: "hook.judged", source: "hook", hook: "stop", print: inputPrintOf("x"), verdict: "block", shadow: "none", judges: ["said"], calls: 3, blocked: ["agent.said"], differHooks: ["agent.said"], droppedBlocks: ["agent.said"] };
+    expect(checkEvent(line, SHAPE)).toEqual([]);
+    expect(checkEvent({ ...line, print: "비밀 글" }, SHAPE)).not.toEqual([]);
+    expect(checkEvent({ ...line, shadow: undefined }, SHAPE)).not.toEqual([]);
   });
 });

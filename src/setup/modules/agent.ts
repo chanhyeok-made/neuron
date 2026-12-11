@@ -25,7 +25,8 @@ import { globHits, globMatches, globRegex } from "../domain/glob";
 import { changedOfStatus, pathsOfRuleFile, unreadPathRules } from "../domain/glob";
 import { shellCommandOf, shq } from "../domain/shell";
 import { hoistFree, hoistSkipOf } from "../domain/hook-settings";
-import { blockOf, blockedHooks, hookIdOf, hookWavesOf, mergeHookOutputs, pickHooks, windowStartText } from "../domain/hook-dispatch";
+import { blockOf, blockedHooks, hookIdOf, hookWavesOf, inputPrintOf, judgedOf, mergeHookOutputs, pickHooks, windowStartText } from "../domain/hook-dispatch";
+import { HOOK_SHADOW_FILE } from "../domain/hook-items";
 import { DEVICE_DISPATCH_FILE, DEVICE_DISPATCH_REV, deviceCommand, deviceDispatcherScript, deviceRevOf, deviceSettingsOf, PLACE_HOOKS_MARK, PLACE_HOOKS_MODE } from "../domain/device-dispatch";
 import { CLAUDE_EVENTS } from "../domain/hook-settings";
 import type { Facts } from "../domain/facts";
@@ -71,6 +72,8 @@ function agentScript(c: DnaConfig, f: Facts): string {
   const wireAt = c.intent?.source ? sources().sourceWireOf(c.intent.source.kind) : undefined;
   const conf = {
     hookSuppliers: f.hookSuppliers ?? null,
+    // 훅 그림자 표(걸음 6b, domain/hook-items): 자리 분배기가 옛 표와 새 표의 판정을 견준다(hook.judged)
+    hookShadow: HOOK_SHADOW_FILE,
     supplierRunner: SUPPLIER_RUNNER,
     harnessEnv: HARNESS_ENV,
     startProofEnv: START_PROOF_ENV,
@@ -160,7 +163,7 @@ ${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();
 const C = ${JSON.stringify(conf)};
 ${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
-${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
+${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
@@ -681,6 +684,18 @@ async function measureStop(outs, ms) {
     await send([stamp({ kind: "hook.ran", hook: "stop", verdict: "none", judges: ["place-hooks"], calls: outs.length, ...(blocked.length ? { blocked } : {}), ...(again ? { again } : {}), ms, ...turnTrace() })]);
   } catch {}
 }
+// 훅 판정 재기(hook.judged, 걸음 6b 나란히): 이 때에 돈 훅들을 옛 표(돈 그대로)와 새 표(그림자 표의 항목)로 판정해 둘을 함께 쌓는다. 새 표는 판정만 하고 막지 않는다.
+// 판정 훅이 없는 때·그림자 표가 없는 자리(입구 없는 자리, 이 판 앞에 세운 자리)는 쌓지 않는다. 입력은 지문만 싣는다(내용 없음). 재다 실패해도 세션을 막지 않는다
+function measureJudged(hz, event, outs) {
+  try {
+    const t = read(codeAt(C.hookShadow));
+    if (!t) return;
+    const j = judgedOf(outs.map((o) => ({ hook: o.hook, blocked: blockOf(o) !== null })), JSON.parse(t));
+    if (!j) return;
+    const moment = j.moments.length === 1 ? j.moments[0] : event === hz.stopEvent ? "stop" : event === hz.startEvent ? "session-start" : "other";
+    queue([stamp({ kind: "hook.judged", hook: C.shape.types.hook.of.includes(moment) ? moment : "other", print: inputPrintOf(JSON.stringify(input ?? null)), verdict: j.verdict, shadow: j.shadow, judges: j.judges, calls: outs.length, ...(j.blocked.length ? { blocked: j.blocked } : {}), ...(j.differ.length ? { differHooks: j.differ } : {}), ...(j.dropped.length ? { droppedBlocks: j.dropped } : {}), ...turnTrace() })]);
+  } catch {}
+}
 // 시작 글의 낭비(contracts/start-waste): 시작 훅을 돌리기 전에 기록 파일을 열어 아래 훅에 자리를 주고(환경 변수), 다 돌린 뒤 합친 글과 기록으로 센다.
 // 이 자리가 합친 글을 잰다(자리 여럿이 붙은 세션은 자리마다 하나). 쌓기만 한다(시작이 네트워크를 기다리지 않게): 다음 보내기(턴 끝)가 함께 보낸다. 재다 실패해도 세션을 막지 않는다
 // 이어 연 창(resume·fork)에는 이 창에 이미 실은 시작 글 덩이를 다시 싣지 않는다(domain/hook-dispatch windowStartText). 지문은 세션의 작업 기록 옆에 자리마다 파일 하나로 둔다(새 창이면 새로 적는다).
@@ -792,6 +807,7 @@ if (hook) {
       // 증거는 훅 글보다 먼저 쓴다: 하네스가 글을 받아 모델을 움직이기 전에 증거가 있어야 띄운 쪽이 첫 움직임 전에 볼 수 있다
       if (hz && !bg && event === hz.startEvent && startProofFor(argv[3], HARNESS_TABLE)) { const ms = Clock.now() - t0; proofTried = true; await proveStart(argv[3], outs); measureStart(outs, ms); } // 잰 때는 훅만(.open 기다림은 빼고)
       const o = starting ? windowStart(mergeHookOutputs(event, outs)) : mergeHookOutputs(event, outs);
+      if (hz && !bg) measureJudged(hz, event, outs); // 끝 재기(send)보다 먼저 쌓아 같은 보내기에 실린다
       if (hz && !bg && event === hz.stopEvent) await measureStop(outs, Clock.now() - t0);
       if (ledger) measureWaste(o, ledger);
       if (o) { spoke = true; say(o); }

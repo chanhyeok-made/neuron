@@ -44,7 +44,7 @@ const has = (a: TrendAsk, key: string, value?: string) => (a.filters ?? []).some
 
 describe("질문마다 답 짓기", () => {
   it("모든 질문에 짓는 법이 있고, 답의 열 수가 선언과 같다", async () => {
-    const r = fakeReader(() => ({ a: 1, "": 2 }), { "session.started": [{ uuid: "1", timestamp: "t", properties: { index: ["x@1"] } }], "said.nudged": [{ uuid: "2", timestamp: "t", properties: { said: "c#1", repo: "r" } }], "rule.leaked": [{ uuid: "3", timestamp: "t", properties: { rule: "rule:a.b", cause: "missing", ref: "c#1" } }], "render.compared": [{ uuid: "4", timestamp: "t", properties: { project: "p", outcome: "success" } }], "setup.prepared": [{ uuid: "5", timestamp: "t", properties: { project: "p", via: "neuron", fellBack: 0 } }] });
+    const r = fakeReader(() => ({ a: 1, "": 2 }), { "session.started": [{ uuid: "1", timestamp: "t", properties: { index: ["x@1"] } }], "said.nudged": [{ uuid: "2", timestamp: "t", properties: { said: "c#1", repo: "r" } }], "rule.leaked": [{ uuid: "3", timestamp: "t", properties: { rule: "rule:a.b", cause: "missing", ref: "c#1" } }], "render.compared": [{ uuid: "4", timestamp: "t", properties: { project: "p", outcome: "success" } }], "setup.prepared": [{ uuid: "5", timestamp: "t", properties: { project: "p", via: "neuron", fellBack: 0 } }], "hook.judged": [{ uuid: "6", timestamp: "t", properties: { project: "p", verdict: "none", shadow: "none" } }] });
     for (const q of QUESTIONS) {
       expect(RECIPES[q.id as keyof typeof RECIPES]).toBeTypeOf("function");
       const ans = await answerOf(r, q.id as keyof typeof RECIPES, { days: 7, rule: "rule:a.b" });
@@ -102,6 +102,21 @@ describe("질문마다 답 짓기", () => {
       ["o/b", 1, 0, 0, 1, "now", "bad-switch", "2026-12-09T01:00:00Z"],
       ["a", 3, 2, 1, 0, "neuron", null, "2026-12-09T03:00:00Z"],
       ["c", 1, 0, 0, 1, "now", null, "2026-12-09T01:00:00Z"],
+    ]);
+  });
+  it("훅 판정 나란히는 자리마다 갈린 때와 버린 막음을 세고, 마지막 갈린 훅을 보이며, 갈린 자리가 먼저다", async () => {
+    const ev = (uuid: string, timestamp: string, properties: Record<string, unknown>): EventRow => ({ uuid, timestamp, properties });
+    const r = fakeReader(() => ({}), {
+      "hook.judged": [
+        ev("1", "2026-12-11T01:00:00Z", { project: "a", verdict: "none", shadow: "none" }),
+        ev("2", "2026-12-11T02:00:00Z", { project: "b", verdict: "block", shadow: "none", differHooks: ["agent.said"], droppedBlocks: ["agent.said"] }),
+        ev("3", "2026-12-11T03:00:00Z", { project: "b", verdict: "block", shadow: "block" }),
+        ev("4", "2026-12-11T01:30:00Z", { project: "b", verdict: "none", shadow: "none", differHooks: ["session.start"] }),
+      ],
+    });
+    expect((await answerOf(r, "judged", { days: 7 })).rows).toEqual([
+      ["b", 3, 2, 1, 2, 1, "agent.said", "2026-12-11T02:00:00Z"],
+      ["a", 1, 0, 0, 0, 0, null, null],
     ]);
   });
   it("열린 사람 말은 알린 글(said·옛 saids) 가운데 정한 글이 없는 것이다", async () => {

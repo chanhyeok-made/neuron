@@ -56,14 +56,14 @@ describe("세우기", () => {
   it("빈 저장소에 사본·지시·훅·훅 묶음·CI를 세우고, 두 번째는 바꿀 것이 없다", async () => {
     const fs = memory();
     const r = await applyProject(config, ports(fs, docs(1)));
-    expect(r.changes.map((c) => c.path).sort()).toEqual([".claude/settings.local.json", ".codex/hooks.json", ".github/workflows/dna-update.yml", ".github/workflows/dna.yml", ".neuron/agent.mjs", ".neuron/made.json", ".neuron/hook.mjs", ".npmrc", ...HOOK_PACK_FILES.map((f) => `${PACK}/${f}`), ".gitignore", AGENTS_OVERRIDE, CLAUDE_LOCAL, "intents/meta.md", "intents/principles.md"].sort());
+    expect(r.changes.map((c) => c.path).sort()).toEqual([".claude/settings.local.json", ".codex/hooks.json", ".github/workflows/dna-update.yml", ".github/workflows/dna.yml", ".neuron/agent.mjs", ".neuron/hook-shadow.json", ".neuron/made.json", ".neuron/hook.mjs", ".npmrc", ...HOOK_PACK_FILES.map((f) => `${PACK}/${f}`), ".gitignore", AGENTS_OVERRIDE, CLAUDE_LOCAL, "intents/meta.md", "intents/principles.md"].sort());
     expect(fs.all["intents/principles.md"]).toBe(snapshotOf("d1", 1, PRINCIPLES));
     expect(fs.all[AGENTS_OVERRIDE]).toContain("사실만 저장한다");
     expect(fs.all[AGENTS_OVERRIDE]).not.toContain("함께 보기");
     expect(fs.all[CLAUDE_LOCAL]).toContain("사실만 저장한다");
     // 지시 글은 커밋하지 않는다
     // 훅·입구도 세션 자리에서 세운다(정적 0)
-    expect(fs.all[".gitignore"]).toBe(`intents/\n${PACK}/\n.neuron/agent.mjs\n.neuron/hook-suppliers.mjs\n${CLAUDE_LOCAL}\n.claude/rules/dna.local/\n.claude/settings.local.json\n${AGENTS_OVERRIDE}\n.codex/hooks.json\n.neuron/hook.mjs\n`);
+    expect(fs.all[".gitignore"]).toBe(`intents/\n${PACK}/\n.neuron/agent.mjs\n.neuron/hook-suppliers.mjs\n${CLAUDE_LOCAL}\n.claude/rules/dna.local/\n.claude/settings.local.json\n${AGENTS_OVERRIDE}\n.codex/hooks.json\n.neuron/hook.mjs\n.neuron/hook-shadow.json\n`);
     expect(Object.keys(JSON.parse(fs.all[".claude/settings.local.json"]!).hooks).sort()).toEqual(["InstructionsLoaded", "PostToolUse", "PreToolUse", "SessionStart", "Stop"]);
     // 세션 시작 작업 기록 안내는 입구의 문을 지나고(세션 프로젝트 자리에서만), 다른 작업 기록 훅은 그대로(도식 8e)
     const cmds = (e: string) => (JSON.parse(fs.all[".claude/settings.local.json"]!).hooks[e] as { hooks: { command: string }[] }[]).flatMap((g) => g.hooks.map((h) => h.command));
@@ -80,7 +80,7 @@ describe("세우기", () => {
     for (const p of Object.keys(fs.all).filter((p) => p.startsWith(".neuron/"))) { fs.all[p.replace(/^\.neuron\//, ".dna/")] = fs.all[p]!; delete fs.all[p]; }
     const made = fs.all[".dna/made.json"];
     const r = await applyProject(config, ports(fs, docs(1)));
-    expect(r.changes.filter((c) => /^\.(dna|neuron)\//.test(c.path)).map((c) => `${c.kind} ${c.path}`).sort()).toEqual(["create .neuron/agent.mjs", "create .neuron/hook.mjs", "create .neuron/made.json", "delete .dna/made.json", "update .dna/agent.mjs", ...HOOK_PACK_FILES.map((f) => `create ${PACK}/${f}`)].sort());
+    expect(r.changes.filter((c) => /^\.(dna|neuron)\//.test(c.path)).map((c) => `${c.kind} ${c.path}`).sort()).toEqual(["create .neuron/agent.mjs", "create .neuron/hook-shadow.json", "create .neuron/hook.mjs", "create .neuron/made.json", "delete .dna/made.json", "update .dna/agent.mjs", ...HOOK_PACK_FILES.map((f) => `create ${PACK}/${f}`)].sort());
     // 세션 파일(커밋하지 않는다)의 옛 것은 그대로 둔다: 도는 세션이 옛 길을 부를 수 있다
     expect(fs.all[".dna/hook.mjs"]).toBeDefined();
     expect(fs.all[".dna/agent.mjs"]).toContain('import "../.neuron/agent.mjs";');
@@ -293,7 +293,7 @@ describe("일부만 쓰기", () => {
     const fs = memory();
     const r = await applyProject({ project: { name: "lite" }, intent: config.intent }, ports(fs, docs(1)));
     expect(r.problems).toEqual([]);
-    expect(Object.keys(fs.all).sort()).toEqual([".claude/settings.local.json", ".codex/hooks.json", ".gitignore", ".neuron/agent.mjs", ".neuron/hook.mjs", ".npmrc", "AGENTS.override.md", CLAUDE_LOCAL, "intents/meta.md", "intents/principles.md"]);
+    expect(Object.keys(fs.all).sort()).toEqual([".claude/settings.local.json", ".codex/hooks.json", ".gitignore", ".neuron/agent.mjs", ".neuron/hook-shadow.json", ".neuron/hook.mjs", ".npmrc", "AGENTS.override.md", CLAUDE_LOCAL, "intents/meta.md", "intents/principles.md"]);
   });
   it("작업 기록만(할 일 줄 켬): 원천 설정 없이 훅 묶음과 지시를 세운다", async () => {
     const fs = memory();

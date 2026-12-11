@@ -14,14 +14,14 @@ import { SAID_FOUND, SAID_REF, SAID_SETTLES } from "../../contracts/said";
 export const METRIC_SCHEMA = 3;
 /**
  * 규칙: 막음(검사) · 샘(사람이 고쳐 줌) · 실림(경로 규칙 글이 실린 때) · 연 때(색인에서 본문을 부른 때) · 교정을 물은 때
- * 추적: 세션 시작·끝 · 시작 글의 낭비(session.start_waste, contracts/start-waste) · 턴 끝(trace) · 모델 호출 · 도구 호출 · 훅 실행 · 턴 끝 검사(span)
+ * 추적: 세션 시작·끝 · 시작 글의 낭비(session.start_waste, contracts/start-waste) · 턴 끝(trace) · 모델 호출 · 도구 호출 · 훅 실행 · 자리 분배기의 옛 표·새 표 판정(hook.judged, 걸음 6b) · 턴 끝 검사(span)
  * 층마다 한 일: 세우기 · 원천 읽기 · 맥락 조립 · dna 명령 · CI 일 · 새 그리기 나란히(render.compared: 자리 원천을 neuron에 들이고 두 길로 그려 견준 수, 걸음 2)
  * 사람 말: 판정함(said.settled, 글 하나마다) · 끝 훅이 판정 없는 후보를 알림(said.nudged). `대화#차례`만 싣고 사람 글 본문은 싣지 않는다(contracts/said)
  * 재기 자신: 못 보내 쌓다가 상한을 넘어 버린 이벤트 수(metrics.dropped, 버린 것을 조용히 두지 않는다) · 쌓인 것이 차오름(metrics.backlog, 버리기 전에 바깥에서 보이게)
  */
 export const EVENT_KINDS = [
   "rule.blocked", "rule.leaked", "rule.loaded", "rule.opened", "correction.asked",
-  "session.started", "session.ended", "session.start_waste", "turn.ended", "llm.called", "tool.called", "hook.ran", "guard.tested",
+  "session.started", "session.ended", "session.start_waste", "turn.ended", "llm.called", "tool.called", "hook.ran", "hook.judged", "guard.tested",
   "setup.prepared", "source.read", "context.composed", "command.ran", "ci.ran", "render.compared",
   "said.settled", "said.nudged", "metrics.dropped", "metrics.backlog",
 ] as const;
@@ -136,6 +136,11 @@ export type EventDraft = {
   /** hook.ran(stop, place-hooks): 막은 훅 이름 · 이어 가는 끝(stop_hook_active)이었나 */
   blocked?: string[];
   again?: boolean;
+  /** hook.judged(걸음 6b): 입력 지문 · 새 표의 판정 · 두 표가 갈린 훅 · 새 표가 버린 막음 */
+  print?: string;
+  shadow?: (typeof VERDICTS)[number];
+  differHooks?: string[];
+  droppedBlocks?: string[];
   /** guard.tested·ci.ran·command.ran: 끝 · 돈 시험 수 · 깨진 수 */
   outcome?: (typeof OUTCOMES)[number] | (typeof SETUP_OUTCOMES)[number];
   tests?: number;
@@ -280,6 +285,11 @@ export const SHAPE = {
     judges: { t: "list", re: "^[a-z][a-z0-9.-]{0,60}$", what: "판정 id" },
     hooks: { t: "list", re: "^[a-z][a-z0-9.-]{0,60}$", what: "훅 이름(hookIdOf)" },
     blocked: { t: "list", re: "^[a-z][a-z0-9.-]{0,60}$", what: "막은 훅 이름(hookIdOf)" },
+    // hook.judged(걸음 6b): 훅 입력의 지문(내용 없이 같은 입력을 묶는다) · 새 표(그림자)의 판정 · 두 표가 갈린 훅 · 새 표가 버린 막음(mayBlock false인데 막음)
+    print: { t: "re", re: "^[0-9a-f]{8}$" },
+    shadow: { t: "enum", of: VERDICTS },
+    differHooks: { t: "list", re: "^[a-z][a-z0-9.-]{0,60}$", what: "두 표가 갈린 훅 이름(hookIdOf)" },
+    droppedBlocks: { t: "list", re: "^[a-z][a-z0-9.-]{0,60}$", what: "새 표가 버린 막음의 훅 이름(hookIdOf)" },
     tools: { t: "counts", keys: TOOL_KINDS },
     tokens: { t: "counts", keys: TOKEN_KEYS },
     context: { t: "counts", keys: CONTEXT_KEYS },
@@ -301,6 +311,8 @@ export const SHAPE = {
     "llm.called": ["tokens", "size", "stop"],
     "tool.called": ["tool", "name", "size", "error", "sub"],
     "hook.ran": ["hook", "verdict", "judges", "crashed", "calls", "failed", "hooks", "blocked", "again"],
+    // 자리 분배기의 한 때(걸음 6b 나란히): 옛 표 판정(verdict·막은 훅 blocked)과 새 표 판정(shadow), 갈린 훅·버린 막음. 막음의 까닭 id는 지금 막은 훅 이름이다(판정이 까닭 id를 내면 칸을 더한다)
+    "hook.judged": ["hook", "print", "verdict", "shadow", "judges", "calls", "blocked", "differHooks", "droppedBlocks"],
     "guard.tested": ["outcome", "tests", "failed"],
     "setup.prepared": ["outcome", "reason", "changed", "served", "checked", "age", "hook", "via", "fallback", "fellBack"],
     "source.read": ["docs", "rows", "bytes", "unread", "adapter"],
@@ -317,7 +329,7 @@ export const SHAPE = {
   /** 종류마다 꼭 있어야 하는 칸 */
   required: {
     "rule.blocked": ["rule"], "rule.leaked": ["rule", "cause"], "rule.loaded": ["rule"], "rule.opened": ["rule"],
-    "llm.called": ["trace"], "tool.called": ["trace", "tool"], "hook.ran": ["hook"], "guard.tested": ["outcome"],
+    "llm.called": ["trace"], "tool.called": ["trace", "tool"], "hook.ran": ["hook"], "hook.judged": ["hook", "print", "verdict", "shadow"], "guard.tested": ["outcome"],
     "setup.prepared": ["outcome"], "command.ran": ["command", "exit"], "ci.ran": ["job", "outcome"], "render.compared": ["outcome"],
     "said.settled": ["said", "settle", "found"], "session.start_waste": ["bytes_total", "bytes_memory", "memory_reads", "superseded_rows", "duplicate_lines", "index_chars"], "metrics.dropped": ["dropped"], "metrics.backlog": ["bytes", "queued"],
   },

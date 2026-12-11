@@ -1,7 +1,8 @@
 /** 훅을 항목으로(걸음 6a): 판정 8개의 when 식이 모듈 표와 모든 사실 조합에서 같고, 경계 확인과 승인·pin 빼기가 맞다 @intent principle:code.side-by-side@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 */
 import { describe, expect, it } from "vitest";
 import type { DnaConfig } from "./config";
-import { checkHookItem, compareJudgeTables, drawHookItems, type HookItem, JUDGE_ITEMS, judgeTableOfItems } from "./hook-items";
+import { checkHookItem, compareJudgeTables, drawHookItems, HOOK_SHADOW_FILE, type HookItem, hookShadowEdits, JUDGE_ITEMS, judgeTableOfItems, shadowTableOf } from "./hook-items";
+import type { Hook } from "./setup";
 import { judgeNeeds } from "./judges";
 
 const SHA = "a".repeat(64), OTHER = "b".repeat(64);
@@ -68,5 +69,34 @@ describe("그리기: 승인·pin", () => {
   it("꾸러미 안 판정(builtin)은 승인 없이 그리고, when이 거짓이면 그리지도 빼지도 않는다", () => {
     const r = drawHookItems([{ id: "j", moment: "stop", call: { builtin: "turn-end" }, onFail: "open", mayBlock: true, when: "intent" }, { ...tool("t", "block"), when: "phone" }], { intent: {} } as unknown as DnaConfig, m, []);
     expect(r).toEqual({ drawn: [expect.objectContaining({ id: "j" })], excluded: [] });
+  });
+});
+
+describe("그림자 표(걸음 6b)", () => {
+  // @intent principle:code.side-by-side@1 principle:code.tests-earn-place@1
+  it("막음을 내는 판정의 때만 mayBlock이다: 끝 훅 넷(메모리 접기·작업 기록·작업 문서·사람 말)과 남의 자리·경로 규칙 끝·턴 끝", () => {
+    const blocks = JUDGE_ITEMS.filter((i) => i.mayBlock).map((i) => i.id).sort();
+    expect(blocks).toEqual(["hook:judge.doc-signals.stop", "hook:judge.memory.stop", "hook:judge.one-project.before-edit", "hook:judge.one-project.stop", "hook:judge.path-rules.stop", "hook:judge.said.stop", "hook:judge.turn-end.stop", "hook:judge.worklog.stop"]);
+  });
+  it("판정 훅마다 훅 이름으로 그 때의 그린 항목을 잇고, 없으면 null, 판정 없는 훅은 싣지 않는다", () => {
+    const hooks: Hook[] = [
+      { by: "agent", judge: "said", event: "stop", run: ".neuron/agent.mjs said" },
+      { by: "session", judge: "memory", event: "after-edit", run: ".neuron/session/session.mjs mirror", async: true },
+      { by: "agent", event: "stop", run: ".neuron/agent.mjs stop", async: true },
+    ];
+    const drawn = JUDGE_ITEMS.filter((i) => i.judge === "said" || i.judge === "memory");
+    expect(shadowTableOf(hooks, drawn)).toEqual({ rev: 1, hooks: {
+      "agent.said": [{ judge: "said", moment: "stop", item: "hook:judge.said.stop", mayBlock: true }],
+      "session.mirror": [{ judge: "memory", moment: "after-edit", item: null, mayBlock: false }],
+    } });
+  });
+  it("하네스 입구(intent)가 있는 자리만 세션 파일로 만든다", () => {
+    const m = { pathRules: 0, workTool: false, phone: false };
+    expect(hookShadowEdits({} as DnaConfig, [], m)).toEqual([]);
+    const edits = hookShadowEdits({ intent: {} } as unknown as DnaConfig, [{ by: "agent", judge: "turn-end", event: "stop", run: ".neuron/agent.mjs guard" }], m);
+    const file = edits.find((e) => e.path === HOOK_SHADOW_FILE)!;
+    expect(file).toMatchObject({ at: "session", serves: "guard" });
+    expect(JSON.parse(file.next(null)).hooks["agent.guard"]).toEqual([{ judge: "turn-end", moment: "stop", item: "hook:judge.turn-end.stop", mayBlock: true }]);
+    expect(edits.some((e) => e.path === ".gitignore")).toBe(true);
   });
 });

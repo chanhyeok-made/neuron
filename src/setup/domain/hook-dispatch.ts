@@ -185,3 +185,41 @@ export function windowStartText(text: string, seen: readonly string[], fresh: bo
   const note = dropped ? `이어 연 창이라 이 창에 이미 실은 시작 글 ${dropped}덩이(메모리·안내 등)는 다시 싣지 않았어요: 위의 첫 시작 글을 그대로 봐요.` : "";
   return { text: [...kept, ...(note ? [note] : [])].join("\n\n"), seen: [...new Set([...seen, ...keys])].slice(-200) };
 }
+
+/** 훅 입력의 지문(순수, 스스로 완결: 입구에 옮겨 싣는다): FNV-1a 32비트 16진수 8자. 내용은 싣지 않고 같은 입력을 묶는 데만 쓴다 */
+export function inputPrintOf(text: string): string {
+  let h = 0x811c9dc5;
+  const s = String(text);
+  for (let k = 0; k < s.length; k++) { h ^= s.charCodeAt(k); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
+
+/**
+ * 한 때의 훅 결과를 옛 표와 새 표(그림자 표, hook-items HOOK_SHADOW_FILE)로 판정한다(순수, 스스로 완결: 입구에 옮겨 싣는다). 걸음 6b 나란히: 새 표는 판정만, 막지 않는다.
+ * 새 표의 항목은 꾸러미 안 판정(builtin)이라 같은 코드를 다시 돌리지 않고 옛 결과를 그대로 받되, 두 곳에서 갈린다:
+ * 그 훅에 맞는 항목이 없으면 새 표는 그 훅을 돌리지 않는다(다름), 항목이 막지 못한다(mayBlock false)고 적었는데 막았으면 새 표는 그 막음을 버린다(버림, 다름).
+ * 판정 없는 훅(표에 없는 이름)은 두 표에서 같다. 표가 틀렸거나 판정 훅이 하나도 없으면 null(견줄 것이 없다)
+ * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1
+ */
+export function judgedOf(outs: readonly { hook?: string; blocked: boolean }[], table: unknown): { judges: string[]; moments: string[]; verdict: "block" | "none"; shadow: "block" | "none"; blocked: string[]; differ: string[]; dropped: string[] } | null {
+  const hooks = table && typeof table === "object" ? (table as { hooks?: unknown }).hooks : undefined;
+  if (!hooks || typeof hooks !== "object") return null;
+  const judges: string[] = [], moments: string[] = [], blocked: string[] = [], differ: string[] = [], dropped: string[] = [];
+  let shadowBlocks = false;
+  for (const o of outs) {
+    const name = o.hook ?? "other";
+    if (o.blocked && !blocked.includes(name)) blocked.push(name);
+    const rows = Object.hasOwn(hooks, name) ? (hooks as Record<string, unknown>)[name] : undefined;
+    if (!Array.isArray(rows) || !rows.length) { if (o.blocked) shadowBlocks = true; continue; }
+    for (const r of rows as { judge?: unknown; moment?: unknown; item?: unknown; mayBlock?: unknown }[]) {
+      if (typeof r?.judge === "string" && !judges.includes(r.judge)) judges.push(r.judge);
+      if (typeof r?.moment === "string" && !moments.includes(r.moment)) moments.push(r.moment);
+    }
+    const typed = rows as { item?: unknown; mayBlock?: unknown }[];
+    if (typed.some((r) => typeof r?.item !== "string")) { if (!differ.includes(name)) differ.push(name); continue; }
+    if (o.blocked && typed.some((r) => r?.mayBlock !== true)) { if (!dropped.includes(name)) dropped.push(name); if (!differ.includes(name)) differ.push(name); continue; }
+    if (o.blocked) shadowBlocks = true;
+  }
+  if (!judges.length) return null;
+  return { judges, moments, verdict: blocked.length ? "block" : "none", shadow: shadowBlocks ? "block" : "none", blocked, differ, dropped };
+}
