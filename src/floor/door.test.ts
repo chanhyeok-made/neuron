@@ -3,7 +3,7 @@
  * @intent principle:data.fail-loudly@1
  */
 import { describe, expect, it } from "vitest";
-import { floorArgs } from "./door";
+import { type FloorArgs, floorArgs, scopeOfArgs } from "./door";
 
 describe("문의 낱말", () => {
   it("--ci --changed --report <파일>을 읽고, 함께 줄 수 없거나 값이 빠지거나 모르는 낱말은 까닭으로 멈춘다", () => {
@@ -12,5 +12,15 @@ describe("문의 낱말", () => {
     expect(floorArgs(["--report"])).toEqual({ error: "--report에 결과를 쓸 파일 경로를 줘요" });
     expect(floorArgs(["--report", "--ci"])).toEqual({ error: "--report 다음에 파일 경로를 줘요(낱말 --ci가 왔어요)" });
     expect(floorArgs(["--fast"])).toEqual({ error: "모르는 낱말이에요: --fast" });
+  });
+  it("--only·--except는 여러 번·쉼표로 받고, 함께 주거나 값이 빠지면 까닭으로 멈춘다", () => {
+    const a = floorArgs(["--ci", "--only", "test-seat,test-phone", "--only", "bounds"]);
+    expect(a).toEqual({ ci: true, all: false, changed: false, only: ["test-seat,test-phone", "bounds"] });
+    expect(scopeOfArgs(a as FloorArgs)).toEqual({ only: ["test-seat", "test-phone", "bounds"] });
+    expect(scopeOfArgs(floorArgs(["--except", "test-seat"]) as FloorArgs)).toEqual({ except: ["test-seat"] });
+    expect(floorArgs(["--only", "a", "--except", "b"])).toEqual({ error: "--only와 --except는 함께 줄 수 없어요(이것만 맡기와 이것 빼고 맡기)" });
+    expect(floorArgs(["--only", "--ci"])).toEqual({ error: "--only 다음에 검사 id를 줘요(낱말 --ci가 왔어요)" });
+    expect(floorArgs(["--except"])).toEqual({ error: "--except에 검사 id를 쉼표로 이어 줘요(빈 id 없이, 예: --except test-seat,test-phone)" });
+    expect(floorArgs(["--only", "a,,b"])).toEqual({ error: "--only에 검사 id를 쉼표로 이어 줘요(빈 id 없이, 예: --only test-seat,test-phone)" });
   });
 });

@@ -9,7 +9,7 @@
  * @intent principle:code.decisive-checks@1 principle:data.facts-only@3 principle:code.pure-largest@1 principle:meta.check-over-memory@2
  */
 import { ownsMatcher } from "../../contracts/owns";
-import { type FloorCheck, type FloorCount, type FloorDecl, type FloorReport, type FloorReportCheck, type FloorRunCheck, floorPaths } from "../contract";
+import { type FloorCheck, type FloorCount, type FloorDecl, type FloorReport, type FloorReportCheck, type FloorRunCheck, type FloorScope, floorPaths } from "../contract";
 
 /** 어긋난 자리 하나 */
 export type Hit = { file: string; line: number; text: string };
@@ -58,6 +58,23 @@ export function selectChecks(checks: Readonly<Record<string, FloorCheck>>, chang
   return ids.filter((id) => chosen.has(id));
 }
 
+/**
+ * 이 판이 맡는 검사 id(순수, 선언 차례). 맡은 검사의 앞 검사(after)도 맡는다(끌린 것이 또 끈다): 나눈 일에서도 앞 검사가 막히면 뒤 검사가 돌지 않는 차례를 지키게.
+ * 그래서 앞 검사는 여러 일에서 돌 수 있다(합치는 쪽은 어느 하나라도 막히면 막힘). 선언에 없는 id는 짐작하지 않고 까닭을 돌려준다
+ */
+export function scopeOf(checks: Readonly<Record<string, FloorCheck>>, scope: FloorScope): { ids: string[] } | { error: string } {
+  const named = "only" in scope ? scope.only : scope.except;
+  const unknown = named.filter((id) => !(id in checks));
+  if (unknown.length) return { error: `선언에 없는 검사예요: ${unknown.join(", ")}(있는 검사: ${Object.keys(checks).join(", ")})` };
+  const held = new Set("only" in scope ? scope.only : Object.keys(checks).filter((id) => !scope.except.includes(id)));
+  if (!held.size) return { error: "--except가 모든 검사를 뺐어요: 맡을 검사가 없어요" };
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const id of [...held]) for (const a of checks[id]!.after ?? []) if (!held.has(a)) { held.add(a); grew = true; }
+  }
+  return { ids: Object.keys(checks).filter((id) => held.has(id)) };
+}
+
 /** 도는 차례(순수): after가 앞이고, 그 밖에는 선언 차례. 선언이 고리 없이 맞다고 본 뒤에 부른다 */
 export function runOrder(checks: Readonly<Record<string, FloorCheck>>): string[] {
   const out: string[] = [], done = new Set<string>();
@@ -88,6 +105,7 @@ export type CheckResult =
   | { id: string; kind: "untouched" }
   | { id: string; kind: "cached" }
   | { id: string; kind: "skipped"; after: readonly string[] }
+  | { id: string; kind: "elsewhere" }
   | { id: string; kind: "count"; verdict: CountVerdict; hits: readonly Hit[] }
   | { id: string; kind: "run"; ok: boolean; code: number; tail: string; ms: number }
   | { id: string; kind: "unready"; missing: readonly { path: string; by: string }[]; code?: number; tail?: string };
@@ -111,12 +129,13 @@ export const blocks = (r: CheckResult): boolean => (r.kind === "count" && r.verd
 export const HITS_SHOWN = 20;
 
 /** 결과를 사람 말로(순수): 막힌 것은 까닭·근거·대신 쓸 것과 자리를 그 자리에서 보여 준다 */
-export function renderFloor(checks: Readonly<Record<string, FloorCheck>>, results: readonly CheckResult[], o: { base: string; changed: number | null }): string {
-  const out: string[] = [`기준 판: ${o.base}${o.changed === null ? " · 모든 검사" : ` · 바뀐 경로 ${o.changed}개`}`];
+export function renderFloor(checks: Readonly<Record<string, FloorCheck>>, results: readonly CheckResult[], o: { base: string; changed: number | null; scope?: readonly string[] | null }): string {
+  const out: string[] = [`기준 판: ${o.base}${o.changed === null ? " · 모든 검사" : ` · 바뀐 경로 ${o.changed}개`}${o.scope ? ` · 맡은 검사 ${o.scope.length}개(${o.scope.join(", ")})` : ""}`];
   for (const r of results) {
     const c = checks[r.id]!;
     if (r.kind === "untouched") { out.push(`⚪ ${r.id}: 바뀐 경로가 닿지 않아 돌지 않았어요`); continue; }
     if (r.kind === "cached") { out.push(`🟢 ${r.id}: 같은 입력으로 지난번에 통과해서 다시 돌지 않았어요`); continue; }
+    if (r.kind === "elsewhere") { out.push(`↪️ ${r.id}: 이 판이 맡지 않았어요(--only·--except, 다른 판에서 돌아요)`); continue; }
     if (r.kind === "skipped") { out.push(`⏸️ ${r.id}: 앞 검사(${r.after.join("·")})가 막혀 돌지 않았어요(통과가 아니에요)`); continue; }
     if (r.kind === "unready") {
       out.push(`🟡 ${r.id}: 준비가 안 돼 막았어요(어긋남이 아니에요)`);
@@ -147,16 +166,16 @@ export function renderFloor(checks: Readonly<Record<string, FloorCheck>>, result
 }
 
 /** 결과를 검사별 결과(계약 FloorReport)로(순수): 선언의 검사마다 한 칸, 돌지 않은 것까지 */
-export function reportOf(checks: Readonly<Record<string, FloorCheck>>, results: readonly CheckResult[], o: { base: string | null; changed: number | null }): FloorReport {
+export function reportOf(checks: Readonly<Record<string, FloorCheck>>, results: readonly CheckResult[], o: { base: string | null; changed: number | null; scope?: readonly string[] | null }): FloorReport {
   const one = (r: CheckResult): FloorReportCheck => {
     const kind = checks[r.id]!.count ? "count" : "run";
-    if (r.kind === "untouched" || r.kind === "cached") return { result: r.kind, kind };
+    if (r.kind === "untouched" || r.kind === "cached" || r.kind === "elsewhere") return { result: r.kind, kind };
     if (r.kind === "skipped") return { result: "skipped", kind, after: r.after };
     if (r.kind === "unready") return { result: "unready", kind: "run", missing: r.missing.map((m) => m.path), code: r.code ?? null };
     if (r.kind === "run") return { result: r.ok ? "pass" : "fail", kind: "run", code: r.code, ms: Math.round(r.ms) };
     return { result: blocks(r) ? "fail" : "pass", kind: "count", now: r.verdict.now, base: r.verdict.kind === "no-base" ? null : r.verdict.base };
   };
-  return { v: 2, ok: !results.some(blocks), base: o.base, select: o.changed === null ? "all" : "changed", changed: o.changed, checks: Object.fromEntries(results.map((r) => [r.id, one(r)])) };
+  return { v: 3, ok: !results.some(blocks), base: o.base, select: o.changed === null ? "all" : "changed", changed: o.changed, scope: o.scope ?? null, checks: Object.fromEntries(results.map((r) => [r.id, one(r)])) };
 }
 
 const why = (c: FloorCheck): string[] => [

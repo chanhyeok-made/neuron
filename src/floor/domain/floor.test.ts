@@ -104,7 +104,7 @@ describe("검사별 결과", () => {
       { id: "test", kind: "unready", missing: [{ path: "node_modules", by: "npm ci" }] },
       { id: "ios", kind: "skipped", after: ["tsc"] },
     ], { base: "abc", changed: null });
-    expect(r).toEqual({ v: 2, ok: false, base: "abc", select: "all", changed: null, checks: {
+    expect(r).toEqual({ v: 3, ok: false, base: "abc", select: "all", changed: null, scope: null, checks: {
       skip: { result: "fail", kind: "count", now: 3, base: 2 },
       tsc: { result: "pass", kind: "run", code: 0, ms: 1234 },
       test: { result: "unready", kind: "run", missing: ["node_modules"], code: null },

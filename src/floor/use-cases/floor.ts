@@ -6,8 +6,8 @@
  * 판정은 floor/domain, 바깥(git·셸·기록)은 포트
  * @intent principle:meta.check-over-memory@2 principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
-import { type FloorCheck, type FloorDecl, type FloorReport, floorPaths, floorProblems } from "../contract";
-import { blocks, type CheckResult, type Hit, hitsIn, inputOf, judgeCount, judgeRun, matching, missingNeeds, renderFloor, reportOf, runOrder, selectChecks } from "../domain/floor";
+import { type FloorCheck, type FloorDecl, type FloorReport, type FloorScope, floorPaths, floorProblems } from "../contract";
+import { blocks, type CheckResult, type Hit, hitsIn, inputOf, judgeCount, judgeRun, matching, missingNeeds, renderFloor, reportOf, runOrder, scopeOf, selectChecks } from "../domain/floor";
 import type { FloorPasses, FloorRepo, FloorRunner, FloorTree } from "../ports";
 
 /** report는 선언이 틀려 돌지 않았으면 없다(검사별 결과가 없다) */
@@ -20,10 +20,14 @@ function countIn(tree: FloorTree, c: NonNullable<FloorCheck["count"]>): Hit[] {
   return files.flatMap((f) => { const t = texts.get(f); return t === undefined ? [] : hitsIn(f, t, c); });
 }
 
-export async function runFloor(decl: FloorDecl | undefined, ports: { repo: FloorRepo; runner: FloorRunner; passes: FloorPasses }, o: { ci?: boolean; all?: boolean; changed?: boolean; always?: readonly string[]; say?: (line: string) => void } = {}): Promise<FloorRun> {
+export async function runFloor(decl: FloorDecl | undefined, ports: { repo: FloorRepo; runner: FloorRunner; passes: FloorPasses }, o: { ci?: boolean; all?: boolean; changed?: boolean; scope?: FloorScope; always?: readonly string[]; say?: (line: string) => void } = {}): Promise<FloorRun> {
   const bad = decl === undefined ? ["선언에 floor 칸이 없어요: floor.checks에 검사를 적어요(들이는 법은 dna 꾸러미의 docs/floor.md)"] : floorProblems(decl);
   if (bad.length) return { ok: false, text: ["검사 바닥 선언이 틀려 돌지 않았어요:", ...bad.map((b) => `- ${b}`)].join("\n"), results: [] };
   const checks = decl!.checks;
+  // 나눈 일(--only·--except): 고르기(바뀐 경로·with)는 모든 검사로 한 뒤 맡은 검사만 남긴다. 다른 판의 검사가 끄는 검사도 같은 답이 나오게
+  const scoped = o.scope ? scopeOf(checks, o.scope) : null;
+  if (scoped && "error" in scoped) return { ok: false, text: `맡을 검사를 고르지 못해 돌지 않았어요: ${scoped.error}`, results: [] };
+  const held = scoped ? new Set(scoped.ids) : null;
   const base = ports.repo.base();
   const baseSha = "sha" in base ? base.sha : null;
   // CI에서 바뀐 경로로 고르는데 기준 판이 지금 커밋 자신이면(main에 민 커밋, 원격 가지가 없음) 견줄 것이 없다:
@@ -40,6 +44,7 @@ export async function runFloor(decl: FloorDecl | undefined, ports: { repo: Floor
   const stopped = new Set<string>();
   for (const id of runOrder(checks)) {
     const c = checks[id]!;
+    if (held && !held.has(id)) { results.push({ id, kind: "elsewhere" }); continue; }
     if (!chosen.has(id)) { results.push({ id, kind: "untouched" }); continue; }
     const before = (c.after ?? []).filter((a) => stopped.has(a));
     if (before.length) { results.push({ id, kind: "skipped", after: before }); stopped.add(id); delete next[id]; continue; }
@@ -71,5 +76,6 @@ export async function runFloor(decl: FloorDecl | undefined, ports: { repo: Floor
   const ok = !results.some(blocks);
   const n = changed === null ? null : changed.length;
   const self = selfBase ? "\n기준 판이 지금 커밋 자신이라 견줄 바뀐 경로가 없어 모든 검사를 골랐어요(민 커밋만 보려면 DNA_FLOOR_BASE에 앞 커밋을 줘요)" : "";
-  return { ok, text: `${renderFloor(checks, results, { base: where, changed: n })}${self}${note}`, results, report: reportOf(checks, results, { base: baseSha, changed: n }) };
+  const scope = scoped ? scoped.ids : null;
+  return { ok, text: `${renderFloor(checks, results, { base: where, changed: n, scope })}${self}${note}`, results, report: reportOf(checks, results, { base: baseSha, changed: n, scope }) };
 }

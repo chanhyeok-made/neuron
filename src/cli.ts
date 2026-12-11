@@ -620,11 +620,13 @@ if (words[0] === "declared") {
 // 원천 선언을 그 종류의 설정으로 푼다(경계에서 한 번, source-config): 모르는 종류·틀린 칸은 짐작하지 않고 여기서 멈춘다
 const fileDeclared: DnaConfig | undefined = (() => { try { return rawDeclared && declarationOf(rawDeclared); } catch (e) { return stopEarly([`${configName}: ${(e as Error).message}`]); } })();
 if (fileDeclared?.intent?.home) stableDocs.add(fileDeclared.intent.home);
-// floor [--all] [--ci [--changed]] [--report <파일>]: 검사 바닥 한 문. 선언 파일이 바뀌면 모든 검사를 고른다(검사의 뜻이 바뀌었을 수 있다). 선언의 floor 칸만 읽고 원천·키·전화망을 보지 않는다(CI·턴 끝·사람이 같은 문을 부른다). 막거나 선언이 틀리면 1로 끝난다(src/floor)
+// floor [--all] [--ci [--changed]] [--only|--except <검사 id,…>] [--report <파일>]: 검사 바닥 한 문. 선언 파일이 바뀌면 모든 검사를 고른다(검사의 뜻이 바뀌었을 수 있다). 선언의 floor 칸만 읽고 원천·키·전화망을 보지 않는다(CI·턴 끝·사람이 같은 문을 부른다). 막거나 선언이 틀리면 1로 끝난다(src/floor)
 if (words[0] === "floor") {
   try {
     // 낱말의 뜻·돌리고 결과를 쓰는 일은 제 문(dna-floor)과 하나(floor/door)
-    const a = { ci: has("ci"), all: has("all"), changed: has("changed"), ...(argv.includes("--report") ? { report: opt("report") ?? "" } : {}) };
+    // --only·--except는 여러 번 줄 수 있다(값이 빠진 낱말은 빈 글로 받아 checkFloorArgs가 까닭을 낸다)
+    const many = (k: "only" | "except") => (argv.includes(`--${k}`) ? { [k]: argv.flatMap((w, i) => (w === `--${k}` ? [argv[i + 1] ?? ""] : [])) } : {});
+    const a = { ci: has("ci"), all: has("all"), changed: has("changed"), ...(argv.includes("--report") ? { report: opt("report") ?? "" } : {}), ...many("only"), ...many("except") };
     const bad = checkFloorArgs(a);
     if (bad) { console.error(bad); process.exit(1); }
     const ports = floorPortsAt(root, process.env);

@@ -48,8 +48,8 @@ export const CLI_COMMANDS = {
   tests: { options: ["runner", "scheme", "destination", "over", "seeds", "mutation"], flags: ["json", "all", "no-recheck"] },
   // eval <묶음 파일> [--before <글 파일|git:<ref>:<경로>>] [--after <…>] [--runs N] [--model <모델 id>] [--only id,id] [--concurrency N] [--out <JSON 파일>] [--json]: 지시 글 재기(재는 글의 전·뒤 판을 진짜 모델 시나리오로, evals/)
   eval: { options: ["before", "after", "runs", "model", "only", "concurrency", "out"], flags: ["json"] },
-  // floor [--all] [--ci [--changed]] [--report <파일>]: 검사 바닥 한 문(바뀐 경로로 검사를 고르고 같은 입력으로 통과한 검사는 다시 돌지 않는다). --all은 모든 검사를 고르고, --ci는 모든 검사를 통과 기록 없이 돌린다(--changed면 바뀐 경로로 고른다). --report는 검사별 결과 JSON(src/floor)
-  floor: { options: ["report"], flags: ["all", "ci", "changed"] },
+  // floor [--all] [--ci [--changed]] [--report <파일>]: 검사 바닥 한 문(바뀐 경로로 검사를 고르고 같은 입력으로 통과한 검사는 다시 돌지 않는다). --all은 모든 검사를 고르고, --ci는 모든 검사를 통과 기록 없이 돌린다(--changed면 바뀐 경로로 고른다). --only·--except는 검사를 여러 일에 나눌 때 이 판이 맡을 검사. --report는 검사별 결과 JSON(src/floor)
+  floor: { options: ["report", "only", "except"], flags: ["all", "ci", "changed"] },
   // publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch main] [--title <커밋 제목>]: 꺼낸 공개 트리를 대상 저장소의 새 커밋으로 넣기(src/publish, docs/publish.md)
   publish: { options: ["to", "as", "branch", "source", "title", "source-name", "own"], flags: [] },
   // home new <이름> [--source '<원천 선언 JSON>'] [--json]: 빈 곳에 dna 집을 세우고 조직 값 home 칸을 낸다(원천 키, 키 없이 도는 원천은 키 없이, use-cases/dna-home)

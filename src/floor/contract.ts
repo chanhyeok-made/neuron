@@ -49,6 +49,9 @@ export type FloorRunCheck = FloorCheckBase & {
 };
 export type FloorCheck = FloorCountCheck | FloorRunCheck;
 
+/** 검사를 여러 일(job)에 나눌 때 이 판이 맡는 검사(문의 --only·--except): only(이것만)나 except(이것 빼고) 가운데 하나 */
+export type FloorScope = { only: readonly string[] } | { except: readonly string[] };
+
 /** 선언의 floor 칸: 검사 id → 검사 */
 export type FloorDecl = {
   checks: Readonly<Record<string, FloorCheck>>;
@@ -74,15 +77,18 @@ export type FloorUnclaimed = {
  *   · skipped 골랐지만 앞 검사(after)가 막혀 돌지 않음(통과가 아니다. 막는 것은 그 앞 검사라 ok는 이미 false)
  * 막는 것은 fail·unready뿐이다(ok는 그 둘이 없을 때 true). 돌지 않은 검사(untouched·cached·skipped)도 빠짐없이 싣는다: 읽는 쪽이 "없으니 통과"로 짐작하지 않게
  * v2: skipped를 더했다(v1에는 없던 값이라 v1을 읽는 쪽이 모르는 값을 통과로 읽지 않게 판을 올렸다)
+ * v3: elsewhere(이 판이 맡지 않은 검사: --only·--except로 검사를 여러 일(job)에 나눴다)와 scope를 더했다(대화 07f4fd45f9c0afa1d6cb 차례 1).
+ *   나눈 일의 결과는 검사마다 elsewhere가 아닌 칸을 모아 합친다. 어느 일에서도 elsewhere뿐인 검사는 돌지 않은 것이라 통과로 읽지 않는다
  */
 export type FloorReportCheck =
   | { result: "pass" | "fail"; kind: "count"; now: number; base: number | null }
   | { result: "pass" | "fail"; kind: "run"; code: number; ms: number }
   | { result: "unready"; kind: "run"; missing: readonly string[]; code: number | null }
   | { result: "untouched" | "cached"; kind: "count" | "run" }
-  | { result: "skipped"; kind: "count" | "run"; after: readonly string[] };
+  | { result: "skipped"; kind: "count" | "run"; after: readonly string[] }
+  | { result: "elsewhere"; kind: "count" | "run" };
 export type FloorReport = {
-  v: 2;
+  v: 3;
   ok: boolean;
   /** 견준 기준 판(커밋 sha). 없으면 null */
   base: string | null;
@@ -90,6 +96,8 @@ export type FloorReport = {
   select: "all" | "changed";
   /** 바뀐 경로의 수(select가 all이면 null) */
   changed: number | null;
+  /** 이 판이 맡은 검사 id(--only·--except로 나눴을 때, 앞 검사 after까지). 나누지 않았으면 null */
+  scope: readonly string[] | null;
   checks: Readonly<Record<string, FloorReportCheck>>;
 };
 

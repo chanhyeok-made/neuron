@@ -84,6 +84,7 @@ floor: {
 - `dna floor --all`: 모든 검사를 골라요. 지난 통과는 그대로 건너뛰어요.
 - `dna floor --ci`: 모든 검사를 통과 기록 없이 돌려요. CI는 이 문만 불러요.
 - `dna floor --ci --changed`: 통과 기록 없이, 바뀐 경로에 닿는 검사만 돌려요. 시험을 묶음으로 나눠 PR에서는 닿은 묶음만 돌리는 저장소가 써요(아래 [묶음 시험](#묶음-시험-바뀐-곳만-돌리고-검사마다-상태를-남기기)). `--all`과는 함께 줄 수 없어요.
+- `--only <검사 id,…>` · `--except <검사 id,…>`: 검사를 여러 일(job)에 나눠 같이 돌릴 때 이 판이 맡을 검사예요(아래 [나눠 돌리기](#나눠-돌리기-검사를-여러-일에)). 둘은 함께 줄 수 없어요.
 - `--report <파일>`: 어느 것과도 함께 줄 수 있어요. 검사별 결과를 그 파일에 JSON으로 써요. 못 쓰면 1로 끝나요.
 
 기준 판은 이 차례로 골라요.
@@ -187,14 +188,36 @@ CI는 PR에서는 바뀐 곳만, main에서는 모두 돌리고, 검사별 결�
     env: { GH_TOKEN: "${{ github.token }}" }   # 일(job)에 permissions: statuses: write
 ```
 
-- 검사별 결과의 모양은 [contract.ts](../src/floor/contract.ts)의 `FloorReport`예요(`v` 2). `result`는 `pass`·`fail`·`unready`(준비 안 됨)·`untouched`(닿지 않아 돌지 않음)·`cached`(같은 입력으로 지난번에 통과)·`skipped`(앞 검사 `after`가 막혀 돌지 않음, `after`에 그 검사들) 가운데 하나예요. 막는 것은 `fail`과 `unready`뿐이에요(`skipped`는 앞 검사가 이미 막아요). 모르는 `result`는 통과로 읽지 않아요.
-- `v` 1(0.415.0)에는 `skipped`가 없었어요. `v`를 보고 읽어요.
+- 검사별 결과의 모양은 [contract.ts](../src/floor/contract.ts)의 `FloorReport`예요(`v` 3). `result`는 `pass`·`fail`·`unready`(준비 안 됨)·`untouched`(닿지 않아 돌지 않음)·`cached`(같은 입력으로 지난번에 통과)·`skipped`(앞 검사 `after`가 막혀 돌지 않음, `after`에 그 검사들)·`elsewhere`(이 판이 맡지 않음, `--only`·`--except`) 가운데 하나예요. 막는 것은 `fail`과 `unready`뿐이에요(`skipped`는 앞 검사가 이미 막아요). 모르는 `result`는 통과로 읽지 않아요.
+- `v` 1(0.415.0)에는 `skipped`가, `v` 2(0.528.0 앞)에는 `elsewhere`와 `scope`가 없었어요. `v`를 보고 읽어요.
 - 선언의 검사는 돌지 않았어도 모두 실려요. 실리지 않은 검사를 통과로 짐작하지 않아요.
 - 선언이 틀려 돌지 않았으면 파일을 쓰지 않아요(문은 1로 끝나요).
 - 상태는 PR 머리 커밋에 남겨요. `pull_request`에서 `github.sha`는 PR 머리가 아니라 GitHub이 지은 합침 커밋이라, 거기 남긴 상태는 PR에 보이지 않아요.
 - `--changed`는 기준 판과 견줘 바뀐 경로로 골라요. 기준 판이 지금 커밋 자신이면(main에 민 커밋, 원격 가지가 없는 일터) 견줄 것이 없어서, 아무것도 돌리지 않고 초록이 되지 않게 모든 검사를 고르고 그렇다고 적어요(`select`는 `all`). 민 커밋만 보려면 `DNA_FLOOR_BASE: ${{ github.event.before }}`를 줘요.
 - 선언 파일이나 `always`가 바뀌면 `--changed`여도 모든 검사를 골라요.
 - 위 예는 `untouched`·`cached`도 success로 남겨요. 그 상태를 배포·출시 문이 "이 커밋에서 돌아 통과했다"로 읽는 저장소라면, 그 상태는 모두 돈 커밋(main)에서만 남기거나 `untouched`를 다른 상태로 남겨요.
+
+## 나눠 돌리기: 검사를 여러 일에
+
+바닥 전체가 한 일(job)의 시간 상한에 걸리면, 같은 문을 여러 일에서 부르고 일마다 맡을 검사를 줘요. 검사를 더해도 빠지지 않게 마지막 일은 `--except`로 "나머지"를 맡아요.
+
+```yaml
+  # 일 A
+  - run: node .neuron/neuron.mjs floor --ci --changed --only test-seat --report floor-a.json
+  # 일 B
+  - run: node .neuron/neuron.mjs floor --ci --changed --except test-seat --report floor-b.json
+```
+
+- 고르기(바뀐 경로·`with`·`always`·`unclaimed`)는 나누지 않았을 때와 같아요. 모든 검사로 고른 뒤, 맡은 검사만 남겨요.
+- 맡은 검사의 앞 검사(`after`)도 맡아요(앞의 앞도). 그래서 앞 검사(타입 검사 등)는 여러 일에서 돌 수 있고, 그 일에서 앞 검사가 막히면 뒤 검사는 `skipped`예요.
+- 맡지 않은 검사는 `elsewhere`로 실려요. 결과의 `scope`에 그 판이 맡은 검사 id가 있어요(나누지 않으면 `null`).
+- 선언에 없는 id를 주거나 `--except`가 모두 빼면 돌지 않고 1로 끝나요(결과 파일도 쓰지 않아요).
+- 합치기: 검사마다 `elsewhere`가 아닌 칸을 모아요. 한 검사가 여러 일에서 돌았으면 어느 하나라도 `fail`·`unready`면 막힘이에요. 어느 일에서도 `elsewhere`뿐인 검사는 돌지 않은 것이라 통과로 읽지 않아요.
+
+```sh
+jq -s 'map(.checks | to_entries[] | select(.value.result != "elsewhere")) | group_by(.key)
+  | map({ key: .[0].key, value: (map(.value) | (map(select(.result == "fail" or .result == "unready")) | first) // .[0]) }) | from_entries' floor-a.json floor-b.json
+```
 
 ## 들이는 차례
 

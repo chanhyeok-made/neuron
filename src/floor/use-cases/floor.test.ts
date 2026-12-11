@@ -83,7 +83,7 @@ describe("검사 바닥 한 문", () => {
     const ci = await runFloor(decl, p.ports, { ci: true, changed: true });
     expect(ci.results.map((r) => [r.id, r.kind])).toEqual([["skip", "untouched"], ["tsc", "run"], ["ios", "untouched"]]);
     expect(p.ran).toEqual(["tsc", "tsc"]);
-    expect(ci.report).toEqual({ v: 2, ok: true, base: "b1", select: "changed", changed: 1, checks: { skip: { result: "untouched", kind: "count" }, tsc: { result: "pass", kind: "run", code: 0, ms: 1 }, ios: { result: "untouched", kind: "run" } } });
+    expect(ci.report).toEqual({ v: 3, ok: true, base: "b1", select: "changed", changed: 1, scope: null, checks: { skip: { result: "untouched", kind: "count" }, tsc: { result: "pass", kind: "run", code: 0, ms: 1 }, ios: { result: "untouched", kind: "run" } } });
   });
   it("CI에 changed를 줘도 기준 판이 지금 커밋 자신이면 견줄 것이 없어 모두 고르고 그렇다고 적는다(바뀐 경로 0개로 조용히 초록이 되지 않게)", async () => {
     const p = place({ "src/a.ts": "x" }, { "src/a.ts": "x" }, [], { head: "b1" });
@@ -105,6 +105,33 @@ describe("검사 바닥 한 문", () => {
     const good = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
     expect((await runFloor(d, good.ports)).ok).toBe(true);
     expect(good.ran).toEqual(["tsc", "vitest"]);
+  });
+  it("검사를 여러 일에 나누면(only·except) 맡은 검사와 그 앞 검사(after)만 돌고, 나머지는 elsewhere로 실어 두 판을 합치면 모든 검사가 한 번씩 맡겨진다", async () => {
+    const d: FloorDecl = { checks: { tsc: { run: "tsc", paths: ["src/**"] }, seat: { run: "vitest seat", paths: ["src/**"], after: ["tsc"] }, phone: { run: "vitest phone", paths: ["src/**"], after: ["tsc"] }, ios: { run: "swift test", paths: ["ios/**"] } } };
+    const a = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
+    const ra = await runFloor(d, a.ports, { ci: true, changed: true, scope: { only: ["seat"] } });
+    expect(a.ran).toEqual(["tsc", "vitest seat"]);
+    expect(ra.report?.scope).toEqual(["tsc", "seat"]);
+    expect(ra.report?.checks).toEqual({ tsc: { result: "pass", kind: "run", code: 0, ms: 1 }, seat: { result: "pass", kind: "run", code: 0, ms: 1 }, phone: { result: "elsewhere", kind: "run" }, ios: { result: "elsewhere", kind: "run" } });
+    expect(ra.text).toContain("↪️ phone: 이 판이 맡지 않았어요");
+    const b = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
+    const rb = await runFloor(d, b.ports, { ci: true, changed: true, scope: { except: ["seat"] } });
+    expect(b.ran).toEqual(["tsc", "vitest phone"]);
+    expect(rb.report?.checks).toEqual({ tsc: { result: "pass", kind: "run", code: 0, ms: 1 }, seat: { result: "elsewhere", kind: "run" }, phone: { result: "pass", kind: "run", code: 0, ms: 1 }, ios: { result: "untouched", kind: "run" } });
+    // 앞 검사가 막히면 나눈 판에서도 뒤 검사는 돌지 않는다
+    const bad = place({ "src/a.ts": "x" }, {}, ["src/a.ts"], { code: 1 });
+    const rbad = await runFloor(d, bad.ports, { ci: true, scope: { only: ["seat"] } });
+    expect(bad.ran).toEqual(["tsc"]);
+    expect(rbad.report?.checks.seat).toEqual({ result: "skipped", kind: "run", after: ["tsc"] });
+  });
+  it("선언에 없는 검사를 맡으라 하거나 모두 빼면 짐작하지 않고 돌지 않는다", async () => {
+    const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
+    const r = await runFloor(decl, p.ports, { ci: true, scope: { only: ["test-seat"] } });
+    expect(r.ok).toBe(false);
+    expect(r.report).toBeUndefined();
+    expect(r.text).toBe("맡을 검사를 고르지 못해 돌지 않았어요: 선언에 없는 검사예요: test-seat(있는 검사: skip, tsc, ios)");
+    expect((await runFloor(decl, p.ports, { ci: true, scope: { except: ["skip", "tsc", "ios"] } })).ok).toBe(false);
+    expect(p.ran).toEqual([]);
   });
   it("선언이 없거나 틀리면 돌지 않고 실패한다", async () => {
     const p = place({}, {}, []);
