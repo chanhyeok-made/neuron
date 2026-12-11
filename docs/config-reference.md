@@ -129,7 +129,7 @@ export default defineConfig({
 | `guards.run` | 돌릴 명령(뒤에 고른 시험 파일을 붙여요). 비우면 vitest 저장소는 `npx vitest run`, 그 밖엔 돌리지 않아요 |
 | `guards.timeoutSec` | 넘으면 막지 않고 끝내요(기본 `GUARD_TIMEOUT_SEC`) |
 | `floor` | 검사 바닥: `dna floor` 한 문이 바뀐 경로로 골라 돌리는 검사들. 세는 검사는 기준 판보다 늘 때만 막아요(들이는 법 [docs/floor.md](floor.md)) |
-| `floor.checks` | 검사 id → 검사(`count` 세는 검사나 `run` 돌리는 검사 하나, `paths`(`!` 앞머리는 빼기)·`why`·`link`·`instead`, `with`(그 검사들이 골리면 같이)·`after`(그 검사들 뒤에, 막히면 돌지 않음), 돌리는 검사는 `needs`도: 돌기 전에 있어야 하는 경로 → 만드는 명령). 세는 검사는 `why`·`link`·`instead`가 비면 선언이 실패해요 |
+| `floor.checks` | 검사 id → 검사(`count` 세는 검사나 `run` 돌리는 검사 하나, `paths`(`!` 앞머리는 빼기)·`why`·`link`·`instead`, `with`(그 검사들이 골리면 같이)·`after`(그 검사들 뒤에, 막히면 돌지 않음), 돌리는 검사는 `needs`도: 돌기 전에 있어야 하는 경로 → 만드는 명령, 기준 판을 읽는 명령이면 `base: true`: 기준 판이 바뀌면 지난 통과를 쓰지 않고 다시 돌아요). 세는 검사는 `why`·`link`·`instead`가 비면 선언이 실패해요 |
 | `floor.always` | 바뀌면 모든 검사를 고르는 공용 파일(글롭). 선언 파일은 늘 들어가요 |
 | `floor.unclaimed` | 모르는 경로(`by`의 검사·`always`·`quiet` 어디에도 닿지 않는 경로)가 바뀌면 고를 것. 없으면 고르지 않아요 |
 | `floor.unclaimed.select` | `all`: 모두 골라요(지금은 이것 하나) |

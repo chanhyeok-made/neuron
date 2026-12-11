@@ -67,10 +67,12 @@ describe("고르기", () => {
   it("도는 차례는 after가 앞이고 그 밖에는 선언 차례", () => {
     expect(runOrder({ a: { run: "a", paths: ["x"], after: ["c"] }, b: { run: "b", paths: ["x"] }, c: { run: "c", paths: ["x"] } })).toEqual(["c", "a", "b"]);
   });
-  it("입력 글은 파일 차례와 상관없고, 세는 검사만 기준 판을 품는다", () => {
+  it("입력 글은 파일 차례와 상관없고, 세는 검사와 base를 단 돌리는 검사만 기준 판을 품는다", () => {
     expect(inputOf("skip", skipCheck, [["b", "2"], ["a", "1"]], "s1")).toBe(inputOf("skip", skipCheck, [["a", "1"], ["b", "2"]], "s1"));
     expect(inputOf("skip", skipCheck, [["a", "1"]], "s1")).not.toBe(inputOf("skip", skipCheck, [["a", "1"]], "s2"));
     expect(inputOf("ios", checks.ios!, [["a", "1"]], "s1")).toBe(inputOf("ios", checks.ios!, [["a", "1"]], "s2"));
+    const sized: FloorCheck = { run: "node release/large-files.mjs", paths: ["**"], base: true };
+    expect(inputOf("large", sized, [["a", "1"]], "s1")).not.toBe(inputOf("large", sized, [["a", "1"]], "s2"));
   });
 });
 

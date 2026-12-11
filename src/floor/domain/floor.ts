@@ -80,7 +80,7 @@ export function judgeCount(now: number, base: number | null): CountVerdict {
 /** 검사 하나의 입력을 글 하나로(순수): 선언, 닿는 파일과 그 지문(경로 차례), 세는 검사는 기준 판까지. 어댑터가 이 글의 지문을 통과 기록에 적는다 */
 export function inputOf(id: string, check: FloorCheck, files: readonly (readonly [string, string])[], base: string | null): string {
   const sorted = [...files].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  return JSON.stringify({ v: 1, id, check, files: sorted, ...(check.count ? { base } : {}) });
+  return JSON.stringify({ v: 1, id, check, files: sorted, ...(check.count || check.base ? { base } : {}) });
 }
 
 /** 검사 하나가 돈 결과 */

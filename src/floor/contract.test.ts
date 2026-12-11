@@ -41,6 +41,12 @@ describe("검사 바닥 선언", () => {
     ]);
     expect(floorProblems({ checks: { a: { ...run, needs: ["node_modules"] } } })).toEqual(['floor.checks.a.needs는 { "<경로>": "<만드는 명령>" }이에요(하나 이상)']);
   });
+  it("base는 돌리는 검사에만, true만", () => {
+    const run = { run: "node x.mjs", paths: ["src/**"] };
+    expect(floorProblems({ checks: { a: { ...run, base: true } } })).toEqual([]);
+    expect(floorProblems({ checks: { a: { ...run, base: false } } } as never)).toEqual(["floor.checks.a.base는 true만 적어요(기준 판을 읽는 명령이면)"]);
+    expect(floorProblems({ checks: { a: { ...full, base: true } } } as never)).toEqual(["floor.checks.a.base는 돌리는 검사(run)에만 적어요(세는 검사는 늘 기준 판과 견줘요)"]);
+  });
   it("세는 검사의 닿는 경로는 비우면 세는 파일", () => {
     expect(floorPaths(full)).toEqual(["src/**/*.test.ts"]);
     expect(floorPaths({ ...full, paths: ["a/**"] })).toEqual(["a/**"]);

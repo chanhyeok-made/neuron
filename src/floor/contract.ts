@@ -43,6 +43,8 @@ export type FloorRunCheck = FloorCheckBase & {
   run: string;
   /** 돌기 전에 있어야 하는 것: 저장소 뿌리에서 본 경로(파일·폴더, 무시하는 파일도 된다) → 그것을 만드는 명령. 하나라도 없으면 돌리지 않고 '준비 안 됨'으로 막고 그 명령을 보인다(예: { "node_modules": "npm ci" }) */
   needs?: Readonly<Record<string, string>>;
+  /** true면 이 명령이 기준 판(DNA_FLOOR_BASE·갈래 커밋)을 읽어 견준다: 통과 기록의 입력에 기준 판을 넣어, 파일이 같아도 기준 판이 바뀌면 다시 돈다(제보 12d12d3d) */
+  base?: true;
   count?: undefined;
 };
 export type FloorCheck = FloorCountCheck | FloorRunCheck;
@@ -198,7 +200,9 @@ export function floorProblems(decl: unknown): string[] {
       const empty = (["why", "link", "instead"] as const).filter((k) => typeof c[k] !== "string" || !(c[k] as string).trim());
       if (empty.length) out.push(`${at}: 세는 검사는 ${empty.join("·")}를 꼭 적어요(막을 때 왜 막는지·근거 주소·대신 쓸 것을 그 자리에서 보여 줘요)`);
       if (c.needs !== undefined) out.push(`${at}.needs는 돌리는 검사(run)에만 적어요(세는 검사는 준비할 것이 없어요)`);
+      if (c.base !== undefined) out.push(`${at}.base는 돌리는 검사(run)에만 적어요(세는 검사는 늘 기준 판과 견줘요)`);
     } else {
+      if (c.base !== undefined && c.base !== true) out.push(`${at}.base는 true만 적어요(기준 판을 읽는 명령이면)`);
       if (typeof c.run !== "string" || !c.run.trim()) out.push(`${at}.run은 빈 글이 아닌 명령이에요`);
       if (c.needs !== undefined) out.push(...needsProblems(c.needs, `${at}.needs`));
       if (c.paths === undefined) out.push(`${at}: 돌리는 검사는 닿는 경로(paths)를 적어요(바뀐 경로로 고를 수 있게)`);
