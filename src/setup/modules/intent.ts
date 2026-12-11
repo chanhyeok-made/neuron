@@ -128,6 +128,14 @@ function bundledOf(f: Facts, doc: string) {
   const s = text ? readSnapshot(text) : null;
   return s && s.doc === doc ? { ...s, text: text! } : null;
 }
+/**
+ * 꾸러미가 그 전역 문서의 사본을 싣나(문서 id까지 같을 때만): 실으면 주인 아닌 자리는 그 사본으로 그리고, 안 실으면 원천에서 읽어 그린다.
+ * start로 세운 조직처럼 꾸러미에 사본이 없는 조직의 전역 문서는 자리가 원천에서 읽으니, 들이기(render sync)도 그 자리가 한다(2026-12-12 걸음 5e)
+ */
+export const bundledCovers = (read: (path: string) => string | null) => (doc: string): boolean => {
+  const g = GLOBAL_DOCS.find((x) => x.doc === doc);
+  return !!g && bundledOf({ bundled: { [bundledPath(g.topic)]: read(bundledPath(g.topic)) } } as unknown as Facts, doc) !== null;
+};
 /** 이 저장소가 읽는 원천 문서: 메타·조직 규칙 + 프로젝트가 선언한 것 */
 export const docsOf = (i: I): { topic: string; doc: string }[] => [META_DOC, ...ORG_RULE_DOCS, ...i.docs.filter((d) => !ORG_RULE_DOCS.some((r) => r.doc === d.doc))].map(({ topic, doc }) => ({ topic, doc }));
 /** 이 저장소가 주인인 원천(owns): 이 키로 고칠 수 있어야 한다 */

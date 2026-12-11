@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { DnaConfig } from "../domain/config";
 import { type ItemOut, MEMORY_ITEM_KIND } from "../domain/neuron-rows";
 import { MODULES } from "../modules";
-import { META_DOC, ORG_RULE_DOCS } from "../modules/intent";
+import { snapshotOf } from "../../intent/format";
+import { BUNDLED_DIR, bundledCovers, GLOBAL_DOCS, META_DOC, ORG_RULE_DOCS } from "../modules/intent";
 import type { DocSource, NeuronStore } from "../ports";
 import { renderSync, syncParts } from "./render-sync";
 
@@ -25,6 +26,13 @@ describe("syncParts", () => {
   it("주인인 전역 문서(owns)는 들인다", () => {
     expect(syncParts(config({ owns: [META_DOC.topic] })).map((p) => p.doc)).toEqual([META_DOC.doc, "r1", "c1", "h1", "ch1"]);
     expect(ORG_RULE_DOCS.every((r) => !syncParts(config()).some((p) => p.doc === r.doc))).toBe(true);
+  });
+  it("꾸러미가 사본을 싣지 않는 전역 문서는 주인이 아니어도 들인다(start로 세운 조직, 걸음 5e)", () => {
+    expect(syncParts(config(), () => false).map((p) => p.doc)).toEqual([META_DOC.doc, ...ORG_RULE_DOCS.map((r) => r.doc), "r1", "c1", "h1", "ch1"]);
+    // 사본의 문서 id가 다르면(다른 조직의 사본) 덮지 않는다
+    const other = (p: string) => (p === `${BUNDLED_DIR}/${META_DOC.topic}.md` ? snapshotOf("other-doc", 9, "다른 조직") : copies(p));
+    expect(syncParts(config(), bundledCovers(other)).map((p) => p.doc)).toEqual([META_DOC.doc, "r1", "c1", "h1", "ch1"]);
+    expect(syncParts(config(), bundledCovers(copies)).map((p) => p.doc)).toEqual(["r1", "c1", "h1", "ch1"]);
   });
   it("받은 선반의 의도 문서와 메모리를 들인다: 규칙은 의도, 맥락은 행(2026-12-09)", () => {
     const shelves = [{ id: "s", name: "선반", docs: [{ topic: "sr", doc: "sr1", layer: "rule" as const }, { topic: "sc", doc: "sc1", layer: "context" as const }], memory: "sm1", changelog: "sch1", lines: [] }];
@@ -65,17 +73,19 @@ const docs: Record<string, object> = {
   m1: { title: "메모리", revision: 3, body: "소개", fields: [], rows: [{ id: "mr1", title: "사실", body: "", revision: 1, values: {} }] },
 };
 const read: DocSource = { read: async (id) => (docs[id] ? { ok: true, ...docs[id] } : { ok: false, error: "404" }) } as DocSource;
+/** 꾸러미가 모든 전역 문서의 사본을 싣는다(우리 조직 꼴) */
+const copies = (p: string) => { const g = GLOBAL_DOCS.find((x) => p === `${BUNDLED_DIR}/${x.topic}.md`); return g ? snapshotOf(g.doc, 1, "사본") : null; };
 const small = config({ docs: [{ topic: "rules", doc: "r1" }], changelog: undefined }, { session: { memory: { doc: "m1" } } } as Partial<DnaConfig>);
 
 describe("renderSync", () => {
   it("하나라도 못 읽으면 아무것도 쓰지 않고 못 읽은 목록을 준다", async () => {
     const { s, log } = store();
-    expect(await renderSync(config(), read, s)).toEqual({ ok: false, unread: [{ doc: "c1", error: "404" }, { doc: "ch1", error: "404" }] });
+    expect(await renderSync(config(), read, s, copies)).toEqual({ ok: false, unread: [{ doc: "c1", error: "404" }, { doc: "ch1", error: "404" }] });
     expect(log).toEqual([]);
   });
   it("메모리 책은 메모리 길로 먼저 들이고, 문서 머리를 쓴다", async () => {
     const { s, log, items } = store();
-    expect(await renderSync(small, read, s)).toMatchObject({ ok: true, parts: 3, written: 3, same: 0, memory: { added: 1 }, hooks: { written: 13, same: 0 } });
+    expect(await renderSync(small, read, s, copies)).toMatchObject({ ok: true, parts: 3, written: 3, same: 0, memory: { added: 1 }, hooks: { written: 13, same: 0 } });
     expect(log.filter((l) => !l.startsWith("item hook:"))).toEqual(["memory m1", "items", "item r1", "item h1", "item m1"]);
     expect([...items.keys()].filter((k) => !k.startsWith("hook:")).sort()).toEqual(["h1", "m1", "mr1", "r1"]);
     // 판정 8개의 때마다 훅 항목 하나(걸음 6a)
@@ -83,9 +93,9 @@ describe("renderSync", () => {
   });
   it("다시 돌리면 같은 항목은 쓰지 않는다", async () => {
     const { s, log } = store();
-    await renderSync(small, read, s);
+    await renderSync(small, read, s, copies);
     log.length = 0;
-    expect(await renderSync(small, read, s)).toMatchObject({ ok: true, written: 0, same: 3, hooks: { written: 0, same: 13 } });
+    expect(await renderSync(small, read, s, copies)).toMatchObject({ ok: true, written: 0, same: 3, hooks: { written: 0, same: 13 } });
     expect(log.filter((l) => l.startsWith("item "))).toEqual([]);
   });
 });

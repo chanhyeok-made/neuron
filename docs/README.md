@@ -58,6 +58,14 @@ node .neuron/agent.mjs boot
 
 **나눠 세우기:** `start`는 `home new <이름> --source '<원천 선언 JSON>' --json`(집), 그 답의 `home`을 넣은 조직 값 파일, `DNA_ORG=<파일> init`(프로젝트)을 잇기만 해요. 집을 다른 원천에 세우거나 조직 값을 손으로 짜려면 이 셋을 따로 불러요.
 
+**neuron 조직으로 옮기기:** `start`로 세운 자리는 같은 id 그대로 neuron 조직에 들여요. 파일 집과 프로젝트 id는 그대로 두니 언제든 돌아갈 수 있어요.
+
+1. 사람: neuron 웹에 로그인해 조직을 만들고, 자리에 줄 열쇠를 받아요.
+2. 조직 값 파일에 `neuron.url`·`neuron.aud`를 넣고, 열쇠를 환경 변수(예: `NK`)에 둬요.
+3. `node .neuron/neuron.mjs render sync --key-env NK`로 원천(전역 원칙·규칙·메모리·제보·바뀐 기록)을 같은 id로 들여요. 다시 돌려도 바뀐 것만 써요.
+4. `node .neuron/neuron.mjs render diff --key-env NK`가 "다름 0, 지금만 0, neuron만 0"이면 두 길이 같아요.
+5. `node .neuron/neuron.mjs project draw <프로젝트 id> neuron`으로 그리기를 neuron으로 넘겨요(되돌리기는 `지금`).
+
 ## 조직 값
 
 조직 값은 dna가 어느 조직으로 도는지 정하는 JSON 파일이에요. `DNA_ORG`에 그 파일의 경로(또는 JSON 글)를 주고, `init`이 저장소의 `.neuron/org.json`에 사본을 남겨요. 사본이 생긴 뒤에는 `DNA_ORG` 없이도 그 조직으로 돌아요.

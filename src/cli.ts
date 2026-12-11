@@ -1062,7 +1062,7 @@ if (cmd === "render" && words[1] === "sync") {
   if ("error" in store) fail([store.error]);
   const source = sourceDocsFor(config.intent!.source, process.env);
   if (!source) fail([noKeySay(config.intent!.source, config.project.name)]);
-  const r = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>);
+  const r = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null);
   if (has("json")) console.log(JSON.stringify(r));
   else if (!r.ok) fail([`못 읽은 원천이 있어 들이지 않았어요: ${r.unread.map((u) => `${u.doc}(${u.error})`).join(", ")}`, NO_FALLBACK]);
   else console.log(`원천 ${r.parts}개를 들였어요: 쓴 항목 ${r.written}, 같은 항목 ${r.same}, 관계 줄 더함 ${r.linksAdded}·뺌 ${r.linksRemoved}, 메모리 더함 ${r.memory.added}·바뀜 ${r.memory.changed}·같음 ${r.memory.same}, 훅 항목 씀 ${r.hooks.written}·같음 ${r.hooks.same}. 견주려면 \`${DNA_CLI} render diff\``);
@@ -1098,7 +1098,7 @@ if (cmd === "render" && words[1] === "sync") {
   if ("error" in neuron) fail([neuron.error]);
   const source = sourceDocsFor(config.intent!.source, process.env);
   if (!source) fail([noKeySay(config.intent!.source, config.project.name)]);
-  const s = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>);
+  const s = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null);
   const d = s.ok ? await renderDiff(config, ports, neuron as Exclude<typeof neuron, { error: string }>, tools()) : null;
   const e = renderComparedOf(s, d, has("hook"));
   runTrace.event(e);
