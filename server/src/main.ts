@@ -3,6 +3,9 @@
  * - migrate: 표 주인 주소로 마이그레이션을 돌리고 끝난다(배포의 앞 컨테이너)
  * - serve: 앱 역할(neuron_app) 주소로 HTTP 문을 연다(PORT, 기본 8080). SIGTERM이면 받은 요청을 마치고 닫는다.
  *   NEURON_AUD(이 서버의 받는 이름)가 있으면 전화망 확인표로도 부른다(걸음 2.5)
+ *   NEURON_LOGIN_CLIENT·NEURON_PUBLIC_URL·NEURON_SESSION_SECRET이 모두 있으면 사람 로그인(「Emer로 로그인」, 걸음 5a)을 단다:
+ *   client_id는 전화망에 등록한 이름(neuron-web·neuron-web-staging), 돌아올 주소는 <NEURON_PUBLIC_URL>/web/auth/callback, 비밀은 금고에서 {{vault:…}}로.
+ *   셋 가운데 일부만 있으면 설정이 틀린 것이라 띄우지 않는다
  *   승인 단계의 기한은 시각이 와야 일어나는 일이라 30초마다 쓸기(sweep)가 기한 지난 제안이 있는 조직만 다시 판정한다
  * - issue-key <조직> <열쇠 id>: 앱 역할 주소로 조직을 (없으면) 만들고 NEURON_KEY의 원문을 열쇠로 등록한다(해시만 저장, 화면엔 조직/열쇠 id만).
  *   원문은 금고가 만들어 {{vault:…}}로 넘긴다: 원문이 운영자 화면·기록에 남지 않게(파드 안에서 부른다. 가입 길이 생기기 전까지)
@@ -12,9 +15,18 @@
 import { assertionVerifier, fetchJwks } from "./assertion";
 import { door } from "./door";
 import { httpServer } from "./http";
+import { fetchToken, login } from "./login";
 import { migrate } from "./migrate";
 import { openPostgres } from "./postgres";
 import { openRenderer } from "./render";
+
+/** 사람 로그인 설정(셋 다 있거나 셋 다 없거나) */
+function loginOf(env: NodeJS.ProcessEnv) {
+  const clientId = env.NEURON_LOGIN_CLIENT, pub = env.NEURON_PUBLIC_URL, secret = env.NEURON_SESSION_SECRET;
+  if (!clientId && !pub && !secret) { console.log("neuron: 로그인 설정(NEURON_LOGIN_CLIENT·NEURON_PUBLIC_URL·NEURON_SESSION_SECRET)이 없어 사람 로그인은 달지 않아요"); return undefined; }
+  if (!clientId || !pub || !secret) throw new Error("로그인 설정은 NEURON_LOGIN_CLIENT·NEURON_PUBLIC_URL·NEURON_SESSION_SECRET 셋이 모두 있어야 해요");
+  return login({ clientId, redirectUri: `${pub.replace(/\/$/, "")}/web/auth/callback`, secret, jwks: fetchJwks(), exchange: fetchToken() });
+}
 
 async function main(cmd: string | undefined, args: string[]): Promise<void> {
   const url = process.env.DATABASE_URL;
@@ -36,7 +48,7 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     const aud = process.env.NEURON_AUD;
     // 그리기(POST /v1/renders)를 달지 못하면 나머지 문은 그대로 열고 그리기만 501로 둔다(한 부분의 실패는 그 안에, principle:code.contain-failure)
     const render = await openRenderer().catch((e: unknown) => { console.error(`neuron: 그리기를 달지 못했어요(POST /v1/renders는 501): ${e instanceof Error ? e.message : String(e)}`); return undefined; });
-    const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined, render);
+    const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined, render, loginOf(process.env));
     if (!aud) console.log("neuron: NEURON_AUD가 없어 전화망 확인표는 받지 않아요(열쇠만)");
     const port = Number(process.env.PORT ?? 8080);
     await new Promise<void>((ok) => server.listen(port, ok));

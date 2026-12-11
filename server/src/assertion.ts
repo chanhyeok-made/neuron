@@ -14,7 +14,7 @@ export const ASSERTION_SCOPES = ["read", "write"] as const;
 export type AssertionScope = (typeof ASSERTION_SCOPES)[number];
 /** 확인한 확인표: 누가(번호)·사람인가 에이전트인가·무엇까지 */
 export type Asserted = { number: string; kind: "person" | "agent"; scope: AssertionScope };
-export type AssertionFail = "bad_form" | "bad_alg" | "unknown_kid" | "bad_signature" | "bad_iss" | "bad_aud" | "expired" | "bad_sub" | "bad_scope" | "no_scope";
+export type AssertionFail = JwtFail | "bad_aud" | "expired" | "bad_sub" | "bad_scope" | "no_scope";
 /** 포트: JWKS 본문(JSON)을 읽는다 */
 export type JwksSource = () => Promise<unknown>;
 
@@ -25,11 +25,14 @@ const part = (s: string): Record<string, unknown> | undefined => {
 /** 열쇠와 가르는 모양: base64url 세 토막 */
 export const looksLikeAssertion = (raw: string) => /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(raw);
 
+/** EdDSA JWT의 공통 확인(모양·알고리즘·kid·서명·발급자)에서 막힌 까닭 */
+export type JwtFail = "bad_form" | "bad_alg" | "unknown_kid" | "bad_signature" | "bad_iss";
 /**
- * 받는 쪽 하나: aud는 이 서버의 이름(neuron·neuron-staging). JWKS를 다시 읽는 것은 minRefetchMs에 한 번까지
+ * 발급자 하나의 EdDSA JWT 확인: 확인표와 로그인 id_token이 같은 이 한 곳을 쓴다(principle:code.one-implementation).
+ * 받는 이름·기한·sub 같은 칸의 뜻은 부르는 쪽이 본다. JWKS를 다시 읽는 것은 minRefetchMs에 한 번까지
  * (모르는 kid를 마구 보내 전화망을 두드리게 하지 않는다)
  */
-export function assertionVerifier(o: { aud: string; iss?: string; jwks: JwksSource; now?: () => number; minRefetchMs?: number }) {
+export function edJwt(o: { iss?: string; jwks: JwksSource; now?: () => number; minRefetchMs?: number }) {
   const iss = o.iss ?? PHONE_ISSUER, now = o.now ?? Date.now, gap = o.minRefetchMs ?? 30_000;
   let keys = new Map<string, KeyObject>();
   let readAt = -Infinity;
@@ -48,7 +51,7 @@ export function assertionVerifier(o: { aud: string; iss?: string; jwks: JwksSour
     if (!keys.has(kid) && now() - readAt >= gap) await load();
     return keys.get(kid);
   }
-  return async function check(token: string): Promise<{ ok: true; who: Asserted } | { ok: false; reason: AssertionFail }> {
+  return async function claims(token: string): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; reason: JwtFail }> {
     const [h, p, s] = token.split(".");
     if (!looksLikeAssertion(token)) return { ok: false, reason: "bad_form" };
     const head = part(h!), body = part(p!);
@@ -59,9 +62,24 @@ export function assertionVerifier(o: { aud: string; iss?: string; jwks: JwksSour
     if (!key) return { ok: false, reason: "unknown_kid" };
     if (!verify(null, Buffer.from(`${h}.${p}`), key, b64(s!))) return { ok: false, reason: "bad_signature" };
     if (body.iss !== iss) return { ok: false, reason: "bad_iss" };
+    return { ok: true, body };
+  };
+}
+/** 기한 칸(exp, 초)이 지금보다 뒤인가 */
+export const live = (body: Record<string, unknown>, nowMs: number) => typeof body.exp === "number" && nowMs < body.exp * 1000;
+/** 사람·에이전트 번호(16자리 16진) */
+export const isNumber = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{16}$/.test(v);
+
+/** 받는 쪽 하나: aud는 이 서버의 이름(neuron·neuron-staging) */
+export function assertionVerifier(o: { aud: string; iss?: string; jwks: JwksSource; now?: () => number; minRefetchMs?: number }) {
+  const now = o.now ?? Date.now, jwt = edJwt(o);
+  return async function check(token: string): Promise<{ ok: true; who: Asserted } | { ok: false; reason: AssertionFail }> {
+    const j = await jwt(token);
+    if (!j.ok) return j;
+    const body = j.body;
     if (body.aud !== o.aud) return { ok: false, reason: "bad_aud" };
-    if (typeof body.exp !== "number" || !(now() < body.exp * 1000)) return { ok: false, reason: "expired" };
-    if (typeof body.sub !== "string" || !/^[0-9a-f]{16}$/.test(body.sub)) return { ok: false, reason: "bad_sub" };
+    if (!live(body, now())) return { ok: false, reason: "expired" };
+    if (!isNumber(body.sub)) return { ok: false, reason: "bad_sub" };
     // scope가 없으면 로그인 id_token이다: 확인표로 받지 않는다(망 verifyAssertion의 no_scope와 같은 뜻)
     if (body.scope === undefined || body.scope === "") return { ok: false, reason: "no_scope" };
     const scope = body.scope;
