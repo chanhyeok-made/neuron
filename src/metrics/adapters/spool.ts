@@ -3,7 +3,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, readSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkEvent, type RuleEvent, SHAPE } from "../domain/event";
-import { deliver, enqueue, sendDue, SPOOL, type SpoolDue, type SpoolLimit, type SpoolMark } from "../domain/spool";
+import { deliver, enqueue, sendDue, SPOOL, type SendLimit, type SpoolDue, type SpoolLimit, type SpoolMark } from "../domain/spool";
 import { type Stamp, stamped } from "../domain/stamp";
 import type { MetricQueue, MetricSink } from "../ports";
 
@@ -21,7 +21,7 @@ const fileIo = (dir: string) => {
 const mb = (n: number) => (n % 1_000_000 === 0 ? `${n / 1_000_000}MB` : `${n}바이트`);
 
 /** stamp를 주면 상한을 넘어 버린 수와 차오름을 담은 사건에 그 도장을 찍어 함께 보내거나 쌓는다 */
-export function spooledSink(inner: MetricSink, dir = join(tmpdir(), SPOOL.dir), limit: SpoolLimit = SPOOL, stamp?: Stamp): MetricSink {
+export function spooledSink(inner: MetricSink, dir = join(tmpdir(), SPOOL.dir), limit: SendLimit = SPOOL, stamp?: Stamp): MetricSink {
   const mark = markOf(stamp);
   const io = { ...fileIo(dir), post: (events: readonly RuleEvent[]) => inner.send(events) };
   return {

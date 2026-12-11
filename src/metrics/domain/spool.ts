@@ -8,13 +8,16 @@ import type { RuleEvent } from "./event";
 /**
  * 쌓아 두는 곳(기기 임시 폴더 아래)과 상한: 용량(바이트)으로 잰다. 사건 크기가 들쭉날쭉해(평균 326바이트, /private/tmp 27,822줄 9,066,562바이트) 개수로는 디스크를 얼마 쓰는지 모른다(2026-11-15, 전화 대화 fafbf867b4f487de7627 차례 34).
  * maxBytes 1MB: 사건 약 3,000개. 평소 쌓인 것은 0~14줄(5KB 아래)이라 그 200배이고, 한 번에 보내는 배치로도 가볍다(재기 싱크로는 1000건씩 나눠 보낸다, 훅의 5초 안).
- * fillBytes 250KB(상한의 4분의 1): 평소의 50배라 여기를 넘으면 한동안 못 보낸 것이다. 넘친 채 보내는 차례마다 차오름 신호(metrics.backlog)를 함께 보내 버리기 전에 바깥에서 보이게 한다.
+ * fillBytes 250KB(상한의 4분의 1): 넘친 채 보내는 차례마다, 가장 오래된 것이 sendAgeSec 넘게 묵었으면(그 사이 보낼 때가 왔는데 못 보냈다) 차오름 신호(metrics.backlog)를 함께 보내 버리기 전에 바깥에서 보이게 한다.
+ * 크기만으로는 "한동안 못 보냈다"를 가르지 못한다: 도구를 많이 쓰는 턴은 쌓기만 하는 훅(after-tool의 hook.ran·hook.judged)이 4분 만에 250KB를 채운다(2026-12-11 20:06Z 한 세션, 549개·238초, 보내기는 됐다, 고장 대화 3dfd477353a7d3a5c153).
  * sendAgeSec 600(10분): 쌓기만 하는 명령은 가장 오래된 것이 이만큼 묵었으면 차오르기 전에도 보낸다. 같은 임시 폴더에서 보내는 훅이 없는 자리(세션 없는 자리 데몬이 80초마다 dna를 부른다)는
  * 차오를 때까지 아무도 보내지 않아, 보낼 수 있는데도 6시간마다 차오름 신호가 울렸다(2026-11-16 00:32Z, 전화 대화 157c71e6fc4b8bacd186 차례 1). 차오름은 "한동안 못 보냈다"일 때만 울린다
  * 넘치면 오래된 것부터 버리고 버린 수를 metrics.dropped 하나에 모은다
  */
 export const SPOOL = { dir: "dna-metrics", file: "spool.jsonl", maxBytes: 1_000_000, fillBytes: 250_000, sendAgeSec: 600 } as const;
 export type SpoolLimit = { readonly maxBytes: number; readonly fillBytes: number };
+/** 보내기(deliver)의 상한: 차오름 신호는 차오르고(fillBytes) 묵었을 때(sendAgeSec)만 */
+export type SendLimit = SpoolLimit & { readonly sendAgeSec: number };
 export type SpoolDue = { readonly fillBytes: number; readonly sendAgeSec: number };
 
 /**
@@ -42,12 +45,12 @@ export type SpoolIo = {
 
 /**
  * 쌓인 것과 새것을 가림(ok)을 지난 것만 보내고, 실패하면 새것까지 상한만큼 쌓는다. 보낼 것이 없으면 sent 0.
- * 쌓인 것이 차올랐으면(fillBytes 이상) 쌓인 바이트·수·가장 오래된 것의 나이(초)를 담은 metrics.backlog를 함께 보낸다(못 보내면 함께 쌓되 앞의 것은 하나로 바꾼다).
+ * 쌓인 것이 차오르고(fillBytes 이상) 가장 오래된 것이 sendAgeSec 넘게 묵었으면(나이를 모르면 알린다) 쌓인 바이트·수·나이(초)를 담은 metrics.backlog를 함께 보낸다(못 보내면 함께 쌓되 앞의 것은 하나로 바꾼다).
  * 실패해 쌓을 때는 파일을 다시 읽어 보내는 동안 다른 훅이 더한 줄까지 합친다(처음 읽은 것으로 덮으면 그 줄을 잃는다, review F5). 상한 안이면 다시 쓰지 않고 새것만 덧붙인다(다시 읽은 뒤 쓰기 전에 더해진 줄도 잃지 않게).
  * 상한을 넘어 버린 오래된 사건의 수는 결과(dropped)로 내고, mark를 주면 그 수를 담은 사건을 쌓인 것 끝에 함께 둔다(다음 보내기가 가져간다, review F6)
  * @intent principle:data.no-loss@2 principle:data.fail-loudly@1
  */
-export async function deliver(fresh: readonly RuleEvent[], io: SpoolIo, limit: SpoolLimit, ok: (e: RuleEvent) => boolean, mark?: SpoolMark): Promise<{ sent: number; queued: 0; dropped: 0 } | { sent: 0; error: string; queued: number; dropped: number }> {
+export async function deliver(fresh: readonly RuleEvent[], io: SpoolIo, limit: SendLimit, ok: (e: RuleEvent) => boolean, mark?: SpoolMark): Promise<{ sent: number; queued: 0; dropped: 0 } | { sent: 0; error: string; queued: number; dropped: number }> {
   const parse = (text: string | null) => (text ?? "").split("\n").flatMap((l) => { try { return l ? [JSON.parse(l) as RuleEvent] : []; } catch { return []; } });
   const text = io.read();
   const old = parse(text);
@@ -57,7 +60,7 @@ export async function deliver(fresh: readonly RuleEvent[], io: SpoolIo, limit: S
     const s = mark({ kind: "metrics.backlog", bytes, queued: old.length });
     const first = old.reduce((m, e) => Math.min(m, Date.parse(e.at) || m), Infinity);
     const age = s && Number.isFinite(first) ? Math.max(0, Math.floor((Date.parse(s.at) - first) / 1000)) : NaN;
-    signal = s && Number.isFinite(age) ? { ...s, age } : s;
+    signal = !Number.isFinite(age) ? s : age >= limit.sendAgeSec ? { ...s!, age } : null;
   }
   const all = [...old, ...fresh, ...(signal ? [signal] : [])].filter(ok);
   if (!all.length) return { sent: 0, queued: 0, dropped: 0 };

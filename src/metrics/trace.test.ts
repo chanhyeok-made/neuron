@@ -41,7 +41,7 @@ describe("계약 판 3", () => {
 describe("쌓아 보내기(훅과 명령이 같은 차례)", () => {
   // 상한은 바이트다. ev(1)~ev(9)는 줄 길이가 같아 "사건 n개만큼"으로 적는다(더하는 바이트는 표시 자리)
   const L = Buffer.byteLength(JSON.stringify(ev(1))) + 1;
-  const lim = (n: number, extra = 0, fill = Infinity) => ({ maxBytes: n * L + extra, fillBytes: fill });
+  const lim = (n: number, extra = 0, fill = Infinity, sendAgeSec = 600) => ({ maxBytes: n * L + extra, fillBytes: fill, sendAgeSec });
   const ids = (t: string) => t.trim().split("\n").map((l) => (JSON.parse(l) as RuleEvent).id);
   const io = (text: string | null, ok: boolean) => {
     const w: string[] = [], posted: RuleEvent[][] = [];
@@ -110,6 +110,10 @@ describe("쌓아 보내기(훅과 명령이 같은 차례)", () => {
     const c = io(text, true);
     await deliver([], c.io, lim(10, 0, 4 * L), () => true, dropMark(n));
     expect(c.posted[0]!.map((e) => e.kind)).not.toContain("metrics.backlog");
+    // 차올랐어도 가장 오래된 것이 sendAgeSec보다 어리면(바쁜 턴이 금방 채웠을 뿐, 보내기는 된다) 신호가 없다(고장 대화 3dfd477353a7d3a5c153)
+    const d = io(text, true);
+    await deliver([], d.io, lim(10, 0, 2 * L, 3601), () => true, dropMark(n));
+    expect(d.posted[0]!.map((e) => e.kind)).not.toContain("metrics.backlog");
   });
   it("쌓기만(enqueue): 가림을 지난 것만 줄로 더하고, 상한 안이면 다시 쓰지 않으며, 다음 보내기가 함께 보낸다", async () => {
     let text = "";
