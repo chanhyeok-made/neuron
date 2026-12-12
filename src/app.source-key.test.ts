@@ -101,6 +101,13 @@ describe("이 기기의 원천 키 파일", () => {
     expect(say).toContain("node .neuron/agent.mjs key");
     expect(say).toContain("다른 기기(금고의 키");
   });
+  it("키 없이 도는 원천이면 없는 키 이름·키 파일을 말하지 않고 키 없는 원천이라고 한다", () => {
+    const say = noKeySay({ kind: "file", origin: "/srv/acme" }, "svc");
+    expect(say).toContain("키 없이 도는 원천");
+    expect(say).toContain("/srv/acme");
+    expect(say).not.toContain("undefined");
+    expect(say).not.toContain("~/.dna/");
+  });
 });
 
 

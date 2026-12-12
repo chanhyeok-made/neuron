@@ -273,7 +273,10 @@ export function sessionConfigNowFor(env: Env, places: readonly SpacedPlace[]): S
 }
 
 /** 원천 키가 아무 데도 없을 때(클라우드도 아니고 환경 변수도 키 파일도 없다): 이 기기에 키 파일을 두는 길을 말한다 */
-export const noKeySay = (s: DocSourceConfig, name: string): string => `원천 키가 없어요: 이 기기엔 ${s.keyEnv}도 키 파일(~/.dna/${deviceKeyFileOf(s, name)}, DNA_HOME이 있으면 그 아래)도 없어요. 사람에게 이 저장소의 원천 키(금고 ${sourceKeyNameOf(s, name)})를 \`${DEVICE_KEY_COMMAND}\`로 넣어 달라고 해요(값은 표준 입력으로). ${NO_FALLBACK}`;
+export const noKeySay = (s: DocSourceConfig, name: string): string => !s.keyEnv
+  // 키 없이 도는 원천(keyEnv 없음, 예: 파일 원천)엔 넣을 키·금고가 없다: 없는 키 이름(undefined)과 키 파일을 말하지 않는다(제보 53de57ea)
+  ? `키 없이 도는 원천(${sourceLabelOf(s)}, ${s.origin})이에요: 원천 키로 읽는 길이 없어요. 넣을 키가 없으니 키를 찾지 말고, 프로젝트는 선언의 project.id(세션 설정의 projectId)로 골라요`
+  : `원천 키가 없어요: 이 기기엔 ${s.keyEnv}도 키 파일(~/.dna/${deviceKeyFileOf(s, name)}, DNA_HOME이 있으면 그 아래)도 없어요. 사람에게 이 저장소의 원천 키(금고 ${sourceKeyNameOf(s, name)})를 \`${DEVICE_KEY_COMMAND}\`로 넣어 달라고 해요(값은 표준 입력으로). ${NO_FALLBACK}`;
 
 /** 원천에 막히면 무엇을 볼지: 키 없이 보냈으면 클라우드 환경의 네트워크 시크릿, 어느 쪽이든 우회하지 않는다 */
 /**
