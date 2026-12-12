@@ -15,7 +15,7 @@ import { INTENT_GRAMMAR, INTENT_READERS } from "../../intent/format";
 import { AGENT_ID_ENV, checkEvent, METRIC_SCHEMA, relayOf, SHAPE, TRACE_ENV } from "../../metrics/domain/event";
 import { TRACE_TRAILER, traceHookPlan, traceHookText } from "../../contracts/trace";
 import { SIGNAL_FUNCTIONS } from "../../metrics/domain/signal";
-import { capped, deliver, enqueue, SPOOL, unsentLines } from "../../metrics/domain/spool";
+import { capped, deliver, enqueue, sendDue, SPOOL, unsentLines } from "../../metrics/domain/spool";
 import { COUNT_FIELDS, METRIC_SINK } from "../../metrics/domain/wire";
 import { WORK_DIR, WORK_FUNCTIONS, WORK_NAMES } from "../../metrics/domain/work";
 import { AGENT_ROOT_LINE, MODE_MOMENTS, AGENT_FILE, AGENT_MODES, BOOT_COMMAND, BOOT_ENV, CROSS_PLACE_MODES, PROJECT_ENV, REQUEST_COMMAND, SESSION_DIR, USE_COMMAND, DEVICE_KEY_COMMAND, HOIST_MODE, INSTALL_HOOKS_JSON_FLAG, INSTALL_HOOKS_MODE, HOOK_MODES, LEAK_COMMAND, OLD_AGENT_FILES, REVIEW_COMMAND, SHOW_COMMAND, } from "../domain/agent-cli";
@@ -152,7 +152,7 @@ function agentScript(c: DnaConfig, f: Facts): string {
 // ${START_PROOF_MARK}: 띄운 쪽이 ${START_PROOF_ENV}(절대 경로)를 주면 이 자리 시작 훅이 끝까지 돌았을 때만 그 파일에 증거를 쓴다(contracts/start-proof)
 // 에이전트 입구: judge <지킴>(사실 → 결과) · show <id>(전문) · leak <규칙 id> --cause <까닭> [--at <샌 때>](샌 규칙) · review(돌아보기) · boot(저장소 밖에서 연 세션의 시작 훅) · hoist(설정 스크립트가 훅을 사용자 설정에 올림) · key(이 기기에 원천 키 파일을 둠). 훅: start · tool · stop · remind · loaded · edit · guard · paths.
 // 의존성 없이 돈다(새 세션엔 node_modules가 없다). 이름과 숫자만 남기고 코드·대화·명령 글은 남기지 않는다. 훅은 실패해도 조용히 끝낸다
-import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -163,7 +163,7 @@ ${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();
 const C = ${JSON.stringify(conf)};
 ${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
-${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
+${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
@@ -214,6 +214,20 @@ const metricsKey = () => (!C.metrics || env[C.selftestEnv] ? null : env[C.metric
 const spoolIo = { read: () => read(spoolFile), size: () => { try { return statSync(spoolFile).size; } catch { return 0; } }, write: (text) => { mkdirSync(spoolDir, { recursive: true }); writeFileSync(spoolFile, text); }, append: (text) => { mkdirSync(spoolDir, { recursive: true }); appendFileSync(spoolFile, text); } };
 // 쌓기만 해도 상한을 지킨다(넘친 수는 metrics.dropped 하나로 모은다): 같은 임시 폴더에서 보내는 훅이 오지 않으면 줄이 끝없이 는다
 const queue = (events) => { if (metricsKey()) enqueue(events, spoolIo, (e) => checkEvent(e, C.shape).length === 0, C.spool, stamp); };
+// 쌓기만 하는 훅도 먼저 보낼 때인가(dna 명령의 spoolDue와 같은 sendDue): 차올랐거나 가장 오래된 것이 sendAgeSec 넘게 묵었으면. 앞 8KB만 읽는다.
+// 보내는 때가 턴 끝뿐이면 도구를 오래 쓰는 한 턴(50분)이 보내기가 되는데도 차오름 신호를 울린다(2026-12-12 01:28Z, 694개·3044초)
+const spoolDueNow = () => {
+  const size = spoolIo.size();
+  if (!size || !metricsKey()) return false;
+  let head = null;
+  try { const fd = openSync(spoolFile, "r"); try { const b = Buffer.alloc(8192); head = b.subarray(0, readSync(fd, b, 0, b.length, 0)).toString("utf8"); } finally { closeSync(fd); } } catch {}
+  if (!sendDue(head, size, Clock.now(), C.spool)) return false;
+  // 못 보내는 동안(오프라인) 훅마다 보내기를 기다리지 않게, 묵어서 보내기는 sendAgeSec에 한 번만 해 본다(해 본 때는 표시 파일의 mtime)
+  const tried = join(spoolDir, "due-tried");
+  try { if (Clock.now() - statSync(tried).mtimeMs < C.spool.sendAgeSec * 1000) return false; } catch {}
+  try { mkdirSync(spoolDir, { recursive: true }); writeFileSync(tried, ""); } catch {}
+  return true;
+};
 async function send(events) {
   const key = metricsKey();
   if (!key) return;
@@ -815,6 +829,8 @@ if (hook) {
     else if (mode === "owned") owned();
     else await ran(mode, ownOf(MODE_MOMENTS, mode));
   } catch (e) { await entryCrashed(e); }
+  // 턴 끝 말고도 묵은 것은 보낸다: 차오름 신호(metrics.backlog)가 "한동안 못 보냈다"일 때만 울리게
+  try { if (spoolDueNow()) await send([]); } catch {}
   exit(0);
 }
 if (judging) {

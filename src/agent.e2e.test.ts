@@ -25,6 +25,7 @@ import type { DocSource, Files, Ports } from "./setup/ports";
 import { intentShow } from "./setup/use-cases/intent";
 import { applyProject, planProject } from "./setup/use-cases/terraform";
 import { METRIC_SINK } from "./metrics/domain/wire";
+import { METRIC_SCHEMA } from "./metrics/domain/event";
 import { PLACE_MARKER } from "./contracts/place";
 import { HOOK_FILE } from "./setup/domain/hook-dispatch";
 import { harnessIds, harnessTable } from "./assembly";
@@ -1282,6 +1283,28 @@ process.exit(2);
     const late = await paths(true);
     expect([late?.decision, late?.reason.includes("rule:demo.b"), late?.reason.includes("rule:demo.a")]).toEqual(["block", true, false]);
     expect(await paths(true)).toBeNull();
+  });
+
+  it("쌓기만 하는 훅도 가장 오래된 것이 묵었으면 보내고(턴 끝만 기다리지 않는다), 한 번 해 본 뒤 sendAgeSec 안에는 다시 해 보지 않는다", async () => {
+    const ph = await fakeSink();
+    const r = await repoOf(ph.host);
+    const spool = join(r.tmp, "dna-metrics", "spool.jsonl");
+    const old = (id: string, at: string) => JSON.stringify({ schema: METRIC_SCHEMA, id, at, repo: "o/r", source: "hook", agent: "claude", kind: "hook.ran", hook: "after-tool", verdict: "none", judges: ["tool"] }) + "\n";
+    mkdirSync(dirname(spool), { recursive: true });
+    // 9분 묵은 것은 아직 보내지 않는다
+    writeFileSync(spool, old("00000000-0000-4000-8000-000000000001", new Date(Date.now() - 9 * 60_000).toISOString()));
+    expect((await r.run(["tool"], { session_id: "s9" })).code).toBe(0);
+    expect(ph.got.length).toBe(0);
+    // 11분 묵었으면 턴 끝이 아니어도 보낸다
+    writeFileSync(spool, old("00000000-0000-4000-8000-000000000002", new Date(Date.now() - 11 * 60_000).toISOString()));
+    expect((await r.run(["tool"], { session_id: "s9" })).code).toBe(0);
+    expect(ph.got.map((e) => e.properties.hook)).toEqual(["after-tool", "after-tool"]);
+    expect(readFileSync(spool, "utf8")).toBe("");
+    // 방금 해 봤으면 또 묵은 것이 있어도 다음 sendAgeSec까지 기다린다(못 보내는 동안 훅마다 기다리지 않게)
+    writeFileSync(spool, old("00000000-0000-4000-8000-000000000003", new Date(Date.now() - 11 * 60_000).toISOString()));
+    expect((await r.run(["tool"], { session_id: "s9" })).code).toBe(0);
+    expect(ph.got.length).toBe(2);
+    ph.close();
   });
 
   it("보내지 못하면 쌓아 두고, 훅은 무엇이 와도 세션을 막지 않는다", async () => {
