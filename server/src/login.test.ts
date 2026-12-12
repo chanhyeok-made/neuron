@@ -301,10 +301,16 @@ describe("HTTP 로그인 길", () => {
     expect(((await (await web(owner, "POST", `/v1/proposals/${edit.id}/votes`, { decision: "reject", why: "아직" })).json()) as { turn: { state: string } }).turn.state).toBe("rejected");
     expect(((await (await web(owner, "GET", "/v1/items/rule:one")).json()) as { item: { line: string } }).item.line).toBe("하나");
     expect(await list(bot)).toEqual([]);
-    // 정책 고치기도 제안: 주인 줄이라 다른 주인이 없으면 기다리는 사람이 없다(화면은 길을 알린다)
+    // 정책 고치기도 제안: 주인 줄이라 다른 주인이 없으면 제안한 주인이 혼자 정하고(바닥 3의 예외), 사건 기록에 혼자 정함이 남는다
     const lines = [{ id: "default", match: {}, steps: [] }, { id: "default-policy", match: { actions: ["policy"] }, steps: [{ approvers: { role: "owner" }, need: 1 }] }];
-    const pol = (await (await web(owner, "POST", "/v1/proposals", { action: "policy", scope: "", lines, origin: { kind: "hand" } })).json()) as { id: string; turn: { state: string; waitingOn: string[] } };
-    expect([pol.turn.state, pol.turn.waitingOn]).toEqual(["waiting", []]);
+    const pol = (await (await web(owner, "POST", "/v1/proposals", { action: "policy", scope: "", lines, origin: { kind: "hand" } })).json()) as { id: string; turn: { state: string; waitingOn: string[]; solo?: boolean } };
+    const me = ((await (await web(owner, "GET", "/v1/me")).json()) as { who: string }).who;
+    expect([pol.turn.state, pol.turn.waitingOn, pol.turn.solo]).toEqual(["waiting", [me], true]);
+    expect(((await (await web(owner, "GET", `/v1/proposals/${pol.id}`)).json()) as { you: Row["you"] }).you).toEqual({ vote: true, onBehalf: false, why: null, solo: true });
+    expect((await web(owner, "POST", `/v1/proposals/${pol.id}/votes`, { decision: "approve", onBehalf: true })).status).toBe(409);
+    expect(((await (await web(owner, "POST", `/v1/proposals/${pol.id}/votes`, { decision: "approve" })).json()) as { turn: { state: string } }).turn.state).toBe("accepted");
+    const events = ((await (await web(owner, "GET", "/v1/events")).json()) as { events: { kind: string; proposal: string; data: { who?: string } }[] }).events;
+    expect(events.filter((e) => e.proposal === pol.id && e.kind === "solo").map((e) => e.data.who)).toEqual([me]);
   });
   it("틀린 돌아옴은 400이고 로그인 중 쿠키를 지운다", async () => {
     const r = await fetch(`${base}/web/auth/callback?code=x&state=y`, { redirect: "manual" });

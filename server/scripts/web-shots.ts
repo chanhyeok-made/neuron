@@ -57,7 +57,7 @@ const asKeeper = { org: team.org, who: "keeper" };
 const editP = await d.propose(asKeeper, { action: "edit", item: { id: "rule:team.review", kind: "rule", line: "합치기 전에 두 사람이 본다", body: { why: "한 사람도 놓쳐요", at: "2026-12-01" } }, origin: { kind: "said", ref: "63f5be317c5ed412f6fe#232" } });
 const addP = await d.propose(teamOwner, { action: "add", item: { id: "rule:team.small", kind: "rule", line: "PR은 작게 나눈다", body: {} }, origin: { kind: "hand" } });
 if (!editP.ok || !addP.ok) throw new Error("제안을 내지 못했어요");
-// 혼자인 조직: 주인이 낸 정책 고치기는 승인할 사람이 없다(화면이 길을 알린다)
+// 혼자인 조직: 주인이 낸 정책 고치기는 다른 승인자가 없어 주인이 혼자 정한다(화면은 혼자 정함과 사람 쪽 길을 알린다)
 const solo = await d.foundOrg("00000000000000dd", "혼자 팀");
 if (!solo.ok) throw new Error(`조직을 만들지 못했어요: ${solo.reason}`);
 const soloOwner = { org: solo.org, who: "owner" };
@@ -159,7 +159,7 @@ const PAGES: Page[] = [
   { name: "21-edit", key: TEAM_KEY, hash: "#/edit/" + encodeURIComponent("rule:team.review") },
   { name: "22-new", key: TEAM_KEY, hash: "#/new/rule" },
   { name: "23-policy-edit", key: TEAM_KEY, hash: "#/policy", before: `document.querySelector("details.edit").open = true; true` },
-  { name: "24-proposal-nobody", key: SOLO_KEY, hash: "#/proposal/" + soloP.id },
+  { name: "24-proposal-solo", key: SOLO_KEY, hash: "#/proposal/" + soloP.id },
   { name: "25-plan", key: TEAM_KEY, hash: "#/plan" },
   { name: "26-plan-reached", key: FULL_KEY, hash: "#/plan" },
   { name: "27-index-reached", key: FULL_KEY, hash: "#/index" },
@@ -276,10 +276,10 @@ await waitFor("form.propose");
 // 고치기는 id·종류를 바꾸지 않는다(칸이 없고 머리에 보인다), 한 줄과 본문 칸은 지금 값
 const ed = await js<{ id: string; line: string; fields: number }>(`({ id: document.getElementById("fi") ? "칸 있음" : document.querySelector("main h1").textContent + document.querySelector("main").textContent, line: document.getElementById("fl")?.value || "", fields: document.querySelectorAll("form.propose .field").length })`);
 if (!ed.id.includes("rule:team.review") || ed.line !== "합치기 전에 한 사람이 본다" || ed.fields !== 2) fail("21-edit", `고치기는 지금 값을 채워야 해요(${ed.id}, ${ed.line}, 칸 ${ed.fields})`);
-await open(PAGES.find((x) => x.name === "24-proposal-nobody")!);
+await open(PAGES.find((x) => x.name === "24-proposal-solo")!);
 await waitFor("dl");
 const nob = await js<{ text: string; btns: number; people: number }>(`({ text: document.querySelector("main").textContent, btns: document.querySelectorAll(".decide button").length, people: document.querySelectorAll('main a[href="#/people"]').length })`);
-if (!nob.text.includes("승인할 수 있는 사람이 없어요") || !nob.people || nob.btns) fail("24-proposal-nobody", `혼자인 조직은 정할 단추 없이 사람 쪽 길을 알려야 해요(단추 ${nob.btns}, 길 ${nob.people})`);
+if (!nob.text.includes("혼자 정해요") || nob.text.includes("승인할 수 있는 사람이 없어요") || !nob.people || nob.btns !== 2) fail("24-proposal-solo", `혼자인 조직은 주인이 받음·돌려보냄으로 혼자 정하고 사람 쪽 길도 알려야 해요(단추 ${nob.btns}, 길 ${nob.people})`);
 // 플랜(걸음 5d): 칸 넷을 쓴 양·한도로, 닿지 않으면 알림 줄이 없고, 닿으면 그 칸이 닿음이고 어느 쪽에서나 알림 줄이 플랜으로 이끈다
 await open(PAGES.find((x) => x.name === "25-plan")!);
 await waitFor("main table");

@@ -316,11 +316,12 @@ function retiring(id) {
 // 제안 그리기: 동작·차례·표·사건을 사람 말로(판정은 서버가 한다)
 const TURN = { waiting: ["기다림", "warn"], accepted: ["받음", "ok"], rejected: ["돌려보냄", "bad"], closed: ["닫힘"], blocked: ["막힘", "bad"] };
 const DECIDE = { approve: "받음", reject: "돌려보냄" };
-const EVENT = { wanted: ["승인 바람", "warn"], overdue: ["기한 지남", "bad"], accepted: ["받음", "ok"], rejected: ["돌려보냄", "bad"], closed: ["닫힘"], "no-policy": ["맞는 정책 없음", "bad"] };
+const EVENT = { wanted: ["승인 바람", "warn"], overdue: ["기한 지남", "bad"], accepted: ["받음", "ok"], rejected: ["돌려보냄", "bad"], closed: ["닫힘"], "no-policy": ["맞는 정책 없음", "bad"], solo: ["혼자 정함", "warn"] };
 const ORIGIN = { said: "사람 말에서", memory: "메모리에서", feedback: "제보에서", hand: "손으로", import: "다른 조직에서" };
 const what = (p) => (ACT[p.action] || p.action) + " · " + (p.payload.item ? p.payload.item.id : p.payload.id || (p.action === "policy" ? "정책(" + (p.scope || "조직") + ")" : p.kind));
 const NOBODY = "승인할 수 있는 사람이 없어요";
-const waitingText = (t) => (t.state === "waiting" ? (t.waitingOn.length ? t.waitingOn.join(", ") : NOBODY) + (t.overdue ? " · 기한 지남" : "") : t.reason || (TURN[t.state] || [t.state])[0]);
+const SOLO = "다른 승인자가 없어 제안한 주인이 혼자 정해요";
+const waitingText = (t) => (t.state === "waiting" ? (t.waitingOn.length ? t.waitingOn.join(", ") + (t.solo ? " (혼자 정함)" : "") : NOBODY) + (t.overdue ? " · 기한 지남" : "") : t.reason || (TURN[t.state] || [t.state])[0]);
 
 // 바뀌는 것: 항목은 칸마다 지금·제안(기다리는 동안만 지금이 있다), 정책은 줄 표 둘, 나머지는 한 문장
 function changeOf(p, cur, pol) {
@@ -351,9 +352,10 @@ function turnBox(p, t) {
     el("dt", {}, "단계"), el("dd", {}, (t.stage + 1) + " / " + steps + (p.line ? " (정책 줄 " + p.line.id + ")" : "")),
     el("dt", {}, "누가 승인"), el("dd", {}, stepText({ approvers: t.approvers, need: t.need })),
     el("dt", {}, "받은 표"), el("dd", {}, t.have.length ? t.have.join(", ") : "아직 없음"),
-    el("dt", {}, "기다리는 사람"), el("dd", {}, t.waitingOn.length ? t.waitingOn.join(", ") : NOBODY),
+    el("dt", {}, "기다리는 사람"), el("dd", {}, t.waitingOn.length ? t.waitingOn.join(", ") + (t.solo ? " (혼자 정함)" : "") : NOBODY),
     t.due ? [el("dt", {}, "기한"), el("dd", {}, when(t.due), t.overdue ? " · 지났어요" : "")] : null),
-    t.waitingOn.length ? null : el("p", { class: "muted go" }, "제안한 쪽은 자기 제안을 승인하지 못해요. 사람을 초대하거나 관리 역할의 에이전트를 이어 승인하게 해요. ", link("사람 ›", "#/people"))];
+    t.solo ? el("p", { class: "muted go" }, SOLO + ". 사건 기록에 혼자 정함으로 남고, 사람을 초대하거나 관리 역할의 에이전트를 이으면 그쪽이 승인해요. ", link("사람 ›", "#/people"))
+      : t.waitingOn.length ? null : el("p", { class: "muted go" }, "제안한 쪽은 자기 제안을 승인하지 못해요. 사람을 초대하거나 관리 역할의 에이전트를 이어 승인하게 해요. ", link("사람 ›", "#/people"))];
 }
 
 // 받음·돌려보냄: 서버가 허락한 것(you)만 그린다. 승인자가 아니어도 조직 주인이면 대신 정한다(기록에 남는다)

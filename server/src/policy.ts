@@ -136,6 +136,15 @@ export function approversOf(a: Approvers, p: People, proposer: string): string[]
     : p.members.filter((m) => m.kind === a.any).map((m) => m.who);
   return [...new Set(all)].filter((w) => w !== proposer).sort();
 }
+/**
+ * 혼자 정함(바닥 3의 예외): 이 단계에 제안한 쪽 말고 승인자가 없고, 대신 정할 다른 조직 주인도 없고, 제안한 쪽이 조직 주인(사람)일 때만 참.
+ * 다른 승인자나 다른 주인이 생기면 곧 거짓이 되어 예외가 꺼진다(대화 4eac891327358c8dbf65 차례 109)
+ * @intent principle:code.same-check@1
+ */
+export function soloOf(a: Approvers, p: People, proposer: string): boolean {
+  const owners = orgOwners(p);
+  return owners.includes(proposer) && owners.every((w) => w === proposer) && approversOf(a, p, proposer).length === 0;
+}
 /** 그 단계를 지나는 데 필요한 수: "all"은 지금 묶음의 모두(제안한 쪽 빼고). 묶음이 비면 0이 아니라 지날 수 없음(Infinity) */
 export function needOf(s: Step, p: People, proposer: string): number {
   const n = approversOf(s.approvers, p, proposer).length;

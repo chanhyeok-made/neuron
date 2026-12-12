@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import {
   type Action, ACTIONS, type Approvers, approversOf, chooseLine, type ChainLink, DEFAULT_LINES, type Line, linesIn, type MemberKind, needOf,
-  ORG_SCOPE, orgOwners, type People, type Role, ROLES, type Turn, turnOf, type Vote,
+  ORG_SCOPE, orgOwners, type People, type Role, ROLES, soloOf, type Turn, turnOf, type Vote,
 } from "./policy";
 import type { Sql } from "./ports";
 import { type Caller, ID, WHO } from "./shapes";
@@ -18,7 +18,7 @@ export type Origin = { kind: (typeof ORIGIN_KINDS)[number]; ref?: string; org?: 
 export type ItemDraft = { id: string; kind: string; line?: string; body?: Record<string, unknown> };
 export type ProposalIn = { action: Action; scope?: string; item?: ItemDraft; id?: string; to?: string; from?: string[]; lines?: unknown; tags?: string[]; origin: Origin };
 export type TurnOut =
-  | { state: "waiting"; stage: number; since: string; approvers: Approvers; need: number | "all"; have: string[]; waitingOn: string[]; due: string | null; overdue: boolean }
+  | { state: "waiting"; stage: number; since: string; approvers: Approvers; need: number | "all"; have: string[]; waitingOn: string[]; due: string | null; overdue: boolean; solo?: true }
   | { state: "accepted" | "rejected" | "closed"; stage: number | null; at: string }
   | { state: "blocked"; reason: string };
 export type ProposalOut = { id: string; scope: string; action: Action; kind: string; tags: string[]; by: string; origin: Origin; payload: Record<string, unknown>; policyScope: string | null; line: Line | null; createdAt: string };
@@ -27,7 +27,7 @@ type Blocked = { ok: false; blocked: true; reason?: string };
 export type Proposed = { ok: true; id: string; turn: TurnOut } | (Blocked & { id?: string });
 export type Voted = { ok: true; turn: TurnOut } | Blocked;
 /** 부르는 계정이 지금 이 제안에 낼 수 있는 것(표: 받음·돌려보냄, 대신 정하기)과 못 내면 그 까닭. 표와 화면이 같은 판정을 쓴다 */
-export type Right = { vote: boolean; onBehalf: boolean; why: string | null };
+export type Right = { vote: boolean; onBehalf: boolean; why: string | null; solo?: true };
 export type ProposalGot = { ok: true; proposal: ProposalOut; turn: TurnOut; votes: VoteOut[]; you: Right } | Blocked;
 export type EventOut = { seq: number; kind: string; proposal: string; stage: number | null; data: Record<string, unknown>; at: string };
 
@@ -48,12 +48,13 @@ const votesOf = (vs: VRow[]): Vote[] => vs.map((v) => ({ stage: v.stage, who: v.
 function turnOutOf(t: Turn, people: People, by: string, votes: readonly VRow[]): TurnOut {
   if (t.state !== "waiting") return { state: t.state, stage: t.stage, at: iso(t.at) };
   const voted = new Set(votes.filter((v) => v.stage === t.stage).map((v) => v.who));
-  return { state: "waiting", stage: t.stage, since: iso(t.since), approvers: t.approvers, need: t.need, have: t.have, waitingOn: approversOf(t.approvers, people, by).filter((w) => !voted.has(w)), due: t.due ? iso(t.due) : null, overdue: t.overdue };
+  const solo = soloOf(t.approvers, people, by);
+  return { state: "waiting", stage: t.stage, since: iso(t.since), approvers: t.approvers, need: t.need, have: t.have, waitingOn: (solo ? [by] : approversOf(t.approvers, people, by)).filter((w) => !voted.has(w)), due: t.due ? iso(t.due) : null, overdue: t.overdue, ...(solo ? { solo: true as const } : {}) };
 }
 
 const NOT_APPROVER = "이 단계의 승인자가 아니에요";
 /**
- * 지금 표를 낼 수 있나(순수): 기다리는 단계가 있고, 제안한 쪽이 아니고, 이 단계에 아직 표가 없을 때.
+ * 지금 표를 낼 수 있나(순수): 기다리는 단계가 있고, 제안한 쪽이 아니고(혼자 정함이면 제안한 쪽도), 이 단계에 아직 표가 없을 때.
  * 표는 이 단계의 승인자만, 대신 정하기는 조직 주인(사람)만. 표(vote)와 화면(you)이 이 하나를 쓴다
  * @intent principle:code.same-check@1
  */
@@ -61,8 +62,8 @@ export function rightOf(t: Turn, p: { by: string; line: Line | null }, people: P
   const no = (why: string): Right => ({ vote: false, onBehalf: false, why });
   if (!who) return no("표는 계정이 있는 열쇠로 내요");
   if (t.state !== "waiting") return no(`이미 끝난 제안이에요: ${t.state}`);
-  if (who === p.by) return no("제안한 쪽은 그 제안의 승인자로 세지 않아요");
   if (votes.some((x) => x.stage === t.stage && x.who === who)) return no("이 단계에 이미 표를 냈어요");
+  if (who === p.by) return soloOf(p.line!.steps[t.stage]!.approvers, people, p.by) ? { vote: true, onBehalf: false, why: null, solo: true } : no("제안한 쪽은 그 제안의 승인자로 세지 않아요");
   const vote = approversOf(p.line!.steps[t.stage]!.approvers, people, p.by).includes(who);
   const onBehalf = orgOwners(people).includes(who);
   return { vote, onBehalf, why: vote || onBehalf ? null : NOT_APPROVER };
@@ -286,7 +287,7 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
       });
     },
     /**
-     * 표 하나: 지금 단계의 승인자만(제안한 쪽은 세지 않음), 조직 주인은 onBehalf로 어느 단계든 대신 정한다(기록에 남음).
+     * 표 하나: 지금 단계의 승인자만(제안한 쪽은 세지 않음, 혼자 정함은 예외), 조직 주인은 onBehalf로 어느 단계든 대신 정한다(기록에 남음).
      * 받음이 되면 같은 트랜잭션에서 적용한다
      */
     async vote(c: Caller, id: string, v: { decision: "approve" | "reject"; why?: string; onBehalf?: boolean }): Promise<Voted> {
@@ -307,9 +308,11 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         if (!v.onBehalf && !r.vote) return blocked(r.why ?? NOT_APPROVER);
         if (t.state !== "waiting") throw new Error("기다리는 제안만 표를 받아요");
         const step = p.line!.steps[t.stage]!;
-        const need = needOf(step, people, p.by);
+        // 혼자 정함은 그 한 표로 단계를 지나고(need 1), 사건 기록에 solo로 남는다
+        const need = r.solo && !v.onBehalf ? 1 : needOf(step, people, p.by);
         await s.query("insert into proposal_votes(org_id, proposal_id, stage, who, decision, why, on_behalf, need) values ($1, $2, $3, $4, $5, $6, $7, $8)",
           [c.org, id, t.stage, who, v.decision, v.why ?? null, !!v.onBehalf, Number.isFinite(need) ? need : null]);
+        if (r.solo && !v.onBehalf) await event(s, c.org, "solo", id, t.stage, { who, decision: v.decision });
         return { ok: true, turn: await settle(s, c.org, p) } as const;
       });
     },
