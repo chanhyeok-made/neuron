@@ -2,7 +2,7 @@
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
-import { mayPublish, pickItems, publishIn } from "./bundle";
+import { mayManageBundles, pickItems, publishIn } from "./bundle";
 import { door } from "./door";
 import { httpServer } from "./http";
 import { migrate } from "./migrate";
@@ -94,10 +94,10 @@ it("요청 모양과 판정(순수)", () => {
   expect(publishIn({})).toBe("scope(범위 id)와 ids(항목 id 목록) 가운데 하나만 줘요");
   expect(publishIn({ ids: [] })).toBe("ids는 항목 id 1~500개예요");
   expect(publishIn({ ids: ["A B"] })).toBe("항목 id 모양이 아니에요: A B");
-  expect(mayPublish({ scoped: false, who: null, role: null })).toBe(true);
-  expect(mayPublish({ scoped: false, who: "x", role: "admin" })).toBe(true);
-  expect(mayPublish({ scoped: false, who: "x", role: "edit" })).toBe(false);
-  expect(mayPublish({ scoped: true, who: null, role: null })).toBe(false);
+  expect(mayManageBundles({ scoped: false, who: null, role: null })).toBe(true);
+  expect(mayManageBundles({ scoped: false, who: "x", role: "admin" })).toBe(true);
+  expect(mayManageBundles({ scoped: false, who: "x", role: "edit" })).toBe(false);
+  expect(mayManageBundles({ scoped: true, who: null, role: null })).toBe(false);
   const row = (id: string, scope_id: string | null) => ({ id, kind: "k", line: "", body: {}, rev: 1, scope_id });
   expect(pickItems({ scope: "s" }, [row("b", "s"), row("a", "s"), row("c", null)])).toEqual({ ok: true, items: [row("a", "s"), row("b", "s")] });
 });

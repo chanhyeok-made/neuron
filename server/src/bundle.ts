@@ -35,8 +35,8 @@ export function publishIn(v: unknown): PublishIn | string {
 
 /** 부르는 쪽의 사실(문이 읽어 준다) */
 export type PublishFacts = { scoped: boolean; who: string | null; role: Role | null };
-/** 묶음은 조직 밖으로 나갈 글이라 조직 주인·관리자나 조직의 서비스 열쇠만 낸다. 범위 열쇠는 못 낸다 */
-export function mayPublish(f: PublishFacts): boolean {
+/** 묶음은 조직 밖으로 나갈 글이고 받는 줄은 조직 전체가 받는 틀을 정하므로, 내기와 받기 모두 조직 주인·관리자나 조직의 서비스 열쇠만 한다. 범위 열쇠는 못 한다 */
+export function mayManageBundles(f: PublishFacts): boolean {
   if (f.scoped) return false;
   return f.who === null || f.role === "owner" || f.role === "admin";
 }
@@ -63,8 +63,32 @@ export function pickItems(pick: PublishIn["pick"], rows: readonly ItemRow[]): { 
 }
 
 /** 판 하나의 머리(목록에 그린다) */
-export type BundleVersion = { version: number; note: string; by: string | null; publishedAt: string; count: number };
+/** by(낸 사람)는 제 조직이 읽을 때만 실린다: 다른 조직에는 낸 조직 안의 사람을 주지 않으므로 칸이 없다(null은 '열쇠로 냄'이라는 뜻) */
+export type BundleVersion = { version: number; note: string; by?: string | null; publishedAt: string; count: number };
 /** 묶음 하나(목록): 판은 새것부터 */
 export type BundleOut = { id: string; line: string; createdAt: string; versions: BundleVersion[] };
 /** 판 하나의 사본 */
 export type BundleCopy = BundleVersion & { bundle: string; items: { id: string; kind: string; line: string; body: Record<string, unknown>; rev: number }[] };
+
+/** 받기 요청: pin(판 번호)을 주면 그 판에 고정, 비우거나 null이면 새 판을 따라 받는다 */
+export type ReceiveIn = { pin: number | null };
+export function receiveIn(v: unknown): ReceiveIn | string {
+  if (v === undefined || v === null) return { pin: null };
+  if (typeof v !== "object" || Array.isArray(v)) return "본문은 { pin } 객체예요(따라 받기면 비워요)";
+  const pin = (v as Record<string, unknown>).pin ?? null;
+  if (pin !== null && !(Number.isInteger(pin) && (pin as number) > 0 && (pin as number) < 1e9)) return "pin은 1부터의 판 번호예요(따라 받기면 null)";
+  return { pin: pin as number | null };
+}
+
+/**
+ * 받는 판을 고른다: 고정이면 그 판, 따라 받기면 마지막 판. 판이 없거나 고정한 판이 사라졌으면 다른 판으로 짐작하지 않고 까닭을 낸다
+ * @intent principle:data.fail-loudly@1 principle:data.facts-only@1
+ */
+export function resolveReceipt(pin: number | null, versions: readonly number[]): { ok: true; version: number } | { ok: false; reason: string } {
+  if (!versions.length) return { ok: false, reason: "묶음이 없어요(낸 조직이 지웠을 수 있어요)" };
+  if (pin === null) return { ok: true, version: Math.max(...versions) };
+  return versions.includes(pin) ? { ok: true, version: pin } : { ok: false, reason: `고정한 판 ${pin}이 없어요` };
+}
+
+/** 받는 줄 하나: version은 지금 받는 판(계산), latest는 낸 쪽의 마지막 판, problem은 받을 판을 찾지 못한 까닭 */
+export type ReceiptOut = { from: string; bundle: string; pin: number | null; version: number | null; latest: number | null; by: string | null; setAt: string; problem?: string };

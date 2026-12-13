@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { MemoryRow } from "../../src/contracts/memory";
 import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../src/contracts/render";
 import { proposalIn } from "./approval";
-import { publishIn } from "./bundle";
+import { publishIn, receiveIn } from "./bundle";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
 import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
@@ -338,7 +338,10 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       if (bu) {
         const id = bu[1] ? decodeURIComponent(bu[1]) : undefined;
         if (id !== undefined && !ID.test(id)) return send(res, 400, { error: `묶음 id 모양이 아니에요: ${id}` });
-        if (!id && req.method === "GET") return send(res, 200, { bundles: await d.bundles(caller) });
+        // ?from=<조직>: 다른 조직이 낸 묶음 읽기(묶음은 공개). 비우면 제 조직
+        const from = url.searchParams.get("from") ?? caller.org;
+        if (!ID.test(from)) return send(res, 400, { error: `조직 id 모양이 아니에요: ${from}` });
+        if (!id && req.method === "GET") return send(res, 200, { bundles: await d.bundles(caller, from) });
         if (id && bu[2] === "publish" && req.method === "POST") {
           const v = publishIn(await json(req));
           if (typeof v === "string") return send(res, 400, { error: v });
@@ -346,9 +349,24 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
           return send(res, r.ok ? 201 : blockedCode(r), r);
         }
         if (id && bu[2] && bu[2] !== "publish" && req.method === "GET") {
-          const r = await d.bundleVersion(caller, id, Number(bu[2]));
+          const r = await d.bundleVersion(caller, id, Number(bu[2]), from);
           return send(res, r.ok ? 200 : 403, r.ok ? r.copy : r);
         }
+        return send(res, 405, { error: "없는 동작이에요" });
+      }
+      const rc = /^\/v1\/receipts(?:\/([^/]+)\/([^/]+))?$/.exec(url.pathname);
+      if (rc) {
+        if (!rc[1] && req.method === "GET") return send(res, 200, { receipts: await d.receipts(caller) });
+        if (!rc[1]) return send(res, 405, { error: "없는 동작이에요" });
+        const from = decodeURIComponent(rc[1]), bundle = decodeURIComponent(rc[2]!);
+        if (!ID.test(from) || !ID.test(bundle)) return send(res, 400, { error: "조직·묶음 id 모양이 아니에요" });
+        if (req.method === "PUT") {
+          const v = receiveIn(await json(req));
+          if (typeof v === "string") return send(res, 400, { error: v });
+          const r = await d.receive(caller, from, bundle, v.pin);
+          return send(res, blockedCode(r), r);
+        }
+        if (req.method === "DELETE") { const r = await d.unreceive(caller, from, bundle); return send(res, blockedCode(r), r); }
         return send(res, 405, { error: "없는 동작이에요" });
       }
       if (url.pathname === "/v1/export") {
