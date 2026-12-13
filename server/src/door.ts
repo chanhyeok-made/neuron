@@ -11,7 +11,7 @@ import { approval } from "./approval";
 import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
-import { type BundleCopy, type BundleOut, mayManageBundles, pickItems, type ItemRow, type PublishIn, type ReceiptOut, resolveReceipt } from "./bundle";
+import { type BundleCopy, type BundleOut, mayManageBundles, pickItems, PUBLIC_NOTICE, type ItemRow, type PublishIn, type ReceiptOut, resolveReceipt } from "./bundle";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
 import { firstPath, type Me, orgActs, orgRole } from "./me";
@@ -524,7 +524,7 @@ export function door(sql: Sql) {
      * 사본은 고치지 않는다(받는 쪽이 판을 고정해 받게). 조직 주인·관리자·서비스 열쇠만(mayManageBundles)
      * @intent principle:code.server-judges@1 principle:data.facts-only@1
      */
-    async publishBundle(c: Caller, bundle: string, v: PublishIn): Promise<{ ok: true; version: number; count: number } | Blocked> {
+    async publishBundle(c: Caller, bundle: string, v: PublishIn): Promise<{ ok: true; version: number; count: number; notice: typeof PUBLIC_NOTICE } | Blocked> {
       if (!ID.test(bundle)) return { ok: false, blocked: true, reason: `묶음 id 모양이 아니에요: ${bundle}` };
       return asOrg(c.org, async (s) => {
         const role = c.who === undefined ? null : await roleOf(s, c.org, c.who);
@@ -542,7 +542,7 @@ export function door(sql: Sql) {
         for (const it of picked.items)
           await s.query("insert into bundle_items(org_id, bundle_id, version, item_id, kind, line, body, rev) values ($1, $2, $3, $4, $5, $6, $7, $8)",
             [c.org, bundle, version, it.id, it.kind, it.line, JSON.stringify(it.body), it.rev]);
-        return { ok: true, version, count: picked.items.length } as const;
+        return { ok: true, version, count: picked.items.length, notice: PUBLIC_NOTICE } as const;
       });
     },
     /** 한 조직이 낸 묶음과 판들. from을 비우면 제 조직, 주면 그 조직(묶음은 공개라 어느 조직이든 읽는다) */

@@ -11,6 +11,9 @@ export const BUNDLE_MAX_ITEMS = 500;
 /** 판 글(무엇이 바뀌었나)의 길이 위 */
 export const BUNDLE_NOTE_MAX = 500;
 
+/** 낸 묶음은 어느 조직이든 읽는다: 내는 곳(내기 응답·웹 단추·CLI)마다 이 한 문장을 보인다(정본은 여기 하나) */
+export const PUBLIC_NOTICE = "내면 어느 조직이든 읽어요";
+
 /** 내기 요청: 범위 하나의 항목 모두나, 항목 id 목록 가운데 하나. 묶음 이름(line)은 처음 낼 때만 정한다 */
 export type PublishIn = { pick: { scope: string } | { ids: string[] }; note: string; line?: string };
 

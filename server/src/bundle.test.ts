@@ -34,9 +34,9 @@ beforeAll(async () => {
 afterAll(async () => { stop(); await close(); });
 
 it("범위로 내면 그 범위 항목만 판 1에 담고, 항목을 고친 뒤 다시 내면 판 2가 되며 판 1 사본은 그대로다", async () => {
-  expect(await d.publishBundle({ org, who: "owner" }, "frame-principles", { pick: { scope: "frame" }, note: "첫 판", line: "틀 원칙" })).toEqual({ ok: true, version: 1, count: 2 });
+  expect(await d.publishBundle({ org, who: "owner" }, "frame-principles", { pick: { scope: "frame" }, note: "첫 판", line: "틀 원칙" })).toEqual({ ok: true, version: 1, count: 2, notice: "내면 어느 조직이든 읽어요" });
   await d.putItem({ org }, { id: "principle:a", kind: "principle", line: "가 고침", body: { text: "둘" }, scope: "frame" });
-  expect(await d.publishBundle({ org }, "frame-principles", { pick: { scope: "frame" }, note: "가를 고침" })).toEqual({ ok: true, version: 2, count: 2 });
+  expect(await d.publishBundle({ org }, "frame-principles", { pick: { scope: "frame" }, note: "가를 고침" })).toEqual({ ok: true, version: 2, count: 2, notice: "내면 어느 조직이든 읽어요" });
   const v1 = await d.bundleVersion({ org }, "frame-principles", 1);
   const v2 = await d.bundleVersion({ org }, "frame-principles", 2);
   if (!v1.ok || !v2.ok) throw new Error("판이 없어요");
@@ -78,7 +78,7 @@ it("HTTP: POST /v1/bundles/<id>/publish, GET /v1/bundles, GET /v1/bundles/<id>/<
     fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const p = await call("POST", "/v1/bundles/notes/publish", { ids: ["note-x"], note: "메모" });
   expect(p.status).toBe(201);
-  expect(await p.json()).toEqual({ ok: true, version: 1, count: 1 });
+  expect(await p.json()).toEqual({ ok: true, version: 1, count: 1, notice: "내면 어느 조직이든 읽어요" });
   expect((await call("POST", "/v1/bundles/notes/publish", { scope: "frame", ids: ["note-x"] })).status).toBe(400);
   expect((await (await call("GET", "/v1/bundles")).json()).bundles.map((b: { id: string }) => b.id)).toEqual(["frame-principles", "notes"]);
   const g = await call("GET", "/v1/bundles/notes/1");
