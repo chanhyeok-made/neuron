@@ -101,4 +101,18 @@ describe("release 일의 판 내기(version-gate release)", () => {
     expect(w.git(w.origin, "rev-parse", "main")).toBe(c);
     expect(w.git(w.origin, "tag", "--list")).toBe("v0.367.0");
   }, 60_000);
+
+  it("태그를 읽은 뒤 미는 사이에 뒤 커밋의 release 일이 같은 판 태그를 먼저 달면, 다시 판정해 내지 않는다(실패하지 않는다, 2026-12-13 #780·#781)", async () => {
+    const w = world();
+    w.pkg("0.367.0");
+    const a = w.commit("a");
+    const b = w.commit("b");
+    w.git(w.work, "push", "-q", "origin", "HEAD:main");
+    // 첫 태그 밀기를 받을 때 b의 release 일이 먼저 단 것처럼 태그를 b에 달고 이 밀기를 거절한다
+    writeFileSync(join(w.origin, "hooks", "pre-receive"), `#!/bin/sh\nunset GIT_QUARANTINE_PATH\ngit update-ref refs/tags/v0.367.0 ${b}\nexit 1\n`, { mode: 0o755 });
+    const r = await w.run(a);
+    expect(r.output).toBe("release=false");
+    expect(w.git(w.origin, "rev-parse", "v0.367.0")).toBe(b);
+    expect(w.git(w.origin, "branch", "--list", BUMP_BRANCH)).toBe("");
+  }, 60_000);
 });

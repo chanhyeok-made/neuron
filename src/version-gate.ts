@@ -44,19 +44,30 @@ const mainHead = (): string => { git("fetch", "--no-tags", "--depth=1", "origin"
 const say = (release: boolean) => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `release=${release}\n`); };
 const BOT = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898283+github-actions[bot]@users.noreply.github.com"];
 
+/**
+ * 판정을 읽고 태그를 민다. 태그를 읽은 뒤 미는 사이에 같은 판의 다른 release 일이 먼저 달면(몇 초 사이로 두 PR이 합쳐짐) 밀기가 거절된다:
+ * 그때는 새로 읽어 한 번 더 판정한다(그 태그가 뒤 커밋이면 carried, 2026-12-13 #780·#781 v0.544.0). 다시 판정해도 달아야 하면 거절을 그대로 낸다
+ */
 async function release(): Promise<string | null> {
   const sha = process.env.GITHUB_SHA ?? git("rev-parse", "HEAD");
   const version = versionOf(readFileSync("package.json", "utf8"));
-  const step = releaseStep({ version, tagAt: tagAt(version), sha, head: mainHead(), taken: (v) => tagAt(v) !== null });
-  if (step.kind === "bad") return step.problem;
-  if (step.kind === "already") { console.log(`v${version} 태그가 이미 이 커밋에 있어요`); say(true); return null; }
-  if (step.kind === "carried") { console.log(`::notice::v${version} 태그가 이미 다른 커밋에 있고 main이 앞서 있어요(${step.head.slice(0, 7)}): 이 커밋의 내용은 그 뒤 판에 실려 나가요`); say(false); return null; }
-  if (step.kind === "bump") return bumpPr(sha, step.from, step.version);
-  git("tag", `v${step.version}`, sha);
-  git("push", "origin", `refs/tags/v${step.version}`);
-  console.log(`v${step.version} 태그를 ${sha.slice(0, 7)}에 달았어요`);
-  say(true);
-  return null;
+  for (let tries = 1; ; tries++) {
+    const step = releaseStep({ version, tagAt: tagAt(version), sha, head: mainHead(), taken: (v) => tagAt(v) !== null });
+    if (step.kind === "bad") return step.problem;
+    if (step.kind === "already") { console.log(`v${version} 태그가 이미 이 커밋에 있어요`); say(true); return null; }
+    if (step.kind === "carried") { console.log(`::notice::v${version} 태그가 이미 다른 커밋에 있고 main이 앞서 있어요(${step.head.slice(0, 7)}): 이 커밋의 내용은 그 뒤 판에 실려 나가요`); say(false); return null; }
+    if (step.kind === "bump") return bumpPr(sha, step.from, step.version);
+    git("tag", "-f", `v${step.version}`, sha);
+    try { git("push", "origin", `refs/tags/v${step.version}`); } catch (e) {
+      if (tries >= 2) throw e;
+      console.log(`v${step.version} 태그를 밀지 못했어요(다른 release 일이 먼저 달았을 수 있어요): 새로 읽어 다시 판정해요`);
+      git("tag", "-d", `v${step.version}`);
+      continue;
+    }
+    console.log(`v${step.version} 태그를 ${sha.slice(0, 7)}에 달았어요`);
+    say(true);
+    return null;
+  }
 }
 
 /** 겹친 판을 다음 빈 판으로 올린 커밋을 판 올림 가지에 밀고 PR을 연다(열려 있으면 제목·글만 고친다). 이번 일은 내지 않는다(release=false) */
