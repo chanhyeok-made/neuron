@@ -5,23 +5,27 @@
  * 화면은 server/web/src(React·Astryx·Hairline)를 묶은 server/web/dist/app.js·app.css다(npm run build:web, server/scripts/build-web.ts).
  * @intent principle:code.one-api@1 principle:code.server-judges@1
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 
 /**
  * 화면 파일은 server/web/에 있다(원본 server/src와 묶음 server/dist가 같은 깊이라 "../web/"이 둘 다 맞다). 묶은 스크립트·꾸밈은 그 아래 dist/.
  * emer.tokens.css는 brander 정본(brand/emer/tokens/emer.tokens.css, c8916a2ad7ba)의 사본이다: 손으로 고치지 않고 brander가 바뀜을 알리면 갈아 끼운다(대화 09d47e8e354ca156a46a)
+ * 쪽은 나눠 부르는 조각(dist/chunks/*.js)이다: 띄울 때 그 폴더의 파일 이름을 그대로 길로 올린다(이름은 묶음이 지은 것이라 바깥 값이 길을 고르지 않는다).
  * 서버를 띄울 때 한 번 읽는다: 파일이 없으면(묶지 않았으면) 띄우기에서 분명히 멈춘다(principle:data.fail-loudly)
  */
 const DIR = new URL("../web/", import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, DIR), "utf8");
-const HTML = "text/html; charset=utf-8";
+const HTML = "text/html; charset=utf-8", JS = "text/javascript; charset=utf-8";
 const FILES: Record<string, { type: string; body: string }> = (() => {
   const page = read("index.html");
+  const chunks = readdirSync(new URL("dist/chunks/", DIR)).filter((n) => n.endsWith(".js"))
+    .map((n) => [`/web/chunks/${n}`, { type: JS, body: read(`dist/chunks/${n}`) }] as const);
   return {
+    ...Object.fromEntries(chunks),
     "/web": { type: HTML, body: page },
     "/web/": { type: HTML, body: page },
-    "/web/app.js": { type: "text/javascript; charset=utf-8", body: read("dist/app.js") },
+    "/web/app.js": { type: JS, body: read("dist/app.js") },
     "/web/app.css": { type: "text/css; charset=utf-8", body: read("dist/app.css") },
     "/web/emer.tokens.css": { type: "text/css; charset=utf-8", body: read("emer.tokens.css") },
   };

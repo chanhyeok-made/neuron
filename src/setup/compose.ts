@@ -18,6 +18,7 @@ import { type AgentSetup, mergeSetups } from "./domain/setup";
 import { judgeMadeOf, MODULES } from "./modules";
 import { placeMoves } from "./domain/place-move";
 import { hookShadowEdits } from "./domain/hook-items";
+import { worklogPackOf } from "./modules/worklog";
 
 export type Composed = { setup: AgentSetup; edits: FileEdit[]; needs: Need[]; /** CI가 읽는 저장소 비밀 이름 */ secrets: string[] };
 
@@ -35,7 +36,7 @@ export function compose(c: DnaConfig, facts: Facts, modules: readonly DnaModule[
   const ci = c.ci?.provider === "github" ? githubCi(c.ci, checkSecrets, (k) => !!f.secrets[k], f.workflows ?? [], f.packageJson !== false) : { edits: [], needs: [] };
   const secrets = c.ci?.provider === "github" ? repoSecretsOf(c.ci, checkSecrets) : [];
   // 훅 그림자 표(걸음 6b): 모든 모듈의 훅을 아는 곳이 여기 하나라 다 모은 뒤 짓는다(판정이 켜지는 만든 설정은 render-diff와 같은 값)
-  const shadow = hookShadowEdits(c, setup.hooks, judgeMadeOf(c, setup));
+  const shadow = hookShadowEdits(c, setup.hooks, judgeMadeOf(c, setup), facts.toolHookItems ? { items: facts.toolHookItems, pack: worklogPackOf(c) } : undefined);
   const edits = [...parts.flatMap((p) => p.edits ?? []), ...agentEdits, ...shadow, ...ci.edits];
   // 새 판 받기를 켠 저장소의 만든 파일 목록: 모든 고치기를 아는 곳이 여기 하나라 다 모은 뒤 CI에 넘긴다.
   // 원천 글을 잠깐 못 읽었으면(네트워크, 옛 글로 견딘다) 그 글에서 나오는 고치기가 빠져 목록이 틀린다: 그때는 지난 목록(과 계약 선언의 새 판 받기 손)을 그대로 둔다(꾸러미 사본이 대신하는 spare는 빼고)

@@ -5,7 +5,7 @@ import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../
 import { proposalIn } from "./approval";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
-import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG } from "./door";
+import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
 import { type Caller, WHO } from "./shapes";
 import { serveWeb } from "./web";
@@ -346,7 +346,12 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       const m = /^\/v1\/items(?:\/([^/]+))?$/.exec(url.pathname);
       if (!m) return send(res, 404, { error: "없는 길이에요" });
       const id = m[1] ? decodeURIComponent(m[1]) : undefined;
-      if (req.method === "GET" && !id) return send(res, 200, { items: await d.listItems(caller) });
+      if (req.method === "GET" && !id) {
+        const kinds = url.searchParams.getAll("kind");
+        const bad = kinds.find((k) => !ID.test(k));
+        if (bad !== undefined) return send(res, 400, { error: `종류 모양이 아니에요: ${bad}` });
+        return send(res, 200, { items: await d.listItems(caller, kinds) });
+      }
       if (req.method === "GET" && id) { const g = await d.getItem(caller, id); return g.ok ? send(res, 200, g) : send(res, 403, g); }
       if (req.method === "PUT" && id) {
         const v = itemIn(id, await json(req));
@@ -357,6 +362,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       return send(res, 405, { error: "없는 동작이에요" });
     } catch (e) {
       if (e instanceof Bad) { res.setHeader("connection", "close"); return send(res, e.code, { error: e.message }); }
+      if (e instanceof Refused) return send(res, 409, { error: e.message });
       // 안쪽 실패의 글(SQL·스택)은 밖에 내지 않고 로그에만 남긴다 @intent principle:data.fail-loudly@1
       console.error(`neuron: ${req.method} ${req.url} 실패: ${(e as Error).stack ?? String(e)}`);
       return send(res, 500, { error: "서버 안에서 실패했어요" });

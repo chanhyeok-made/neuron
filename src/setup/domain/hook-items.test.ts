@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DnaConfig } from "./config";
 import { checkHookApproval, checkHookItem, compareJudgeTables, compareToolHooks, drawHookItems, HOOK_SHADOW_FILE, type HookItem, hookShadowEdits, JUDGE_ITEMS, judgeTableOfItems, shadowTableOf } from "./hook-items";
 import type { Hook } from "./setup";
+import { hookIdOf } from "./hook-dispatch";
 import { judgeNeeds } from "./judges";
 
 const SHA = "a".repeat(64), OTHER = "b".repeat(64);
@@ -114,7 +115,7 @@ describe("그림자 표(걸음 6b)", () => {
 describe("도구 묶음 훅 나란히(걸음 6c)", () => {
   // @intent principle:code.side-by-side@1 principle:code.checked-at-boundary@1
   const c = {} as DnaConfig, m = { pathRules: 0, workTool: false, phone: false };
-  const pack = { dir: ".neuron/tool", files: ["tool-hook.sh", "tool-hook.mjs"] };
+  const pack = { by: "worklog", dir: ".neuron/tool", files: ["tool-hook.sh", "tool-hook.mjs"] };
   const old: Hook[] = [
     { by: "worklog", judge: "worklog", event: "stop", run: ".neuron/tool/tool-hook.sh stop", timeoutSec: 30 },
     { by: "worklog", judge: "worklog", event: "after-tool", run: ".neuron/tool/tool-hook.sh post-tool", async: true, timeoutSec: 15, tools: "Bash" },
@@ -135,6 +136,23 @@ describe("도구 묶음 훅 나란히(걸음 6c)", () => {
     expect(r.onlyPack).toEqual([".neuron/tool/tool-hook.sh post-tool"].map((x) => `after-tool ${x} async 15s [Bash]`));
     expect(r.excluded).toEqual([{ item: "post-tool", why: "not_approved", stop: false }]);
     expect(r.invalid).toEqual(["bad: onFail: block 또는 open(기본값 없음)", "ap-bad: pin: 상대 경로 → 16진 64자(비지 않음), by: { number: 16자리 번호, as: person 또는 owner }"]);
+  });
+  it("그림자 표: 자리가 받은 도구 항목은 묶음 훅마다 줄 하나로 싣고(판정 없는 훅은 tool), 승인 없는 항목은 null로 다름이 된다", () => {
+    const hooks: Hook[] = [{ ...old[0]!, run: `gate ${old[0]!.run}` }, { ...old[1]!, judge: undefined }, { by: "agent", event: "stop", run: ".neuron/agent.mjs end" }];
+    const t = shadowTableOf(hooks, [], [], { pack, drawn: drawHookItems([stop, post].map((x) => checkHookItem(x.id, x.body)).flatMap((r) => (r.ok ? [r.item] : [])), c, m, [{ item: "stop", pin: { "tool-hook.sh": SHA }, by: PERSON }]).drawn });
+    expect(t.hooks).toEqual({
+      [hookIdOf(hooks[0]!.run)]: [{ judge: "worklog", moment: "stop", item: "stop", mayBlock: true }],
+      [hookIdOf(hooks[1]!.run)]: [{ judge: "tool", moment: "after-tool", item: null, mayBlock: false }],
+    });
+  });
+  it("그림자 표 파일: 받은 항목 수나 못 받은 까닭을 남기고, 묶음 항목이 없으면 도구 줄을 싣지 않는다", () => {
+    const ci = { intent: {}, worklog: {} } as unknown as DnaConfig;
+    const tableOf = (items: Parameters<typeof hookShadowEdits>[3]) => JSON.parse((hookShadowEdits(ci, old, m, items).find((e) => e.path === HOOK_SHADOW_FILE)!.next as (x: null) => string)(null));
+    expect(tableOf({ items: { missed: "늦음" }, pack }).tool).toEqual({ missed: "늦음" });
+    const none = tableOf({ items: [], pack });
+    expect([none.tool, none.hooks]).toEqual([{ items: 0 }, {}]);
+    expect(tableOf({ items: [stop, post, ok("stop"), ok("post-tool")], pack }).tool).toEqual({ items: 2 });
+    expect(tableOf(undefined).tool).toBeUndefined();
   });
   it("승인 기록 경계: 번호 모양과 as를 본다", () => {
     expect(checkHookApproval({ item: "a", pin: { "h.sh": SHA }, by: { number: "short", as: "person" } }).ok).toBe(false);

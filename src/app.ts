@@ -109,12 +109,19 @@ export function neuronRenderFor(env: Env, keyEnv?: string): ((req: unknown) => P
   return "error" in a ? a : neuronRender(a.url, a.bearer);
 }
 
-/** neuron 항목 읽기(걸음 6c 도구 훅 나란히, 읽기 확인표): 길이 없으면 undefined(render diff가 이 견줌만 건너뛴다, 문서 길은 neuronDocsFor가 먼저 막는다) */
-export function neuronItemsFor(env: Env, keyEnv?: string): (() => Promise<readonly { id: string; kind: string; body: unknown }[]>) | undefined {
+/**
+ * neuron 항목 읽기(걸음 6c 도구 훅 나란히, 읽기 확인표): 길이 없으면 undefined(render diff가 이 견줌만 건너뛴다, 문서 길은 neuronDocsFor가 먼저 막는다).
+ * kinds를 주면 그 종류만 묻는다(서버가 거른다). 거르기를 모르는 옛 서버가 모두 줘도 여기서 한 번 더 거른다
+ */
+export function neuronItemsFor(env: Env, keyEnv?: string, kinds?: readonly string[]): (() => Promise<readonly { id: string; kind: string; body: unknown }[]>) | undefined {
   const a = neuronAccessFor(env, "read", keyEnv);
   if ("error" in a) return undefined;
   const get = neuronGet(a.url, a.bearer);
-  return async () => ((await get("/v1/items")) as { items: { id: string; kind: string; body: unknown }[] }).items;
+  const q = kinds?.length ? `?${kinds.map((k) => `kind=${encodeURIComponent(k)}`).join("&")}` : "";
+  return async () => {
+    const items = ((await get(`/v1/items${q}`)) as { items: { id: string; kind: string; body: unknown }[] }).items;
+    return kinds?.length ? items.filter((i) => kinds.includes(i.kind)) : items;
+  };
 }
 
 /** neuron에 들이는 길(걸음 2 자리마다): 쓰기 확인표로(쓰기 표는 읽기도 된다) */

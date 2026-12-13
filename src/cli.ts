@@ -93,7 +93,8 @@ import { runDerive } from "./setup/use-cases/derive";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
 import { renderDiff } from "./setup/use-cases/render-diff";
 import { approveHooks } from "./setup/use-cases/hook-approve";
-import { drawChoice, drawSay, type DrawTrace, neuronFirst } from "./setup/use-cases/draw-switch";
+import { drawChoice, drawSay, type DrawTrace, neuronFirst, toolHookItemsWithin } from "./setup/use-cases/draw-switch";
+import { TOOL_HOOK_KINDS } from "./setup/domain/hook-items";
 import type { DocSourceConfig } from "./setup/domain/source-config";
 import { orgPrint, renderDiffServer } from "./setup/use-cases/render-on";
 import { renderSync } from "./setup/use-cases/render-sync";
@@ -935,7 +936,10 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   const supplierProblem = hookSuppliers ? (!harness || !harnessTable()[harness]?.hookSuppliers?.versions.includes(hookSuppliers.version) ? "이 하네스는 hookSuppliers의 선언한 판을 지원하지 않아요" : checkSupplierFiles(hookSuppliers)) : null;
   const execution = capturedExecution?.version === 2 ? { ...capturedExecution, version: 2 as const, stateDirectory: capturedExecution.stateDirectory!, places: capturedExecution.places! } : read.kind === "ok" && read.config.hookExecution ? executionBinding(read.config, root, process.argv[1]!, harness ? harnessTable()[harness]?.hookExecution?.versions ?? [] : [], { root, ...spacedPlaceOf(config) }) : undefined;
   if (execution && has("hook")) readExecution(read.kind === "ok" ? read.config : {}, root, harness ? harnessTable()[harness]?.hookExecution?.versions ?? [] : []);
-  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), hookSuppliers, ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
+  // 넘긴 자리는 도구 훅 항목도 neuron에서 받아 그림자 표에 싣는다(걸음 6c): 상한 안에 못 받으면 그 까닭만 표에 남기고 세션은 연다
+  const tool = neuron ? await toolHookItemsWithin(neuronItemsFor(process.env, undefined, TOOL_HOOK_KINDS)) : undefined;
+  const toolHookItems = tool ? (tool.items ?? { missed: tool.detail ?? "모름" }) : undefined;
+  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
   let r: Awaited<ReturnType<typeof prepareProject>>;
   try {
     r = await prepareProject(config, { ...ports, files, ...(neuron ? { docs: (src: DocSourceConfig) => neuronFirst(ports.docs(src), neuron, draw) } : {}) }, session, tools());

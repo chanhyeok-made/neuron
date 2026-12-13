@@ -212,12 +212,12 @@ export async function sessionFileText(c: DnaConfig, p: Ports, path: string, harn
 /** 세우기 전에 원천 문서에 기대지 않는 바깥 받기를 미리 띄운다(prepare와 같은 모듈·같은 몫, facts warmFacts) */
 export const warmPrepare = (c: DnaConfig, p: Ports): void => warmFacts(c, p, MODULES, "session");
 
-export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
+export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"] }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
   if (session.bad) return { problems: [session.bad], changes: [] };
   const problems = problemsOf(c, tools);
   if (problems.length) return { problems, changes: [] };
   // 세션이 고른 하네스의 자리만 세운다(하네스는 작업 환경이 고른다, 저장소·선언은 모른다)
-  const facts = { ...(await gatherFacts(c, p, MODULES, tools, "session")), ...(session.harness ? { harness: session.harness } : {}), ...(session.above ? { above: session.above } : {}), hookSuppliers: session.hookSuppliers, hookExecution: session.hookExecution };
+  const facts = { ...(await gatherFacts(c, p, MODULES, tools, "session")), ...(session.harness ? { harness: session.harness } : {}), ...(session.above ? { above: session.above } : {}), hookSuppliers: session.hookSuppliers, hookExecution: session.hookExecution, ...(session.toolHookItems ? { toolHookItems: session.toolHookItems } : {}) };
   if (session.project && session.project !== c.project.name) {
     // 맥락(지시 글·경로 규칙·의도 사본)만 걷는다. 지킴 장치(입구·훅)는 둔다: 이 자리 입구가 남의 세션의 고치기를 막는다(걷으면 자리가 지킴 없이 열린다, 2026-11-09 Mac Codex 시험)
     // 세션 폴더에 둔 칸(자리 밖)은 걷지 않는다: 세션 프로젝트의 자리도 같은 글이면 같은 파일을 부른다

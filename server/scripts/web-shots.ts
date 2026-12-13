@@ -130,6 +130,8 @@ await cdp("Runtime.enable");
 
 const SIZES = { pc: { width: 1280, height: 800, mobile: false }, phone: { width: 390, height: 844, mobile: true } } as const;
 type Page = { name: string; key: string | null; hash: string; before?: string; invite?: string };
+const AGENT_NAMES = ["release-notes", "review-bot", "triage", "docs-sync", "deploy-watch", "inbox-sort", "qa-runner", "changelog"];
+let made = 0;
 const PAGES: Page[] = [
   { name: "01-gate", key: null, hash: "" },
   { name: "02-index", key: KEY, hash: "#/index" },
@@ -148,10 +150,10 @@ const PAGES: Page[] = [
   // 초대 링크 만들기를 누른 뒤: 링크는 이때 한 번만 보인다
   { name: "16-invite-made", key: TEAM_KEY, hash: "#/people", before: `(async () => { fill(document.querySelector("form.invite input"), "hana"); document.querySelector("form.invite button[type=submit]").click();
     for (let i = 0; i < 50 && !document.querySelector(".made"); i++) await new Promise((r) => setTimeout(r, 60)); })()` },
-  // 에이전트 잇기를 누른 뒤: 열쇠는 이때 한 번만 보인다(사진마다 새 이름)
-  { name: "18-agent-made", key: TEAM_KEY, hash: "#/people", before: `(async () => { fill(document.querySelector("form.agent input"), "notes-" + Date.now().toString(36)); document.querySelector("form.agent button[type=submit]").click();
+  // 에이전트 잇기를 누른 뒤: 열쇠는 이때 한 번만 보인다(사진마다 새 이름, 실제 조직에 있을 법한 이름으로: 제안 쪽 사진의 '기다리는 사람'에도 보인다)
+  { name: "18-agent-made", key: TEAM_KEY, hash: "#/people", get before() { return `(async () => { fill(document.querySelector("form.agent input"), "${AGENT_NAMES[made++ % AGENT_NAMES.length]}"); document.querySelector("form.agent button[type=submit]").click();
     for (let i = 0; i < 50 && !document.querySelector(".made pre"); i++) await new Promise((r) => setTimeout(r, 60));
-    document.querySelector(".made pre")?.closest(".made")?.scrollIntoView({ block: "center" }); })()` },
+    document.querySelector(".made pre")?.closest(".made")?.scrollIntoView({ block: "center" }); })()`; } },
   // 초대 링크로 왔지만 로그인 전: 로그인 단추만(열쇠 칸 없음)
   { name: "17-invite-login", key: null, hash: "#/index", invite: INVITE_TOKEN },
   { name: "19-proposals-mine", key: TEAM_KEY, hash: "#/proposals" },
@@ -176,7 +178,7 @@ async function open(pg: Page) {
   // 점검이 쓰는 손: React 칸은 값을 넣고 input 사건을 내야 받는다, 칸은 보이는 label 글로 찾는다(Astryx 칸은 id를 받지 않는다)
   await js(`window.fill = (i, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true })); };
     window.labelled = (t) => [...document.querySelectorAll("[role=main] label")].find((l) => l.textContent.trim().replace(/\\s*[∙·*]\\s*필수$/, "") === t)?.control || null; true`);
-  if (pg.before) await js(pg.before);
+  const before = pg.before; if (before) await js(before);
 }
 
 const fails: string[] = [];
@@ -203,7 +205,7 @@ for (const [size, m] of Object.entries(SIZES)) {
           lang: document.documentElement.lang,
           unlabeled: [...document.querySelectorAll("input")].filter((i) => i.type !== "hidden" && !i.labels?.length && !i.getAttribute("aria-label") && !i.getAttribute("aria-labelledby")).length,
           thNoScope: document.querySelectorAll("th:not([scope])").length,
-          hasState: !!document.querySelector(".empty,.state,.gate,[aria-busy=true],table,dl.kv,ul.rel,form"),
+          hasState: !!document.querySelector(".empty,.state,.gate,[aria-busy=true],table,ul.stack,dl.kv,ul.rel,form"),
           // 왼쪽 줄: 제목과 표 첫 열 글자·이동 경로가 같은 선에서 시작한다
           misaligned: (() => { const h = document.querySelector("[role=main] h1:not(.sr)"); if (!h || h.closest(".state,.gate")) return []; const x = h.getBoundingClientRect().left;
             const at = (e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft);

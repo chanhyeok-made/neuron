@@ -5,6 +5,7 @@
  * @intent principle:code.one-facade@1 principle:code.one-api@1
  */
 import { createHash, randomBytes } from "node:crypto";
+import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import { type MemoryRow, memoryIndex } from "../../src/contracts/memory";
 import { approval } from "./approval";
 import type { Sql } from "./ports";
@@ -23,6 +24,8 @@ export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev
  * source = 어디서 왔나(저장소·커밋·경로·라이선스·저작권 표시), state = "off"면 켜지지 않은 것(실행되는 것은 승인 정책을 지나야 켠다)
  */
 export type IndexLine = { id: string; kind: string; line: string; rev: number; source: unknown; state: string | null };
+/** 문이 받지 않은 쓰기(까닭은 밖에 내도 되는 우리 글): 문 밖(http)이 409로 답한다 */
+export class Refused extends Error {}
 export type Got ={ ok: true; item: Item } | { ok: false; blocked: true };
 /** 관계 줄 하나: 관계 이름과 어디로(id), 기대는 판(rev, 없으면 판을 따지지 않음). 틀은 관계 이름의 뜻을 모른다 */
 export type Link = { name: string; to: string; rev: number | null };
@@ -249,6 +252,15 @@ export function door(sql: Sql) {
     async putItem(c: Caller, it: ItemIn, why?: string): Promise<Item> {
       if (!ID.test(it.id)) throw new Error(`항목 id 모양이 아니에요: ${it.id}`);
       return asOrg(c.org, async (s) => {
+        // 승인 기록(걸음 6c): 쓴 이가 그 승인을 쓸 수 있나는 서버가 판정한다(계약 contracts/hook-approval, 자리와 같은 판정)
+        if (it.kind === HOOK_APPROVAL_KIND) {
+          const number = (it.body?.by as { number?: unknown } | undefined)?.number;
+          const [approver] = typeof number === "string" && NUMBER.test(number)
+            ? await s.query<{ who: string; kind: string }>("select m.who, m.kind from member_numbers n join members m on m.org_id = n.org_id and m.who = n.who where n.org_id = $1 and n.number = $2", [c.org, number])
+            : [];
+          const why = approvalWriterProblem(it.body, c, approver ?? null);
+          if (why) throw new Refused(why);
+        }
         const [before] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, it.id]);
         const [row] = await s.query<Row>(
           `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
@@ -455,8 +467,9 @@ export function door(sql: Sql) {
       });
       return Promise.all(rows.map(async ({ org_id }) => ({ id: org_id, name: (await asOrg(org_id, (s) => s.query<{ name: string | null }>("select name from orgs where id = $1", [org_id])))[0]?.name ?? null })));
     },
-    async listItems(c: Caller): Promise<Item[]> {
-      return (await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 order by id", [c.org]))).map(itemOf);
+    /** 항목 모두(몸까지). kinds를 주면 그 종류만(자리가 시작 때 훅 항목만 받는다, 걸음 6c) */
+    async listItems(c: Caller, kinds?: readonly string[]): Promise<Item[]> {
+      return (await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and ($2::text[] is null or kind = any($2::text[])) order by id", [c.org, kinds?.length ? [...kinds] : null]))).map(itemOf);
     },
   };
 }

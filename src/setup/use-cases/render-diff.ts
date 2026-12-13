@@ -85,9 +85,7 @@ export async function renderDiff(c: DnaConfig, p: Ports, neuron: DocSource, tool
   if (!pack || !items) return r;
   // 지금 길의 묶음 훅(packHooks가 옮긴 것)과 도구가 낸 항목을 견준다. 그리는 코드는 하나라 지금 길의 compose를 다시 쓴다
   const made = compose(c, fNow, d.modules, d.agents);
-  // 세션 프로젝트 자리에서만 도는 훅(scope project)은 그리기가 문(gate)을 앞에 붙인다: 문은 항목이 아니라 그리기 몫이라 떼고 견준다
-  const packHooks = made.setup.hooks.flatMap((h) => { const at = h.by === "worklog" ? h.run.indexOf(`${pack.dir}/`) : -1; return at < 0 ? [] : [{ ...h, run: h.run.slice(at) }]; });
-  return { ...r, toolHooks: compareToolHooks(packHooks, await items(), pack, c, judgeMadeOf(c, made.setup)) };
+  return { ...r, toolHooks: compareToolHooks(made.setup.hooks, await items(), pack, c, judgeMadeOf(c, made.setup)) };
 }
 
 /** 두 그린 것의 견줌(순수): 파일마다 줄 다름, 판정마다 훅 다름. 지금 길과 neuron 길(자리에서 그린 것이든 서버가 그린 것이든)을 같은 셈으로 센다 */

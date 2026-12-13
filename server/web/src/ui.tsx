@@ -8,7 +8,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Table, type TableColumn } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { Basket, Drawer, Hub, Plug, Query } from "@lucasmarkes/hairline/react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { enc } from "./api";
 import type { Tone } from "./words";
 
@@ -40,9 +40,20 @@ export const Tag = ({ label, tone }: { label: string; tone?: Tone }) => (
   <span className={tone ? "tag " + tone : "tag"}><Badge label={label} variant={tone ? BADGE[tone] : "neutral"} /></span>
 );
 
+/** 좁은 화면(폰)인가: 표를 줄 쌓기로 바꾸는 따위의 그리기만 가른다(CSS의 좁은 화면 기준과 같은 760px) */
+const NARROW = "(max-width: 760px)";
+export function useNarrow() {
+  const [n, setN] = useState(() => matchMedia(NARROW).matches);
+  useEffect(() => { const m = matchMedia(NARROW), f = () => setN(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
+  return n;
+}
+
 /** 표: 열마다 이름과 값. 첫 열(key)에 그 줄을 여는 링크를 둔다(Astryx Table은 줄 누르기를 두지 않는다) */
 export type Col<T> = { name: string; get: (r: T) => ReactNode; num?: boolean; key?: boolean; width?: TableColumn<Record<string, unknown>>["width"] };
-export function Grid<T>({ caption, cols, rows, rowKey }: { caption: string; cols: Col<T>[]; rows: T[]; rowKey: (r: T, i: number) => string }) {
+export function Grid<T>({ caption, cols, rows, rowKey, phone }: { caption: string; cols: Col<T>[]; rows: T[]; rowKey: (r: T, i: number) => string; phone?: (r: T) => ReactNode }) {
+  // 폰에서 칸이 많은 표는 줄 단위로 쌓는다(첫 줄 무엇, 둘째 줄 작게 나머지)
+  const narrow = useNarrow();
+  if (narrow && phone) return <ul className="stack" aria-label={caption}>{rows.map((r, i) => <li key={rowKey(r, i)}>{phone(r)}</li>)}</ul>;
   const data = rows.map((r, i) => ({ __id: rowKey(r, i), r }));
   const columns: TableColumn<(typeof data)[number]>[] = cols.map((c, i) => ({
     key: "c" + i, header: c.name, align: c.num ? "end" : "start", ...(c.width ? { width: c.width } : {}),
@@ -81,6 +92,6 @@ export function Head({ title, sub, crumbs, actions, meta }: { title: string; sub
 }
 /** 구역 제목: 빈 구역은 "· 없음"으로 줄인다 */
 export const H2 = ({ children, n, counted = true }: { children: string; n?: number; counted?: boolean }) =>
-  <h2>{children}{n === undefined ? "" : n ? (counted ? " " + n : "") : " · 없음"}</h2>;
+  <h2 className={n === 0 ? "none" : undefined}>{children}{n === undefined ? "" : n ? (counted ? " " + n : "") : " · 없음"}</h2>;
 
 export const Raw = ({ v }: { v: unknown }) => <details className="raw"><summary>받은 그대로 보기(JSON)</summary><pre>{JSON.stringify(v, null, 2)}</pre></details>;

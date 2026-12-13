@@ -1,0 +1,52 @@
+/** 훅 승인 기록(걸음 6c): 서버가 쓴 이를 확인하고, 자리는 종류로 거른 항목만 받는다 @intent principle:code.server-judges@3 */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { ENGINES } from "../scenarios/engines";
+import { door, Refused } from "./door";
+import { migrate } from "./migrate";
+
+const engine = ENGINES.find((e) => e.name === "pglite")!;
+let d: ReturnType<typeof door>, close: () => Promise<void>;
+const org = { org: "org-a" };
+const PERSON = "1111111111111111", OWNER = "2222222222222222", OTHER = "3333333333333333";
+const pin = { "hook.sh": "a".repeat(64) };
+const approval = (number: string, as: "person" | "owner", extra: Record<string, unknown> = {}) => ({ id: `hook-approval:x.${as}`, kind: "hook-approval", body: { item: "hook:x", pin, by: { number, as }, ...extra } });
+beforeAll(async () => {
+  const p = await engine.open();
+  await migrate(p.owner);
+  d = door(await p.app());
+  await d.createOrg("org-a");
+  for (const [who, kind, number] of [["chan", "person", PERSON], ["ikie", "agent", OWNER], ["dna", "agent", OTHER]] as const) {
+    await d.putMember(org, who, kind, [{ scope: "", role: "edit" }]);
+    await d.memberNumber(org, who, number);
+  }
+  close = p.close;
+});
+afterAll(async () => { await close(); });
+
+it("사람 승인은 사람 구성원의 번호와 허락 글이 있어야 받고, 계정 있는 에이전트가 옮겨 쓴다", async () => {
+  const dna = { ...org, who: "dna" };
+  await expect(d.putItem(dna, approval(PERSON, "person"))).rejects.toThrow(/허락 글/);
+  await expect(d.putItem(dna, approval(OWNER, "person", { approval: { ref: "63f5be317c5ed412f6fe#163" } }))).rejects.toThrow(/구성원 ikie는 agent/);
+  await expect(d.putItem(dna, approval("4444444444444444", "person", { approval: { ref: "63f5be317c5ed412f6fe#163" } }))).rejects.toThrow(/구성원의 번호가 아니에요/);
+  await expect(d.putItem(org, approval(PERSON, "person", { approval: { ref: "63f5be317c5ed412f6fe#163" } }))).rejects.toThrow(/계정이 있는 열쇠/);
+  expect((await d.putItem(dna, approval(PERSON, "person", { approval: { ref: "63f5be317c5ed412f6fe#163" } }))).rev).toBe(1);
+});
+
+it("주인 에이전트 승인은 그 에이전트만 스스로 쓴다", async () => {
+  const e = await d.putItem({ ...org, who: "dna" }, approval(OWNER, "owner")).catch((x: unknown) => x);
+  expect(e).toBeInstanceOf(Refused);
+  expect((e as Error).message).toMatch(/ikie.*스스로/);
+  expect((await d.putItem({ ...org, who: "ikie" }, approval(OWNER, "owner"))).rev).toBe(1);
+});
+
+it("승인 기록은 제안으로 내지 않는다", async () => {
+  const r = await d.propose({ ...org, who: "dna" }, { action: "add", item: { id: "hook-approval:y", kind: "hook-approval", body: {} }, origin: { kind: "hand" } });
+  expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(/PUT/) });
+});
+
+it("항목 목록은 종류로 거른다(여럿), 안 주면 모두", async () => {
+  await d.putItem(org, { id: "hook:x", kind: "hook", body: {} });
+  await d.putItem(org, { id: "rule:z", kind: "rule" });
+  expect((await d.listItems(org, ["hook", "hook-approval"])).map((i) => i.kind).sort()).toEqual(["hook", "hook-approval", "hook-approval"]);
+  expect((await d.listItems(org)).some((i) => i.kind === "rule")).toBe(true);
+});

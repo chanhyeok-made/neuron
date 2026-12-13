@@ -14,6 +14,8 @@ export type ExecutionBinding = { directory: string; place: string; cli: string }
 export type Facts = {
   hookExecution?: ExecutionBinding;
   hookSuppliers?: HookSuppliers;
+  /** 넘긴 자리가 시작 때 neuron에서 받은 도구 훅 항목과 승인 기록(종류 hook·hook-approval, 걸음 6c 그림자 표), 못 받았으면 그 까닭(missed). 받으려 하지 않았으면 없다 */
+  toolHookItems?: readonly { id: string; kind: string; body: unknown }[] | { missed: string };
   /** 원천에서 방금 읽은 문서(id마다). 못 읽었으면 없다 */
   docs: Readonly<Record<string, SourceDoc>>;
   /** 원천을 읽지 못한 까닭(문서 id마다). 키가 없어 읽지 못한 것도 여기 있다(missing) */

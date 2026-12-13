@@ -9,6 +9,7 @@ import {
   type Action, ACTIONS, type Approvers, approversOf, chooseLine, type ChainLink, DEFAULT_LINES, type Line, linesIn, type MemberKind, needOf,
   ORG_SCOPE, orgOwners, type People, type Role, ROLES, soloOf, type Turn, turnOf, type Vote,
 } from "./policy";
+import { HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import type { Sql } from "./ports";
 import { type Caller, ID, WHO } from "./shapes";
 
@@ -243,6 +244,8 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
       const v = proposalIn(input);
       if (typeof v === "string") throw new Error(v);
       if (!c.who) return blocked("제안은 계정이 있는 열쇠로 내요(서비스 열쇠는 계정이 없어요)");
+      // 훅 승인 기록은 그 자체가 승인이라 제안의 받음으로 쓰지 않는다: 쓴 이 판정(contracts/hook-approval)을 지나는 PUT 한 길로만 쓴다
+      if (v.item?.kind === HOOK_APPROVAL_KIND) return blocked(`${HOOK_APPROVAL_KIND}은 제안으로 내지 않고 PUT /v1/items로 써요(서버가 쓴 이를 확인해요)`);
       const who = c.who;
       return asOrg(c.org, async (s) => {
         await ensureDefaults(s, c.org);

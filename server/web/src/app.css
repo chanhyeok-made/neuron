@@ -61,7 +61,9 @@
 }
 
 @layer neuron-base {
-  body { background: var(--emer-surface-base); color: var(--emer-text-primary); font-family: var(--emer-font-sans); font-size: var(--emer-size-sm); line-height: var(--emer-leading-normal); -webkit-font-smoothing: antialiased; }
+  /* 한국어는 낱말 사이에서만 끊는다(keep-all). id·코드는 아무 데서나 끊어 넘치지 않게 */
+  body { background: var(--emer-surface-base); color: var(--emer-text-primary); font-family: var(--emer-font-sans); font-size: var(--emer-size-sm); line-height: var(--emer-leading-normal); -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: break-word; }
+  code, pre { word-break: normal; overflow-wrap: anywhere; }
   :focus-visible { outline: 2px solid var(--emer-focus-ring); outline-offset: 2px; }
   a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--emer-border-strong); }
   a:hover { text-decoration-color: var(--emer-text-primary); }
@@ -79,7 +81,9 @@
 
 [hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.mono { font-family: var(--emer-font-mono); font-size: var(--emer-size-xs); }
+.mono { font-family: var(--emer-font-mono); font-size: var(--emer-size-xs); word-break: normal; overflow-wrap: anywhere; }
+/* 자리표시 글: 값과 갈리되 바탕 대비 4.5:1 이상(흐린 글 토큰) */
+::placeholder { color: var(--emer-text-muted); opacity: 1; }
 a.mono { text-decoration: none; }
 a.mono:hover, a.mono:focus-visible { text-decoration: underline; }
 .muted { color: var(--emer-text-muted); }
@@ -107,11 +111,24 @@ a.mono:hover, a.mono:focus-visible { text-decoration: underline; }
 .go a { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--emer-weight-medium); }
 
 /* 표: 목록 틀(위아래 줄만) */
-.grid { overflow-x: auto; border-top: 1px solid var(--emer-text-primary); }
+.grid { overflow-x: auto; }
+.grid table { border-top: 1px solid var(--emer-text-primary); }
 .grid .key a { font-weight: var(--emer-weight-medium); display: inline-flex; align-items: center; min-height: 44px; }
 .tag { display: inline-flex; }
-/* 첫 열 글자는 제목과 같은 선에서(목록 틀: 바깥 여백 없이) */
-.grid table th:first-child, .grid table td:first-child { padding-inline-start: 0; }
+/* 표 첫·끝 열은 안쪽 여백(8px)을 두고 표를 그만큼 바깥으로 내민다: 글자 줄은 제목과 같은 선, 줄을 두르는 포커스 테는 글자 왼쪽 8px 밖에 선다 */
+.grid { margin-inline: calc(-1 * var(--emer-space-2)); }
+.grid table th:first-child, .grid table td:first-child { padding-inline-start: var(--emer-space-2); }
+.grid table th:last-child, .grid table td:last-child { padding-inline-end: var(--emer-space-2); }
+/* 키보드 초점은 그 줄 전체를 두른다(첫 열 링크가 그 줄을 연다) */
+.grid tr:has(.key a:focus-visible) { outline: 2px solid var(--emer-focus-ring); outline-offset: -2px; }
+.grid .key a:focus-visible { outline: none; }
+/* 폰의 줄 쌓기: 첫 줄 무엇(굵게), 아래 줄 작게 */
+ul.stack { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--emer-text-primary); }
+ul.stack li { display: flex; flex-direction: column; gap: 0; padding: var(--emer-space-1) 0 var(--emer-space-3); border-bottom: 1px solid var(--emer-border-subtle); }
+ul.stack .lead { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--emer-weight-medium); text-decoration: none; }
+ul.stack .lead.mono { font-size: var(--emer-size-sm); }
+ul.stack .lead:hover { text-decoration: underline; }
+ul.stack small { color: var(--emer-text-secondary); }
 /* 표지는 검정·흰색과 빨강 하나: 알약 아닌 모서리, 바탕 없이 줄로. 됨은 진한 줄, 기다림은 점선, 나쁨만 빨강 */
 .tag > * { border-radius: var(--emer-radius-sm); background: transparent; color: var(--emer-text-secondary); border: 1px solid var(--emer-border-subtle); }
 .tag.ok > * { color: var(--emer-text-primary); border-color: var(--emer-text-primary); }
@@ -128,6 +145,8 @@ a.mono:hover, a.mono:focus-visible { text-decoration: underline; }
 .chip .n { font-family: var(--emer-font-mono); font-size: var(--emer-size-xs); opacity: .7; }
 .first-path { margin-bottom: var(--emer-space-6); border-top: 1px solid var(--emer-text-primary); }
 .first-path h2 { margin-top: var(--emer-space-3); }
+.first-path.folded { margin: var(--emer-space-6) 0 0; }
+.first-path.folded > summary { font-weight: var(--emer-weight-medium); color: var(--emer-text-primary); }
 ol.first { list-style: none; margin: 0; padding: 0; }
 ol.first li { display: grid; grid-template-columns: var(--emer-space-5) 1fr; gap: var(--emer-space-3); padding: var(--emer-space-3) 0; border-bottom: 1px solid var(--emer-border-subtle); }
 ol.first li p { margin: var(--emer-space-1) 0 0; color: var(--emer-text-secondary); }
@@ -135,6 +154,10 @@ ol.first .mark { width: var(--emer-space-5); height: var(--emer-space-5); border
 ol.first li.done .mark { background: var(--emer-text-primary); border-color: var(--emer-text-primary); color: var(--emer-surface-base); }
 ol.first li.done b { color: var(--emer-text-muted); text-decoration: line-through; }
 .go-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--emer-weight-medium); color: var(--emer-accent); text-decoration: none; }
+
+/* 빈 구역은 제목 한 줄만: 위 여백도 줄인다 */
+h2.none { margin: var(--emer-space-4) 0 0; }
+details.kept { margin-top: var(--emer-space-3); }
 
 /* 항목: 본문(왼쪽)과 관계(오른쪽) */
 .two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--emer-space-6); }
@@ -186,5 +209,8 @@ ul.orgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction
   .two, .pair { grid-template-columns: 1fr; gap: 0; }
   dl.kv > div { grid-template-columns: 1fr; gap: var(--emer-space-1); }
   fieldset.fields .field { grid-template-columns: 1fr; }
+  /* 거르기 칩은 한 줄로 두고 옆으로 민다 */
+  .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chip { flex: none; }
   .page button, .page input, .page [role="combobox"], .page a[href]:not(.mono) { min-height: 44px; }
 }

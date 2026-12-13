@@ -19,29 +19,24 @@ import { HttpError, INVITE, KEY, ORG, call, get, key, type Me } from "./api";
 import { Tag, say } from "./ui";
 import { lineName, roleName } from "./words";
 import { Choose, Failed, Found, Gate, InviteFailed, Loading } from "./views/gate";
-import { IndexView, loadIndex } from "./views/index";
-import { ItemForm, ItemView, loadEdit, loadItem } from "./views/item";
-import { PeopleView, loadPeople } from "./views/people";
-import { PlanView } from "./views/plan";
-import { PolicyView, loadPolicy } from "./views/policy";
-import { EventsView, ProposalView, ProposalsView, loadEvents, loadProposal, loadProposals } from "./views/proposals";
 
 // 나와 내 조직(GET /v1/me): 처음 한 번 읽고, 열쇠·로그인·조직이 바뀌면 다시 읽는다
 let me: Me | null = null;
 
 /** 쪽마다 읽고 그린다. 읽기가 끝나야 그리므로 그리기는 받은 값만 본다 */
 type Page = (arg: string | undefined, me: Me) => Promise<ReactNode>;
+// 쪽은 나눠 부른다(묶음 chunks/): 로그인·고르기 화면은 쪽의 부품을 받지 않고, 쪽은 처음 갈 때 한 번 받는다
 const PAGES: Record<string, Page> = {
-  async index(kind) { const d = await loadIndex(kind); me = d.me; return <IndexView data={d} />; },
-  async item(id, m) { return <ItemView data={await loadItem(id!)} me={m} />; },
-  async proposals() { return <ProposalsView data={await loadProposals()} />; },
-  async proposal(id) { return <ProposalView data={await loadProposal(id!)} reload={route} />; },
-  async events(p) { return <EventsView data={await loadEvents(p)} proposal={p} />; },
-  async people(_, m) { return <PeopleView data={await loadPeople(m)} me={m} />; },
-  async plan() { me = await get<Me>("/v1/me"); return <PlanView me={me} />; },
-  async policy(scope, m) { return <PolicyView data={await loadPolicy(scope)} me={m} scope={scope} />; },
-  async edit(id) { return <ItemForm data={await loadEdit(id!)} />; },
-  async new(kind) { return <ItemForm data={{ action: "add", kind: kind || "", line: "", body: {} }} />; },
+  async index(kind) { const { IndexView, loadIndex } = await import("./views/index"); const d = await loadIndex(kind); me = d.me; return <IndexView data={d} />; },
+  async item(id, m) { const { ItemView, loadItem } = await import("./views/item"); return <ItemView data={await loadItem(id!)} me={m} />; },
+  async proposals() { const { ProposalsView, loadProposals } = await import("./views/proposals"); return <ProposalsView data={await loadProposals()} />; },
+  async proposal(id) { const { ProposalView, loadProposal } = await import("./views/proposals"); return <ProposalView data={await loadProposal(id!)} reload={route} />; },
+  async events(p) { const { EventsView, loadEvents } = await import("./views/proposals"); return <EventsView data={await loadEvents(p)} proposal={p} />; },
+  async people(_, m) { const { PeopleView, loadPeople } = await import("./views/people"); return <PeopleView data={await loadPeople(m)} me={m} />; },
+  async plan() { const { PlanView } = await import("./views/plan"); me = await get<Me>("/v1/me"); return <PlanView me={me} />; },
+  async policy(scope, m) { const { PolicyView, loadPolicy } = await import("./views/policy"); return <PolicyView data={await loadPolicy(scope)} me={m} scope={scope} />; },
+  async edit(id) { const { ItemForm, loadEdit } = await import("./views/item"); return <ItemForm data={await loadEdit(id!)} />; },
+  async new(kind) { const { ItemForm } = await import("./views/item"); return <ItemForm data={{ action: "add", kind: kind || "", line: "", body: {} }} />; },
 };
 /** 쪽 틀의 길: 어느 쪽에서 어느 길이 켜지나 */
 const NAV: [string, string, string[]][] = [

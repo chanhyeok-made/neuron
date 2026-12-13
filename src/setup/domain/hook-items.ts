@@ -15,6 +15,7 @@ import { hookIdOf } from "./hook-dispatch";
 import { ignoreSessionFiles } from "./session-files";
 import type { Hook } from "./setup";
 import { PLACE_DIR } from "../../contracts/place";
+import { checkHookApproval, HOOK_APPROVAL_KIND, type HookApproval, type HookPin, REL } from "../../contracts/hook-approval";
 
 export const HOOK_KIND = "hook";
 
@@ -57,7 +58,7 @@ export function evalWhen(w: When | undefined, c: DnaConfig, m: JudgeMade): boole
 /** 부르는 것: 꾸러미 안의 판정(builtin, 꾸러미 판이 곧 고정) 또는 묶음 안 상대 경로의 실행 파일(설치 뿌리는 그리기가 정한다) */
 export type HookCall = { builtin: string } | { command: string; args?: readonly string[] };
 /** 실행 파일과 의존 파일의 sha256(묶음 안 상대 경로 → 16진 64자) */
-export type HookPin = Readonly<Record<string, string>>;
+export type { HookPin };
 
 /** 종류 hook 항목의 몸(판 1) */
 export type HookItem = {
@@ -85,8 +86,6 @@ export type HookItem = {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const SHA = /^[0-9a-f]{64}$/;
-/** 묶음 안 상대 경로: 절대 경로·위로 가기·설치 뿌리 이름을 담지 않는다(dna가 없는 저장소에도 같은 묶음이 깔린다) */
-const REL = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._/-]+$/;
 
 function whenErrors(w: unknown, at: string): string[] {
   if (typeof w === "string") return Object.hasOwn(WHEN_FACTS, w) ? [] : [`${at}: 모르는 사실 이름 ${w}(WHEN_FACTS에 없어요)`];
@@ -155,25 +154,7 @@ export const JUDGE_ITEMS: readonly HookItem[] = (Object.keys(JUDGES) as JudgeId[
   JUDGES[judge].moments.map((moment): HookItem => ({ id: judgeItemId(judge, moment), moment, call: { builtin: judge }, onFail: "open", mayBlock: JUDGE_BLOCKS.has(`${judge} ${moment}`), judge, when: JUDGE_WHEN[judge] })),
 );
 
-/**
- * 승인 기록 하나: 이 항목을 이 pin으로 켰다, 누가(번호·사람인가 도구 주인 에이전트인가). 언제는 neuron 바뀐 기록이 가진다.
- * 정책(대화 4eac891327358c8dbf65 차례 69): 처음 켜기는 사람, 이미 켠 항목의 판 올림(pin 바뀜)은 도구 주인 에이전트도 된다
- */
-export type HookApproval = { item: string; pin: HookPin; by: { number: string; as: "person" | "owner" } };
-/** neuron에서 승인 기록의 종류 */
-export const HOOK_APPROVAL_KIND = "hook-approval";
-const NUMBER = /^[0-9a-f]{16}$/;
-
-/** 바깥(neuron 항목 몸)에서 온 승인 기록을 경계에서 한 번 확인한다 */
-export function checkHookApproval(body: unknown): { ok: true; approval: HookApproval } | { ok: false; errors: string[] } {
-  if (!isObj(body)) return { ok: false, errors: ["몸이 객체가 아니에요"] };
-  const e: string[] = [];
-  if (typeof body.item !== "string" || !body.item) e.push("item: 항목 id");
-  if (!isObj(body.pin) || !Object.keys(body.pin).length || !Object.entries(body.pin).every(([p, h]) => REL.test(p) && typeof h === "string" && SHA.test(h))) e.push("pin: 상대 경로 → 16진 64자(비지 않음)");
-  const by = body.by;
-  if (!isObj(by) || typeof by.number !== "string" || !NUMBER.test(by.number) || (by.as !== "person" && by.as !== "owner")) e.push("by: { number: 16자리 번호, as: person 또는 owner }");
-  return e.length ? { ok: false, errors: e } : { ok: true, approval: { item: body.item as string, pin: body.pin as HookPin, by: { number: (by as Record<string, string>).number!, as: (by as Record<string, "person" | "owner">).as! } } };
-}
+export { checkHookApproval, HOOK_APPROVAL_KIND, type HookApproval };
 /** 그리지 않은 항목과 까닭. stop이면 세션을 분명히 멈춘다(onFail=block), 아니면 시작 증거에만 적는다 */
 export type HookExcluded = { item: string; why: "not_approved" | "pin_mismatch"; stop: boolean };
 
@@ -219,9 +200,17 @@ export function compareJudgeTables(modules: readonly JudgeNeed[], items: readonl
  */
 export const HOOK_SHADOW_FILE = `${PLACE_DIR}/hook-shadow.json`;
 export type ShadowRow = { judge: string; moment: Moment; item: string | null; mayBlock: boolean };
-export type ShadowTable = { rev: 1; hooks: Record<string, ShadowRow[]> };
+/** tool: 도구 묶음 줄을 실었나(items 그 묶음의 항목 수) 못 실었나(missed 까닭). 자리가 받으려 하지 않았으면 없다 */
+export type ShadowTable = { rev: 1; hooks: Record<string, ShadowRow[]>; tool?: { items: number } | { missed: string } };
 
-export function shadowTableOf(hooks: readonly Hook[], drawn: readonly HookItem[], needs: readonly JudgeNeed[]): ShadowTable {
+/**
+ * 도구 묶음 훅의 그림자 줄(걸음 6c 나머지): 자리가 neuron에서 받은 도구 훅 항목을 승인·pin으로 그린 것(toolItemsOf)을 넘기면, 묶음 훅마다 같은 줄(때·부르는 것·무늬·기다림·시간)의
+ * 그린 항목을 찾아 한 줄 더 싣는다. 판정 이름이 없는 묶음 훅은 판정 TOOL_JUDGE로 싣는다(분배기는 판정 줄이 있는 훅만 견준다). 묶음의 항목이 하나도 없으면(도구가 아직 내지 않음) 싣지 않는다
+ */
+export const TOOL_JUDGE = "tool";
+export type ToolShadow = { pack: ToolPack; drawn: readonly HookItem[] };
+
+export function shadowTableOf(hooks: readonly Hook[], drawn: readonly HookItem[], needs: readonly JudgeNeed[], tool?: ToolShadow): ShadowTable {
   const judged = new Set(needs.flatMap((n) => n.moments.map((m) => `${n.judge} ${m}`)));
   const out: Record<string, ShadowRow[]> = {};
   for (const h of hooks) {
@@ -229,14 +218,29 @@ export function shadowTableOf(hooks: readonly Hook[], drawn: readonly HookItem[]
     const it = drawn.find((i) => i.judge === h.judge && i.moment === h.event);
     (out[hookIdOf(h.run)] ??= []).push({ judge: h.judge, moment: h.event, item: it?.id ?? null, mayBlock: it?.mayBlock ?? false });
   }
+  if (tool) {
+    const left = tool.drawn.map((i) => ({ i, line: itemLineOf(i, tool.pack.dir) }));
+    for (const h of hooks) {
+      const p = packHookOf(h, tool.pack);
+      if (!p) continue;
+      const k = left.findIndex((x) => x.line === packLineOf(p));
+      const it = k < 0 ? undefined : left.splice(k, 1)[0]!.i;
+      (out[hookIdOf(h.run)] ??= []).push({ judge: h.judge ?? TOOL_JUDGE, moment: h.event, item: it?.id ?? null, mayBlock: it?.mayBlock ?? false });
+    }
+  }
   return { rev: 1, hooks: out };
 }
 
-/** 그림자 표 파일 고치기: 하네스 입구(intent)가 있는 자리만(분배기가 그 입구다). 세션 파일이라 .gitignore에 더한다 */
-export function hookShadowEdits(c: DnaConfig, hooks: readonly Hook[], m: JudgeMade): FileEdit[] {
+/** 그림자 표 파일 고치기: 하네스 입구(intent)가 있는 자리만(분배기가 그 입구다). 세션 파일이라 .gitignore에 더한다. tool은 자리가 neuron에서 받은 도구 훅 항목과 그 묶음 */
+export function hookShadowEdits(c: DnaConfig, hooks: readonly Hook[], m: JudgeMade, tool?: { items: readonly ItemLike[] | { missed: string }; pack: ToolPack | null }): FileEdit[] {
   if (!c.intent) return [];
-  const table = shadowTableOf(hooks, drawHookItems(JUDGE_ITEMS, c, m, []).drawn, judgeNeeds({ config: c, made: m }));
-  return [ignoreSessionFiles("hook-shadow", [HOOK_SHADOW_FILE]), { path: HOOK_SHADOW_FILE, by: "hook-shadow", what: "훅 그림자 표(옛 표와 항목 표의 판정 견주기, 걸음 6b)", at: "session", serves: "guard", next: () => JSON.stringify(table, null, 2) + "\n" }];
+  const got = tool?.pack ? tool.items : undefined;
+  const t = got && !("missed" in got) ? toolItemsOf(got, tool!.pack!, c, m) : null;
+  const table: ShadowTable = {
+    ...shadowTableOf(hooks, drawHookItems(JUDGE_ITEMS, c, m, []).drawn, judgeNeeds({ config: c, made: m }), t && t.items ? { pack: tool!.pack!, drawn: t.drawn } : undefined),
+    ...(got ? { tool: "missed" in got ? { missed: got.missed } : { items: t!.items } } : {}),
+  };
+  return [ignoreSessionFiles("hook-shadow", [HOOK_SHADOW_FILE]), { path: HOOK_SHADOW_FILE, by: "hook-shadow", what: "훅 그림자 표(옛 표와 항목 표의 판정 견주기, 걸음 6b·6c)", at: "session", serves: "guard", next: () => JSON.stringify(table, null, 2) + "\n" }];
 }
 
 /**
@@ -246,12 +250,27 @@ export function hookShadowEdits(c: DnaConfig, hooks: readonly Hook[], m: JudgeMa
  * 묶음의 항목이 하나도 없으면 도구가 아직 내지 않은 것이다: items 0으로 알리고 다름으로 세지 않는다(빈 견줌을 같음으로도 세지 않는다)
  */
 export type ToolHookDiff = { items: number; same: number; onlyPack: string[]; onlyItems: string[]; excluded: HookExcluded[]; invalid: string[] };
-type ItemLike = { id: string; kind: string; body: unknown };
+export type ItemLike = { id: string; kind: string; body: unknown };
+/** 도구 묶음: 지금 길에서 그 묶음 훅을 낸 모듈(by), 설치 자리(dir), 묶음 파일(files) */
+export type ToolPack = { by: string; dir: string; files: readonly string[] };
+/** neuron에서 도구 훅 항목을 읽을 때의 종류: 훅 항목과 승인 기록 */
+export const TOOL_HOOK_KINDS: readonly string[] = [HOOK_KIND, HOOK_APPROVAL_KIND];
 const TOOL_MOMENTS: readonly string[] = ["before-tool", "after-tool"];
 const hookLine = (moment: string, run: string, async: boolean | undefined, timeoutSec: number | undefined, match: string | undefined) =>
   `${moment} ${run}${async ? " async" : ""}${timeoutSec ? ` ${timeoutSec}s` : ""}${match !== undefined ? ` [${match}]` : ""}`;
+/** 지금 길의 묶음 훅(그 모듈이 낸 훅 가운데 묶음 자리를 부르는 것). 세션 프로젝트 자리에서만 도는 훅은 그리기가 문(gate)을 앞에 붙인다: 문은 항목이 아니라 그리기 몫이라 뗀다 */
+export function packHookOf(h: Hook, pack: ToolPack): Hook | null {
+  const at = h.by === pack.by ? h.run.indexOf(`${pack.dir}/`) : -1;
+  return at < 0 ? null : { ...h, run: h.run.slice(at) };
+}
+const packLineOf = (h: Hook) => hookLine(h.event, h.run, h.async, h.timeoutSec, h.tools);
+const itemLineOf = (i: HookItem, dir: string) => {
+  const call = i.call as { command: string; args?: readonly string[] };
+  return hookLine(i.moment, [`${dir}/${call.command}`, ...(call.args ?? [])].join(" "), i.async, i.timeoutSec, i.match ?? (TOOL_MOMENTS.includes(i.moment) ? ".*" : undefined));
+};
 
-export function compareToolHooks(packHooks: readonly Hook[], items: readonly ItemLike[], pack: { dir: string; files: readonly string[] }, c: DnaConfig, m: JudgeMade): ToolHookDiff {
+/** 묶음의 항목(call.command가 묶음 파일인 hook)과 그 승인을 경계에서 확인하고 그린다(순수). items는 묶음의 항목 수(0이면 도구가 아직 내지 않음) */
+export function toolItemsOf(items: readonly ItemLike[], pack: Pick<ToolPack, "files">, c: DnaConfig, m: JudgeMade): { items: number; drawn: HookItem[]; excluded: HookExcluded[]; invalid: string[] } {
   const invalid: string[] = [], mine: HookItem[] = [], approvals: HookApproval[] = [];
   for (const x of items) {
     if (x.kind === HOOK_KIND) {
@@ -264,14 +283,15 @@ export function compareToolHooks(packHooks: readonly Hook[], items: readonly Ite
       if (r.ok) approvals.push(r.approval); else invalid.push(`${x.id}: ${r.errors.join(", ")}`);
     }
   }
-  const drawn = drawHookItems(mine, c, m, approvals.filter((a) => mine.some((i) => i.id === a.item)));
-  if (!mine.length) return { items: 0, same: 0, onlyPack: [], onlyItems: [], excluded: [], invalid };
-  const a = packHooks.map((h) => hookLine(h.event, h.run, h.async, h.timeoutSec, h.tools));
-  const b = drawn.drawn.map((i) => {
-    const call = i.call as { command: string; args?: readonly string[] };
-    return hookLine(i.moment, [`${pack.dir}/${call.command}`, ...(call.args ?? [])].join(" "), i.async, i.timeoutSec, i.match ?? (TOOL_MOMENTS.includes(i.moment) ? ".*" : undefined));
-  });
-  const left = [...b];
+  const d = drawHookItems(mine, c, m, approvals.filter((a) => mine.some((i) => i.id === a.item)));
+  return { items: mine.length, drawn: d.drawn, excluded: d.excluded, invalid };
+}
+
+export function compareToolHooks(hooks: readonly Hook[], items: readonly ItemLike[], pack: ToolPack, c: DnaConfig, m: JudgeMade): ToolHookDiff {
+  const t = toolItemsOf(items, pack, c, m);
+  if (!t.items) return { items: 0, same: 0, onlyPack: [], onlyItems: [], excluded: [], invalid: t.invalid };
+  const a = hooks.flatMap((h) => { const p = packHookOf(h, pack); return p ? [packLineOf(p)] : []; });
+  const left = t.drawn.map((i) => itemLineOf(i, pack.dir));
   const onlyPack = a.filter((x) => { const k = left.indexOf(x); if (k < 0) return true; left.splice(k, 1); return false; });
-  return { items: mine.length, same: a.length - onlyPack.length, onlyPack, onlyItems: left, excluded: drawn.excluded, invalid };
+  return { items: t.items, same: a.length - onlyPack.length, onlyPack, onlyItems: left, excluded: t.excluded, invalid: t.invalid };
 }

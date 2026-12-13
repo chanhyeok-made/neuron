@@ -8,7 +8,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState } from "react";
 import { call, enc, get } from "../api";
 import { Empty, Grid, H2, Head, IdLink, Mono, Muted, Raw, Tag, Val, When, say } from "../ui";
-import { DECIDE, EVENT, NOBODY, ORIGIN, SOLO, TURN, stepText, waitingText, what, type PolicyLine, type Proposal, type Turn } from "../words";
+import { BUILTIN_LINE, DECIDE, EVENT, FIELD, NOBODY, ORIGIN, SOLO, TURN, stepText, waitingText, what, type PolicyLine, type Proposal, type Turn } from "../words";
 import { PolicyTable } from "./policy";
 
 type Row = { proposal: Proposal; turn: Turn; you: { vote: boolean } };
@@ -24,7 +24,12 @@ export function ProposalsView({ data }: { data: { proposals: Row[] } }) {
       { name: "누가", get: (x) => <Mono>{x.proposal.by}</Mono> },
       { name: "누구 차례", get: (x) => waitingText(x.turn) },
       { name: "낸 때", get: (x) => <When v={x.proposal.createdAt} /> },
-    ]} />
+    ]} phone={(x) => (
+      <>
+        <a className="lead" href={"#/proposal/" + enc(x.proposal.id)}>{what(x.proposal)}</a>
+        <small>{x.proposal.by} · {waitingText(x.turn)} · <When v={x.proposal.createdAt} /></small>
+      </>
+    )} />
   );
   return (
     <>
@@ -66,13 +71,19 @@ function Change({ p, cur, pol }: { p: Proposal; cur: CurItem | null; pol: { line
     const keys = [...new Set([...Object.keys(next), ...Object.keys(now)])];
     const same = (k: string) => JSON.stringify(now[k]) === JSON.stringify(next[k]);
     const rows = keys.map((k) => ({ k, changed: !cur || !same(k) }));
+    // 기다리는 동안(지금이 있을 때)은 바뀐 칸만 펴고, 안 바뀐 칸은 접어 둔다
+    const grid = (caption: string, rs: typeof rows) => (
+      <Grid caption={caption} rows={rs} rowKey={(r) => r.k} cols={[
+        { name: "칸", key: true, get: (r) => <FieldName k={r.k} /> },
+        ...(cur ? [{ name: "지금", get: (r: { k: string }) => (r.k in now ? <Val v={now[r.k]} /> : null) }] : []),
+        { name: cur ? "제안" : "제안한 값", get: (r) => (r.k in next ? <Val v={next[r.k]} /> : <Muted>지움</Muted>) },
+      ]} />
+    );
+    const changed = rows.filter((r) => r.changed), kept = rows.filter((r) => !r.changed);
     return (
       <>
-        <Grid caption="바뀌는 것" rows={rows} rowKey={(r) => r.k} cols={[
-          { name: "칸", key: true, get: (r) => (r.changed && cur ? <b>{r.k}</b> : r.k) },
-          ...(cur ? [{ name: "지금", get: (r: { k: string }) => (r.k in now ? <Val v={now[r.k]} /> : null) }] : []),
-          { name: cur ? "제안" : "제안한 값", get: (r) => (r.k in next ? <Val v={next[r.k]} /> : <Muted>지움</Muted>) },
-        ]} />
+        {changed.length ? grid("바뀌는 것", changed) : <p className="muted">바뀌는 칸이 없어요.</p>}
+        {kept.length ? <details className="kept"><summary>안 바뀐 칸 {kept.length}</summary>{grid("안 바뀐 칸", kept)}</details> : null}
         {d.from ? <p>합쳐서 버리는 것: {d.from.join(", ")}</p> : null}
       </>
     );
@@ -81,6 +92,9 @@ function Change({ p, cur, pol }: { p: Proposal; cur: CurItem | null; pol: { line
   const sentence = ({ retire: "이 항목을 버려요(지우지 않고 버림 상태로)", enable: "이 항목을 켜요", promote: "이 항목을 " + (d.to || "조직") + " 범위로 올려요" } as Record<string, string>)[p.action];
   return <p>{sentence || p.action} {d.id ? <IdLink id={d.id} /> : null}</p>;
 }
+
+/** 칸 이름: 흔한 칸은 사람 말을 앞에, 실제 칸 이름은 작게 뒤에 */
+const FieldName = ({ k }: { k: string }) => (FIELD[k] ? <>{FIELD[k]} <Mono>{k}</Mono></> : <>{k}</>);
 
 /** 차례: 몇째 단계, 누가 몇 명, 받은 표, 기다리는 사람, 기한. 승인할 사람이 없으면 길을 알려 준다 */
 function TurnBox({ p, t }: { p: Proposal; t: Turn }) {
@@ -91,7 +105,7 @@ function TurnBox({ p, t }: { p: Proposal; t: Turn }) {
   return (
     <>
       <dl className="kv">
-        <div><dt>단계</dt><dd>{t.stage + 1} / {steps}{p.line ? " (정책 줄 " + p.line.id + ")" : ""}</dd></div>
+        <div><dt>단계</dt><dd>{t.stage + 1} / {steps}{p.line ? (BUILTIN_LINE[p.line.id] ? <> ({BUILTIN_LINE[p.line.id]})</> : <> (정책 줄 <Mono>{p.line.id}</Mono>)</>) : null}</dd></div>
         <div><dt>누가 승인</dt><dd>{stepText({ approvers: t.approvers, need: t.need })}</dd></div>
         <div><dt>받은 표</dt><dd>{t.have.length ? t.have.join(", ") : "아직 없음"}</dd></div>
         <div><dt>기다리는 사람</dt><dd>{t.waitingOn.length ? t.waitingOn.join(", ") + (t.solo ? " (혼자 정함)" : "") : NOBODY}</dd></div>
