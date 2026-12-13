@@ -20,9 +20,9 @@ export const IdLink = ({ id }: { id: string }) => <a className="mono" href={"#/i
 export const Mono = ({ children }: { children: ReactNode }) => <span className="mono">{children}</span>;
 export const Muted = ({ children }: { children: ReactNode }) => <span className="muted">{children}</span>;
 
-/** 값 그리기: 빈 값은 —, 글 목록은 낱낱이(항목 id 모양이면 링크), 그 밖의 묶음은 JSON */
+/** 값 그리기: 빈 값은 "없음", 글 목록은 낱낱이(항목 id 모양이면 링크), 그 밖의 묶음은 JSON */
 export function Val({ v }: { v: unknown }): ReactNode {
-  if (v === null || v === undefined || v === "") return <Muted>—</Muted>;
+  if (v === null || v === undefined || v === "") return <Muted>없음</Muted>;
   const one = (x: unknown) => (typeof x === "string" && ID_LIKE.test(x) ? <IdLink id={x} /> : <span>{String(x)}</span>);
   if (Array.isArray(v) && v.every((x) => typeof x !== "object")) return <ul className="vals">{v.map((x, i) => <li key={i}>{one(x)}</li>)}</ul>;
   if (typeof v === "object") return <pre>{JSON.stringify(v, null, 2)}</pre>;
@@ -61,7 +61,7 @@ export function Grid<T>({ caption, cols, rows, rowKey, phone }: { caption: strin
   }));
   return <div className="grid" role="group" aria-label={caption}><Table data={data} columns={columns} idKey="__id" hasHover density="balanced" /></div>;
 }
-const wrap = (v: ReactNode) => (v === null || v === undefined || v === "" ? <Muted>—</Muted> : v);
+const wrap = (v: ReactNode) => (v === null || v === undefined || v === "" ? <Muted>없음</Muted> : v);
 
 /** 빈 상태에 두는 선 그림(Hairline): 쪽마다 뜻이 맞는 그림 하나, 장식이라 읽지 않는다 */
 const FIGURES = { drawer: Drawer, hub: Hub, plug: Plug, query: Query, basket: Basket } as const;

@@ -1,3 +1,4 @@
+/* Hallmark · pre-emit critique: P3 H4 E4 S3 R5 V3 · weakest: S, the list frame could sit in any admin tool; leaned on what only neuron shows: ids in mono, field keys beside plain Korean names, the approval turn as a record */
 /*
  * neuron 웹 꾸밈. 값은 모두 Emer 토큰(emer.tokens.css, brander 정본의 사본)에서 온다. 여기에 색·크기 값을 박지 않는다.
  * Astryx 테마(neutral)의 토큰은 아래에서 Emer 토큰으로 잇기만 한다(값은 토큰 한 곳). 겹 밖(unlayered)이라 테마 겹(@layer astryx-theme)보다 앞선다.
@@ -68,9 +69,9 @@
   a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--emer-border-strong); }
   a:hover { text-decoration-color: var(--emer-text-primary); }
   pre { font-family: var(--emer-font-mono); font-size: var(--emer-size-xs); white-space: pre-wrap; word-break: break-word; margin: 0; }
-  h1 { margin: 0; font-size: var(--emer-size-2xl); line-height: var(--emer-leading-tight); font-weight: var(--emer-weight-bold); letter-spacing: -.02em; overflow-wrap: anywhere; }
+  h1 { margin: 0; font-size: var(--emer-size-2xl); line-height: var(--emer-leading-tight); font-weight: var(--emer-weight-bold); letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
   h1:focus { outline: none; }
-  h2 { margin: var(--emer-space-6) 0 var(--emer-space-3); font-size: var(--emer-size-xs); font-weight: var(--emer-weight-bold); color: var(--emer-text-secondary); letter-spacing: .04em; text-transform: uppercase; }
+  h2 { margin: var(--emer-space-6) 0 var(--emer-space-3); font-size: var(--emer-size-xs); font-weight: var(--emer-weight-bold); color: var(--emer-text-secondary); text-wrap: balance; }
   details { margin-top: var(--emer-space-6); }
   details > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--emer-text-secondary); }
   details pre { padding: var(--emer-space-4); background: var(--emer-surface-sunken); border-radius: var(--emer-radius-sm); }
@@ -110,6 +111,10 @@ a.mono:hover, a.mono:focus-visible { text-decoration: underline; }
 .go { margin-top: var(--emer-space-4); }
 .go a { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--emer-weight-medium); }
 
+/* 누르는 동안과 쓸 수 없을 때(Hallmark 26b): 색 단계만 바꾼다 */
+a:active { color: var(--emer-text-secondary); }
+button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; opacity: .5; }
+
 /* 표: 목록 틀(위아래 줄만) */
 .grid { overflow-x: auto; }
 .grid table { border-top: 1px solid var(--emer-text-primary); }
@@ -142,7 +147,7 @@ ul.stack small { color: var(--emer-text-secondary); }
 .chip { display: inline-flex; align-items: center; gap: var(--emer-space-2); min-height: 44px; padding: 0 var(--emer-space-3); border: 1px solid var(--emer-border-subtle); border-radius: var(--emer-radius-sm); text-decoration: none; color: var(--emer-text-secondary); }
 .chip:hover { border-color: var(--emer-text-primary); color: var(--emer-text-primary); }
 .chip[aria-current="true"] { background: var(--emer-text-primary); border-color: var(--emer-text-primary); color: var(--emer-surface-base); }
-.chip .n { font-family: var(--emer-font-mono); font-size: var(--emer-size-xs); opacity: .7; }
+.chip .n { font-size: var(--emer-size-xs); font-variant-numeric: tabular-nums; color: inherit; opacity: .7; }
 .first-path { margin-bottom: var(--emer-space-6); border-top: 1px solid var(--emer-text-primary); }
 .first-path h2 { margin-top: var(--emer-space-3); }
 .first-path.folded { margin: var(--emer-space-6) 0 0; }
@@ -170,7 +175,6 @@ ul.rel { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--em
 ul.rel a.row { display: flex; align-items: center; gap: var(--emer-space-2); min-height: 44px; padding: var(--emer-space-2) 0; border-bottom: 1px solid var(--emer-border-subtle); text-decoration: none; }
 ul.rel a.row:hover .id { text-decoration: underline; }
 ul.rel .id { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-ul.rel .chev { color: var(--emer-text-muted); }
 
 /* 칸들: 제안·초대·정책 */
 form.propose, form.invite, form.agent, form.policy-edit, .gate form { display: flex; flex-direction: column; gap: var(--emer-space-4); }

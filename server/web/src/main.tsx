@@ -135,7 +135,7 @@ function Limit({ m }: { m: Me | null }) {
   return (
     <div className="limit" id="limit" role="status" hidden={!r.length}>
       {r.length ? <Banner status="warning" container="section" title={"플랜 한도에 닿았어요: " + r.map(lineName).join("·")}
-        description="막지는 않고 그대로 써져요." endContent={<a href="#/plan">플랜 보기 ›</a>} /> : null}
+        description="막지는 않고 그대로 써져요." endContent={<a href="#/plan">플랜 보기</a>} /> : null}
     </div>
   );
 }

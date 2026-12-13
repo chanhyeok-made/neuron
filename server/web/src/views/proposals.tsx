@@ -101,7 +101,7 @@ function TurnBox({ p, t }: { p: Proposal; t: Turn }) {
   if (t.state === "blocked") return <p className="bad">{t.reason}</p>;
   if (t.state !== "waiting") return <p>{(TURN[t.state] || [t.state])[0]} · <When v={t.at} /></p>;
   const steps = p.line ? p.line.steps.length : 0;
-  const people = <a href="#/people">사람 ›</a>;
+  const people = <a href="#/people">사람 보기</a>;
   return (
     <>
       <dl className="kv">
@@ -169,7 +169,7 @@ export function ProposalView({ data, reload }: { data: ProposalData; reload: () 
           { name: "때", get: (v) => <When v={v.at} /> },
         ]} />
       ) : null}
-      <p className="go"><a href={"#/events/" + enc(p.id)}>이 제안의 사건 보기 ›</a></p>
+      <p className="go"><a href={"#/events/" + enc(p.id)}>이 제안의 사건 보기</a></p>
       <Raw v={p} />
     </>
   );

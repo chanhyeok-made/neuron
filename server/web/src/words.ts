@@ -3,7 +3,7 @@
  * @intent principle:code.server-judges@1
  */
 export const ROLE: Record<string, string> = { owner: "주인", admin: "관리", edit: "고치기", read: "읽기" };
-export const roleName = (r?: string | null) => (r ? ROLE[r] || r : "—");
+export const roleName = (r?: string | null) => (r ? ROLE[r] || r : "역할 없음");
 /** 플랜 칸 이름과 단위(쓴 양·한도·닿았나는 서버가 정한다, me.plan) */
 export const LINE: Record<string, [string, string]> = { people: ["사람 자리", "명"], agentKeys: ["에이전트 열쇠", "개"], items: ["항목", "개"], renders: ["주입 요청(최근 30일)", "번"] };
 export const lineName = (id: string) => (LINE[id] || [id])[0];

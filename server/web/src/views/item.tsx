@@ -22,7 +22,6 @@ function Rel({ rows, other }: { rows: Link[]; other: (l: Link) => string }) {
         <li key={i}><a className="row" href={"#/item/" + enc(other(l))}>
           <Tag label={l.name} /><span className="mono id">{other(l)}</span>
           {l.rev === null || l.rev === undefined ? null : <Tag label={"판 " + l.rev} />}
-          <span className="chev" aria-hidden="true">›</span>
         </a></li>
       ))}
     </ul>

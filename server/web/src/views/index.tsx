@@ -28,7 +28,7 @@ function FirstPath({ me, folded }: { me: Me; folded: boolean }) {
             <div>
               <b>{f.name}<span className="sr">{s.done ? " (했어요)" : " (아직)"}</span></b>
               <p>{f.how}</p>
-              {can ? <a className="go-link" href={f.href}>{f.go} ›</a> : null}
+              {can ? <a className="go-link" href={f.href}>{f.go}</a> : null}
             </div>
           </li>
         );
