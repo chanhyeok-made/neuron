@@ -7,6 +7,7 @@
  *   client_id는 전화망에 등록한 이름(neuron-web·neuron-web-staging), 돌아올 주소는 <NEURON_PUBLIC_URL>/web/auth/callback, 비밀은 금고에서 {{vault:…}}로.
  *   셋 가운데 일부만 있으면 설정이 틀린 것이라 띄우지 않는다
  *   승인 단계의 기한은 시각이 와야 일어나는 일이라 30초마다 쓸기(sweep)가 기한 지난 제안이 있는 조직만 다시 판정한다
+ *   메모리 수명도 시각으로 지나서 한 시간마다 수명 쓸기(lifecycleSweep)가 제안을 켠 조직에만 버리기 제안을 낸다(걸음 7b)
  * - issue-key <조직> <열쇠 id>: 앱 역할 주소로 조직을 (없으면) 만들고 NEURON_KEY의 원문을 열쇠로 등록한다(해시만 저장, 화면엔 조직/열쇠 id만).
  *   원문은 금고가 만들어 {{vault:…}}로 넘긴다: 원문이 운영자 화면·기록에 남지 않게(파드 안에서 부른다. 가입 길이 생기기 전까지)
  * - serve는 그리기(POST /v1/renders, server/src/render.ts)도 단다: 이 꾸러미의 입구·조직 값으로 그린다
@@ -54,7 +55,9 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     await new Promise<void>((ok) => server.listen(port, ok));
     console.log(`neuron: ${port}에서 받아요`);
     const sweep = setInterval(() => { d.sweep().catch((e: unknown) => console.error(`neuron: 기한 쓸기 실패: ${e instanceof Error ? e.message : String(e)}`)); }, 30_000);
-    process.once("SIGTERM", () => { clearInterval(sweep); server.close(() => { void sql.close().then(() => process.exit(0)); }); });
+    // 수명 쓸기: 기한은 시각이 와야 지나는 일이라 시각으로 깨운다. 같은 기한에 두 번 내지 않아 몇 번 돌아도 같다
+    const life = setInterval(() => { d.lifecycleSweep().catch((e: unknown) => console.error(`neuron: 수명 쓸기 실패: ${e instanceof Error ? e.message : String(e)}`)); }, 3_600_000);
+    process.once("SIGTERM", () => { clearInterval(sweep); clearInterval(life); server.close(() => { void sql.close().then(() => process.exit(0)); }); });
     return;
   }
   if (cmd === "issue-key") {

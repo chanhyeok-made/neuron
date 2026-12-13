@@ -39,3 +39,17 @@ it("수명 항목이 있으면 그 값을 쓰고, 모양이 틀리면 짐작하�
   await d.putItem(c, { id: "lifecycle:memory", kind: "lifecycle", line: "메모리 수명", body: { ttlDays: 10 } });
   expect(await d.memoryLifecycle(c, "book-l")).toEqual({ ok: false, blocked: true, reason: "수명 항목 lifecycle:memory: propose는 true·false로 꼭 적어요(기본값 없음)" });
 });
+
+it("수명 쓸기는 제안을 켠 조직에서만 기한 지난 사실마다 버리기 제안을 하나씩 내고, 다시 돌아도 같은 기한에는 또 내지 않는다", async () => {
+  await d.createOrg("org-off");
+  await d.importMemory({ org: "org-off" }, "book-o", "소개", [{ id: "o-old", title: "꺼진 조직의 사실", values: { 날짜: "2000-01-01" } }]);
+  await d.putItem({ org: "org-off" }, { id: "lifecycle:memory", kind: "lifecycle", line: "메모리 수명", body: { ttlDays: 10, propose: false } });
+  await d.putItem(c, { id: "lifecycle:memory", kind: "lifecycle", line: "메모리 수명", body: { ttlDays: 10, propose: true } });
+  expect(await d.lifecycleSweep()).toBe(1);
+  expect(await d.lifecycleSweep()).toBe(0);
+  const mine = (await d.events(c)).filter((e) => e.kind === "wanted" || e.kind === "no-policy");
+  expect(mine.length).toBeGreaterThan(0);
+  const p = await d.proposal(c, mine[0]!.proposal);
+  expect(p.ok && p.proposal).toMatchObject({ action: "retire", by: "neuron-lifecycle", payload: { id: "f-old" }, origin: { kind: "memory", ref: "lifecycle:memory#book-l@2000-01-11" }, tags: ["lifecycle"] });
+  expect((await d.events({ org: "org-off" })).length).toBe(0);
+});

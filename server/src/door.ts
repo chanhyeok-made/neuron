@@ -80,9 +80,26 @@ function lifecycleNow(r: Row | undefined): Lifecycle | string {
   return typeof v === "string" ? `수명 항목 ${LIFECYCLE_ID}: ${v}` : { ...v, from: "item" };
 }
 
+/** 수명 쓸기가 제안을 낼 때 쓰는 계정(기기): 제안한 쪽은 승인자로 세지 않으니 사람의 표가 꼭 있어야 받는다 */
+export const LIFECYCLE_PROPOSER = "neuron-lifecycle";
+/** 한 번 쓸기에 조직마다 낼 버리기 제안 수의 위: 승인자의 받은함이 한꺼번에 차지 않게. 남은 것은 다음 쓸기가 낸다(잃지 않는다) */
+export const LIFECYCLE_PROPOSE_MAX = 20;
+
 export function door(sql: Sql) {
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
     sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
+  /** 책 하나의 수명 판정(GET lifecycle과 수명 쓸기가 같이 쓰는 한 곳). 책이 없으면 막고, 수명 항목이 틀리면 까닭과 함께 막는다 */
+  const bookLife = async (s: Sql, org: string, book: string): Promise<({ ok: true } & LifecycleOut) | { ok: false; blocked: true; reason?: string }> => {
+    const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = $3)", [org, book, LIFECYCLE_ID]);
+    const head = rows.find((r) => r.id === book && r.kind === MEMORY_BOOK_KIND);
+    if (!head) return { ok: false, blocked: true } as const;
+    const life = lifecycleNow(rows.find((r) => r.id === LIFECYCLE_ID && r.kind === LIFECYCLE_KIND));
+    if (typeof life === "string") return { ok: false, blocked: true, reason: life } as const;
+    const [{ today }] = await s.query<{ today: string }>("select to_char(current_date, 'YYYY-MM-DD') as today") as [{ today: string }];
+    const mem = rows.filter((r) => r.kind === MEMORY_KIND && r.scope_id === book).map((r) => ({ r, b: r.body as unknown as MemoryItemBody & { state?: unknown } })).sort((x, y) => x.b.order - y.b.order);
+    const lifeRows: LifeRow[] = mem.map(({ r, b }) => ({ id: r.id, title: r.line, values: b.values, expires: typeof b.expires === "string" ? b.expires : null, retired: b.state === "retired" }));
+    return { ok: true, ...lifecycleOf(String(head.body.intro ?? ""), lifeRows, life, today) } as const;
+  };
   /** 부르는 쪽이 줄 수 있는 역할(사람 초대·에이전트 잇기, 조직 역할에서, 범위 열쇠는 없음) */
   const mayGive = async (s: Sql, c: Caller): Promise<Role[]> => {
     if (c.scope !== undefined) return [];
@@ -293,6 +310,8 @@ export function door(sql: Sql) {
     async importMemory(c: Caller, book: string, intro: string, rows: readonly MemoryRow[], why = "memory import"): Promise<MemoryImport> {
       for (const id of [book, ...rows.map((r) => r.id)]) if (!ID.test(id)) throw new Error(`항목 id 모양이 아니에요: ${id}`);
       return asOrg(c.org, async (s) => {
+        // 책은 범위이기도 하다: 행의 버리기·고치기 제안이 이 범위의 정책 사슬(책 → 조직)을 찾는다. 이미 있으면(주인·위 범위를 정했으면) 두고, 없을 때만 조직 바로 아래에 둔다
+        await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
         const old = new Map((await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = any($3))", [c.org, book, rows.map((r) => r.id)])).map((r) => [r.id, r]));
         // 이 길이 쓰지 않는 칸(문서 머리로 더한 제목·판·칸, 행 글·행 판)은 두고 이 길의 칸만 바꾼다: 다른 들이기가 더한 사실을 지우지 않는다
         const kept = (id: string) => old.get(id)?.body ?? {};
@@ -335,17 +354,37 @@ export function door(sql: Sql) {
      * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
      */
     async memoryLifecycle(c: Caller, book: string): Promise<({ ok: true } & LifecycleOut) | { ok: false; blocked: true; reason?: string }> {
-      return asOrg(c.org, async (s) => {
-        const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = $3)", [c.org, book, LIFECYCLE_ID]);
-        const head = rows.find((r) => r.id === book && r.kind === MEMORY_BOOK_KIND);
-        if (!head) return { ok: false, blocked: true } as const;
-        const life = lifecycleNow(rows.find((r) => r.id === LIFECYCLE_ID && r.kind === LIFECYCLE_KIND));
-        if (typeof life === "string") return { ok: false, blocked: true, reason: life } as const;
-        const [{ today }] = await s.query<{ today: string }>("select to_char(current_date, 'YYYY-MM-DD') as today") as [{ today: string }];
-        const mem = rows.filter((r) => r.kind === MEMORY_KIND && r.scope_id === book).map((r) => ({ r, b: r.body as unknown as MemoryItemBody & { state?: unknown } })).sort((x, y) => x.b.order - y.b.order);
-        const lifeRows: LifeRow[] = mem.map(({ r, b }) => ({ id: r.id, title: r.line, values: b.values, expires: typeof b.expires === "string" ? b.expires : null, retired: b.state === "retired" }));
-        return { ok: true, ...lifecycleOf(String(head.body.intro ?? ""), lifeRows, life, today) } as const;
-      });
+      return asOrg(c.org, (s) => bookLife(s, c.org, book));
+    },
+    /**
+     * 수명 쓸기(서버가 주기로 부른다): 수명 항목에 propose를 켠 조직에서만, 기한 지난 사실마다 버리기(retire) 제안을 낸다.
+     * 버릴지는 정책의 승인자가 정한다(쓸기는 제안만). 같은 사실에 그 기한 날 뒤로 낸 버리기 제안이 있으면 다시 내지 않는다:
+     * 돌려보낸 사실은 확인되어 기한이 밀려야 다시 후보가 된다. 기한은 시각이 와야 지나는 일이라 시각으로 깨운다
+     * @intent principle:meta.trigger-over-timer@1 principle:code.server-judges@1 principle:data.no-loss@2
+     */
+    async lifecycleSweep(): Promise<number> {
+      const orgs = await sql.tx((s) => s.query<{ org_id: string }>("select org_id from items where kind = $1 and id = $2 and body->>'propose' = 'true' order by org_id", [LIFECYCLE_KIND, LIFECYCLE_ID]));
+      let n = 0;
+      for (const { org_id: org } of orgs) {
+        const due = await asOrg(org, async (s) => {
+          const books = await s.query<{ id: string }>("select id from items where org_id = $1 and kind = $2 order by id", [org, MEMORY_BOOK_KIND]);
+          const out: { id: string; due: string; book: string }[] = [];
+          for (const b of books) {
+            const g = await bookLife(s, org, b.id);
+            if (!g.ok || !g.propose) continue;
+            for (const e of g.expired) {
+              const had = await s.query("select 1 from proposals where org_id = $1 and action = 'retire' and payload->>'id' = $2 and created_at >= $3::date", [org, e.id, e.due]);
+              if (!had.length) out.push({ id: e.id, due: e.due, book: b.id });
+            }
+          }
+          return out.slice(0, LIFECYCLE_PROPOSE_MAX);
+        });
+        for (const e of due) {
+          const p = await approvals.propose({ org, who: LIFECYCLE_PROPOSER }, { action: "retire", id: e.id, tags: [LIFECYCLE_KIND], origin: { kind: "memory", ref: `${LIFECYCLE_ID}#${e.book}@${e.due}` } });
+          if (p.ok || p.id) n++;
+        }
+      }
+      return n;
     },
     /**
      * 색인(늘 싣는 쪽): 본문 없이 id·종류·한 줄·판과, 항목 칸 둘(출처 body.source, 상태 body.state)만 준다. 전문은 getItem으로 하나씩.
