@@ -22,7 +22,8 @@ export const SKILL_FILE = "SKILL.md";
 export type ShelfSource = { repo: string; commit: string; path: string; version?: string };
 /** 선반 목록의 한 칸(SKILL.md가 말하지 않는 것만) */
 /** approval: 들이기·라이선스를 허락한 사람 글(전화 `<대화 id>#<차례>`). 돈·라이선스가 걸린 바깥 스킬은 사람이 정한다 */
-export type ShelfEntry = { owner: string; license: string; approval?: string; rev: number; hash: string; source?: ShelfSource };
+/** omitted: 바깥 원본 폴더에서 싣지 않은 것(경로·glob)과 까닭. 원본과 견줄 때 빠진 것을 바뀜으로 잘못 읽지 않게 적는다 */
+export type ShelfEntry = { owner: string; license: string; approval?: string; rev: number; hash: string; source?: ShelfSource; omitted?: { paths: readonly string[]; why: string } };
 export type ShelfIndex = { format: number; skills: Readonly<Record<string, ShelfEntry>> };
 
 /** 하네스에 둘 스킬 하나(하네스 중립): 이름과 폴더 안 파일들(폴더 기준 경로 → 글) */
@@ -86,6 +87,7 @@ export function shelfProblems(index: ShelfIndex, dirs: Readonly<Record<string, s
     if (e.approval !== undefined && !/^[0-9a-f]{20}#\d+$/.test(e.approval)) out.push(`${at}: 허락(approval)은 전화 \`<대화 id 20자>#<차례>\`예요`);
     if (!(Number.isInteger(e.rev) && e.rev >= 1)) out.push(`${at}: 판(rev)은 1부터의 정수예요`);
     if (!HASH.test(e.hash ?? "")) out.push(`${at}: 지문(hash)은 sha256 64자예요`);
+    if (e.omitted && (!e.omitted.paths?.length || !e.omitted.why?.trim())) out.push(`${at}: 싣지 않은 것(omitted)은 경로(paths)와 까닭(why)이 함께 있어요`);
     if (e.source) {
       if (!/^[\w.-]+\/[\w.-]+$/.test(e.source.repo ?? "")) out.push(`${at}: 출처 repo는 owner/repo예요`);
       if (!COMMIT.test(e.source.commit ?? "")) out.push(`${at}: 바깥 스킬은 커밋(40자)으로 고정해요(가지 이름은 판이 아니에요)`);
@@ -107,7 +109,7 @@ export function renderShelf(index: ShelfIndex, heads: Readonly<Record<string, { 
   return names.map((n) => {
     const e = index.skills[n]!;
     const from = e.source ? `${e.source.repo}@${e.source.commit.slice(0, 7)}${e.source.version ? ` (${e.source.version})` : ""}` : "dna 선반";
-    return `${n} · 판 ${e.rev} · 주인 ${e.owner} · ${e.license}${e.approval ? ` · 허락 ${e.approval}` : ""} · ${from}\n  ${heads[n]?.description ?? ""}`;
+    return `${n} · 판 ${e.rev} · 주인 ${e.owner} · ${e.license}${e.approval ? ` · 허락 ${e.approval}` : ""} · ${from}${e.omitted ? `\n  싣지 않음: ${e.omitted.paths.join(", ")} (${e.omitted.why})` : ""}\n  ${heads[n]?.description ?? ""}`;
   }).join("\n");
 }
 

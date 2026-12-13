@@ -25,3 +25,8 @@ AGENTS.override.md
 .neuron/gemini-rules.md
 .neuron/gemini-hooks.json
 server/dist/
+.claude/skills/hallmark/
+.claude/skills/unslop/
+.agents/skills/hallmark/
+.agents/skills/unslop/
+.neuron/hook-shadow.json
