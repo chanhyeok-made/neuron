@@ -67,6 +67,7 @@ export function neuronStore(url: string, bearer: NeuronBearer, fetcher: typeof f
   };
   return {
     items: async () => (await call("/v1/items")).items as ItemOut[],
+    links: async () => (await call("/v1/links")).links as { from: string; name: string; to: string; rev: number | null }[],
     putItem: async (it: ItemOut, why: string) => { await call(`/v1/items/${encodeURIComponent(it.id)}`, { method: "PUT", body: { kind: it.kind, line: it.line, body: it.body, ...(it.scope ? { scope: it.scope } : {}), why } }); },
     putLinks: async (id: string, links: readonly { name: string; to: string; rev: null }[], why: string) => {
       const r = await call(`/v1/links/${encodeURIComponent(id)}`, { method: "PUT", body: { links, why } });

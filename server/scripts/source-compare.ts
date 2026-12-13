@@ -19,7 +19,7 @@ import { readPermissions } from "../../src/contracts/permissions";
 import { productProblems, productsOfRows } from "../../src/directory/domain/products";
 import { neuronStore } from "../../src/setup/adapters/neuron-source";
 import { canon, type DbDoc, docOfNeuron, type HeadRows, type ItemOut, type LinkOut, type RowKind as Kind, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc } from "../../src/setup/domain/neuron-rows";
-import { syncPlan } from "../../src/setup/domain/neuron-sync";
+import { linksByFrom, syncPlan } from "../../src/setup/domain/neuron-sync";
 
 export { canon, type DbDoc, type ItemOut, type Kind, type LinkOut, rowKey, rowsFromNeuron, rowsToNeuron, type RowsDoc };
 const WHY = "걸음 1b·2 원천 들이기(나란히 보기)";
@@ -78,7 +78,7 @@ async function main(args: string[]): Promise<number> {
   // 들이기는 render sync와 같은 계획 하나(domain/neuron-sync syncPlan)와 같은 어댑터(neuronStore)로 쓴다: 이 스크립트는 그 위에 되읽어 견주기만 더한다
   const store = neuronStore(url, async () => key);
   const before = new Map((await store.items()).map((i) => [i.id, i]));
-  const plan = syncPlan(parts.map((p) => ({ doc: p.doc.id, kind: p.kind })), docs, before);
+  const plan = syncPlan(parts.map((p) => ({ doc: p.doc.id, kind: p.kind })), docs, before, linksByFrom(await store.links()));
   const n = { written: 0, same: plan.same, linksAdded: 0, linksRemoved: 0 };
   for (const p of plan.puts) {
     if (p.item) { await store.putItem(p.item, WHY); n.written++; }

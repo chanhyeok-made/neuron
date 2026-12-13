@@ -28,7 +28,25 @@ export function memoryImports(parts: readonly SyncPart[], docs: readonly RowsDoc
  * 들일 항목: 모양마다 문서 머리와 행 항목(관계 줄과 함께). 이미 neuron에 같은 종류·줄·몸으로 있으면 쓰지 않는다(다시 돌려도 쓰기 0).
  * 메모리는 머리만(행은 메모리 길), .dna는 머리만(행은 아래 문서 머리에서 되읽는다), 의도는 원천 행에서 의도 항목을 다시 짓는다
  */
-export function syncPlan(parts: readonly SyncPart[], docs: readonly RowsDoc[], before: ReadonlyMap<string, ItemOut>): SyncPlan {
+/** neuron에 이미 있는 관계 줄: 항목 id → 나가는 줄(서버가 준 차례 그대로) */
+export type LinksBefore = ReadonlyMap<string, readonly { name: string; to: string; rev: number | null }[]>;
+
+/** 나가는 줄 묶음 → 항목 id마다(GET /v1/links의 차례를 지킨다) */
+export function linksByFrom(lines: readonly { from: string; name: string; to: string; rev: number | null }[]): LinksBefore {
+  const out = new Map<string, { name: string; to: string; rev: number | null }[]>();
+  for (const l of lines) { const a = out.get(l.from) ?? []; a.push({ name: l.name, to: l.to, rev: l.rev ?? null }); out.set(l.from, a); }
+  return out;
+}
+
+/** 관계 줄이 같은가: 이름·가리킴·판·차례까지(차례가 곧 서버의 자리) */
+const sameLinks = (a: readonly Link[], b: readonly { name: string; to: string; rev: number | null }[] = []) =>
+  a.length === b.length && a.every((l, i) => l.name === b[i]!.name && l.to === b[i]!.to && (l.rev ?? null) === (b[i]!.rev ?? null));
+
+/**
+ * linksBefore를 주면 관계 줄도 neuron에 있는 것과 견주어 바뀐 항목만 보낸다(@intent principle:data.send-touched@1).
+ * 주지 않으면 늘 보낸다(서버가 같으면 더함·뺌 0으로 답한다). 자리마다 세션을 열 때 도는 들이기가 줄마다 PUT을 보내 neuron이 시간에 수만 번 받던 것을 막는다(2026-12-13, 전화 대화 9d54bf40d2573d074e9a)
+ */
+export function syncPlan(parts: readonly SyncPart[], docs: readonly RowsDoc[], before: ReadonlyMap<string, ItemOut>, linksBefore?: LinksBefore): SyncPlan {
   const doc = (id: string) => { const d = docs.find((x) => x.id === id); if (!d) throw new Error(`들일 문서 ${id}를 받지 못했어요`); return d; };
   // 위 데이터베이스(.dna)에서 몇째 행인가: 위 문서가 받은 문서들에 있으면 그 행 차례
   const orderIn = (d: RowsDoc) => { const up = d.parent ? docs.find((x) => x.id === d.parent) : undefined; const i = up?.rows?.findIndex((r) => r.id === d.id) ?? -1; return i >= 0 ? i : undefined; };
@@ -37,7 +55,8 @@ export function syncPlan(parts: readonly SyncPart[], docs: readonly RowsDoc[], b
   const put = (item: ItemOut, links: Link[] | null) => {
     const b = before.get(item.id);
     const sameItem = !!b && b.kind === item.kind && b.line === item.line && canon(b.body) === canon(item.body);
-    // 관계 줄은 늘 보낸다(서버가 같으면 더함·뺌 0으로 답한다): 항목이 같아도 관계 줄만 바뀌었을 수 있다
+    // 항목이 같아도 관계 줄만 바뀌었을 수 있다: 있는 줄을 모르면 늘 보내고, 알면 다를 때만 보낸다
+    if (links && linksBefore && sameLinks(links, linksBefore.get(item.id))) links = null;
     if (sameItem) same++;
     if (!sameItem || links) puts.push({ id: item.id, item: sameItem ? null : item, links });
   };

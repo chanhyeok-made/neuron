@@ -46,6 +46,8 @@ export type DocSource = Pick<Source, "read" | "stamps"> & SourceKeyInfo;
 /** neuron에 들이는 포트(걸음 2 자리마다, 어댑터: adapters/neuron-source neuronStore) */
 export type NeuronStore = {
   items(): Promise<ItemOut[]>;
+  /** 이 조직의 모든 관계 줄(들이기가 바뀐 줄만 보내려고 한 번 읽는다) */
+  links(): Promise<{ from: string; name: string; to: string; rev: number | null }[]>;
   putItem(it: ItemOut, why: string): Promise<void>;
   putLinks(id: string, links: readonly { name: string; to: string; rev: null }[], why: string): Promise<{ added: number; removed: number }>;
   putMemory(m: MemoryImport, why: string): Promise<{ added: number; changed: number; same: number }>;

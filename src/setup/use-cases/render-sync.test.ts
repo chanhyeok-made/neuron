@@ -54,11 +54,13 @@ describe("syncParts", () => {
 
 const store = () => {
   const items = new Map<string, ItemOut>();
+  const lines = new Map<string, { name: string; to: string; rev: number | null }[]>();
   const log: string[] = [];
   const s: NeuronStore = {
     items: async () => { log.push("items"); return [...items.values()]; },
+    links: async () => [...lines].flatMap(([from, ls]) => ls.map((l) => ({ from, ...l }))),
     putItem: async (it) => { log.push(`item ${it.id}`); items.set(it.id, it); },
-    putLinks: async (id, links) => { log.push(`links ${id}`); return { added: links.length, removed: 0 }; },
+    putLinks: async (id, links) => { log.push(`links ${id}`); lines.set(id, [...links]); return { added: links.length, removed: 0 }; },
     putMemory: async (m) => {
       log.push(`memory ${m.doc}`);
       for (const r of m.rows) items.set(r.id, { id: r.id, kind: MEMORY_ITEM_KIND, line: r.title, body: {}, scope: m.doc });
@@ -97,5 +99,22 @@ describe("renderSync", () => {
     log.length = 0;
     expect(await renderSync(small, read, s, copies)).toMatchObject({ ok: true, written: 0, same: 3, hooks: { written: 0, same: 13 } });
     expect(log.filter((l) => l.startsWith("item "))).toEqual([]);
+  });
+  it("관계 줄은 neuron에 있는 것과 다를 때만 보낸다(줄 없는 행·같은 줄은 PUT 0, 2026-12-13 시간에 수만 번 보내던 것)", async () => {
+    const rel = (to: string[]) => ({ 이어짐: to.map((id) => ({ id })) });
+    const w = (to: string[]) => ({ title: "작업", revision: 1, body: "", fields: [{ name: "이어짐", type: "relation" }], rows: [
+      { id: "wa", title: "가", body: "", revision: 1, values: rel(to) },
+      { id: "wb", title: "나", body: "", revision: 1, values: {} },
+    ] });
+    const c = config({ docs: [], changelog: undefined }, { worklog: { docs: { id: "w1" } } } as Partial<DnaConfig>);
+    const at = (w1: object): DocSource => ({ read: async (id: string) => (id === "w1" ? { ok: true, ...w1 } : docs[id] ? { ok: true, ...docs[id] } : { ok: false, error: "404" }) }) as DocSource;
+    const { s, log } = store();
+    await renderSync(c, at(w(["wb"])), s, copies);
+    expect(log.filter((l) => l.startsWith("links "))).toEqual(["links wa"]);
+    log.length = 0;
+    await renderSync(c, at(w(["wb"])), s, copies);
+    expect(log.filter((l) => l.startsWith("links "))).toEqual([]);
+    await renderSync(c, at(w([])), s, copies);
+    expect(log.filter((l) => l.startsWith("links "))).toEqual(["links wa"]);
   });
 });
