@@ -22,6 +22,9 @@ import { openPostgres } from "./postgres";
 import { openRenderer } from "./render";
 import { proxyHops, rateLimits } from "./rate";
 
+/** HTTP 연결 유휴 한도(ms): 앞의 문(ALB) 유휴 한도 60초보다 길게(아래 serve 주석) */
+const KEEP_ALIVE_MS = 65_000;
+
 /** 사람 로그인 설정(셋 다 있거나 셋 다 없거나) */
 function loginOf(env: NodeJS.ProcessEnv) {
   const clientId = env.NEURON_LOGIN_CLIENT, pub = env.NEURON_PUBLIC_URL, secret = env.NEURON_SESSION_SECRET;
@@ -55,6 +58,10 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     if (hops === null) console.log("neuron: NEURON_PROXY_HOPS가 없어 주소 한도는 세지 않아요(부르는 쪽 한도만)");
     const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined, render, loginOf(process.env), { limits: rateLimits, hops });
     if (!aud) console.log("neuron: NEURON_AUD가 없어 전화망 확인표는 받지 않아요(열쇠만)");
+    // 문(ALB)은 유휴 연결을 60초(AWS 기본)까지 다시 쓴다. Node 기본(5초)으로 먼저 닫으면 문이 닫힌 연결에 요청을 실어 답 없이 끝난다(502·status 0).
+    // 그래서 문보다 길게 열어 두고, 머리 기다림은 그보다 조금 길게 둔다(Node 문서의 순서)
+    server.keepAliveTimeout = KEEP_ALIVE_MS;
+    server.headersTimeout = KEEP_ALIVE_MS + 1_000;
     const port = Number(process.env.PORT ?? 8080);
     await new Promise<void>((ok) => server.listen(port, ok));
     console.log(`neuron: ${port}에서 받아요`);
