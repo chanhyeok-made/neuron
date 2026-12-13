@@ -41,49 +41,63 @@ export function fileStore(at: WireAt, waitMs: number): DocStore {
   };
   /**
    * 거래는 폴더 잠금 하나다: 읽고 고쳐 쓰는 사이(덧붙이기·칸 값·고유 칸 검사)에 다른 세션이 끼면 한쪽 글이 소리 없이 없어진다(principle:data.no-loss).
-   * 잠금은 <폴더>/.lock 파일(wx로 하나만 만든다, 안에 pid). 그 pid가 없거나 30초 넘은 잠금은 멈춘 프로세스가 남긴 것이라 걷는다. 기다림이 넘으면 분명히 실패한다
+   * 잠금은 차례가 붙은 파일 <폴더>/.lock.<n>이다(안에 pid). 가장 큰 n이 지금 잠금이고, 다음 잠금은 n+1을 한 번에 만들어(link, 있으면 실패) 하나만 잡는다.
+   * 이름 하나(.lock)를 지우고 다시 만드는 잠금은 걷기·풀기 둘 다 남의 잠금을 이름으로 지울 수 있었다: 멈춘 것으로 판정한 뒤 그 이름이 비거나 바뀌는 사이에
+   * 다른 세션이 새로 잡으면, 걷는 쪽이 그 산 잠금을 떼어 내고 먼저 끝난 소유자의 풀기가 다음 소유자의 잠금을 지워 두 세션이 함께 썼다(v0.554.0 재검토, 대화 b6f19a91093c39fcda1b).
+   * 여기선 아무도 지금 잠금을 지우지 않는다: 풀기는 제 차례의 끝 표시(.lock.<n>.done)를 더할 뿐이고, 멈춘 잠금(그 pid가 없음)은 지우지 않고 다음 차례를 잡아 넘어선다.
+   * 지우는 것은 제가 잡은 차례보다 앞선 차례뿐이다(이미 끝났거나 멈춘 것). 산 pid의 잠금은 오래돼도 걷지 않는다: 기다림이 넘으면 분명히 실패한다
    */
   const LOCK = path.join(at.where, ".lock");
+  const lockOf = (n: number) => LOCK + "." + n;
+  const doneOf = (n: number) => lockOf(n) + ".done";
   const nap = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  /**
-   * 멈춘 잠금이면 그 잠금 파일의 inode(어느 파일을 판정했나), 아니면 null. pid·mtime·inode는 같은 fd에서 읽어 한 파일의 값이다.
-   * 판정과 걷기 사이에 그 잠금이 풀리고 다른 세션이 새로 잡을 수 있다: 잡던 프로세스가 풀고 끝나면 그 pid가 없어져 "멈춤"으로 보인다.
-   * 그때 이름으로만 지우면 산 잠금을 지워 두 세션이 함께 쓰고 덧붙인 글이 소리 없이 없어진다(CI 90줄 가운데 69줄만 남음, 2026-11-28·11-29·12-08·12-13)
-   */
-  const staleIno = (): number | null => {
+  /** 폴더에 있는 잠금 차례들 */
+  const turns = (): number[] => {
+    let names: string[] = [];
+    try { names = fs.readdirSync(at.where); } catch { return []; }
+    return names.map((n) => /^\.lock\.([1-9][0-9]*)$/.exec(n)).filter((m): m is RegExpExecArray => m !== null).map((m) => Number(m[1]));
+  };
+  /** 그 차례가 비었나: 끝 표시가 있거나, 잡은 pid가 없거나(멈춘 프로세스), pid를 못 읽고 30초 넘었거나(손으로 둔 것), 파일이 이미 걷혔거나(더 큰 차례가 있다) */
+  const free = (n: number): boolean => {
+    if (fs.existsSync(doneOf(n))) return true;
     let fd: number;
-    try { fd = fs.openSync(LOCK, "r"); } catch { return null; }
+    try { fd = fs.openSync(lockOf(n), "r"); } catch { return true; }
     try {
       const st = fs.fstatSync(fd);
       const pid = Number(fs.readFileSync(fd, "utf8"));
-      if (Date.now() - st.mtimeMs > 30_000) return st.ino;
-      if (!Number.isInteger(pid) || pid <= 0) return null;
-      try { process.kill(pid, 0); return null; } catch (e) { return (e as { code?: string }).code === "ESRCH" ? st.ino : null; }
-    } catch { return null; } finally { try { fs.closeSync(fd); } catch {} }
+      if (!Number.isInteger(pid) || pid <= 0) return Date.now() - st.mtimeMs > 30_000;
+      try { process.kill(pid, 0); return false; } catch (e) { return (e as { code?: string }).code === "ESRCH"; }
+    } catch { return false; } finally { try { fs.closeSync(fd); } catch {} }
   };
-  /** 멈춘 잠금 걷기: 이름을 바꿔 떼어 낸 뒤 판정한 그 파일(inode)인지 본다. 그사이 다른 세션이 새로 잡은 잠금이면 지우지 않고 제자리로 돌린다 */
-  const breakStale = (ino: number): void => {
-    const aside = LOCK + ".stale-" + process.pid + "-" + Math.random().toString(36).slice(2);
-    try { fs.renameSync(LOCK, aside); } catch { return; }
-    let same = false;
-    try { same = fs.statSync(aside).ino === ino; } catch {}
-    if (!same) { try { fs.linkSync(aside, LOCK); } catch {} }
-    try { fs.rmSync(aside, { force: true }); } catch {}
+  /** 다음 차례를 잡아 보기: 잡으면 그 차례, 못 잡으면 null(지금 잠금이 살아 있거나, 다른 세션이 먼저 잡았다) */
+  const take = (): number | null => {
+    const seen = turns();
+    const top = seen.length ? Math.max(...seen) : 0;
+    if (top > 0 && !free(top)) return null;
+    const mine = top + 1;
+    // pid를 다 쓴 파일을 이어 붙여 만든다: wx로 만들고 쓰면 빈 잠금을 읽는 틈이 있다
+    const tmp = lockOf(mine) + ".tmp-" + process.pid + "-" + Math.random().toString(36).slice(2);
+    fs.writeFileSync(tmp, String(process.pid));
+    try { fs.linkSync(tmp, lockOf(mine)); } catch (e) {
+      if ((e as { code?: string }).code === "EEXIST") return null;
+      throw e;
+    } finally { try { fs.rmSync(tmp, { force: true }); } catch {} }
+    // 늦게 온 세션이 이미 걷힌 옛 차례를 다시 만들었을 수 있다: 더 큰 차례가 있으면 잡지 않은 것이다(가장 큰 차례는 아무도 지우지 않아 늘 보인다)
+    if (turns().some((n) => n > mine)) { try { fs.rmSync(lockOf(mine), { force: true }); } catch {} return null; }
+    for (const n of seen) if (n < mine) { try { fs.rmSync(lockOf(n), { force: true }); fs.rmSync(doneOf(n), { force: true }); } catch {} }
+    return mine;
   };
   const tx = async (work: () => Promise<WireAnswer>): Promise<WireAnswer> => {
     fs.mkdirSync(at.where, { recursive: true });
     const span = Math.max(waitMs || 0, 10_000);
     const until = Date.now() + span;
-    for (;;) {
-      try { fs.writeFileSync(LOCK, String(process.pid), { flag: "wx" }); break; } catch (e) {
-        if ((e as { code?: string }).code !== "EEXIST") throw e;
-        const ino = staleIno();
-        if (ino !== null) { breakStale(ino); continue; }
-        if (Date.now() > until) return { error: "파일 원천 " + at.where + "의 잠금(" + LOCK + ")을 " + Math.round(span / 1000) + "초 기다려도 못 받았어요: 다른 세션이 쓰는 중이거나, 멈춘 프로세스가 남긴 잠금이면 그 파일을 지워요" };
-        nap(5 + Math.floor(Math.random() * 15));
-      }
+    let mine: number | null;
+    while ((mine = take()) === null) {
+      if (Date.now() > until) return { error: "파일 원천 " + at.where + "의 잠금(" + LOCK + ".<차례>)을 " + Math.round(span / 1000) + "초 기다려도 못 받았어요: 다른 세션이 쓰는 중이거나, 그 pid가 다른 프로그램에 다시 쓰였으면 가장 큰 차례의 잠금 파일 옆에 .done 파일을 만들어요" };
+      nap(5 + Math.floor(Math.random() * 15));
     }
-    try { return await work(); } finally { try { fs.rmSync(LOCK, { force: true }); } catch {} }
+    const held = mine;
+    try { return await work(); } finally { try { fs.writeFileSync(doneOf(held), ""); } catch {} }
   };
   return { name: "파일 원천", place: at.where, load, kids: (id) => all().filter((d) => d.parent === id), all, save, tx };
 }

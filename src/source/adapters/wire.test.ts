@@ -75,6 +75,10 @@ describe("파일 원천 길: 한 기기의 세션 여럿이 같은 때 써도 �
       `console.log(JSON.stringify({ db, row }));`,
     ]);
     const { db, row } = JSON.parse(execFileSync(process.execPath, [seed], { encoding: "utf8" })) as { db: string; row: string };
+    // 멈춘 프로세스가 남긴 잠금을 두고 시작한다: 여럿이 같은 때 그 잠금을 넘어서려 해도 한 소유자만 쓴다
+    const { spawnSync } = await import("node:child_process");
+    const { writeFileSync } = await import("node:fs");
+    writeFileSync(join(dir, "src", ".lock.9"), String(spawnSync(process.execPath, ["-e", "0"]).pid!));
     const P = 6, N = 15;
     const workers = await Promise.all(Array.from({ length: P }, (_, p) => scriptAt(dir, `w${p}.mjs`, [
       `const errors = [];`,
@@ -93,7 +97,7 @@ describe("파일 원천 길: 한 기기의 세션 여럿이 같은 때 써도 �
     expect(doc.revision).toBe(1 + P * N);
   }, 60_000);
 
-  it("멈춘 프로세스가 남긴 잠금(그 pid가 없음)은 걷고 쓴다", async () => {
+  it("멈춘 프로세스가 남긴 잠금(그 pid가 없음)은 지우지 않고 다음 차례로 넘어서 쓴다", async () => {
     const { mkdtempSync, mkdirSync, writeFileSync, existsSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
@@ -102,11 +106,30 @@ describe("파일 원천 길: 한 기기의 세션 여럿이 같은 때 써도 �
     // 끝난 프로세스의 pid: 이 pid는 이제 없다
     const gone = spawnSync(process.execPath, ["-e", "0"]).pid!;
     mkdirSync(join(dir, "src"), { recursive: true });
-    writeFileSync(join(dir, "src", ".lock"), String(gone));
+    writeFileSync(join(dir, "src", ".lock.1"), String(gone));
     const s = await scriptAt(dir, "s.mjs", [`const r = await wire.send(at, { op: "addDoc", parent: null, title: "집", body: "" }, 0); console.log(JSON.stringify({ ok: !r.error }));`]);
     expect(JSON.parse(execFileSync(process.execPath, [s], { encoding: "utf8" }))).toEqual({ ok: true });
-    expect(existsSync(join(dir, "src", ".lock"))).toBe(false);
+    expect([existsSync(join(dir, "src", ".lock.1")), existsSync(join(dir, "src", ".lock.2")), existsSync(join(dir, "src", ".lock.2.done"))]).toEqual([false, true, true]);
   });
+
+  it("먼저 끝난 소유자는 그사이 잡힌 다음 차례의 잠금을 걷지 않고, 산 pid의 잠금은 오래돼도 걷지 않는다 @intent principle:data.no-loss@2", async () => {
+    const { mkdtempSync, writeFileSync, existsSync, utimesSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { fileStore } = await import("./file-wire");
+    const where = join(mkdtempSync(join(tmpdir(), "dna-file-lock-")), "src");
+    const store = fileStore({ where, conf: {} }, 0);
+    // 거래 안에서 다음 소유자(산 pid: 이 시험 프로세스)가 2번 차례를 잡은 꼴을 둔다(앞 소유자가 멈춘 것으로 넘어선 때)
+    const r = await store.tx(async () => { writeFileSync(join(where, ".lock.2"), String(process.pid)); return { json: {} } as never; });
+    expect(r).toEqual({ json: {} });
+    expect([existsSync(join(where, ".lock.1.done")), existsSync(join(where, ".lock.2")), existsSync(join(where, ".lock.2.done"))]).toEqual([true, true, false]);
+    // 그 잠금이 1분 넘었어도 pid가 살아 있으면 다음 거래는 넘어서지 않고 기다리다 분명히 실패한다
+    const old = new Date(Date.now() - 60_000);
+    utimesSync(join(where, ".lock.2"), old, old);
+    let ran = false;
+    const late = await store.tx(async () => { ran = true; return { json: {} } as never; });
+    expect([ran, typeof (late as { error?: string }).error]).toEqual([false, "string"]);
+  }, 20_000);
 
   it("자리 id 모양은 isSourceRef와 같다(옮겨 실은 함수라 가져오지 않고 같은 글로 둔다)", async () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
