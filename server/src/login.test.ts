@@ -179,6 +179,8 @@ describe("HTTP 로그인 길", () => {
       plan: { id: "free", name: "개인 무료", known: true, reached: [], lines: [
         { id: "people", used: 1, limit: 3, reached: false }, { id: "agentKeys", used: 0, limit: 5, reached: false },
         { id: "items", used: 0, limit: 1000, reached: false }, { id: "renders", used: 0, limit: 5000, reached: false }] },
+      // 주인인 사람은 조직을 내보내고 지울 수 있다
+      acts: { export: true, erase: true },
     });
     expect((await read("/v1/items/secret-1")).status).toBe(403);
     expect((await read("/v1/index", { "neuron-org": "org-a" })).status).toBe(401);
@@ -252,7 +254,7 @@ describe("HTTP 로그인 길", () => {
     expect(first.agent).toEqual({ who: "bot", kind: "agent", role: "edit" });
     expect(first.key).toMatch(/^nk_/);
     // 받은 열쇠로 그 에이전트가 부른다
-    expect(await (await bearer(first.key, "/v1/me")).json()).toMatchObject({ org: { id: org }, who: "bot", kind: "agent", role: "edit", give: [] });
+    expect(await (await bearer(first.key, "/v1/me")).json()).toMatchObject({ org: { id: org }, who: "bot", kind: "agent", role: "edit", give: [], acts: { export: false, erase: false } });
     expect((await web(owner, "GET", "/v1/me").then((r) => r.json()) as { first: { id: string; done: boolean }[] }).first.find((s) => s.id === "agent")?.done).toBe(true);
     // 열쇠를 더 내고, 목록에는 원문 없이 둘이 보인다. 사람의 열쇠는 웹에서 내지 않는다
     const more = (await (await web(owner, "POST", "/v1/members/bot/keys")).json()) as { key: string; keyId: string };

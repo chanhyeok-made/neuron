@@ -43,4 +43,5 @@ export type Me = {
   give: string[]; propose: boolean;
   plan: { id: string; name?: string; known: boolean; reached: string[]; lines: { id: string; used: number; limit: number | null; reached: boolean }[] };
   first: { id: string; done: boolean }[];
+  acts: { export: boolean; erase: boolean };
 };

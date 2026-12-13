@@ -38,4 +38,20 @@ export type Me = {
   propose: boolean;
   /** 플랜과 칸마다 쓴 양·한도·닿았나(plan.ts가 판정): 화면은 reached가 있으면 알림 줄을 그린다. 닿아도 막지 않는다 */
   plan: PlanUse;
+  /** 조직을 내보내고 지울 수 있나(orgActs가 판정): 화면은 이것이 있을 때만 내보내기·지우기 단추를 그린다 */
+  acts: OrgActs;
 };
+
+/** 조직을 다루는 일(걸음 9): 내보내기·지우기를 할 수 있나 */
+export type OrgActs = { export: boolean; erase: boolean };
+/** 부르는 쪽의 사실: 범위 열쇠인가, 계정(서비스 열쇠면 없음), 그 종류, 조직 역할 */
+export type ActsFacts = { scoped: boolean; who: string | null; kind: "person" | "agent" | null; role: Role | null };
+/**
+ * 내보내기는 조직 주인이나 서비스 열쇠(계정 없음)가, 지우기는 주인인 사람만 한다. 범위 열쇠는 둘 다 못 한다.
+ * 문(exportOrg·eraseOrg)과 화면(me.acts)이 이 판정 하나를 같이 쓴다
+ * @intent principle:code.same-check@1 principle:code.server-judges@1
+ */
+export function orgActs(f: ActsFacts): OrgActs {
+  if (f.scoped) return { export: false, erase: false };
+  return { export: f.who === null || f.role === "owner", erase: f.who !== null && f.kind === "person" && f.role === "owner" };
+}

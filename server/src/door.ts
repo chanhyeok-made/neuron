@@ -13,7 +13,7 @@ import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
-import { firstPath, type Me, orgRole } from "./me";
+import { firstPath, type Me, orgActs, orgRole } from "./me";
 import { planUse, plans, RENDER_DAYS } from "./plan";
 import { ORG_SCOPE, type Role } from "./policy";
 import { type Caller, ID, NUMBER, WHO } from "./shapes";
@@ -451,6 +451,7 @@ export function door(sql: Sql) {
           give: await mayGive(s, c),
           propose: !!c.who && !c.readOnly,
           plan: planUse(n!.plan, { people: Number(n!.people), agentKeys: Number(n!.agent_keys), items: Number(n!.items), renders: Number(n!.renders) }),
+          acts: orgActs({ scoped: c.scope !== undefined, who: c.who ?? null, kind: m?.kind ?? null, role: orgRole(roles) }),
         };
       });
     },
@@ -525,7 +526,8 @@ export function door(sql: Sql) {
     async exportOrg(c: Caller): Promise<{ ok: true; export: OrgExport } | Blocked> {
       if (c.scope !== undefined) return { ok: false, blocked: true, reason: "범위 열쇠로는 조직을 내보내지 않아요" };
       return asOrg(c.org, async (s) => {
-        if (c.who !== undefined && (await roleOf(s, c.org, c.who)) !== "owner") return { ok: false, blocked: true, reason: "조직 주인만 내보내요" } as const;
+        const role = c.who === undefined ? null : await roleOf(s, c.org, c.who);
+        if (!orgActs({ scoped: false, who: c.who ?? null, kind: null, role }).export) return { ok: false, blocked: true, reason: "조직 주인만 내보내요" } as const;
         const rows = { orgs: await s.query<Record<string, unknown>>("select * from orgs where id = $1", [c.org]) } as Record<ExportTable, Record<string, unknown>[]>;
         for (const t of EXPORT_TABLES) rows[t] = await s.query<Record<string, unknown>>(`select * from ${t} where org_id = $1`, [c.org]);
         const [{ at }] = await s.query<{ at: string }>("select to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as at") as [{ at: string }];
@@ -542,8 +544,8 @@ export function door(sql: Sql) {
       if (c.scope !== undefined || c.who === undefined) return ownerOnly;
       const who = c.who;
       return asOrg(c.org, async (s) => {
-        const [m] = await s.query<{ kind: string }>("select kind from members where org_id = $1 and who = $2", [c.org, who]);
-        if (m?.kind !== "person" || (await roleOf(s, c.org, who)) !== "owner") return ownerOnly;
+        const [m] = await s.query<{ kind: "person" | "agent" }>("select kind from members where org_id = $1 and who = $2", [c.org, who]);
+        if (!orgActs({ scoped: false, who, kind: m?.kind ?? null, role: await roleOf(s, c.org, who) }).erase) return ownerOnly;
         if (confirm !== c.org) return { ok: false, blocked: true, reason: `지울 조직 id를 confirm에 그대로 적어요(${c.org})` } as const;
         const [{ n }] = await s.query<{ n: number }>("select neuron_erase_org() as n") as [{ n: number }];
         return { ok: true, erased: Number(n) } as const;

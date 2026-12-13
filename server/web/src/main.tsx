@@ -33,6 +33,7 @@ const PAGES: Record<string, Page> = {
   async proposal(id) { const { ProposalView, loadProposal } = await import("./views/proposals"); return <ProposalView data={await loadProposal(id!)} reload={route} />; },
   async events(p) { const { EventsView, loadEvents } = await import("./views/proposals"); return <EventsView data={await loadEvents(p)} proposal={p} />; },
   async people(_, m) { const { PeopleView, loadPeople } = await import("./views/people"); return <PeopleView data={await loadPeople(m)} me={m} />; },
+  async org(_, m) { const { OrgView } = await import("./views/org"); return <OrgView me={m} />; },
   async plan() { const { PlanView } = await import("./views/plan"); me = await get<Me>("/v1/me"); return <PlanView me={me} />; },
   async policy(scope, m) { const { PolicyView, loadPolicy } = await import("./views/policy"); return <PolicyView data={await loadPolicy(scope)} me={m} scope={scope} />; },
   async edit(id) { const { ItemForm, loadEdit } = await import("./views/item"); return <ItemForm data={await loadEdit(id!)} />; },
@@ -46,6 +47,7 @@ const NAV: [string, string, string[]][] = [
   ["정책", "#/policy", ["policy"]],
   ["사람", "#/people", ["people"]],
   ["플랜", "#/plan", ["plan"]],
+  ["조직", "#/org", ["org"]],
 ];
 
 type Screen = { body: ReactNode; inside: boolean; view: string };
