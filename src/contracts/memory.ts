@@ -50,7 +50,7 @@ export const MEMORY_SCHEMA: readonly { name: string; type: "date" | "select" | "
 /** 메모리 행 하나(칸 이름 → 값을 읽은 모양) */
 export type MemoryRow = { id: string; title: string; values: Readonly<Record<string, unknown>> };
 
-// 아래 함수는 만든 세션 스크립트에도 글로 옮겨진다(embedFunctions): 바깥 이름은 MEMORY_FIELDS·MEMORY_STATES·MEMORY_CHECKS·MEMORY_KINDS·MEMORY_MAX·MEMORY_FOLD_AT·DREAM_WHY와 서로뿐이다(bundleBasis 포함)
+// 아래 함수는 만든 세션 스크립트에도 글로 옮겨진다(embedFunctions): 바깥 이름은 MEMORY_FIELDS·MEMORY_STATES·MEMORY_CHECKS·MEMORY_KINDS·MEMORY_MAX·MEMORY_FOLD_AT·DREAM_MAX·DREAM_FOLD_MAX·DREAM_WHY와 서로뿐이다(bundleBasis 포함)
 
 /** 행을 더한 때: 원천의 생성시각(ISO 시각), 없으면 날짜. 차례(새로 더함·같은 날 안의 앞뒤)는 이것으로 가른다 */
 export function memoryAddedAt(r: MemoryRow): string {
@@ -259,6 +259,10 @@ export const DREAM_MAX = 10;
 export const DREAM_WHY = { fold: "묶지 않은 사실(색인이 물금을 넘음)", bundle: "다시 볼 묶음", fresh: "확인하지 않은 사실", oldest: "오래 확인하지 않음" } as const;
 /** 색인이 물금을 넘었을 때 꿈꾸기 한 차례에 보는 행의 상한: 세션들이 남긴 빚(묶지 않은 사실)을 하루 한 번에 갚을 만큼 */
 export const DREAM_FOLD_MAX = 30;
+/** 꿈꾸기 한 차례의 자리 수(순수): 색인이 물금을 넘었으면 빚을 갚을 만큼 더 본다. 자리의 dream과 서버의 수명 판정이 같이 쓴다 */
+export function dreamSize(over: boolean): number {
+  return over ? DREAM_FOLD_MAX : DREAM_MAX;
+}
 /** 꿈꾸기 차례 한 자리: 행, 까닭, 묶음이면 안의 쓰는 중인 사실(같은 자리에서 고치고 요약을 맞춘다), 사실이면 든 묶음 id(없으면 묶지 않음) */
 export type DreamItem = { row: MemoryRow; why: string; inside: MemoryRow[]; bundle: string | null };
 /**
@@ -296,4 +300,36 @@ export function dreamQueue(rows: readonly MemoryRow[], max: number, fold = false
   const at = (r: MemoryRow) => (seen(r) || "0000-00-00") + "|" + memoryDate(r) + "|" + memoryAddedAt(r);
   for (const r of [...facts].sort((a, b) => at(a).localeCompare(at(b)))) take(r, DREAM_WHY.oldest, max);
   return out;
+}
+/**
+ * 수명(설계 판 2 5절, 걸음 7): 사실은 처음부터 기한이 있고, 기한 안에 다시 확인되지 않으면 버릴 후보다. 기한은 저장하지 않고 계산한다(사실만 저장).
+ * 마지막으로 본 날은 확인한 날(확인함일 때)·사실이 맞던 날·더한 날 가운데 늦은 날이다. 사람이 적은 기한(expires)이 있으면 그 날이 이긴다.
+ * 묶음은 후보가 아니다(안의 사실이 각자 기한을 진다). 대체된 행도 아니다(이미 유효가 닫혔다). 정하는 것은 정책의 승인자다: 이것은 후보만 낸다
+ * @intent principle:data.facts-only@3 principle:code.pure-largest@1
+ */
+export function memoryLastSeen(r: MemoryRow): string {
+  const checked = r.values[MEMORY_FIELDS.check] === MEMORY_CHECKS.checked && typeof r.values[MEMORY_FIELDS.checkedOn] === "string" ? (r.values[MEMORY_FIELDS.checkedOn] as string).slice(0, 10) : "";
+  return [checked, memoryDate(r), memoryAddedAt(r).slice(0, 10)].reduce((a, b) => (b > a ? b : a), "");
+}
+/** 달력 날(YYYY-MM-DD)에 n일을 더한 날(순수, 그레고리력 정수 셈: 시계·시간대를 모른다) */
+export function dayAfter(day: string, n: number): string {
+  const [y0, m0, d0] = day.split("-").map(Number) as [number, number, number];
+  // 날 → 1970-01-01부터 날 수(Howard Hinnant의 days_from_civil), 더하고, 되돌린다(civil_from_days)
+  const y = m0 <= 2 ? y0 - 1 : y0, era = Math.floor(y / 400), yoe = y - era * 400;
+  const doy = Math.floor((153 * (m0 + (m0 > 2 ? -3 : 9)) + 2) / 5) + d0 - 1, doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  const z = era * 146097 + doe - 719468 + n + 719468;
+  const e2 = Math.floor(z / 146097), doe2 = z - e2 * 146097;
+  const yoe2 = Math.floor((doe2 - Math.floor(doe2 / 1460) + Math.floor(doe2 / 36524) - Math.floor(doe2 / 146096)) / 365);
+  const doy2 = doe2 - (365 * yoe2 + Math.floor(yoe2 / 4) - Math.floor(yoe2 / 100)), mp = Math.floor((5 * doy2 + 2) / 153);
+  const d = doy2 - Math.floor((153 * mp + 2) / 5) + 1, m = mp + (mp < 10 ? 3 : -9), yy = yoe2 + e2 * 400 + (m <= 2 ? 1 : 0);
+  return `${String(yy).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+/** 기한 지난 사실(순수): today는 YYYY-MM-DD, expires는 행 id → 사람이 적은 기한(YYYY-MM-DD). 기한이 이른 것부터 */
+export function memoryExpired(rows: readonly MemoryRow[], ttlDays: number, today: string, expires: ReadonlyMap<string, string> = new Map()): { row: MemoryRow; due: string }[] {
+  if (!Number.isInteger(ttlDays) || ttlDays < 1) throw new Error(`수명 일수는 1 이상의 정수예요: ${ttlDays}`);
+  const plus = (day: string, n: number) => dayAfter(day, n);
+  return liveMemory(rows).filter((r) => !isBundle(r))
+    .map((r) => { const seen = memoryLastSeen(r); return { row: r, due: expires.get(r.id) ?? (seen ? plus(seen, ttlDays) : "") }; })
+    .filter((x) => x.due !== "" && x.due <= today)
+    .sort((a, b) => a.due.localeCompare(b.due) || a.row.id.localeCompare(b.row.id));
 }

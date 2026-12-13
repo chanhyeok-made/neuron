@@ -9,7 +9,7 @@ import { assembly, sources } from "../../assembly";
 import { isSourceRef } from "../../contracts/source";
 import { DECLARATION_FILES, DECLARATION_LABEL } from "../../contracts/declaration";
 import { ignoreSessionFiles } from "../domain/session-files";
-import { bundleBasis, bundleProblems, DREAM_FOLD_MAX, DREAM_MAX, DREAM_WHY, dreamQueue, foldDue, foldedIds, foldHints, isBundle, liveMemory, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_FOLD_AT, MEMORY_KINDS, MEMORY_MAX, MEMORY_SCHEMA, MEMORY_STATES, membersOf, memoryAddedAt, memoryDate, memoryFieldsOf, memoryFreshness, memoryIndex, memoryLine, memoryRowsOf, REMEMBER_MAX, sameFact, similarFact } from "../../contracts/memory";
+import { bundleBasis, bundleProblems, DREAM_FOLD_MAX, DREAM_MAX, DREAM_WHY, dreamQueue, dreamSize, foldDue, foldedIds, foldHints, isBundle, liveMemory, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_FOLD_AT, MEMORY_KINDS, MEMORY_MAX, MEMORY_SCHEMA, MEMORY_STATES, membersOf, memoryAddedAt, memoryDate, memoryFieldsOf, memoryFreshness, memoryIndex, memoryLine, memoryRowsOf, REMEMBER_MAX, sameFact, similarFact } from "../../contracts/memory";
 import { type DnaConfig, MEMORY_MIRRORS, mirrorsMemory } from "../domain/config";
 import type { ExecutionBinding, Facts } from "../domain/facts";
 import type { DnaModule, Need } from "../domain/module";
@@ -168,7 +168,7 @@ const C = ${JSON.stringify(conf)};
 const MEMORY_FIELDS = ${JSON.stringify(MEMORY_FIELDS)}, MEMORY_STATES = ${JSON.stringify(MEMORY_STATES)}, MEMORY_CHECKS = ${JSON.stringify(MEMORY_CHECKS)}, MEMORY_KINDS = ${JSON.stringify(MEMORY_KINDS)}, MEMORY_SCHEMA = ${JSON.stringify(MEMORY_SCHEMA)};
 const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
 ${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, DNA_NAMES })}
-${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, sameFact, similarFact, staleDna, missingDna, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, ...harnessTableFunctions(assembly().harnesses.scripts)])}
+${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleDna, missingDna, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 // 키: 환경 변수, 없으면 이 기기의 키 파일(사람 기기에서 연 세션: Claude·Codex), 둘 다 없으면 키 없이(클라우드면 네트워크 시크릿이 붙인다)
 const { readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
@@ -756,7 +756,7 @@ async function dream(args) {
   if (m.doc) fail("메모리가 아직 문서예요: node ${SESSION_FILE} migrate로 데이터베이스로 옮겨요");
   // 색인이 물금을 넘었으면 묶지 않은 사실(세션들이 남긴 빚)이 먼저고, --max를 주지 않았으면 더 많이 본다
   const over = memoryIndex(m.intro, m.rows).size > MEMORY_FOLD_AT;
-  if (over && !args.includes("--max")) max = DREAM_FOLD_MAX;
+  if (!args.includes("--max")) max = dreamSize(over);
   const q = dreamQueue(m.rows, max, over);
   if (!q.length) { stdout.write("꿈꾸기: 쓰는 중인 메모리 행이 없어요\\n"); return; }
   const live = liveMemory(m.rows), folded = foldedIds(m.rows), loose = live.filter((r) => !isBundle(r) && !folded.has(r.id)).length;

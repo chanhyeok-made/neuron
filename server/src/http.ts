@@ -206,6 +206,14 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         return send(res, 200, render(v, items, links));
       }
       if (caller.readOnly && req.method !== "GET") return send(res, 403, { error: "읽기만 허락한 확인표예요(scope read)" });
+      const life = /^\/v1\/memory\/([^/]+)\/lifecycle$/.exec(url.pathname);
+      if (life) {
+        const book = decodeURIComponent(life[1]!);
+        if (!ID.test(book)) return send(res, 400, { error: `책 id 모양이 아니에요: ${book}` });
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        const g = await d.memoryLifecycle(caller, book);
+        return send(res, g.ok ? 200 : g.reason ? 409 : 403, g);
+      }
       const mem = /^\/v1\/memory\/([^/]+)$/.exec(url.pathname);
       if (mem) {
         const book = decodeURIComponent(mem[1]!);

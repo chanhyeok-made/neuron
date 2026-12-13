@@ -8,6 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import { type MemoryRow, memoryIndex } from "../../src/contracts/memory";
 import { approval } from "./approval";
+import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
@@ -71,6 +72,13 @@ export const hashKey = (raw: string) => createHash("sha256").update(raw).digest(
 
 type Row = { id: string; kind: string; line: string; body: Record<string, unknown>; scope_id: string | null; rev: number };
 const itemOf = (r: Row): Item => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id, rev: r.rev });
+
+/** 조직의 수명 설정: 항목이 없으면 틀의 기본(재기만), 있으면 그 값, 모양이 틀리면 까닭 */
+function lifecycleNow(r: Row | undefined): Lifecycle | string {
+  if (!r) return { ttlDays: DEFAULT_TTL_DAYS, propose: false, from: "default" };
+  const v = lifecycleIn(r.body);
+  return typeof v === "string" ? `수명 항목 ${LIFECYCLE_ID}: ${v}` : { ...v, from: "item" };
+}
 
 export function door(sql: Sql) {
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
@@ -320,6 +328,24 @@ export function door(sql: Sql) {
       const mem = rows.filter((r) => r.kind === MEMORY_KIND).map((r) => ({ r, b: r.body as unknown as MemoryItemBody })).sort((x, y) => x.b.order - y.b.order);
       const back: MemoryRow[] = mem.map(({ r, b }) => ({ id: r.id, title: r.line, values: b.values }));
       return { ok: true, count: back.length, ...memoryIndex(String(head.body.intro ?? ""), back) };
+    },
+    /**
+     * 수명 판정(걸음 7): 책 하나의 기한 지난 사실·물금·돌아보기 차례. 판정은 lifecycle.ts 하나이고, 오늘은 DB 시계다.
+     * 수명 항목(lifecycle:memory)이 없으면 틀의 기본 일수로 재고 제안은 꺼 둔다. 항목 모양이 틀리면 짐작하지 않고 막는다
+     * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
+     */
+    async memoryLifecycle(c: Caller, book: string): Promise<({ ok: true } & LifecycleOut) | { ok: false; blocked: true; reason?: string }> {
+      return asOrg(c.org, async (s) => {
+        const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = $3)", [c.org, book, LIFECYCLE_ID]);
+        const head = rows.find((r) => r.id === book && r.kind === MEMORY_BOOK_KIND);
+        if (!head) return { ok: false, blocked: true } as const;
+        const life = lifecycleNow(rows.find((r) => r.id === LIFECYCLE_ID && r.kind === LIFECYCLE_KIND));
+        if (typeof life === "string") return { ok: false, blocked: true, reason: life } as const;
+        const [{ today }] = await s.query<{ today: string }>("select to_char(current_date, 'YYYY-MM-DD') as today") as [{ today: string }];
+        const mem = rows.filter((r) => r.kind === MEMORY_KIND && r.scope_id === book).map((r) => ({ r, b: r.body as unknown as MemoryItemBody & { state?: unknown } })).sort((x, y) => x.b.order - y.b.order);
+        const lifeRows: LifeRow[] = mem.map(({ r, b }) => ({ id: r.id, title: r.line, values: b.values, expires: typeof b.expires === "string" ? b.expires : null, retired: b.state === "retired" }));
+        return { ok: true, ...lifecycleOf(String(head.body.intro ?? ""), lifeRows, life, today) } as const;
+      });
     },
     /**
      * 색인(늘 싣는 쪽): 본문 없이 id·종류·한 줄·판과, 항목 칸 둘(출처 body.source, 상태 body.state)만 준다. 전문은 getItem으로 하나씩.
