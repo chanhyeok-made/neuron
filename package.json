@@ -1,6 +1,6 @@
 {
   "name": "swdid-dna",
-  "version": "0.542.0",
+  "version": "0.543.0",
   "description": "새 프로젝트의 기본 틀(에이전트 지시·훅·권한, 의도 온톨로지, 작업 기록, CI)과 플랫폼 도구(App Store Connect 등). 칸마다 따로 켜고, 부분만 가져다 써도 된다",
   "license": "Apache-2.0",
   "private": true,
@@ -32,19 +32,29 @@
     "test": "vitest run",
     "typecheck": "tsc",
     "check": "tsc && vitest run",
-    "build:server": "tsx server/scripts/build.ts"
+    "build:server": "tsx server/scripts/build.ts",
+    "build:web": "tsx server/scripts/build-web.ts"
   },
   "dependencies": {
     "tsx": "^4.23.15"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "0.7.23",
+    "@astryxdesign/core": "0.7.23",
+    "@astryxdesign/theme-neutral": "0.7.23",
     "@electric-sql/pglite": "^0.6.2",
+    "@lucasmarkes/hairline": "0.5.1",
+    "@stylexjs/stylex": "0.19.2",
     "@swdid/neuron": "file:",
     "@types/node": "^22.20.4",
     "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "embedded-postgres": "18.7.0-beta.19",
     "esbuild": "^0.28.2",
     "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "swdid-dna": "file:",
     "typescript": "5.9.3",
     "vitest": "^5.0.2"

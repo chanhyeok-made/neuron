@@ -1,0 +1,86 @@
+/**
+ * 쪽들이 같이 쓰는 그리기 조각: 값·때·표지·표·빈 상태·쪽 머리. Astryx 부품 위에 얇게 둔다.
+ * 받은 글은 모두 React 글로 넣는다(dangerouslySetInnerHTML을 쓰지 않는다: 항목 글이 스크립트가 되지 않게, CSP도 같은 뜻).
+ */
+import { Badge } from "@astryxdesign/core/Badge";
+import { BreadcrumbItem, Breadcrumbs } from "@astryxdesign/core/Breadcrumbs";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Table, type TableColumn } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { Basket, Drawer, Hub, Plug, Query } from "@lucasmarkes/hairline/react";
+import type { ReactNode } from "react";
+import { enc } from "./api";
+import type { Tone } from "./words";
+
+/** 지금 읽는 사람에게 알리기(화면 밖 aria-live 줄, index.html의 #live) */
+export const say = (t: string) => { const l = document.getElementById("live"); if (l) l.textContent = t; };
+
+const ID_LIKE = /^[a-z]+:[\w.-]+$/;
+export const IdLink = ({ id }: { id: string }) => <a className="mono" href={"#/item/" + enc(id)}>{id}</a>;
+export const Mono = ({ children }: { children: ReactNode }) => <span className="mono">{children}</span>;
+export const Muted = ({ children }: { children: ReactNode }) => <span className="muted">{children}</span>;
+
+/** 값 그리기: 빈 값은 —, 글 목록은 낱낱이(항목 id 모양이면 링크), 그 밖의 묶음은 JSON */
+export function Val({ v }: { v: unknown }): ReactNode {
+  if (v === null || v === undefined || v === "") return <Muted>—</Muted>;
+  const one = (x: unknown) => (typeof x === "string" && ID_LIKE.test(x) ? <IdLink id={x} /> : <span>{String(x)}</span>);
+  if (Array.isArray(v) && v.every((x) => typeof x !== "object")) return <ul className="vals">{v.map((x, i) => <li key={i}>{one(x)}</li>)}</ul>;
+  if (typeof v === "object") return <pre>{JSON.stringify(v, null, 2)}</pre>;
+  return one(v);
+}
+export function When({ v }: { v: string | null | undefined }) {
+  const d = new Date(v ?? "");
+  if (!v || isNaN(d.getTime())) return <Val v={v} />;
+  return <time dateTime={v} title={v}>{d.toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })}</time>;
+}
+
+const BADGE = { ok: "success", warn: "warning", bad: "error" } as const;
+/** 표지: 상태·종류 한 낱말(Astryx Badge). tag 칸은 화면 점검이 읽는 표지다 */
+export const Tag = ({ label, tone }: { label: string; tone?: Tone }) => (
+  <span className={tone ? "tag " + tone : "tag"}><Badge label={label} variant={tone ? BADGE[tone] : "neutral"} /></span>
+);
+
+/** 표: 열마다 이름과 값. 첫 열(key)에 그 줄을 여는 링크를 둔다(Astryx Table은 줄 누르기를 두지 않는다) */
+export type Col<T> = { name: string; get: (r: T) => ReactNode; num?: boolean; key?: boolean; width?: TableColumn<Record<string, unknown>>["width"] };
+export function Grid<T>({ caption, cols, rows, rowKey }: { caption: string; cols: Col<T>[]; rows: T[]; rowKey: (r: T, i: number) => string }) {
+  const data = rows.map((r, i) => ({ __id: rowKey(r, i), r }));
+  const columns: TableColumn<(typeof data)[number]>[] = cols.map((c, i) => ({
+    key: "c" + i, header: c.name, align: c.num ? "end" : "start", ...(c.width ? { width: c.width } : {}),
+    renderCell: (d) => <span className={c.key ? "key" : undefined}>{wrap(c.get(d.r))}</span>,
+  }));
+  return <div className="grid" role="group" aria-label={caption}><Table data={data} columns={columns} idKey="__id" hasHover density="balanced" /></div>;
+}
+const wrap = (v: ReactNode) => (v === null || v === undefined || v === "" ? <Muted>—</Muted> : v);
+
+/** 빈 상태에 두는 선 그림(Hairline): 쪽마다 뜻이 맞는 그림 하나, 장식이라 읽지 않는다 */
+const FIGURES = { drawer: Drawer, hub: Hub, plug: Plug, query: Query, basket: Basket } as const;
+export type FigureName = keyof typeof FIGURES;
+export function Figure({ name, size = 168 }: { name: FigureName; size?: number }) {
+  const F = FIGURES[name];
+  return <div className="figure" aria-hidden="true" style={{ width: size }}><F intensity={0.6} play={false} /></div>;
+}
+export function Empty({ title, why, figure = "drawer", actions }: { title: string; why: string; figure?: FigureName; actions?: ReactNode }) {
+  return <div className="empty" role="status"><EmptyState title={title} description={why} icon={<Figure name={figure} />} headingLevel={2} actions={actions} /></div>;
+}
+
+/** 쪽 머리: 이동 경로·제목(h1 하나)·한 줄 설명·오른쪽 동작 */
+export function Head({ title, sub, crumbs, actions, meta }: { title: string; sub?: ReactNode; crumbs?: [string, string][]; actions?: ReactNode; meta?: ReactNode }) {
+  return (
+    <header className="head">
+      {crumbs ? <nav className="crumb" aria-label="위치"><Breadcrumbs separator="›">{crumbs.map(([t, h]) => <BreadcrumbItem key={h} href={h}>{t}</BreadcrumbItem>)}</Breadcrumbs></nav> : null}
+      <div className="head-row">
+        <div className="head-text">
+          <h1 tabIndex={-1}>{title}</h1>
+          {meta ? <div className="meta">{meta}</div> : null}
+          {sub ? <Text type="supporting" color="secondary" display="block">{sub}</Text> : null}
+        </div>
+        {actions ? <div className="acts">{actions}</div> : null}
+      </div>
+    </header>
+  );
+}
+/** 구역 제목: 빈 구역은 "· 없음"으로 줄인다 */
+export const H2 = ({ children, n, counted = true }: { children: string; n?: number; counted?: boolean }) =>
+  <h2>{children}{n === undefined ? "" : n ? (counted ? " " + n : "") : " · 없음"}</h2>;
+
+export const Raw = ({ v }: { v: unknown }) => <details className="raw"><summary>받은 그대로 보기(JSON)</summary><pre>{JSON.stringify(v, null, 2)}</pre></details>;

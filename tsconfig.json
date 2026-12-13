@@ -10,7 +10,8 @@
     "noEmit": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
+    "jsx": "react-jsx",
     "types": ["node"]
   },
-  "include": ["src", "server", "neuron.config.ts", "vitest.config.ts", "vitest.tmp.ts"]
+  "include": ["src", "server", "neuron.config.ts", "vitest.config.ts", "vitest.tmp.ts", "vitest.web.ts"]
 }

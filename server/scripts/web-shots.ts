@@ -124,7 +124,7 @@ async function js<T>(expr: string): Promise<T> {
   if (r.exceptionDetails) throw new Error(`화면 스크립트 실패: ${JSON.stringify(r.exceptionDetails).slice(0, 300)}`);
   return r.result.value;
 }
-const settle = async () => { for (let i = 0; i < 50; i++) { if (await js<boolean>(`!document.querySelector("[aria-busy=true]") && !!document.querySelector("main h1")`)) return; await new Promise((r) => setTimeout(r, 60)); } };
+const settle = async () => { for (let i = 0; i < 50; i++) { if (await js<boolean>(`!document.querySelector("[aria-busy=true]") && !!document.querySelector("[role=main] h1")`)) return; await new Promise((r) => setTimeout(r, 60)); } };
 await cdp("Page.enable");
 await cdp("Runtime.enable");
 
@@ -146,10 +146,10 @@ const PAGES: Page[] = [
   { name: "14-first-policy", key: FOUNDER_KEY, hash: "#/policy" },
   { name: "15-people", key: TEAM_KEY, hash: "#/people" },
   // 초대 링크 만들기를 누른 뒤: 링크는 이때 한 번만 보인다
-  { name: "16-invite-made", key: TEAM_KEY, hash: "#/people", before: `(async () => { document.getElementById("iw").value = "hana"; document.querySelector("form.invite button").click();
+  { name: "16-invite-made", key: TEAM_KEY, hash: "#/people", before: `(async () => { fill(document.querySelector("form.invite input"), "hana"); document.querySelector("form.invite button[type=submit]").click();
     for (let i = 0; i < 50 && !document.querySelector(".made"); i++) await new Promise((r) => setTimeout(r, 60)); })()` },
   // 에이전트 잇기를 누른 뒤: 열쇠는 이때 한 번만 보인다(사진마다 새 이름)
-  { name: "18-agent-made", key: TEAM_KEY, hash: "#/people", before: `(async () => { document.getElementById("aw").value = "notes-" + Date.now().toString(36); document.querySelector("form.agent button").click();
+  { name: "18-agent-made", key: TEAM_KEY, hash: "#/people", before: `(async () => { fill(document.querySelector("form.agent input"), "notes-" + Date.now().toString(36)); document.querySelector("form.agent button[type=submit]").click();
     for (let i = 0; i < 50 && !document.querySelector(".made pre"); i++) await new Promise((r) => setTimeout(r, 60));
     document.querySelector(".made pre")?.closest(".made")?.scrollIntoView({ block: "center" }); })()` },
   // 초대 링크로 왔지만 로그인 전: 로그인 단추만(열쇠 칸 없음)
@@ -170,9 +170,12 @@ async function open(pg: Page) {
   // 화면 스크립트가 다 실릴 때까지(route가 생길 때까지) 기다린다
   for (let i = 0; i < 50 && !(await js<boolean>(`document.readyState === "complete" && typeof route === "function"`).catch(() => false)); i++) await new Promise((r) => setTimeout(r, 60));
   // 같은 주소(해시만 다름)로 가면 쪽을 다시 싣지 않으므로 앞 쪽의 나(me)를 비운다
-  await js(`sessionStorage.clear(); localStorage.clear(); me = null; ${pg.key ? `sessionStorage.setItem("neuron-key", ${JSON.stringify(pg.key)});` : ""} ${pg.invite ? `sessionStorage.setItem("neuron-invite", ${JSON.stringify(pg.invite)});` : ""} const h = window.onhashchange; window.onhashchange = null; location.hash = ${JSON.stringify(pg.hash || "#/")}; setTimeout(() => { window.onhashchange = h; }, 100); route(); true`);
+  await js(`sessionStorage.clear(); localStorage.clear(); ${pg.key ? `sessionStorage.setItem("neuron-key", ${JSON.stringify(pg.key)});` : ""} ${pg.invite ? `sessionStorage.setItem("neuron-invite", ${JSON.stringify(pg.invite)});` : ""} const h = window.onhashchange; window.onhashchange = null; location.hash = ${JSON.stringify(pg.hash || "#/")}; setTimeout(() => { window.onhashchange = h; }, 100); reopen(); true`);
   // 주소를 바꿀 때 hashchange로 route가 한 번 더 돌면 포커스를 뺏으므로 위에서 잠시 끈다
   await settle();
+  // 점검이 쓰는 손: React 칸은 값을 넣고 input 사건을 내야 받는다, 칸은 보이는 label 글로 찾는다(Astryx 칸은 id를 받지 않는다)
+  await js(`window.fill = (i, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true })); };
+    window.labelled = (t) => [...document.querySelectorAll("[role=main] label")].find((l) => l.textContent.trim().replace(/\\s*[∙·*]\\s*필수$/, "") === t)?.control || null; true`);
   if (pg.before) await js(pg.before);
 }
 
@@ -192,19 +195,19 @@ for (const [size, m] of Object.entries(SIZES)) {
       const where = `${size} ${pg.name}`;
       // 점검: 한 판(밝은)에서 쪽마다
       const r = await js<{ overflow: number; small: string[]; h1: number; lang: string; unlabeled: number; thNoScope: number; hasState: boolean; misaligned: string[] }>(`(() => {
-        const vis = (e) => { const b = e.getBoundingClientRect(); const s = getComputedStyle(e); return b.width > 0 && b.height > 0 && s.visibility !== "hidden" && !e.closest(".sr") && !e.classList.contains("skip"); };
+        const vis = (e) => { const b = e.getBoundingClientRect(); const s = getComputedStyle(e); return b.width > 1 && b.height > 1 && s.visibility !== "hidden" && !e.closest(".sr") && !e.classList.contains("skip"); };
         return {
           overflow: document.documentElement.scrollWidth - innerWidth,
           small: [...document.querySelectorAll("a,button,input,summary")].filter(vis).filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.tagName + ":" + (e.textContent || e.id).trim().slice(0, 20)),
           h1: document.querySelectorAll("h1").length,
           lang: document.documentElement.lang,
-          unlabeled: [...document.querySelectorAll("input")].filter((i) => !document.querySelector('label[for="' + i.id + '"]')).length,
+          unlabeled: [...document.querySelectorAll("input")].filter((i) => i.type !== "hidden" && !i.labels?.length && !i.getAttribute("aria-label") && !i.getAttribute("aria-labelledby")).length,
           thNoScope: document.querySelectorAll("th:not([scope])").length,
           hasState: !!document.querySelector(".empty,.state,.gate,[aria-busy=true],table,dl.kv,ul.rel,form"),
           // 왼쪽 줄: 제목과 표 첫 열 글자·이동 경로가 같은 선에서 시작한다
-          misaligned: (() => { const h = document.querySelector("main h1:not(.sr)"); if (!h || h.closest(".state,.gate")) return []; const x = h.getBoundingClientRect().left;
+          misaligned: (() => { const h = document.querySelector("[role=main] h1:not(.sr)"); if (!h || h.closest(".state,.gate")) return []; const x = h.getBoundingClientRect().left;
             const at = (e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft);
-            return [...document.querySelectorAll("main th:first-child, main thead ~ tbody td:first-child, main .crumb > :first-child")].filter(vis).filter((e) => getComputedStyle(e).display !== "block" || e.tagName !== "TD" || innerWidth > 720).filter((e) => Math.abs(at(e) - x) > 1).map((e) => e.tagName + ":" + Math.round(at(e) - x) + "px").slice(0, 3); })(),
+            return [...document.querySelectorAll("[role=main] th:first-child, [role=main] thead ~ tbody td:first-child, [role=main] .crumb > :first-child")].filter(vis).filter((e) => getComputedStyle(e).display !== "block" || e.tagName !== "TD" || innerWidth > 720).filter((e) => Math.abs(at(e) - x) > 1).map((e) => e.tagName + ":" + Math.round(at(e) - x) + "px").slice(0, 3); })(),
         }; })()`);
       if (r.overflow > 0) fail(where, `가로로 ${r.overflow}px 넘쳐요`);
       if (size === "phone" && r.small.length) fail(where, `44px보다 작은 누를 곳: ${r.small.slice(0, 5).join(", ")}`);
@@ -237,10 +240,17 @@ if (!first.empty) fail("13-first-path", "빈 색인 상태가 없어요");
 if ((await js<number>(`document.querySelectorAll('ol.first a[href="#/people"]').length`)) !== 2) fail("13-first-path", "주인에게 에이전트 잇기·사람 초대 길이 없어요");
 // 사람 쪽(걸음 5b·5g): 구성원 셋(사람 둘·에이전트 하나), 역할은 서버가 허락한 셋만, 초대·열쇠 상태가 사람 말로, 열린 초대·쓰는 열쇠만 거두기·끊기
 await open(PAGES.find((x) => x.name === "15-people")!);
-const ppl = await js<{ tables: number; members: number; more: number; agents: number; roles: string[]; agentRoles: string[]; states: string[]; revoke: number; keys: string[]; cut: number }>(`(() => { const t = document.querySelectorAll("main table");
+const ppl = await js<{ tables: number; members: number; more: number; agents: number; roles: string[]; agentRoles: string[]; states: string[]; revoke: number; keys: string[]; cut: number }>(`(() => { const t = document.querySelectorAll("[role=main] table");
   const tags = (i) => (t[i] ? [...t[i].querySelectorAll("tbody .tag")].map((e) => e.textContent) : []), btns = (i, w) => (t[i] ? [...t[i].querySelectorAll("tbody button")].filter((b) => b.textContent === w).length : 0);
-  return { tables: t.length, members: t[0] ? t[0].querySelectorAll("tbody tr").length : 0, more: btns(0, "열쇠 내기"), agents: t[0] ? [...t[0].querySelectorAll("tbody .tag")].filter((e) => e.textContent === "에이전트").length : 0, roles: [...document.querySelectorAll("#ir option")].map((o) => o.textContent),
-    agentRoles: [...document.querySelectorAll("#ar option")].map((o) => o.textContent), states: tags(1), revoke: btns(1, "거두기"), keys: tags(2), cut: btns(2, "끊기") }; })()`);
+  return { tables: t.length, members: t[0] ? t[0].querySelectorAll("tbody tr").length : 0, more: btns(0, "열쇠 내기"), agents: t[0] ? [...t[0].querySelectorAll("tbody .tag")].filter((e) => e.textContent === "에이전트").length : 0, roles: [], agentRoles: [], states: tags(1), revoke: btns(1, "거두기"), keys: tags(2), cut: btns(2, "끊기") }; })()`);
+// 역할 고르기(Astryx Selector)는 열어야 고를 것(option)이 생긴다: 열어 읽고 닫는다
+const optionsOf = (form: string) => js<string[]>(`(async () => { const c = document.querySelector(${JSON.stringify(form + " [role=combobox]")}); if (!c) return [];
+  const list = () => document.getElementById(c.getAttribute("aria-controls") || "");
+  c.click(); for (let i = 0; i < 30 && !list()?.querySelector("[role=option]"); i++) await new Promise((r) => setTimeout(r, 30));
+  const o = [...(list()?.querySelectorAll("[role=option]") || [])].map((e) => e.textContent.trim()); c.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  for (let i = 0; i < 30 && list()?.querySelector("[role=option]"); i++) await new Promise((r) => setTimeout(r, 30)); return o; })()`);
+ppl.roles = await optionsOf("form.invite");
+ppl.agentRoles = await optionsOf("form.agent");
 // 18-agent-made가 먼저 찍히며 에이전트가 늘어나므로 수는 사진 수에 기대지 않고 견준다
 if (ppl.tables !== 3 || ppl.members < 3 || ppl.members - ppl.agents !== 2) fail("15-people", `구성원 표(사람 둘·에이전트)·초대 표·열쇠 표가 있어야 해요(표 ${ppl.tables}, 구성원 ${ppl.members}, 에이전트 ${ppl.agents})`);
 if (!ppl.agents || ppl.more !== ppl.agents) fail("15-people", `열쇠 내기는 에이전트 줄마다 하나여야 해요(에이전트 ${ppl.agents}, 단추 ${ppl.more})`);
@@ -255,7 +265,7 @@ await open(PAGES.find((x) => x.name === "17-invite-login")!);
 const inv = await js<{ login: boolean; keyForm: boolean; kept: boolean }>(`({ login: !!document.querySelector('.gate a[href="/web/auth/login"]'), keyForm: !!document.querySelector(".gate form"), kept: !!sessionStorage.getItem("neuron-invite") })`);
 if (!inv.login || inv.keyForm || !inv.kept) fail("17-invite-login", `로그인 단추만 있고 초대 글은 남아야 해요(로그인 ${inv.login}, 열쇠 칸 ${inv.keyForm}, 남음 ${inv.kept})`);
 await open(PAGES.find((x) => x.name === "14-first-policy")!);
-const pol = await js<{ rows: number; jsonOutside: number; text: string }>(`({ rows: document.querySelectorAll("tbody tr").length, jsonOutside: [...document.querySelectorAll("main pre")].filter((e) => !e.closest("details")).length, text: document.querySelector("tbody").textContent })`);
+const pol = await js<{ rows: number; jsonOutside: number; text: string }>(`({ rows: document.querySelectorAll("tbody tr").length, jsonOutside: [...document.querySelectorAll("[role=main] pre")].filter((e) => !e.closest("details")).length, text: document.querySelector("tbody").textContent })`);
 if (pol.rows !== 3 || pol.jsonOutside) fail("14-first-policy", `정책은 줄 셋을 JSON 없이 그려야 해요(줄 ${pol.rows}, 드러난 JSON ${pol.jsonOutside})`);
 for (const want of ["그 밖의 모든 바꿈", "관리·주인 중 1명 승인", "아무 사람 중 1명 승인", "정책 고치기"]) if (!pol.text.includes(want)) fail("14-first-policy", `사람 말 "${want}"이 없어요`);
 
@@ -263,36 +273,36 @@ for (const want of ["그 밖의 모든 바꿈", "관리·주인 중 1명 승인"
 const waitFor = async (sel: string) => { for (let i = 0; i < 50 && !(await js<boolean>(`!document.querySelector("[aria-busy=true]") && !!document.querySelector(${JSON.stringify(sel)})`)); i++) await new Promise((r) => setTimeout(r, 60)); };
 // 제안(걸음 5c): 내 차례가 먼저, 받음·돌려보냄은 서버가 허락한 쪽에만, 고치기는 지금 값을 채운 꼴, 혼자인 조직은 길을 알림
 await open(PAGES.find((x) => x.name === "19-proposals-mine")!);
-await waitFor("main table");
-const inbox = await js<{ heads: string[]; firstRow: string }>(`({ heads: [...document.querySelectorAll("main h2")].map((e) => e.textContent), firstRow: document.querySelector("main table tbody tr")?.textContent || "" })`);
+await waitFor("[role=main] table");
+const inbox = await js<{ heads: string[]; firstRow: string }>(`({ heads: [...document.querySelectorAll("[role=main] h2")].map((e) => e.textContent), firstRow: document.querySelector("[role=main] table tbody tr")?.textContent || "" })`);
 if (inbox.heads[0] !== "내 차례 1" || !inbox.heads.includes("다른 제안 1") || !inbox.firstRow.includes("rule:team.review")) fail("19-proposals-mine", `내 차례(고치기 하나)가 먼저, 다른 제안 하나가 아래여야 해요: ${inbox.heads.join(" / ")} · ${inbox.firstRow.slice(0, 60)}`);
 await open(PAGES.find((x) => x.name === "20-proposal-decide")!);
 await waitFor(".decide");
-const dec = await js<{ btns: string[]; change: string }>(`({ btns: [...document.querySelectorAll(".decide button")].map((b) => b.textContent), change: document.querySelector("main table")?.textContent || "" })`);
+const dec = await js<{ btns: string[]; change: string }>(`({ btns: [...document.querySelectorAll(".decide button")].map((b) => b.textContent), change: document.querySelector("[role=main] table")?.textContent || "" })`);
 if (dec.btns.join(",") !== "받음,돌려보냄") fail("20-proposal-decide", `받음·돌려보냄 단추가 있어야 해요: ${dec.btns.join(",")}`);
 if (!dec.change.includes("한 사람이 본다") || !dec.change.includes("두 사람이 본다")) fail("20-proposal-decide", "바뀌는 것에 지금 값과 제안 값이 같이 있어야 해요");
 await open(PAGES.find((x) => x.name === "21-edit")!);
 await waitFor("form.propose");
 // 고치기는 id·종류를 바꾸지 않는다(칸이 없고 머리에 보인다), 한 줄과 본문 칸은 지금 값
-const ed = await js<{ id: string; line: string; fields: number }>(`({ id: document.getElementById("fi") ? "칸 있음" : document.querySelector("main h1").textContent + document.querySelector("main").textContent, line: document.getElementById("fl")?.value || "", fields: document.querySelectorAll("form.propose .field").length })`);
+const ed = await js<{ id: string; line: string; fields: number }>(`({ id: labelled("id") ? "칸 있음" : document.querySelector("[role=main] h1").textContent + document.querySelector("[role=main]").textContent, line: labelled("한 줄")?.value || "", fields: document.querySelectorAll("form.propose .field").length })`);
 if (!ed.id.includes("rule:team.review") || ed.line !== "합치기 전에 한 사람이 본다" || ed.fields !== 2) fail("21-edit", `고치기는 지금 값을 채워야 해요(${ed.id}, ${ed.line}, 칸 ${ed.fields})`);
 await open(PAGES.find((x) => x.name === "24-proposal-solo")!);
 await waitFor("dl");
-const nob = await js<{ text: string; btns: number; people: number }>(`({ text: document.querySelector("main").textContent, btns: document.querySelectorAll(".decide button").length, people: document.querySelectorAll('main a[href="#/people"]').length })`);
+const nob = await js<{ text: string; btns: number; people: number }>(`({ text: document.querySelector("[role=main]").textContent, btns: document.querySelectorAll(".decide button").length, people: document.querySelectorAll('[role=main] a[href="#/people"]').length })`);
 if (!nob.text.includes("혼자 정해요") || nob.text.includes("승인할 수 있는 사람이 없어요") || !nob.people || nob.btns !== 2) fail("24-proposal-solo", `혼자인 조직은 주인이 받음·돌려보냄으로 혼자 정하고 사람 쪽 길도 알려야 해요(단추 ${nob.btns}, 길 ${nob.people})`);
 // 플랜(걸음 5d): 칸 넷을 쓴 양·한도로, 닿지 않으면 알림 줄이 없고, 닿으면 그 칸이 닿음이고 어느 쪽에서나 알림 줄이 플랜으로 이끈다
 await open(PAGES.find((x) => x.name === "25-plan")!);
-await waitFor("main table");
-const pl = await js<{ rows: string[]; limit: boolean }>(`({ rows: [...document.querySelectorAll("main tbody tr")].map((r) => r.textContent), limit: !document.getElementById("limit").hidden })`);
+await waitFor("[role=main] table");
+const pl = await js<{ rows: string[]; limit: boolean }>(`({ rows: [...document.querySelectorAll("[role=main] tbody tr")].map((r) => r.textContent), limit: !document.getElementById("limit").hidden })`);
 // 팀 조직은 18-agent-made가 사진마다 에이전트를 더해 열쇠 한도에 닿을 수 있으므로, 알림 줄이 없는 것은 빈 조직 첫 길에서 본다
 if (pl.rows.length !== 4 || !pl.rows[0]!.includes("사람 자리") || !pl.rows[0]!.includes("3명")) fail("25-plan", `칸 넷(사람 자리 한도 3명)이어야 해요: ${pl.rows.join(" / ")}`);
 await open(PAGES.find((x) => x.name === "13-first-path")!);
 if (!(await js<boolean>(`document.getElementById("limit").hidden`))) fail("13-first-path", "한도에 닿지 않은 조직에 알림 줄이 있어요");
 for (const name of ["26-plan-reached", "27-index-reached"]) {
   await open(PAGES.find((x) => x.name === name)!);
-  await waitFor("main table, main .empty, main ol.first");
+  await waitFor("[role=main] table, [role=main] .empty, [role=main] ol.first");
   const lim = await js<{ text: string; go: number; reached: string }>(`({ text: document.getElementById("limit").hidden ? "" : document.getElementById("limit").textContent, go: document.querySelectorAll('#limit a[href="#/plan"]').length,
-    reached: [...document.querySelectorAll("main tbody tr")].filter((r) => r.textContent.includes("닿음")).map((r) => r.querySelector("td").textContent).join(",") })`);
+    reached: [...document.querySelectorAll("[role=main] tbody tr")].filter((r) => r.textContent.includes("닿음")).map((r) => r.querySelector("td").textContent).join(",") })`);
   if (!lim.text.includes("에이전트 열쇠") || !lim.text.includes("막지는 않") || lim.go !== 1) fail(name, `알림 줄이 닿은 칸(에이전트 열쇠)과 플랜 길을 알려야 해요: "${lim.text}"`);
   if (name === "26-plan-reached" && lim.reached !== "에이전트 열쇠") fail(name, `닿은 칸은 에이전트 열쇠 하나여야 해요: ${lim.reached}`);
 }
@@ -305,15 +315,19 @@ const seen: string[] = [];
 for (let i = 0; i < 12; i++) {
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
-  const f = await js<{ label: string; outline: string }>(`(() => { const e = document.activeElement; const ring = e.closest("tr.go") || e; return { label: e.tagName + ":" + (e.textContent || e.id || "").trim().slice(0, 16), outline: getComputedStyle(ring).outlineStyle }; })()`);
+  // 링: 그 요소와 감싼 칸 세 겹(Astryx 입력은 감싼 칸이 focus-within으로 테를 그린다)의 outline·box-shadow·테 색이 포커스를 뺐을 때와 다르다
+  const f = await js<{ label: string; ring: boolean }>(`(async () => { const e = document.activeElement; const wait = () => new Promise((r) => setTimeout(r, 250));
+    const look = () => { const out = []; for (let x = e, i = 0; x && i < 4; x = x.parentElement, i++) { const s = getComputedStyle(x); out.push(s.outlineStyle + s.outlineColor + s.boxShadow + s.borderColor); } return out.join("|"); };
+    await wait(); const on = look(); e.blur(); await wait(); const off = look(); e.focus({ focusVisible: true }); await wait();
+    return { label: e.tagName + ":" + (e.textContent || e.getAttribute("aria-label") || e.placeholder || "").trim().slice(0, 16), ring: on !== off }; })()`);
   seen.push(f.label);
-  if (f.outline === "none") fail("키보드", `${f.label}에 포커스 링이 안 보여요`);
+  if (!f.ring) fail("키보드", `${f.label}에 포커스 링이 안 보여요`);
 }
 for (const want of ["본문으로 건너뛰기", "색인", "제안", "찾기"]) if (!seen.some((s) => s.includes(want) || (want === "찾기" && s.startsWith("INPUT")))) fail("키보드", `Tab으로 ${want}에 닿지 않아요(${seen.join(" → ")})`);
 
 // hover·focus 사진(밝은 PC 한 장): 둘째 줄에 마우스, 넷째 줄 링크에 키보드 포커스
 await open(PAGES[1]!);
-await js(`document.querySelectorAll("tbody td.key a")[3].focus(); true`);
+await js(`document.querySelectorAll("tbody .key a")[3].focus(); true`);
 const hov = await js<{ x: number; y: number }>(`(() => { const b = document.querySelectorAll("tbody tr")[1].getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
 await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: hov.x, y: hov.y });
 await new Promise((r) => setTimeout(r, 300));
@@ -328,7 +342,7 @@ await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-sche
 await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
 
 // 토큰 밖 색: 꾸밈에 색 값을 박지 않는다(토큰 사본은 뺌)
-const css = readFileSync(new URL("../web/app.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../web/src/app.css", import.meta.url), "utf8");
 const raw = css.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/g);
 if (raw) fail("app.css", `토큰 밖 색 값 ${raw.length}개: ${raw.slice(0, 3).join(", ")}`);
 // 모서리: 알약(radius-full)을 쓰지 않는다(brander 비평, 대화 09d47e8e354ca156a46a 차례 6)

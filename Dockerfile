@@ -15,7 +15,7 @@ COPY intents ./intents
 COPY skills ./skills
 COPY docs ./docs
 COPY LICENSE NOTICE ./
-RUN npm run -s build:server
+RUN npm run -s build:server && npm run -s build:web
 
 FROM node:22-alpine
 ARG GIT_COMMIT=unknown
@@ -26,7 +26,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY --from=build /src/server/dist ./server/dist
 COPY server/migrations ./server/migrations
-COPY server/web ./server/web
+COPY --from=build /src/server/web/index.html /src/server/web/emer.tokens.css ./server/web/
+COPY --from=build /src/server/web/dist ./server/web/dist
 # 서버 그리기는 꾸러미 파일(판·전역 사본·스킬 선반·복사 파일)을 자기 꾸러미에서 읽는다: 꾸러미가 싣는 파일(package.json의 files)과 같은 것을 둔다
 COPY --from=build /src/bin ./bin
 COPY --from=build /src/src ./src

@@ -61,7 +61,7 @@ describe("웹 껍데기", () => {
     expect(page.status).toBe(200);
     expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(page.headers.get("content-security-policy")).toContain("script-src 'self'");
-    expect(await page.text()).toContain('<script src="/web/app.js">');
+    expect(await page.text()).toContain('<script type="module" src="/web/app.js">');
     expect((await fetch(`${base}/web/app.js`)).headers.get("content-type")).toBe("text/javascript; charset=utf-8");
     expect((await fetch(`${base}/web/app.css`)).status).toBe(200);
     expect((await fetch(`${base}/web`, { method: "POST" })).status).toBe(401);
