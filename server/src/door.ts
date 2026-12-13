@@ -11,6 +11,7 @@ import { approval } from "./approval";
 import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
+import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
 import { firstPath, type Me, orgRole } from "./me";
 import { planUse, plans, RENDER_DAYS } from "./plan";
@@ -516,6 +517,38 @@ export function door(sql: Sql) {
       });
     },
     /** 이 조직의 구성원(계정·종류·조직 역할): 구성원이면 누구나 본다 */
+    /**
+     * 조직 내보내기(걸음 9a): 조직이 가진 행을 표마다 모두 낸다(비밀 칸은 뺀다). 조직의 서비스 열쇠나 조직 주인만, 범위 열쇠는 막는다.
+     * 한 트랜잭션에서 읽어 표끼리 같은 때의 모습이다
+     * @intent principle:code.server-judges@1
+     */
+    async exportOrg(c: Caller): Promise<{ ok: true; export: OrgExport } | Blocked> {
+      if (c.scope !== undefined) return { ok: false, blocked: true, reason: "범위 열쇠로는 조직을 내보내지 않아요" };
+      return asOrg(c.org, async (s) => {
+        if (c.who !== undefined && (await roleOf(s, c.org, c.who)) !== "owner") return { ok: false, blocked: true, reason: "조직 주인만 내보내요" } as const;
+        const rows = { orgs: await s.query<Record<string, unknown>>("select * from orgs where id = $1", [c.org]) } as Record<ExportTable, Record<string, unknown>[]>;
+        for (const t of EXPORT_TABLES) rows[t] = await s.query<Record<string, unknown>>(`select * from ${t} where org_id = $1`, [c.org]);
+        const [{ at }] = await s.query<{ at: string }>("select to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as at") as [{ at: string }];
+        return { ok: true, export: exportOf(c.org, at, rows) } as const;
+      });
+    },
+    /**
+     * 조직 지우기(걸음 9b): 조직 주인(사람)만, 조직 id를 다시 적어야 조직의 모든 행을 지운다. 서비스·범위 열쇠는 막는다(새어 나간 열쇠로 조직이 사라지지 않게).
+     * 지우기는 DB 함수 neuron_erase_org 하나만 한다(앱 역할은 행을 지우지 못하고, 함수는 이 트랜잭션의 조직만 지운다). 지우기 전에 내보내기(GET /v1/export)를 권한다
+     * @intent principle:code.server-judges@1
+     */
+    async eraseOrg(c: Caller, confirm: string): Promise<{ ok: true; erased: number } | Blocked> {
+      const ownerOnly = { ok: false, blocked: true, reason: "조직 지우기는 조직 주인(사람)만 해요" } as const;
+      if (c.scope !== undefined || c.who === undefined) return ownerOnly;
+      const who = c.who;
+      return asOrg(c.org, async (s) => {
+        const [m] = await s.query<{ kind: string }>("select kind from members where org_id = $1 and who = $2", [c.org, who]);
+        if (m?.kind !== "person" || (await roleOf(s, c.org, who)) !== "owner") return ownerOnly;
+        if (confirm !== c.org) return { ok: false, blocked: true, reason: `지울 조직 id를 confirm에 그대로 적어요(${c.org})` } as const;
+        const [{ n }] = await s.query<{ n: number }>("select neuron_erase_org() as n") as [{ n: number }];
+        return { ok: true, erased: Number(n) } as const;
+      });
+    },
     async members(c: Caller): Promise<{ who: string; kind: "person" | "agent"; role: Role | null }[]> {
       return asOrg(c.org, async (s) => {
         const ms = await s.query<{ who: string; kind: "person" | "agent" }>("select who, kind from members where org_id = $1 order by kind desc, who", [c.org]);

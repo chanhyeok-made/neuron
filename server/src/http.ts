@@ -311,6 +311,18 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (inv[1] && req.method === "DELETE") { const r = await d.revokeInvite(caller, decodeURIComponent(inv[1])); return send(res, blockedCode(r), r); }
         return send(res, 405, { error: "없는 동작이에요" });
       }
+      if (url.pathname === "/v1/export") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        const r = await d.exportOrg(caller);
+        return send(res, blockedCode(r), r.ok ? r.export : r);
+      }
+      if (url.pathname === "/v1/org") {
+        if (req.method !== "DELETE") return send(res, 405, { error: "없는 동작이에요" });
+        const o = ((await json(req)) ?? {}) as Record<string, unknown>;
+        if (typeof o.confirm !== "string") return send(res, 400, { error: "confirm에 지울 조직 id를 적어요" });
+        const r = await d.eraseOrg(caller, o.confirm);
+        return send(res, blockedCode(r), r);
+      }
       if (url.pathname === "/v1/me") {
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
         return send(res, 200, await d.me(caller));
