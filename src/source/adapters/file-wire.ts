@@ -45,13 +45,30 @@ export function fileStore(at: WireAt, waitMs: number): DocStore {
    */
   const LOCK = path.join(at.where, ".lock");
   const nap = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  const stale = (): boolean => {
+  /**
+   * 멈춘 잠금이면 그 잠금 파일의 inode(어느 파일을 판정했나), 아니면 null. pid·mtime·inode는 같은 fd에서 읽어 한 파일의 값이다.
+   * 판정과 걷기 사이에 그 잠금이 풀리고 다른 세션이 새로 잡을 수 있다: 잡던 프로세스가 풀고 끝나면 그 pid가 없어져 "멈춤"으로 보인다.
+   * 그때 이름으로만 지우면 산 잠금을 지워 두 세션이 함께 쓰고 덧붙인 글이 소리 없이 없어진다(CI 90줄 가운데 69줄만 남음, 2026-11-28·11-29·12-08·12-13)
+   */
+  const staleIno = (): number | null => {
+    let fd: number;
+    try { fd = fs.openSync(LOCK, "r"); } catch { return null; }
     try {
-      const pid = Number(fs.readFileSync(LOCK, "utf8"));
-      if (Date.now() - fs.statSync(LOCK).mtimeMs > 30_000) return true;
-      if (!Number.isInteger(pid) || pid <= 0) return false;
-      try { process.kill(pid, 0); return false; } catch (e) { return (e as { code?: string }).code === "ESRCH"; }
-    } catch { return false; }
+      const st = fs.fstatSync(fd);
+      const pid = Number(fs.readFileSync(fd, "utf8"));
+      if (Date.now() - st.mtimeMs > 30_000) return st.ino;
+      if (!Number.isInteger(pid) || pid <= 0) return null;
+      try { process.kill(pid, 0); return null; } catch (e) { return (e as { code?: string }).code === "ESRCH" ? st.ino : null; }
+    } catch { return null; } finally { try { fs.closeSync(fd); } catch {} }
+  };
+  /** 멈춘 잠금 걷기: 이름을 바꿔 떼어 낸 뒤 판정한 그 파일(inode)인지 본다. 그사이 다른 세션이 새로 잡은 잠금이면 지우지 않고 제자리로 돌린다 */
+  const breakStale = (ino: number): void => {
+    const aside = LOCK + ".stale-" + process.pid + "-" + Math.random().toString(36).slice(2);
+    try { fs.renameSync(LOCK, aside); } catch { return; }
+    let same = false;
+    try { same = fs.statSync(aside).ino === ino; } catch {}
+    if (!same) { try { fs.linkSync(aside, LOCK); } catch {} }
+    try { fs.rmSync(aside, { force: true }); } catch {}
   };
   const tx = async (work: () => Promise<WireAnswer>): Promise<WireAnswer> => {
     fs.mkdirSync(at.where, { recursive: true });
@@ -60,7 +77,8 @@ export function fileStore(at: WireAt, waitMs: number): DocStore {
     for (;;) {
       try { fs.writeFileSync(LOCK, String(process.pid), { flag: "wx" }); break; } catch (e) {
         if ((e as { code?: string }).code !== "EEXIST") throw e;
-        if (stale()) { try { fs.rmSync(LOCK, { force: true }); } catch {} continue; }
+        const ino = staleIno();
+        if (ino !== null) { breakStale(ino); continue; }
         if (Date.now() > until) return { error: "파일 원천 " + at.where + "의 잠금(" + LOCK + ")을 " + Math.round(span / 1000) + "초 기다려도 못 받았어요: 다른 세션이 쓰는 중이거나, 멈춘 프로세스가 남긴 잠금이면 그 파일을 지워요" };
         nap(5 + Math.floor(Math.random() * 15));
       }
