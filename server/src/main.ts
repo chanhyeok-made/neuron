@@ -20,6 +20,8 @@ import { fetchToken, login } from "./login";
 import { migrate } from "./migrate";
 import { openPostgres } from "./postgres";
 import { openRenderer } from "./render";
+import { firstReceiptsIn } from "./bundle";
+import { fillModeOf } from "./fill";
 import { proxyHops, rateLimits } from "./rate";
 
 /** HTTP 연결 유휴 한도(ms): 앞의 문(ALB) 유휴 한도 300초(swdid-infra platform/door/class.yaml idle_timeout)보다 길게(아래 serve 주석) */
@@ -48,11 +50,13 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
   }
   if (cmd === "serve") {
     const sql = openPostgres(url);
-    const d = door(sql);
+    // 새 조직의 첫 받는 줄(NEURON_FIRST_RECEIPTS, JSON)과 그리기 채우기 모드(NEURON_RENDER_FILES: package·bundles)는 배포 값: 모양이 틀리면 뜨지 않는다
+    const d = door(sql, { firstReceipts: firstReceiptsIn(process.env.NEURON_FIRST_RECEIPTS) });
+    const fillMode = fillModeOf(process.env.NEURON_RENDER_FILES);
     // 받는 이름(NEURON_AUD: neuron·neuron-staging)이 있을 때만 전화망 확인표를 받는다. 없으면 열쇠만(그렇다고 알린다)
     const aud = process.env.NEURON_AUD;
     // 그리기(POST /v1/renders)를 달지 못하면 나머지 문은 그대로 열고 그리기만 501로 둔다(한 부분의 실패는 그 안에, principle:code.contain-failure)
-    const render = await openRenderer().catch((e: unknown) => { console.error(`neuron: 그리기를 달지 못했어요(POST /v1/renders는 501): ${e instanceof Error ? e.message : String(e)}`); return undefined; });
+    const render = await openRenderer(undefined, fillMode).catch((e: unknown) => { console.error(`neuron: 그리기를 달지 못했어요(POST /v1/renders는 501): ${e instanceof Error ? e.message : String(e)}`); return undefined; });
     // 앞에 선 프록시 수(NEURON_PROXY_HOPS)를 알 때만 부른 주소로 센다. 모르면 주소 한도를 끄고 그렇다고 알린다
     const hops = proxyHops(process.env.NEURON_PROXY_HOPS);
     if (hops === null) console.log("neuron: NEURON_PROXY_HOPS가 없어 주소 한도는 세지 않아요(부르는 쪽 한도만)");

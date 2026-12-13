@@ -11,7 +11,8 @@ import { approval } from "./approval";
 import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
-import { type BundleCopy, type BundleOut, mayManageBundles, pickItems, PUBLIC_NOTICE, type ItemRow, type PublishIn, type ReceiptOut, resolveReceipt } from "./bundle";
+import { type BundleCopy, type BundleOut, FILE_KIND, type FileSource, type FirstReceipt, mayManageBundles, pickItems, PUBLIC_NOTICE, type ItemRow, type PublishIn, type ReceiptOut, type RenderFiles, renderFilesOf, resolveReceipt } from "./bundle";
+import type { Fill } from "./fill";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
 import { firstPath, type Me, orgActs, orgRole } from "./me";
@@ -87,7 +88,10 @@ export const LIFECYCLE_PROPOSER = "neuron-lifecycle";
 /** 한 번 쓸기에 조직마다 낼 버리기 제안 수의 위: 승인자의 받은함이 한꺼번에 차지 않게. 남은 것은 다음 쓸기가 낸다(잃지 않는다) */
 export const LIFECYCLE_PROPOSE_MAX = 20;
 
-export function door(sql: Sql) {
+/** 문의 배포 값: 새 조직의 첫 받는 줄(코드에 조직 이름을 두지 않고 배포 값 한 곳에) */
+export type DoorOpts = { firstReceipts?: readonly FirstReceipt[] };
+
+export function door(sql: Sql, opts: DoorOpts = {}) {
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
     sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
   /** 책 하나의 수명 판정(GET lifecycle과 수명 쓸기가 같이 쓰는 한 곳). 책이 없으면 막고, 수명 항목이 틀리면 까닭과 함께 막는다 */
@@ -112,7 +116,32 @@ export function door(sql: Sql) {
   /** 한 구성원의 조직 역할 */
   const roleOf = async (s: Sql, org: string, who: string): Promise<Role | null> =>
     orgRole(await s.query<{ scope: string; role: Role }>("select scope, role from roles where org_id = $1 and who = $2", [org, who]));
-  const { installDefaults, ...approvals } = approval(sql, asOrg);
+  const { installDefaults: policyDefaults, ...approvals } = approval(sql, asOrg);
+  /**
+   * 새 조직의 기본: 정책 묶음과 첫 받는 줄(배포 값). 받는 줄은 따라 받기로 두고 묶음이 있나는 보지 않는다:
+   * 아직 없으면 받는 줄의 problem으로 드러나 그리기가 분명히 그리지 않는다(빈 원칙으로 조용히 그리지 않는다). 제 조직의 묶음은 받지 않는다
+   * @intent principle:data.fail-loudly@1
+   */
+  const installDefaults = async (org: string) => {
+    await policyDefaults(org);
+    const first = (opts.firstReceipts ?? []).filter((r) => r.from !== org);
+    if (first.length) await asOrg(org, async (s) => {
+      for (const r of first) await s.query("insert into bundle_receipts(org_id, from_org, bundle_id, pin) values ($1, $2, $3, null) on conflict (org_id, from_org, bundle_id) do nothing", [org, r.from, r.bundle]);
+    });
+  };
+  /** 받는 줄들과 지금 받는 판(계산) */
+  const receiptsIn = async (s: Sql, org: string): Promise<ReceiptOut[]> => {
+    const rs = await s.query<{ from_org: string; bundle_id: string; pin: number | null; by: string | null; set_at: Date; versions: number[] | null }>(
+      `select r.from_org, r.bundle_id, r.pin, r.by, r.set_at,
+         (select array_agg(v.version) from bundle_versions v where v.org_id = r.from_org and v.bundle_id = r.bundle_id) as versions
+       from bundle_receipts r where r.org_id = $1 order by r.from_org, r.bundle_id`, [org]);
+    return rs.map((r) => {
+      const versions = r.versions ?? [];
+      const got = resolveReceipt(r.pin, versions);
+      const base = { from: r.from_org, bundle: r.bundle_id, pin: r.pin, latest: versions.length ? Math.max(...versions) : null, by: r.by, setAt: new Date(r.set_at).toISOString() };
+      return got.ok ? { ...base, version: got.version } : { ...base, version: null, problem: got.reason };
+    });
+  };
 
   return {
     /** 조직 만들기(가입이 부른다): 기본 정책 묶음이 함께 들어간다. 이미 있으면 그대로 */
@@ -597,18 +626,30 @@ export function door(sql: Sql) {
     },
     /** 이 조직의 받는 줄들과 지금 받는 판(계산): 받을 판을 못 찾으면 problem에 까닭(구성원이면 누구나 본다) */
     async receipts(c: Caller): Promise<ReceiptOut[]> {
+      return asOrg(c.org, (s) => receiptsIn(s, c.org));
+    },
+    /**
+     * 그리기 파일(공개 묶음 3): 제 조직의 파일 항목과 받는 줄이 가리키는 판 사본의 파일 항목을 모은다.
+     * 낸 조직은 제 묶음을 받지 못하므로 제 파일 항목(낼 때 사본을 뜨는 그 항목)으로 그린다: 조직 이름으로 가르지 않는 한 규칙이다
+     * @intent principle:code.server-judges@1 principle:data.fail-loudly@1
+     */
+    async renderFiles(c: Caller): Promise<RenderFiles> {
       return asOrg(c.org, async (s) => {
-        const rs = await s.query<{ from_org: string; bundle_id: string; pin: number | null; by: string | null; set_at: Date; versions: number[] | null }>(
-          `select r.from_org, r.bundle_id, r.pin, r.by, r.set_at,
-             (select array_agg(v.version) from bundle_versions v where v.org_id = r.from_org and v.bundle_id = r.bundle_id) as versions
-           from bundle_receipts r where r.org_id = $1 order by r.from_org, r.bundle_id`, [c.org]);
-        return rs.map((r) => {
-          const versions = r.versions ?? [];
-          const got = resolveReceipt(r.pin, versions);
-          const base = { from: r.from_org, bundle: r.bundle_id, pin: r.pin, latest: versions.length ? Math.max(...versions) : null, by: r.by, setAt: new Date(r.set_at).toISOString() };
-          return got.ok ? { ...base, version: got.version } : { ...base, version: null, problem: got.reason };
-        });
+        const own = await s.query<{ id: string; kind: string; body: Record<string, unknown> }>("select id, kind, body from items where org_id = $1 and kind = $2 order by id", [c.org, FILE_KIND]);
+        const sources: FileSource[] = [{ at: "제 조직", items: own }];
+        for (const r of await receiptsIn(s, c.org)) {
+          const at = `${r.from}/${r.bundle}`;
+          if (r.version === null) { sources.push({ at, problem: r.problem ?? "받을 판이 없어요" }); continue; }
+          const items = await s.query<{ id: string; kind: string; body: Record<string, unknown> }>(
+            "select item_id as id, kind, body from bundle_items where org_id = $1 and bundle_id = $2 and version = $3 and kind = $4 order by item_id", [r.from, r.bundle, r.version, FILE_KIND]);
+          sources.push({ at: `${at}@${r.version}`, items });
+        }
+        return renderFilesOf(sources);
       });
+    },
+    /** 그리기 하나가 사본 파일을 어느 길로 채웠나를 오늘 줄에 센다(옛 길을 걷는 조건을 잰다) */
+    async countFill(c: Caller, fill: Fill): Promise<void> {
+      await asOrg(c.org, (s) => s.query("insert into render_fills(org_id, day, fill, n) values ($1, current_date, $2, 1) on conflict (org_id, day, fill) do update set n = render_fills.n + 1", [c.org, fill]));
     },
     /**
      * 조직 내보내기(걸음 9a): 조직이 가진 행을 표마다 모두 낸다(비밀 칸은 뺀다). 조직의 서비스 열쇠나 조직 주인만, 범위 열쇠는 막는다.

@@ -17,6 +17,7 @@ import type { DocSource, Ports } from "../../src/setup/ports";
 import { renderDiff } from "../../src/setup/use-cases/render-diff";
 import { orgPrint, renderDiffServer, renderOn } from "../../src/setup/use-cases/render-on";
 import { openFile } from "./file";
+import { fillDraw } from "./fill";
 import type { Renderer } from "./http";
 
 const KEY = "local-file-key-0123456789abcdefghijkl";
@@ -31,7 +32,7 @@ const draw = { modules: [mod], agents: {} };
 const bundled = { read: (p: string) => (p === "package.json" ? JSON.stringify({ version: "9.9.9" }) : null), list: () => [] };
 const ORG = { name: "o" };
 const sha256Hex = (t: string) => createHash("sha256").update(t).digest("hex");
-const render: Renderer = (req, items, links) => renderOn(req, { items, links, bundled, version: "9.9.9", org: orgPrint(ORG, sha256Hex), tools: [], hash: sha256Hex, draw });
+const render: Renderer = (req, items, links, files) => fillDraw("package", files, bundled, (b) => renderOn(req, { items, links, bundled: b, version: "9.9.9", org: orgPrint(ORG, sha256Hex), tools: [], hash: sha256Hex, draw }));
 const ports = (d: DocSource) => ({ files: { read: () => null, list: () => [] }, bundled, docs: () => d, remote: { get: async () => null }, secrets: () => true }) as unknown as Ports;
 
 it("파일 꼴에서 서버 그리기와 자리의 neuron 길 그리기가 같다", async () => {
@@ -61,5 +62,5 @@ const picked = doorAt(PACKAGE_ROOT);
 it.runIf(picked.ok && picked.door.entry.startsWith("src/our/"))("이 꾸러미의 입구를 열어 그리기를 단다: 판이 다르면 그리지 않는다", async () => {
   const { openRenderer } = await import("./render");
   const r = await openRenderer();
-  expect(r({ version: "0.0.0-not", org: "0".repeat(64), config: {}, facts: {} }, [], [])).toMatchObject({ ok: false, skipped: "version", yours: "0.0.0-not" });
+  expect(r({ version: "0.0.0-not", org: "0".repeat(64), config: {}, facts: {} }, [], [], { files: {}, unread: [], sources: 0 }).response).toMatchObject({ ok: false, skipped: "version", yours: "0.0.0-not" });
 }, 60_000);

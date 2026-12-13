@@ -2,7 +2,7 @@
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
-import { mayManageBundles, pickItems, publishIn } from "./bundle";
+import { FILE_KIND, firstReceiptsIn, mayManageBundles, pickItems, publishIn, renderFilesOf } from "./bundle";
 import { door } from "./door";
 import { httpServer } from "./http";
 import { migrate } from "./migrate";
@@ -100,4 +100,30 @@ it("요청 모양과 판정(순수)", () => {
   expect(mayManageBundles({ scoped: true, who: null, role: null })).toBe(false);
   const row = (id: string, scope_id: string | null) => ({ id, kind: "k", line: "", body: {}, rev: 1, scope_id });
   expect(pickItems({ scope: "s" }, [row("b", "s"), row("a", "s"), row("c", null)])).toEqual({ ok: true, items: [row("a", "s"), row("b", "s")] });
+});
+
+it("그리기 파일 모으기: 받을 판을 못 찾거나, 모양이 틀리거나, 같은 경로가 두 곳에서 오면 짐작하지 않고 unread", () => {
+  const file = (id: string, path: string, text = id) => ({ id, kind: FILE_KIND, body: { path, text } });
+  expect(renderFilesOf([{ at: "제 조직", items: [] }])).toEqual({ files: {}, unread: [], sources: 0 });
+  expect(renderFilesOf([
+    { at: "제 조직", items: [file("file:p", "intents/products.json"), { id: "principle:a", kind: "principle", body: {} }] },
+    { at: "o/frame@2", items: [file("file:m", "intents/meta.md"), file("file:x", "package.json"), file("file:y", "intents/../package.json"), file("file:p2", "intents/products.json")] },
+    { at: "o/skills", problem: "고정한 판 4이 없어요" },
+  ])).toEqual({
+    files: { "intents/products.json": "file:p", "intents/meta.md": "file:m" },
+    unread: [
+      "o/frame@2의 파일 항목 file:x: path는 intents/·skills/ 아래 파일 경로예요",
+      "o/frame@2의 파일 항목 file:y: path는 intents/·skills/ 아래 파일 경로예요",
+      "intents/products.json: 두 곳에서 와요(제 조직, o/frame@2)",
+      "묶음 o/skills: 고정한 판 4이 없어요",
+    ],
+    sources: 3,
+  });
+});
+
+it("첫 받는 줄(배포 값): 비우면 없음, 모양이 틀리면 멈춘다", () => {
+  expect(firstReceiptsIn(undefined)).toEqual([]);
+  expect(firstReceiptsIn('[{"from":"org-pub","bundle":"frame"}]')).toEqual([{ from: "org-pub", bundle: "frame" }]);
+  expect(() => firstReceiptsIn("{")).toThrow("JSON");
+  expect(() => firstReceiptsIn('[{"from":"Org"}]')).toThrow("모양이 틀려요");
 });

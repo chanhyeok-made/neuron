@@ -2,7 +2,7 @@
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
-import { receiveIn, resolveReceipt } from "./bundle";
+import { FILE_KIND, firstReceiptsIn, receiveIn, resolveReceipt } from "./bundle";
 import { door } from "./door";
 import { httpServer } from "./http";
 import { migrate } from "./migrate";
@@ -108,4 +108,35 @@ it("받기 요청 모양과 받는 판 고르기(순수)", () => {
   expect(resolveReceipt(2, [1, 3, 2])).toEqual({ ok: true, version: 2 });
   expect(resolveReceipt(4, [1])).toEqual({ ok: false, reason: "고정한 판 4이 없어요" });
   expect(resolveReceipt(null, [])).toEqual({ ok: false, reason: "묶음이 없어요(낸 조직이 지웠을 수 있어요)" });
+});
+
+it("그리기 파일: 받는 조직은 받는 판 사본의 파일 항목을, 낸 조직은 제 파일 항목을 쓰고, 받을 판을 못 찾으면 그리지 않는다", async () => {
+  await d.putItem({ org: pub }, { id: "file:meta", kind: FILE_KIND, line: "메타", body: { path: "intents/meta.md", text: "원칙 1" } });
+  const v = await d.publishBundle({ org: pub }, "files", { pick: { ids: ["file:meta"] }, note: "판 1" });
+  await d.putItem({ org: pub }, { id: "file:meta", kind: FILE_KIND, line: "메타", body: { path: "intents/meta.md", text: "원칙 2" } });
+  // 낸 조직: 제 묶음은 받지 못하니 제 파일 항목(지금 모습)으로 그린다
+  expect(await d.renderFiles({ org: pub })).toEqual({ files: { "intents/meta.md": "원칙 2" }, unread: [], sources: 1 });
+  // 받는 조직: 고정한 판의 사본(판 1 당시 글)
+  await d.createOrg("org-files");
+  expect(v.ok && (await d.receive({ org: "org-files" }, pub, "files", v.version)).ok).toBe(true);
+  expect(await d.renderFiles({ org: "org-files" })).toEqual({ files: { "intents/meta.md": "원칙 1" }, unread: [], sources: 1 });
+  // 받을 판을 못 찾으면(고정한 판이 없음) 다른 판으로 짐작하지 않는다
+  await app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-files', true)"); await s.query("update bundle_receipts set pin = 9 where bundle_id = 'files'"); });
+  expect(await d.renderFiles({ org: "org-files" })).toEqual({ files: {}, unread: [`묶음 ${pub}/files: 고정한 판 9이 없어요`], sources: 1 });
+  // 채운 길을 날마다 센다
+  await d.countFill({ org: "org-files" }, "unread");
+  await d.countFill({ org: "org-files" }, "unread");
+  const as = (q: string) => app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-files', true)"); return s.query(q); });
+  expect(await as("select fill, n from render_fills")).toEqual([{ fill: "unread", n: 2 }]);
+});
+
+it("새 조직은 배포 값의 첫 받는 줄을 따라 받기로 갖는다: 묶음이 아직 없으면 받는 줄이 까닭을 내고, 제 조직의 묶음은 넣지 않는다", async () => {
+  const withFirst = door(app, { firstReceipts: firstReceiptsIn(`[{"from":"${pub}","bundle":"frame"},{"from":"${pub}","bundle":"later"}]`) });
+  await withFirst.createOrg("org-new");
+  expect(await withFirst.receipts({ org: "org-new" })).toEqual([
+    expect.objectContaining({ from: pub, bundle: "frame", pin: null, version: 3 }),
+    expect.objectContaining({ from: pub, bundle: "later", pin: null, version: null, problem: "묶음이 없어요(낸 조직이 지웠을 수 있어요)" }),
+  ]);
+  await withFirst.createOrg(pub);
+  expect(await withFirst.receipts({ org: pub })).toEqual([]);
 });

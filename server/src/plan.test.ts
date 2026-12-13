@@ -24,7 +24,7 @@ describe("플랜 판정(순수)", () => {
 describe("플랜 쓴 양(문·HTTP)", () => {
   const engine = ENGINES.find((e) => e.name === "pglite")!;
   let base = "", key = "", close: () => Promise<void>, stop: () => void, d: ReturnType<typeof door>;
-  const render: Renderer = () => ({ files: {} }) as never;
+  const render: Renderer = () => ({ response: { files: {} } as never, fill: "package" });
   beforeAll(async () => {
     const p = await engine.open();
     await migrate(p.owner);
