@@ -20,6 +20,7 @@ import { fetchToken, login } from "./login";
 import { migrate } from "./migrate";
 import { openPostgres } from "./postgres";
 import { openRenderer } from "./render";
+import { proxyHops, rateLimits } from "./rate";
 
 /** 사람 로그인 설정(셋 다 있거나 셋 다 없거나) */
 function loginOf(env: NodeJS.ProcessEnv) {
@@ -49,7 +50,10 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     const aud = process.env.NEURON_AUD;
     // 그리기(POST /v1/renders)를 달지 못하면 나머지 문은 그대로 열고 그리기만 501로 둔다(한 부분의 실패는 그 안에, principle:code.contain-failure)
     const render = await openRenderer().catch((e: unknown) => { console.error(`neuron: 그리기를 달지 못했어요(POST /v1/renders는 501): ${e instanceof Error ? e.message : String(e)}`); return undefined; });
-    const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined, render, loginOf(process.env));
+    // 앞에 선 프록시 수(NEURON_PROXY_HOPS)를 알 때만 부른 주소로 센다. 모르면 주소 한도를 끄고 그렇다고 알린다
+    const hops = proxyHops(process.env.NEURON_PROXY_HOPS);
+    if (hops === null) console.log("neuron: NEURON_PROXY_HOPS가 없어 주소 한도는 세지 않아요(부르는 쪽 한도만)");
+    const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined, render, loginOf(process.env), { limits: rateLimits, hops });
     if (!aud) console.log("neuron: NEURON_AUD가 없어 전화망 확인표는 받지 않아요(열쇠만)");
     const port = Number(process.env.PORT ?? 8080);
     await new Promise<void>((ok) => server.listen(port, ok));

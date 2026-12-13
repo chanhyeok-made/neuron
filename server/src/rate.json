@@ -1,0 +1,4 @@
+{
+  "address": { "perMinute": 600 },
+  "caller": { "perMinute": 1200 }
+}

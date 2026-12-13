@@ -8,6 +8,7 @@ import type { Login } from "./login";
 import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
 import { type Caller, WHO } from "./shapes";
+import { addressOf, counter, type RateLimits, rateLimits } from "./rate";
 import { serveWeb } from "./web";
 
 const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
@@ -176,13 +177,29 @@ async function serveLogin(d: Door, login: Login | undefined, url: URL, req: Inco
 /** 서버 그리기 포트(계약 src/contracts/render): 부른 쪽이 볼 수 있는 항목·관계 줄로 그린다. 입구가 조직 값·조립을 둔 뒤에 단다(없으면 이 서버는 그리지 않는다) */
 export type Renderer = (req: RenderRequest, items: Awaited<ReturnType<Door["listItems"]>>, links: Awaited<ReturnType<Door["links"]>>) => RenderResponse;
 
-export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login): Server {
+/**
+ * 요청 한도(걸음 9c): 한도 값과, 앞에 선 프록시 수(hops). hops가 null이면 부른 주소를 믿을 수 없어 주소 한도를 세지 않는다
+ * (모든 부름이 프록시 주소 하나로 보여 남의 부름까지 막게 된다). 부르는 쪽 한도는 늘 센다
+ */
+export type Rate = { limits: RateLimits; hops: number | null };
+const tooMany = (res: ServerResponse, retryAfter: number) => {
+  res.writeHead(429, { "content-type": "application/json", "retry-after": String(retryAfter) });
+  res.end(JSON.stringify({ error: `요청이 너무 잦아요. ${retryAfter}초 뒤에 다시 보내요` }));
+};
+
+export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }): Server {
+  const counted = counter();
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://x");
       if (url.pathname === "/healthz") return send(res, 200, { ok: true });
       // 웹 껍데기(데이터 없음)는 열쇠 없이 내준다: 데이터는 화면이 열쇠로 아래 /v1/*를 불러 받는다
       if (serveWeb(url.pathname, req.method, res)) return;
+      // 주소 한도는 열쇠를 찾기 전에 센다: 틀린 열쇠·로그인 길을 쏟는 부름도 DB에 닿기 전에 막는다
+      if (rate.hops !== null) {
+        const t = counted.take(`a:${addressOf(req.headers["x-forwarded-for"], req.socket.remoteAddress, rate.hops)}`, rate.limits.address.perMinute, Date.now());
+        if (!t.ok) return tooMany(res, t.retryAfter);
+      }
       if (await serveLogin(d, login, url, req, res)) return;
       const caller = await callerOf(d, check, login, req);
       // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버).
@@ -193,6 +210,11 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         // 로그인한 번호가 여러 조직에 들었거나 고른 조직에 없으면 든 조직들을 알린다: 화면은 이 칸이 있을 때만 조직 고르기를 그린다
         const orgs = number && caller !== NO_ORG ? await d.numberOrgs(number) : [];
         return send(res, 401, login ? { error: caller, login: LOGIN_PATH, ...found, ...(orgs.length ? { orgs } : {}) } : { error: caller });
+      }
+      // 부르는 쪽 한도: 조직·계정·범위마다 센다(한 조직의 쏟는 부름이 다른 조직을 늦추지 않게)
+      {
+        const t = counted.take(`c:${caller.org}\u0000${caller.who ?? ""}\u0000${caller.scope ?? ""}`, rate.limits.caller.perMinute, Date.now());
+        if (!t.ok) return tooMany(res, t.retryAfter);
       }
       // 그리기는 읽기만 한다(그린 것을 저장하지 않는다): 읽기만 허락한 확인표도 부른다
       if (url.pathname === "/v1/renders") {
