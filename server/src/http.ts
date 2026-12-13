@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { MemoryRow } from "../../src/contracts/memory";
 import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../src/contracts/render";
 import { proposalIn } from "./approval";
+import { publishIn } from "./bundle";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
 import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
@@ -331,6 +332,23 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
           return send(res, r.ok ? 201 : blockedCode(r), r);
         }
         if (inv[1] && req.method === "DELETE") { const r = await d.revokeInvite(caller, decodeURIComponent(inv[1])); return send(res, blockedCode(r), r); }
+        return send(res, 405, { error: "없는 동작이에요" });
+      }
+      const bu = /^\/v1\/bundles(?:\/([^/]+)(?:\/(publish|[1-9]\d{0,8}))?)?$/.exec(url.pathname);
+      if (bu) {
+        const id = bu[1] ? decodeURIComponent(bu[1]) : undefined;
+        if (id !== undefined && !ID.test(id)) return send(res, 400, { error: `묶음 id 모양이 아니에요: ${id}` });
+        if (!id && req.method === "GET") return send(res, 200, { bundles: await d.bundles(caller) });
+        if (id && bu[2] === "publish" && req.method === "POST") {
+          const v = publishIn(await json(req));
+          if (typeof v === "string") return send(res, 400, { error: v });
+          const r = await d.publishBundle(caller, id, v);
+          return send(res, r.ok ? 201 : blockedCode(r), r);
+        }
+        if (id && bu[2] && bu[2] !== "publish" && req.method === "GET") {
+          const r = await d.bundleVersion(caller, id, Number(bu[2]));
+          return send(res, r.ok ? 200 : 403, r.ok ? r.copy : r);
+        }
         return send(res, 405, { error: "없는 동작이에요" });
       }
       if (url.pathname === "/v1/export") {

@@ -11,6 +11,7 @@ import { approval } from "./approval";
 import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
+import { type BundleCopy, type BundleOut, mayPublish, pickItems, type ItemRow, type PublishIn } from "./bundle";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
 import { firstPath, type Me, orgActs, orgRole } from "./me";
@@ -518,6 +519,52 @@ export function door(sql: Sql) {
       });
     },
     /** 이 조직의 구성원(계정·종류·조직 역할): 구성원이면 누구나 본다 */
+    /**
+     * 묶음 내기(공개 묶음 1): 고른 항목의 지금 모습을 묶음의 새 판 사본으로 둔다. 판 번호는 묶음 줄을 잠가 줄 세워 1부터 하나씩 올린다.
+     * 사본은 고치지 않는다(받는 쪽이 판을 고정해 받게). 조직 주인·관리자·서비스 열쇠만(mayPublish)
+     * @intent principle:code.server-judges@1 principle:data.facts-only@1
+     */
+    async publishBundle(c: Caller, bundle: string, v: PublishIn): Promise<{ ok: true; version: number; count: number } | Blocked> {
+      if (!ID.test(bundle)) return { ok: false, blocked: true, reason: `묶음 id 모양이 아니에요: ${bundle}` };
+      return asOrg(c.org, async (s) => {
+        const role = c.who === undefined ? null : await roleOf(s, c.org, c.who);
+        if (!mayPublish({ scoped: c.scope !== undefined, who: c.who ?? null, role })) return { ok: false, blocked: true, reason: "묶음은 조직 주인·관리자만 내요" } as const;
+        const rows = "scope" in v.pick
+          ? await s.query<ItemRow>("select id, kind, line, body, rev, scope_id from items where org_id = $1 and scope_id = $2", [c.org, v.pick.scope])
+          : await s.query<ItemRow>("select id, kind, line, body, rev, scope_id from items where org_id = $1 and id = any($2)", [c.org, v.pick.ids]);
+        const picked = pickItems(v.pick, rows);
+        if (!picked.ok) return { ok: false, blocked: true, reason: picked.reason } as const;
+        await s.query("insert into bundles(org_id, id, line) values ($1, $2, $3) on conflict (org_id, id) do nothing", [c.org, bundle, v.line ?? ""]);
+        await s.query("select id from bundles where org_id = $1 and id = $2 for update", [c.org, bundle]);
+        const [{ next }] = await s.query<{ next: number }>("select coalesce(max(version), 0) + 1 as next from bundle_versions where org_id = $1 and bundle_id = $2", [c.org, bundle]) as [{ next: number }];
+        const version = Number(next);
+        await s.query("insert into bundle_versions(org_id, bundle_id, version, note, by) values ($1, $2, $3, $4, $5)", [c.org, bundle, version, v.note, c.who ?? null]);
+        for (const it of picked.items)
+          await s.query("insert into bundle_items(org_id, bundle_id, version, item_id, kind, line, body, rev) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+            [c.org, bundle, version, it.id, it.kind, it.line, JSON.stringify(it.body), it.rev]);
+        return { ok: true, version, count: picked.items.length } as const;
+      });
+    },
+    /** 이 조직이 낸 묶음과 판들(구성원이면 누구나 본다) */
+    async bundles(c: Caller): Promise<BundleOut[]> {
+      return asOrg(c.org, async (s) => {
+        const bs = await s.query<{ id: string; line: string; created_at: Date }>("select id, line, created_at from bundles where org_id = $1 order by id", [c.org]);
+        const vs = await s.query<{ bundle_id: string; version: number; note: string; by: string | null; published_at: Date; count: number }>(
+          `select v.bundle_id, v.version, v.note, v.by, v.published_at, (select count(*)::int from bundle_items i where i.org_id = v.org_id and i.bundle_id = v.bundle_id and i.version = v.version) as count
+           from bundle_versions v where v.org_id = $1 order by v.bundle_id, v.version desc`, [c.org]);
+        return bs.map((b) => ({ id: b.id, line: b.line, createdAt: new Date(b.created_at).toISOString(), versions: vs.filter((v) => v.bundle_id === b.id).map((v) => ({ version: v.version, note: v.note, by: v.by, publishedAt: new Date(v.published_at).toISOString(), count: v.count })) }));
+      });
+    },
+    /** 판 하나의 사본(항목 몸까지). 없으면 막힘 */
+    async bundleVersion(c: Caller, bundle: string, version: number): Promise<{ ok: true; copy: BundleCopy } | { ok: false; blocked: true }> {
+      return asOrg(c.org, async (s) => {
+        const [v] = await s.query<{ note: string; by: string | null; published_at: Date }>("select note, by, published_at from bundle_versions where org_id = $1 and bundle_id = $2 and version = $3", [c.org, bundle, version]);
+        if (!v) return { ok: false, blocked: true } as const;
+        const items = await s.query<{ item_id: string; kind: string; line: string; body: Record<string, unknown>; rev: number }>(
+          "select item_id, kind, line, body, rev from bundle_items where org_id = $1 and bundle_id = $2 and version = $3 order by item_id", [c.org, bundle, version]);
+        return { ok: true, copy: { bundle, version, note: v.note, by: v.by, publishedAt: new Date(v.published_at).toISOString(), count: items.length, items: items.map((i) => ({ id: i.item_id, kind: i.kind, line: i.line, body: i.body, rev: i.rev })) } } as const;
+      });
+    },
     /**
      * 조직 내보내기(걸음 9a): 조직이 가진 행을 표마다 모두 낸다(비밀 칸은 뺀다). 조직의 서비스 열쇠나 조직 주인만, 범위 열쇠는 막는다.
      * 한 트랜잭션에서 읽어 표끼리 같은 때의 모습이다
