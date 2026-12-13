@@ -14,12 +14,12 @@ import { type InstalledSources, type SetupSourceLookups, setupSourceLookups } fr
 import type { AgentAdapter } from "./setup/domain/agent";
 import type { KeySinkPlace } from "./setup/domain/key-sink";
 import type { HarnessScript } from "./setup/domain/script";
-import type { Approvals, RoutinePhone, SaidPhone } from "./setup/ports";
+import type { ApprovalAsk, Approvals, RoutinePhone, SaidPhone } from "./setup/ports";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** 전화기 하나로 여는 길들(허락 읽기·사람 말 판정·루틴 깨움이 같은 문을 쓴다) */
-export type PhoneLine = { readonly approvals: Approvals; readonly said: SaidPhone; readonly routine: RoutinePhone };
+/** 전화기 하나로 여는 길들(허락 읽기·허락 부탁·사람 말 판정·루틴 깨움이 같은 문을 쓴다) */
+export type PhoneLine = { readonly approvals: Approvals; readonly asks: ApprovalAsk; readonly said: SaidPhone; readonly routine: RoutinePhone };
 
 /**
  * 깐 전화기: 이 실행의 환경에서 전화기를 연다. 없으면 빠진 것을 사람이 읽을 글로(부르는 쪽이 그 글로 분명히 실패한다).

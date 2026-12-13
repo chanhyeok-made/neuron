@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { checkSupplierFiles, neuronAccessFor, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
+import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -93,7 +93,8 @@ import { runDerive } from "./setup/use-cases/derive";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
 import { renderDiff } from "./setup/use-cases/render-diff";
 import { approveHooks } from "./setup/use-cases/hook-approve";
-import { drawChoice, drawSay, type DrawTrace, neuronFirst, toolHookItemsWithin } from "./setup/use-cases/draw-switch";
+import { drawChoice, drawSay, type DrawTrace, neuronFirst, neuronWithin } from "./setup/use-cases/draw-switch";
+import { NOTICE_MS, noticeHookApprovals } from "./setup/use-cases/hook-notice";
 import { TOOL_HOOK_KINDS } from "./setup/domain/hook-items";
 import type { DocSourceConfig } from "./setup/domain/source-config";
 import { orgPrint, renderDiffServer } from "./setup/use-cases/render-on";
@@ -937,8 +938,17 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   const execution = capturedExecution?.version === 2 ? { ...capturedExecution, version: 2 as const, stateDirectory: capturedExecution.stateDirectory!, places: capturedExecution.places! } : read.kind === "ok" && read.config.hookExecution ? executionBinding(read.config, root, process.argv[1]!, harness ? harnessTable()[harness]?.hookExecution?.versions ?? [] : [], { root, ...spacedPlaceOf(config) }) : undefined;
   if (execution && has("hook")) readExecution(read.kind === "ok" ? read.config : {}, root, harness ? harnessTable()[harness]?.hookExecution?.versions ?? [] : []);
   // 넘긴 자리는 도구 훅 항목도 neuron에서 받아 그림자 표에 싣는다(걸음 6c): 상한 안에 못 받으면 그 까닭만 표에 남기고 세션은 연다
-  const tool = neuron ? await toolHookItemsWithin(neuronItemsFor(process.env, undefined, TOOL_HOOK_KINDS)) : undefined;
+  const tool = neuron ? await neuronWithin(neuronItemsFor(process.env, undefined, TOOL_HOOK_KINDS)) : undefined;
   const toolHookItems = tool ? (tool.items ?? { missed: tool.detail ?? "모름" }) : undefined;
+  // 걸음 6d: 사람 승인이 없는 실행 훅 항목이 있으면 사람에게 한 번 허락을 부탁한다(세션 시작 훅에서만, 상한 안에, 못 해도 세션은 연다)
+  if (tool?.items && has("hook")) {
+    const ask = approvalAskFor(process.env), store = neuronStoreFor(process.env);
+    if (!("missing" in ask) && !("error" in store)) {
+      const n = await neuronWithin(() => noticeHookApprovals(tool.items!, ask, store, DNA_CLI), NOTICE_MS);
+      const say = n.detail ?? (n.items && "error" in n.items ? n.items.error : null);
+      if (say) console.error(`훅 항목 처음 켜기 허락을 부탁하지 못했어요(다음 세션이 다시 해요): ${say}`);
+    }
+  }
   const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
   let r: Awaited<ReturnType<typeof prepareProject>>;
   try {

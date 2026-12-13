@@ -18,6 +18,13 @@ import { PLACE_DIR } from "../../contracts/place";
 import { checkHookApproval, HOOK_APPROVAL_KIND, type HookApproval, type HookPin, REL } from "../../contracts/hook-approval";
 
 export const HOOK_KIND = "hook";
+/**
+ * 하네스 때가 아닌 자리의 사건(걸음 6d): 이 사건에 단 훅 항목은 하네스 훅 표에 싣지 않고, 자리가 그 사건을 만날 때 꾸러미 안 동작(builtin)으로 부른다.
+ * approval-wanted: 실행 파일을 부르는 훅 항목이 아직 사람의 처음 켜기 승인을 받지 못했다(그 항목이 neuron에 있고 승인 기록이 없다)
+ */
+export const HOOK_EVENTS = ["approval-wanted"] as const;
+export type HookEvent = (typeof HOOK_EVENTS)[number];
+const isEvent = (m: unknown): m is HookEvent => (HOOK_EVENTS as readonly unknown[]).includes(m);
 
 /**
  * when 식의 사실 이름(정본 목록, 대화 630a2a0ffa1e1b0a7581 차례 2의 조건 3): 선언과 만든 설정에서 나오는 참/거짓 하나씩. 이름을 더하면 여기에만 더한다
@@ -63,7 +70,8 @@ export type { HookPin };
 /** 종류 hook 항목의 몸(판 1) */
 export type HookItem = {
   id: string;
-  moment: Moment;
+  /** 하네스 때 또는 자리의 사건(HOOK_EVENTS, call은 builtin만) */
+  moment: Moment | HookEvent;
   /** 도구 이름 무늬(정규식) */
   match?: string;
   call: HookCall;
@@ -103,7 +111,7 @@ export function checkHookItem(id: string, body: unknown): { ok: true; item: Hook
   if (!isObj(body)) return { ok: false, errors: ["몸이 객체가 아니에요"] };
   const e: string[] = [];
   const b = body;
-  if (!(MOMENTS as readonly string[]).includes(b.moment as string)) e.push(`moment: ${MOMENTS.join("·")} 가운데 하나`);
+  if (!(MOMENTS as readonly string[]).includes(b.moment as string) && !isEvent(b.moment)) e.push(`moment: ${[...MOMENTS, ...HOOK_EVENTS].join("·")} 가운데 하나`);
   if (b.match !== undefined) { if (typeof b.match !== "string") e.push("match: 글"); else try { new RegExp(b.match); } catch { e.push("match: 정규식이 아니에요"); } }
   const call = b.call;
   const command = isObj(call) && typeof call.command === "string" ? call.command : undefined;
@@ -126,6 +134,8 @@ export function checkHookItem(id: string, body: unknown): { ok: true; item: Hook
   if (b.judge !== undefined && typeof b.judge !== "string") e.push("judge: 글");
   if (b.first !== undefined && b.first !== true) e.push("first: true만");
   if (b.when !== undefined) e.push(...whenErrors(b.when, "when"));
+  if (isEvent(b.moment) && command !== undefined) e.push("사건 훅은 꾸러미 안 동작(builtin)만 불러요");
+  if (isEvent(b.moment) && b.when !== undefined) e.push("사건 훅은 when을 두지 않아요(사건은 자리마다가 아니라 조직에 한 번 나요)");
   return e.length ? { ok: false, errors: e } : { ok: true, item: { id, ...(b as Omit<HookItem, "id">) } };
 }
 
@@ -158,20 +168,24 @@ export { checkHookApproval, HOOK_APPROVAL_KIND, type HookApproval };
 /** 그리지 않은 항목과 까닭. stop이면 세션을 분명히 멈춘다(onFail=block), 아니면 시작 증거에만 적는다 */
 export type HookExcluded = { item: string; why: "not_approved" | "pin_mismatch"; stop: boolean };
 
+/** 하네스 훅 표에 싣는 항목(하네스 때에 단 것) */
+export type DrawnHook = HookItem & { moment: Moment };
+
 const samePin = (a: HookPin, b: HookPin) => { const ka = Object.keys(a).sort(), kb = Object.keys(b).sort(); return ka.length === kb.length && ka.every((k, i) => k === kb[i] && a[k] === b[k]); };
 
 /**
  * 그리기(순수): 켜진 항목 가운데 그릴 것과 뺀 것. builtin은 늘 그린다. command는 사람이 한 번은 켰고(처음 켜기, 어느 pin이든) 지금 pin과 같은 승인이 있어야 그린다.
  * 사람 승인이 없으면 not_approved(주인 에이전트 승인만으로는 처음 켜지 못한다), 있는데 지금 pin의 승인이 없으면 pin_mismatch
  */
-export function drawHookItems(items: readonly HookItem[], c: DnaConfig, m: JudgeMade, approvals: readonly HookApproval[]): { drawn: HookItem[]; excluded: HookExcluded[] } {
-  const drawn: HookItem[] = [], excluded: HookExcluded[] = [];
+export function drawHookItems(items: readonly HookItem[], c: DnaConfig, m: JudgeMade, approvals: readonly HookApproval[]): { drawn: DrawnHook[]; excluded: HookExcluded[] } {
+  const drawn: DrawnHook[] = [], excluded: HookExcluded[] = [];
   for (const it of items) {
-    if (!evalWhen(it.when, c, m)) continue;
-    if ("builtin" in it.call) { drawn.push(it); continue; }
+    // 사건 훅(6d)은 하네스 훅 표에 싣지 않는다: 자리가 그 사건을 만날 때 부른다
+    if (isEvent(it.moment) || !evalWhen(it.when, c, m)) continue;
+    if ("builtin" in it.call) { drawn.push(it as DrawnHook); continue; }
     const mine = approvals.filter((a) => a.item === it.id);
     const why = !mine.some((a) => a.by.as === "person") ? "not_approved" : mine.some((a) => samePin(a.pin, it.pin ?? {})) ? null : "pin_mismatch";
-    if (why) excluded.push({ item: it.id, why, stop: it.onFail === "block" }); else drawn.push(it);
+    if (why) excluded.push({ item: it.id, why, stop: it.onFail === "block" }); else drawn.push(it as DrawnHook);
   }
   return { drawn, excluded };
 }
@@ -254,7 +268,9 @@ export type ItemLike = { id: string; kind: string; body: unknown };
 /** 도구 묶음: 지금 길에서 그 묶음 훅을 낸 모듈(by), 설치 자리(dir), 묶음 파일(files) */
 export type ToolPack = { by: string; dir: string; files: readonly string[] };
 /** neuron에서 도구 훅 항목을 읽을 때의 종류: 훅 항목과 승인 기록 */
-export const TOOL_HOOK_KINDS: readonly string[] = [HOOK_KIND, HOOK_APPROVAL_KIND];
+/** 처음 켜기 허락을 부탁한 기록(걸음 6d, 항목마다 하나): 여러 자리가 같은 항목을 거듭 부탁하지 않게 */
+export const HOOK_ASK_KIND = "hook-approval-ask";
+export const TOOL_HOOK_KINDS: readonly string[] = [HOOK_KIND, HOOK_APPROVAL_KIND, HOOK_ASK_KIND];
 const TOOL_MOMENTS: readonly string[] = ["before-tool", "after-tool"];
 const hookLine = (moment: string, run: string, async: boolean | undefined, timeoutSec: number | undefined, match: string | undefined) =>
   `${moment} ${run}${async ? " async" : ""}${timeoutSec ? ` ${timeoutSec}s` : ""}${match !== undefined ? ` [${match}]` : ""}`;

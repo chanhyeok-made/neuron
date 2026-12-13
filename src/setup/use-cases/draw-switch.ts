@@ -64,10 +64,10 @@ export const drawSay = (t: DrawTrace): string =>
   t.fallback ? `그리기: ${t.via === "neuron" ? "neuron에서 읽다가 지금 원천으로 돌아갔어요" : "지금 원천으로 그렸어요"}(${t.fallback}: ${t.detail ?? ""}${t.fellBack ? `, 문서 ${t.fellBack}개` : ""})` : "";
 
 /**
- * 넘긴 자리가 시작 때 도구 훅 항목을 받는다(걸음 6c 그림자 표): 상한 안에 받으면 그 항목, 길이 없거나 늦거나 실패하면 undefined(그림자 표가 도구 줄 없이 그려진다).
+ * 넘긴 자리가 시작 때 neuron과 한 번 주고받는다(걸음 6c 그림자 표의 도구 훅 항목 받기, 6d 승인 바람 알리기): 상한 안에 끝나면 그 값, 길이 없거나 늦거나 실패하면 까닭(detail).
  * 막지 않는 재기라 못 받아도 세션을 멈추지 않고, 까닭은 detail로 돌려 시작 재기(setup.prepared)에 남긴다
  */
-export async function toolHookItemsWithin<T>(get: (() => Promise<T>) | undefined, ms: number = NEURON_READ_MS): Promise<{ items?: T; detail?: string }> {
+export async function neuronWithin<T>(get: (() => Promise<T>) | undefined, ms: number = NEURON_READ_MS): Promise<{ items?: T; detail?: string }> {
   if (!get) return { detail: "neuron 항목 길이 없어요" };
   const r = await within(get(), ms).catch((e: Error) => new Error(e.message));
   if (r === TIMEOUT) return { detail: `neuron 항목이 ${ms}ms 안에 오지 않았어요` };

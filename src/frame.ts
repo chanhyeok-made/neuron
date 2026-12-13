@@ -49,7 +49,7 @@ export { partStore, type PartStoreSettings, type PartWrites } from "./setup/adap
 export { sourceProposals } from "./setup/adapters/source-proposals";
 
 // ── 전화 자리: 허락·판정 묻기, 일과 깨움, 키 받는 곳
-export type { Approvals, ConvMessage, RoutinePhone, SaidPhone } from "./setup/ports";
+export type { ApprovalAsk, Approvals, ConvMessage, RoutinePhone, SaidPhone } from "./setup/ports";
 export type { RoutineMessage, WakeNow } from "./setup/domain/routine";
 export type { KeySinkPlace } from "./setup/domain/key-sink";
 

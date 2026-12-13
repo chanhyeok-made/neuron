@@ -193,6 +193,12 @@ export interface RoutinePhone {
   wake(w: RoutineWake): Promise<{ ok: true } | { ok: false; error: string }>;
   messages(conv: string): Promise<{ ok: true; messages: RoutineMessage[] } | { ok: false; error: string }>;
 }
+/**
+ * 사람에게 허락을 부탁하는 곳(걸음 6d): 무엇·왜·바뀌는 것을 이 번호의 주인(사람)에게 보낸다. 받는 사람은 구현(전화망 서버)이 정하고, 허락 글은 돌려준 대화에 온다
+ */
+export interface ApprovalAsk {
+  ask(a: { what: string; why: string; change: string }): Promise<{ ok: true; conv: string } | { ok: false; error: string }>;
+}
 export interface SaidPhone extends Approvals {
   owner(): Promise<{ ok: true; number: string } | { ok: false; error: string }>;
   mark(conv: string, body: string, refs: readonly string[], id: string): Promise<{ ok: true; seq?: number } | { ok: false; error: string }>;

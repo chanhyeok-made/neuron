@@ -1,4 +1,4 @@
-import type { Approvals, ConvMessage, RoutineMessage, RoutinePhone, SaidPhone, WakeNow } from "../../frame";
+import type { ApprovalAsk, Approvals, ConvMessage, PhoneLine, RoutineMessage, RoutinePhone, SaidPhone, WakeNow } from "../../frame";
 /**
  * 전화망(agent-mailbox) 에이전트 문의 어댑터: POST {서버}/n/{번호}/call/<도구>(Bearer 열쇠, x-phone 전화기).
  * 번호·열쇠·전화기는 조립이 이 구현의 환경 변수(PHONE_ENV)에서 읽어 넘긴다. Approvals(허락 읽기)·SaidPhone(사람 말 판정: 읽기·주인 번호·판정 글 쓰기)·RoutinePhone(루틴 깨움)이 같은 문을 쓴다
@@ -67,6 +67,23 @@ function readOf(call: Call): Approvals["read"] {
 
 export function phoneApprovals(a: PhoneAccess): Approvals {
   return { read: readOf(caller(a)) };
+}
+
+/** 허락 부탁(ask_approval): 받는 사람은 전화망 서버가 정한다(이 번호의 주인) */
+export function phoneAsk(a: PhoneAccess): ApprovalAsk {
+  const call = caller(a);
+  return {
+    async ask(x) {
+      const r = await call("ask_approval", x);
+      if (!r.ok) return { ok: false, error: `허락을 부탁하지 못했어요: ${r.error}` };
+      return typeof r.data.conv === "string" && r.data.conv ? { ok: true, conv: r.data.conv } : { ok: false, error: "허락 부탁의 답에 대화 id가 없어요" };
+    },
+  };
+}
+
+/** 전화기 하나로 여는 길 모두(조립이 이것 하나로 깐다) */
+export function phoneLine(a: PhoneAccess): PhoneLine {
+  return { approvals: phoneApprovals(a), asks: phoneAsk(a), said: phoneSaid(a), routine: phoneRoutine(a) };
 }
 
 export function phoneSaid(a: PhoneAccess): SaidPhone {

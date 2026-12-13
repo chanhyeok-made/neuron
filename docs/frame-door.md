@@ -73,7 +73,7 @@
 
 ### 전화 자리
 
-- `Approvals`, `SaidPhone` — 사람의 허락과 판정을 묻는 포트예요.
+- `Approvals`, `ApprovalAsk`, `SaidPhone` — 사람의 허락을 읽고, 허락을 부탁하고, 판정을 묻는 포트예요.
 - `RoutinePhone`, `ConvMessage`, `RoutineMessage`, `WakeNow` — 일을 맡기고 깨우는 포트와 그 글의 모양이에요.
 - `KeySinkPlace` — 키 받는 곳의 자리예요. 자리가 준 받는 명령을 읽어요.
 

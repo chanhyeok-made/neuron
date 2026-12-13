@@ -39,7 +39,7 @@ import { commandKeySink, runAway, registryReleases, processShell, repoOf as gitR
 export { initTrailsAt } from "./setup/adapters/init-trail";
 import { ghRepoFiles } from "./setup/adapters/github-repo-files";
 import type { RepoFiles } from "./setup/ports";
-import type { Approvals, Dirs, NoPhone, DocSource, KeySink, NeuronStore, Ports, Proposals, RoutinePhone, RulesPorts, SaidPhone, ShelfUpstream, SourceWrites, UpdatePorts } from "./setup/ports";
+import type { ApprovalAsk, Approvals, Dirs, NoPhone, DocSource, KeySink, NeuronStore, Ports, Proposals, RoutinePhone, RulesPorts, SaidPhone, ShelfUpstream, SourceWrites, UpdatePorts } from "./setup/ports";
 import { TOOLS } from "./tools";
 import { type AscSettings, ascRun } from "./tools/asc";
 import { ascHttp } from "./tools/asc/adapters/http";
@@ -319,6 +319,12 @@ const phoneLineOf = (env: Env) => assembly().phone.open(env);
 export function approvalsFor(env: Env): Approvals | NoPhone {
   const o = phoneLineOf(env);
   return o.ok ? o.line.approvals : { missing: o.missing };
+}
+
+/** 사람에게 허락 부탁: 자리가 띄운 세션의 전화기로. 없으면 빠진 것 */
+export function approvalAskFor(env: Env): ApprovalAsk | NoPhone {
+  const o = phoneLineOf(env);
+  return o.ok ? o.line.asks : { missing: o.missing };
 }
 
 /** 사람 말 판정의 전화: 자리가 띄운 세션의 전화기로. 없으면 빠진 것 */

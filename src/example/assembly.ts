@@ -17,7 +17,7 @@ import { gemini } from "../setup/agents/gemini";
 import { grok } from "../setup/agents/grok";
 import { pi } from "../setup/agents/pi";
 import { NOTION_SOURCE } from "../setup/adapters/notion-source";
-import { PHONE_ENV, phoneAccessOf, phoneApprovals, phoneRoutine, phoneSaid } from "../setup/adapters/phone-approvals";
+import { PHONE_ENV, phoneAccessOf, phoneLine } from "../setup/adapters/phone-approvals";
 import { SEAT_KEY_SINK } from "../setup/adapters/seat-key-sink";
 import { CLAUDE_CODE_PROBE, CLAUDE_CODE_SCRIPT } from "../setup/domain/harness/claude-code";
 import { CODEX_PROBE, CODEX_SCRIPT } from "../setup/domain/harness/codex";
@@ -33,7 +33,7 @@ export const PHONE: InstalledPhone = {
   env: PHONE_ENV,
   open: (env) => {
     const a = phoneAccessOf(env);
-    return a.ok ? { ok: true, line: { approvals: phoneApprovals(a.access), said: phoneSaid(a.access), routine: phoneRoutine(a.access) } } : a;
+    return a.ok ? { ok: true, line: phoneLine(a.access) } : a;
   },
 };
 

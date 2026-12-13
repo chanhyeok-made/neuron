@@ -6,6 +6,7 @@
  */
 import type { DnaConfig } from "../domain/config";
 import { HOOK_KIND, JUDGE_ITEMS } from "../domain/hook-items";
+import { NOTICE_ITEMS } from "../domain/hook-notice";
 import { JUDGES } from "../domain/judges";
 import type { HeadRows, ItemOut, RowsDoc } from "../domain/neuron-rows";
 import { canon } from "../domain/neuron-rows";
@@ -84,10 +85,10 @@ export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronS
     if (p.item) { await store.putItem(p.item, WHY); n.written++; }
     if (p.links) { const r = await store.putLinks(p.id, p.links, WHY); n.linksAdded += r.added; n.linksRemoved += r.removed; }
   }
-  // 걸음 6a: 판정 8개의 훅 항목(우리 층 데이터, 꾸러미 판이 정본)을 들인다. 같은 글이면 쓰지 않아 여러 자리가 들여도 쓰기 0
+  // 걸음 6a·6d: 판정 8개와 승인 바람 알리기의 훅 항목(우리 층 데이터, 꾸러미 판이 정본)을 들인다. 같은 글이면 쓰지 않아 여러 자리가 들여도 쓰기 0
   const hooks = { written: 0, same: 0 };
-  for (const { id, ...body } of JUDGE_ITEMS) {
-    const it: ItemOut = { id, kind: HOOK_KIND, line: `${JUDGES[body.judge as keyof typeof JUDGES].say} · ${body.moment}`, body };
+  for (const { id, ...body } of [...JUDGE_ITEMS, ...NOTICE_ITEMS]) {
+    const it: ItemOut = { id, kind: HOOK_KIND, line: `${body.judge ? JUDGES[body.judge as keyof typeof JUDGES].say : "승인 바람 알리기"} · ${body.moment}`, body };
     const b = before.get(id);
     if (b && b.kind === it.kind && b.line === it.line && canon(b.body) === canon(it.body)) { hooks.same++; continue; }
     await store.putItem(it, WHY);
