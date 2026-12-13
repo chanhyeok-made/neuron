@@ -35,15 +35,20 @@ describe("neuronFirst", () => {
     expect(await d.read("a")).toMatchObject({ ok: true, body: "now:a" });
     expect(await d.read("b")).toMatchObject({ ok: true, body: "now:b" });
     expect([nowSeen, neuSeen]).toEqual([["a", "b"], ["a"]]);
-    expect(t).toEqual({ via: "neuron", fallback: "unread", detail: "a: 없어요", fellBack: 2 });
+    expect(t).toEqual({ via: "neuron", fallback: "unread", detail: "a: 없어요", status: 0, fellBack: 2 });
   });
   it("neuron에 못 닿으면(네트워크·예외) 까닭 unreachable", async () => {
     const t = drawChoice({ draw: "neuron" });
     await neuronFirst(docs("now", []), docs("neuron", [], { error: "ECONNREFUSED", cause: "network" }), t).read("a");
-    expect(t).toMatchObject({ fallback: "unreachable", fellBack: 1 });
+    expect(t).toMatchObject({ fallback: "unreachable", status: 0, fellBack: 1 });
     const t2 = drawChoice({ draw: "neuron" });
     expect(await neuronFirst(docs("now", []), { read: async () => { throw new Error("터짐"); } }, t2).read("a")).toMatchObject({ ok: true, body: "now:a" });
     expect(t2).toMatchObject({ fallback: "unreachable", detail: "a: 터짐" });
+  });
+  it("문이 낸 5xx는 그 상태를 재기에 남긴다(배포 중 끊김과 연결 실패를 가른다)", async () => {
+    const t = drawChoice({ draw: "neuron" });
+    await neuronFirst(docs("now", []), docs("neuron", [], { error: "neuron GET /v1/items 502: <html>Bad Gateway</html>", cause: "network" }), t).read("a");
+    expect(t).toMatchObject({ fallback: "unreachable", status: 502 });
   });
   it("상한을 넘기면 기다리지 않고 지금 원천으로(까닭 timeout)", async () => {
     const t = drawChoice({ draw: "neuron" });

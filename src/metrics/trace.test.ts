@@ -287,6 +287,9 @@ describe("층이 한 일 → 초안", () => {
     expect(checkEvent(drew, SHAPE)).toEqual([]);
     expect(preparedOf({ problems: [], changes: [] }, undefined, { reads: [], now }, { via: "now", fellBack: 0 })).not.toHaveProperty("fallback");
     expect(checkEvent({ ...drew, fallback: "guess" } as never, SHAPE)).not.toEqual([]);
+    const cut = preparedOf({ problems: [], changes: [] }, undefined, { reads: [], now }, { via: "neuron", fallback: "unreachable", status: 502, fellBack: 11 });
+    expect(cut).toMatchObject({ fallback: "unreachable", httpStatus: 502 });
+    expect(checkEvent(cut, SHAPE)).toEqual([]);
   });
   it("새 그리기 나란히: 다름 0이면 success, 다름이 있으면 failure, 못 읽었으면 견주지 않고 skipped(못 읽은 수)", () => {
     const diff = { ok: true as const, files: 12, same: 11, differ: [{}], onlyNow: [], onlyNeuron: ["x"], judges: 8, judgeDiffer: [{}, {}] };

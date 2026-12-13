@@ -156,6 +156,8 @@ export type EventDraft = {
   via?: (typeof DRAW_VIAS)[number];
   fallback?: (typeof DRAW_FALLBACKS)[number];
   fellBack?: number;
+  /** setup.prepared: unreachable·unread로 돌아갔을 때 neuron이 준 HTTP 상태(0은 답이 없음). 배포 중 끊김과 연결 실패를 가른다 */
+  httpStatus?: number;
   /** source.read: 문서 수 · 행 수 · 바이트 · 까닭마다 못 읽은 수 · 원천 어댑터 */
   docs?: number;
   rows?: number;
@@ -252,7 +254,7 @@ export const SHAPE = {
     name: { t: "re", re: "^[A-Za-z0-9_.-]{1,100}$" },
     ms: { t: "int" }, chars: { t: "int" }, calls: { t: "int" }, turns: { t: "int" }, size: { t: "int" }, tests: { t: "int" }, failed: { t: "int" },
     changed: { t: "int" }, docs: { t: "int" }, rows: { t: "int" }, bytes: { t: "int" }, always: { t: "int" }, indexed: { t: "int" }, pathRules: { t: "int" },
-    exit: { t: "int" }, errors: { t: "int" }, notes: { t: "int" }, woke: { t: "int" }, served: { t: "int" }, checked: { t: "int" }, fellBack: { t: "int" }, dropped: { t: "pos" }, queued: { t: "pos" }, age: { t: "int" },
+    exit: { t: "int" }, errors: { t: "int" }, notes: { t: "int" }, woke: { t: "int" }, served: { t: "int" }, checked: { t: "int" }, fellBack: { t: "int" }, httpStatus: { t: "int" }, dropped: { t: "pos" }, queued: { t: "pos" }, age: { t: "int" },
     files: { t: "int" }, same: { t: "int" }, differ: { t: "int" }, onlyNow: { t: "int" }, onlyNeuron: { t: "int" }, judged: { t: "int" }, judgeDiffer: { t: "int" }, missed: { t: "int" },
     bytes_total: { t: "int" }, bytes_memory: { t: "int" }, memory_reads: { t: "int" }, superseded_rows: { t: "int" }, duplicate_lines: { t: "int" }, index_chars: { t: "int" },
     rev: { t: "pos" },
@@ -314,7 +316,7 @@ export const SHAPE = {
     // 자리 분배기의 한 때(걸음 6b 나란히): 옛 표 판정(verdict·막은 훅 blocked)과 새 표 판정(shadow), 갈린 훅·버린 막음. 막음의 까닭 id는 지금 막은 훅 이름이다(판정이 까닭 id를 내면 칸을 더한다)
     "hook.judged": ["hook", "print", "verdict", "shadow", "judges", "calls", "blocked", "differHooks", "droppedBlocks"],
     "guard.tested": ["outcome", "tests", "failed"],
-    "setup.prepared": ["outcome", "reason", "changed", "served", "checked", "age", "hook", "via", "fallback", "fellBack"],
+    "setup.prepared": ["outcome", "reason", "changed", "served", "checked", "age", "hook", "via", "fallback", "httpStatus", "fellBack"],
     "source.read": ["docs", "rows", "bytes", "unread", "adapter"],
     "context.composed": ["parts", "chars", "always", "indexed", "pathRules"],
     "command.ran": ["command", "exit", "reason", "errors", "notes"],

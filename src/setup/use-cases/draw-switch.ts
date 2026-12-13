@@ -17,8 +17,14 @@ export type DrawVia = "now" | "neuron";
 /** neuron 읽기 상한(ms): prepare --hook은 세션을 막는 시작 훅이다(설계 문서 72592015 "시간 상한") */
 export const NEURON_READ_MS = 3000;
 
-/** 이 prepare가 문서를 어디서 읽었나(재기와 시작 글로 낸다): via는 고른 길, fallback은 처음 돌아간 까닭(detail은 사람이 읽는 말), fellBack은 지금 원천으로 돌아가 읽은 수 */
-export type DrawTrace = { via: DrawVia; fallback?: DrawFallback; detail?: string; fellBack: number };
+/**
+ * 이 prepare가 문서를 어디서 읽었나(재기와 시작 글로 낸다): via는 고른 길, fallback은 처음 돌아간 까닭(detail은 사람이 읽는 말), fellBack은 지금 원천으로 돌아가 읽은 수.
+ * status는 unreachable·unread일 때 neuron이 준 HTTP 상태(0은 답이 없음: 연결 실패). 배포 중 끊김(문이 낸 5xx)과 연결 실패·한도(429)를 재기로 가른다
+ */
+export type DrawTrace = { via: DrawVia; fallback?: DrawFallback; detail?: string; status?: number; fellBack: number };
+
+/** 오류 글의 HTTP 상태(neuron 어댑터가 "neuron GET <경로> <상태>: …"로 던진다). 없으면 0(답이 없음) */
+export const statusOf = (error: string): number => Number(/ (\d{3}): /.exec(error)?.[1] ?? 0);
 
 /** 그 자리 행의 칸 → 길(순수). row가 undefined면 넘긴 자리가 아니다(목록 행 없음), null이면 칸을 못 읽었다 */
 export function drawChoice(row: { draw?: "neuron"; drawError?: string } | undefined | null, rowError?: string): DrawTrace {
@@ -41,7 +47,7 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | typeof TIMEOUT> {
 export function neuronFirst(now: DocSource | null, neuron: DocSource, t: DrawTrace, ms: number = NEURON_READ_MS): DocSource {
   if (!now) return neuron;
   const path = neuronPath(now, neuron);
-  const trip = (why: DrawFallback, detail: string) => { if (!t.fallback) { t.fallback = why; t.detail = detail; } };
+  const trip = (why: DrawFallback, detail: string, status?: number) => { if (!t.fallback) { t.fallback = why; t.detail = detail; if (status !== undefined) t.status = status; } };
   let open = false;
   return {
     ...path,
@@ -51,7 +57,7 @@ export function neuronFirst(now: DocSource | null, neuron: DocSource, t: DrawTra
         if (r !== TIMEOUT && r.ok) return r;
         open = true;
         if (r === TIMEOUT) trip("timeout", `neuron이 ${ms}ms 안에 답하지 않았어요`);
-        else trip(r.cause === "network" ? "unreachable" : "unread", `${id}: ${r.error}`);
+        else trip(r.cause === "network" ? "unreachable" : "unread", `${id}: ${r.error}`, statusOf(r.error));
       }
       t.fellBack++;
       return now.read(id, opts);
