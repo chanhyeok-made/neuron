@@ -6,7 +6,7 @@
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.side-by-side@1 principle:data.fail-loudly@1
  */
 import type { ReadFailure, Source, SourceDoc } from "../../contracts/source";
-import { docOfNeuron, type ItemOut, type LinkOut } from "../domain/neuron-rows";
+import { DOC_ITEM_KINDS, docOfNeuron, itemsPath, type ItemOut, type LinkOut } from "../domain/neuron-rows";
 
 /** neuron에 GET 하나(경로 → JSON). 실패는 던진다 */
 export type NeuronGet = (path: string) => Promise<unknown>;
@@ -32,7 +32,7 @@ const READ_ONLY = "neuron 원천은 나란히 도는 동안 읽기만 해요(쓰
 
 export function neuronSource(get: NeuronGet): Source {
   let loaded: Promise<{ items: ItemOut[]; links: LinkOut[] }> | undefined;
-  const load = () => (loaded ??= Promise.all([get("/v1/items"), get("/v1/links")]).then(([i, l]) => ({
+  const load = () => (loaded ??= Promise.all([get(itemsPath(DOC_ITEM_KINDS)), get("/v1/links")]).then(([i, l]) => ({
     items: (i as { items: ItemOut[] }).items, links: (l as { links: LinkOut[] }).links,
   })));
   // 가져오지 못하면 원천에 닿지 못한 것(network)으로, neuron이 모르는 문서는 까닭 없이(모으기가 키 실패처럼 막는다: 조용히 빈 문서로 두지 않는다)
@@ -66,7 +66,7 @@ export function neuronStore(url: string, bearer: NeuronBearer, fetcher: typeof f
     return (await r.json()) as Record<string, unknown>;
   };
   return {
-    items: async () => (await call("/v1/items")).items as ItemOut[],
+    items: async (kinds: readonly string[]) => (await call(itemsPath(kinds))).items as ItemOut[],
     links: async () => (await call("/v1/links")).links as { from: string; name: string; to: string; rev: number | null }[],
     putItem: async (it: ItemOut, why: string) => { await call(`/v1/items/${encodeURIComponent(it.id)}`, { method: "PUT", body: { kind: it.kind, line: it.line, body: it.body, ...(it.scope ? { scope: it.scope } : {}), why } }); },
     putLinks: async (id: string, links: readonly { name: string; to: string; rev: null }[], why: string) => {

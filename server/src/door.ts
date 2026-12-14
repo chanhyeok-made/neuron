@@ -74,6 +74,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.strin
 export const hashKey = (raw: string) => createHash("sha256").update(raw).digest("hex");
 
 type Row = { id: string; kind: string; line: string; body: Record<string, unknown>; scope_id: string | null; rev: number };
+/** 항목 목록의 거르기(조직, 주면 그 종류만): listItems와 listItemsJson이 같이 쓴다 */
+const ITEMS_WHERE = "from items where org_id = $1 and ($2::text[] is null or kind = any($2::text[]))";
+const kindsArgs = (c: { org: string }, kinds?: readonly string[]) => [c.org, kinds?.length ? [...kinds] : null];
 const itemOf = (r: Row): Item => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id, rev: r.rev });
 
 /** 조직의 수명 설정: 항목이 없으면 틀의 기본(재기만), 있으면 그 값, 모양이 틀리면 까닭 */
@@ -702,7 +705,16 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     },
     /** 항목 모두(몸까지). kinds를 주면 그 종류만(자리가 시작 때 훅 항목만 받는다, 걸음 6c) */
     async listItems(c: Caller, kinds?: readonly string[]): Promise<Item[]> {
-      return (await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and ($2::text[] is null or kind = any($2::text[])) order by id", [c.org, kinds?.length ? [...kinds] : null]))).map(itemOf);
+      return (await asOrg(c.org, (s) => s.query<Row>(`select id, kind, line, body, scope_id, rev ${ITEMS_WHERE} order by id`, kindsArgs(c, kinds)))).map(itemOf);
+    },
+    /**
+     * listItems와 같은 항목 목록을 JSON 글(배열)로: Postgres가 짓는다. 조직 항목은 10MB까지 커서, 행마다 몸을 JS로 풀고 다시 묶으면
+     * 그동안 이벤트 루프가 막혀 같은 때의 다른 길까지 1초를 넘었다(운영 지연 재기 2026-12-13~14). 칸 이름은 itemOf와 같다
+     */
+    async listItemsJson(c: Caller, kinds?: readonly string[]): Promise<string> {
+      const [r] = await asOrg(c.org, (s) => s.query<{ j: string }>(
+        `select coalesce(json_agg(json_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', scope_id, 'rev', rev) order by id), '[]')::text as j ${ITEMS_WHERE}`, kindsArgs(c, kinds)));
+      return r!.j;
     },
   };
 }

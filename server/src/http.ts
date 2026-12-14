@@ -436,7 +436,9 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         const kinds = url.searchParams.getAll("kind");
         const bad = kinds.find((k) => !ID.test(k));
         if (bad !== undefined) return send(res, 400, { error: `종류 모양이 아니에요: ${bad}` });
-        return send(res, 200, { items: await d.listItems(caller, kinds) });
+        const items = await d.listItemsJson(caller, kinds);
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(`{"items":${items}}`);
       }
       if (req.method === "GET" && id) { const g = await d.getItem(caller, id); return g.ok ? send(res, 200, g) : send(res, 403, g); }
       if (req.method === "PUT" && id) {

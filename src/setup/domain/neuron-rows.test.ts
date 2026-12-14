@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { DocField } from "../../contracts/source";
 import { neuronSource } from "../adapters/neuron-source";
-import { type DbDoc, docHead, docOfNeuron, intentItemsOf, type ItemOut, type LinkOut, memoryHead, rowsToNeuron, type RowsDoc } from "./neuron-rows";
+import { type DbDoc, DOC_ITEM_KINDS, docHead, docOfNeuron, intentItemsOf, type ItemOut, type LinkOut, memoryHead, rowsToNeuron, type RowsDoc } from "./neuron-rows";
 
 const field = (name: string, type: DocField["type"] = "text"): DocField => ({ name, type, required: false, unique: false, noDecrease: false });
 const projects: DbDoc = {
@@ -81,7 +81,10 @@ describe("neuronSource", () => {
   const served = asNeuron(projects);
   const get = (fail = false) => async (path: string) => {
     if (fail) throw new Error("닿지 못함");
-    return path === "/v1/items" ? { items: served.items } : { links: served.links };
+    if (path === "/v1/links") return { links: served.links };
+    // 되읽기는 문서 종류만 묻는다(파일 항목까지 모두 받지 않는다)
+    expect(path).toBe(`/v1/items?${DOC_ITEM_KINDS.map((k) => `kind=${k}`).join("&")}`);
+    return { items: served.items };
   };
   it("읽기는 되읽은 문서, 모르는 문서는 까닭 없는 실패(빈 문서로 두지 않음), 닿지 못하면 network", async () => {
     const s = neuronSource(get());

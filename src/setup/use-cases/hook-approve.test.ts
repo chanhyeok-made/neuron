@@ -9,7 +9,7 @@ const hook = (id: string): ItemOut => ({ id, kind: "hook", line: id, body: { mom
 const phone = (from = PERSON, ask = "[허락 부탁]\nhook:tool.stop 과 hook:tool.docs 를 처음 켜요") => ({
   read: async () => ({ ok: true as const, labels: { [PERSON]: "사람" }, messages: [{ seq: 1, from: AGENT, kind: "ask", body: ask, at: "t0" }, { seq: 2, from, kind: "approval", body: "허락해요(허락 부탁 1)", at: "t1" }] }),
 });
-const store = (items: ItemOut[]) => { const put: ItemOut[] = []; return { put, s: { items: async () => items, putItem: async (it: ItemOut) => { put.push(it); } } }; };
+const store = (items: ItemOut[]) => { const put: ItemOut[] = []; return { put, s: { items: async (kinds: readonly string[]) => items.filter((i) => kinds.includes(i.kind)), putItem: async (it: ItemOut) => { put.push(it); } } }; };
 
 describe("훅 항목 처음 켜기 승인", () => {
   it("부탁 글에 든 항목마다 지금 pin으로 사람 승인을 쓴다(경계 확인을 통과하는 모양)", async () => {

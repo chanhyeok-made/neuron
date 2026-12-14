@@ -18,6 +18,7 @@ import type { ToolRun } from "./contracts/tool";
 import { sourceInbox } from "./feedback/adapters/source";
 import type { FeedbackInbox } from "./feedback/ports";
 import { httpRemote } from "./setup/adapters/http";
+import { itemsPath } from "./setup/domain/neuron-rows";
 import { type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
 import { assertionBearer } from "./setup/adapters/neuron-assertion";
 import { githubUpstream } from "./setup/adapters/github-upstream";
@@ -117,9 +118,8 @@ export function neuronItemsFor(env: Env, keyEnv?: string, kinds?: readonly strin
   const a = neuronAccessFor(env, "read", keyEnv);
   if ("error" in a) return undefined;
   const get = neuronGet(a.url, a.bearer);
-  const q = kinds?.length ? `?${kinds.map((k) => `kind=${encodeURIComponent(k)}`).join("&")}` : "";
   return async () => {
-    const items = ((await get(`/v1/items${q}`)) as { items: { id: string; kind: string; body: unknown }[] }).items;
+    const items = ((await get(itemsPath(kinds ?? []))) as { items: { id: string; kind: string; body: unknown }[] }).items;
     return kinds?.length ? items.filter((i) => kinds.includes(i.kind)) : items;
   };
 }

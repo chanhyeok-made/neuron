@@ -45,7 +45,8 @@ export type DocSource = Pick<Source, "read" | "stamps"> & SourceKeyInfo;
 
 /** neuron에 들이는 포트(걸음 2 자리마다, 어댑터: adapters/neuron-source neuronStore) */
 export type NeuronStore = {
-  items(): Promise<ItemOut[]>;
+  /** 그 종류의 항목만(조직 항목 모두는 10MB까지 커서 묻는 쪽이 드는 종류를 준다) */
+  items(kinds: readonly string[]): Promise<ItemOut[]>;
   /** 이 조직의 모든 관계 줄(들이기가 바뀐 줄만 보내려고 한 번 읽는다) */
   links(): Promise<{ from: string; name: string; to: string; rev: number | null }[]>;
   putItem(it: ItemOut, why: string): Promise<void>;

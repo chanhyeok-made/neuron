@@ -57,7 +57,7 @@ const store = () => {
   const lines = new Map<string, { name: string; to: string; rev: number | null }[]>();
   const log: string[] = [];
   const s: NeuronStore = {
-    items: async () => { log.push("items"); return [...items.values()]; },
+    items: async (kinds) => { log.push("items"); return [...items.values()].filter((i) => kinds.includes(i.kind)); },
     links: async () => [...lines].flatMap(([from, ls]) => ls.map((l) => ({ from, ...l }))),
     putItem: async (it) => { log.push(`item ${it.id}`); items.set(it.id, it); },
     putLinks: async (id, links) => { log.push(`links ${id}`); lines.set(id, [...links]); return { added: links.length, removed: 0 }; },

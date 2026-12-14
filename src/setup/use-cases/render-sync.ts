@@ -9,7 +9,7 @@ import { HOOK_KIND, JUDGE_ITEMS } from "../domain/hook-items";
 import { NOTICE_ITEMS } from "../domain/hook-notice";
 import { JUDGES } from "../domain/judges";
 import type { HeadRows, ItemOut, RowsDoc } from "../domain/neuron-rows";
-import { canon } from "../domain/neuron-rows";
+import { canon, DOC_ITEM_KINDS } from "../domain/neuron-rows";
 import { linksByFrom, memoryImports, type SyncPart, syncPlan } from "../domain/neuron-sync";
 import { bundledCovers, docsOf, editableOf, layerOfTopic } from "../modules/intent";
 import type { DocSource, NeuronStore } from "../ports";
@@ -77,7 +77,7 @@ export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronS
   // 메모리 책은 메모리 길이 먼저 둔다(문서 머리는 그 위에 칸만 더한다)
   const memory = { added: 0, changed: 0, same: 0 };
   for (const m of memoryImports(parts, docs)) { const r = await store.putMemory(m, WHY); memory.added += r.added; memory.changed += r.changed; memory.same += r.same; }
-  const [items, lines] = await Promise.all([store.items(), store.links()]);
+  const [items, lines] = await Promise.all([store.items([...DOC_ITEM_KINDS, HOOK_KIND]), store.links()]);
   const before = new Map(items.map((i) => [i.id, i]));
   const plan = syncPlan(parts, docs, before, linksByFrom(lines));
   const n = { written: 0, linksAdded: 0, linksRemoved: 0 };

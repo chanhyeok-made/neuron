@@ -11,7 +11,8 @@ import { PRODUCT_FIELDS } from "../../directory/index";
 import { INTENT_ATTRS, INTENT_KINDS, type IntentKind } from "../../intent/vocabulary";
 
 /** 행 종류: neuron이 따로 모양을 두지 않은 데이터베이스(스펙·맥락·제보·프로젝트 문서 목록)의 행은 row로 들인다 */
-export type RowKind = "product" | "change" | "permission" | "project" | "skill" | "row";
+export const ROW_KINDS = ["product", "change", "permission", "project", "skill", "row"] as const;
+export type RowKind = (typeof ROW_KINDS)[number];
 /** 원천 문서: 데이터베이스면 칸과 행, 글 문서면 둘 다 없다. 위 문서(parent)·위 데이터베이스의 행 값(row)·아래 문서(children)는 원천이 준 때만 */
 export type RowsDoc = { id: string; title: string; revision?: number; body?: string; fields?: readonly DocField[]; rows?: readonly DocRow[]; parent?: string | null; row?: Readonly<Record<string, string | number>>; children?: readonly string[] };
 export type DbDoc = RowsDoc & { fields: readonly DocField[]; rows: readonly DocRow[] };
@@ -26,6 +27,13 @@ type Link = { name: string; to: string; rev: null };
  * parent·row·order는 이 문서가 위 데이터베이스의 행일 때 그 자리(위 문서, 행 값, 행 차례), children은 원천이 아래 문서를 준 글 문서만
  */
 export const DOC_KIND = "doc", MEMORY_BOOK_KIND = "memory-book", MEMORY_ITEM_KIND = "memory";
+/**
+ * 문서를 되읽는 데 드는 항목 종류(머리·메모리·행·의도): 되읽기·들이기는 이 종류만 neuron에 묻는다. 조직 항목 모두(파일 항목까지 10MB)를
+ * 세션 시작마다 받으면 서버가 1초를 넘었다(운영 지연 재기 2026-12-13~14). 종류 목록은 위 형(RowKind·의도 종류)에서 나와 새 종류도 따라 든다
+ */
+export const DOC_ITEM_KINDS: readonly string[] = [DOC_KIND, MEMORY_BOOK_KIND, MEMORY_ITEM_KIND, ...ROW_KINDS, ...Object.keys(INTENT_KINDS)];
+/** 종류로 거른 항목 목록 길(GET /v1/items?kind=…) */
+export const itemsPath = (kinds: readonly string[]) => `/v1/items${kinds.length ? `?${kinds.map((k) => `kind=${encodeURIComponent(k)}`).join("&")}` : ""}`;
 export type HeadRows = RowKind | "intent" | "memory" | "doc";
 export type DocHeadBody = { revision: number; body: string; fields?: readonly DocField[]; rowKind?: HeadRows; parent?: string | null; row?: Readonly<Record<string, string | number>>; order?: number; children?: readonly string[] };
 /** 메모리 책의 몸: 글은 intro(neuron 메모리 길의 이름), 나머지는 문서 머리와 같다 */

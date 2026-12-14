@@ -26,7 +26,7 @@ export async function approveHooks(store: Pick<NeuronStore, "items" | "putItem">
   const r = await approvals.read(ref.conv);
   if (!r.ok) return { ok: false, problems: [r.error] };
   const from = r.messages.find((m) => m.seq === ref.seq)?.from;
-  const all = await store.items();
+  const all = await store.items([HOOK_KIND]);
   const problems: string[] = [], out: ItemOut[] = [];
   for (const id of ids) {
     const x = all.find((i) => i.id === id && i.kind === HOOK_KIND);
