@@ -161,8 +161,8 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 /* 줄 hover·선택은 면 토큰으로(밑줄 아님) */
 .grid tbody tr:hover > * { background: var(--emer-surface-hover); }
 .grid .key a { text-decoration: none; }
-/* 키보드 초점은 그 줄 전체를 두른다(첫 열 링크가 그 줄을 연다) */
-.grid tr:has(.key a:focus-visible) { outline: 2px solid var(--emer-focus-ring); outline-offset: -2px; }
+/* 키보드로 고른 줄은 위·아래 2px 테(focus.ring)로 보인다. 옆 테는 첫·끝 칸 글에 닿고(표 선이 본문 선에 서서 칸 바깥 여백이 0), 줄 바깥으로 그리면 Astryx 표의 스크롤 틀이 자른다(brander 의견, 대화 b6b70410e98a174c0770 차례 31) */
+.grid tr:has(.key a:focus-visible) > * { box-shadow: inset 0 2px 0 var(--emer-focus-ring), inset 0 -2px 0 var(--emer-focus-ring); }
 .grid .key a:focus-visible { outline: none; }
 /* 폰의 줄 쌓기: 첫 줄 무엇(굵게), 아래 줄 작게 */
 ul.stack { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--emer-text-primary); }
