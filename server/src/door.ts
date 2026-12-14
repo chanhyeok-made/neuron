@@ -241,6 +241,42 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         return { ok: true, agent: { who, kind: "agent", role }, key: raw, keyId } as const;
       });
     },
+    /**
+     * 번호로 에이전트 잇기: 번호 망에서 부르는 사람이 주인인 에이전트(owned, 로그인이 받은 그때의 목록)를 번호로 묶는다. 열쇠는 내지 않는다(그 에이전트는 확인표로 들어온다).
+     * who가 이미 번호 없는 에이전트 구성원이면 새로 만들지 않고 그 구성원에 번호를 더한다(열쇠로 이었던 같은 에이전트를 하나로 합친다, 역할은 그대로).
+     * 한 번호는 한 조직에 한 구성원, 한 구성원에는 번호 하나: 이미 이어진 번호·번호가 있는 구성원은 막는다(바꾸지 않는다)
+     * @intent principle:data.fixed-ids@1 principle:meta.one-source@1 principle:code.server-judges@1 principle:data.fail-loudly@1
+     */
+    async connectAgentNumber(c: Caller, owned: readonly string[], number: string, who: string, role: Role): Promise<{ ok: true; agent: { who: string; kind: "agent"; role: Role | null; number: string }; joined: boolean } | Blocked> {
+      if (!NUMBER.test(number)) return { ok: false, blocked: true, reason: `번호 모양이 아니에요: ${number}` };
+      if (!WHO.test(who)) return { ok: false, blocked: true, reason: `계정 이름 모양이 아니에요(영문 소문자·숫자로 시작, . _ - 까지): ${who}` };
+      if (!owned.includes(number)) return { ok: false, blocked: true, reason: "내가 주인인 에이전트 번호가 아니에요(목록을 다시 받아 골라요)" };
+      return asOrg(c.org, async (s) => {
+        const may = await mayGive(s, c);
+        if (!may.length) return { ok: false, blocked: true, reason: "에이전트는 조직의 주인·관리만 이어요" } as const;
+        const [used] = await s.query<{ who: string }>("select who from member_numbers where org_id = $1 and number = $2", [c.org, number]);
+        if (used) return { ok: false, blocked: true, reason: `이 번호는 이미 구성원 ${used.who}로 이어져 있어요` } as const;
+        const [m] = await s.query<{ kind: string }>("select kind from members where org_id = $1 and who = $2", [c.org, who]);
+        if (m) {
+          if (m.kind !== "agent") return { ok: false, blocked: true, reason: `사람 구성원에는 에이전트 번호를 잇지 않아요: ${who}` } as const;
+          if ((await s.query("select 1 from member_numbers where org_id = $1 and who = $2", [c.org, who])).length) return { ok: false, blocked: true, reason: `이미 번호가 이어진 구성원이에요: ${who}` } as const;
+          const has = await roleOf(s, c.org, who);
+          if (!has || !may.includes(has)) return { ok: false, blocked: true, reason: `이 계정은 ${may.join("·")} 역할의 에이전트에만 번호를 이어요` } as const;
+          await s.query("insert into member_numbers(org_id, number, who) values ($1, $2, $3)", [c.org, number, who]);
+          return { ok: true, agent: { who, kind: "agent", role: has, number }, joined: true } as const;
+        }
+        if (!may.includes(role)) return { ok: false, blocked: true, reason: `이 계정은 ${may.join("·")} 역할로만 에이전트를 이어요` } as const;
+        if ((await s.query("select 1 from invites where org_id = $1 and who = $2 and used_at is null and revoked_at is null and expires_at > clock_timestamp()", [c.org, who])).length) return { ok: false, blocked: true, reason: `열린 초대가 있는 계정 이름이에요: ${who}` } as const;
+        await s.query("insert into members(org_id, who, kind) values ($1, $2, 'agent')", [c.org, who]);
+        await s.query("insert into roles(org_id, scope, who, role) values ($1, $2, $3, $4)", [c.org, ORG_SCOPE, who, role]);
+        await s.query("insert into member_numbers(org_id, number, who) values ($1, $2, $3)", [c.org, number, who]);
+        return { ok: true, agent: { who, kind: "agent", role, number }, joined: false } as const;
+      });
+    },
+    /** 이 조직에 이어진 번호들(번호 → 구성원): 고르는 화면이 이미 이어진 번호를 가린다 */
+    async linkedNumbers(c: Caller): Promise<{ number: string; who: string }[]> {
+      return asOrg(c.org, (s) => s.query<{ number: string; who: string }>("select number, who from member_numbers where org_id = $1 order by who", [c.org]));
+    },
     /** 에이전트의 열쇠들(새것부터 100개, 주인·관리만 본다): 원문은 없고 언제 냈나·끊었나만 */
     async agentKeys(c: Caller): Promise<{ ok: true; keys: AgentKey[] } | Blocked> {
       return asOrg(c.org, async (s) => {
@@ -687,11 +723,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         return { ok: true, erased: Number(n) } as const;
       });
     },
-    async members(c: Caller): Promise<{ who: string; kind: "person" | "agent"; role: Role | null }[]> {
+    /** 구성원과 조직 역할, 이어진 번호(없으면 null: 열쇠로만 들어오는 에이전트) */
+    async members(c: Caller): Promise<{ who: string; kind: "person" | "agent"; role: Role | null; number: string | null }[]> {
       return asOrg(c.org, async (s) => {
-        const ms = await s.query<{ who: string; kind: "person" | "agent" }>("select who, kind from members where org_id = $1 order by kind desc, who", [c.org]);
+        const ms = await s.query<{ who: string; kind: "person" | "agent"; number: string | null }>(
+          "select m.who, m.kind, n.number from members m left join member_numbers n on n.org_id = m.org_id and n.who = m.who where m.org_id = $1 order by m.kind desc, m.who", [c.org]);
         const rs = await s.query<{ who: string; scope: string; role: Role }>("select who, scope, role from roles where org_id = $1", [c.org]);
-        return ms.map((m) => ({ ...m, role: orgRole(rs.filter((r) => r.who === m.who)) }));
+        return ms.map((m) => ({ ...m, number: m.number ?? null, role: orgRole(rs.filter((r) => r.who === m.who)) }));
       });
     },
     /** 번호가 든 조직들(이름과 함께): 여러 조직에 든 사람이 고를 때 화면에 그린다 */

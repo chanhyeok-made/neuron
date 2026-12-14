@@ -131,7 +131,10 @@ async function serveLogin(d: Door, login: Login | undefined, url: URL, req: Inco
   if (!login) { send(res, 404, { error: "이 서버는 로그인을 달지 않았어요" }); return true; }
   const path = url.pathname.slice("/web/auth/".length);
   if (path === "login" && req.method === "GET") {
-    const s = login.start();
+    // agents=1: 에이전트 목록 동의까지 청하는 로그인(잇기 화면에서 고를 때). 목록 읽기를 달지 않은 서버는 막는다
+    const agents = url.searchParams.get("agents") === "1";
+    if (agents && !login.agentsOn) { send(res, 404, { error: "이 서버는 에이전트 목록 읽기를 달지 않았어요" }); return true; }
+    const s = login.start({ agents });
     res.writeHead(302, { location: s.location, "set-cookie": s.cookie, "cache-control": "no-store", "referrer-policy": "no-referrer" });
     res.end();
     return true;
@@ -143,7 +146,7 @@ async function serveLogin(d: Door, login: Login | undefined, url: URL, req: Inco
       res.end(JSON.stringify({ error: `로그인하지 못했어요: ${r.reason}` }));
       return true;
     }
-    res.writeHead(302, { location: "/web", "set-cookie": r.cookies, "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    res.writeHead(302, { location: r.agents ? "/web#/people" : "/web", "set-cookie": r.cookies, "cache-control": "no-store", "referrer-policy": "no-referrer" });
     res.end();
     return true;
   }
@@ -261,8 +264,22 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });
         const o = ((await json(req)) ?? {}) as Record<string, unknown>;
         if (typeof o.who !== "string" || typeof o.role !== "string" || !(ROLES as readonly string[]).includes(o.role)) return send(res, 400, { error: "who는 글, role은 owner·admin·edit·read 가운데 하나여야 해요" });
+        // number가 있으면 번호로 잇기(열쇠 없음): 고를 수 있는 번호는 로그인이 받아 서명해 둔 내 에이전트 목록뿐이다
+        if (o.number !== undefined) {
+          if (typeof o.number !== "string") return send(res, 400, { error: "number는 글이어야 해요" });
+          const owned = (!req.headers.authorization && login?.agents(req.headers.cookie)?.agents.map((a) => a.number)) || [];
+          const r = await d.connectAgentNumber(caller, owned, o.number, o.who, o.role as Role);
+          return send(res, r.ok ? 201 : blockedCode(r), r);
+        }
         const r = await d.addAgent(caller, o.who, o.role as Role);
         return send(res, r.ok ? 201 : blockedCode(r), r);
+      }
+      if (url.pathname === "/v1/agents/owned") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        // 로그인한 사람이 번호 망에 가진 에이전트(그때 받은 목록)와 이 조직에 이미 이어진 번호. 목록이 없으면 받으러 갈 길(pick)을 알린다
+        const got = !req.headers.authorization ? login?.agents(req.headers.cookie) : undefined;
+        const pick = login?.agentsOn && !req.headers.authorization ? `${LOGIN_PATH}?agents=1` : null;
+        return send(res, 200, { agents: got?.agents ?? null, ...(got?.cut ? { cut: got.cut } : {}), linked: await d.linkedNumbers(caller), pick });
       }
       if (url.pathname === "/v1/keys") {
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });

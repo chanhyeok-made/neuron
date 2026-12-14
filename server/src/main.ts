@@ -16,7 +16,7 @@
 import { assertionVerifier, fetchJwks } from "./assertion";
 import { door } from "./door";
 import { httpServer } from "./http";
-import { fetchToken, login } from "./login";
+import { fetchToken, fetchUserinfo, login } from "./login";
 import { migrate } from "./migrate";
 import { openPostgres } from "./postgres";
 import { openRenderer } from "./render";
@@ -32,7 +32,7 @@ function loginOf(env: NodeJS.ProcessEnv) {
   const clientId = env.NEURON_LOGIN_CLIENT, pub = env.NEURON_PUBLIC_URL, secret = env.NEURON_SESSION_SECRET;
   if (!clientId && !pub && !secret) { console.log("neuron: 로그인 설정(NEURON_LOGIN_CLIENT·NEURON_PUBLIC_URL·NEURON_SESSION_SECRET)이 없어 사람 로그인은 달지 않아요"); return undefined; }
   if (!clientId || !pub || !secret) throw new Error("로그인 설정은 NEURON_LOGIN_CLIENT·NEURON_PUBLIC_URL·NEURON_SESSION_SECRET 셋이 모두 있어야 해요");
-  return login({ clientId, redirectUri: `${pub.replace(/\/$/, "")}/web/auth/callback`, secret, jwks: fetchJwks(), exchange: fetchToken() });
+  return login({ clientId, redirectUri: `${pub.replace(/\/$/, "")}/web/auth/callback`, secret, jwks: fetchJwks(), exchange: fetchToken(), userinfo: fetchUserinfo() });
 }
 
 async function main(cmd: string | undefined, args: string[]): Promise<void> {

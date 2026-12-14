@@ -6,7 +6,7 @@ import { ENGINES } from "../scenarios/engines";
 import { PHONE_ISSUER } from "./assertion";
 import { door } from "./door";
 import { httpServer } from "./http";
-import { authorizeUrl, login, LOGIN_COOKIE, SESSION_COOKIE, type TokenExchange } from "./login";
+import { AGENTS_COOKIE, authorizeUrl, login, LOGIN_COOKIE, SESSION_COOKIE, type TokenExchange, type UserInfo } from "./login";
 import { migrate } from "./migrate";
 
 const NOW = 1_800_000_000_000, PERSON = "0123456789abcdef", CLIENT = "neuron-web", REDIRECT = "https://neuron.swdid.app/web/auth/callback";
@@ -16,8 +16,10 @@ const enc = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url")
 function fakeIssuer() {
   const good = generateKeyPairSync("ed25519"), evil = generateKeyPairSync("ed25519");
   const jwk = good.publicKey.export({ format: "jwk" }) as { x: string };
-  const codes = new Map<string, { challenge: string; nonce: string; used: boolean }>();
-  let claims: Record<string, unknown> = {}, key = good.privateKey, n = 0;
+  const codes = new Map<string, { challenge: string; nonce: string; scope: string; used: boolean }>();
+  /** access_token → 그 사람(agents scope로 받은 것만 userinfo를 연다) */
+  const tokens = new Map<string, string>();
+  let claims: Record<string, unknown> = {}, key = good.privateKey, n = 0, owned: Record<string, unknown[]> = {}, infoSub: string | undefined;
   const idToken = (body: Record<string, unknown>) => {
     const hp = `${enc({ alg: "EdDSA", typ: "JWT", kid: "k1" })}.${enc(body)}`;
     return `${hp}.${sign(null, Buffer.from(hp), key).toString("base64url")}`;
@@ -27,10 +29,20 @@ function fakeIssuer() {
     if (!c || c.used || f.client_id !== CLIENT || f.redirect_uri !== REDIRECT) return { status: 400, body: { error: "invalid_grant" } };
     if (createHash("sha256").update(f.code_verifier!).digest("base64url") !== c.challenge) return { status: 400, body: { error: "invalid_grant" } };
     c.used = true;
-    return { status: 200, body: { id_token: idToken({ iss: PHONE_ISSUER, aud: CLIENT, sub: PERSON, sub_kind: "human", nonce: c.nonce, iat: NOW / 1000, exp: NOW / 1000 + 300, ...claims }) } };
+    const body = { iss: PHONE_ISSUER, aud: CLIENT, sub: PERSON, sub_kind: "human", nonce: c.nonce, iat: NOW / 1000, exp: NOW / 1000 + 300, ...claims };
+    const access = `at-${f.code}`;
+    if (c.scope.split(" ").includes("agents")) tokens.set(access, body.sub as string);
+    return { status: 200, body: { id_token: idToken(body), access_token: access } };
+  };
+  /** userinfo: agents를 받은 토큰만 열고, 그 사람이 주인인 에이전트를 준다 */
+  const userinfo: UserInfo = async (t) => {
+    const sub = tokens.get(t);
+    if (!sub) return { status: 401, body: { error: "invalid_token" } };
+    return { status: 200, body: { sub: infoSub ?? sub, agents: owned[sub] ?? [] } };
   };
   return {
     exchange,
+    userinfo,
     jwks: async () => ({ keys: [{ kty: "OKP", crv: "Ed25519", kid: "k1", x: jwk.x }] }),
     /** 사람이 authorize에서 허락한 셈: 돌아올 주소의 물음 */
     authorize(location: string): URLSearchParams {
@@ -38,10 +50,14 @@ function fakeIssuer() {
       expect(`${u.origin}${u.pathname}`).toBe(authorizeUrl(PHONE_ISSUER));
       expect(u.searchParams.get("code_challenge_method")).toBe("S256");
       const code = `c${++n}`;
-      codes.set(code, { challenge: u.searchParams.get("code_challenge")!, nonce: u.searchParams.get("nonce")!, used: false });
+      codes.set(code, { challenge: u.searchParams.get("code_challenge")!, nonce: u.searchParams.get("nonce")!, scope: u.searchParams.get("scope")!, used: false });
       return new URLSearchParams({ code, state: u.searchParams.get("state")! });
     },
     set(c: Record<string, unknown>) { claims = c; },
+    /** 사람마다 번호 망의 에이전트 목록 */
+    own(sub: string, agents: unknown[]) { owned[sub] = agents; },
+    /** userinfo가 다른 사람의 sub를 답하게 한다(어긋난 답) */
+    lie(sub: string | undefined) { infoSub = sub; },
     forge() { key = evil.privateKey; },
   };
 }
@@ -49,10 +65,10 @@ const value = (setCookie: string) => setCookie.split(";")[0]!;
 
 function setup() {
   const iss = fakeIssuer();
-  const l = login({ clientId: CLIENT, redirectUri: REDIRECT, secret: "s".repeat(32), jwks: iss.jwks, exchange: iss.exchange, now: () => NOW });
+  const l = login({ clientId: CLIENT, redirectUri: REDIRECT, secret: "s".repeat(32), jwks: iss.jwks, exchange: iss.exchange, userinfo: iss.userinfo, now: () => NOW });
   /** 시작 → 허락 → 돌아옴 */
-  const run = async () => {
-    const s = l.start();
+  const run = async (o: { agents?: boolean } = {}) => {
+    const s = l.start(o);
     return l.finish(iss.authorize(s.location), value(s.cookie));
   };
   return { iss, l, run };
@@ -93,6 +109,34 @@ describe("사람 로그인 돌아옴", () => {
     expect(await s.l.finish(s.iss.authorize(other.location), value(start.cookie))).toMatchObject({ ok: false, reason: "bad_state" });
     expect(await s.l.finish(q, undefined)).toMatchObject({ ok: false, reason: "no_state" });
   });
+  it("에이전트 목록 로그인은 agents scope를 청하고, 그 사람의 목록을 세션과 묶인 쿠키에 싣는다. 어긋난 userinfo는 막는다", async () => {
+    const s = setup();
+    expect(new URL(s.l.start().location).searchParams.get("scope")).toBe("openid");
+    expect(new URL(s.l.start({ agents: true }).location).searchParams.get("scope")).toBe("openid agents");
+    // 평소 로그인은 목록 쿠키를 싣지 않는다
+    expect((await s.run()).cookies.some((c) => c.startsWith(`${AGENTS_COOKIE}=`))).toBe(false);
+    s.iss.own(PERSON, [{ number: "aaaaaaaaaaaaaaaa", name: "리뷰 봇", listed: true }, { number: "bbbbbbbbbbbbbbbb", name: "svc", listed: false }]);
+    const r = await s.run({ agents: true });
+    expect(r.ok && r.agents).toBe(true);
+    const header = r.cookies.map(value).join("; ");
+    expect(s.l.agents(header)).toEqual({ agents: [{ number: "aaaaaaaaaaaaaaaa", name: "리뷰 봇", listed: true }, { number: "bbbbbbbbbbbbbbbb", name: "svc", listed: false }] });
+    // 다른 사람의 세션과 함께 내면 목록이 아니다
+    s.iss.set({ sub: "9999999999999999" });
+    const other = await s.run();
+    const otherSession = value(other.cookies.find((c) => c.startsWith(`${SESSION_COOKIE}=`))!);
+    expect(s.l.agents(`${otherSession}; ${value(r.cookies.find((c) => c.startsWith(`${AGENTS_COOKIE}=`))!)}`)).toBeUndefined();
+    s.iss.set({});
+    // userinfo가 다른 사람을 답하거나 모양이 틀리면 막는다
+    s.iss.lie("9999999999999999");
+    expect(await s.run({ agents: true })).toMatchObject({ ok: false, reason: "bad_userinfo" });
+    s.iss.lie(undefined);
+    s.iss.own(PERSON, [{ number: "xyz", name: "틀림", listed: true }]);
+    expect(await s.run({ agents: true })).toMatchObject({ ok: false, reason: "bad_userinfo" });
+    // userinfo를 달지 않은 로그인은 목록 로그인을 시작하지 않는다
+    const bare = login({ clientId: CLIENT, redirectUri: REDIRECT, secret: "s".repeat(32), jwks: s.iss.jwks, exchange: s.iss.exchange, now: () => NOW });
+    expect(bare.agentsOn).toBe(false);
+    expect(() => bare.start({ agents: true })).toThrow();
+  });
   it("다른 비밀로 서명했거나 로그인 중 쿠키를 세션으로 내면 세션이 아니다", async () => {
     const s = setup();
     const r = await s.run();
@@ -114,7 +158,7 @@ describe("HTTP 로그인 길", () => {
     const d = door(await p.app());
     await d.createOrg("org-a");
     serviceKey = await d.issueKey({ org: "org-a" }, "svc");
-    const l = login({ clientId: CLIENT, redirectUri: REDIRECT, secret: "s".repeat(32), jwks: iss.jwks, exchange: iss.exchange, now: () => NOW });
+    const l = login({ clientId: CLIENT, redirectUri: REDIRECT, secret: "s".repeat(32), jwks: iss.jwks, exchange: iss.exchange, userinfo: iss.userinfo, now: () => NOW });
     const s = httpServer(d, undefined, undefined, l);
     await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
     base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
@@ -220,7 +264,7 @@ describe("HTTP 로그인 길", () => {
     expect(await meOf(guest)).toMatchObject({ who: "minji", role: "edit", give: [] });
     expect((await web(guest, "GET", "/v1/invites")).status).toBe(409);
     expect((await meOf(owner)).first.map((s) => s.done)).toEqual([false, false, true]);
-    expect(await (await web(guest, "GET", "/v1/members")).json()).toEqual({ members: [{ who: "minji", kind: "person", role: "edit" }, { who: "owner", kind: "person", role: "owner" }] });
+    expect(await (await web(guest, "GET", "/v1/members")).json()).toEqual({ members: [{ who: "minji", kind: "person", role: "edit", number: "2222222222222222" }, { who: "owner", kind: "person", role: "owner", number: "1111111111111111" }] });
     // 받은 초대는 다시 못 받는다
     expect(((await (await web(await sessionOf("3333333333333333"), "POST", "/web/auth/invite", { token })).json()) as { reason: string }).reason).toBe("이미 받은 초대예요");
     // 거둔 초대는 받지 못하고, 거둔 것을 또 거두지 못한다
@@ -275,6 +319,46 @@ describe("HTTP 로그인 길", () => {
     expect((await asBot("GET", "/v1/keys")).status).toBe(409);
     expect((await asBot("POST", "/v1/members/bot/keys")).status).toBe(409);
     expect((await asBot("DELETE", `/v1/keys/${more.keyId}`)).status).toBe(409);
+  });
+  it("주인이 번호 망의 내 에이전트를 골라 번호로 잇고(열쇠 없음), 열쇠로 이었던 같은 에이전트는 번호를 더해 하나로 합친다", async () => {
+    const OWNER = "6666666666666666", A = "aaaaaaaaaaaaaaaa", B = "bbbbbbbbbbbbbbbb", C = "cccccccccccccccc";
+    iss.own(OWNER, [{ number: A, name: "리뷰 봇", listed: true }, { number: B, name: "keeper", listed: true }]);
+    const plain = await sessionOf(OWNER);
+    const web = (cookie: string, method: string, path: string, body?: unknown) =>
+      fetch(`${base}${path}`, { method, headers: { cookie, "neuron-web": "1", "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    await web(plain, "POST", "/web/auth/org", { name: "번호 팀" });
+    // 목록을 받기 전에는 목록이 없고, 받으러 갈 길을 알린다
+    expect(await (await web(plain, "GET", "/v1/agents/owned")).json()).toEqual({ agents: null, linked: [{ number: OWNER, who: "owner" }], pick: "/web/auth/login?agents=1" });
+    // 목록 로그인: agents scope로 다녀오면 사람 화면으로 돌아오고 목록 쿠키가 실린다
+    iss.set({ sub: OWNER });
+    const go = await fetch(`${base}/web/auth/login?agents=1`, { redirect: "manual" });
+    expect(new URL(go.headers.get("location")!).searchParams.get("scope")).toBe("openid agents");
+    const back = await fetch(`${base}/web/auth/callback?${iss.authorize(go.headers.get("location")!)}`, { redirect: "manual", headers: { cookie: value(go.headers.get("set-cookie")!) } });
+    iss.set({});
+    expect(back.headers.get("location")).toBe("/web#/people");
+    const cookie = back.headers.getSetCookie().map(value).join("; ");
+    expect(((await (await web(cookie, "GET", "/v1/agents/owned")).json()) as { agents: unknown }).agents).toEqual([{ number: A, name: "리뷰 봇", listed: true }, { number: B, name: "keeper", listed: true }]);
+    // 고른 번호로 잇는다: 열쇠는 내지 않는다. 내 목록에 없는 번호·이미 이어진 번호는 막는다
+    const made = await web(cookie, "POST", "/v1/agents", { number: A, who: "review-bot", role: "edit" });
+    expect(made.status).toBe(201);
+    expect(await made.json()).toEqual({ ok: true, agent: { who: "review-bot", kind: "agent", role: "edit", number: A }, joined: false });
+    expect((await web(cookie, "POST", "/v1/agents", { number: C, who: "other", role: "edit" })).status).toBe(409);
+    expect(((await (await web(cookie, "POST", "/v1/agents", { number: A, who: "again", role: "edit" })).json()) as { reason: string }).reason).toBe("이 번호는 이미 구성원 review-bot로 이어져 있어요");
+    // 목록 쿠키 없이(평소 세션) 번호로 잇지 못한다
+    expect((await web(plain, "POST", "/v1/agents", { number: B, who: "keeper", role: "admin" })).status).toBe(409);
+    // 열쇠로 이었던 keeper에 B를 고르면 새로 만들지 않고 번호를 더한다(역할 그대로)
+    expect((await web(cookie, "POST", "/v1/agents", { who: "keeper", role: "admin" })).status).toBe(201);
+    expect(await (await web(cookie, "POST", "/v1/agents", { number: B, who: "keeper", role: "read" })).json()).toEqual({ ok: true, agent: { who: "keeper", kind: "agent", role: "admin", number: B }, joined: true });
+    // 사람 구성원에는 잇지 못한다
+    expect(((await (await web(cookie, "POST", "/v1/agents", { number: B, who: "owner", role: "edit" })).json()) as { ok: boolean }).ok).toBe(false);
+    expect(await (await web(cookie, "GET", "/v1/members")).json()).toEqual({ members: [
+      { who: "owner", kind: "person", role: "owner", number: OWNER },
+      { who: "keeper", kind: "agent", role: "admin", number: B },
+      { who: "review-bot", kind: "agent", role: "edit", number: A },
+    ] });
+    expect(((await (await web(cookie, "GET", "/v1/agents/owned")).json()) as { linked: unknown }).linked).toEqual([{ number: B, who: "keeper" }, { number: OWNER, who: "owner" }, { number: A, who: "review-bot" }]);
+    // 번호로 이은 에이전트에는 열쇠가 없다
+    expect(((await (await web(cookie, "GET", "/v1/keys")).json()) as { keys: { who: string }[] }).keys.map((k) => k.who)).toEqual(["keeper"]);
   });
   it("웹에서 고치기·더하기는 제안이 되고, 서버가 정한 차례(you)대로 받거나 돌려보낸다(걸음 5c)", async () => {
     const owner = await sessionOf("5555555555555555");
