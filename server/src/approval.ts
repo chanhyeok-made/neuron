@@ -11,7 +11,8 @@ import {
 } from "./policy";
 import { HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import type { Sql } from "./ports";
-import { type Caller, ID, WHO } from "./shapes";
+import type { LiveOwners } from "./emer-copy";
+import { type Caller, ID, Refused, WHO } from "./shapes";
 
 export const ORIGIN_KINDS = ["said", "memory", "feedback", "hand", "import"] as const;
 /** 어디서 왔나(꼭 있다): 사람 말이면 대화와 차례(ref), 다른 조직에서 왔으면 그 조직(org)과 거기서 받은 승인(글로만 남고 세지 않는다) */
@@ -107,7 +108,12 @@ export function proposalIn(v: unknown): ProposalIn | string {
   return out;
 }
 
-export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Promise<T>) {
+/** 판정 때 주인 읽기(포트): 이은 조직은 Emer에서 그때 읽고, 잇지 않은 조직은 null(사본 표로) */
+export type OwnersFor = (c: Caller) => Promise<LiveOwners>;
+/** 주인 읽기를 달지 않은 문(시험·파일 하나 꼴): 모두 사본 표로 */
+const TABLE_OWNERS: OwnersFor = async () => ({ ok: true, owners: null });
+
+export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Promise<T>, ownersFor: OwnersFor = TABLE_OWNERS, linked: (org: string) => Promise<boolean> = async () => false) {
   const service = (c: Caller) => c.who === undefined && c.scope === undefined;
   const now = async (s: Sql) => date((await s.query<{ t: Date | string }>("select clock_timestamp() as t"))[0]!.t);
 
@@ -125,9 +131,15 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
     }
     return { chain: [...chain, ORG_SCOPE], owner: start.owner };
   }
-  async function peopleOf(s: Sql, org: string, chain: readonly string[], owner: string | null): Promise<People> {
+  /**
+   * 판정의 사람들. live가 있으면(Emer에 이은 조직) 조직 주인은 사본 표가 아니라 판정 때 읽은 주인이다: 승인자 고르기·혼자 정함·차례 계산이 모두 이것을 쓴다.
+   * live가 null이면 잇지 않은 조직이라 사본 표로 판정한다
+   * @until 2027-02-15 swdid 조직을 Emer에 잇고 나면 사본 표의 주인으로 판정하는 길(live null)을 걷는다
+   */
+  async function peopleOf(s: Sql, org: string, chain: readonly string[], owner: string | null, live: string[] | null): Promise<People> {
     const members = await s.query<{ who: string; kind: MemberKind }>("select who, kind from members where org_id = $1 order by who", [org]);
-    const roles = await s.query<{ scope: string; who: string; role: Role }>("select scope, who, role from roles where org_id = $1 and scope = any($2::text[])", [org, [...chain]]);
+    const table = await s.query<{ scope: string; who: string; role: Role }>("select scope, who, role from roles where org_id = $1 and scope = any($2::text[])", [org, [...chain]]);
+    const roles = live === null ? table : [...table.filter((r) => !(r.scope === ORG_SCOPE && r.role === "owner")), ...live.map((who) => ({ scope: ORG_SCOPE, who, role: "owner" as Role }))];
     const p: People = { members, roles, scopeOwners: [] };
     return { ...p, scopeOwners: chain[0] === ORG_SCOPE ? orgOwners(p) : owner ? [owner] : [] };
   }
@@ -182,11 +194,11 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
    * 판정을 따라 쓰기: 차례가 오면 "승인 바람"(wanted) 사건, 기한이 지나 알리기만이면 overdue, 받음이면 적용과 accepted, 끝나면 그 사건, 다음 기한.
    * 사건은 (제안, 종류, 단계)마다 한 번이라 여러 번 불러도 같다
    */
-  async function settle(s: Sql, org: string, p: PRow): Promise<TurnOut> {
+  async function settle(s: Sql, org: string, p: PRow, live: string[] | null): Promise<TurnOut> {
     const vs = await s.query<VRow>("select stage, who, decision, why, on_behalf, need, at from proposal_votes where org_id = $1 and proposal_id = $2 order by seq", [org, p.id]);
     const t = turnOf(date(p.created_at), p.line!.steps, votesOf(vs), await now(s));
     const c = await chainOf(s, org, p.scope);
-    const people = await peopleOf(s, org, c?.chain ?? [ORG_SCOPE], c?.owner ?? null);
+    const people = await peopleOf(s, org, c?.chain ?? [ORG_SCOPE], c?.owner ?? null, live);
     const out = turnOutOf(t, people, p.by, vs);
     if (out.state === "waiting") {
       await event(s, org, "wanted", p.id, out.stage, { to: out.waitingOn, approvers: out.approvers, need: out.need });
@@ -200,15 +212,21 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
   const lock = (s: Sql, org: string, id: string) => s.query("select pg_advisory_xact_lock(hashtext($1))", [`neuron-proposal:${org}:${id}`]);
   const proposalRow = async (s: Sql, org: string, id: string) => (await s.query<PRow>(`select ${PROPOSAL_COLS} from proposals where org_id = $1 and id = $2`, [org, id]))[0];
 
-  async function tickOrg(org: string): Promise<number> {
+  async function tickOrg(org: string, live: string[] | null): Promise<number> {
     return asOrg(org, async (s) => {
       const open = await s.query<PRow>(`select ${PROPOSAL_COLS} from proposals p where org_id = $1 and blocked is null and not exists (select 1 from events e where e.org_id = p.org_id and e.proposal_id = p.id and e.kind = any($2::text[]))`, [org, TERMINAL]);
       const [{ n: before }] = await s.query<{ n: number }>("select count(*)::int as n from events where org_id = $1", [org]) as [{ n: number }];
-      for (const p of open) { await lock(s, org, p.id); await settle(s, org, p); }
+      for (const p of open) { await lock(s, org, p.id); await settle(s, org, p, live); }
       const [{ n: after }] = await s.query<{ n: number }>("select count(*)::int as n from events where org_id = $1", [org]) as [{ n: number }];
       return after - before;
     });
   }
+
+  /** 판정 전 주인 읽기: 막히면 그 까닭 */
+  const liveOf = async (c: Caller): Promise<{ ok: true; live: string[] | null } | Blocked> => {
+    const o = await ownersFor(c);
+    return o.ok ? { ok: true, live: o.owners } : blocked(o.reason);
+  };
 
   return {
     /** 기본 정책 묶음을 넣는다(조직을 만들 때) */
@@ -247,6 +265,8 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
       // 훅 승인 기록은 그 자체가 승인이라 제안의 받음으로 쓰지 않는다: 쓴 이 판정(contracts/hook-approval)을 지나는 PUT 한 길로만 쓴다
       if (v.item?.kind === HOOK_APPROVAL_KIND) return blocked(`${HOOK_APPROVAL_KIND}은 제안으로 내지 않고 PUT /v1/items로 써요(서버가 쓴 이를 확인해요)`);
       const who = c.who;
+      const l = await liveOf(c);
+      if (!l.ok) return l;
       return asOrg(c.org, async (s) => {
         await ensureDefaults(s, c.org);
         let scope: string, kind: string;
@@ -276,7 +296,7 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         const insert = (policyScope: string | null, line: Line | null, why: string | null) =>
           s.query<PRow>(`insert into proposals(org_id, id, scope, action, kind, tags, payload, origin, by, policy_scope, line, blocked) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${PROPOSAL_COLS}`, [...base, policyScope, line ? JSON.stringify(line) : null, why]);
         if (!ch) return blocked(`범위가 없어요: ${scope}`);
-        const people = await peopleOf(s, c.org, ch.chain, ch.owner);
+        const people = await peopleOf(s, c.org, ch.chain, ch.owner, l.live);
         const chain: ChainLink[] = [];
         for (const sc of ch.chain) chain.push({ scope: sc, lines: await linesAt(s, c.org, sc) });
         const chosen = chooseLine(chain, { scope, action: v.action, kind, tags, byScopeOwner: people.scopeOwners.includes(who) });
@@ -286,7 +306,7 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
           return { ...blocked(chosen.reason), id };
         }
         const [row] = await insert(chosen.scope, chosen.line, null);
-        return { ok: true, id, turn: await settle(s, c.org, row!) } as const;
+        return { ok: true, id, turn: await settle(s, c.org, row!, l.live) } as const;
       });
     },
     /**
@@ -297,6 +317,8 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
       if (v.decision !== "approve" && v.decision !== "reject") throw new Error("decision은 approve나 reject예요");
       if (!c.who) return blocked("표는 계정이 있는 열쇠로 내요");
       const who = c.who;
+      const l = await liveOf(c);
+      if (!l.ok) return l;
       return asOrg(c.org, async (s) => {
         await lock(s, c.org, id);
         const p = await proposalRow(s, c.org, id);
@@ -305,7 +327,7 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         const vs = await s.query<VRow>("select stage, who, decision, why, on_behalf, need, at from proposal_votes where org_id = $1 and proposal_id = $2 order by seq", [c.org, id]);
         const t = turnOf(date(p.created_at), p.line!.steps, votesOf(vs), await now(s));
         const ch = await chainOf(s, c.org, p.scope);
-        const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null);
+        const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null, l.live);
         const r = rightOf(t, p, people, who, vs);
         if (v.onBehalf && !r.onBehalf) return blocked(r.why && r.why !== NOT_APPROVER ? r.why : "대신 정하기는 조직 주인(사람)만 해요");
         if (!v.onBehalf && !r.vote) return blocked(r.why ?? NOT_APPROVER);
@@ -316,11 +338,13 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         await s.query("insert into proposal_votes(org_id, proposal_id, stage, who, decision, why, on_behalf, need) values ($1, $2, $3, $4, $5, $6, $7, $8)",
           [c.org, id, t.stage, who, v.decision, v.why ?? null, !!v.onBehalf, Number.isFinite(need) ? need : null]);
         if (r.solo && !v.onBehalf) await event(s, c.org, "solo", id, t.stage, { who, decision: v.decision });
-        return { ok: true, turn: await settle(s, c.org, p) } as const;
+        return { ok: true, turn: await settle(s, c.org, p, l.live) } as const;
       });
     },
     /** 제안 하나와 지금 차례(읽기는 쓰지 않는다: 사건은 표·쓸기가 쓴다) */
     async proposal(c: Caller, id: string): Promise<ProposalGot> {
+      const l = await liveOf(c);
+      if (!l.ok) return l;
       return asOrg(c.org, async (s) => {
         const p = await proposalRow(s, c.org, id);
         if (!p) return blocked();
@@ -328,13 +352,15 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         const votes = vs.map((x): VoteOut => ({ stage: x.stage, who: x.who, decision: x.decision, why: x.why, onBehalf: x.on_behalf, at: iso(date(x.at)) }));
         if (p.blocked) return { ok: true, proposal: proposalOut(p), turn: { state: "blocked", reason: p.blocked }, votes, you: { vote: false, onBehalf: false, why: `막힌 제안이에요: ${p.blocked}` } } as const;
         const ch = await chainOf(s, c.org, p.scope);
-        const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null);
+        const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null, l.live);
         const t = turnOf(date(p.created_at), p.line!.steps, votesOf(vs), await now(s));
         return { ok: true, proposal: proposalOut(p), turn: turnOutOf(t, people, p.by, vs), votes, you: rightOf(t, p, people, c.who, vs) } as const;
       });
     },
     /** 제안함: 아직 기다리는 제안과 지금 누구 차례인가, 부르는 계정이 낼 수 있는 것(you). mine이면 부르는 계정이 지금 표를 낼 수 있는 것만 */
     async proposals(c: Caller, mine = false): Promise<{ proposal: ProposalOut; turn: TurnOut; you: Right }[]> {
+      const l = await liveOf(c);
+      if (!l.ok) throw new Refused(l.reason!);
       return asOrg(c.org, async (s) => {
         const rows = await s.query<PRow>(`select ${PROPOSAL_COLS} from proposals p where org_id = $1 and blocked is null and not exists (select 1 from events e where e.org_id = p.org_id and e.proposal_id = p.id and e.kind = any($2::text[])) order by created_at, id`, [c.org, TERMINAL]);
         const at = await now(s);
@@ -342,7 +368,7 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         for (const p of rows) {
           const vs = await s.query<VRow>("select stage, who, decision, why, on_behalf, need, at from proposal_votes where org_id = $1 and proposal_id = $2 order by seq", [c.org, p.id]);
           const ch = await chainOf(s, c.org, p.scope);
-          const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null);
+          const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null, l.live);
           const t = turnOf(date(p.created_at), p.line!.steps, votesOf(vs), at);
           const turn = turnOutOf(t, people, p.by, vs), you = rightOf(t, p, people, c.who, vs);
           if (turn.state !== "waiting" || (mine && !you.vote)) continue;
@@ -368,7 +394,11 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
       return rows.map((r) => ({ seq: Number(r.seq), kind: r.kind, proposal: r.proposal_id, stage: r.stage < 0 ? null : r.stage, data: r.data, at: iso(date(r.at)) }));
     },
     /** 이 조직의 열린 제안을 지금 시각으로 다시 판정해 사건·다음 기한을 쓴다. 새로 쓴 사건 수 */
-    tick: (c: Caller) => tickOrg(c.org),
+    async tick(c: Caller): Promise<number> {
+      const l = await liveOf(c);
+      if (!l.ok) throw new Refused(l.reason!);
+      return tickOrg(c.org, l.live);
+    },
     /**
      * 기한 쓸기(서버가 주기로 부른다): 기한이 지난 제안이 있는 조직만 골라 tick. 시각이 와야 일어나는 일이라 시각으로 깨운다(설계: 기한)
      * @intent principle:meta.trigger-over-timer@1
@@ -376,7 +406,9 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
     async sweep(): Promise<number> {
       const orgs = await sql.tx((s) => s.query<{ org_id: string }>("select distinct org_id from proposal_due where due_at <= clock_timestamp()"));
       let n = 0;
-      for (const o of orgs) n += await tickOrg(o.org_id);
+      // 표 없는 쓸기는 Emer에 이은 조직의 차례를 정하지 못한다: 미루고(표가 실린 부르기·표가 정한다) 잇지 않은 조직만 쓴다
+      // @until 2027-02-15 서비스 읽기 길(readers)로 쓸기도 주인을 읽게 되면 이 미룸을 걷는다
+      for (const o of orgs) if (!(await linked(o.org_id))) n += await tickOrg(o.org_id, null);
       return n;
     },
   };

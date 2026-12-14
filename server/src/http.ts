@@ -113,7 +113,7 @@ async function callerOf(d: Door, check: AssertionCheck | undefined, login: Login
   if (!check) return "이 서버는 전화망 확인표를 받지 않아요";
   const a = await check(raw);
   if (!a.ok) return `확인표가 맞지 않아요: ${a.reason}`;
-  const r = await d.callerOfAssertion(a.who, typeof org === "string" ? org : undefined);
+  const r = await d.callerOfAssertion(a.who, typeof org === "string" ? org : undefined, raw);
   return r.ok ? r.caller : r.reason;
 }
 
@@ -398,6 +398,13 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
         const r = await d.exportOrg(caller);
         return send(res, blockedCode(r), r.ok ? r.export : r);
+      }
+      if (url.pathname === "/v1/org/emer") {
+        if (req.method !== "PUT") return send(res, 405, { error: "없는 동작이에요" });
+        const o = ((await json(req)) ?? {}) as Record<string, unknown>;
+        if (typeof o.id !== "string") return send(res, 400, { error: "id에 Emer 조직 id를 적어요" });
+        const r = await d.linkEmerOrg(caller, o.id);
+        return send(res, blockedCode(r), r);
       }
       if (url.pathname === "/v1/org") {
         if (req.method !== "DELETE") return send(res, 405, { error: "없는 동작이에요" });

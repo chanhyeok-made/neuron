@@ -11,6 +11,8 @@ import { approval } from "./approval";
 import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
+import { emerCopy, GONE } from "./emer-copy";
+import type { OrgReader } from "./emer-org";
 import { type BundleCopy, type BundleOut, FILE_KIND, type FileSource, type FirstReceipt, mayManageBundles, pickItems, PUBLIC_NOTICE, type ItemRow, type PublishIn, type ReceiptOut, type RenderFiles, renderFilesOf, resolveReceipt } from "./bundle";
 import type { Fill } from "./fill";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
@@ -18,9 +20,9 @@ import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite"
 import { firstPath, type Me, orgActs, orgRole } from "./me";
 import { planUse, plans, RENDER_DAYS } from "./plan";
 import { ORG_SCOPE, type Role } from "./policy";
-import { type Caller, ID, NUMBER, WHO } from "./shapes";
+import { type Caller, ID, NUMBER, Refused, WHO } from "./shapes";
 
-export { type Caller, ID } from "./shapes";
+export { type Caller, ID, Refused } from "./shapes";
 export type ItemIn = { id: string; kind: string; line?: string; body?: Record<string, unknown>; scope?: string };
 export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev: number };
 /**
@@ -28,8 +30,6 @@ export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev
  * source = 어디서 왔나(저장소·커밋·경로·라이선스·저작권 표시), state = "off"면 켜지지 않은 것(실행되는 것은 승인 정책을 지나야 켠다)
  */
 export type IndexLine = { id: string; kind: string; line: string; rev: number; source: unknown; state: string | null };
-/** 문이 받지 않은 쓰기(까닭은 밖에 내도 되는 우리 글): 문 밖(http)이 409로 답한다 */
-export class Refused extends Error {}
 export type Got ={ ok: true; item: Item } | { ok: false; blocked: true };
 /** 관계 줄 하나: 관계 이름과 어디로(id), 기대는 판(rev, 없으면 판을 따지지 않음). 틀은 관계 이름의 뜻을 모른다 */
 export type Link = { name: string; to: string; rev: number | null };
@@ -92,7 +92,8 @@ export const LIFECYCLE_PROPOSER = "neuron-lifecycle";
 export const LIFECYCLE_PROPOSE_MAX = 20;
 
 /** 문의 배포 값: 새 조직의 첫 받는 줄(코드에 조직 이름을 두지 않고 배포 값 한 곳에) */
-export type DoorOpts = { firstReceipts?: readonly FirstReceipt[] };
+/** emer: Emer 조직 읽기(포트). 없으면 Emer에 이은 조직의 주인 판정은 막힌다 */
+export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader };
 
 export function door(sql: Sql, opts: DoorOpts = {}) {
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
@@ -119,7 +120,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   /** 한 구성원의 조직 역할 */
   const roleOf = async (s: Sql, org: string, who: string): Promise<Role | null> =>
     orgRole(await s.query<{ scope: string; role: Role }>("select scope, role from roles where org_id = $1 and who = $2", [org, who]));
-  const { installDefaults: policyDefaults, ...approvals } = approval(sql, asOrg);
+  const emer = emerCopy(sql, asOrg, opts.emer);
+  const { installDefaults: policyDefaults, ...approvals } = approval(sql, asOrg, emer.ownersFor, emer.linked);
   /**
    * 새 조직의 기본: 정책 묶음과 첫 받는 줄(배포 값). 받는 줄은 따라 받기로 두고 묶음이 있나는 보지 않는다:
    * 아직 없으면 받는 줄의 problem으로 드러나 그리기가 분명히 그리지 않는다(빈 원칙으로 조용히 그리지 않는다). 제 조직의 묶음은 받지 않는다
@@ -326,9 +328,12 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     },
     /**
      * 확인표 → 부르는 쪽: 번호가 이어진 조직이 하나면 그 조직, 여럿이면 org로 골라야 한다(짐작하지 않는다).
-     * 확인표의 사람·에이전트가 구성원의 종류와 다르면 막는다. scope read면 읽기만
+     * 확인표의 사람·에이전트가 구성원의 종류와 다르면 막는다. scope read면 읽기만.
+     * token(확인표 원문)이 있으면 먼저 그 orgs 줄로 Emer 조직 사본을 맞추고(조직 정본 걸음 4), 부르는 쪽에 실어 판정 때 Emer를 읽게 한다.
+     * Emer에서 지운 조직은 막는다(데이터는 그대로)
      */
-    async callerOfAssertion(a: Asserted, org?: string): Promise<{ ok: true; caller: Caller } | { ok: false; reason: string }> {
+    async callerOfAssertion(a: Asserted, org?: string, token?: string): Promise<{ ok: true; caller: Caller } | { ok: false; reason: string }> {
+      if (token) await emer.syncClaims(a.number, a.orgs, token);
       const rows = await sql.tx(async (s) => {
         await s.query("select set_config('neuron.number', $1, true)", [a.number]);
         return s.query<{ org_id: string; who: string }>("select org_id, who from member_numbers where number = $1", [a.number]);
@@ -340,7 +345,12 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const { org_id, who } = hit[0]!;
       const [m] = await asOrg(org_id, (s) => s.query<{ kind: string }>("select kind from members where org_id = $1 and who = $2", [org_id, who]));
       if (m?.kind !== a.kind) return { ok: false, reason: `확인표는 ${a.kind}인데 구성원 ${who}는 ${m?.kind ?? "없음"}이에요` };
-      return { ok: true, caller: { org: org_id, who, ...(a.scope === "read" ? { readOnly: true as const } : {}) } };
+      if (await emer.gone(org_id)) return { ok: false, reason: GONE };
+      return { ok: true, caller: { org: org_id, who, ...(a.scope === "read" ? { readOnly: true as const } : {}), ...(token ? { assertion: token } : {}) } };
+    },
+    /** 이 조직을 Emer 조직에 잇는다(서비스 열쇠만, 조직 정본 걸음 4): 이으면 구성원 사본은 확인표가 맞추고 주인 판정은 Emer에서 그때 읽는다 */
+    linkEmerOrg(c: Caller, emerOrg: string) {
+      return emer.link(c, emerOrg);
     },
     /** 범위를 말하지 않는 쓰기(범위 없는 열쇠·범위 칸 없는 PUT)는 있던 범위를 둔다: 범위는 몸이 아니라 누가 읽나를 가르는 사실이라 말없이 지우지 않는다
      * @intent principle:data.no-loss@2 */
@@ -715,9 +725,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const ownerOnly = { ok: false, blocked: true, reason: "조직 지우기는 조직 주인(사람)만 해요" } as const;
       if (c.scope !== undefined || c.who === undefined) return ownerOnly;
       const who = c.who;
+      // 이은 조직의 주인은 Emer에서 그때 읽는다(읽기가 막히면 지우지 않는다)
+      const live = await emer.ownersFor(c);
+      if (!live.ok) return { ok: false, blocked: true, reason: live.reason } as const;
       return asOrg(c.org, async (s) => {
         const [m] = await s.query<{ kind: "person" | "agent" }>("select kind from members where org_id = $1 and who = $2", [c.org, who]);
-        if (!orgActs({ scoped: false, who, kind: m?.kind ?? null, role: await roleOf(s, c.org, who) }).erase) return ownerOnly;
+        const role = live.owners === null ? await roleOf(s, c.org, who) : live.owners.includes(who) ? "owner" : null;
+        if (!orgActs({ scoped: false, who, kind: m?.kind ?? null, role }).erase) return ownerOnly;
         if (confirm !== c.org) return { ok: false, blocked: true, reason: `지울 조직 id를 confirm에 그대로 적어요(${c.org})` } as const;
         const [{ n }] = await s.query<{ n: number }>("select neuron_erase_org() as n") as [{ n: number }];
         return { ok: true, erased: Number(n) } as const;

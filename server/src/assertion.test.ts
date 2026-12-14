@@ -48,6 +48,13 @@ describe("전화망 확인표", () => {
     expect(await bad("a.b.c")).toBe("bad_form");
     expect(looksLikeAssertion("nk_abcdefghijklmnopqrstuvwxyz012345")).toBe(false);
   });
+  it("orgs 칸은 있을 때만 내고(없으면 모름), 모양이 틀리면 막는다", async () => {
+    const s = setup();
+    const orgs = [{ id: "e1", role: "owner", members_rev: 3 }];
+    expect(await s.check(token(s.a, "ka", { ...base, orgs }))).toMatchObject({ ok: true, who: { orgs } });
+    expect(await s.check(token(s.a, "ka", { ...base, orgs: [] }))).toMatchObject({ ok: true, who: { orgs: [] } });
+    expect(await s.check(token(s.a, "ka", { ...base, orgs: [{ id: "e1" }] }))).toEqual({ ok: false, reason: "bad_orgs" });
+  });
   it("모르는 kid면 JWKS를 다시 읽어 새 키를 받되, 짧은 사이에 두 번은 읽지 않는다", async () => {
     const s = setup();
     await s.check(token(s.a, "ka", base));

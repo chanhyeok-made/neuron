@@ -6,6 +6,7 @@
  * @intent principle:code.checked-at-boundary@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
 import { createPublicKey, type KeyObject, verify } from "node:crypto";
+import { type OrgClaim, orgsClaimIn } from "./emer-org";
 
 /** 전화망 발급자(운영) */
 export const PHONE_ISSUER = "https://agent-mailbox.zxccxz620.workers.dev";
@@ -13,8 +14,9 @@ export const PHONE_ISSUER = "https://agent-mailbox.zxccxz620.workers.dev";
 export const ASSERTION_SCOPES = ["read", "write"] as const;
 export type AssertionScope = (typeof ASSERTION_SCOPES)[number];
 /** 확인한 확인표: 누가(번호)·사람인가 에이전트인가·무엇까지 */
-export type Asserted = { number: string; kind: "person" | "agent"; scope: AssertionScope };
-export type AssertionFail = JwtFail | "bad_aud" | "expired" | "bad_sub" | "bad_scope" | "no_scope";
+/** orgs: 확인표의 Emer 조직 줄(받는 이름이 orgs 칸을 켰을 때만 온다). 없으면 모름 */
+export type Asserted = { number: string; kind: "person" | "agent"; scope: AssertionScope; orgs?: OrgClaim[] };
+export type AssertionFail = JwtFail | "bad_aud" | "expired" | "bad_sub" | "bad_scope" | "no_scope" | "bad_orgs";
 /** 포트: JWKS 본문(JSON)을 읽는다 */
 export type JwksSource = () => Promise<unknown>;
 
@@ -87,7 +89,10 @@ export function assertionVerifier(o: { aud: string; iss?: string; jwks: JwksSour
     // sub_kind가 없으면 사람 확인표다(계약). 모르는 값은 짐작하지 않는다
     const kind = body.sub_kind === undefined || body.sub_kind === "human" ? "person" : body.sub_kind === "agent" ? "agent" : undefined;
     if (!kind) return { ok: false, reason: "bad_sub" };
-    return { ok: true, who: { number: body.sub, kind, scope: scope as AssertionScope } };
+    // orgs 칸: 없으면 모름(사본을 그대로 둔다), 모양이 틀리면 짐작하지 않고 막는다
+    const orgs = orgsClaimIn(body.orgs);
+    if (typeof orgs === "string") return { ok: false, reason: "bad_orgs" };
+    return { ok: true, who: { number: body.sub, kind, scope: scope as AssertionScope, ...(orgs ? { orgs } : {}) } };
   };
 }
 export type AssertionCheck = ReturnType<typeof assertionVerifier>;

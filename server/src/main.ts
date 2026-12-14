@@ -13,7 +13,8 @@
  * - serve는 그리기(POST /v1/renders, server/src/render.ts)도 단다: 이 꾸러미의 입구·조직 값으로 그린다
  * @intent principle:data.fail-loudly@1 principle:code.contain-failure@1
  */
-import { assertionVerifier, fetchJwks } from "./assertion";
+import { assertionVerifier, fetchJwks, PHONE_ISSUER } from "./assertion";
+import { fetchOrgReader } from "./emer-org";
 import { door } from "./door";
 import { httpServer } from "./http";
 import { fetchToken, fetchUserinfo, login } from "./login";
@@ -51,7 +52,8 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
   if (cmd === "serve") {
     const sql = openPostgres(url);
     // 새 조직의 첫 받는 줄(NEURON_FIRST_RECEIPTS, JSON)과 그리기 채우기 모드(NEURON_RENDER_FILES: package·bundles)는 배포 값: 모양이 틀리면 뜨지 않는다
-    const d = door(sql, { firstReceipts: firstReceiptsIn(process.env.NEURON_FIRST_RECEIPTS) });
+    // Emer 조직(/org)은 전화망 발급자에 있다(조직 정본 걸음 4): 판정 때 주인을 읽는다
+    const d = door(sql, { firstReceipts: firstReceiptsIn(process.env.NEURON_FIRST_RECEIPTS), emer: fetchOrgReader(process.env.NEURON_EMER_URL ?? PHONE_ISSUER) });
     const fillMode = fillModeOf(process.env.NEURON_RENDER_FILES);
     // 받는 이름(NEURON_AUD: neuron·neuron-staging)이 있을 때만 전화망 확인표를 받는다. 없으면 열쇠만(그렇다고 알린다)
     const aud = process.env.NEURON_AUD;
