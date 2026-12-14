@@ -5,14 +5,33 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState, type FormEvent } from "react";
 import { call, enc, get, type Me } from "../api";
-import { H2, Head, Mono, Raw, Tag, Val } from "../ui";
+import { H2, Head, Mono, Raw, Tag, Val, useNarrow, useQuery } from "../ui";
 
 type Item = { id: string; kind: string; line?: string; rev: number; scope?: string; body?: Record<string, unknown> };
 type Link = { from: string; to: string; name: string; rev?: number | null };
-export type ItemData = { it: Item; out: Link[]; inn: Link[] };
+type Line = { id: string; kind: string; line?: string };
+export type ItemData = { it: Item; out: Link[]; inn: Link[]; lines: Line[] };
 export async function loadItem(id: string): Promise<ItemData> {
-  const [g, out, all] = await Promise.all([get<{ item: Item }>("/v1/items/" + enc(id)), get<{ links: Link[] }>("/v1/links/" + enc(id)), get<{ links: Link[] }>("/v1/links")]);
-  return { it: g.item, out: out.links, inn: all.links.filter((l) => l.to === id) };
+  const [g, out, all, ix] = await Promise.all([get<{ item: Item }>("/v1/items/" + enc(id)), get<{ links: Link[] }>("/v1/links/" + enc(id)), get<{ links: Link[] }>("/v1/links"), get<{ lines: Line[] }>("/v1/index")]);
+  return { it: g.item, out: out.links, inn: all.links.filter((l) => l.to === id), lines: ix.lines };
+}
+
+/** 넓은 화면에서 줄을 열면: 왼쪽에 같은 종류의 색인 줄(연 줄은 선택 면), 오른쪽에 상세(brander 방향 v1) */
+function Lines({ lines, open }: { lines: Line[]; open: Item }) {
+  const q = useQuery().trim().toLowerCase();
+  const shown = lines.filter((l) => l.kind === open.kind && (!q || (l.id + " " + (l.line || "")).toLowerCase().includes(q)));
+  return (
+    <nav className="lines" aria-label={open.kind + " 줄"}>
+      <a className="lines-head" href={"#/index/" + enc(open.kind)}>{open.kind} {shown.length}</a>
+      <ul>
+        {shown.map((l) => (
+          <li key={l.id}><a href={"#/item/" + enc(l.id)} aria-current={l.id === open.id ? "page" : undefined}>
+            <span className="mono">{l.id}</span>{l.line ? <span className="line">{l.line}</span> : null}
+          </a></li>
+        ))}
+      </ul>
+    </nav>
+  );
 }
 
 function Rel({ rows, other }: { rows: Link[]; other: (l: Link) => string }) {
@@ -39,11 +58,11 @@ function Retire({ id }: { id: string }) {
 }
 
 export function ItemView({ data, me }: { data: ItemData; me: Me }) {
-  const { it, out, inn } = data;
+  const { it, out, inn, lines } = data, narrow = useNarrow();
   // 나가는 관계와 같은 값(같은 이름, 값이 모두 그 관계의 끝)은 관계에만 그린다
   const sameAsLinks = (k: string, v: unknown) => Array.isArray(v) && v.length > 0 && v.every((x) => out.some((l) => l.name === k && l.to === x));
   const fields = Object.entries(it.body || {}).filter(([k, v]) => !sameAsLinks(k, v));
-  return (
+  const detail = (
     <>
       <Head title={it.line || it.id} crumbs={[["색인", "#/index"], [it.kind, "#/index/" + enc(it.kind)]]}
         meta={<><Mono>{it.id}</Mono><Tag label={it.kind} /><span className="muted">판 {it.rev}{it.scope ? " · 범위 " + it.scope : ""}</span></>}
@@ -63,6 +82,8 @@ export function ItemView({ data, me }: { data: ItemData; me: Me }) {
       <Raw v={it} />
     </>
   );
+  if (narrow) return detail;
+  return <div className="split"><Lines lines={lines} open={it} /><div className="detail">{detail}</div></div>;
 }
 
 // 칸 고치기: 글 칸은 글 그대로, 글이 아닌 칸(목록·묶음·수)은 JSON으로. 칸 이름도 고치고 더한다

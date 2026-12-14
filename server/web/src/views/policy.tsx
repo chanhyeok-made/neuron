@@ -93,7 +93,7 @@ export function PolicyView({ data, me, scope }: { data: PolicyData; me: Me; scop
   return (
     <>
       <Head title="정책" sub={(data.scope || "조직") + " 범위에서 어떤 바꿈이 어떤 승인 단계를 거치는지예요. 정책을 고치는 것도 제안이 되어 승인을 거쳐요."} />
-      {lines.length ? <PolicyTable lines={lines} /> : <Empty title="정책 줄이 없어요" why="정책이 없으면 기본 승인 길을 따라요." figure="hub" />}
+      {lines.length ? <PolicyTable lines={lines} /> : <Empty title="정책 줄이 없어요" why="정책이 없으면 기본 승인 길을 따라요." />}
       {me.propose && lines.length ? <PolicyEditor scope={scope || ""} lines={lines} /> : null}
       {lines.length ? <Raw v={lines} /> : null}
     </>

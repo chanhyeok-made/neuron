@@ -21,12 +21,14 @@ export function ProposalsView({ data }: { data: { proposals: Row[] } }) {
   const grid = (caption: string, rows: Row[]) => (
     <Grid caption={caption} rows={rows} rowKey={(x) => x.proposal.id} cols={[
       { name: "무엇을", key: true, get: (x) => <a href={"#/proposal/" + enc(x.proposal.id)}>{what(x.proposal)}</a> },
+      ...(rows.some((x) => x.you.vote) ? [{ name: "차례", get: (x: Row) => (x.you.vote ? <Tag label="내 차례" tone="mine" /> : null) }] : []),
       { name: "누가", get: (x) => <Mono>{x.proposal.by}</Mono> },
       { name: "누구 차례", get: (x) => waitingText(x.turn) },
       { name: "낸 때", get: (x) => <When v={x.proposal.createdAt} /> },
     ]} phone={(x) => (
       <>
         <a className="lead" href={"#/proposal/" + enc(x.proposal.id)}>{what(x.proposal)}</a>
+        {x.you.vote ? <Tag label="내 차례" tone="mine" /> : null}
         <small>{x.proposal.by} · {waitingText(x.turn)} · <When v={x.proposal.createdAt} /></small>
       </>
     )} />
@@ -40,7 +42,7 @@ export function ProposalsView({ data }: { data: { proposals: Row[] } }) {
           {mine.length ? grid("내 차례", mine) : <p className="muted">지금 내가 정할 제안이 없어요.</p>}
           {rest.length ? <><h2>다른 제안 {rest.length}</h2>{grid("다른 제안", rest)}</> : null}
         </>
-      ) : <Empty title="열린 제안이 없어요" why="색인에서 항목을 고치거나 더하면 제안이 되고, 여기에서 승인자가 받거나 돌려보내요." figure="basket" />}
+      ) : <Empty title="열린 제안이 없어요" why="색인에서 항목을 고치거나 더하면 제안이 되고, 여기에서 승인자가 받거나 돌려보내요." />}
     </>
   );
 }
@@ -150,10 +152,12 @@ function Decide({ id, you, t, done }: { id: string; you: You; t: Turn; done: () 
 export function ProposalView({ data, reload }: { data: ProposalData; reload: () => void }) {
   const { p, t, you, votes, cur, pol } = data;
   const [stateName, tone] = TURN[t.state] || [t.state, undefined];
+  // 내가 정할 차례(서버가 정한 you.vote)면 빨강 표지 하나: 빨강은 '나를 기다림'에만 쓴다
+  const mine = t.state === "waiting" && you.vote;
   return (
     <>
       <Head title={what(p)} crumbs={[["제안", "#/proposals"]]}
-        meta={<><Tag label={stateName} tone={tone} /><span>누가 {p.by}</span><span>{ORIGIN[p.origin.kind] || p.origin.kind}</span><When v={p.createdAt} /><Mono>{p.id}</Mono></>} />
+        meta={<>{mine ? <Tag label="내 차례" tone="mine" /> : <Tag label={stateName} tone={tone} />}<span>누가 {p.by}</span><span>{ORIGIN[p.origin.kind] || p.origin.kind}</span><When v={p.createdAt} /><Mono>{p.id}</Mono></>} />
       <h2>바뀌는 것</h2>
       <Change p={p} cur={cur} pol={pol} />
       <h2>차례</h2>
@@ -191,7 +195,7 @@ export function EventsView({ data, proposal }: { data: { events: Ev[] }; proposa
           { name: "단계", num: true, get: (e) => (e.stage === null ? null : e.stage + 1) },
           { name: "때", get: (e) => <When v={e.at} /> },
         ]} />
-      ) : <Empty title="사건이 없어요" why="제안이 생기고 표가 오가면 여기에 쌓여요." figure="hub" />}
+      ) : <Empty title="사건이 없어요" why="제안이 생기고 표가 오가면 여기에 쌓여요." />}
     </>
   );
 }

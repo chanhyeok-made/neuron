@@ -1,9 +1,8 @@
 /** 색인: 에이전트가 늘 받는 줄. 첫 길(서버가 정한 me.first)·찾기·종류 거르기·표 */
 import { Button } from "@astryxdesign/core/Button";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { enc, get, type Me } from "../api";
-import { Empty, Grid, Head, IdLink, Tag, say, useNarrow } from "../ui";
+import { Empty, Grid, Head, IdLink, say, useNarrow, useQuery } from "../ui";
 import { FIRST } from "../words";
 
 type Line = { id: string; kind: string; line?: string; rev: number; state?: string };
@@ -47,7 +46,8 @@ function FirstPath({ me, folded }: { me: Me; folded: boolean }) {
 
 export function IndexView({ data }: { data: IndexData }) {
   const { lines: all, me, kind } = data;
-  const [q, setQ] = useState(""), narrow = useNarrow();
+  // 찾는 말은 머리줄의 찾기 칸 하나에서 온다
+  const q = useQuery(), narrow = useNarrow();
   const first = me.first.some((s) => !s.done) ? <FirstPath me={me} folded={narrow} /> : null;
   const kinds = [...new Set(all.map((l) => l.kind))].sort();
   const lines = kind ? all.filter((l) => l.kind === kind) : all;
@@ -64,7 +64,6 @@ export function IndexView({ data }: { data: IndexData }) {
       {narrow ? null : first}
       {all.length ? (
         <div className="tools">
-          <div className="find"><TextInput type="search" label="찾기" isLabelHidden value={q} onChange={setQ} placeholder="id나 한 줄로 찾기" startIcon="search" autoComplete="off" width="100%" /></div>
           <nav className="filters" aria-label="종류">
             {chip("모두", all.length, "#/index", !kind)}
             {kinds.map((k) => chip(k, all.filter((l) => l.kind === k).length, "#/index/" + enc(k), k === kind))}
@@ -74,7 +73,7 @@ export function IndexView({ data }: { data: IndexData }) {
       {shown.length ? (
         <Grid caption="색인" rows={shown} rowKey={(l) => l.id} cols={[
           { name: "id", key: true, get: (l) => <IdLink id={l.id} /> },
-          { name: "종류", get: (l) => <Tag label={l.kind} /> },
+          { name: "종류", get: (l) => <span className="kind">{l.kind}</span> },
           { name: "한 줄", get: (l) => l.line },
           { name: "판", num: true, get: (l) => l.rev },
           ...(lines.some((l) => l.state) ? [{ name: "상태", get: (l: Line) => l.state }] : []),
@@ -86,8 +85,8 @@ export function IndexView({ data }: { data: IndexData }) {
           </>
         )} />
       ) : all.length
-        ? <Empty title="맞는 줄이 없어요" why="찾는 말이나 종류를 바꿔 보세요." figure="query" />
-        : <Empty title="아직 항목이 없어요" why="시작하기를 마치면 원칙·규칙·메모리가 여기에 줄로 보여요." figure="drawer" />}
+        ? <Empty title="맞는 줄이 없어요" why="찾는 말이나 종류를 바꿔 보세요." />
+        : <Empty title="아직 항목이 없어요" why="시작하기를 마치면 원칙·규칙·메모리가 여기에 줄로 보여요." />}
       {narrow ? first : null}
     </>
   );

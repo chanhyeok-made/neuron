@@ -42,7 +42,8 @@ export function stepText(s: Pick<Step, "approvers" | "need" | "deadline">): stri
 }
 
 /** 제안·차례·표·사건: 이름과 색조(tone)만 */
-export type Tone = "ok" | "warn" | "bad" | undefined;
+/** mine: 나를 기다림(빨강은 이것 하나) */
+export type Tone = "ok" | "warn" | "bad" | "mine" | undefined;
 export const TURN: Record<string, [string, Tone]> = { waiting: ["기다림", "warn"], accepted: ["받음", "ok"], rejected: ["돌려보냄", "bad"], closed: ["닫힘", undefined], blocked: ["막힘", "bad"] };
 export const DECIDE: Record<string, string> = { approve: "받음", reject: "돌려보냄" };
 export const EVENT: Record<string, [string, Tone]> = { wanted: ["승인 바람", "warn"], overdue: ["기한 지남", "bad"], accepted: ["받음", "ok"], rejected: ["돌려보냄", "bad"], closed: ["닫힘", undefined], "no-policy": ["맞는 정책 없음", "bad"], solo: ["혼자 정함", "warn"] };

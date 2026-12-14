@@ -7,7 +7,7 @@ import { BreadcrumbItem, Breadcrumbs } from "@astryxdesign/core/Breadcrumbs";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Table, type TableColumn } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { Basket, Drawer, Hub, Plug, Query } from "@lucasmarkes/hairline/react";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { useEffect, useState, type ReactNode } from "react";
 import { enc } from "./api";
 import type { Tone } from "./words";
@@ -34,14 +34,39 @@ export function When({ v }: { v: string | null | undefined }) {
   return <time dateTime={v} title={v}>{d.toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })}</time>;
 }
 
-const BADGE = { ok: "success", warn: "warning", bad: "error" } as const;
-/** 표지: 상태·종류 한 낱말(Astryx Badge). tag 칸은 화면 점검이 읽는 표지다 */
+const BADGE = { ok: "success", warn: "warning", bad: "neutral", mine: "neutral" } as const;
+/**
+ * 표지: 상태·종류 한 낱말(Astryx Badge). tag 칸은 화면 점검이 읽는 표지다.
+ * 색은 brander 방향 v1: 됨·주의는 상태 토큰, 나쁨은 흑백(글이 뜻을 진다), 빨강은 '나를 기다림'(mine) 하나
+ */
 export const Tag = ({ label, tone }: { label: string; tone?: Tone }) => (
   <span className={tone ? "tag " + tone : "tag"}><Badge label={label} variant={tone ? BADGE[tone] : "neutral"} /></span>
 );
 
-/** 좁은 화면(폰)인가: 표를 줄 쌓기로 바꾸는 따위의 그리기만 가른다(CSS의 좁은 화면 기준과 같은 760px) */
-const NARROW = "(max-width: 760px)";
+/**
+ * 찾기: 머리줄의 찾기 칸 하나. 색인 줄을 거르는 말이라, 다른 쪽에서 쓰기 시작하면 색인으로 간다.
+ * 말은 이 탭의 쪽 사이에 그대로 남는다(쪽을 옮겨도 칸이 비지 않게)
+ */
+let query = "";
+const hearing = new Set<(q: string) => void>();
+export function useQuery(): string {
+  const [q, setQ] = useState(query);
+  useEffect(() => { hearing.add(setQ); return () => { hearing.delete(setQ); }; }, []);
+  return q;
+}
+export function Find() {
+  const q = useQuery();
+  const set = (v: string) => {
+    query = v; hearing.forEach((f) => f(v));
+    if (v && !/^#\/(index)?(\/|$)/.test(location.hash)) location.hash = "#/index";
+  };
+  return <form className="find" role="search" onSubmit={(e) => { e.preventDefault(); if (!/^#\/index/.test(location.hash)) location.hash = "#/index"; }}>
+    <TextInput type="search" label="찾기" isLabelHidden value={q} onChange={set} placeholder="id나 한 줄로 찾기" startIcon="search" autoComplete="off" width="100%" />
+  </form>;
+}
+
+/** 좁은 화면(폰)인가: 표를 줄 쌓기로 바꾸는 따위의 그리기만 가른다(CSS의 좁은 화면 기준과 같은 640px, 토큰 breakpoint.phone) */
+const NARROW = "(max-width: 640px)";
 export function useNarrow() {
   const [n, setN] = useState(() => matchMedia(NARROW).matches);
   useEffect(() => { const m = matchMedia(NARROW), f = () => setN(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
@@ -63,15 +88,9 @@ export function Grid<T>({ caption, cols, rows, rowKey, phone }: { caption: strin
 }
 const wrap = (v: ReactNode) => (v === null || v === undefined || v === "" ? <Muted>없음</Muted> : v);
 
-/** 빈 상태에 두는 선 그림(Hairline): 쪽마다 뜻이 맞는 그림 하나, 장식이라 읽지 않는다 */
-const FIGURES = { drawer: Drawer, hub: Hub, plug: Plug, query: Query, basket: Basket } as const;
-export type FigureName = keyof typeof FIGURES;
-export function Figure({ name, size = 168 }: { name: FigureName; size?: number }) {
-  const F = FIGURES[name];
-  return <div className="figure" aria-hidden="true" style={{ width: size }}><F intensity={0.6} play={false} /></div>;
-}
-export function Empty({ title, why, figure = "drawer", actions }: { title: string; why: string; figure?: FigureName; actions?: ReactNode }) {
-  return <div className="empty" role="status"><EmptyState title={title} description={why} icon={<Figure name={figure} />} headingLevel={2} actions={actions} /></div>;
+/** 빈 상태: 제목과 까닭 한 줄(장식 그림은 두지 않는다, brander 방향 v1) */
+export function Empty({ title, why, actions }: { title: string; why: string; actions?: ReactNode }) {
+  return <div className="empty" role="status"><EmptyState title={title} description={why} headingLevel={2} actions={actions} /></div>;
 }
 
 /** 쪽 머리: 이동 경로·제목(h1 하나)·한 줄 설명·오른쪽 동작 */

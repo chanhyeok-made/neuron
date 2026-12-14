@@ -84,7 +84,7 @@ function Picking({ me, owned, members, done }: { me: Me; owned: OwnedData; membe
     <div className="picking">
       {rows.length ? <ul className="owned">{rows.map((a) => <OwnedRow key={a.number} a={a} me={me} linked={linked} keyed={keyed} setOut={setOut}
         onLinked={(number, m) => { setLinked((ls) => [...ls, { number, who: m.who }]); done(m); }} />)}</ul>
-        : <Empty title="Emer에 내 에이전트가 없어요" why="Emer에서 에이전트를 만들고 다시 불러오거나, 아래에서 이름을 지어 열쇠로 이어요." figure="plug" />}
+        : <Empty title="Emer에 내 에이전트가 없어요" why="Emer에서 에이전트를 만들고 다시 불러오거나, 아래에서 이름을 지어 열쇠로 이어요." />}
       {owned.cut ? <p className="muted">에이전트가 {owned.cut}개라 앞의 {rows.length}개만 보여요.</p> : null}
       <div role="status">{out}</div>
       {owned.pick ? <Button label="목록 다시 불러오기" variant="secondary" size="sm" clickAction={() => { location.href = owned.pick!; }} /> : null}
@@ -169,7 +169,7 @@ function Inviting({ me, first }: { me: Me; first: Invite[] }) {
           { name: "기한", get: (i) => <When v={i.expiresAt} /> },
           { name: "다루기", get: (i) => (i.state === "open" ? <Button label="거두기" variant="secondary" size="sm" clickAction={() => revoke(i)} /> : null) },
         ]} />
-      ) : <Empty title="보낸 초대가 없어요" why="위에서 계정 이름과 역할을 골라 링크를 만들어 보내요." figure="plug" />}
+      ) : <Empty title="보낸 초대가 없어요" why="위에서 계정 이름과 역할을 골라 링크를 만들어 보내요." />}
     </section>
   );
 }
@@ -183,7 +183,7 @@ function KeyList({ rows, cut }: { rows: Key[]; cut: (k: Key) => Promise<void> })
       { name: "낸 때", get: (k) => <When v={k.createdAt} /> },
       { name: "다루기", get: (k) => (k.revokedAt ? null : <Button label="끊기" variant="secondary" size="sm" clickAction={() => cut(k)} />) },
     ]} />
-  ) : <Empty title="낸 열쇠가 없어요" why="위에서 에이전트를 이으면 첫 열쇠가 생겨요." figure="plug" />;
+  ) : <Empty title="낸 열쇠가 없어요" why="위에서 에이전트를 이으면 첫 열쇠가 생겨요." />;
 }
 
 export function PeopleView({ data, me }: { data: PeopleData; me: Me }) {

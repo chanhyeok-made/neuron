@@ -10,7 +10,7 @@ import type { ServerResponse } from "node:http";
 
 /**
  * 화면 파일은 server/web/에 있다(원본 server/src와 묶음 server/dist가 같은 깊이라 "../web/"이 둘 다 맞다). 묶은 스크립트·꾸밈은 그 아래 dist/.
- * emer.tokens.css는 brander 정본(brand/emer/tokens/emer.tokens.css, c8916a2ad7ba)의 사본이다: 손으로 고치지 않고 brander가 바뀜을 알리면 갈아 끼운다(대화 09d47e8e354ca156a46a)
+ * emer.tokens.css는 brander 정본(brand/emer/tokens/emer.tokens.css, main 53c3182)의 사본이다: 손으로 고치지 않고 brander가 바뀜을 알리면 갈아 끼운다(대화 b6b70410e98a174c0770 차례 28)
  * 쪽은 나눠 부르는 조각(dist/chunks/*.js)이다: 띄울 때 그 폴더의 파일 이름을 그대로 길로 올린다(이름은 묶음이 지은 것이라 바깥 값이 길을 고르지 않는다).
  * 서버를 띄울 때 한 번 읽는다: 파일이 없으면(묶지 않았으면) 띄우기에서 분명히 멈춘다(principle:data.fail-loudly)
  */

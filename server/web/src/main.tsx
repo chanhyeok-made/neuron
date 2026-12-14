@@ -9,14 +9,12 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { InternationalizationProvider } from "@astryxdesign/core/i18n";
 import koKR from "@astryxdesign/core/locales/ko-KR.generated.js";
-import { SideNav, SideNavItem } from "@astryxdesign/core/SideNav";
 import { Theme } from "@astryxdesign/core/theme";
-import { TopNav } from "@astryxdesign/core/TopNav";
 import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { HttpError, INVITE, KEY, ORG, call, get, key, type Me } from "./api";
-import { Tag, say } from "./ui";
+import { Find, Tag, say } from "./ui";
 import { lineName, roleName } from "./words";
 import { Choose, Failed, Found, Gate, InviteFailed, Loading } from "./views/gate";
 
@@ -39,7 +37,7 @@ const PAGES: Record<string, Page> = {
   async edit(id) { const { ItemForm, loadEdit } = await import("./views/item"); return <ItemForm data={await loadEdit(id!)} />; },
   async new(kind) { const { ItemForm } = await import("./views/item"); return <ItemForm data={{ action: "add", kind: kind || "", line: "", body: {} }} />; },
 };
-/** 쪽 틀의 길: 어느 쪽에서 어느 길이 켜지나 */
+/** 머리줄의 길: 어느 쪽에서 어느 길이 켜지나(brander 방향 v1: 옆 길 없이 맨 위 얇은 머리줄 하나) */
 const NAV: [string, string, string[]][] = [
   ["색인", "#/index", ["index", "item", "edit", "new"]],
   ["제안", "#/proposals", ["proposals", "proposal"]],
@@ -120,6 +118,7 @@ async function out() {
   void route();
 }
 
+/** 지금 자리: 조직 이름 · 나 · 역할(머리줄 왼쪽, 제품명 옆) */
 function MeBlock({ m }: { m: Me }) {
   const who = m.who ? m.who + (m.kind === "agent" ? " (에이전트)" : "") : "서비스 열쇠";
   return (
@@ -128,6 +127,27 @@ function MeBlock({ m }: { m: Me }) {
       <span>{who}</span>
       {m.role ? <Tag label={roleName(m.role)} /> : null}
     </div>
+  );
+}
+
+/** 머리줄: 제품명·지금 자리·찾기·나가기, 아래 줄에 길. 들어가기 전에는 제품명과 나가기만 */
+function Bar({ s }: { s: Screen }) {
+  const inside = s.inside && me;
+  const leave = inside || sessionStorage.getItem(KEY) || localStorage.getItem(ORG) ? <Button label="나가기" variant="ghost" onClick={out} /> : null;
+  return (
+    <header className="bar">
+      <div className="bar-top">
+        <Brand />
+        {inside ? <MeBlock m={me!} /> : null}
+        {inside ? <Find /> : null}
+        <div className="bar-end">{leave}</div>
+      </div>
+      {inside ? (
+        <nav className="bar-nav" aria-label="쪽">
+          {NAV.map(([label, href, views]) => <a key={href} href={href} aria-current={views.includes(s.view) ? "page" : undefined}>{label}</a>)}
+        </nav>
+      ) : null}
+    </header>
   );
 }
 
@@ -154,16 +174,10 @@ function App() {
     document.title = (h1?.textContent || "neuron") + " · neuron";
     if (main && !main.contains(document.activeElement)) h1?.focus({ preventScroll: true });
   }, [s]);
-  const side = s.inside && me ? (
-    <SideNav header={<Brand />} topContent={<MeBlock m={me} />} footer={<Button label="나가기" variant="ghost" width="100%" onClick={out} />}>
-      {NAV.map(([label, href, views]) => <SideNavItem key={href} label={label} href={href} isSelected={views.includes(s.view)} />)}
-    </SideNav>
-  ) : undefined;
   return (
     <AppShell
-      topNav={side ? undefined : <TopNav heading={<Brand />} endContent={s.inside || sessionStorage.getItem(KEY) || localStorage.getItem(ORG) ? <Button label="나가기" variant="ghost" onClick={out} /> : null} />}
-      sideNav={side}
-      mobileNav={side ? undefined : false}
+      topNav={<Bar s={s} />}
+      mobileNav={false}
       banner={s.inside ? <Limit m={me} /> : undefined}
       height="fill">
       <div className={s.inside ? "page" : "page out"}>{s.body}</div>

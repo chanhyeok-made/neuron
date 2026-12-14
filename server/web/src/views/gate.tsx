@@ -8,13 +8,11 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { KEY, ORG, call, type HttpError, type OrgChoice } from "../api";
-import { Figure } from "../ui";
 
 /** 가운데 놓는 한 칸: 그림·제목·글·나머지 */
 function Card({ title, children, bad }: { title: string; children: ReactNode; bad?: boolean }) {
   return (
     <section className={bad ? "state bad" : "gate"} role={bad ? "alert" : undefined} aria-labelledby="gate-h">
-      {bad ? null : <Figure name="drawer" size={120} />}
       <h1 id="gate-h" tabIndex={-1}>{title}</h1>
       {children}
     </section>
