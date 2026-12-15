@@ -207,12 +207,13 @@ export const acceptsGzip = (req: IncomingMessage) => String(req.headers["accept-
 });
 /**
  * 항목 목록 글의 gzip(판마다 한 번, 문이 같은 판에 같은 값을 주니 그 값에 붙여 둔다): 조직 항목은 10MB라 세션이 함께 뜨면 보내기만으로 1초를 넘었다
- * (운영 2026-12-15, 느림 로그의 걸린 때는 받는 쪽까지 다 보낸 때). gzip이면 3분의 1 아래로 준다. 압축은 zlib 일꾼 스레드라 이벤트 루프를 막지 않는다
+ * (운영 2026-12-15, 느림 로그의 걸린 때는 받는 쪽까지 다 보낸 때). gzip이면 3분의 1로 준다. 압축은 zlib 일꾼 스레드라 이벤트 루프를 막지 않는다.
+ * 단계는 1: 판이 바뀐 뒤 첫 부름이 짓기와 압축을 함께 기다리는데, 10MB에서 단계 6은 1보다 2.5배 걸리고 몸은 15%만 작다(2026-12-15 잼)
  */
 const gzips = new WeakMap<ItemsJson, Promise<Buffer>>();
 const gzipped = (items: ItemsJson) => {
   let p = gzips.get(items);
-  if (!p) { p = gzipAsync(`{"items":${items.text}}`); gzips.set(items, p); p.catch(() => gzips.delete(items)); }
+  if (!p) { p = gzipAsync(`{"items":${items.text}}`, { level: 1 }); gzips.set(items, p); p.catch(() => gzips.delete(items)); }
   return p;
 };
 
