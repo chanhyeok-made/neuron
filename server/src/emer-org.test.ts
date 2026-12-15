@@ -30,6 +30,10 @@ describe("Emer 조직 몸과 주인", () => {
     const closed = org([{ number: A, role: "owner", kind: "human", closed: true }, { number: C, role: "owner", kind: "human" }]);
     if (typeof closed === "string") throw new Error(closed);
     expect(ownersOf(closed)).toEqual([C]);
+    const unknown = org([{ number: A, role: "owner", kind: "human", closed: null }, { number: C, role: "owner", kind: "human", closed: true }]);
+    if (typeof unknown === "string") throw new Error(unknown);
+    expect(ownersOf(unknown)).toEqual([A]);
+    expect(typeof org([{ number: A, role: "owner", kind: "human", closed: "yes" }])).toBe("string");
   });
 });
 

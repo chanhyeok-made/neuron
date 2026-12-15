@@ -14,7 +14,7 @@ import { NUMBER } from "./shapes";
 export type OrgClaim = { id: string; role: EmerRole; members_rev: number };
 export const EMER_ROLES = ["owner", "admin", "member"] as const;
 export type EmerRole = (typeof EMER_ROLES)[number];
-/** GET /org/{id}의 구성원 하나. acting은 연 번호의 주인이 없을 때 이어받은 대리 주인, closed는 번호가 닫힌 구성원(Emer가 부를 때 계산, 판을 올리지 않음) */
+/** GET /org/{id}의 구성원 하나. acting은 연 번호의 주인이 없을 때 이어받은 대리 주인, closed는 번호가 닫힌 구성원(Emer가 부를 때 계산, 판을 올리지 않음. 수명을 모름(null)은 칸 없음으로 읽는다) */
 export type EmerMember = { number: string; role: EmerRole; kind: MemberKind; acting?: "owner"; closed?: true };
 export type EmerOrg = { id: string; name: string; members_rev: number; members: EmerMember[] };
 
@@ -54,7 +54,8 @@ export function emerOrgIn(v: unknown): EmerOrg | string {
     const kind = m.kind === "human" ? "person" : m.kind === "agent" ? "agent" : undefined;
     if (!kind) return `members[${i}].kind는 human이나 agent예요`;
     if (m.acting !== undefined && m.acting !== "owner") return `members[${i}].acting은 owner만 있어요`;
-    if (m.closed !== undefined && typeof m.closed !== "boolean") return `members[${i}].closed는 참·거짓이에요`;
+    // closed: 칸 없음=열림, true=번호 닫힘, null=Emer가 수명을 확인하지 못함(agent-mailbox PR 2910). null은 닫혔다고 짐작하지 않고 칸 없음과 같이 둔다(주인으로 센다)
+    if (m.closed !== undefined && m.closed !== null && typeof m.closed !== "boolean") return `members[${i}].closed는 참·거짓·null이에요`;
     members.push({ number: m.number, role: m.role as EmerRole, kind, ...(m.acting === "owner" ? { acting: "owner" as const } : {}), ...(m.closed === true ? { closed: true as const } : {}) });
   }
   return { id: o.id, name: typeof o.name === "string" ? o.name : "", members_rev: o.members_rev, members };
