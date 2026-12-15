@@ -106,6 +106,22 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
     const hits = spawnSync("grep", ["-n", "-E", ...patterns, file], { encoding: "utf8" }).stdout.trim().split("\n").map((l) => Number(l.split(":")[0]));
     expect(hits).toEqual([1, 2]);
   });
+  it.runIf(FORMER_PRODUCT)("옛 이름 셈은 따옴표 안 꾸러미 이름을 가져오는 꼴과 의존성 칸 이름으로 쓸 때만 센다(데이터 속 같은 글은 세지 않는다)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "old-uses-"));
+    const file = join(dir, "a.ts");
+    writeFileSync(file, [
+      `import { defineConfig } from "${DNA_PACKAGE}";`,
+      `const m = await import('${DNA_PACKAGE}/frame');`,
+      `const r = require("${DNA_PACKAGE}");`,
+      `  "${DNA_PACKAGE}": "npm:x@1",`,
+      `  actor: { project: "${DNA_PACKAGE}" },`,
+      `const names = ["${DNA_PACKAGE}"];`,
+    ].join("\n"));
+    const args = oldUsesArgs()!;
+    const patterns = args.flatMap((a, k) => (a === "-e" ? ["-e", args[k + 1]!] : []));
+    const hits = spawnSync("grep", ["-n", "-E", ...patterns, file], { encoding: "utf8" }).stdout.trim().split("\n").map((l) => Number(l.split(":")[0]));
+    expect(hits).toEqual([1, 2, 3, 4]);
+  });
   it.runIf(PLACE_MARKERS.length > 1)("옮기기 전 자리는 있는 옛 실행기로 apply하고, apply가 새 길을 세웠으면 check는 새 길로 돈다", async () => {
     const fs = files(PKG, { [PLACE_MARKERS[1]!]: "옛 실행기" });
     const calls: string[] = [];
