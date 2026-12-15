@@ -8,11 +8,13 @@
  * - 세션(neuron_session, /, 1시간): 사람 번호와 기한. 구성원·조직은 부를 때마다 문(member_numbers)이 정한다(쿠키에 판단을 싣지 않는다)
  * 에이전트 목록 로그인(scope agents): 같은 길에 동의를 하나 더 청하고, 받은 access_token으로 userinfo를 한 번 읽어
  * 그 사람이 주인인 에이전트 목록(번호·이름)을 짧은 서명 쿠키(neuron_agents, /, 10분)에 싣는다. 토큰은 두지 않는다
+ * 든 조직 줄(scope orgs): userinfo를 단 서버는 늘 orgs를 청하고, 돌아올 때 userinfo의 orgs([{id, role, members_rev}])를 낸다(못 읽으면 모름, 로그인은 막지 않는다)
  * 발급자와 말하는 일(JWKS·token·userinfo)은 포트로 받는다(시험은 가짜 발급자, 서버는 fetch)
  * @intent principle:code.checked-at-boundary@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1 principle:code.one-implementation@1
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { edJwt, isNumber, type JwksSource, live, type JwtFail, PHONE_ISSUER } from "./assertion";
+import { type OrgClaim, orgsClaimIn } from "./emer-org";
 
 /** 포트: token 주소에 form을 보내고 상태와 본문(JSON, 못 읽으면 undefined)을 받는다 */
 export type TokenExchange = (form: Record<string, string>) => Promise<{ status: number; body: unknown }>;
@@ -37,6 +39,19 @@ export const tokenUrl = (iss: string) => `${iss}/n/oidc/token`;
 export const userinfoUrl = (iss: string) => `${iss}/n/oidc/userinfo`;
 /** 에이전트 목록을 청하는 scope(계약 login.md): 받는 서비스 선언에 적힌 서비스만 청할 수 있다 */
 export const AGENTS_SCOPE = "agents";
+/** 든 Emer 조직 줄을 청하는 scope(계약 login.md): userinfo의 orgs는 확인표와 같은 [{id, role, members_rev}]다 */
+export const ORGS_SCOPE = "orgs";
+
+/**
+ * userinfo의 orgs 칸(들어오는 경계): sub가 로그인한 사람과 같을 때만 읽는다. 칸이 없거나 모양이 틀리면 undefined(모름, 짐작하지 않는다)
+ * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
+ */
+export function loginOrgsIn(body: unknown, sub: string): OrgClaim[] | undefined {
+  const b = body as { sub?: unknown; orgs?: unknown } | undefined;
+  if (!b || b.sub !== sub) return undefined;
+  const o = orgsClaimIn(b.orgs);
+  return typeof o === "string" ? undefined : o;
+}
 
 export type LoginConfig = {
   clientId: string;
@@ -102,14 +117,15 @@ export function login(cfg: LoginConfig) {
       if (o.agents && !cfg.userinfo) throw new Error("에이전트 목록 읽기(userinfo)를 달지 않은 로그인이에요");
       const state = b64(randomBytes(16)), nonce = b64(randomBytes(16)), verifier = b64(randomBytes(32));
       const q = new URLSearchParams({
-        client_id: cfg.clientId, redirect_uri: cfg.redirectUri, response_type: "code", scope: o.agents ? `openid ${AGENTS_SCOPE}` : "openid",
+        client_id: cfg.clientId, redirect_uri: cfg.redirectUri, response_type: "code", scope: ["openid", ...(o.agents ? [AGENTS_SCOPE] : []), ...(cfg.userinfo ? [ORGS_SCOPE] : [])].join(" "),
         code_challenge: b64(createHash("sha256").update(verifier).digest()), code_challenge_method: "S256", state, nonce,
       });
       const value = seal({ t: "l", state, nonce, verifier, ...(o.agents ? { a: 1 } : {}), exp: Math.floor(now() / 1000) + LOGIN_SECONDS });
       return { location: `${authorizeUrl(iss)}?${q}`, cookie: cookie(LOGIN_COOKIE, value, "/web/auth", LOGIN_SECONDS) };
     },
     /** 돌아옴: state를 맞대고 code를 바꿔 id_token을 확인한다. 됐든 안 됐든 로그인 중 쿠키는 지운다 */
-    async finish(q: URLSearchParams, cookieHeader: string | undefined): Promise<{ ok: true; number: string; agents: boolean; cookies: string[] } | { ok: false; reason: LoginFail; cookies: string[] }> {
+    /** orgs는 userinfo의 든 Emer 조직 줄(userinfo를 단 서버만, 못 읽었으면 없음: 평소 로그인은 그것으로 막지 않는다) */
+    async finish(q: URLSearchParams, cookieHeader: string | undefined): Promise<{ ok: true; number: string; agents: boolean; orgs?: OrgClaim[]; cookies: string[] } | { ok: false; reason: LoginFail; cookies: string[] }> {
       const cookies = [clear(LOGIN_COOKIE, "/web/auth")];
       const fail = (reason: LoginFail) => ({ ok: false as const, reason, cookies });
       const st = open(cookieOf(cookieHeader, LOGIN_COOKIE), "l");
@@ -133,16 +149,19 @@ export function login(cfg: LoginConfig) {
       if (b.scope !== undefined) return fail("not_login");
       const session = seal({ t: "s", n: b.sub, exp: Math.floor(now() / 1000) + SESSION_SECONDS });
       const out = [...cookies, cookie(SESSION_COOKIE, session, "/", SESSION_SECONDS)];
-      if (!st.a) return { ok: true, number: b.sub, agents: false, cookies: out };
-      // 에이전트 목록 로그인: access_token으로 userinfo를 한 번 읽어 그때의 목록을 짧은 서명 쿠키에 싣는다(토큰은 두지 않는다)
+      // userinfo를 한 번 읽는다(토큰은 두지 않는다): 든 조직 줄은 늘, 에이전트 목록은 목록 로그인일 때만
       const access = (r.body as { access_token?: unknown } | undefined)?.access_token;
+      const u = cfg.userinfo && typeof access === "string" && access ? await cfg.userinfo(access) : undefined;
+      const orgs = u?.status === 200 ? loginOrgsIn(u.body, b.sub) : undefined;
+      const withOrgs = orgs ? { orgs } : {};
+      if (!st.a) return { ok: true, number: b.sub, agents: false, ...withOrgs, cookies: out };
+      // 에이전트 목록 로그인: 그때의 목록을 짧은 서명 쿠키에 싣는다
       if (typeof access !== "string" || !access) return fail("no_access_token");
-      const u = await cfg.userinfo!(access);
-      if (u.status !== 200) return fail("userinfo_failed");
+      if (!u || u.status !== 200) return fail("userinfo_failed");
       const agents = agentsIn(u.body, b.sub);
       if (!agents) return fail("bad_userinfo");
       const list = seal({ t: "a", n: b.sub, agents: agents.slice(0, AGENTS_MAX), ...(agents.length > AGENTS_MAX ? { cut: agents.length } : {}), exp: Math.floor(now() / 1000) + AGENTS_SECONDS });
-      return { ok: true, number: b.sub, agents: true, cookies: [...out, cookie(AGENTS_COOKIE, list, "/", AGENTS_SECONDS)] };
+      return { ok: true, number: b.sub, agents: true, ...withOrgs, cookies: [...out, cookie(AGENTS_COOKIE, list, "/", AGENTS_SECONDS)] };
     },
     /** 에이전트 목록 쿠키: 지금 세션의 사람 것만(다른 사람으로 다시 로그인했으면 없음). cut은 싣지 못한 전체 수 */
     agents(cookieHeader: string | undefined): { agents: OwnedAgent[]; cut?: number } | undefined {

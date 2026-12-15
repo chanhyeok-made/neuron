@@ -119,6 +119,21 @@ export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader) {
     },
     /** 이 조직이 Emer에 이어졌나(표 없는 쓸기가 미룰 조직을 가른다) */
     linked: async (org: string) => (await linkOf(org)) !== null,
+    /**
+     * 사람 로그인의 userinfo orgs 줄을 사본과 맞댄다(로그에 남겨 두 읽기 길이 같은 판을 싣는지 본다). 이은 조직만 낸다.
+     * rev는 사본이 마지막으로 GET /org/{id}에서 읽은 members_rev(아직 안 읽었으면 null)
+     */
+    async compareClaims(claims: readonly OrgClaim[]): Promise<{ emer: string; org: string; claim: number; copy: number | null; same: boolean }[]> {
+      const out: { emer: string; org: string; claim: number; copy: number | null; same: boolean }[] = [];
+      for (const c of claims) {
+        const [r] = await sql.tx((s) => s.query<{ org: string | null }>("select neuron_org_of_emer($1) as org", [c.id]));
+        if (!r?.org) continue;
+        const link = await linkOf(r.org);
+        if (!link || link.gone) continue;
+        out.push({ emer: c.id, org: r.org, claim: c.members_rev, copy: link.rev, same: link.rev === c.members_rev });
+      }
+      return out;
+    },
     /** 조직을 Emer 조직에 잇는다(서비스 열쇠만). 판은 비워 다음 확인표·판정이 처음부터 읽게 한다 */
     async link(c: Caller, emer: string): Promise<{ ok: true } | { ok: false; blocked: true; reason: string }> {
       if (c.who !== undefined || c.scope !== undefined) return { ok: false, blocked: true, reason: "Emer 조직 잇기는 조직의 서비스 열쇠로만 해요" };

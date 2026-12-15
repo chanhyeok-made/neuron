@@ -12,7 +12,7 @@ import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecyc
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
 import { emerCopy, GONE } from "./emer-copy";
-import type { OrgReader } from "./emer-org";
+import type { OrgClaim, OrgReader } from "./emer-org";
 import { type BundleCopy, type BundleOut, FILE_KIND, type FileSource, type FirstReceipt, mayManageBundles, pickItems, PUBLIC_NOTICE, type ItemRow, type PublishIn, type ReceiptOut, type RenderFiles, renderFilesOf, resolveReceipt } from "./bundle";
 import type { Fill } from "./fill";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
@@ -441,6 +441,10 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     /** 이 조직을 Emer 조직에 잇는다(서비스 열쇠만, 조직 정본 걸음 4): 이으면 구성원 사본은 확인표가 맞추고 주인 판정은 Emer에서 그때 읽는다 */
     linkEmerOrg(c: Caller, emerOrg: string) {
       return emer.link(c, emerOrg);
+    },
+    /** 사람 로그인의 userinfo orgs 줄과 사본이 GET /org/{id}에서 읽은 판을 맞댄다(이은 조직만) */
+    compareLoginOrgs(claims: readonly OrgClaim[]) {
+      return emer.compareClaims(claims);
     },
     /** 범위를 말하지 않는 쓰기(범위 없는 열쇠·범위 칸 없는 PUT)는 있던 범위를 둔다: 범위는 몸이 아니라 누가 읽나를 가르는 사실이라 말없이 지우지 않는다
      * @intent principle:data.no-loss@2 */

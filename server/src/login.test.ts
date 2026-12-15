@@ -19,7 +19,7 @@ function fakeIssuer() {
   const codes = new Map<string, { challenge: string; nonce: string; scope: string; used: boolean }>();
   /** access_token → 그 사람(agents scope로 받은 것만 userinfo를 연다) */
   const tokens = new Map<string, string>();
-  let claims: Record<string, unknown> = {}, key = good.privateKey, n = 0, owned: Record<string, unknown[]> = {}, infoSub: string | undefined;
+  let claims: Record<string, unknown> = {}, key = good.privateKey, n = 0, owned: Record<string, unknown[]> = {}, infoSub: string | undefined, orgs: unknown;
   const idToken = (body: Record<string, unknown>) => {
     const hp = `${enc({ alg: "EdDSA", typ: "JWT", kid: "k1" })}.${enc(body)}`;
     return `${hp}.${sign(null, Buffer.from(hp), key).toString("base64url")}`;
@@ -31,14 +31,14 @@ function fakeIssuer() {
     c.used = true;
     const body = { iss: PHONE_ISSUER, aud: CLIENT, sub: PERSON, sub_kind: "human", nonce: c.nonce, iat: NOW / 1000, exp: NOW / 1000 + 300, ...claims };
     const access = `at-${f.code}`;
-    if (c.scope.split(" ").includes("agents")) tokens.set(access, body.sub as string);
+    if (c.scope.split(" ").some((x) => x === "agents" || x === "orgs")) tokens.set(access, body.sub as string);
     return { status: 200, body: { id_token: idToken(body), access_token: access } };
   };
   /** userinfo: agents를 받은 토큰만 열고, 그 사람이 주인인 에이전트를 준다 */
   const userinfo: UserInfo = async (t) => {
     const sub = tokens.get(t);
     if (!sub) return { status: 401, body: { error: "invalid_token" } };
-    return { status: 200, body: { sub: infoSub ?? sub, agents: owned[sub] ?? [] } };
+    return { status: 200, body: { sub: infoSub ?? sub, agents: owned[sub] ?? [], ...(orgs !== undefined ? { orgs } : {}) } };
   };
   return {
     exchange,
@@ -58,6 +58,8 @@ function fakeIssuer() {
     own(sub: string, agents: unknown[]) { owned[sub] = agents; },
     /** userinfo가 다른 사람의 sub를 답하게 한다(어긋난 답) */
     lie(sub: string | undefined) { infoSub = sub; },
+    /** userinfo의 orgs 칸(undefined면 칸 없음) */
+    orgs(v: unknown) { orgs = v; },
     forge() { key = evil.privateKey; },
   };
 }
@@ -75,6 +77,23 @@ function setup() {
 }
 
 describe("사람 로그인 돌아옴", () => {
+  it("userinfo의 orgs 줄을 낸다: 칸이 없거나 모양이 틀리거나 다른 사람이면 모름(없음)이고 로그인은 막지 않는다", async () => {
+    const s = setup();
+    s.iss.orgs([{ id: "o_1", role: "owner", members_rev: 7 }]);
+    expect(await s.run()).toMatchObject({ ok: true, orgs: [{ id: "o_1", role: "owner", members_rev: 7 }] });
+    s.iss.orgs([]);
+    expect(await s.run()).toMatchObject({ ok: true, orgs: [] });
+    for (const bad of [undefined, [{ id: "o_1", role: "edit", members_rev: 7 }]]) {
+      s.iss.orgs(bad);
+      const r = await s.run();
+      expect(r.ok && "orgs" in r).toBe(false);
+      expect(r.ok).toBe(true);
+    }
+    s.iss.orgs([{ id: "o_1", role: "owner", members_rev: 7 }]);
+    s.iss.lie("9999999999999999");
+    const other = await s.run();
+    expect(other.ok && "orgs" in other).toBe(false);
+  });
   it("맞는 돌아옴은 사람 번호와 세션 쿠키를 낸다. 세션 쿠키는 HttpOnly이고 번호로 읽힌다", async () => {
     const s = setup();
     const r = await s.run();
@@ -111,8 +130,8 @@ describe("사람 로그인 돌아옴", () => {
   });
   it("에이전트 목록 로그인은 agents scope를 청하고, 그 사람의 목록을 세션과 묶인 쿠키에 싣는다. 어긋난 userinfo는 막는다", async () => {
     const s = setup();
-    expect(new URL(s.l.start().location).searchParams.get("scope")).toBe("openid");
-    expect(new URL(s.l.start({ agents: true }).location).searchParams.get("scope")).toBe("openid agents");
+    expect(new URL(s.l.start().location).searchParams.get("scope")).toBe("openid orgs");
+    expect(new URL(s.l.start({ agents: true }).location).searchParams.get("scope")).toBe("openid agents orgs");
     // 평소 로그인은 목록 쿠키를 싣지 않는다
     expect((await s.run()).cookies.some((c) => c.startsWith(`${AGENTS_COOKIE}=`))).toBe(false);
     s.iss.own(PERSON, [{ number: "aaaaaaaaaaaaaaaa", name: "리뷰 봇", listed: true }, { number: "bbbbbbbbbbbbbbbb", name: "svc", listed: false }]);
@@ -332,7 +351,7 @@ describe("HTTP 로그인 길", () => {
     // 목록 로그인: agents scope로 다녀오면 사람 화면으로 돌아오고 목록 쿠키가 실린다
     iss.set({ sub: OWNER });
     const go = await fetch(`${base}/web/auth/login?agents=1`, { redirect: "manual" });
-    expect(new URL(go.headers.get("location")!).searchParams.get("scope")).toBe("openid agents");
+    expect(new URL(go.headers.get("location")!).searchParams.get("scope")).toBe("openid agents orgs");
     const back = await fetch(`${base}/web/auth/callback?${iss.authorize(go.headers.get("location")!)}`, { redirect: "manual", headers: { cookie: value(go.headers.get("set-cookie")!) } });
     iss.set({});
     expect(back.headers.get("location")).toBe("/web#/people");

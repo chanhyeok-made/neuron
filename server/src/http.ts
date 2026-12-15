@@ -128,7 +128,7 @@ export const FOUND_PATH = "/web/auth/org";
 export const INVITE_PATH = "/web/auth/invite";
 
 /** 로그인 길(/web/auth/*): 다룬 길이면 true. 로그인을 달지 않은 서버는 404 */
-async function serveLogin(d: Door, login: Login | undefined, url: URL, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+async function serveLogin(d: Door, login: Login | undefined, url: URL, req: IncomingMessage, res: ServerResponse, log: (line: string) => void): Promise<boolean> {
   if (!url.pathname.startsWith("/web/auth/")) return false;
   if (!login) { send(res, 404, { error: "이 서버는 로그인을 달지 않았어요" }); return true; }
   const path = url.pathname.slice("/web/auth/".length);
@@ -147,6 +147,11 @@ async function serveLogin(d: Door, login: Login | undefined, url: URL, req: Inco
       res.writeHead(400, { "content-type": "application/json", "set-cookie": r.cookies, "cache-control": "no-store" });
       res.end(JSON.stringify({ error: `로그인하지 못했어요: ${r.reason}` }));
       return true;
+    }
+    // 든 조직 줄: userinfo orgs와 사본이 GET /org/{id}에서 읽은 판을 한 줄로 남긴다(두 읽기 길이 같은 판을 싣나). 맞대기 실패는 로그인을 막지 않는다
+    if (r.orgs) {
+      const compare = await d.compareLoginOrgs(r.orgs).catch((e: Error) => ({ error: e.message }));
+      log(JSON.stringify({ event: "login_orgs", number: r.number, orgs: r.orgs, compare }));
     }
     res.writeHead(302, { location: r.agents ? "/web#/people" : "/web", "set-cookie": r.cookies, "cache-control": "no-store", "referrer-policy": "no-referrer" });
     res.end();
@@ -246,7 +251,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         const t = counted.take(`a:${addressOf(req.headers["x-forwarded-for"], req.socket.remoteAddress, rate.hops)}`, rate.limits.address.perMinute, Date.now());
         if (!t.ok) return tooMany(res, t.retryAfter);
       }
-      if (await serveLogin(d, login, url, req, res)) return;
+      if (await serveLogin(d, login, url, req, res, log)) return;
       const caller = await callerOf(d, check, login, req);
       // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버).
       // 로그인 세션의 번호가 어느 조직에도 없으면 새 조직을 만드는 길도 알린다

@@ -98,3 +98,12 @@ it("잇지 않은 조직은 그대로 사본 표로 판정하고 Emer를 읽지 
   expect(r.ok).toBe(true);
   expect(reads).toBe(0);
 });
+
+it("로그인 orgs 맞대기: 이은 조직만 내고, 사본이 아직 읽지 않았으면 copy가 null, 읽은 뒤에는 같은 판인지 낸다", async () => {
+  const claim = (rev: number): OrgClaim[] => [{ id: "e1", role: "owner", members_rev: rev }, { id: "e-other", role: "member", members_rev: 3 }];
+  expect(await d.compareLoginOrgs(claim(4))).toEqual([{ emer: "e1", org, claim: 4, copy: null, same: false }]);
+  next = emer(4, [{ number: N1, role: "owner", kind: "person" }]);
+  await caller(person([{ id: "e1", role: "owner", members_rev: 4 }]));
+  expect(await d.compareLoginOrgs(claim(4))).toEqual([{ emer: "e1", org, claim: 4, copy: 4, same: true }]);
+  expect(await d.compareLoginOrgs(claim(5))).toEqual([{ emer: "e1", org, claim: 5, copy: 4, same: false }]);
+});
