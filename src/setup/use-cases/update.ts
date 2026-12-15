@@ -80,8 +80,8 @@ async function oldUses(p: UpdatePorts, argsOf: (made: readonly string[]) => stri
   const args = argsOf(made);
   if (!args) return null;
   const r = await p.shell.run("git", args);
-  // git grep은 찾은 것이 없으면 1로 끝난다(출력 없음): 0곳
-  if (!r.ok && !r.out.trim()) return lineOf({ total: 0, files: [] });
+  // git grep은 찾은 것이 없으면 1로 끝난다(출력 없음): 0곳. 셸은 출력 없는 실패에 실패 글을 out으로 주니 끝남 코드로 가른다(2 이상은 정말 실패)
+  if (r.code === 1) return lineOf({ total: 0, files: [] });
   const counted = r.ok ? countOldUses(r.out) : null;
   return lineOf(counted, counted ? undefined : r.out.trim().split("\n").slice(-1)[0]);
 }

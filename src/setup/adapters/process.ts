@@ -7,9 +7,9 @@ import { repoOfUrl } from "../../contracts/repo";
 import type { KeySink, Releases, Shell } from "../ports";
 
 const run = (root: string, cmd: string, args: readonly string[], timeout = 600_000, input?: string) =>
-  new Promise<{ ok: boolean; out: string; stdout: string }>((done) => {
+  new Promise<{ ok: boolean; out: string; stdout: string; code?: number }>((done) => {
     // out은 사람에게 보일 것(표준 출력·오류 함께), stdout은 기계가 읽을 것: 자식 node의 경고(예: NODE_USE_ENV_PROXY)가 표준 오류로 붙어 JSON을 깨뜨리지 않게
-    const child = execFile(cmd, [...args], { cwd: root, timeout, maxBuffer: 20 * 1024 * 1024, env: process.env }, (e, stdout, stderr) => done({ ok: !e, out: `${stdout}${stderr}`.trim() || (e?.message ?? ""), stdout }));
+    const child = execFile(cmd, [...args], { cwd: root, timeout, maxBuffer: 20 * 1024 * 1024, env: process.env }, (e, stdout, stderr) => done({ ok: !e, out: `${stdout}${stderr}`.trim() || (e?.message ?? ""), stdout, ...(!e ? { code: 0 } : typeof e.code === "number" ? { code: e.code } : {}) }));
     if (input !== undefined) child.stdin?.end(input);
   });
 

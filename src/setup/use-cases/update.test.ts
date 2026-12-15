@@ -23,9 +23,15 @@ const GREP = oldUsesArgs() ? ["git", ...oldUsesArgs()!].join(" ") : null;
 const PLACE_GREP = oldPlaceArgs([]) ? ["git", ...oldPlaceArgs([])!].join(" ") : null;
 const RUN = `node ${LAUNCHER_FILE}`;
 const releases = (tags: string[]): Releases => ({ tags: async () => ({ ok: true, tags }) });
-const shell = (fail?: string, status = " M .github/workflows/dna.yml\n", outs: Record<string, string> = {}) => {
+/** fail에 걸린 부름은 failCode로 끝난다(기본 2). 실제 셸처럼 출력 없는 실패의 out은 실패 글이다 */
+const shell = (fail?: string, status = " M .github/workflows/dna.yml\n", outs: Record<string, string> = {}, failCode = 2) => {
   const calls: string[] = [];
-  const s: Shell = { run: async (cmd, args) => { const line = [cmd, ...args].join(" "); calls.push(line); return { ok: !(fail && line.includes(fail)), out: line === "git status --porcelain" ? status : outs[line] ?? `${line} 출력` }; } };
+  const s: Shell = { run: async (cmd, args) => {
+    const line = [cmd, ...args].join(" "); calls.push(line);
+    const failed = !!(fail && line.includes(fail));
+    const out = line === "git status --porcelain" ? status : outs[line] ?? `${line} 출력`;
+    return { ok: !failed, out: failed && !out ? `Command failed: ${line}` : out, code: failed ? failCode : 0 };
+  } };
   return { s, calls };
 };
 const PKG = JSON.stringify({ devDependencies: { [DNA_PACKAGE]: `npm:${DNA_REGISTRY!.name}@0.3.3` } });
@@ -76,7 +82,7 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
     const found = { [GREP!]: `release/public-tree.mjs:40:const p = "${FORMER_PRODUCT}.config.ts";\nrelease/public-tree.mjs:72:"${DNA_PACKAGE}"\nsrc/evals/phone.test.ts:5:import x from "${DNA_PACKAGE}/frame/eval";\n` };
     const r = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell(undefined, undefined, found).s });
     expect(r.body).toContain(`옛 이름 가져오기 3곳(release/public-tree.mjs 2, src/evals/phone.test.ts 1): 2026-12-31까지 지금 이름(${DECLARATION_IMPORT}·${PRODUCT}.config.ts)으로 고쳐요`);
-    const none = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("git grep", undefined, { [GREP!]: "" }).s });
+    const none = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("git grep", undefined, { [GREP!]: "" }, 1).s });
     expect(none.body).toContain("옛 이름 가져오기 0곳");
     const broken = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("git grep").s });
     expect(broken.body).toContain("옛 이름 가져오기를 세지 못했어요");
@@ -111,7 +117,7 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
     const found = { [PLACE_GREP!]: `scripts/ci.sh:3:node ${PLACE_MARKERS[1]} check\nscripts/ci.sh:9:node ${PLACE_MARKERS[1]} apply\nMakefile:2:\tnode .dna/agent.mjs boot\n` };
     const r = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell(undefined, undefined, found).s });
     expect(r.body).toContain("옛 자리 길 3곳(Makefile 1, scripts/ci.sh 2): 2026-12-31까지 지금 길(.neuron/ 아래 같은 길, 실행기는 .neuron/neuron.mjs)로 고쳐요. 그날 옛 길 넘기기를 걷어요");
-    const none = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("git grep", undefined, { [PLACE_GREP!]: "", ...(GREP ? { [GREP]: "" } : {}) }).s });
+    const none = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("git grep", undefined, { [PLACE_GREP!]: "", ...(GREP ? { [GREP]: "" } : {}) }, 1).s });
     expect(none.body).toContain("옛 자리 길 0곳");
     const broken = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("git grep").s });
     expect(broken.body).toContain("옛 자리 길을 세지 못했어요");

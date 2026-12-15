@@ -88,8 +88,8 @@ export interface Releases {
 
 /** 저장소 루트에서 명령 하나를 돌린다(npm install, 새로 깐 dna). 출력은 stdout·stderr를 합친 글 */
 export interface Shell {
-  /** input: 표준 입력으로 넘길 글(비밀처럼 명령 줄에 두면 안 되는 값) */
-  run(cmd: string, args: readonly string[], input?: string): Promise<{ ok: boolean; out: string }>;
+  /** input: 표준 입력으로 넘길 글(비밀처럼 명령 줄에 두면 안 되는 값). code: 끝남 코드(모르면 없음). 출력이 없이 실패하면 out은 실패 글이라, 끝남 코드에 뜻이 있는 명령(git grep의 1 = 찾은 것 없음)은 code로 가른다 */
+  run(cmd: string, args: readonly string[], input?: string): Promise<{ ok: boolean; out: string; code?: number }>;
 }
 
 /**
