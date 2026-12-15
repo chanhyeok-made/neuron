@@ -9,12 +9,12 @@ const OWNER = "0000000000000b03";
 const BODY = "앞으로 효율화는 성능을 떨어뜨리지 않게 해줘";
 
 function fakes(messages: ConvMessage[], local?: string, since: string | null = null, gone?: number) {
-  const marks: { conv: string; body: string; refs: readonly string[]; id: string }[] = [];
+  const marks: { conv: string; body: string; refs: readonly string[]; id: string; toHuman: boolean }[] = [];
   const files = new Map<string, string>(local ? [[CONV, local]] : []);
   const phone: SaidPhone = {
     read: async () => ({ ok: true, messages, labels: { [OWNER]: "가람" }, ...(gone ? { gone } : {}) }),
     owner: async () => ({ ok: true, number: OWNER }),
-    mark: async (conv, body, refs, id) => { marks.push({ conv, body, refs, id }); return { ok: true, seq: 99 }; },
+    mark: async (conv, body, refs, id, toHuman) => { marks.push({ conv, body, refs, id, toHuman }); return { ok: true, seq: 99 }; },
   };
   const store: SaidStore = { read: (c) => files.get(c) ?? null, write: (c, t) => void files.set(c, t), since: () => since };
   return { marks, files, ports: { phone, store, now: () => Date.parse("2026-11-14T05:10:00.000Z") } };
@@ -26,7 +26,7 @@ describe("판정 남기기(settleSaid)", () => {
     const f = fakes([human]);
     const r = await settleSaid(f.ports, { ref: `${CONV}#55`, settle: "intent", to: "rule:speedo.no-regression" });
     expect(r.ok).toBe(true);
-    expect(f.marks).toEqual([{ conv: CONV, body: "이 대화 차례 55의 말을 원천 의도 rule:speedo.no-regression에 넣었어요.", refs: [`said:${CONV}#55`], id: `said-${CONV}-55-intent` }]);
+    expect(f.marks).toEqual([{ conv: CONV, body: "이 대화 차례 55의 말을 원천 의도 rule:speedo.no-regression에 넣었어요.", refs: [`said:${CONV}#55`], id: `said-${CONV}-55-intent`, toHuman: true }]);
     const e = saidSettledOf(r.settled!);
     expect(e).toEqual({ kind: "said.settled", source: "cli", said: `${CONV}#55`, settle: "intent", found: "self", cue: true, ms: 120000 });
     expect(JSON.stringify(e)).not.toContain("효율화");
@@ -83,7 +83,7 @@ describe("전달된 서버 인용", () => {
     expect(heardNotes(undefined, h.heard)).toContain("글쓴이 번호: 0000000000000b03\n서버 인용을 받은 곳: 대화 0123456789abcdef0123 차례 4");
     expect((await settleSaid(f.ports, { ref: `${CONV}#55`, via, settle: "intent", to: "rule:x.y" })).ok).toBe(true);
     expect(reads).toEqual(["0123456789abcdef0123", "0123456789abcdef0123"]);
-    expect(f.marks).toEqual([{ conv: "0123456789abcdef0123", body: "대화 feb30c2f60eed0ab2efa 차례 55의 말을 원천 의도 rule:x.y에 넣었어요.", refs: ["said:feb30c2f60eed0ab2efa#55"], id: "said-feb30c2f60eed0ab2efa-55-intent-via-0123456789abcdef0123-4" }]);
+    expect(f.marks).toEqual([{ conv: "0123456789abcdef0123", body: "대화 feb30c2f60eed0ab2efa 차례 55의 말을 원천 의도 rule:x.y에 넣었어요.", refs: ["said:feb30c2f60eed0ab2efa#55"], id: "said-feb30c2f60eed0ab2efa-55-intent-via-0123456789abcdef0123-4", toHuman: false }]);
   });
   it("본문 복사·refs·다른 출처·중복 출처·다른 작성자는 검증하거나 판정하지 않는다", async () => {
     for (const cites of [undefined, [{ ...citation, seq: 56 }], [citation, citation], [{ ...citation, from: "agent" }]]) {

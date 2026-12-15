@@ -96,8 +96,8 @@ export function phoneSaid(a: PhoneAccess): SaidPhone {
       const n = (r.data.owner as { number?: unknown } | undefined)?.number;
       return typeof n === "string" && n ? { ok: true, number: n } : { ok: false, error: "연락처에 주인(사람) 번호가 없어요" };
     },
-    async mark(conv, body, refs, id) {
-      const r = await call("send", { conv, kind: "say", body, refs, id });
+    async mark(conv, body, refs, id, toHuman) {
+      const r = await call("send", { conv, kind: "say", body, refs, id, ...(toHuman ? { need: "none" } : {}) });
       return r.ok ? { ok: true, seq: typeof r.data.seq === "number" ? r.data.seq : undefined } : { ok: false, error: `대화 ${conv}에 판정 글을 쓰지 못했어요: ${r.error}` };
     },
   };

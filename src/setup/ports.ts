@@ -202,7 +202,8 @@ export interface ApprovalAsk {
 }
 export interface SaidPhone extends Approvals {
   owner(): Promise<{ ok: true; number: string } | { ok: false; error: string }>;
-  mark(conv: string, body: string, refs: readonly string[], id: string): Promise<{ ok: true; seq?: number } | { ok: false; error: string }>;
+  /** 판정 글을 남긴다. toHuman이면 사람이 든 대화라 알리기만 하는 글(need=none)로 보낸다(전화망은 사람에게 가는 글에 need를 바란다) */
+  mark(conv: string, body: string, refs: readonly string[], id: string, toHuman: boolean): Promise<{ ok: true; seq?: number } | { ok: false; error: string }>;
 }
 /**
  * 스킬 선반의 원본 견주기(contracts/skills): 바깥 저장소의 기본 가지 머리와, 고정 커밋에서 그 머리까지 바뀐 파일.

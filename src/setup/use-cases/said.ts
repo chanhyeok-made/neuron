@@ -22,9 +22,10 @@ const noPhone = (n: NoPhone) => `사람 글을 확인할 전화기가 없어요(
 /**
  * 사람 글 하나(`<대화>#<차례>`)를 읽어 이 번호의 주인(사람)이 쓴 글인지 본다. 판정과 바뀐 기록·제안이 같은 확인을 쓴다:
  * via가 있으면 그 전달 글의 서버 인용에서 원문을 고른다. 원 대화에는 접근하지 않는다.
- * 원천을 바꾸기 전에 불러 틀린 글이면 아무것도 바꾸지 않고, 맞으면 원문(heard)을 기록에 베낀다(전화망이 글을 며칠만 쥐어도 근거가 남게)
+ * 원천을 바꾸기 전에 불러 틀린 글이면 아무것도 바꾸지 않고, 맞으면 원문(heard)을 기록에 베낀다(전화망이 글을 며칠만 쥐어도 근거가 남게).
+ * human은 판정 글이 갈 대화(읽은 대화)에 사람이 드는가: 원 대화면 사람이 쓴 글이 있으니 늘 들고, 전달 대화면 그 대화의 참여자로 본다
  */
-export async function heardOf(phone: SaidPhone | NoPhone, said: string, via?: string): Promise<{ ok: true; heard: Heard; m: ConvMessage } | { ok: false; lines: string[] }> {
+export async function heardOf(phone: SaidPhone | NoPhone, said: string, via?: string): Promise<{ ok: true; heard: Heard; m: ConvMessage; human: boolean } | { ok: false; lines: string[] }> {
   const ref = saidRefOf(said);
   if (!ref) return { ok: false, lines: [`사람 글은 <대화 id 20자리>#<차례>예요(받은 것 ${said})`] };
   const receipt = via === undefined ? null : saidRefOf(via);
@@ -42,7 +43,7 @@ export async function heardOf(phone: SaidPhone | NoPhone, said: string, via?: st
   const m = receipt ? cited[0]! : delivered;
   if (m.from !== owner.number) return { ok: false, lines: [`대화 ${ref.conv} 차례 ${ref.seq}는 사람(주인 ${owner.number})이 쓴 글이 아니에요`] };
   const by = receipt ? cited[0]!.fromLabel || m.from : Object.hasOwn(conv.labels, m.from) ? conv.labels[m.from]! : m.from;
-  return { ok: true, heard: { ref: `${ref.conv}#${ref.seq}`, body: m.body.trim(), at: m.at, by, from: m.from, ...(receipt ? { via: `${receipt.conv}#${receipt.seq}` } : {}) }, m };
+  return { ok: true, heard: { ref: `${ref.conv}#${ref.seq}`, body: m.body.trim(), at: m.at, by, from: m.from, ...(receipt ? { via: `${receipt.conv}#${receipt.seq}` } : {}) }, m, human: !receipt || Object.hasOwn(conv.labels, owner.number) };
 }
 
 /** 판정 하나를 남긴다. 원천을 바꾼 판정(의도·제안·넘김)이면 그 대화에 판정 글을 쓰고, 규칙 아님은 쓰지 않는다(사람에게 알림이 가지 않게) */
@@ -65,7 +66,7 @@ export async function settleSaid(p: SaidPorts, req: SettleRequest): Promise<Out>
     const receipt = h.heard.via ? saidRefOf(h.heard.via)! : null;
     const target = receipt?.conv ?? ref.conv;
     const body = saidMarkBody(ref.seq, req.settle, req.to!.trim(), receipt ? ref.conv : undefined);
-    const r = await p.phone.mark(target, body, [SAID_PREFIX + key], `said-${ref.conv}-${ref.seq}-${req.settle}${receipt ? `-via-${receipt.conv}-${receipt.seq}` : ""}`);
+    const r = await p.phone.mark(target, body, [SAID_PREFIX + key], `said-${ref.conv}-${ref.seq}-${req.settle}${receipt ? `-via-${receipt.conv}-${receipt.seq}` : ""}`, h.human);
     if (!r.ok) return fail([r.error]);
     lines.push(`대화 ${target}에 판정 글을 남겼어요${r.seq ? `(차례 ${r.seq})` : ""}`);
   } else lines.push(`대화 ${ref.conv} 차례 ${ref.seq}를 규칙 아님으로 정했어요(이 기기에만, 사람에게 알림 없음)`);

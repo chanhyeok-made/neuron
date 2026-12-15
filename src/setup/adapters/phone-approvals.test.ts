@@ -23,3 +23,14 @@ it("불완전한 서버 인용은 메우거나 버리지 않고 그 글에만 �
     expect(r.messages[1]!.cites).toBeUndefined();
   }
 });
+
+// @intent principle:code.tests-earn-place@1
+it("사람이 든 대화의 판정 글은 알리기만 하는 글(need=none)로 보내고, 에이전트끼리 대화에는 need를 달지 않는다", async () => {
+  const f = vi.fn().mockImplementation(async () => Response.json({ seq: 3 }));
+  vi.stubGlobal("fetch", f);
+  expect(await phoneSaid(access).mark("407222d0a76323baad35", "판정", ["said:407222d0a76323baad35#2"], "said-x", true)).toEqual({ ok: true, seq: 3 });
+  await phoneSaid(access).mark("0123456789abcdef0123", "판정", ["said:feb30c2f60eed0ab2efa#55"], "said-y", false);
+  const sent = f.mock.calls.map((c) => JSON.parse((c[1] as RequestInit).body as string) as Record<string, unknown>);
+  expect(sent[0]).toMatchObject({ conv: "407222d0a76323baad35", kind: "say", need: "none" });
+  expect(sent[1]).not.toHaveProperty("need");
+});
