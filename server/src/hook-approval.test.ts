@@ -1,7 +1,7 @@
 /** 훅 승인 기록(걸음 6c): 서버가 쓴 이를 확인하고, 자리는 종류로 거른 항목만 받는다 @intent principle:code.server-judges@3 */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
-import { door, Refused } from "./door";
+import { door, Refused, versionedCache } from "./door";
 import { migrate } from "./migrate";
 
 const engine = ENGINES.find((e) => e.name === "pglite")!;
@@ -57,4 +57,24 @@ it("JSON 글 목록은 Postgres가 지어도 항목 목록과 같은 모양·차
     expect(JSON.parse(await d.listItemsJson(org, kinds))).toEqual(JSON.parse(JSON.stringify(await d.listItems(org, kinds))));
   }
   expect(await d.listItemsJson(org, ["없는-종류"])).toBe("[]");
+});
+
+it("JSON 글 목록은 사본을 둬도 항목을 쓰면 새로 짓는다(옛 목록을 주지 않는다)", async () => {
+  await d.listItemsJson(org);
+  await d.putItem(org, { id: "doc:c", kind: "doc", line: "새 글" });
+  expect(JSON.parse(await d.listItemsJson(org)).some((i: { id: string }) => i.id === "doc:c")).toBe(true);
+});
+
+it("판 붙은 사본: 같은 판은 한 번만 짓고(함께 불러도), 판이 바뀌면 다시, 실패는 두지 않고, max를 넘으면 오래 안 쓴 것부터 버린다", async () => {
+  const c = versionedCache<number>(2);
+  let n = 0;
+  const build = async () => ++n;
+  expect(await Promise.all([c.get("a", "1", build), c.get("a", "1", build)])).toEqual([1, 1]);
+  expect(await c.get("a", "2", build)).toBe(2);
+  await expect(c.get("b", "1", () => Promise.reject(new Error("x")))).rejects.toThrow("x");
+  expect(await c.get("b", "1", build)).toBe(3);
+  await c.get("a", "2", build);
+  await c.get("c", "1", build);
+  expect(await c.get("a", "2", build)).toBe(2);
+  expect(await c.get("b", "1", build)).toBe(5);
 });

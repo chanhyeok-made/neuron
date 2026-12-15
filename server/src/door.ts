@@ -79,6 +79,32 @@ const ITEMS_WHERE = "from items where org_id = $1 and ($2::text[] is null or kin
 const kindsArgs = (c: { org: string }, kinds?: readonly string[]) => [c.org, kinds?.length ? [...kinds] : null];
 const itemOf = (r: Row): Item => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id, rev: r.rev });
 
+/**
+ * 판 붙은 사본 두기: 열쇠마다 마지막으로 지은 값 하나를 판과 함께 두고, 같은 판이면 다시 짓지 않는다. 같은 판을 함께 짓는 부름은 한 번 짓기를 나눠 받는다.
+ * 판은 지은 값보다 먼저 읽어야 한다(그사이 쓰기가 들면 새 값이 옛 판에 붙을 뿐, 다음 부름이 새 판을 보고 다시 짓는다). 가장 오래 안 쓴 것부터 max를 넘으면 버린다
+ */
+export function versionedCache<T>(max: number) {
+  const m = new Map<string, { v: string; p: Promise<T> }>();
+  return {
+    get(key: string, v: string, build: () => Promise<T>): Promise<T> {
+      const hit = m.get(key);
+      m.delete(key);
+      if (hit && hit.v === v) { m.set(key, hit); return hit.p; }
+      const p = build();
+      m.set(key, { v, p });
+      p.catch(() => { if (m.get(key)?.p === p) m.delete(key); });
+      while (m.size > max) m.delete(m.keys().next().value!);
+      return p;
+    },
+    size: () => m.size,
+  };
+}
+/**
+ * GET /v1/items 글 사본의 수(조직·종류 묶음마다 하나, 조직 항목은 10MB까지): 세션이 함께 뜨면 같은 목록을 잇달아 불러, 부름마다 Postgres가
+ * 10MB JSON을 새로 지으며 줄을 서 1초를 넘었다(운영 2026-12-15 02:56Z 5번). 판은 조직의 바뀐 기록(item_changes.seq, 항목 쓰기마다 한 줄)의 끝이다
+ */
+const ITEMS_JSON_CACHE_MAX = 16;
+
 /** 조직의 수명 설정: 항목이 없으면 틀의 기본(재기만), 있으면 그 값, 모양이 틀리면 까닭 */
 function lifecycleNow(r: Row | undefined): Lifecycle | string {
   if (!r) return { ttlDays: DEFAULT_TTL_DAYS, propose: false, from: "default" };
@@ -96,6 +122,7 @@ export const LIFECYCLE_PROPOSE_MAX = 20;
 export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader };
 
 export function door(sql: Sql, opts: DoorOpts = {}) {
+  const itemsJsonCache = versionedCache<string>(ITEMS_JSON_CACHE_MAX);
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
     sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
   /** 책 하나의 수명 판정(GET lifecycle과 수명 쓸기가 같이 쓰는 한 곳). 책이 없으면 막고, 수명 항목이 틀리면 까닭과 함께 막는다 */
@@ -764,9 +791,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      * 그동안 이벤트 루프가 막혀 같은 때의 다른 길까지 1초를 넘었다(운영 지연 재기 2026-12-13~14). 칸 이름은 itemOf와 같다
      */
     async listItemsJson(c: Caller, kinds?: readonly string[]): Promise<string> {
-      const [r] = await asOrg(c.org, (s) => s.query<{ j: string }>(
-        `select coalesce(json_agg(json_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', scope_id, 'rev', rev) order by id), '[]')::text as j ${ITEMS_WHERE}`, kindsArgs(c, kinds)));
-      return r!.j;
+      const key = JSON.stringify([c.org, [...(kinds ?? [])].sort()]);
+      const [{ v }] = await asOrg(c.org, (s) => s.query<{ v: string | null }>("select max(seq)::text as v from item_changes where org_id = $1", [c.org])) as [{ v: string | null }];
+      return itemsJsonCache.get(key, v ?? "", async () => {
+        const [r] = await asOrg(c.org, (s) => s.query<{ j: string }>(
+          `select coalesce(json_agg(json_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', scope_id, 'rev', rev) order by id), '[]')::text as j ${ITEMS_WHERE}`, kindsArgs(c, kinds)));
+        return r!.j;
+      });
     },
   };
 }
