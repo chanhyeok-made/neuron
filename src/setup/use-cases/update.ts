@@ -5,7 +5,7 @@
  * apply·check는 실행기(있는 자리 폴더의 것, 새 폴더부터)를 부른다: 실행기는 판을 고정하지 않으면 최신 판으로 띄운다. 본문에 손으로 쓴 옛 자리 길을 센 줄("옛 자리 길 N곳")도 싣는다.
  * 깔기 전에 옛 이름 선언을 지금 이름으로 옮기고(declaration-move), PR 본문에 손으로 쓴 옛 이름 쓰임을 센 줄("옛 이름 가져오기 N곳")을 싣는다
  */
-import { installsOf, versionOf } from "../domain/update";
+import { installsOf, LOCK_RESYNC, needsLockResync, versionOf } from "../domain/update";
 import { countOldUses, moveDeclaration, oldUsesArgs, oldUsesLine } from "../domain/declaration-move";
 import { DECLARATION_IMPORT, LAUNCHER_FILE } from "../domain/pin";
 import { oldPlaceArgs, oldPlaceLine } from "../domain/place-move";
@@ -98,9 +98,14 @@ export async function updateDna(p: UpdatePorts): Promise<UpdateResult> {
   // 레지스트리 토큰이 있는 환경이라 설치 스크립트는 돌리지 않는다(dna는 설치 스크립트가 없고, 다른 꾸러미의 스크립트는 CI가 토큰 없이 미리 돌렸다)
   // 판은 레지스트리를 새로 읽어 골랐으니(npm view) 깔 때도 새로 읽는다(--prefer-online): 앞서 npm ci가 캐시에 둔 꾸러미 목록에는 방금 나온 판이 없어
   // 고른 판을 "없다"고 했다(2026-11-18 15:48Z 한 소비 저장소 dna@0.362.0, 0.361.0 깨움으로 돌던 새 판 받기가 그사이 나온 판을 골랐다)
-  for (const args of installsOf(p.files.read("package.json"), to)) {
+  const installs = installsOf(p.files.read("package.json"), to);
+  for (const args of installs) {
     const install = await p.shell.run("npm", ["install", ...args, "--prefer-online", "--ignore-scripts", "--no-audit", "--no-fund"]);
     if (!install.ok) return failed({ ok: false, changed: true, to, title: `dna ${to}를 깔지 못했어요` }, install.out);
+  }
+  if (needsLockResync(installs)) {
+    const lock = await p.shell.run("npm", LOCK_RESYNC);
+    if (!lock.ok) return failed({ ok: false, changed: true, to, title: `dna ${to}를 깐 뒤 lock을 package.json에 맞추지 못했어요` }, lock.out);
   }
   const apply = await dna(p, "apply");
   if (!apply.ok) {

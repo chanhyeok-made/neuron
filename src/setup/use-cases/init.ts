@@ -7,7 +7,7 @@ import { oldMemoryPaths } from "../modules/session";
 import { DNA_SPACE, dnaDatabasesOf, dnaPlacesAt, dnaPlacesOf, PRINCIPLE_DOCS, repoKeyGaps } from "../modules/intent";
 import { DNA_CLI } from "../../contracts/cli";
 import { DECLARATION_FILE, DECLARATION_FILE_MTS, DECLARATION_FILES } from "../../contracts/declaration";
-import { DNA_REGISTRY, hasDna, specOf, withNpmrc } from "../domain/update";
+import { DNA_REGISTRY, hasDna, LOCK_RESYNC, specOf, withNpmrc } from "../domain/update";
 import { DECLARATION_IMPORT } from "../domain/pin";
 import { DNA_FEEDBACK_INBOX } from "../../contracts/org";
 import { DNA_PRODUCT_TABLE } from "../../contracts/products";
@@ -186,7 +186,9 @@ export async function pinDna(p: { files: { read(p: string): string | null; write
   // 선택 의존(optional): 키가 없는 CI·사람도 설치가 막히지 않는다(이식한 저장소들과 같은 자리)
   // 선언이 가져오는 이름으로 건다: 레지스트리 꾸러미와 이름이 같으면 판만, 다르면 별칭(npm:<받는 꾸러미>@판)
   const spec = DECLARATION_IMPORT === DNA_REGISTRY.name ? version : specOf(`v${version}`);
-  const r = await p.shell.run("npm", ["install", "--save-optional", "--save-exact", `${DECLARATION_IMPORT}@${spec}`, "--no-audit", "--no-fund"]);
+  // 선택 의존으로 깔면 lock 맨 위가 package.json과 다르게 적혀(LOCK_RESYNC) lock만 다시 쓴다
+  const installed = await p.shell.run("npm", ["install", "--save-optional", "--save-exact", `${DECLARATION_IMPORT}@${spec}`, "--no-audit", "--no-fund"]);
+  const r = installed.ok ? await p.shell.run("npm", LOCK_RESYNC) : installed;
   return r.ok ? { ok: true, pinned: `${DECLARATION_IMPORT}@${spec}` } : { ok: false, error: `${DECLARATION_IMPORT}를 받지 못했어요: ${r.out.trim().split("\n").slice(-3).join(" ")}` };
 }
 

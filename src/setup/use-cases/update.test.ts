@@ -56,6 +56,15 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
     expect(r).toMatchObject({ ok: true, changed: true, to: "v0.4.0", title: "dna v0.4.0로 맞추기" });
     expect(r.body).toContain("## check 맞아요");
   });
+  it("선택 의존으로 건 자리는 깐 뒤 lock만 다시 써 lock 맨 위를 package.json과 맞춘다(npm --save-optional이 dependencies에도 적었다)", async () => {
+    const { s, calls } = shell();
+    const pkg = JSON.stringify({ optionalDependencies: { [DECLARATION_IMPORT]: "0.3.3" } });
+    await updateDna({ files: files(pkg), releases: releases(["v0.4.0"]), shell: s });
+    expect(calls.slice(0, 2)).toEqual([
+      `npm install --save-optional --save-exact ${DECLARATION_IMPORT}@0.4.0 --prefer-online --ignore-scripts --no-audit --no-fund`,
+      "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+    ]);
+  });
   it.runIf(FORMER_PRODUCT)("옛 이름 선언은 깔기 전에 지금 이름으로 옮기고(확장자 그대로, 가져오기·문 이름도), 다시 돌리면 할 것이 없다", async () => {
     const decl = `import { defineDna } from "${DNA_PACKAGE}";\nimport type { X } from '@acme/${FORMER_PRODUCT}/frame';\nexport default defineDna({ project: { name: "p" } });\n`;
     const fs = files(PKG, { [`${FORMER_PRODUCT}.config.mts`]: decl });

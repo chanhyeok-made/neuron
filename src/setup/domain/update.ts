@@ -101,6 +101,14 @@ export const specOf = (tag: string) => {
 
 /** npm install이 그 칸에 다시 적게 하는 깃발 */
 export const saveFlag = (f: PinField) => (f === "devDependencies" ? "--save-dev" : f === "optionalDependencies" ? "--save-optional" : "--save-prod");
+/**
+ * 선택 의존을 깐 뒤 lock을 package.json에서 다시 쓰는 npm 인자. npm(11.x)의 install --save-optional은 package.json에는 optionalDependencies에만 적고
+ * lock 맨 위(packages[""])에는 dependencies에도 적어 둘이 다른 말을 했다(2026-12-15 한 소비 저장소의 새 판 받기 PR, 조정 대화 e3f41b55774de24b76a3).
+ * lock만 다시 쓰면(--package-lock-only) 맨 위가 package.json과 같아진다. 고친 npm이 나오면 이 걸음은 아무것도 바꾸지 않는다
+ */
+export const LOCK_RESYNC = ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"];
+/** 깐 인자 가운데 선택 의존이 있으면 LOCK_RESYNC가 필요하다 */
+export const needsLockResync = (installs: readonly (readonly string[])[]) => installs.some((a) => a.includes(saveFlag("optionalDependencies")));
 /** 판을 범위(^) 없이 정확히 적게 하는 깃발: 고정한 판이 사실이다 */
 export const EXACT = "--save-exact";
 /**

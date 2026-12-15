@@ -182,7 +182,11 @@ describe("dna init이 저장소에 dna를 건다(선언이 dna 꾸러미를 가�
     // 선언이 가져오는 이름(레지스트리 꾸러미 이름)으로 건다: 별칭 없이 판만
     expect(await pinDna({ files, shell: sh }, "fresh", "0.17.0")).toEqual({ ok: true, pinned: `${DNA_REGISTRY!.name}@0.17.0` });
     expect(files.all[".npmrc"]).toContain(`${DNA_REGISTRY!.scope}:registry=`);
-    expect(sh.runs).toEqual([["npm", "install", "--save-optional", "--save-exact", `${DNA_REGISTRY!.name}@0.17.0`, "--no-audit", "--no-fund"]]);
+    // 선택 의존으로 깐 뒤 lock만 다시 써 lock 맨 위가 package.json처럼 optionalDependencies에만 적힌다(npm 11 --save-optional은 dependencies에도 적었다)
+    expect(sh.runs).toEqual([
+      ["npm", "install", "--save-optional", "--save-exact", `${DNA_REGISTRY!.name}@0.17.0`, "--no-audit", "--no-fund"],
+      ["npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
+    ]);
   });
   it("선언 파일 이름: ESM 저장소는 .ts, 아니면 .mts. 있는 것은 .ts → .mts 차례로 찾는다", () => {
     expect(newConfigFile(JSON.stringify({ type: "module" }))).toBe(`${PRODUCT}.config.ts`);
