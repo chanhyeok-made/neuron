@@ -196,11 +196,23 @@ const tooMany = (res: ServerResponse, retryAfter: number) => {
   res.end(JSON.stringify({ error: `요청이 너무 잦아요. ${retryAfter}초 뒤에 다시 보내요` }));
 };
 
-export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }): Server {
+/** 느림 문턱(ms): 응답 예산(infra 1초)을 넘은 부름만 길·상태·걸린 때를 로그에 남긴다. 바깥 측정은 길을 묶어 세서(GET /v1/*) 어느 길인지 여기서 가린다 */
+export const SLOW_MS = 1000;
+export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean) =>
+  `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${org ? ` org=${org}` : ""}`;
+
+export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }, log: (line: string) => void = console.log): Server {
   const counted = counter();
   return createServer(async (req, res) => {
+    const t0 = performance.now();
+    let path = "?";
+    let org: string | undefined;
+    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done)); };
+    res.once("finish", end(true));
+    res.once("close", () => { if (!res.writableFinished) end(false)(); });
     try {
       const url = new URL(req.url ?? "/", "http://x");
+      path = url.pathname;
       if (url.pathname === "/healthz") return send(res, 200, { ok: true });
       // 웹 껍데기(데이터 없음)는 열쇠 없이 내준다: 데이터는 화면이 열쇠로 아래 /v1/*를 불러 받는다
       if (serveWeb(url.pathname, req.method, res)) return;
@@ -220,6 +232,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         const orgs = number && caller !== NO_ORG ? await d.numberOrgs(number) : [];
         return send(res, 401, login ? { error: caller, login: LOGIN_PATH, ...found, ...(orgs.length ? { orgs } : {}) } : { error: caller });
       }
+      org = caller.org;
       // 부르는 쪽 한도: 조직·계정·범위마다 센다(한 조직의 쏟는 부름이 다른 조직을 늦추지 않게)
       {
         const t = counted.take(`c:${caller.org}\u0000${caller.who ?? ""}\u0000${caller.scope ?? ""}`, rate.limits.caller.perMinute, Date.now());

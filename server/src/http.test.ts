@@ -71,3 +71,27 @@ describe("웹 껍데기", () => {
     expect(await no.json()).toEqual({ error: "열쇠가 없어요" });
   });
 });
+
+describe("느린 부름 로그", () => {
+  it("1초를 넘은 부름만 길·상태·걸린 때·조직을 한 줄로 남긴다(바깥 측정이 묶은 길을 가린다)", async () => {
+    const p = await engine.open();
+    await migrate(p.owner);
+    const d = door(await p.app());
+    await d.createOrg("org-a");
+    const key = await d.issueKey({ org: "org-a" }, "svc");
+    const lines: string[] = [];
+    const slow = { ...d, index: async (...a: Parameters<typeof d.index>) => { await new Promise((ok) => setTimeout(ok, 1050)); return d.index(...a); } };
+    const s = httpServer(slow, undefined, undefined, undefined, undefined, (l) => lines.push(l));
+    await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+    const base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    const auth = { authorization: `Bearer ${key}` };
+    expect((await fetch(`${base}/v1/proposals`, { headers: auth })).status).toBe(200);
+    expect(lines).toEqual([]);
+    expect((await fetch(`${base}/v1/index?kind=x`, { headers: auth })).status).toBe(200);
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^neuron: 느림 GET \/v1\/index 200 1\d{3}ms org=org-a$/);
+    s.close();
+    await p.close();
+  }, 30_000);
+});
