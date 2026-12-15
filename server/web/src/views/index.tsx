@@ -13,17 +13,30 @@ export async function loadIndex(kind?: string): Promise<IndexData> {
   return { lines: ix.lines, me, kind };
 }
 
+/**
+ * 시작하기: 진행 막대 + "n / m" + 번호 줄. 구조는 21st 찾기에서 고른 체크리스트(29505 Welcome Checklist Card,
+ * 29442 Onboarding Checklist)에서 가져오고, 모양은 Emer 토큰·brander 방향 v1로 지었다(코드는 받지 않았다: 그날 받기 한도가 찼다).
+ * 다음에 할 줄(아직인 첫 줄)만 하는 길을 굵게 보인다
+ */
 function FirstPath({ me, folded }: { me: Me; folded: boolean }) {
-  const steps = me.first, left = steps.filter((s) => !s.done).length;
+  const steps = me.first, done = steps.filter((s) => s.done).length;
+  const next = steps.find((s) => !s.done)?.id;
+  const count = `${done} / ${steps.length}`;
+  const bar = (
+    <div className="first-bar" role="progressbar" aria-label="시작하기 진행" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done} aria-valuetext={`${steps.length}개 가운데 ${done}개 했어요`}>
+      <span style={{ inlineSize: `${(done / steps.length) * 100}%` }} />
+    </div>
+  );
   const list = (
     <ol className="first" aria-label="시작하기">
-      {steps.map((s) => {
+      {steps.map((s, i) => {
         const f = FIRST[s.id] || { name: s.id, how: "" };
         // 하는 길은 서버가 그 일을 허락했을 때만 그린다(사람 초대·에이전트 잇기는 me.give)
         const can = f.href && !s.done && me.give.length;
+        const cls = s.done ? "done" : s.id === next ? "now" : undefined;
         return (
-          <li key={s.id} className={s.done ? "done" : undefined}>
-            <span className="mark" aria-hidden="true">{s.done ? "✓" : ""}</span>
+          <li key={s.id} className={cls}>
+            <span className="mark" aria-hidden="true">{s.done ? "✓" : i + 1}</span>
             <div>
               <b>{f.name}<span className="sr">{s.done ? " (했어요)" : " (아직)"}</span></b>
               <p>{f.how}</p>
@@ -35,10 +48,14 @@ function FirstPath({ me, folded }: { me: Me; folded: boolean }) {
     </ol>
   );
   // 폰에서는 한 줄 요약으로 접어 표 아래에 둔다(찾기와 표가 첫 화면에 오게)
-  if (folded) return <details className="first-path folded"><summary>시작하기 {steps.length - left}/{steps.length}</summary>{list}</details>;
+  if (folded) return <details className="first-path folded"><summary>시작하기 <span className="first-n">{count}</span></summary>{bar}{list}</details>;
   return (
     <section className="first-path" aria-labelledby="first-h">
-      <h2 id="first-h">시작하기 · {steps.length - left}/{steps.length}</h2>
+      <div className="first-top">
+        <h2 id="first-h">시작하기</h2>
+        <span className="first-n">{count} 했어요</span>
+      </div>
+      {bar}
       {list}
     </section>
   );

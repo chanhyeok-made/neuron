@@ -189,12 +189,22 @@ ul.stack small { color: var(--emer-text-secondary); }
 .first-path h2 { margin-top: var(--emer-space-3); }
 .first-path.folded { margin: var(--emer-space-6) 0 0; }
 .first-path.folded > summary { font-weight: var(--emer-weight-medium); color: var(--emer-text-primary); }
+/* 시작하기 머리: 제목 왼쪽, 몇 개 했나 오른쪽, 아래 얇은 진행 막대(흑백: 가라앉은 면 위에 본문 글 색) */
+.first-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--emer-space-3); }
+.first-n { font-size: var(--emer-size-xs); font-variant-numeric: tabular-nums; color: var(--emer-text-secondary); }
+.first-bar { block-size: var(--emer-space-1); margin-block-end: var(--emer-space-2); background: var(--emer-surface-sunken); border-radius: var(--emer-radius-sm); overflow: hidden; }
+.first-bar > span { display: block; block-size: 100%; background: var(--emer-text-primary); transition: inline-size var(--emer-motion-base); }
+.first-path.folded .first-bar { margin-block-start: var(--emer-space-2); }
 ol.first { list-style: none; margin: 0; padding: 0; }
 ol.first li { display: grid; grid-template-columns: var(--emer-space-5) 1fr; gap: var(--emer-space-3); padding: var(--emer-space-3) 0; border-bottom: 1px solid var(--emer-border-subtle); }
 ol.first li p { margin: var(--emer-space-1) 0 0; color: var(--emer-text-secondary); }
 ol.first .mark { width: var(--emer-space-5); height: var(--emer-space-5); border: 1px solid var(--emer-border-strong); border-radius: var(--emer-radius-sm); display: inline-flex; align-items: center; justify-content: center; font-size: var(--emer-size-xs); }
 ol.first li.done .mark { background: var(--emer-text-primary); border-color: var(--emer-text-primary); color: var(--emer-surface-base); }
 ol.first li.done b { color: var(--emer-text-muted); text-decoration: line-through; }
+ol.first .mark { font-variant-numeric: tabular-nums; color: var(--emer-text-secondary); }
+/* 다음에 할 줄: 번호 테를 진하게, 이름을 굵게(빨강은 쓰지 않는다: '나를 기다림'만) */
+ol.first li.now .mark { border-color: var(--emer-text-primary); color: var(--emer-text-primary); font-weight: var(--emer-weight-bold); }
+ol.first li.now b { font-weight: var(--emer-weight-bold); }
 .go-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--emer-weight-medium); text-decoration: underline; }
 
 /* 빈 구역은 제목 한 줄만: 위 여백도 줄인다 */
