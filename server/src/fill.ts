@@ -2,8 +2,11 @@
  * 그리기의 사본 파일 채우기(공개 묶음 3): 사본 폴더(intents/·skills/)를 서버 꾸러미에서 채우는 옛 길과, 받은 묶음(제 파일 항목·받는 줄의 판 사본)에서 채우는 새 길을 나란히 돌린다.
  * 새 길이 있는 조직은 두 그림을 견주어 같음·다름·못 읽음을 세고, 새 길이 없는 조직은 옛 길로 그린 것(package)을 센다.
  * 운영 그림의 원천은 모드가 정한다: package(기본)는 늘 옛 길 그림을 주고 견주기만 한다. bundles는 새 길이 있는 조직에 새 길 그림을 준다.
- * 옛 길을 걷는 때는 날짜가 아니라 조건이다: 운영의 모든 조직에 받는 줄이 있고, 세기에서 package·differs·unread가 0일 때 bundledFiles와 이 옛 길을 걷는다
- * (조정 결정, 대화 63f5be317c5ed412f6fe 차례 306)
+ * 옛 길을 걷는 때는 날짜가 아니라 조건이다(조정 결정, 대화 63f5be317c5ed412f6fe 차례 306·329). 셋이 다 참일 때 bundledFiles와 이 옛 길을 걷는다:
+ * 1. 운영의 모든 조직에 받는 줄이나 제 파일 항목이 있다. 제 파일 항목으로 세는 것은 틀 묶음을 내는 조직(swdid) 하나뿐이고, 다른 조직은 받는 줄이 있어야 한다
+ *    (제 항목이 있다고 받는 줄 없는 조직이 빠져나가지 않게).
+ * 2. 틀 묶음 맞추기 일(neuron-image.yml의 frame-sync: 항목 맞추기 → 틀 묶음 내기 → render diff --server)이 연속 3판 초록이다.
+ * 3. 그 세 판 가운데 첫 판이 배포된 날부터 render_fills의 package·differs·unread 합이 0이다.
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 principle:code.pure-largest@1
  */
 import { COPIES_DIRS } from "../../src/contracts/org-shape";
