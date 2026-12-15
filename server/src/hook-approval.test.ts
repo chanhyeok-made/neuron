@@ -1,7 +1,7 @@
 /** 훅 승인 기록(걸음 6c): 서버가 쓴 이를 확인하고, 자리는 종류로 거른 항목만 받는다 @intent principle:code.server-judges@3 */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
-import { door, Refused, versionedCache } from "./door";
+import { door, itemPieces, Refused, versionedCache } from "./door";
 import { migrate } from "./migrate";
 
 const engine = ENGINES.find((e) => e.name === "pglite")!;
@@ -77,4 +77,25 @@ it("판 붙은 사본: 같은 판은 한 번만 짓고(함께 불러도), 판이
   await c.get("c", "1", build);
   expect(await c.get("a", "2", build)).toBe(2);
   expect(await c.get("b", "1", build)).toBe(5);
+});
+
+it("조각 모음은 (id, rev)가 바뀐 행만 다시 받고, 없어진 행은 빼고, 함께 온 새로 보기는 다음 한 번을 나눠 받는다", async () => {
+  let rows = [{ id: "a", kind: "doc", rev: 1 }, { id: "b", kind: "memory", rev: 1 }];
+  const asked: (readonly string[] | undefined)[] = [];
+  const pc = itemPieces(async (_org, ids) => {
+    asked.push(ids);
+    await new Promise((ok) => setTimeout(ok, 5));
+    return ids ? { ids: [], rows: rows.filter((r) => ids.includes(r.id)).map((r) => ({ ...r, j: `"${r.id}${r.rev}"` })) } : { ids: rows.map(({ id, rev }) => ({ id, rev })), rows: [] };
+  });
+  const first = await pc.fresh("o");
+  expect([first.text(), first.text(["memory"])]).toEqual(['["a1","b1"]', '["b1"]']);
+  rows = [{ id: "a", kind: "doc", rev: 2 }, { id: "c", kind: "doc", rev: 1 }];
+  asked.length = 0;
+  const [x, y, z] = await Promise.all([pc.fresh("o"), pc.fresh("o"), pc.fresh("o")]);
+  expect(x.text()).toBe('["a2","c1"]');
+  expect([y.gen, z.gen]).toEqual([x.gen, x.gen]);
+  expect(asked).toEqual([undefined, ["a", "c"], undefined]);
+  asked.length = 0;
+  expect((await pc.fresh("o")).gen).toBe(x.gen);
+  expect(asked).toEqual([undefined]);
 });

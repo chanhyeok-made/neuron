@@ -219,8 +219,9 @@ const gzipped = (items: ItemsJson) => {
 
 /** 느림 문턱(ms): 응답 예산(infra 1초)을 넘은 부름만 길·상태·걸린 때를 로그에 남긴다. 바깥 측정은 길을 묶어 세서(GET /v1/*) 어느 길인지 여기서 가린다 */
 export const SLOW_MS = 1000;
-export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean) =>
-  `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${org ? ` org=${org}` : ""}`;
+/** head: 머리를 보낸 때(ms, 몸을 다 지은 때). 걸린 때에서 이것을 빼면 보내기(받는 쪽 망)에 든 때다 */
+export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean, head?: number) =>
+  `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${head === undefined ? "" : ` 머리 ${Math.round(head)}ms`}${org ? ` org=${org}` : ""}`;
 
 export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }, log: (line: string) => void = console.log): Server {
   const counted = counter();
@@ -228,7 +229,10 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
     const t0 = performance.now();
     let path = "?";
     let org: string | undefined;
-    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done)); };
+    let head: number | undefined;
+    const writeHead = res.writeHead;
+    res.writeHead = function (this: ServerResponse, ...a: Parameters<ServerResponse["writeHead"]>) { head ??= performance.now() - t0; return writeHead.apply(this, a); } as ServerResponse["writeHead"];
+    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done, head)); };
     res.once("finish", end(true));
     res.once("close", () => { if (!res.writableFinished) end(false)(); });
     try {

@@ -74,7 +74,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.strin
 export const hashKey = (raw: string) => createHash("sha256").update(raw).digest("hex");
 
 type Row = { id: string; kind: string; line: string; body: Record<string, unknown>; scope_id: string | null; rev: number };
-/** 항목 목록의 거르기(조직, 주면 그 종류만): listItems와 listItemsJson이 같이 쓴다 */
+/** 항목 목록의 거르기(조직, 주면 그 종류만): listItems가 쓴다 */
 const ITEMS_WHERE = "from items where org_id = $1 and ($2::text[] is null or kind = any($2::text[]))";
 const kindsArgs = (c: { org: string }, kinds?: readonly string[]) => [c.org, kinds?.length ? [...kinds] : null];
 const itemOf = (r: Row): Item => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id, rev: r.rev });
@@ -101,11 +101,69 @@ export function versionedCache<T>(max: number) {
 }
 /**
  * GET /v1/items 글 사본의 수(조직·종류 묶음마다 하나, 조직 항목은 10MB까지): 세션이 함께 뜨면 같은 목록을 잇달아 불러, 부름마다 Postgres가
- * 10MB JSON을 새로 지으며 줄을 서 1초를 넘었다(운영 2026-12-15 02:56Z 5번). 판은 조직의 바뀐 기록(item_changes.seq, 항목 쓰기마다 한 줄)의 끝이다
+ * 10MB JSON을 새로 지으며 줄을 서 1초를 넘었다(운영 2026-12-15 02:56Z 5번). 판은 조직 조각 모음(itemPieces)의 세대다
  */
 const ITEMS_JSON_CACHE_MAX = 16;
 /** 지은 항목 목록 글: 같은 판이면 같은 값(참조)이라, 문 밖에서 이 값에 기대 더 지은 것(압축 등)을 둘 수 있다 */
 export type ItemsJson = { readonly text: string };
+
+/** 항목 하나의 JSON 조각(listItems의 itemOf와 같은 칸 이름): Postgres가 짓는다 */
+const PIECE_SQL = "json_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', scope_id, 'rev', rev)::text";
+/**
+ * 조직 항목 JSON 조각 모음: 조각을 (id, rev)로 두고, 새로 볼 때마다 조직의 (id, rev) 목록(작다)만 견주어 바뀐 행만 다시 받는다.
+ * 항목을 쓰면 rev가 늘 오르니(쓰는 길 셋 모두 rev = rev + 1) 목록이 같으면 조각도 같다. 바뀐 기록 번호(seq)로 판을 잡으면 번호가 커밋 차례와
+ * 어긋날 때(번호 10이 11보다 늦게 커밋) 10을 영영 놓친다(2026-12-15 #815의 빈틈): 행의 rev는 그렇지 않다.
+ * 판이 바뀐 뒤 첫 부름이 10MB 전체를 다시 짓던 것(운영 05:23Z·05:40Z 1초 넘음)을 바뀐 행만 받게 줄인다. 같은 조직의 새로 보기는 한 줄로 서고,
+ * 기다리는 동안 온 부름은 다음 한 번을 나눠 받는다
+ */
+export function itemPieces(read: (org: string, ids?: readonly string[]) => Promise<{ ids: { id: string; rev: number }[]; rows: { id: string; kind: string; rev: number; j: string }[] }>) {
+  type Org = { pieces: Map<string, { kind: string; rev: number; j: string }>; order: string[]; gen: number; running?: Promise<void>; queued?: Promise<void> };
+  const orgs = new Map<string, Org>();
+  const refresh = async (org: string, o: Org) => {
+    const { ids } = await read(org);
+    const stale = ids.filter(({ id, rev }) => o.pieces.get(id)?.rev !== rev).map(({ id }) => id);
+    const keep = new Set(ids.map(({ id }) => id));
+    const gone = [...o.pieces.keys()].filter((id) => !keep.has(id));
+    const order = ids.map(({ id }) => id);
+    const changedOrder = order.length !== o.order.length || order.some((id, i) => id !== o.order[i]);
+    if (!stale.length && !gone.length && !changedOrder) return;
+    const { rows } = stale.length ? await read(org, stale) : { rows: [] };
+    for (const id of gone) o.pieces.delete(id);
+    for (const r of rows) o.pieces.set(r.id, { kind: r.kind, rev: r.rev, j: r.j });
+    // 두 읽기 사이에 지워진 행은 조각이 없다: 목록에서 뺀다(다음 새로 보기가 다시 맞춘다)
+    o.order = order.filter((id) => o.pieces.has(id));
+    o.gen++;
+  };
+  const start = (org: string, o: Org): Promise<void> => {
+    const p = refresh(org, o).finally(() => { if (o.running === p) o.running = undefined; });
+    o.running = p;
+    return p;
+  };
+  return {
+    /** 새로 본 뒤의 조각 모음(같은 조직의 새로 보기는 한 줄로) */
+    async fresh(org: string): Promise<{ gen: number; text: (kinds?: readonly string[]) => string }> {
+      let o = orgs.get(org);
+      if (!o) { o = { pieces: new Map(), order: [], gen: 0 }; orgs.set(org, o); }
+      const cur = o;
+      if (cur.queued) await cur.queued;
+      else if (cur.running) {
+        const q: Promise<void> = cur.running.catch(() => {}).then(() => { if (cur.queued === q) cur.queued = undefined; return start(org, cur); });
+        cur.queued = q;
+        await q;
+      } else await start(org, cur);
+      const gen = cur.gen, order = cur.order, pieces = cur.pieces;
+      return {
+        gen,
+        text: (kinds) => {
+          const want = kinds?.length ? new Set(kinds) : undefined;
+          const parts: string[] = [];
+          for (const id of order) { const p = pieces.get(id); if (p && (!want || want.has(p.kind))) parts.push(p.j); }
+          return `[${parts.join(",")}]`;
+        },
+      };
+    },
+  };
+}
 
 /** 조직의 수명 설정: 항목이 없으면 틀의 기본(재기만), 있으면 그 값, 모양이 틀리면 까닭 */
 function lifecycleNow(r: Row | undefined): Lifecycle | string {
@@ -125,6 +183,9 @@ export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgRead
 
 export function door(sql: Sql, opts: DoorOpts = {}) {
   const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX);
+  const pieces = itemPieces(async (org, ids) => asOrg(org, async (s) => ids
+    ? { ids: [], rows: await s.query<{ id: string; kind: string; rev: number; j: string }>(`select id, kind, rev, ${PIECE_SQL} as j from items where org_id = $1 and id = any($2::text[])`, [org, [...ids]]) }
+    : { ids: await s.query<{ id: string; rev: number }>("select id, rev from items where org_id = $1 order by id", [org]), rows: [] }));
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
     sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
   /** 책 하나의 수명 판정(GET lifecycle과 수명 쓸기가 같이 쓰는 한 곳). 책이 없으면 막고, 수명 항목이 틀리면 까닭과 함께 막는다 */
@@ -789,17 +850,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return (await asOrg(c.org, (s) => s.query<Row>(`select id, kind, line, body, scope_id, rev ${ITEMS_WHERE} order by id`, kindsArgs(c, kinds)))).map(itemOf);
     },
     /**
-     * listItems와 같은 항목 목록을 JSON 글(배열)로: Postgres가 짓는다. 조직 항목은 10MB까지 커서, 행마다 몸을 JS로 풀고 다시 묶으면
+     * listItems와 같은 항목 목록을 JSON 글(배열)로: 조각은 Postgres가 짓고(itemPieces, 바뀐 행만), 잇기는 판마다 한 번. 조직 항목은 10MB까지 커서, 행마다 몸을 JS로 풀고 다시 묶으면
      * 그동안 이벤트 루프가 막혀 같은 때의 다른 길까지 1초를 넘었다(운영 지연 재기 2026-12-13~14). 칸 이름은 itemOf와 같다
      */
     async listItemsJson(c: Caller, kinds?: readonly string[]): Promise<ItemsJson> {
       const key = JSON.stringify([c.org, [...(kinds ?? [])].sort()]);
-      const [{ v }] = await asOrg(c.org, (s) => s.query<{ v: string | null }>("select max(seq)::text as v from item_changes where org_id = $1", [c.org])) as [{ v: string | null }];
-      return itemsJsonCache.get(key, v ?? "", async () => {
-        const [r] = await asOrg(c.org, (s) => s.query<{ j: string }>(
-          `select coalesce(json_agg(json_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', scope_id, 'rev', rev) order by id), '[]')::text as j ${ITEMS_WHERE}`, kindsArgs(c, kinds)));
-        return { text: r!.j };
-      });
+      const now = await pieces.fresh(c.org);
+      return itemsJsonCache.get(key, String(now.gen), async () => ({ text: now.text(kinds) }));
     },
   };
 }
