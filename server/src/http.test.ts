@@ -41,6 +41,13 @@ describe("HTTP 부르는 쪽", () => {
     expect((await call("w.w.w", "PUT", "/v1/members/bot-a/number", { number: "0123456789abcdef" })).status).toBe(409);
     expect((await call("x.x.x", "GET", "/v1/proposals")).status).toBe(401);
   });
+
+  it("항목 목록은 gzip을 받는 쪽에만 gzip으로 주고, 풀면 같은 몸이다(q=0은 받지 않음)", async () => {
+    const get = (enc: string) => fetch(`${base}/v1/items`, { headers: { authorization: `Bearer ${serviceKey}`, "accept-encoding": enc } });
+    const gz = await get("br, gzip"), plain = await get("gzip;q=0, identity");
+    expect([gz.headers.get("content-encoding"), plain.headers.get("content-encoding")]).toEqual(["gzip", null]);
+    expect(await gz.json()).toEqual(await plain.json());
+  });
 });
 
 describe("웹 껍데기", () => {

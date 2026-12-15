@@ -104,6 +104,8 @@ export function versionedCache<T>(max: number) {
  * 10MB JSON을 새로 지으며 줄을 서 1초를 넘었다(운영 2026-12-15 02:56Z 5번). 판은 조직의 바뀐 기록(item_changes.seq, 항목 쓰기마다 한 줄)의 끝이다
  */
 const ITEMS_JSON_CACHE_MAX = 16;
+/** 지은 항목 목록 글: 같은 판이면 같은 값(참조)이라, 문 밖에서 이 값에 기대 더 지은 것(압축 등)을 둘 수 있다 */
+export type ItemsJson = { readonly text: string };
 
 /** 조직의 수명 설정: 항목이 없으면 틀의 기본(재기만), 있으면 그 값, 모양이 틀리면 까닭 */
 function lifecycleNow(r: Row | undefined): Lifecycle | string {
@@ -122,7 +124,7 @@ export const LIFECYCLE_PROPOSE_MAX = 20;
 export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader };
 
 export function door(sql: Sql, opts: DoorOpts = {}) {
-  const itemsJsonCache = versionedCache<string>(ITEMS_JSON_CACHE_MAX);
+  const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX);
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
     sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
   /** 책 하나의 수명 판정(GET lifecycle과 수명 쓸기가 같이 쓰는 한 곳). 책이 없으면 막고, 수명 항목이 틀리면 까닭과 함께 막는다 */
@@ -790,13 +792,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      * listItems와 같은 항목 목록을 JSON 글(배열)로: Postgres가 짓는다. 조직 항목은 10MB까지 커서, 행마다 몸을 JS로 풀고 다시 묶으면
      * 그동안 이벤트 루프가 막혀 같은 때의 다른 길까지 1초를 넘었다(운영 지연 재기 2026-12-13~14). 칸 이름은 itemOf와 같다
      */
-    async listItemsJson(c: Caller, kinds?: readonly string[]): Promise<string> {
+    async listItemsJson(c: Caller, kinds?: readonly string[]): Promise<ItemsJson> {
       const key = JSON.stringify([c.org, [...(kinds ?? [])].sort()]);
       const [{ v }] = await asOrg(c.org, (s) => s.query<{ v: string | null }>("select max(seq)::text as v from item_changes where org_id = $1", [c.org])) as [{ v: string | null }];
       return itemsJsonCache.get(key, v ?? "", async () => {
         const [r] = await asOrg(c.org, (s) => s.query<{ j: string }>(
           `select coalesce(json_agg(json_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', scope_id, 'rev', rev) order by id), '[]')::text as j ${ITEMS_WHERE}`, kindsArgs(c, kinds)));
-        return r!.j;
+        return { text: r!.j };
       });
     },
   };

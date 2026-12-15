@@ -1,5 +1,7 @@
 /** HTTP 문(스스로 띄운 서버·우리 서비스 꼴): 열쇠로 부르는 쪽을 찾고 문(door)만 부른다. 판단은 문과 DB에 있다 @intent principle:code.one-api@1 principle:code.checked-at-boundary@1 */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import type { MemoryRow } from "../../src/contracts/memory";
 import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../src/contracts/render";
 import type { RenderFiles } from "./bundle";
@@ -8,7 +10,7 @@ import { proposalIn } from "./approval";
 import { publishIn, receiveIn } from "./bundle";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
-import { type Door, ID, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
+import { type Door, ID, type ItemsJson, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
 import { type Caller, WHO } from "./shapes";
 import { addressOf, counter, type RateLimits, rateLimits } from "./rate";
@@ -194,6 +196,24 @@ export type Rate = { limits: RateLimits; hops: number | null };
 const tooMany = (res: ServerResponse, retryAfter: number) => {
   res.writeHead(429, { "content-type": "application/json", "retry-after": String(retryAfter) });
   res.end(JSON.stringify({ error: `요청이 너무 잦아요. ${retryAfter}초 뒤에 다시 보내요` }));
+};
+
+const gzipAsync = promisify(gzip);
+/** 받는 쪽이 gzip을 받나(q=0으로 막은 것은 받지 않음으로) */
+export const acceptsGzip = (req: IncomingMessage) => String(req.headers["accept-encoding"] ?? "").split(",").some((part) => {
+  const [name, ...params] = part.split(";").map((x) => x.trim().toLowerCase());
+  const q = params.find((x) => x.startsWith("q="));
+  return name === "gzip" && !(q && Number(q.slice(2)) === 0);
+});
+/**
+ * 항목 목록 글의 gzip(판마다 한 번, 문이 같은 판에 같은 값을 주니 그 값에 붙여 둔다): 조직 항목은 10MB라 세션이 함께 뜨면 보내기만으로 1초를 넘었다
+ * (운영 2026-12-15, 느림 로그의 걸린 때는 받는 쪽까지 다 보낸 때). gzip이면 3분의 1 아래로 준다. 압축은 zlib 일꾼 스레드라 이벤트 루프를 막지 않는다
+ */
+const gzips = new WeakMap<ItemsJson, Promise<Buffer>>();
+const gzipped = (items: ItemsJson) => {
+  let p = gzips.get(items);
+  if (!p) { p = gzipAsync(`{"items":${items.text}}`); gzips.set(items, p); p.catch(() => gzips.delete(items)); }
+  return p;
 };
 
 /** 느림 문턱(ms): 응답 예산(infra 1초)을 넘은 부름만 길·상태·걸린 때를 로그에 남긴다. 바깥 측정은 길을 묶어 세서(GET /v1/*) 어느 길인지 여기서 가린다 */
@@ -474,8 +494,10 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         const bad = kinds.find((k) => !ID.test(k));
         if (bad !== undefined) return send(res, 400, { error: `종류 모양이 아니에요: ${bad}` });
         const items = await d.listItemsJson(caller, kinds);
-        res.writeHead(200, { "content-type": "application/json" });
-        return res.end(`{"items":${items}}`);
+        if (!acceptsGzip(req)) { res.writeHead(200, { "content-type": "application/json", vary: "accept-encoding" }); return res.end(`{"items":${items.text}}`); }
+        const gz = await gzipped(items);
+        res.writeHead(200, { "content-type": "application/json", "content-encoding": "gzip", vary: "accept-encoding" });
+        return res.end(gz);
       }
       if (req.method === "GET" && id) { const g = await d.getItem(caller, id); return g.ok ? send(res, 200, g) : send(res, 403, g); }
       if (req.method === "PUT" && id) {
