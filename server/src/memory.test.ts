@@ -214,3 +214,60 @@ it("번호 책 행은 관계 기록·그리기 파일·제안에서도 그 대�
   expect(gone.ok && gone.item.body.state).toBe("retired");
   for (const c of [wrong, member]) expect(await json(c)).not.toContain("미나");
 });
+
+it("적용 때 번호 책 행을 바꾸는 제안은 수명 쓸기가 낸 버리기만 받는다: 예전에 받아 둔 바깥 제안은 보호 행을 바꾸지 않고 닫힌다", async () => {
+  const org = "org-e", n = "2436578f8e609129", ca = "eeeeeeeeeeeeeeeeeeee";
+  await d.createOrg(org);
+  await d.putMember({ org }, "npc", "agent", [{ scope: "", role: "owner" }]);
+  await d.putMember({ org }, "boss", "person", [{ scope: "", role: "admin" }]);
+  const book = `number:${n}.${ca}`, fid = `${book}:f-old`, member = { org, who: "npc" }, boss = { org, who: "boss" }, mine = { org, who: "npc", number: n, conv: ca };
+  const fid2 = `${book}:f-old2`;
+  await d.importMemory(mine, book, "소개", [{ id: fid, title: "이름은 미나", values: { 날짜: "2000-01-01" } }, { id: fid2, title: "이름은 두나", values: { 날짜: "2000-01-01" } }]);
+  // 예전에(접수 막기 전) 저장된 바깥 제안을 흉내: 공용 행에 낸 버리기 제안을 저장소에서 그 책 행으로 돌린다. 하나는 수명 쓸기의 꼬리표·출처까지 베꼈다
+  await d.putItem({ org }, { id: "doc-x", kind: "doc", line: "공용" });
+  const forged: string[] = [];
+  for (const look of [{ tags: [], origin: { kind: "hand" as const } }, { tags: ["lifecycle"], origin: { kind: "memory" as const, ref: `lifecycle:memory#${book}@2000-01-01` } }]) {
+    const p = await d.propose(member, { action: "retire", id: "doc-x", ...look });
+    if (!p.ok) throw new Error(p.reason);
+    forged.push(p.id);
+  }
+  await owner.tx(async (s) => {
+    // 제안 표는 앱 역할이 고치지 못한다(덧붙이기만): 이 트랜잭션만 주인 역할로
+    await s.query("set local role none");
+    await s.query("select set_config('neuron.org', $1, true)", [org]);
+    expect(await s.query("update proposals set scope = $1, payload = $2 where org_id = $3 and id = any($4) returning id", [book, JSON.stringify({ id: fid }), org, forged])).toHaveLength(2);
+  });
+  for (const id of forged) expect(await d.vote(boss, id, { decision: "approve" })).toMatchObject({ ok: true, turn: { state: "closed" } });
+  const kept = await d.getItem(mine, fid);
+  expect(kept.ok && kept.item.body.state).toBeUndefined();
+  // 바깥 열쇠는 수명 쓸기의 이름으로 내지 못한다
+  expect(await d.propose({ org, who: "neuron-lifecycle" }, { action: "retire", id: "doc-x", origin: { kind: "hand" } })).toMatchObject({ ok: false, reason: expect.stringContaining("수명 쓸기") });
+  // 서버의 수명 쓸기가 낸 버리기는 그대로 받아 적용한다(fid는 위 제안이 있어 쓸기가 다시 내지 않으니 fid2로)
+  await d.putItem({ org }, { id: "lifecycle:memory", kind: "lifecycle", line: "메모리 수명", body: { ttlDays: 10, propose: true } });
+  await d.lifecycleSweep();
+  const [life] = (await d.proposals(boss)).filter((x) => x.proposal.by === "neuron-lifecycle");
+  if (!life) throw new Error("수명 제안이 없어요");
+  expect(life.proposal.payload).toEqual({ id: fid2 });
+  expect(await d.vote(boss, life.proposal.id, { decision: "approve" })).toMatchObject({ ok: true, turn: { state: "accepted" } });
+  const gone = await d.getItem(mine, fid2);
+  expect(gone.ok && gone.item.body.state).toBe("retired");
+});
+
+it("내보내기의 바뀐 기록은 그때 사본이 번호 책에 있었으면, 지금 행이 책 밖이어도 그 책을 볼 수 있는 쪽만 받는다", async () => {
+  const org = "org-f", n = "2436578f8e609129", ca = "eeeeeeeeeeeeeeeeeeee";
+  await d.createOrg(org);
+  await d.putMember({ org }, "npc", "agent", [{ scope: "", role: "owner" }]);
+  const book = `number:${n}.${ca}`, mine = { org, who: "npc", number: n, conv: ca }, member = { org, who: "npc" };
+  await d.importMemory(mine, book, "소개", []);
+  await d.putItem(mine, { id: "h-1", kind: "note", line: "책 안 비밀", scope: book });
+  // 지금은 책 밖(저장소에서 옮겨 흉내: 문의 쓰기는 책 밖으로 옮기지 않는다)
+  await owner.tx(async (s) => {
+    await s.query("select set_config('neuron.org', $1, true)", [org]);
+    await s.query("update items set scope_id = null, line = '공용' where org_id = $1 and id = 'h-1'", [org]);
+  });
+  const json = async (c: typeof member) => { const e = await d.exportOrg(c); if (!e.ok) throw new Error(e.reason); return JSON.stringify(e.export); };
+  const pub = await json(member);
+  expect(pub).toContain("h-1");
+  expect(pub).not.toContain("책 안 비밀");
+  expect(await json({ org } as typeof member)).toContain("책 안 비밀");
+});

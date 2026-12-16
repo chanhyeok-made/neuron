@@ -14,6 +14,8 @@ import type { Sql } from "./ports";
 import type { LiveOwners } from "./emer-copy";
 import { type Caller, ID, Refused, WHO } from "./shapes";
 import { numberBookOf, proposalIds } from "./memory-access";
+import { lifecycleRetire } from "./lifecycle";
+import { lockItemWrites } from "./item-lock";
 
 export const ORIGIN_KINDS = ["said", "memory", "feedback", "hand", "import"] as const;
 /** 어디서 왔나(꼭 있다): 사람 말이면 대화와 차례(ref), 다른 조직에서 왔으면 그 조직(org)과 거기서 받은 승인(글로만 남고 세지 않는다) */
@@ -193,7 +195,8 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
   }
   /**
    * 적용 때의 번호 책 경계(접수 뒤 기다리는 동안 행·범위가 바뀌었을 수 있어 적용 직전에 다시 본다): 건드리는 행이 지금 속한 책, 쓸 범위, 올릴 곳이 모두 책 밖이면 받는다.
-   * 책에 닿으면 버리기만, 그것도 접수 때 정한 범위(그 책)와 지금 행의 책이 같을 때만 받는다(수명 쓸기의 버리기 제안). 막히면 까닭
+   * 책에 닿으면 수명 쓸기가 그 책에 낸 버리기(lifecycleRetire: 낸 쪽·꼬리표·출처)만, 그것도 접수 때 정한 범위(그 책)와 지금 행의 책이 같을 때만 받는다.
+   * 저장된 제안을 적용할 때 보므로 예전에 받아 둔 바깥 제안도 여기서 닫힌다. 부르는 쪽(settle)은 항목 쓰기 잠금 안이라 본 행이 곧 쓸 행이다. 막히면 까닭
    * @intent principle:code.same-check@1 principle:data.no-loss@2
    */
   async function crossing(s: Sql, org: string, p: PRow): Promise<string | null> {
@@ -201,7 +204,7 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
     const now = await Promise.all(proposalIds(p.payload).map(async (id) => numberBookOf(id, (await item(s, org, id))?.scope_id)));
     const into = p.action === "promote" ? numberBookOf("", p.payload.to as string) : numberBookOf(draft?.id ?? "", p.scope);
     if (now.every((b) => b === null) && into === null) return null;
-    if (p.action === "retire" && into !== null && now.every((b) => b === into)) return null;
+    if (into !== null && lifecycleRetire(p, into) && now.every((b) => b === into)) return null;
     return `번호 책(대화 기억) 경계를 넘는 제안이라 적용하지 않고 닫아요: ${p.id}`;
   }
   /**
@@ -233,6 +236,7 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
 
   async function tickOrg(org: string, live: string[] | null): Promise<number> {
     return asOrg(org, async (s) => {
+      await lockItemWrites(s, org);
       const open = await s.query<PRow>(`select ${PROPOSAL_COLS} from proposals p where org_id = $1 and blocked is null and not exists (select 1 from events e where e.org_id = p.org_id and e.proposal_id = p.id and e.kind = any($2::text[]))`, [org, TERMINAL]);
       const [{ n: before }] = await s.query<{ n: number }>("select count(*)::int as n from events where org_id = $1", [org]) as [{ n: number }];
       for (const p of open) { await lock(s, org, p.id); await settle(s, org, p, live); }
@@ -287,6 +291,8 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
       const l = await liveOf(c);
       if (!l.ok) return l;
       return asOrg(c.org, async (s) => {
+        // 접수 판정(있나·범위)과 바로 받아 적용하는 쓰기가 같은 행을 보게: 항목 쓰기 잠금이 먼저, 제안 잠금은 뒤
+        await lockItemWrites(s, c.org);
         await ensureDefaults(s, c.org);
         let scope: string, kind: string;
         const payload: Record<string, unknown> = {};
@@ -339,6 +345,8 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
       const l = await liveOf(c);
       if (!l.ok) return l;
       return asOrg(c.org, async (s) => {
+        // 받음이 되면 이 트랜잭션에서 적용한다: 적용 판정(crossing)이 본 행이 곧 쓰는 행이게 항목 쓰기 잠금을 먼저 잡는다
+        await lockItemWrites(s, c.org);
         await lock(s, c.org, id);
         const p = await proposalRow(s, c.org, id);
         if (!p) return blocked();

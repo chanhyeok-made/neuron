@@ -9,7 +9,8 @@ import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/h
 import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX } from "../../src/contracts/memory";
 import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, payloadIdsOnly, proposalIds } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
-import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
+import { lockItemWrites } from "./item-lock";
+import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, LIFECYCLE_PROPOSER, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
 import { emerCopy, GONE } from "./emer-copy";
@@ -192,8 +193,6 @@ function lifecycleNow(r: Row | undefined): Lifecycle | string {
   return typeof v === "string" ? `수명 항목 ${LIFECYCLE_ID}: ${v}` : { ...v, from: "item" };
 }
 
-/** 수명 쓸기가 제안을 낼 때 쓰는 계정(기기): 제안한 쪽은 승인자로 세지 않으니 사람의 표가 꼭 있어야 받는다 */
-export const LIFECYCLE_PROPOSER = "neuron-lifecycle";
 /** 한 번 쓸기에 조직마다 낼 버리기 제안 수의 위: 승인자의 받은함이 한꺼번에 차지 않게. 남은 것은 다음 쓸기가 낸다(잃지 않는다) */
 export const LIFECYCLE_PROPOSE_MAX = 20;
 
@@ -320,6 +319,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      * 서버 안의 수명 쓸기는 approvals.propose를 바로 부른다(그 책의 사실을 버리자고만 하고, 받을지는 승인자가 정한다)
      */
     async propose(c: Caller, input: ProposalIn): Promise<Proposed> {
+      // 수명 쓸기의 이름은 서버만 쓴다(적용 때 번호 책 행의 버리기를 받는 유일한 낸 쪽이라, 바깥 열쇠가 그 이름으로 내지 못하게)
+      if (c.who === LIFECYCLE_PROPOSER) return { ok: false, blocked: true, reason: `${LIFECYCLE_PROPOSER}는 서버의 수명 쓸기만 쓰는 이름이에요` };
       const ids = [input.id, input.item?.id, ...(input.from ?? [])].filter((x): x is string => typeof x === "string");
       const at = await asOrg(c.org, (s) => scopesOf(s, c.org, ids));
       // 새 항목이 들어갈 범위(더하기·합치기·정책), 올릴 곳, 건드리는 행마다 있던 범위 가운데 번호 책이 있으면 누구의 제안이든 받지 않는다:
@@ -513,6 +514,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const deniedNew = itemAccess(c, it.id, it.scope ?? c.scope ?? null);
       if (deniedNew) throw new Refused(deniedNew);
       return asOrg(c.org, async (s) => {
+        // 판정에 쓸 행(before)을 읽기 전에 잡는다: 다른 쓰기가 그 사이에 행을 만들거나 옮겨도 판정이 본 행이 곧 쓰는 행이다
+        await lockItemWrites(s, c.org);
         // 승인 기록(걸음 6c): 쓴 이가 그 승인을 쓸 수 있나는 서버가 판정한다(계약 contracts/hook-approval, 자리와 같은 판정)
         if (it.kind === HOOK_APPROVAL_KIND) {
           const number = (it.body?.by as { number?: unknown } | undefined)?.number;
@@ -555,6 +558,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const denied = memoryAccess(c, book);
       if (denied) throw new Refused(denied);
       return asOrg(c.org, async (s) => {
+        await lockItemWrites(s, c.org);
         // 책은 범위이기도 하다: 행의 버리기·고치기 제안이 이 범위의 정책 사슬(책 → 조직)을 찾는다. 이미 있으면(주인·위 범위를 정했으면) 두고, 없을 때만 조직 바로 아래에 둔다
         await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
         const old = new Map((await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = any($3))", [c.org, book, rows.map((r) => r.id)])).map((r) => [r.id, r]));
@@ -612,6 +616,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       if (!line || /\n/.test(line)) return { ok: false, blocked: true, reason: "title은 빈칸이 아닌 한 줄이에요" };
       if (line.length > REMEMBER_MAX) return { ok: false, blocked: true, reason: `title은 ${REMEMBER_MAX}자까지예요` };
       return asOrg(c.org, async (s) => {
+        await lockItemWrites(s, c.org);
         const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book]);
         const head = rows.find((r) => r.id === book);
         if (head && head.kind !== MEMORY_BOOK_KIND) return { ok: false, blocked: true, reason: `id ${book}는 메모리 책이 아니에요` } as const;
@@ -708,6 +713,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const want = new Map(links.map((l) => [key(l), l]));
       if (want.size !== links.length) throw new Error(`같은 관계 줄이 두 번 있어요: ${from}`);
       return asOrg(c.org, async (s) => {
+        // 줄 양 끝의 범위 판정이 쓰는 때의 행을 보게
+        await lockItemWrites(s, c.org);
         const [f] = await s.query<{ scope_id: string | null }>("select scope_id from items where org_id = $1 and id = $2", [c.org, from]);
         if (!f || !sees(c)(from, f.scope_id)) return { ok: false, blocked: true } as const;
         const rows = await s.query<{ name: string; to_id: string; to_rev: number | null; position: number | null }>(`select name, to_id, to_rev, position from links where org_id = $1 and from_id = $2 order by ${LINK_RANK}`, [c.org, from]);
@@ -952,7 +959,12 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           const o = v as { links?: unknown } | null;
           return o && typeof o === "object" && Array.isArray(o.links) ? { ...o, links: o.links.filter((l: { to?: unknown }) => ok(l?.to)) } : v;
         };
-        rows.item_changes = rows.item_changes.filter((r) => ok(r.item_id)).map((r) => ({ ...r, before: linksSeen(r.before), after: linksSeen(r.after) }));
+        // 바뀐 기록은 지금 행의 범위와 함께 그때의 사본(before/after)이 있던 범위도 본다: 지금은 책 밖이라도 그때 책 안이던 사본은 그 책을 볼 수 있는 쪽만
+        const snapSeen = (id: unknown, v: unknown) => {
+          const o = v as { scope?: unknown } | null;
+          return !o || typeof o !== "object" || !("scope" in o) || see(String(id), typeof o.scope === "string" ? o.scope : null);
+        };
+        rows.item_changes = rows.item_changes.filter((r) => ok(r.item_id) && snapSeen(r.item_id, r.before) && snapSeen(r.item_id, r.after)).map((r) => ({ ...r, before: linksSeen(r.before), after: linksSeen(r.after) }));
         rows.links = rows.links.filter((r) => ok(r.from_id) && ok(r.to_id));
         // 제안은 보기·제안함과 같은 모양으로(볼 수 없는 번호 책에 닿으면 몸은 id만)
         rows.proposals = await shownProposals(s, c, rows.proposals as { scope: string | null; payload: Record<string, unknown> }[]);

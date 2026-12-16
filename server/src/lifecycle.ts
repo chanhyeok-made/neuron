@@ -8,6 +8,16 @@ import { dreamQueue, dreamSize, MEMORY_FOLD_AT, memoryExpired, memoryIndex, type
 
 /** 수명 설정의 종류와 id: 조직에 하나. 없으면 기본 일수로 재기만 하고 제안은 내지 않는다(사람에게 짐작으로 묻지 않는다) */
 export const LIFECYCLE_KIND = "lifecycle", LIFECYCLE_ID = "lifecycle:memory";
+/** 수명 쓸기가 제안을 낼 때 쓰는 계정(기기): 제안한 쪽은 승인자로 세지 않으니 사람의 표가 꼭 있어야 받는다. 바깥 열쇠는 이 이름으로 제안하지 못한다(문의 propose) */
+export const LIFECYCLE_PROPOSER = "neuron-lifecycle";
+/**
+ * 수명 쓸기가 그 책에 낸 버리기 제안인가: 낸 쪽·꼬리표·출처(수명 항목#책@기한)가 모두 쓸기의 것이어야 한다.
+ * 번호 책 행을 바꾸는 제안 가운데 적용 때 받는 것은 이것뿐이다(접수 때가 아니라 저장된 제안을 적용할 때 본다: 예전에 받아 둔 바깥 제안도 거른다)
+ * @intent principle:code.same-check@1
+ */
+export function lifecycleRetire(p: { action: string; by: string; tags: readonly string[]; origin: { kind: string; ref?: string } }, book: string): boolean {
+  return p.action === "retire" && p.by === LIFECYCLE_PROPOSER && p.tags.includes(LIFECYCLE_KIND) && p.origin.kind === "memory" && (p.origin.ref ?? "").startsWith(`${LIFECYCLE_ID}#${book}@`);
+}
 /** 기본 수명 일수: 이만큼 확인되지 않은 사실이 버릴 후보다(틀의 기본값, 조직이 lifecycle 항목으로 바꾼다) */
 export const DEFAULT_TTL_DAYS = 90;
 export type Lifecycle = { ttlDays: number; propose: boolean; from: "default" | "item" };
