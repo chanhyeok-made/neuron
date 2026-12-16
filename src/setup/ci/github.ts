@@ -286,7 +286,8 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
             "          # 그 검사가 끝나면 깨움이 합치고, 더 새 판은 다음 새 판·예약 때 받는다(예약·손으로 돌린 것은 늘 민다: 멈춘 검사가 새 판을 막지 않게). 세션은 시작 훅이 늘 최신 판으로 세운다",
             "          case \" $buckets \" in *\" pending \"*) echo PENDING=1 >> \"$GITHUB_ENV\";; esac",
             "          case \" $buckets \" in \"  \"|*\" fail \"*|*\" pending \"*|*\" cancel \"*) echo \"새 판 PR 검사: ${buckets:-없음}. 합치지 않아요\"; exit 0;; esac",
-            `          if gh pr merge ${UPDATE_BRANCH} -R "$GITHUB_REPOSITORY" --squash --match-head-commit "$pr" || gh pr merge ${UPDATE_BRANCH} -R "$GITHUB_REPOSITORY" --merge --match-head-commit "$pr"; then echo MERGED=1 >> "$GITHUB_ENV"; else echo "합치지 못했어요(충돌·보호 규칙): PR을 다시 세워요"; fi`,
+            "          # 합치기 요청이 실패로 돌아와도 GitHub이 그 머리를 이미 합쳤을 수 있다(2026-12-16 dna #833: \"Merge already in progress\"인데 합쳐짐). 실패면 다시 읽어 그 머리가 합쳐졌는지 본다",
+            `          if gh pr merge ${UPDATE_BRANCH} -R "$GITHUB_REPOSITORY" --squash --match-head-commit "$pr" || gh pr merge ${UPDATE_BRANCH} -R "$GITHUB_REPOSITORY" --merge --match-head-commit "$pr" || [ -n "$(gh pr view ${UPDATE_BRANCH} -R "$GITHUB_REPOSITORY" --json state,headRefOid -q "select(.state==\\"MERGED\\" and .headRefOid==\\"$pr\\") | .headRefOid" 2>/dev/null)" ]; then echo MERGED=1 >> "$GITHUB_ENV"; else echo "합치지 못했어요(충돌·보호 규칙): PR을 다시 세워요"; fi`,
           ]
         : []),
       ...(onRun ? notOnRun(setupSteps(node, packageJson)) : setupSteps(node, packageJson)),
