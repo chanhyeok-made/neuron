@@ -944,7 +944,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         return renderFilesOf(sources);
       });
     },
-    /** 그리기 하나가 사본 파일을 어느 길로 채웠나를 오늘 줄에 센다(옛 길을 걷는 조건을 잰다) */
+    /** 그리기 하나가 받은 묶음 없이·못 읽어 그리지 않은 것을 오늘 줄에 센다 */
     async countFill(c: Caller, fill: Fill): Promise<void> {
       await asOrg(c.org, (s) => s.query("insert into render_fills(org_id, day, fill, n) values ($1, current_date, $2, 1) on conflict (org_id, day, fill) do update set n = render_fills.n + 1", [c.org, fill]));
     },

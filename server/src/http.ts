@@ -188,9 +188,9 @@ async function serveLogin(d: Door, login: Login | undefined, url: URL, req: Inco
 
 /**
  * 서버 그리기 포트(계약 src/contracts/render): 부른 쪽이 볼 수 있는 항목·관계 줄과 그 조직의 그리기 파일(받은 묶음)로 그린다.
- * 줄 그림과, 사본 파일을 어느 길로 채웠나(fill, 세기만 한다)를 낸다. 입구가 조직 값·조립을 둔 뒤에 단다(없으면 이 서버는 그리지 않는다)
+ * 줄 그림과, 셀 갈래(fill, 받은 묶음이 없거나 못 읽어 그리지 않았으면 unread, 셀 것이 없으면 null)를 낸다. 입구가 조직 값·조립을 둔 뒤에 단다(없으면 이 서버는 그리지 않는다)
  */
-export type Renderer = (req: RenderRequest, items: Awaited<ReturnType<Door["listItems"]>>, links: Awaited<ReturnType<Door["links"]>>, files: RenderFiles) => { response: RenderResponse; fill: Fill };
+export type Renderer = (req: RenderRequest, items: Awaited<ReturnType<Door["listItems"]>>, links: Awaited<ReturnType<Door["links"]>>, files: RenderFiles) => { response: RenderResponse; fill: Fill | null };
 
 /**
  * 요청 한도(걸음 9c): 한도 값과, 앞에 선 프록시 수(hops). hops가 null이면 부른 주소를 믿을 수 없어 주소 한도를 세지 않는다
@@ -277,8 +277,8 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         await d.countRender(caller).catch((e: unknown) => console.error(`neuron: 주입 요청을 세지 못했어요(${caller.org}): ${e instanceof Error ? e.message : String(e)}`));
         const [items, links, files] = await Promise.all([d.listItems(caller), d.links(caller), d.renderFiles(caller)]);
         const drawn = render(v, items, links, files);
-        // 채운 길을 센다(옛 길을 걷는 조건): 세기가 실패해도 그리기는 그대로 준다
-        await d.countFill(caller, drawn.fill).catch((e: unknown) => console.error(`neuron: 그리기 채우기를 세지 못했어요(${caller.org}): ${e instanceof Error ? e.message : String(e)}`));
+        // 못 그린 것(unread)을 센다: 세기가 실패해도 그리기는 그대로 준다
+        if (drawn.fill) await d.countFill(caller, drawn.fill).catch((e: unknown) => console.error(`neuron: 그리기 채우기를 세지 못했어요(${caller.org}): ${e instanceof Error ? e.message : String(e)}`));
         return send(res, 200, drawn.response);
       }
       if (caller.readOnly && req.method !== "GET") return send(res, 403, { error: "읽기만 허락한 확인표예요(scope read)" });

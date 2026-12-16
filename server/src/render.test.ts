@@ -17,7 +17,7 @@ import type { DocSource, Ports } from "../../src/setup/ports";
 import { renderDiff } from "../../src/setup/use-cases/render-diff";
 import { orgPrint, renderDiffServer, renderOn } from "../../src/setup/use-cases/render-on";
 import { openFile } from "./file";
-import { fillDraw } from "./fill";
+import { fillDraw, NO_BUNDLE } from "./fill";
 import type { Renderer } from "./http";
 
 const KEY = "local-file-key-0123456789abcdefghijkl";
@@ -32,7 +32,7 @@ const draw = { modules: [mod], agents: {} };
 const bundled = { read: (p: string) => (p === "package.json" ? JSON.stringify({ version: "9.9.9" }) : null), list: () => [] };
 const ORG = { name: "o" };
 const sha256Hex = (t: string) => createHash("sha256").update(t).digest("hex");
-const render: Renderer = (req, items, links, files) => fillDraw("package", files, bundled, (b) => renderOn(req, { items, links, bundled: b, version: "9.9.9", org: orgPrint(ORG, sha256Hex), tools: [], hash: sha256Hex, draw }));
+const render: Renderer = (req, items, links, files) => fillDraw(files, bundled, (b) => renderOn(req, { items, links, bundled: b, version: "9.9.9", org: orgPrint(ORG, sha256Hex), tools: [], hash: sha256Hex, draw }));
 const ports = (d: DocSource) => ({ files: { read: () => null, list: () => [] }, bundled, docs: () => d, remote: { get: async () => null }, secrets: () => true }) as unknown as Ports;
 
 it("파일 꼴에서 서버 그리기와 자리의 neuron 길 그리기가 같다", async () => {
@@ -41,6 +41,10 @@ it("파일 꼴에서 서버 그리기와 자리의 neuron 길 그리기가 같�
   const base = `http://127.0.0.1:${(f.server.address() as AddressInfo).port}`;
   try {
     expect((await fetch(`${base}/v1/items/d1`, { method: "PUT", headers: hdr, body: JSON.stringify({ kind: "doc", line: "머리", body: { revision: 2, body: "a\nb" } }) })).status).toBe(200);
+    // 받은 묶음이 없으면 서버는 그리지 않는다(꾸러미 사본으로 짐작하지 않는다): 제 파일 항목 하나를 둔다
+    const bare = await (await fetch(`${base}/v1/renders`, { method: "POST", headers: hdr, body: JSON.stringify({ version: "9.9.9", org: orgPrint(ORG, sha256Hex), config: {}, facts: {} }) })).json();
+    expect(bare).toMatchObject({ ok: false, unread: [NO_BUNDLE] });
+    expect((await fetch(`${base}/v1/items/f1`, { method: "PUT", headers: hdr, body: JSON.stringify({ kind: "file", line: "intents/x.md", body: { path: "intents/x.md", text: "x" } }) })).status).toBe(200);
     const bearer = async () => KEY;
     const viaNeuron = await renderDiff({} as DnaConfig, ports(neuronSource(neuronGet(base, bearer))), neuronSource(neuronGet(base, bearer)), [], draw);
     const viaServer = await renderDiffServer({} as DnaConfig, ports(neuronSource(neuronGet(base, bearer))), orgPrint(ORG, sha256Hex), neuronRender(base, bearer), [], draw);
@@ -62,5 +66,5 @@ const picked = doorAt(PACKAGE_ROOT);
 it.runIf(picked.ok && picked.door.entry.startsWith("src/our/"))("이 꾸러미의 입구를 열어 그리기를 단다: 판이 다르면 그리지 않는다", async () => {
   const { openRenderer } = await import("./render");
   const r = await openRenderer();
-  expect(r({ version: "0.0.0-not", org: "0".repeat(64), config: {}, facts: {} }, [], [], { files: {}, unread: [], sources: 0 }).response).toMatchObject({ ok: false, skipped: "version", yours: "0.0.0-not" });
+  expect(r({ version: "0.0.0-not", org: "0".repeat(64), config: {}, facts: {} }, [], [], { files: {}, unread: [], sources: 1 }).response).toMatchObject({ ok: false, skipped: "version", yours: "0.0.0-not" });
 }, 60_000);
