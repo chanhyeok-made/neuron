@@ -13,6 +13,7 @@ import { HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import type { Sql } from "./ports";
 import type { LiveOwners } from "./emer-copy";
 import { type Caller, ID, Refused, WHO } from "./shapes";
+import { numberBookOf, proposalIds } from "./memory-access";
 
 export const ORIGIN_KINDS = ["said", "memory", "feedback", "hand", "import"] as const;
 /** 어디서 왔나(꼭 있다): 사람 말이면 대화와 차례(ref), 다른 조직에서 왔으면 그 조직(org)과 거기서 받은 승인(글로만 남고 세지 않는다) */
@@ -191,6 +192,19 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
     }
   }
   /**
+   * 적용 때의 번호 책 경계(접수 뒤 기다리는 동안 행·범위가 바뀌었을 수 있어 적용 직전에 다시 본다): 건드리는 행이 지금 속한 책, 쓸 범위, 올릴 곳이 모두 책 밖이면 받는다.
+   * 책에 닿으면 버리기만, 그것도 접수 때 정한 범위(그 책)와 지금 행의 책이 같을 때만 받는다(수명 쓸기의 버리기 제안). 막히면 까닭
+   * @intent principle:code.same-check@1 principle:data.no-loss@2
+   */
+  async function crossing(s: Sql, org: string, p: PRow): Promise<string | null> {
+    const draft = p.payload.item as ItemDraft | undefined;
+    const now = await Promise.all(proposalIds(p.payload).map(async (id) => numberBookOf(id, (await item(s, org, id))?.scope_id)));
+    const into = p.action === "promote" ? numberBookOf("", p.payload.to as string) : numberBookOf(draft?.id ?? "", p.scope);
+    if (now.every((b) => b === null) && into === null) return null;
+    if (p.action === "retire" && into !== null && now.every((b) => b === into)) return null;
+    return `번호 책(대화 기억) 경계를 넘는 제안이라 적용하지 않고 닫아요: ${p.id}`;
+  }
+  /**
    * 판정을 따라 쓰기: 차례가 오면 "승인 바람"(wanted) 사건, 기한이 지나 알리기만이면 overdue, 받음이면 적용과 accepted, 끝나면 그 사건, 다음 기한.
    * 사건은 (제안, 종류, 단계)마다 한 번이라 여러 번 불러도 같다
    */
@@ -199,11 +213,16 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
     const t = turnOf(date(p.created_at), p.line!.steps, votesOf(vs), await now(s));
     const c = await chainOf(s, org, p.scope);
     const people = await peopleOf(s, org, c?.chain ?? [ORG_SCOPE], c?.owner ?? null, live);
-    const out = turnOutOf(t, people, p.by, vs);
+    let out = turnOutOf(t, people, p.by, vs);
     if (out.state === "waiting") {
       await event(s, org, "wanted", p.id, out.stage, { to: out.waitingOn, approvers: out.approvers, need: out.need });
       if (out.overdue) await event(s, org, "overdue", p.id, out.stage, { to: out.waitingOn });
-    } else if (out.state === "accepted") { if (await event(s, org, "accepted", p.id, -1)) await apply(s, org, p); }
+    } else if (out.state === "accepted") {
+      // 받았어도 적용 때 경계를 넘으면 적용하지 않고 닫는다(닫힘은 끝 사건이라 제안함에서 빠지고, 보기는 이 사건을 따른다)
+      const why = await crossing(s, org, p);
+      if (why === null) { if (await event(s, org, "accepted", p.id, -1)) await apply(s, org, p); }
+      else { await event(s, org, "closed", p.id, -1, { reason: why }); out = { state: "closed", stage: out.stage, at: out.at }; }
+    }
     else await event(s, org, out.state, p.id, -1);
     await s.query("delete from proposal_due where org_id = $1 and proposal_id = $2", [org, p.id]);
     if (out.state === "waiting" && out.due && !out.overdue) await s.query("insert into proposal_due(org_id, proposal_id, due_at) values ($1, $2, $3)", [org, p.id, out.due]);
@@ -354,7 +373,13 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         const ch = await chainOf(s, c.org, p.scope);
         const people = await peopleOf(s, c.org, ch?.chain ?? [ORG_SCOPE], ch?.owner ?? null, l.live);
         const t = turnOf(date(p.created_at), p.line!.steps, votesOf(vs), await now(s));
-        return { ok: true, proposal: proposalOut(p), turn: turnOutOf(t, people, p.by, vs), votes, you: rightOf(t, p, people, c.who, vs) } as const;
+        let turn = turnOutOf(t, people, p.by, vs);
+        // 받음이어도 적용 때 경계로 닫았으면(settle의 crossing) 닫힘이 사실이다
+        if (turn.state === "accepted") {
+          const [shut] = await s.query<{ at: Date | string }>("select at from events where org_id = $1 and proposal_id = $2 and kind = 'closed'", [c.org, id]);
+          if (shut) turn = { state: "closed", stage: turn.stage, at: iso(date(shut.at)) };
+        }
+        return { ok: true, proposal: proposalOut(p), turn, votes, you: rightOf(t, p, people, c.who, vs) } as const;
       });
     },
     /** 제안함: 아직 기다리는 제안과 지금 누구 차례인가, 부르는 계정이 낼 수 있는 것(you). mine이면 부르는 계정이 지금 표를 낼 수 있는 것만 */

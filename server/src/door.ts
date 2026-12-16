@@ -7,8 +7,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX } from "../../src/contracts/memory";
-import { isNumberBook, itemAccess, memoryAccess, numberBookOf } from "./memory-access";
-import { approval, type ProposalIn, type Proposed } from "./approval";
+import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, payloadIdsOnly, proposalIds } from "./memory-access";
+import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
@@ -213,6 +213,15 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   /** 관계 줄의 양 끝(id)의 범위: 번호 책 판정에 쓴다 */
   const scopesOf = async (s: Sql, org: string, ids: readonly string[]) =>
     new Map((ids.length ? await s.query<{ id: string; scope_id: string | null }>("select id, scope_id from items where org_id = $1 and id = any($2::text[])", [org, [...new Set(ids)]]) : []).map((r) => [r.id, r.scope_id]));
+  /**
+   * 제안을 부르는 쪽에 보일 모양으로(보기·제안함·내보내기가 같이 쓰는 한 곳): 범위·대상 행·올릴 곳 가운데 볼 수 없는 번호 책이 있으면 몸을 id만 남긴다(승인자 예외, payloadIdsOnly)
+   * @intent principle:code.same-check@1
+   */
+  const shownProposals = async <P extends { scope: string | null; payload: Record<string, unknown> }>(s: Sql, c: Caller, ps: readonly P[]): Promise<P[]> => {
+    const see = sees(c), at = await scopesOf(s, c.org, ps.flatMap((p) => proposalIds(p.payload)));
+    const hidden = (p: P) => !see("", p.scope) || (typeof p.payload.to === "string" && !see("", p.payload.to)) || proposalIds(p.payload).some((id) => !see(id, at.get(id) ?? null));
+    return ps.map((p) => (hidden(p) ? { ...p, payload: payloadIdsOnly(p.payload) } : p));
+  };
   /** 책 하나의 수명 판정(GET lifecycle과 수명 쓸기가 같이 쓰는 한 곳). 책이 없으면 막고, 수명 항목이 틀리면 까닭과 함께 막는다 */
   const bookLife = async (s: Sql, org: string, book: string): Promise<({ ok: true } & LifecycleOut) | { ok: false; blocked: true; reason?: string }> => {
     const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = $3)", [org, book, LIFECYCLE_ID]);
@@ -313,9 +322,24 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     async propose(c: Caller, input: ProposalIn): Promise<Proposed> {
       const ids = [input.id, input.item?.id, ...(input.from ?? [])].filter((x): x is string => typeof x === "string");
       const at = await asOrg(c.org, (s) => scopesOf(s, c.org, ids));
-      // 새 항목이 들어갈 범위(더하기·합치기)와, 건드리는 행마다 있던 범위로 판정한다
-      const denied = [itemAccess(c, input.item?.id ?? "", input.scope ?? c.scope ?? null), ...ids.map((id) => itemAccess(c, id, at.get(id) ?? null))].find((x) => x !== null);
-      return denied ? { ok: false, blocked: true, reason: denied } : approvals.propose(c, input);
+      // 새 항목이 들어갈 범위(더하기·합치기·정책), 올릴 곳, 건드리는 행마다 있던 범위 가운데 번호 책이 있으면 누구의 제안이든 받지 않는다:
+      // 대화 기억은 그 대화로 좁힌 표가 메모리 길로 바로 쓰고, 제안은 그 표가 아닌 승인자가 받아 적용하므로 경계를 넘는다
+      const books = [numberBookOf(input.item?.id ?? "", input.scope ?? c.scope ?? null), numberBookOf("", input.to), ...ids.map((id) => numberBookOf(id, at.get(id) ?? null))];
+      if (books.some((b) => b !== null)) return { ok: false, blocked: true, reason: "번호 책(대화 기억) 행은 제안으로 바꾸지 않아요: 그 대화로 좁힌 표가 메모리 길(/v1/memory)로 써요" };
+      return approvals.propose(c, input);
+    },
+    /** 제안 하나(볼 수 없는 번호 책에 닿으면 몸은 id만) */
+    async proposal(c: Caller, id: string): Promise<ProposalGot> {
+      const got = await approvals.proposal(c, id);
+      if (!got.ok) return got;
+      const [proposal] = await asOrg(c.org, (s) => shownProposals(s, c, [got.proposal]));
+      return { ...got, proposal: proposal! };
+    },
+    /** 제안함(볼 수 없는 번호 책에 닿으면 몸은 id만). 사건(events)의 data는 차례·승인자·까닭만 실어 행의 글·값이 없다 */
+    async proposals(c: Caller, mine = false) {
+      const xs = await approvals.proposals(c, mine);
+      const ps = await asOrg(c.org, (s) => shownProposals(s, c, xs.map((x) => x.proposal)));
+      return xs.map((x, i) => ({ ...x, proposal: ps[i]! }));
     },
     /**
      * 열쇠 내기: 원문은 이때 한 번만 돌려주고 DB에는 해시만 둔다. raw를 주면 그 원문의 해시만 저장한다(금고가 만든 값을 안 보고 등록하는 길).
@@ -502,6 +526,9 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         // 있던 행이 번호 책에 있으면(범위 칸을 비워 보내도 범위는 남는다) 그 책의 판정을 따른다: 쓰기 전에 막아 아무것도 바꾸지 않는다
         const deniedOld = before ? itemAccess(c, before.id, before.scope_id) : null;
         if (deniedOld) throw new Refused(deniedOld);
+        // 범위를 말하지 않으면 있던 범위가 남는다(아래 coalesce): 그 결과가 번호 책 경계를 넘으면 막는다
+        const moved = before ? bookMove(it.id, before.scope_id, it.scope ?? c.scope ?? before.scope_id) : null;
+        if (moved) throw new Refused(moved);
         const [row] = await s.query<Row>(
           `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
            on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = coalesce(excluded.scope_id, items.scope_id), rev = items.rev + 1, updated_at = now()
@@ -543,6 +570,9 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           if (b && b.kind === it.kind && b.line === it.line && b.scope_id === it.scope && same(b.body, it.body)) { if (it.kind === MEMORY_KIND) n.same++; continue; }
           // 범위가 비어 있는 같은 id는 이 책이 거둔다(범위 없는 쓰기가 비운 것을 되돌린다), 다른 범위에 있으면 막는다
           if (b && b.scope_id !== null && b.scope_id !== it.scope) throw new Error(`id ${it.id}가 이미 다른 범위(${b.scope_id ?? "없음"})에 있어요`);
+          // 범위가 빈 공용 행을 번호 책이 거두면 남의 눈에서 사라진다: 번호 책 경계를 넘는 거둠은 막는다(책 id로 시작하는 행은 같은 책이라 거둔다)
+          const moved = b ? bookMove(it.id, b.scope_id, it.scope) : null;
+          if (moved) throw new Refused(moved);
           const [row] = await s.query<Row>(
             `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
              on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = excluded.scope_id, rev = items.rev + 1, updated_at = now()
@@ -882,7 +912,10 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      */
     async renderFiles(c: Caller): Promise<RenderFiles> {
       return asOrg(c.org, async (s) => {
-        const own = await s.query<{ id: string; kind: string; body: Record<string, unknown> }>("select id, kind, body from items where org_id = $1 and kind = $2 order by id", [c.org, FILE_KIND]);
+        // 볼 수 없는 번호 책의 파일 항목은 그리기 입력에 넣지 않는다(공용 길과 같은 판정)
+        const see = sees(c);
+        const own = (await s.query<{ id: string; kind: string; body: Record<string, unknown>; scope_id: string | null }>("select id, kind, body, scope_id from items where org_id = $1 and kind = $2 order by id", [c.org, FILE_KIND]))
+          .filter((r) => see(r.id, r.scope_id)).map(({ id, kind, body }) => ({ id, kind, body }));
         const sources: FileSource[] = [{ at: "제 조직", items: own }];
         for (const r of await receiptsIn(s, c.org)) {
           const at = `${r.from}/${r.bundle}`;
@@ -914,8 +947,15 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         const see = sees(c), scope = new Map(rows.items.map((r) => [String(r.id), (r.scope_id ?? null) as string | null]));
         const ok = (id: unknown) => see(String(id), scope.get(String(id)) ?? null);
         rows.items = rows.items.filter((r) => ok(r.id));
-        rows.item_changes = rows.item_changes.filter((r) => ok(r.item_id));
+        // 관계를 바꾼 기록은 줄 목록(before/after의 links)을 싣는다: 볼 수 없는 행으로 가는 줄은 기록에서도 뺀다(지운 행은 id 머리로 판정)
+        const linksSeen = (v: unknown) => {
+          const o = v as { links?: unknown } | null;
+          return o && typeof o === "object" && Array.isArray(o.links) ? { ...o, links: o.links.filter((l: { to?: unknown }) => ok(l?.to)) } : v;
+        };
+        rows.item_changes = rows.item_changes.filter((r) => ok(r.item_id)).map((r) => ({ ...r, before: linksSeen(r.before), after: linksSeen(r.after) }));
         rows.links = rows.links.filter((r) => ok(r.from_id) && ok(r.to_id));
+        // 제안은 보기·제안함과 같은 모양으로(볼 수 없는 번호 책에 닿으면 몸은 id만)
+        rows.proposals = await shownProposals(s, c, rows.proposals as { scope: string | null; payload: Record<string, unknown> }[]);
         const [{ at }] = await s.query<{ at: string }>("select to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as at") as [{ at: string }];
         return { ok: true, export: exportOf(c.org, at, rows) } as const;
       });

@@ -45,3 +45,31 @@ export function itemAccess(c: Caller, id: string, scope: string | null | undefin
   if (c.who === undefined && c.scope === undefined && c.number === undefined) return null;
   return memoryAccess(c, book);
 }
+
+/**
+ * 한 행이 번호 책 경계를 넘나(쓰기 전 판정): 있던 범위와 쓸 범위가 다른 책이거나 책 안팎이면 까닭, 같으면 null.
+ * 공용 행을 책으로 끌어오면 남의 눈에서 사라지고, 책 행을 밖으로 내면 대화 기억이 조직에 퍼진다. 기다리던 제안도 그 사이에 경계를 넘지 못하게 하는 한 곳이다
+ * @intent principle:code.same-check@1 principle:data.no-loss@2
+ */
+export function bookMove(id: string, from: string | null | undefined, to: string | null | undefined): string | null {
+  const a = numberBookOf(id, from), b = numberBookOf(id, to);
+  return a === b ? null : `번호 책(대화 기억) 안팎으로 행을 옮기지 않아요: ${id} (${a ?? "책 밖"} → ${b ?? "책 밖"})`;
+}
+
+/** 제안 몸이 건드리는 행 id(대상·초안·합칠 행). 올릴 곳(to)은 범위라 따로 본다 */
+export function proposalIds(payload: Record<string, unknown>): string[] {
+  const item = payload.item as { id?: unknown } | undefined;
+  return [payload.id, item?.id, ...(Array.isArray(payload.from) ? payload.from : [])].filter((x): x is string => typeof x === "string");
+}
+
+/**
+ * 볼 수 없는 번호 책에 닿는 제안의 몸은 id만 남긴다(승인자 예외): 수명 쓸기의 버리기 제안을 정책 승인자가 정하려면 어느 행인지(행 id·책 id·기한)는 알아야 하지만,
+ * 그 행의 글·값은 그 대화로 좁힌 표만 본다
+ */
+export function payloadIdsOnly(payload: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of ["id", "to", "from"]) if (k in payload) out[k] = payload[k];
+  const item = payload.item as { id?: unknown; kind?: unknown } | undefined;
+  if (item && typeof item === "object") out.item = { id: item.id, kind: item.kind };
+  return out;
+}

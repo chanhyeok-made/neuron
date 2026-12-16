@@ -5,9 +5,10 @@ import { door } from "./door";
 import { migrate } from "./migrate";
 
 const engine = ENGINES.find((e) => e.name === "pglite")!;
-let d: ReturnType<typeof door>, close: () => Promise<void>;
+let d: ReturnType<typeof door>, close: () => Promise<void>, owner: Awaited<ReturnType<typeof engine.open>>["owner"];
 beforeAll(async () => {
   const p = await engine.open();
+  owner = p.owner;
   await migrate(p.owner);
   d = door(await p.app());
   await d.createOrg("org-a");
@@ -144,4 +145,72 @@ it("공용 항목 길은 번호 책 행을 그 대화로 좁힌 표·서비스 �
   expect(put).toMatchObject({ line: "이름은 미나(확인)", scope: book });
   // 서비스 열쇠는 모두 본다
   expect(await listJson({ org } as typeof mine)).toEqual(expect.arrayContaining([book, f.id, other]));
+});
+
+/**
+ * 파생 사본과 지연 쓰기도 같은 판정이다: 내보내기의 관계 바뀐 기록, 그리기 파일 입력, 제안(접수·적용 때·보기·제안함·내보내기).
+ * 번호 책 행은 제안으로 바꾸지 않고(메모리 길로만), 수명 쓸기의 버리기 제안만 승인자가 행 id로 정한다(몸은 id만 보인다).
+ * 기다리는 제안이 경계를 넘는 길(공용 행을 책으로 옮기기·거두기)은 막히고, 그래도 넘었으면 적용하지 않고 닫는다
+ * @intent principle:code.same-check@1 principle:code.server-judges@1
+ */
+it("번호 책 행은 관계 기록·그리기 파일·제안에서도 그 대화로 좁힌 표·서비스 열쇠에만 닿는다", async () => {
+  const org = "org-d", n = "2436578f8e609129", ca = "eeeeeeeeeeeeeeeeeeee", cb = "ffffffffffffffffffff";
+  await d.createOrg(org);
+  await d.putMember({ org }, "npc", "agent", [{ scope: "", role: "owner" }]);
+  await d.putMember({ org }, "boss", "person", [{ scope: "", role: "admin" }]);
+  const book = `number:${n}.${ca}`, fid = `${book}:f-old`;
+  const mine = { org, who: "npc", number: n, conv: ca }, wrong = { org, who: "npc", number: n, conv: cb }, member = { org, who: "npc" }, boss = { org, who: "boss" };
+  await d.importMemory(mine, book, "소개", [{ id: fid, title: "이름은 미나", values: { 날짜: "2000-01-01" } }]);
+  await d.putItem(mine, { id: `${book}:file`, kind: "file", line: "비밀 파일", body: { path: "skills/secret.md", text: "미나의 파일" } });
+  await d.putItem({ org }, { id: "doc-1", kind: "doc", line: "공용 글" });
+  await d.putLinks({ org }, "doc-1", [{ name: "about", to: fid, rev: null }]);
+  await d.putLinks({ org }, "doc-1", []);
+  const json = async (c: typeof mine | typeof member) => { const e = await d.exportOrg(c); if (!e.ok) throw new Error(e.reason); return JSON.stringify({ ...e.export, at: null }); };
+
+  // (a) 관계를 바꾼 기록의 줄 목록에도 볼 수 없는 행 id가 없다(서비스 열쇠 내보내기엔 그대로 있다)
+  for (const c of [wrong, member]) expect(await json(c)).not.toContain(fid);
+  expect(await json({ org } as typeof member)).toContain(fid);
+  // (b) 그리기 파일 입력에 남의 대화 책 파일이 없고, 그 대화로 좁힌 표에는 있다
+  for (const c of [wrong, member]) expect(JSON.stringify(await d.renderFiles(c))).not.toContain("미나의 파일");
+  expect((await d.renderFiles(mine)).files["skills/secret.md"]).toBe("미나의 파일");
+
+  // (c) 접수: 번호 책 행·범위에 닿는 제안은 누구도(그 대화 표도) 내지 않는다
+  const before = await json({ org } as typeof member);
+  for (const c of [mine, wrong, member]) {
+    expect(await d.propose(c, { action: "edit", item: { id: fid, kind: "memory", line: "바꿈" }, origin: { kind: "hand" } })).toMatchObject({ ok: false, reason: expect.stringContaining("제안으로") });
+    expect(await d.propose(c, { action: "add", item: { id: "x-1", kind: "memory", line: "몰래" }, scope: book, origin: { kind: "hand" } })).toMatchObject({ ok: false });
+  }
+  // 경계 넘기(기다리는 제안이 건너가는 길): 공용 행을 책으로 옮기거나 거두지 못하고, 막힌 쓰기는 아무것도 바꾸지 않는다
+  await d.putItem({ org }, { id: "doc-2", kind: "doc", line: "공용 둘" });
+  await d.putItem(mine, { id: "m-in", kind: "note", line: "책 안 행", scope: book });
+  const pend = await d.propose(member, { action: "edit", item: { id: "doc-2", kind: "doc", line: "제안한 글" }, origin: { kind: "hand" } });
+  if (!pend.ok) throw new Error(pend.reason);
+  const held = await json({ org } as typeof member);
+  await expect(d.putItem(mine, { id: "doc-2", kind: "doc", line: "내 기억", scope: book })).rejects.toThrow(/번호 책/);
+  await expect(d.putItem({ org }, { id: "m-in", kind: "note", line: "밖으로", scope: "" })).rejects.toThrow(/번호 책/);
+  await expect(d.importMemory(mine, book, "소개", [{ id: "doc-2", title: "거둠", values: {} }])).rejects.toThrow(/번호 책/);
+  expect(await json({ org } as typeof member)).toBe(held);
+  expect(before).not.toBe(held);
+  // 적용 때: 그래도 행이 책으로 넘어갔으면(여기선 DB로 바로 옮겨 흉내) 받아도 적용하지 않고 닫는다
+  await owner.tx(async (s) => {
+    await s.query("select set_config('neuron.org', $1, true)", [org]);
+    expect(await s.query("update items set scope_id = $1 where org_id = $2 and id = 'doc-2' returning id", [book, org])).toHaveLength(1);
+  });
+  expect(await d.vote(boss, pend.id, { decision: "approve" })).toMatchObject({ ok: true, turn: { state: "closed" } });
+  expect(await d.proposal(boss, pend.id)).toMatchObject({ ok: true, turn: { state: "closed" } });
+  const kept = await d.getItem(mine, "doc-2");
+  expect(kept.ok && [kept.item.line, kept.item.scope]).toEqual(["공용 둘", book]);
+  expect(await d.events({ org }, 0, pend.id)).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "closed", data: { reason: expect.stringContaining("번호 책") } })]));
+
+  // 승인자 예외: 수명 쓸기의 버리기 제안은 승인자에게 행 id만 보이고(글·값은 없다), 받으면 그 책 행을 버린다
+  await d.putItem({ org }, { id: "lifecycle:memory", kind: "lifecycle", line: "메모리 수명", body: { ttlDays: 10, propose: true } });
+  await d.lifecycleSweep();
+  const [life] = (await d.proposals(boss)).filter((x) => x.proposal.by === "neuron-lifecycle");
+  if (!life) throw new Error("수명 제안이 없어요");
+  expect(life.proposal.payload).toEqual({ id: fid });
+  expect(JSON.stringify(await d.proposals(boss))).not.toContain("미나");
+  expect(await d.vote(boss, life.proposal.id, { decision: "approve" })).toMatchObject({ ok: true, turn: { state: "accepted" } });
+  const gone = await d.getItem(mine, fid);
+  expect(gone.ok && gone.item.body.state).toBe("retired");
+  for (const c of [wrong, member]) expect(await json(c)).not.toContain("미나");
 });
