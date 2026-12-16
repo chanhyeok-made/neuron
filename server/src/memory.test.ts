@@ -145,6 +145,12 @@ it("공용 항목 길은 번호 책 행을 그 대화로 좁힌 표·서비스 �
   expect(put).toMatchObject({ line: "이름은 미나(확인)", scope: book });
   // 서비스 열쇠는 모두 본다
   expect(await listJson({ org } as typeof mine)).toEqual(expect.arrayContaining([book, f.id, other]));
+  // 목록 글 사본은 볼 수 있는 책 목록으로 나눈다: 책이 없는 대화들은 대화가 달라도 같은 사본 하나를 받고(대화마다 10MB를 새로 짓지 않게), 제 책이 있는 대화만 따로다
+  const none = { org, who: "npc", number: n, conv: "abababababababababab" };
+  const shared = await d.listItemsJson(bare);
+  expect(await d.listItemsJson(none)).toBe(shared);
+  expect(await d.listItemsJson(member)).toBe(shared);
+  expect(await d.listItemsJson(mine)).not.toBe(shared);
 });
 
 /**

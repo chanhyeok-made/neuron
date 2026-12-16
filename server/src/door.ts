@@ -124,7 +124,7 @@ const PIECE_SQL = "json_build_object('id', id, 'kind', kind, 'line', line, 'body
  */
 type See = (id: string, scope: string | null) => boolean;
 export function itemPieces(read: (org: string, ids?: readonly string[]) => Promise<{ ids: { id: string; rev: number }[]; rows: { id: string; kind: string; rev: number; j: string; scope?: string | null }[] }>) {
-  type Org = { pieces: Map<string, { kind: string; rev: number; j: string; scope: string | null }>; order: string[]; gen: number; running?: Promise<void>; queued?: Promise<void> };
+  type Org = { pieces: Map<string, { kind: string; rev: number; j: string; scope: string | null }>; order: string[]; gen: number; books?: { gen: number; ids: string[] }; running?: Promise<void>; queued?: Promise<void> };
   const orgs = new Map<string, Org>();
   const refresh = async (org: string, o: Org) => {
     const { ids } = await read(org);
@@ -149,7 +149,8 @@ export function itemPieces(read: (org: string, ids?: readonly string[]) => Promi
   return {
     /** 새로 본 뒤의 조각 모음(같은 조직의 새로 보기는 한 줄로) */
     /** see: 부르는 쪽이 볼 수 있는 항목인가(id, 범위). 없으면 모두 */
-    async fresh(org: string): Promise<{ gen: number; text: (kinds?: readonly string[], see?: See) => string; parts: (kinds?: readonly string[], see?: See) => { key: string; text: string }[] }> {
+    /** books: 이 판에 있는 번호 책 id(겹치지 않게, 차례대로). 볼 수 있는 책이 같은 부르는 쪽은 같은 목록을 받는다(사본 열쇠는 이것으로) */
+    async fresh(org: string): Promise<{ gen: number; books: readonly string[]; text: (kinds?: readonly string[], see?: See) => string; parts: (kinds?: readonly string[], see?: See) => { key: string; text: string }[] }> {
       let o = orgs.get(org);
       if (!o) { o = { pieces: new Map(), order: [], gen: 0 }; orgs.set(org, o); }
       const cur = o;
@@ -160,8 +161,14 @@ export function itemPieces(read: (org: string, ids?: readonly string[]) => Promi
         await q;
       } else await start(org, cur);
       const gen = cur.gen, order = cur.order, pieces = cur.pieces;
+      if (cur.books?.gen !== gen) {
+        const set = new Set<string>();
+        for (const id of order) { const b = numberBookOf(id, pieces.get(id)?.scope); if (b !== null) set.add(b); }
+        cur.books = { gen, ids: [...set].sort() };
+      }
       return {
         gen,
+        books: cur.books.ids,
         text: (kinds, see) => {
           const want = kinds?.length ? new Set(kinds) : undefined;
           const parts: string[] = [];
@@ -1022,11 +1029,12 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      * 그동안 이벤트 루프가 막혀 같은 때의 다른 길까지 1초를 넘었다(운영 지연 재기 2026-12-13~14). 칸 이름은 itemOf와 같다
      */
     async listItemsJson(c: Caller, kinds?: readonly string[]): Promise<ItemsJson> {
-      // 볼 수 있는 행은 부르는 쪽(서비스·범위·번호·대화)마다 달라 사본도 그 넷으로 나눈다
-      const service = c.who === undefined && c.scope === undefined && c.number === undefined;
-      const key = JSON.stringify([c.org, [...(kinds ?? [])].sort(), service ? null : [c.scope ?? null, c.number ?? null, c.conv ?? null]]);
+      // 부르는 쪽마다 다른 것은 볼 수 있는 번호 책뿐이라(itemAccess는 책 하나로 정해진다) 사본은 볼 수 있는 책 목록으로 나눈다. 부르는 쪽(대화)마다 나누면
+      // 세션마다 10MB 사본을 새로 지어 메모리가 넘쳐 파드가 잇달아 다시 떴다(운영 2026-12-16 09:55Z~10:56Z, 고장 대화 4f803620b2610b711818)
       const now = await pieces.fresh(c.org);
-      const see = service ? undefined : sees(c);
+      const visible = now.books.filter((b) => itemAccess(c, b, b) === null);
+      const key = JSON.stringify([c.org, [...(kinds ?? [])].sort(), visible.length === now.books.length ? "*" : visible]);
+      const see = visible.length === now.books.length ? undefined : sees(c);
       return itemsJsonCache.get(key, String(now.gen), async () => { let text: string | undefined; return { get text() { return text ??= now.text(kinds, see); }, parts: now.parts(kinds, see) }; });
     },
   };
