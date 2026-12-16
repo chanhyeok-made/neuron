@@ -10,13 +10,15 @@ import { dreamQueue, dreamSize, MEMORY_FOLD_AT, memoryExpired, memoryIndex, type
 export const LIFECYCLE_KIND = "lifecycle", LIFECYCLE_ID = "lifecycle:memory";
 /** 수명 쓸기가 제안을 낼 때 쓰는 계정(기기): 제안한 쪽은 승인자로 세지 않으니 사람의 표가 꼭 있어야 받는다. 바깥 열쇠는 이 이름으로 제안하지 못한다(문의 propose) */
 export const LIFECYCLE_PROPOSER = "neuron-lifecycle";
+/** 제안을 낸 서버 안의 일(제안 표의 maker 칸): 서버만 적고, 바깥 열쇠로 낸 제안은 늘 null이다 */
+export type ServerMaker = "lifecycle";
 /**
- * 수명 쓸기가 그 책에 낸 버리기 제안인가: 낸 쪽·꼬리표·출처(수명 항목#책@기한)가 모두 쓸기의 것이어야 한다.
- * 번호 책 행을 바꾸는 제안 가운데 적용 때 받는 것은 이것뿐이다(접수 때가 아니라 저장된 제안을 적용할 때 본다: 예전에 받아 둔 바깥 제안도 거른다)
- * @intent principle:code.same-check@1
+ * 수명 쓸기가 그 책에 낸 버리기 제안인가. 근거는 서버만 적는 maker 칸이다: 계정명·꼬리표·출처는 바깥 열쇠도 같은 값으로 낼 수 있어(이전 판은 그 계정명도 막지 않았다) 함께 맞아야 할 뿐 근거가 되지 못한다.
+ * 번호 책 행을 바꾸는 제안 가운데 적용 때 받는 것은 이것뿐이다(저장된 제안을 적용할 때 본다: maker 칸이 생기기 전의 제안은 누가 냈는지 모르니 닫힌다)
+ * @intent principle:code.same-check@1 principle:data.no-loss@2
  */
-export function lifecycleRetire(p: { action: string; by: string; tags: readonly string[]; origin: { kind: string; ref?: string } }, book: string): boolean {
-  return p.action === "retire" && p.by === LIFECYCLE_PROPOSER && p.tags.includes(LIFECYCLE_KIND) && p.origin.kind === "memory" && (p.origin.ref ?? "").startsWith(`${LIFECYCLE_ID}#${book}@`);
+export function lifecycleRetire(p: { action: string; by: string; maker: string | null; tags: readonly string[]; origin: { kind: string; ref?: string } }, book: string): boolean {
+  return p.maker === "lifecycle" && p.action === "retire" && p.by === LIFECYCLE_PROPOSER && p.tags.includes(LIFECYCLE_KIND) && p.origin.kind === "memory" && (p.origin.ref ?? "").startsWith(`${LIFECYCLE_ID}#${book}@`);
 }
 /** 기본 수명 일수: 이만큼 확인되지 않은 사실이 버릴 후보다(틀의 기본값, 조직이 lifecycle 항목으로 바꾼다) */
 export const DEFAULT_TTL_DAYS = 90;

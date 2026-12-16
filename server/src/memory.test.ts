@@ -236,21 +236,30 @@ it("적용 때 번호 책 행을 바꾸는 제안은 수명 쓸기가 낸 버리
     await s.query("set local role none");
     await s.query("select set_config('neuron.org', $1, true)", [org]);
     expect(await s.query("update proposals set scope = $1, payload = $2 where org_id = $3 and id = any($4) returning id", [book, JSON.stringify({ id: fid }), org, forged])).toHaveLength(2);
+    // 이전 판은 계정명 neuron-lifecycle도 막지 않았다: 꼬리표·출처를 베낀 제안은 계정명까지 같게 저장돼 있을 수 있다(낸 쪽 표시 maker는 없다)
+    expect(await s.query("update proposals set by = 'neuron-lifecycle' where org_id = $1 and id = $2 and maker is null returning id", [org, forged[1]])).toHaveLength(1);
   });
+  const changesOf = async (id: string) => (await owner.tx(async (s) => {
+    await s.query("set local role none");
+    return s.query<{ n: number }>("select count(*)::int as n from item_changes where org_id = $1 and item_id = $2", [org, id]);
+  }))[0]!.n;
+  const before = await changesOf(fid);
   for (const id of forged) expect(await d.vote(boss, id, { decision: "approve" })).toMatchObject({ ok: true, turn: { state: "closed" } });
   const kept = await d.getItem(mine, fid);
   expect(kept.ok && kept.item.body.state).toBeUndefined();
+  expect(await changesOf(fid)).toBe(before);
   // 바깥 열쇠는 수명 쓸기의 이름으로 내지 못한다
   expect(await d.propose({ org, who: "neuron-lifecycle" }, { action: "retire", id: "doc-x", origin: { kind: "hand" } })).toMatchObject({ ok: false, reason: expect.stringContaining("수명 쓸기") });
-  // 서버의 수명 쓸기가 낸 버리기는 그대로 받아 적용한다(fid는 위 제안이 있어 쓸기가 다시 내지 않으니 fid2로)
+  // 서버의 수명 쓸기가 낸 버리기는 그대로 받아 적용한다. 낸 쪽 표시 없는 옛 제안은 '이미 냄'으로 세지 않아 fid에도 다시 낸다
   await d.putItem({ org }, { id: "lifecycle:memory", kind: "lifecycle", line: "메모리 수명", body: { ttlDays: 10, propose: true } });
   await d.lifecycleSweep();
-  const [life] = (await d.proposals(boss)).filter((x) => x.proposal.by === "neuron-lifecycle");
-  if (!life) throw new Error("수명 제안이 없어요");
-  expect(life.proposal.payload).toEqual({ id: fid2 });
-  expect(await d.vote(boss, life.proposal.id, { decision: "approve" })).toMatchObject({ ok: true, turn: { state: "accepted" } });
-  const gone = await d.getItem(mine, fid2);
-  expect(gone.ok && gone.item.body.state).toBe("retired");
+  const life = (await d.proposals(boss)).filter((x) => x.proposal.by === "neuron-lifecycle" && !forged.includes(x.proposal.id));
+  expect(life.map((x) => x.proposal.payload).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))).toEqual([{ id: fid }, { id: fid2 }]);
+  for (const x of life) expect(await d.vote(boss, x.proposal.id, { decision: "approve" })).toMatchObject({ ok: true, turn: { state: "accepted" } });
+  for (const id of [fid, fid2]) {
+    const gone = await d.getItem(mine, id);
+    expect(gone.ok && gone.item.body.state).toBe("retired");
+  }
 });
 
 it("내보내기의 바뀐 기록은 그때 사본이 번호 책에 있었으면, 지금 행이 책 밖이어도 그 책을 볼 수 있는 쪽만 받는다", async () => {

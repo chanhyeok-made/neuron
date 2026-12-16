@@ -14,7 +14,7 @@ import type { Sql } from "./ports";
 import type { LiveOwners } from "./emer-copy";
 import { type Caller, ID, Refused, WHO } from "./shapes";
 import { numberBookOf, proposalIds } from "./memory-access";
-import { lifecycleRetire } from "./lifecycle";
+import { lifecycleRetire, type ServerMaker } from "./lifecycle";
 import { lockItemWrites } from "./item-lock";
 
 export const ORIGIN_KINDS = ["said", "memory", "feedback", "hand", "import"] as const;
@@ -36,14 +36,14 @@ export type Right = { vote: boolean; onBehalf: boolean; why: string | null; solo
 export type ProposalGot = { ok: true; proposal: ProposalOut; turn: TurnOut; votes: VoteOut[]; you: Right } | Blocked;
 export type EventOut = { seq: number; kind: string; proposal: string; stage: number | null; data: Record<string, unknown>; at: string };
 
-type PRow = { id: string; scope: string; action: Action; kind: string; tags: string[]; payload: Record<string, unknown>; origin: Origin; by: string; policy_scope: string | null; line: Line | null; blocked: string | null; created_at: Date | string };
+type PRow = { id: string; scope: string; action: Action; kind: string; tags: string[]; payload: Record<string, unknown>; origin: Origin; by: string; maker: ServerMaker | null; policy_scope: string | null; line: Line | null; blocked: string | null; created_at: Date | string };
 type VRow = { stage: number; who: string; decision: "approve" | "reject"; why: string | null; on_behalf: boolean; need: number | null; at: Date | string };
 type IRow = { id: string; kind: string; line: string; body: Record<string, unknown>; scope_id: string | null; rev: number };
 
 const date = (v: Date | string) => (v instanceof Date ? v : new Date(v));
 const iso = (d: Date) => d.toISOString();
 const blocked = (reason?: string): Blocked => (reason ? { ok: false, blocked: true, reason } : { ok: false, blocked: true });
-const PROPOSAL_COLS = "id, scope, action, kind, tags, payload, origin, by, policy_scope, line, blocked, created_at";
+const PROPOSAL_COLS = "id, scope, action, kind, tags, payload, origin, by, maker, policy_scope, line, blocked, created_at";
 const TERMINAL = ["accepted", "rejected", "closed"];
 
 function proposalOut(r: PRow): ProposalOut {
@@ -281,7 +281,7 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
      * 제안: 바뀌는 범위를 정하고(올리기는 받는 넓은 범위), 그 범위의 정책에서 줄 하나를 골라 그 줄을 제안에 그대로 적는다.
      * 맞는 줄이 없으면 조용히 통과시키지 않고 막고(제안은 막힌 까닭과 함께 남고 범위 주인에게 사건), 단계 0개면 바로 받아 적용한다
      */
-    async propose(c: Caller, input: ProposalIn): Promise<Proposed> {
+    async propose(c: Caller, input: ProposalIn, maker: ServerMaker | null = null): Promise<Proposed> {
       const v = proposalIn(input);
       if (typeof v === "string") throw new Error(v);
       if (!c.who) return blocked("제안은 계정이 있는 열쇠로 내요(서비스 열쇠는 계정이 없어요)");
@@ -317,9 +317,9 @@ export function approval(sql: Sql, asOrg: <T>(org: string, fn: (s: Sql) => Promi
         const ch = await chainOf(s, c.org, scope);
         const id = `p-${randomBytes(6).toString("hex")}`;
         const tags = v.tags ?? [];
-        const base = [c.org, id, scope, v.action, kind, JSON.stringify(tags), JSON.stringify(payload), JSON.stringify(v.origin), who] as const;
+        const base = [c.org, id, scope, v.action, kind, JSON.stringify(tags), JSON.stringify(payload), JSON.stringify(v.origin), who, maker] as const;
         const insert = (policyScope: string | null, line: Line | null, why: string | null) =>
-          s.query<PRow>(`insert into proposals(org_id, id, scope, action, kind, tags, payload, origin, by, policy_scope, line, blocked) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${PROPOSAL_COLS}`, [...base, policyScope, line ? JSON.stringify(line) : null, why]);
+          s.query<PRow>(`insert into proposals(org_id, id, scope, action, kind, tags, payload, origin, by, maker, policy_scope, line, blocked) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning ${PROPOSAL_COLS}`, [...base, policyScope, line ? JSON.stringify(line) : null, why]);
         if (!ch) return blocked(`범위가 없어요: ${scope}`);
         const people = await peopleOf(s, c.org, ch.chain, ch.owner, l.live);
         const chain: ChainLink[] = [];

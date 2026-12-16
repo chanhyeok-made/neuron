@@ -675,14 +675,15 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
             const g = await bookLife(s, org, b.id);
             if (!g.ok || !g.propose) continue;
             for (const e of g.expired) {
-              const had = await s.query("select 1 from proposals where org_id = $1 and action = 'retire' and payload->>'id' = $2 and created_at >= $3::date", [org, e.id, e.due]);
+              // 번호 책 행은 쓸기가 낸 제안(maker)만 적용되니, 이미 냈나도 그것만 센다: 적용 때 닫힐 옛 바깥 제안이 정상 수명 제안을 막지 않게
+              const had = await s.query(`select 1 from proposals where org_id = $1 and action = 'retire' and payload->>'id' = $2 and created_at >= $3::date${isNumberBook(b.id) ? " and maker = 'lifecycle'" : ""}`, [org, e.id, e.due]);
               if (!had.length) out.push({ id: e.id, due: e.due, book: b.id });
             }
           }
           return out.slice(0, LIFECYCLE_PROPOSE_MAX);
         });
         for (const e of due) {
-          const p = await approvals.propose({ org, who: LIFECYCLE_PROPOSER }, { action: "retire", id: e.id, tags: [LIFECYCLE_KIND], origin: { kind: "memory", ref: `${LIFECYCLE_ID}#${e.book}@${e.due}` } });
+          const p = await approvals.propose({ org, who: LIFECYCLE_PROPOSER }, { action: "retire", id: e.id, tags: [LIFECYCLE_KIND], origin: { kind: "memory", ref: `${LIFECYCLE_ID}#${e.book}@${e.due}` } }, "lifecycle");
           if (p.ok || p.id) n++;
         }
       }
