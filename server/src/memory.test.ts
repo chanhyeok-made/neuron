@@ -66,6 +66,16 @@ it("범위 열쇠와 번호 확인표는 제 책만 읽고 쓰고, 번호 책은
   const old = await d.getItem({ org }, b.id);
   expect(old.ok && old.item.body).toMatchObject({ values: { 상태: "대체됨" } });
   expect(await d.addFact(npc, mine, "또", b.id)).toMatchObject({ ok: false });
+  // 색인 줄의 짧은 id(행 꼬리 f-…)로도 대체한다: 줄에 실린 것으로 고를 수 있어야 세션이 바꾼다
+  if (!r.ok) throw new Error(r.reason);
+  const tag = r.id.slice(r.id.lastIndexOf(":") + 1);
+  expect(tag).toMatch(/^f-[0-9a-f]+$/);
+  const seen = await d.memorySection(npc, mine);
+  expect(seen.ok && seen.text).toContain(`문어 (`);
+  expect(seen.ok && seen.text).toContain(tag);
+  expect(await d.addFact(npc, mine, "좋아하는 것: 고래", tag)).toMatchObject({ ok: true });
+  const after = await d.memorySection(npc, mine);
+  expect(after.ok && after.text).not.toContain("문어");
   // 같은 번호라도 번호 단위 표(conv 없음)나 다른 대화의 표로는 닿지 않는다
   expect(await d.memorySection({ org, who: "npc", number: n }, mine)).toMatchObject({ ok: false, reason: expect.stringContaining("conv") });
   expect(await d.addFact({ org, who: "npc", number: n }, mine, "몰래")).toMatchObject({ ok: false });
@@ -79,7 +89,7 @@ it("범위 열쇠와 번호 확인표는 제 책만 읽고 쓰고, 번호 책은
   await expect(d.importMemory(npc, theirs, "", [])).rejects.toThrow("그 번호만");
   // 확인표 없는 구성원 열쇠도 번호 책에는 못 닿고, 서비스 열쇠는 닿는다
   expect(await d.memorySection({ org, who: "someone" }, mine)).toMatchObject({ ok: false });
-  expect(await d.memorySection({ org }, mine)).toMatchObject({ ok: true, count: 3 });
+  expect(await d.memorySection({ org }, mine)).toMatchObject({ ok: true, count: 4 });
   // 범위 열쇠는 제 범위의 책만
   expect(await d.memorySection({ org, scope: "book-1" }, "book-1")).toMatchObject({ ok: true });
   expect(await d.memorySection({ org, scope: "book-1" }, "book-2")).toMatchObject({ ok: false });

@@ -6,7 +6,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
-import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX } from "../../src/contracts/memory";
+import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX, rowTag } from "../../src/contracts/memory";
 import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, payloadIdsOnly, proposalIds } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { lockItemWrites } from "./item-lock";
@@ -628,7 +628,9 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         const head = rows.find((r) => r.id === book);
         if (head && head.kind !== MEMORY_BOOK_KIND) return { ok: false, blocked: true, reason: `id ${book}는 메모리 책이 아니에요` } as const;
         const mem = rows.filter((r) => r.kind === MEMORY_KIND && r.scope_id === book);
-        const old = replaces === undefined ? undefined : mem.find((r) => r.id === replaces);
+        // replaces는 행 id 그대로나 색인 줄에 실린 짧은 id(rowTag): 짧은 id가 이 책의 행 둘 이상에 맞으면 고르지 않는다
+        const tagged = replaces === undefined ? [] : mem.filter((r) => r.id === replaces || rowTag(r.id) === replaces);
+        const old = tagged.length === 1 ? tagged[0] : undefined;
         if (replaces !== undefined && (!old || ((old.body as Partial<MemoryItemBody>).values?.[MEMORY_FIELDS.state] ?? MEMORY_STATES.live) !== MEMORY_STATES.live)) return { ok: false, blocked: true, reason: `replaces ${replaces}는 이 책의 쓰는 중인 사실이 아니에요` } as const;
         const put = async (it: ItemIn & { scope: string }, before: Row | undefined) => {
           const [row] = await s.query<Row>(

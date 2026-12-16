@@ -116,12 +116,20 @@ export function foldedIds(rows: readonly MemoryRow[]): Set<string> {
  * 색인 한 줄. 사실은 "- 사실 (날짜, 행 id 앞 8자)"(짐작이면 앞에 "(짐작)"), 묶음은 "- [묶음] 요약 (사실 n개, 날짜, 행 id 앞 8자)"(n은 쓰는 중인 사실만).
  * 행 id 앞부분은 --replaces·--in·show로 가리킬 때 쓴다. rows를 주면 묶음의 사실 수를 센다
  */
+/**
+ * 줄에 싣는 짧은 행 id: 원천 행(UUID)은 앞 8자, 책 안 행(`<책 id>:<꼬리>`, 번호 책의 `number:…:f-…`)은 꼬리. 앞 8자를 쓰면 책 안 행이 모두 같은 글(`number:`)이 되어 고를 수 없었다.
+ * 서버 사실 쓰기(addFact)의 replaces가 이 꼬리를 그 책의 행으로 푼다
+ */
+export function rowTag(id: string): string {
+  const cut = id.lastIndexOf(":");
+  return cut >= 0 ? id.slice(cut + 1) : id.slice(0, 8);
+}
 export function memoryLine(r: MemoryRow, rows?: readonly MemoryRow[]): string {
   const date = memoryDate(r);
-  if (!isBundle(r)) return `- ${r.values[MEMORY_FIELDS.check] === MEMORY_CHECKS.guess ? "(짐작) " : ""}${r.title} (${[date, r.id.slice(0, 8)].filter(Boolean).join(", ")})`;
+  if (!isBundle(r)) return `- ${r.values[MEMORY_FIELDS.check] === MEMORY_CHECKS.guess ? "(짐작) " : ""}${r.title} (${[date, rowTag(r.id)].filter(Boolean).join(", ")})`;
   const live = new Set(liveMemory(rows ?? []).filter((x) => !isBundle(x)).map((x) => x.id));
   const n = membersOf(r).filter((id) => !rows || live.has(id)).length;
-  return `- [묶음] ${r.title} (${[`사실 ${n}개`, date, r.id.slice(0, 8)].filter(Boolean).join(", ")})`;
+  return `- [묶음] ${r.title} (${[`사실 ${n}개`, date, rowTag(r.id)].filter(Boolean).join(", ")})`;
 }
 /**
  * 줄의 새로움: 사실은 더한 때, 묶음은 묶음을 만든 때·요약을 맞춘 날·안에 든 사실을 더한 때 가운데 가장 늦은 것(새 사실을 넣은 묶음은 새 줄이다).
