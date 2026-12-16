@@ -23,3 +23,25 @@ export function memoryAccess(c: Caller, book: string): string | null {
 }
 
 export const isNumberBook = (book: string) => NUMBER_BOOK.test(book);
+
+/**
+ * 항목 하나가 번호 책에 속하면 그 책 id, 아니면 null. 범위(scope)가 번호 책이거나 id가 번호 책 id로 시작하면(책 머리·사실 행 `<책>:f-…`) 속한다.
+ * 모양이 틀린 `number:`도 번호 책 자리로 세어(그대로 돌려 memoryAccess가 막게) 짐작으로 열어 두지 않는다
+ */
+const BOOK_HEAD = /^(number:[0-9a-f]{16}\.[0-9a-f]{20})(?::|$)/;
+export function numberBookOf(id: string, scope: string | null | undefined): string | null {
+  for (const v of [scope, id]) if (v?.startsWith(NUMBER_BOOK_PREFIX)) return BOOK_HEAD.exec(v)?.[1] ?? v;
+  return null;
+}
+
+/**
+ * 공용 항목 길(항목 읽기·쓰기·목록·색인·관계·그리기·내보내기·제안)의 판정 한 곳: 번호 책에 속한 항목은 그 책의 memoryAccess를 그대로 따른다.
+ * 메모리 전용 길과 공용 길이 같은 행을 다루므로 같은 판정에서 나온다. 조직 서비스 열쇠는 모든 행에 닿는다(memoryAccess와 같다)
+ * @intent principle:code.same-check@1 principle:code.server-judges@1
+ */
+export function itemAccess(c: Caller, id: string, scope: string | null | undefined): string | null {
+  const book = numberBookOf(id, scope);
+  if (book === null) return null;
+  if (c.who === undefined && c.scope === undefined && c.number === undefined) return null;
+  return memoryAccess(c, book);
+}

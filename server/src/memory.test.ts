@@ -84,3 +84,64 @@ it("범위 열쇠와 번호 확인표는 제 책만 읽고 쓰고, 번호 책은
   expect(await d.memorySection({ org, scope: "book-1" }, "book-2")).toMatchObject({ ok: false });
   expect(await d.memoryLifecycle({ org, scope: "book-1" }, "book-2")).toMatchObject({ ok: false });
 });
+
+/**
+ * 공용 항목 길(항목 읽기·쓰기·목록·색인·관계·내보내기·묶음·제안)도 번호 책 행에는 메모리 길과 같은 판정(itemAccess→memoryAccess)을 쓴다:
+ * 범위 밖 쪽은 읽기에서 빠지고 쓰기는 막히며 막힌 쓰기는 아무것도 바꾸지 않고, 그 대화로 좁힌 표는 그대로 읽고 쓴다
+ * @intent principle:code.same-check@1 principle:code.server-judges@1
+ */
+it("공용 항목 길은 번호 책 행을 그 대화로 좁힌 표·서비스 열쇠에만 보이고 쓰게 한다", async () => {
+  const org = "org-c", n = "1436578f8e609129", ca = "cccccccccccccccccccccccc".slice(0, 20), cb = "dddddddddddddddddddd";
+  await d.createOrg(org);
+  await d.putMember({ org }, "npc", "agent", [{ scope: "", role: "owner" }]);
+  const book = `number:${n}.${ca}`, other = `number:${n}.${cb}`;
+  const mine = { org, who: "npc", number: n, conv: ca }, wrong = { org, who: "npc", number: n, conv: cb }, bare = { org, who: "npc", number: n }, member = { org, who: "npc" };
+  const f = await d.addFact(mine, book, "이름은 미나");
+  if (!f.ok) throw new Error(f.reason);
+  await d.addFact(wrong, other, "이름은 준");
+  await d.putItem({ org }, { id: "doc-1", kind: "doc", line: "공용 글" });
+  await d.putLinks({ org }, "doc-1", [{ name: "about", to: f.id, rev: null }]);
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
+  const listJson = async (c: typeof mine | typeof bare | typeof member) => ids(JSON.parse((await d.listItemsJson(c)).text));
+
+  for (const c of [wrong, bare, member]) {
+    // 읽기: 빠지고(없는 행과 같게), 목록·색인·관계·내보내기에도 없다
+    expect(await d.getItem(c, f.id)).toEqual({ ok: false, blocked: true });
+    expect(await d.getItem(c, book)).toEqual({ ok: false, blocked: true });
+    expect(ids(await d.listItems(c))).not.toContain(f.id);
+    expect(await listJson(c)).not.toContain(f.id);
+    expect(ids(await d.index(c))).not.toContain(book);
+    expect((await d.links(c)).map((l) => l.to)).not.toContain(f.id);
+    const ex = await d.exportOrg(c);
+    if (!ex.ok) throw new Error(ex.reason);
+    expect(JSON.stringify(ex.export)).not.toContain("미나");
+    // 쓰기: 막히고 행·바뀐 기록·관계가 그대로다
+    const before = await d.exportOrg({ org });
+    await expect(d.putItem(c, { id: f.id, kind: "memory", line: "몰래" })).rejects.toThrow(/번호 책/);
+    await expect(d.putItem(c, { id: "sneak", kind: "memory", line: "몰래", scope: book })).rejects.toThrow(/번호 책/);
+    await expect(d.putItem(c, { id: `${book}:f-sneak`, kind: "memory", line: "몰래" })).rejects.toThrow(/번호 책/);
+    expect(await d.putLinks(c, f.id, [])).toMatchObject({ ok: false });
+    // 보이는 줄만 바꾸는 쓰기는 되고, 보이지 않는 줄은 지우지 않는다
+    expect(await d.putLinks(c, "doc-1", [])).toMatchObject({ ok: true, removed: 0 });
+    expect(await d.putLinks(c, "doc-1", [{ name: "x", to: f.id, rev: null }])).toMatchObject({ ok: false });
+    expect(await d.propose(c, { action: "retire", id: f.id, origin: { kind: "hand" } })).toMatchObject({ ok: false, reason: expect.stringContaining("번호 책") });
+    expect(await d.propose(c, { action: "add", item: { id: "sneak2", kind: "memory", line: "몰래" }, scope: book, origin: { kind: "hand" } })).toMatchObject({ ok: false });
+    expect(await d.publishBundle(c, "pub", { pick: { ids: [f.id] }, note: "x" })).toMatchObject({ ok: false });
+    const after = await d.exportOrg({ org });
+    if (!before.ok || !after.ok) throw new Error("내보내기 실패");
+    const tables = (e: typeof before.export) => JSON.stringify({ ...e, at: null });
+    expect(tables(after.export)).toBe(tables(before.export));
+  }
+
+  // 그 대화로 좁힌 표는 공용 길로도 제 책을 읽고 쓴다(남의 대화 책은 여전히 빠진다)
+  const got = await d.getItem(mine, f.id);
+  expect(got.ok && got.item.line).toBe("이름은 미나");
+  expect(await listJson(mine)).toEqual(expect.arrayContaining([book, f.id]));
+  expect(await listJson(mine)).not.toContain(other);
+  expect(ids(await d.index(mine))).toContain(book);
+  expect((await d.links(mine)).map((l) => l.to)).toContain(f.id);
+  const put = await d.putItem(mine, { id: f.id, kind: "memory", line: "이름은 미나(확인)" });
+  expect(put).toMatchObject({ line: "이름은 미나(확인)", scope: book });
+  // 서비스 열쇠는 모두 본다
+  expect(await listJson({ org } as typeof mine)).toEqual(expect.arrayContaining([book, f.id, other]));
+});
