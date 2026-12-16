@@ -453,7 +453,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const [m] = await asOrg(org_id, (s) => s.query<{ kind: string }>("select kind from members where org_id = $1 and who = $2", [org_id, who]));
       if (m?.kind !== a.kind) return { ok: false, reason: `확인표는 ${a.kind}인데 구성원 ${who}는 ${m?.kind ?? "없음"}이에요` };
       if (await emer.gone(org_id)) return { ok: false, reason: GONE };
-      return { ok: true, caller: { org: org_id, who, number: a.number, ...(a.scope === "read" ? { readOnly: true as const } : {}), ...(token ? { assertion: token } : {}) } };
+      return { ok: true, caller: { org: org_id, who, number: a.number, ...(a.conv ? { conv: a.conv } : {}), ...(a.scope === "read" ? { readOnly: true as const } : {}), ...(token ? { assertion: token } : {}) } };
     },
     /** 이 조직을 Emer 조직에 잇는다(서비스 열쇠만, 조직 정본 걸음 4): 이으면 구성원 사본은 확인표가 맞추고 주인 판정은 Emer에서 그때 읽는다 */
     linkEmerOrg(c: Caller, emerOrg: string) {

@@ -1,8 +1,8 @@
 /** 문 안팎이 같이 쓰는 모양(한 곳): 부르는 쪽, 항목 id, 계정 이름 */
 
 /** 부르는 쪽: who가 없는 열쇠는 조직의 서비스 열쇠(들이기·구성원 관리), 제안·표는 who가 있어야 한다. readOnly는 읽기만 허락한 확인표(scope read).
- * assertion은 그 요청에 실린 전화망 확인표 원문(확인한 것): 판정 때 Emer 조직을 그 구성원의 이름으로 읽는다(emer-org.ts). number는 확인표로 든 번호(번호 책 판정이 본다) */
-export type Caller = { org: string; scope?: string; who?: string; number?: string; readOnly?: true; assertion?: string };
+ * assertion은 그 요청에 실린 전화망 확인표 원문(확인한 것): 판정 때 Emer 조직을 그 구성원의 이름으로 읽는다(emer-org.ts). number는 확인표로 든 번호, conv는 확인표가 좁힌 대화(번호 책 판정이 둘 다 본다) */
+export type Caller = { org: string; scope?: string; who?: string; number?: string; conv?: string; readOnly?: true; assertion?: string };
 /** 문이 받지 않은 쓰기·판정(까닭은 밖에 내도 되는 우리 글): 문 밖(http)이 409로 답한다 */
 export class Refused extends Error {}
 /** 전화망 번호(16자리 16진) */

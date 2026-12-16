@@ -30,6 +30,12 @@ describe("전화망 확인표", () => {
     const { sub_kind: _k, ...bare } = base;
     expect(await s.check(token(s.a, "ka", { ...bare, scope: "read" }))).toEqual({ ok: true, who: { number: "0123456789abcdef", kind: "person", scope: "read" } });
   });
+  it("conv 칸은 대화 id 모양일 때만 표에 실리고, 틀린 모양은 막는다", async () => {
+    const s = setup();
+    expect(await s.check(token(s.a, "ka", { ...base, conv: "2e744b524d13dad344dc" }))).toEqual({ ok: true, who: { number: "0123456789abcdef", kind: "agent", scope: "write", conv: "2e744b524d13dad344dc" } });
+    expect(await s.check(token(s.a, "ka", { ...base, conv: "x" }))).toEqual({ ok: false, reason: "bad_conv" });
+    expect(await s.check(token(s.a, "ka", { ...base, conv: 7 }))).toEqual({ ok: false, reason: "bad_conv" });
+  });
   it("서명·발급자·받는 이름·기한·알고리즘·번호·scope가 어긋나면 그 까닭으로 막는다", async () => {
     const s = setup();
     const bad = async (t: string) => ((await s.check(t)) as { reason: string }).reason;
