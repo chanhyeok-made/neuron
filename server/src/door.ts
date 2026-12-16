@@ -104,8 +104,11 @@ export function versionedCache<T>(max: number) {
  * 10MB JSON을 새로 지으며 줄을 서 1초를 넘었다(운영 2026-12-15 02:56Z 5번). 판은 조직 조각 모음(itemPieces)의 세대다
  */
 const ITEMS_JSON_CACHE_MAX = 16;
-/** 지은 항목 목록 글: 같은 판이면 같은 값(참조)이라, 문 밖에서 이 값에 기대 더 지은 것(압축 등)을 둘 수 있다 */
-export type ItemsJson = { readonly text: string };
+/** 지은 항목 목록: 같은 판이면 같은 값(참조)이라, 문 밖에서 이 값에 기대 더 지은 것(압축 등)을 둘 수 있다. text는 배열 글, parts는 그 배열의 안을 조각으로(쉼표로 이으면 text의 안) */
+export type ItemsJson = { readonly text: string; readonly parts: readonly { key: string; text: string }[] };
+/** 조각 끝 고르기: id의 해시로 끝을 정해(평균 PART_EVERY개) 항목을 더하거나 빼도 다른 조각의 끝이 밀리지 않는다 */
+const PART_EVERY = 32;
+const partEnd = (id: string) => { let h = 0x811c9dc5; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193); return (h >>> 0) % PART_EVERY === 0; };
 
 /** 항목 하나의 JSON 조각(listItems의 itemOf와 같은 칸 이름): Postgres가 짓는다 */
 const PIECE_SQL = "json_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', scope_id, 'rev', rev)::text";
@@ -141,7 +144,7 @@ export function itemPieces(read: (org: string, ids?: readonly string[]) => Promi
   };
   return {
     /** 새로 본 뒤의 조각 모음(같은 조직의 새로 보기는 한 줄로) */
-    async fresh(org: string): Promise<{ gen: number; text: (kinds?: readonly string[]) => string }> {
+    async fresh(org: string): Promise<{ gen: number; text: (kinds?: readonly string[]) => string; parts: (kinds?: readonly string[]) => { key: string; text: string }[] }> {
       let o = orgs.get(org);
       if (!o) { o = { pieces: new Map(), order: [], gen: 0 }; orgs.set(org, o); }
       const cur = o;
@@ -159,6 +162,19 @@ export function itemPieces(read: (org: string, ids?: readonly string[]) => Promi
           const parts: string[] = [];
           for (const id of order) { const p = pieces.get(id); if (p && (!want || want.has(p.kind))) parts.push(p.j); }
           return `[${parts.join(",")}]`;
+        },
+        parts: (kinds) => {
+          const want = kinds?.length ? new Set(kinds) : undefined;
+          const out: { key: string; text: string }[] = [];
+          let keys: string[] = [], texts: string[] = [];
+          const close = () => { if (texts.length) out.push({ key: keys.join(","), text: texts.join(",") }); keys = []; texts = []; };
+          for (const id of order) {
+            const p = pieces.get(id);
+            if (p && (!want || want.has(p.kind))) { keys.push(`${id}@${p.rev}`); texts.push(p.j); }
+            if (partEnd(id)) close();
+          }
+          close();
+          return out;
         },
       };
     },
@@ -854,13 +870,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return (await asOrg(c.org, (s) => s.query<Row>(`select id, kind, line, body, scope_id, rev ${ITEMS_WHERE} order by id`, kindsArgs(c, kinds)))).map(itemOf);
     },
     /**
-     * listItems와 같은 항목 목록을 JSON 글(배열)로: 조각은 Postgres가 짓고(itemPieces, 바뀐 행만), 잇기는 판마다 한 번. 조직 항목은 10MB까지 커서, 행마다 몸을 JS로 풀고 다시 묶으면
+     * listItems와 같은 항목 목록을 JSON 글(배열)로: 조각은 Postgres가 짓고(itemPieces, 바뀐 행만), 잇기는 판마다 한 번(글은 부를 때, 조각은 늘). 조직 항목은 10MB까지 커서, 행마다 몸을 JS로 풀고 다시 묶으면
      * 그동안 이벤트 루프가 막혀 같은 때의 다른 길까지 1초를 넘었다(운영 지연 재기 2026-12-13~14). 칸 이름은 itemOf와 같다
      */
     async listItemsJson(c: Caller, kinds?: readonly string[]): Promise<ItemsJson> {
       const key = JSON.stringify([c.org, [...(kinds ?? [])].sort()]);
       const now = await pieces.fresh(c.org);
-      return itemsJsonCache.get(key, String(now.gen), async () => ({ text: now.text(kinds) }));
+      return itemsJsonCache.get(key, String(now.gen), async () => { let text: string | undefined; return { get text() { return text ??= now.text(kinds); }, parts: now.parts(kinds) }; });
     },
   };
 }

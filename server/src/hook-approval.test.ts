@@ -54,7 +54,9 @@ it("항목 목록은 종류로 거른다(여럿), 안 주면 모두", async () =
 it("JSON 글 목록은 Postgres가 지어도 항목 목록과 같은 모양·차례다(GET /v1/items의 몸)", async () => {
   await d.putItem(org, { id: "doc:b", kind: "doc", line: "글 \"따옴\"\n줄", body: { n: 1.5, a: [null, true], s: "é" }, scope: "rule:z" });
   for (const kinds of [undefined, ["hook", "doc"], ["없는-종류"]]) {
-    expect(JSON.parse((await d.listItemsJson(org, kinds)).text)).toEqual(JSON.parse(JSON.stringify(await d.listItems(org, kinds))));
+    const j = await d.listItemsJson(org, kinds);
+    expect(JSON.parse(j.text)).toEqual(JSON.parse(JSON.stringify(await d.listItems(org, kinds))));
+    expect(`[${j.parts.map((p) => p.text).join(",")}]`).toBe(j.text);
   }
   expect((await d.listItemsJson(org, ["없는-종류"])).text).toBe("[]");
 });
@@ -98,4 +100,17 @@ it("조각 모음은 (id, rev)가 바뀐 행만 다시 받고, 없어진 행은 
   asked.length = 0;
   expect((await pc.fresh("o")).gen).toBe(x.gen);
   expect(asked).toEqual([undefined]);
+});
+
+it("조각 끝은 id로 정해, 항목 하나를 바꾸면 그 조각 하나만 키가 바뀐다", async () => {
+  let rows = Array.from({ length: 300 }, (_, i) => ({ id: `m${String(i).padStart(3, "0")}`, kind: "memory", rev: 1 }));
+  const pc = itemPieces(async (_org, ids) => ids
+    ? { ids: [], rows: rows.filter((r) => ids.includes(r.id)).map((r) => ({ ...r, j: `"${r.id}${r.rev}"` })) }
+    : { ids: rows.map(({ id, rev }) => ({ id, rev })), rows: [] });
+  const before = (await pc.fresh("o")).parts();
+  expect(before.length).toBeGreaterThan(3);
+  rows = rows.map((r) => (r.id === "m150" ? { ...r, rev: 2 } : r)).concat([{ id: "m0005", kind: "memory", rev: 1 }]).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const after = (await pc.fresh("o")).parts();
+  const old = new Set(before.map((p) => p.key));
+  expect(after.filter((p) => !old.has(p.key)).length).toBe(2);
 });

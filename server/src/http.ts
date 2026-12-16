@@ -1,7 +1,5 @@
 /** HTTP 문(스스로 띄운 서버·우리 서비스 꼴): 열쇠로 부르는 쪽을 찾고 문(door)만 부른다. 판단은 문과 DB에 있다 @intent principle:code.one-api@1 principle:code.checked-at-boundary@1 */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { promisify } from "node:util";
-import { gzip } from "node:zlib";
 import type { MemoryRow } from "../../src/contracts/memory";
 import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../src/contracts/render";
 import type { RenderFiles } from "./bundle";
@@ -10,6 +8,7 @@ import { proposalIn } from "./approval";
 import { publishIn, receiveIn } from "./bundle";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
+import { gzipParts } from "./gzip-parts";
 import { type Door, ID, type ItemsJson, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
 import { type Caller, WHO } from "./shapes";
@@ -203,7 +202,6 @@ const tooMany = (res: ServerResponse, retryAfter: number) => {
   res.end(JSON.stringify({ error: `요청이 너무 잦아요. ${retryAfter}초 뒤에 다시 보내요` }));
 };
 
-const gzipAsync = promisify(gzip);
 /** 받는 쪽이 gzip을 받나(q=0으로 막은 것은 받지 않음으로) */
 export const acceptsGzip = (req: IncomingMessage) => String(req.headers["accept-encoding"] ?? "").split(",").some((part) => {
   const [name, ...params] = part.split(";").map((x) => x.trim().toLowerCase());
@@ -212,13 +210,14 @@ export const acceptsGzip = (req: IncomingMessage) => String(req.headers["accept-
 });
 /**
  * 항목 목록 글의 gzip(판마다 한 번, 문이 같은 판에 같은 값을 주니 그 값에 붙여 둔다): 조직 항목은 10MB라 세션이 함께 뜨면 보내기만으로 1초를 넘었다
- * (운영 2026-12-15, 느림 로그의 걸린 때는 받는 쪽까지 다 보낸 때). gzip이면 3분의 1로 준다. 압축은 zlib 일꾼 스레드라 이벤트 루프를 막지 않는다.
- * 단계는 1: 판이 바뀐 뒤 첫 부름이 짓기와 압축을 함께 기다리는데, 10MB에서 단계 6은 1보다 2.5배 걸리고 몸은 15%만 작다(2026-12-15 잼)
+ * (운영 2026-12-15). gzip이면 3분의 1로 준다. 압축은 조각마다(gzipParts): 항목 하나를 쓰면 그 조각만 다시 압축한다. 판마다 10MB를 통째로 압축하던 때는
+ * 쓰기가 잦은 때(세션이 함께 뜰 때) 압축이 CPU를 먹어 같은 때의 다른 길까지 1초를 넘었다(2026-12-16 00:00Z)
  */
+const itemsGzip = gzipParts();
 const gzips = new WeakMap<ItemsJson, Promise<Buffer>>();
 const gzipped = (items: ItemsJson) => {
   let p = gzips.get(items);
-  if (!p) { p = gzipAsync(`{"items":${items.text}}`, { level: 1 }); gzips.set(items, p); p.catch(() => gzips.delete(items)); }
+  if (!p) { p = itemsGzip.gzip(`{"items":[`, items.parts, "]}"); gzips.set(items, p); p.catch(() => gzips.delete(items)); }
   return p;
 };
 
