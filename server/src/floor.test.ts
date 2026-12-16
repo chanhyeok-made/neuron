@@ -59,12 +59,12 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
       expect(await d.memberNumber({ org: "org-a", who: "bot-a" }, "bot-a", n)).toMatchObject({ ok: false });
       expect(await d.memberNumber({ org: "org-a" }, "nobody", n)).toMatchObject({ ok: false });
       expect(await d.memberNumber({ org: "org-a" }, "bot-a", n)).toEqual({ ok: true });
-      expect(await d.callerOfAssertion(a)).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a" } });
-      expect(await d.callerOfAssertion({ ...a, scope: "read" })).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a", readOnly: true } });
+      expect(await d.callerOfAssertion(a)).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a", number: n } });
+      expect(await d.callerOfAssertion({ ...a, scope: "read" })).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a", number: n, readOnly: true } });
       expect(await d.callerOfAssertion({ ...a, kind: "person" })).toMatchObject({ ok: false });
       await d.memberNumber({ org: "org-b" }, "bot-b", n);
       expect(await d.callerOfAssertion(a)).toMatchObject({ ok: false, reason: expect.stringContaining("neuron-org") });
-      expect(await d.callerOfAssertion(a, "org-b")).toEqual({ ok: true, caller: { org: "org-b", who: "bot-b" } });
+      expect(await d.callerOfAssertion(a, "org-b")).toEqual({ ok: true, caller: { org: "org-b", who: "bot-b", number: n } });
       // 번호 줄은 번호 하나로만 보이고, 조직을 정하지 않으면 안 보인다
       expect(await app.query("select number from member_numbers")).toEqual([]);
     });

@@ -6,7 +6,8 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
-import { type MemoryRow, memoryIndex } from "../../src/contracts/memory";
+import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX } from "../../src/contracts/memory";
+import { isNumberBook, memoryAccess } from "./memory-access";
 import { approval } from "./approval";
 import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
@@ -452,7 +453,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const [m] = await asOrg(org_id, (s) => s.query<{ kind: string }>("select kind from members where org_id = $1 and who = $2", [org_id, who]));
       if (m?.kind !== a.kind) return { ok: false, reason: `확인표는 ${a.kind}인데 구성원 ${who}는 ${m?.kind ?? "없음"}이에요` };
       if (await emer.gone(org_id)) return { ok: false, reason: GONE };
-      return { ok: true, caller: { org: org_id, who, ...(a.scope === "read" ? { readOnly: true as const } : {}), ...(token ? { assertion: token } : {}) } };
+      return { ok: true, caller: { org: org_id, who, number: a.number, ...(a.scope === "read" ? { readOnly: true as const } : {}), ...(token ? { assertion: token } : {}) } };
     },
     /** 이 조직을 Emer 조직에 잇는다(서비스 열쇠만, 조직 정본 걸음 4): 이으면 구성원 사본은 확인표가 맞추고 주인 판정은 Emer에서 그때 읽는다 */
     linkEmerOrg(c: Caller, emerOrg: string) {
@@ -499,6 +500,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      */
     async importMemory(c: Caller, book: string, intro: string, rows: readonly MemoryRow[], why = "memory import"): Promise<MemoryImport> {
       for (const id of [book, ...rows.map((r) => r.id)]) if (!ID.test(id)) throw new Error(`항목 id 모양이 아니에요: ${id}`);
+      const denied = memoryAccess(c, book);
+      if (denied) throw new Refused(denied);
       return asOrg(c.org, async (s) => {
         // 책은 범위이기도 하다: 행의 버리기·고치기 제안이 이 범위의 정책 사슬(책 → 조직)을 찾는다. 이미 있으면(주인·위 범위를 정했으면) 두고, 없을 때만 조직 바로 아래에 둔다
         await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
@@ -530,13 +533,60 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       });
     },
     /** 메모리 절의 몸(새 길): 들인 행을 원천 차례로 되살려 지금 길과 같은 함수(memoryIndex)로 그린다. 책이 없으면 막힘 */
-    async memorySection(c: Caller, book: string): Promise<({ ok: true; count: number } & ReturnType<typeof memoryIndex>) | { ok: false; blocked: true }> {
+    async memorySection(c: Caller, book: string): Promise<({ ok: true; count: number } & ReturnType<typeof memoryIndex>) | { ok: false; blocked: true; reason?: string }> {
+      const denied = memoryAccess(c, book);
+      if (denied) return { ok: false, blocked: true, reason: denied };
       const rows = await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book]));
       const head = rows.find((r) => r.id === book && r.kind === MEMORY_BOOK_KIND);
-      if (!head) return { ok: false, blocked: true };
+      // 번호 책은 첫 사실을 쓸 때 생긴다: 아직 없으면 빈 책이다(띄우는 쪽이 처음 만난 상대마다 막히지 않게)
+      if (!head) return isNumberBook(book) ? { ok: true, count: 0, ...memoryIndex("", []) } : { ok: false, blocked: true };
       const mem = rows.filter((r) => r.kind === MEMORY_KIND).map((r) => ({ r, b: r.body as unknown as MemoryItemBody })).sort((x, y) => x.b.order - y.b.order);
       const back: MemoryRow[] = mem.map(({ r, b }) => ({ id: r.id, title: r.line, values: b.values }));
       return { ok: true, count: back.length, ...memoryIndex(String(head.body.intro ?? ""), back) };
+    },
+    /**
+     * 사실 하나 쓰기(책 전체를 다시 들이지 않고): 책이 없으면 만들고, 새 행을 쓰는 중으로 맨 뒤에 둔다.
+     * replaces는 같은 책의 쓰는 중인 사실이어야 하고, 그 행은 지우지 않고 대체됨으로 둔다
+     * @intent principle:data.no-loss@2 principle:code.server-judges@1
+     */
+    async addFact(c: Caller, book: string, title: string, replaces?: string, why = "memory fact"): Promise<{ ok: true; id: string } | { ok: false; blocked: true; reason: string }> {
+      if (!ID.test(book)) throw new Error(`책 id 모양이 아니에요: ${book}`);
+      const denied = memoryAccess(c, book);
+      if (denied) return { ok: false, blocked: true, reason: denied };
+      const line = title.trim();
+      if (!line || /\n/.test(line)) return { ok: false, blocked: true, reason: "title은 빈칸이 아닌 한 줄이에요" };
+      if (line.length > REMEMBER_MAX) return { ok: false, blocked: true, reason: `title은 ${REMEMBER_MAX}자까지예요` };
+      return asOrg(c.org, async (s) => {
+        const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book]);
+        const head = rows.find((r) => r.id === book);
+        if (head && head.kind !== MEMORY_BOOK_KIND) return { ok: false, blocked: true, reason: `id ${book}는 메모리 책이 아니에요` } as const;
+        const mem = rows.filter((r) => r.kind === MEMORY_KIND && r.scope_id === book);
+        const old = replaces === undefined ? undefined : mem.find((r) => r.id === replaces);
+        if (replaces !== undefined && (!old || ((old.body as Partial<MemoryItemBody>).values?.[MEMORY_FIELDS.state] ?? MEMORY_STATES.live) !== MEMORY_STATES.live)) return { ok: false, blocked: true, reason: `replaces ${replaces}는 이 책의 쓰는 중인 사실이 아니에요` } as const;
+        const put = async (it: ItemIn & { scope: string }, before: Row | undefined) => {
+          const [row] = await s.query<Row>(
+            `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
+             on conflict (org_id, id) do update set line = excluded.line, body = excluded.body, rev = items.rev + 1, updated_at = now()
+             returning id, kind, line, body, scope_id, rev`,
+            [c.org, it.id, it.kind, it.line ?? "", JSON.stringify(it.body ?? {}), it.scope],
+          );
+          await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, it.id, before ? JSON.stringify(itemOf(before)) : null, JSON.stringify(itemOf(row!)), why, c.scope ?? null]);
+        };
+        if (!head) {
+          await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
+          await put({ id: book, kind: MEMORY_BOOK_KIND, line: "", body: { intro: "" }, scope: book }, undefined);
+        }
+        const [{ now }] = await s.query<{ now: string }>("select to_char(now() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as now") as [{ now: string }];
+        if (old) {
+          const b = old.body as unknown as MemoryItemBody;
+          await put({ id: old.id, kind: MEMORY_KIND, line: old.line, body: { ...b, values: { ...b.values, [MEMORY_FIELDS.state]: MEMORY_STATES.replaced } }, scope: book }, old);
+        }
+        const id = `${book}:f-${randomBytes(6).toString("hex")}`;
+        const order = mem.reduce((m, r) => Math.max(m, (r.body as Partial<MemoryItemBody>).order ?? -1), -1) + 1;
+        const values = { [MEMORY_FIELDS.state]: MEMORY_STATES.live, [MEMORY_FIELDS.date]: now.slice(0, 10), [MEMORY_FIELDS.created]: now };
+        await put({ id, kind: MEMORY_KIND, line, body: { values, order, expires: null } satisfies MemoryItemBody, scope: book }, undefined);
+        return { ok: true, id } as const;
+      });
     },
     /**
      * 수명 판정(걸음 7): 책 하나의 기한 지난 사실·물금·돌아보기 차례. 판정은 lifecycle.ts 하나이고, 오늘은 DB 시계다.
@@ -544,6 +594,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
      */
     async memoryLifecycle(c: Caller, book: string): Promise<({ ok: true } & LifecycleOut) | { ok: false; blocked: true; reason?: string }> {
+      const denied = memoryAccess(c, book);
+      if (denied) return { ok: false, blocked: true, reason: denied };
       return asOrg(c.org, (s) => bookLife(s, c.org, book));
     },
     /**

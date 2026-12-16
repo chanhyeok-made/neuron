@@ -290,6 +290,18 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         const g = await d.memoryLifecycle(caller, book);
         return send(res, g.ok ? 200 : g.reason ? 409 : 403, g);
       }
+      const fact = /^\/v1\/memory\/([^/]+)\/facts$/.exec(url.pathname);
+      if (fact) {
+        const book = decodeURIComponent(fact[1]!);
+        if (!ID.test(book)) return send(res, 400, { error: `책 id 모양이 아니에요: ${book}` });
+        if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });
+        const o = ((await json(req)) ?? {}) as Record<string, unknown>;
+        if (typeof o.title !== "string") return send(res, 400, { error: "title은 글이어야 해요" });
+        if (o.replaces !== undefined && (typeof o.replaces !== "string" || !ID.test(o.replaces))) return send(res, 400, { error: "replaces는 행 id여야 해요" });
+        if (o.why !== undefined && typeof o.why !== "string") return send(res, 400, { error: "why는 글이어야 해요" });
+        const r = await d.addFact(caller, book, o.title, o.replaces as string | undefined, o.why as string | undefined);
+        return send(res, r.ok ? 200 : 403, r);
+      }
       const mem = /^\/v1\/memory\/([^/]+)$/.exec(url.pathname);
       if (mem) {
         const book = decodeURIComponent(mem[1]!);
