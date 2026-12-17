@@ -298,6 +298,8 @@ export const SHAPE = {
     unread: { t: "counts", keys: READ_CAUSES },
     parts: { t: "counts", keys: CONTEXT_PARTS },
     grew: { t: "named", re: "^[A-Za-z0-9_.-]{1,100}$", max: 5 },
+    // source.mirrored: 어긋난 쓰기마다 한 줄 `<요청>:<id>:<무엇>`(글 내용·까닭 글 없이). 무엇은 다른 부분(title·body·row를 +로) 또는 그림자에 못 쓴 갈래(missed.unreached·refused·failed·reread)
+    offs: { t: "list", re: "^[A-Za-z]{2,20}:[A-Za-z0-9_-]{0,128}:((title|body|row)(\\+(title|body|row)){0,2}|missed\\.(unreached|refused|failed|reread))$", what: "`요청:id:무엇`" },
   },
   /** 종류마다 더 붙는 칸 */
   fields: {
@@ -322,8 +324,8 @@ export const SHAPE = {
     "command.ran": ["command", "exit", "reason", "errors", "notes"],
     "ci.ran": ["job", "outcome", "woke", "merged"],
     "render.compared": ["outcome", "files", "same", "differ", "onlyNow", "onlyNeuron", "judged", "judgeDiffer", "missed", "hook"],
-    // 나란히 쓰기(명령 하나에 한 건): 정본에 쓴 뒤 그림자(neuron)에 같은 쓰기를 보내 되읽어 견준 수. 같다 · 다르다 · 그림자에 못 씀
-    "source.mirrored": ["outcome", "same", "differ", "missed"],
+    // 나란히 쓰기(명령 하나에 한 건): 정본에 쓴 뒤 그림자(neuron)에 같은 쓰기를 보내 되읽어 견준 수. 같다 · 다르다 · 그림자에 못 씀, 어긋난 쓰기의 줄(offs, 0.596.0부터)
+    "source.mirrored": ["outcome", "same", "differ", "missed", "offs"],
     "said.settled": ["said", "settle", "found", "cue"],
     // 알린 글마다 한 건(said). saids(목록)는 0.289.0 훅이 낸 옛 모양: 쌓인 것을 버리지 않게 받기만 한다(principle:code.api-compat)
     "said.nudged": ["said", "saids"],

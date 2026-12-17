@@ -37,6 +37,10 @@ const QUESTION_LIST = [
   { id: "draw", title: "자리마다 그리기 길: neuron으로 다 읽음·돌아감·지금 길과 마지막 길·까닭(걸음 4)", columns: ["seat", "runs", "neuron", "fell_back", "now", "last_via", "last_fallback", "last_at"] },
   // 훅 판정 나란히(걸음 6b): 자리마다 분배기가 옛 표와 새 표(항목)로 판정한 때의 수, 두 표가 갈린 때(differ)와 새 표가 버린 막음(dropped). 기준은 자리마다 differ 0
   { id: "judged", title: "자리마다 훅 판정 나란히: 때 수·옛 표 막음·새 표 막음·갈린 때·버린 막음과 마지막 갈린 훅(걸음 6b)", columns: ["seat", "events", "block", "shadow_block", "differ", "dropped", "last_differ", "last_differ_at"] },
+  // 나란히 쓰기(설계 95cb1896 9절 가): 자리마다 원천 쓰기를 neuron에도 보내 견준 수. 기준은 자리마다 differ·missed 0
+  { id: "mirrored", title: "자리마다 나란히 쓰기: 명령 수·같음·다름·못 씀과 마지막 때(neuron 원천 옮기기)", columns: ["seat", "runs", "same", "differ", "missed", "last_at"] },
+  // 어긋난 쓰기 줄(offs, 0.596.0부터)을 하나씩: 닫을 목록이다. 늦은 것부터
+  { id: "mirrored-off", title: "나란히 쓰기에서 어긋난 쓰기 하나씩: 때·자리·요청·id·무엇(다른 부분이나 못 쓴 갈래)", columns: ["at", "seat", "op", "id", "what"] },
   { id: "ci", title: "저장소·CI 일마다 돈 횟수·성공·실패·합침", columns: ["repo", "job", "runs", "success", "failure", "merged"] },
   // 사람 말 판정(contracts/said): 그때 스스로 정한 것과 끝 훅이 알린 뒤 정한 것, 규칙 아님, 거르기가 놓친 것(cue 없이 원천에 간 것), 말한 때부터 정한 때까지(초)
   { id: "said", title: "저장소마다 사람 말 판정: 그때 정함·알린 뒤 정함·규칙 아님·거르기가 놓침·걸린 초(중앙값·최대)", columns: ["repo", "self", "hooked", "not_rule", "cue_missed", "median_s", "max_s"] },

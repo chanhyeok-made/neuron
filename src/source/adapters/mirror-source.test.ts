@@ -1,5 +1,7 @@
 /** 나란히 쓰기: 정본에 쓴 뒤 같은 쓰기를 그림자에 보내고, 되읽어 견준 수를 센다. 정본의 답은 그림자와 상관없다 @intent principle:code.side-by-side@1 principle:data.fixed-ids@1 */
 import { describe, expect, it } from "vitest";
+import { checkEvent, SHAPE } from "../../metrics/domain/event";
+import { sourceMirroredOf } from "../../metrics/domain/observe";
 import { mirrorSource, mirrorTally } from "./mirror-source";
 import { type DocStore, storeAnswer, type StoreDoc } from "./store-wire";
 import { storeSource } from "./store-source";
@@ -30,7 +32,7 @@ describe("나란히 쓰기", () => {
     expect((await src.set(added.id, { 상태: "닫힘" })).ok).toBe(true);
     expect((await src.append(added.id, "덧붙임")).ok).toBe(true);
     expect(b.docs.get(added.id)).toMatchObject({ body: "고친 글\n\n덧붙임", values: { 상태: "닫힘" } });
-    expect(tally).toEqual({ same: 4, differ: 0, missed: 0, off: [] });
+    expect(tally).toEqual({ same: 4, differ: 0, missed: 0, off: [], marks: [] });
   });
 
   it("그림자가 이미 다르면 다름으로, 그림자에 자리가 없으면 못 씀으로 세고, 정본의 답은 그대로다", async () => {
@@ -46,6 +48,11 @@ describe("나란히 쓰기", () => {
     expect(tally).toMatchObject({ same: 1, differ: 1, missed: 1 });
     expect(tally.off[0]).toBe(`append ${added.id}: 다름(제목)`);
     expect(tally.off[1]).toMatch(/^add [0-9a-f-]{36}: 그림자에 못 씀\(자리 db00000000000001이 없어요/);
+    // 같은 줄이 까닭 글 없이 재기 칸 offs로 실린다(명령이 끝난 뒤에도 하나씩 읽힌다)
+    expect(tally.marks).toEqual([`append:${added.id}:title`, expect.stringMatching(/^add:[0-9a-f-]{36}:missed\.failed$/)]);
+    const [event] = sourceMirroredOf(tally);
+    expect(event).toMatchObject({ outcome: "failure", offs: tally.marks });
+    expect(checkEvent(event!, SHAPE)).toEqual([]);
   });
 
   it("엔진은 준 id가 이미 있거나 id 모양이 아니면 만들지 않는다", async () => {

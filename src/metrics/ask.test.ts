@@ -44,7 +44,7 @@ const has = (a: TrendAsk, key: string, value?: string) => (a.filters ?? []).some
 
 describe("질문마다 답 짓기", () => {
   it("모든 질문에 짓는 법이 있고, 답의 열 수가 선언과 같다", async () => {
-    const r = fakeReader(() => ({ a: 1, "": 2 }), { "session.started": [{ uuid: "1", timestamp: "t", properties: { index: ["x@1"] } }], "said.nudged": [{ uuid: "2", timestamp: "t", properties: { said: "c#1", repo: "r" } }], "rule.leaked": [{ uuid: "3", timestamp: "t", properties: { rule: "rule:a.b", cause: "missing", ref: "c#1" } }], "render.compared": [{ uuid: "4", timestamp: "t", properties: { project: "p", outcome: "success" } }], "setup.prepared": [{ uuid: "5", timestamp: "t", properties: { project: "p", via: "neuron", fellBack: 0 } }], "hook.judged": [{ uuid: "6", timestamp: "t", properties: { project: "p", verdict: "none", shadow: "none" } }] });
+    const r = fakeReader(() => ({ a: 1, "": 2 }), { "session.started": [{ uuid: "1", timestamp: "t", properties: { index: ["x@1"] } }], "source.mirrored": [{ uuid: "m", timestamp: "t", properties: { repo: "r", same: 1, offs: ["add:x:title"] } }], "said.nudged": [{ uuid: "2", timestamp: "t", properties: { said: "c#1", repo: "r" } }], "rule.leaked": [{ uuid: "3", timestamp: "t", properties: { rule: "rule:a.b", cause: "missing", ref: "c#1" } }], "render.compared": [{ uuid: "4", timestamp: "t", properties: { project: "p", outcome: "success" } }], "setup.prepared": [{ uuid: "5", timestamp: "t", properties: { project: "p", via: "neuron", fellBack: 0 } }], "hook.judged": [{ uuid: "6", timestamp: "t", properties: { project: "p", verdict: "none", shadow: "none" } }] });
     for (const q of QUESTIONS) {
       expect(RECIPES[q.id as keyof typeof RECIPES]).toBeTypeOf("function");
       const ans = await answerOf(r, q.id as keyof typeof RECIPES, { days: 7, rule: "rule:a.b" });
@@ -84,6 +84,25 @@ describe("질문마다 답 짓기", () => {
       ["c", 1, 0, 0, 1, "skipped", null, null, "2026-12-09T03:00:00Z"],
       ["o/b", 1, 0, 1, 0, "failure", 4, 0, "2026-12-09T01:00:00Z"],
       ["a", 2, 1, 1, 0, "success", 0, 0, "2026-12-09T02:00:00Z"],
+    ]);
+  });
+  it("나란히 쓰기는 자리마다 같음·다름·못 씀을 더하고(어긋남이 남은 자리가 먼저), 어긋난 쓰기 줄은 늦은 것부터 하나씩 편다", async () => {
+    const ev = (uuid: string, timestamp: string, properties: Record<string, unknown>): EventRow => ({ uuid, timestamp, properties });
+    const r = fakeReader(() => ({}), {
+      "source.mirrored": [
+        ev("1", "2026-12-18T01:00:00Z", { project: "a", outcome: "success", same: 3, differ: 0, missed: 0 }),
+        ev("2", "2026-12-18T02:00:00Z", { repo: "o/b", outcome: "failure", same: 1, differ: 1, missed: 1, offs: ["setText:row00000000000001:body+row", "add:db00000000000001:missed.refused"] }),
+        ev("3", "2026-12-18T03:00:00Z", { repo: "o/b", outcome: "failure", same: 0, differ: 0, missed: 1, offs: ["append:row00000000000002:missed.unreached", "틀린 줄"] }),
+      ],
+    });
+    expect((await answerOf(r, "mirrored", { days: 7 })).rows).toEqual([
+      ["o/b", 2, 1, 1, 2, "2026-12-18T03:00:00Z"],
+      ["a", 1, 3, 0, 0, "2026-12-18T01:00:00Z"],
+    ]);
+    expect((await answerOf(r, "mirrored-off", { days: 7 })).rows).toEqual([
+      ["2026-12-18T03:00:00Z", "o/b", "append", "row00000000000002", "missed.unreached"],
+      ["2026-12-18T02:00:00Z", "o/b", "add", "db00000000000001", "missed.refused"],
+      ["2026-12-18T02:00:00Z", "o/b", "setText", "row00000000000001", "body+row"],
     ]);
   });
   it("그리기 길은 via가 있는 세우기만 자리마다 세고, neuron에서 돌아간 것을 따로 센다. 마지막에 까닭이 있는 자리가 먼저다", async () => {

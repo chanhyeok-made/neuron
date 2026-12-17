@@ -166,6 +166,39 @@ export function judgedSeatsOf(rows: readonly EventRow[]): JudgedSeat[] {
   return [...out.values()];
 }
 
+export type MirroredSeat = { seat: string; runs: number; same: number; differ: number; missed: number; lastAt: string };
+export type MirroredOff = { at: string; seat: string; op: string; id: string; what: string };
+const seatOf = (p: Readonly<Record<string, unknown>>): string => (typeof p.project === "string" && p.project ? p.project : typeof p.repo === "string" && p.repo ? p.repo : "unknown");
+const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+/**
+ * 나란히 쓰기 줄(source.mirrored) → 자리마다 명령 수와 같음·다름·못 씀의 합(순수). 자리는 dna 프로젝트, 없으면 저장소
+ * @intent principle:meta.measure@3 principle:code.side-by-side@1
+ */
+export function mirroredSeatsOf(rows: readonly EventRow[]): MirroredSeat[] {
+  const out = new Map<string, MirroredSeat>();
+  for (const e of [...rows].sort((a, b) => byText(a.timestamp, b.timestamp))) {
+    const p = e.properties, seat = seatOf(p);
+    const was = out.get(seat) ?? { seat, runs: 0, same: 0, differ: 0, missed: 0, lastAt: e.timestamp };
+    out.set(seat, { seat, runs: was.runs + 1, same: was.same + count(p.same), differ: was.differ + count(p.differ), missed: was.missed + count(p.missed), lastAt: e.timestamp });
+  }
+  return [...out.values()];
+}
+/**
+ * 나란히 쓰기 줄의 어긋난 쓰기(offs, `요청:id:무엇`)를 하나씩 편다(순수, 늦은 것부터). 모양이 아닌 줄은 건너뛴다
+ * @intent principle:meta.measure@3 principle:code.side-by-side@1
+ */
+export function mirroredOffsOf(rows: readonly EventRow[]): MirroredOff[] {
+  const out: MirroredOff[] = [];
+  for (const e of rows) {
+    const offs = Array.isArray(e.properties.offs) ? e.properties.offs : [];
+    for (const o of offs) {
+      const m = typeof o === "string" ? /^([^:]+):([^:]*):(.+)$/.exec(o) : null;
+      if (m) out.push({ at: e.timestamp, seat: seatOf(e.properties), op: m[1]!, id: m[2]!, what: m[3]! });
+    }
+  }
+  return out.sort((a, b) => byText(b.at, a.at) || byText(a.id, b.id));
+}
+
 const median = (xs: readonly number[]): number | null => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2);
@@ -257,6 +290,11 @@ export const RECIPES: Record<QuestionId, Recipe> = {
   judged: async (r) => judgedSeatsOf(await r.events("hook.judged"))
     .map((s): Row => [s.seat, s.events, s.block, s.shadowBlock, s.differ, s.dropped, s.lastDiffer, s.lastDifferAt])
     .sort((a, b) => Number(b[4]) - Number(a[4]) || byText(a[0]!, b[0]!)),
+  // 어긋남이 남은 자리가 먼저
+  mirrored: async (r) => mirroredSeatsOf(await r.events("source.mirrored"))
+    .map((s): Row => [s.seat, s.runs, s.same, s.differ, s.missed, s.lastAt])
+    .sort((a, b) => Number(b[3]) + Number(b[4]) - Number(a[3]) - Number(a[4]) || byText(a[0]!, b[0]!)),
+  "mirrored-off": async (r) => mirroredOffsOf(await r.events("source.mirrored")).map((o): Row => [o.at, o.seat, o.op, o.id, o.what]),
   ci: async (r) => twoBy(r, "repo", [total("ci.ran")], "job", async (f) => {
     const c = await columns(r, "job", { runs: total("ci.ran"), success: total("ci.ran", eq("outcome", "success")), failure: total("ci.ran", eq("outcome", "failure")), merged: total("ci.ran", eq("merged", "true")) }, f);
     return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.success, k), n(c.failure, k), n(c.merged, k)]);

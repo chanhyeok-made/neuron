@@ -13,9 +13,12 @@ export type ShadowSend = (call: StoreCall) => Promise<WireAnswer>;
 /**
  * 쓰기 하나마다 하나: 두 쪽이 같다 · 다르다 · 그림자에 쓰지 못했다(못 닿음·거절·실패).
  * off: 같지 않은 쓰기마다 한 줄(요청 종류·id·까닭, 글 내용은 싣지 않는다): 어긋남을 수가 아니라 줄마다 읽어 닫는다(principle:code.side-by-side)
+ * marks: off와 같은 줄을 까닭 글 없이 모양으로(`<요청>:<id>:<무엇>`, 무엇은 title·body·row를 +로 잇거나 missed.<갈래>. 모양의 정본은 재기 칸 offs(metrics/domain/event)): 재기 source.mirrored의 offs에 실려 명령이 끝난 뒤에도 줄마다 읽힌다
  */
-export type MirrorTally = { same: number; differ: number; missed: number; off: string[] };
-export const mirrorTally = (): MirrorTally => ({ same: 0, differ: 0, missed: 0, off: [] });
+export type MirrorTally = { same: number; differ: number; missed: number; off: string[]; marks: string[] };
+export const mirrorTally = (): MirrorTally => ({ same: 0, differ: 0, missed: 0, off: [], marks: [] });
+/** 못 쓴 까닭의 갈래: 못 닿음 · 거절(열쇠·권한) · 그 밖의 실패 · 되읽기 실패 */
+export type MirrorMiss = "unreached" | "refused" | "failed" | "reread";
 
 /** 견줄 모양(순수): 제목·글·행의 칸 값(글·숫자). 칸 이름 차례는 보지 않는다 */
 export function mirrorShapeOf(d: { title?: unknown; body?: unknown; row?: unknown }): string {
@@ -27,21 +30,25 @@ export function mirrorShapeOf(d: { title?: unknown; body?: unknown; row?: unknow
 export function mirrorSource<S extends Source>(primary: S, shadow: ShadowSend, tally: MirrorTally): S {
   /** 그림자에 쓰고, 문서 하나(id)를 두 쪽에서 되읽어 견준다. id가 없으면(칸 더하기) 그림자 쓰기가 됐나만 센다 */
   const follow = async (call: StoreCall, id: string | null): Promise<void> => {
-    const at = `${call.op} ${id ?? String(call.ref ?? "")}`;
-    const missed = (why: string) => { tally.missed++; tally.off.push(`${at}: 그림자에 못 씀(${why.slice(0, 200)})`); };
+    const target = id ?? String(call.ref ?? "");
+    const at = `${call.op} ${target}`;
+    const mark = (what: string) => tally.marks.push(`${call.op}:${/^[A-Za-z0-9_-]{0,128}$/.test(target) ? target : ""}:${what}`);
+    const missed = (kind: MirrorMiss, why: string) => { tally.missed++; tally.off.push(`${at}: 그림자에 못 씀(${why.slice(0, 200)})`); mark(`missed.${kind}`); };
+    const missKind = (w: { refused?: true; unreached?: true }): MirrorMiss => (w.unreached ? "unreached" : w.refused ? "refused" : "failed");
     try {
       const w = await shadow(call);
-      if (w.error !== undefined) return missed(w.error);
+      if (w.error !== undefined) return missed(missKind(w), w.error);
       if (id === null) { tally.same++; return; }
       const [p, s] = await Promise.all([primary.read(id, { rows: false, fresh: true }), shadow(storeReadCall(id, false))]);
-      if (!p.ok) return missed(`정본 되읽기: ${p.error}`);
-      if (s.error !== undefined) return missed(`그림자 되읽기: ${s.error}`);
+      if (!p.ok) return missed("reread", `정본 되읽기: ${p.error}`);
+      if (s.error !== undefined) return missed("reread", `그림자 되읽기: ${s.error}`);
       const [pa, sa] = [JSON.parse(mirrorShapeOf(p)) as unknown[], JSON.parse(mirrorShapeOf((s.json ?? {}) as Record<string, unknown>)) as unknown[]];
-      const parts = ["제목", "글", "칸"].filter((_, i) => JSON.stringify(pa[i]) !== JSON.stringify(sa[i]));
+      const parts = ([["제목", "title"], ["글", "body"], ["칸", "row"]] as const).filter((_, i) => JSON.stringify(pa[i]) !== JSON.stringify(sa[i]));
       if (!parts.length) { tally.same++; return; }
       tally.differ++;
-      tally.off.push(`${at}: 다름(${parts.join("·")})`);
-    } catch (e) { missed((e as Error).message); }
+      tally.off.push(`${at}: 다름(${parts.map(([k]) => k).join("·")})`);
+      mark(parts.map(([, m]) => m).join("+"));
+    } catch (e) { missed("failed", (e as Error).message); }
   };
   const mirrored: Partial<Source> = {
     async add(ref: PartRef, row: NewRow, opts?: { appendOnly?: boolean }) {
