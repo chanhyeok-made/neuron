@@ -20,6 +20,9 @@ import type { FeedbackInbox } from "./feedback/ports";
 import { httpRemote } from "./setup/adapters/http";
 import { itemsPath } from "./setup/domain/neuron-rows";
 import { type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
+import type { Source } from "./contracts/source";
+import { neuronSend } from "./source/adapters/neuron-wire";
+import { storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
 import { assertionBearer } from "./setup/adapters/neuron-assertion";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
@@ -96,6 +99,17 @@ export function neuronAccessFor(env: Env, scope: "read" | "write", keyEnv?: stri
 export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: string } {
   const a = neuronAccessFor(env, "read", keyEnv);
   return "error" in a ? a : neuronSource(neuronGet(a.url, a.bearer));
+}
+
+/**
+ * neuron 원천(읽기·쓰기, 설계 95cb1896 11-2 길 A′): 원천 포트를 문서 저장 길 위에(storeSource) 짓고, 요청은 neuron 서버의 원천 길(POST /v1/store)로 보낸다.
+ * 쓰기 판정과 바뀐 기록은 서버가 항목 쓰기와 같은 함수로 한다. why는 바뀐 기록에 남는 까닭이다. Bearer는 부를 때마다 받는다(확인표는 기한 전에 새로)
+ */
+export function neuronStoreSourceFor(env: Env, why?: string, keyEnv?: string): (Source & StoreKeyInfo) | { error: string } {
+  const a = neuronAccessFor(env, "write", keyEnv);
+  if ("error" in a) return a;
+  const send: StoreSend = async (at, call, waitMs) => neuronSend({ ...at, key: await a.bearer() }, call, waitMs);
+  return storeSource({ send, at: { where: a.url, conf: why ? { why } : {} }, waitMs: 0, name: "neuron 원천" });
 }
 
 /** 넘긴 자리의 prepare가 문서를 먼저 읽는 neuron(걸음 4): 읽은 문서는 지금 원천 포트처럼 시작 낭비 기록(START_LEDGER)에 남긴다 */
