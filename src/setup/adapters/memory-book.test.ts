@@ -1,6 +1,6 @@
 /** 기억 책 한 조각: 받은 책 하나만 부르고, 서버가 그린 색인을 그대로 싣고, 못 읽어도 시작 글로 알린다 @intent principle:code.one-implementation@1 principle:code.contain-failure@1 */
 import { describe, expect, it } from "vitest";
-import { handleMemoryMcp, memoryBook, startText } from "./memory-book";
+import { contextBook, handleMemoryMcp, memoryBook, startText } from "./memory-book";
 
 const BOOK = "number:1436578f8e609129.aaaaaaaaaaaaaaaaaaaa";
 type Call = { url: string; method: string; auth: string; body?: unknown };
@@ -42,5 +42,25 @@ describe("memoryBook", () => {
     const b = memoryBook("https://neuron.test", async () => "표", BOOK, f);
     await handleMemoryMcp({ id: 2, method: "tools/call", params: { name: "memory_remember", arguments: { line: "이름은 준", book: "number:92edc15be0a56b01.aaaaaaaaaaaaaaaaaaaa" } } }, BOOK, b, "0");
     expect(calls.map((c) => c.url)).toEqual([`https://neuron.test/v1/memory/${encodeURIComponent(BOOK)}/facts`]);
+  });
+});
+
+/** 맥락 책(concept:context): 기억과 다른 길(/context)로 읽고 쓰고, 시작 글에는 기억 색인 아래 "최근 맥락"으로 붙는다 @intent concept:context@1 */
+describe("맥락 책", () => {
+  it("최근 맥락을 기억 색인 아래 싣고, 맥락 더하기는 /context 길로만 간다", async () => {
+    const seen: { url: string; body?: string }[] = [];
+    const fetcher = (async (url: string, init?: { body?: string }) => {
+      seen.push({ url, body: init?.body });
+      const body = url.endsWith("/context") && !init?.body ? { ok: true, text: "- 2026-12-16 미나와 해파리 이야기", shown: 1, hidden: 2, old: 0, count: 3 } : { ok: true, id: "b:c-1" };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as unknown as typeof fetch;
+    const ctx = contextBook("https://n.example", async () => "t", "b", fetcher);
+    const recent = await ctx.recent();
+    const text = startText("b", { ok: true, index: { text: "- 이름은 미나", count: 1, over: false, hidden: 0 } }, recent);
+    expect(text.slice(text.indexOf("- 이름은 미나"))).toBe("- 이름은 미나\n\n## 최근 맥락\n\n끝 훅이 대화마다 저절로 적은 일화예요(최근 것부터). 기억이 아니라 시간이 지나면 실리지 않아요: 계속 알아야 할 것은 기억으로 올려요. 상한에 걸려 더 오래된 2줄은 싣지 않았어요.\n\n- 2026-12-16 미나와 해파리 이야기");
+    expect(await ctx.add("준과 일정 이야기")).toEqual({ ok: true, id: "b:c-1" });
+    expect(seen.map((s) => [s.url, s.body ?? null])).toEqual([["https://n.example/v1/memory/b/context", null], ["https://n.example/v1/memory/b/context", '{"line":"준과 일정 이야기","why":"memory end"}']]);
+    // 쌓인 맥락이 없으면 절을 싣지 않는다
+    expect(startText("b", { ok: true, index: { text: "", count: 0, over: false, hidden: 0 } }, { ok: true, text: "", shown: 0, hidden: 0, old: 0, count: 0 })).not.toContain("최근 맥락");
   });
 });

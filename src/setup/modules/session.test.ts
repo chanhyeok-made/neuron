@@ -41,13 +41,17 @@ describe("세션 잇기 모듈", () => {
   });
   it("자기 메모리 옮기기는 설정이다: 비우거나 project면 옮기는 훅을 달고, off면 달지 않아 지시 글에도 옮긴다는 줄이 없다(설계 bade2e13 걸음 2)", () => {
     const hooks = (mirror?: "project" | "off") => sessionModule.contribute({ ...full, session: { ...full.session, ...(mirror ? { mirror } : {}) } }, { secrets: { SESSION_TEST_KEY: true } } as never).setup!.hooks!.map((h) => h.run);
-    expect(hooks()).toEqual([`${SESSION_FILE} start`, `${SESSION_FILE} mirror`, `${SESSION_FILE} fold`]);
+    const ctx = [`.neuron/dna/launch.mjs memory context --book ${DOC}`, `.neuron/dna/launch.mjs memory end --book ${DOC}`];
+    expect(hooks()).toEqual([`${SESSION_FILE} start`, `${SESSION_FILE} mirror`, `${SESSION_FILE} fold`, ...ctx]);
     expect(hooks("project")).toEqual(hooks());
-    expect(hooks("off")).toEqual([`${SESSION_FILE} start`, `${SESSION_FILE} fold`]);
+    expect(hooks("off")).toEqual([`${SESSION_FILE} start`, `${SESSION_FILE} fold`, ...ctx]);
   });
   it("세션을 열 때 훅과 제 메모리 옮기기 훅(하네스가 제 메모리 사실을 줄 때만)과 끝낼 때 접기 훅을 내고, 지시 글은 메모리 더하는 명령만 싣는다(원천 이름을 모른다)", () => {
     const c = sessionModule.contribute(full, { secrets: { SESSION_TEST_KEY: true } } as never);
-    expect(c.setup!.hooks).toEqual([{ by: "session", judge: "memory", event: "session-start", run: `${SESSION_FILE} start`, timeoutSec: 15, }, { by: "session", judge: "memory", event: "after-edit", run: `${SESSION_FILE} mirror`, async: true, timeoutSec: 15, needs: ["edits", "memory"] }, { by: "session", judge: "memory", event: "stop", run: `${SESSION_FILE} fold`, timeoutSec: 15 }]);
+    expect(c.setup!.hooks).toEqual([{ by: "session", judge: "memory", event: "session-start", run: `${SESSION_FILE} start`, timeoutSec: 15, }, { by: "session", judge: "memory", event: "after-edit", run: `${SESSION_FILE} mirror`, async: true, timeoutSec: 15, needs: ["edits", "memory"] }, { by: "session", judge: "memory", event: "stop", run: `${SESSION_FILE} fold`, timeoutSec: 15 },
+      // 맥락(concept:context): 원천 메모리 문서 id가 짝 맥락 책의 열쇠다
+      { by: "session", judge: "memory", event: "session-start", run: `.neuron/dna/launch.mjs memory context --book ${DOC}`, timeoutSec: 15 },
+      { by: "session", judge: "memory", event: "stop", run: `.neuron/dna/launch.mjs memory end --book ${DOC}`, timeoutSec: 60 }]);
     expect(c.setup!.sections![0]!.body).toContain(REMEMBER_COMMAND);
     expect(c.needs).toEqual([]);
     expect(c.edits![0]!.path).toBe(SESSION_FILE);

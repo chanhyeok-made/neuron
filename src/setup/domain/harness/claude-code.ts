@@ -125,6 +125,32 @@ export function claudeTurnLogOf(lines: readonly string[], promptId?: string): Tu
   return log;
 }
 
+/**
+ * Claude transcript(jsonl 줄들)의 from번째 줄부터 → 기억 뽑기가 읽는 글(사람 말·모델 말·도구 부름·도구 결과). 곁가지(하위 에이전트)와 메타 줄·생각은 뺀다.
+ * 사람 말이 도구 결과로 오는 자리(전화 글을 read로 읽는 세션)도 있어 도구 결과를 싣되, 하나마다 tool만큼만 싣는다. 반쯤 쓴 줄은 건너뛴다
+ * @intent principle:code.ports-adapters@1
+ */
+export function claudeTurnTextOf(lines: readonly string[], from = 0, tool = 1500): string {
+  const cut = (t: string) => (t.length > tool ? `${t.slice(0, tool)}…(${t.length - tool}자 줄임)` : t);
+  const textOf = (c: unknown): string => (typeof c === "string" ? c : Array.isArray(c) ? c.map((x: { type?: string; text?: unknown }) => (x?.type === "text" && typeof x.text === "string" ? x.text : "")).join("") : "");
+  const out: string[] = [];
+  for (const l of lines.slice(from)) {
+    if (!l.trim()) continue;
+    let r: Record<string, unknown>;
+    try { r = JSON.parse(l); } catch { continue; }
+    if (!r || typeof r !== "object" || r.isSidechain || r.isMeta) continue;
+    const m = r.message as { content?: unknown } | undefined;
+    if (!m || (r.type !== "user" && r.type !== "assistant")) continue;
+    if (typeof m.content === "string") { if (m.content.trim()) out.push(`[${r.type === "user" ? "사람" : "모델"}] ${m.content.trim()}`); continue; }
+    for (const c of Array.isArray(m.content) ? (m.content as { type?: string; text?: unknown; name?: unknown; input?: unknown; content?: unknown }[]) : []) {
+      if (c?.type === "text" && typeof c.text === "string" && c.text.trim()) out.push(`[${r.type === "user" ? "사람" : "모델"}] ${c.text.trim()}`);
+      else if (c?.type === "tool_use") out.push(`[도구 부름 ${String(c.name ?? "")}] ${cut(JSON.stringify(c.input ?? {}))}`);
+      else if (c?.type === "tool_result") { const t = textOf(c.content).trim(); if (t) out.push(`[도구 결과] ${cut(t)}`); }
+    }
+  }
+  return out.join("\n");
+}
+
 export const CLAUDE_CODE_FUNCTIONS = [oldHoisted, dispatcherOwns, claudeToolKind, claudeTurnLogOf, ...CALL_OBSERVATION_CALLER_FUNCTIONS];
 
 /** 입구 스크립트 조각: 디스패처(dispatch)와 사용자 설정 올리기(hoistClaude), 하네스 표의 한 줄(CLAUDE_CODE). 입구의 공통 이름(read·at·root·say·fail·C 등)을 쓴다 */
@@ -234,7 +260,7 @@ const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/setting
  * Claude Code가 돌 때 쓰는 것(깐 하네스 표의 한 줄): 훅 입출력이 틀의 훅 글 모양(Claude 모양) 그대로라 그 번역을 쓴다.
  * 시작 훅 증거를 낸다(기기 디스패처가 자리 입구의 끝 코드를 그대로 본다). 호출 관측 v1을 받는다(자리 입구의 runClaude가 Codex 디스패처와 같은 호출자로 동기 훅마다 사실을 낸다). 세션 id는 CLAUDE_CODE_SESSION_ID, 클라우드 세션은 CLAUDE_CODE_REMOTE=true
  */
-export const CLAUDE_CODE_HARNESS: HarnessRuntime = { id: "claude-code", factsOf: factsOfClaudeShape, outputOf: outputOfClaudeShape, startProof: true, sessionEnv: "CLAUDE_CODE_SESSION_ID", cloud: { env: "CLAUDE_CODE_REMOTE", value: "true" }, hookObservation: { versions: [1] } };
+export const CLAUDE_CODE_HARNESS: HarnessRuntime = { id: "claude-code", factsOf: factsOfClaudeShape, outputOf: outputOfClaudeShape, turnText: claudeTurnTextOf, startProof: true, sessionEnv: "CLAUDE_CODE_SESSION_ID", cloud: { env: "CLAUDE_CODE_REMOTE", value: "true" }, hookObservation: { versions: [1] } };
 /** 입구 스크립트에 싣는 몫(HarnessScript): 깐 하네스 표가 고른다 */
 export const CLAUDE_CODE_SCRIPT: HarnessScript = { harness: CLAUDE_CODE_HARNESS, conf: CLAUDE_CODE_CONF, functions: CLAUDE_CODE_FUNCTIONS, runtime: CLAUDE_CODE_RUNTIME };
 

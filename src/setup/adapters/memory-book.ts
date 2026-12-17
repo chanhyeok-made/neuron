@@ -19,10 +19,10 @@ export type MemoryBook = {
   add(line: string, replaces?: string): Promise<{ ok: true; id: string } | { ok: false; why: string }>;
 };
 
-/** 책 하나에 드는 길(어댑터): 서버 주소·Bearer 길·책 id */
-export function memoryBook(url: string, bearer: NeuronBearer, book: string, fetcher: typeof fetch = fetch): MemoryBook {
+/** 책 하나의 서버 길 부르기(기억과 맥락이 같은 길·같은 표를 쓴다) */
+function bookCall(url: string, bearer: NeuronBearer, book: string, fetcher: typeof fetch) {
   const at = `${url.replace(/\/$/, "")}/v1/memory/${encodeURIComponent(book)}`;
-  const call = async (path: string, init?: { method: string; body: unknown }): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; why: string }> => {
+  return async (path: string, init?: { method: string; body: unknown }): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; why: string }> => {
     let r: Response;
     try {
       r = await fetcher(at + path, { method: init?.method ?? "GET", headers: { authorization: `Bearer ${await bearer()}`, ...(init ? { "content-type": "application/json" } : {}) }, ...(init ? { body: JSON.stringify(init.body) } : {}) });
@@ -34,6 +34,11 @@ export function memoryBook(url: string, bearer: NeuronBearer, book: string, fetc
     if (!r.ok || o.ok === false) return { ok: false, why: `neuron ${r.status}: ${typeof o.reason === "string" ? o.reason : typeof o.error === "string" ? o.error : "막혔어요"}` };
     return { ok: true, body: o };
   };
+}
+
+/** 책 하나에 드는 길(어댑터): 서버 주소·Bearer 길·책 id */
+export function memoryBook(url: string, bearer: NeuronBearer, book: string, fetcher: typeof fetch = fetch): MemoryBook {
+  const call = bookCall(url, bearer, book, fetcher);
   return {
     async read() {
       const r = await call("");
@@ -50,6 +55,41 @@ export function memoryBook(url: string, bearer: NeuronBearer, book: string, fetc
   };
 }
 
+/** 서버가 창(상한·기간)으로 고른 최근 맥락: 판정은 서버(contracts/context recentContext)가 한다 */
+export type ContextRead = { ok: true; text: string; shown: number; hidden: number; old: number; count: number } | { ok: false; why: string };
+/** 맥락 책(concept:context): 기억 책 id가 열쇠인 짝 책. 끝 훅만 더하고 시작 훅이 읽는다 */
+export type ContextBook = { recent(): Promise<ContextRead>; add(line: string): Promise<{ ok: true; id: string } | { ok: false; why: string }> };
+
+export function contextBook(url: string, bearer: NeuronBearer, book: string, fetcher: typeof fetch = fetch): ContextBook {
+  const call = bookCall(url, bearer, book, fetcher);
+  return {
+    async recent() {
+      const r = await call("/context");
+      if (!r.ok) return r;
+      const b = r.body, n = (k: string) => (typeof b[k] === "number" ? (b[k] as number) : NaN);
+      if (typeof b.text !== "string" || [n("shown"), n("hidden"), n("old"), n("count")].some(Number.isNaN)) return { ok: false, why: "neuron 맥락 답의 모양이 틀렸어요(text 글과 shown·hidden·old·count 수가 있어야 해요)" };
+      return { ok: true, text: b.text, shown: n("shown"), hidden: n("hidden"), old: n("old"), count: n("count") };
+    },
+    async add(line) {
+      const r = await call("/context", { method: "POST", body: { line, why: "memory end" } });
+      if (!r.ok) return r;
+      return typeof r.body.id === "string" ? { ok: true, id: r.body.id } : { ok: false, why: "neuron 맥락 더하기 답에 id가 없어요" };
+    },
+  };
+}
+
+/**
+ * "최근 맥락" 절(순수): 기억 색인 아래 싣는다. 맥락은 기억이 아니라고 밝히고, 계속 알아야 할 것은 기억으로 올리라고 말한다(concept:context)
+ * 못 읽었으면 까닭 한 줄, 쌓인 것이 없으면 빈 글(절을 싣지 않는다)
+ * @intent concept:context@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
+ */
+export function contextText(r: ContextRead): string {
+  if (!r.ok) return `최근 맥락을 싣지 못했어요(세션은 이어 가요): ${r.why}`;
+  if (!r.shown) return "";
+  const cut = r.hidden ? ` 상한에 걸려 더 오래된 ${r.hidden}줄은 싣지 않았어요.` : "";
+  return `## 최근 맥락\n\n끝 훅이 대화마다 저절로 적은 일화예요(최근 것부터). 기억이 아니라 시간이 지나면 실리지 않아요: 계속 알아야 할 것은 기억으로 올려요.${cut}\n\n${r.text.trim()}`;
+}
+
 /**
  * 쓰는 법(시작 글 끝과 MCP 도구 설명이 같은 말을 쓴다): 언제 적는지를 분명히 말한다. "새로 안 사실은"만으로는 모델이 부르지 않아 책이 비었다(2026-12-17 NPC 재기, 대화 a34e979189029671375d 차례 53)
  * 책을 쓰는 쪽(사람 상대·일 세션)을 모르게 일반 말로 둔다(principle:code.know-nothing-now)
@@ -60,12 +100,13 @@ const HOW = `다음 세션에도 알아야 할 사실(상대가 알려 준 것·
  * 시작 글(순수): 책을 읽었으면 색인과 쓰는 법, 못 읽었으면 까닭 한 줄(세션은 막지 않는다: 기억 없이도 일은 이어진다)
  * @intent principle:code.contain-failure@1 principle:data.fail-loudly@1
  */
-export function startText(book: string, r: Awaited<ReturnType<MemoryBook["read"]>>): string {
-  if (!r.ok) return `기억 책(${book})을 싣지 못했어요(세션은 이어 가요): ${r.why}`;
+export function startText(book: string, r: Awaited<ReturnType<MemoryBook["read"]>>, context?: ContextRead): string {
+  const ctx = context ? contextText(context) : "";
+  if (!r.ok) return [`기억 책(${book})을 싣지 못했어요(세션은 이어 가요): ${r.why}`, ctx].filter(Boolean).join("\n\n");
   const i = r.index;
   const head = `## 기억 책(${book})\n\n${i.count ? "이 자리에서 전에 안 사실이에요." : "아직 적은 사실이 없어요."} ${HOW}`;
   const cut = i.over ? `\n\n(상한에 걸려 오래된 줄 ${i.hidden}개는 싣지 않았어요: memory_read로도 같은 색인이 와요)` : "";
-  return [head, i.text.trim()].filter(Boolean).join("\n\n") + cut;
+  return [[head, i.text.trim()].filter(Boolean).join("\n\n") + cut, ctx].filter(Boolean).join("\n\n");
 }
 
 type Msg = { jsonrpc?: string; id?: string | number | null; method?: string; params?: { name?: string; arguments?: Record<string, unknown>; protocolVersion?: string } };

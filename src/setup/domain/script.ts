@@ -108,7 +108,7 @@ export function harnessTableFunctions(hs: readonly HarnessScript[]): readonly Fn
  */
 export const harnessTableRuntime = (hs: readonly HarnessScript[]): string =>
   `// 깐 하네스 표(조립이 고른 하네스마다 한 줄: id → 번역·증거·환경 변수). 입구는 이 표로만 하네스를 고르고 이름을 모른다
-const HARNESS_TABLE = { ${hs.map(({ harness: { id, factsOf, outputOf, ...rest } }) => `${JSON.stringify(id)}: { factsOf: ${factsOf.name}, outputOf: ${outputOf.name}, ...${JSON.stringify({ id, ...rest })} }`).join(", ")} };`;
+const HARNESS_TABLE = { ${hs.map(({ harness: { id, factsOf, outputOf, turnText: _text, ...rest } }) => `${JSON.stringify(id)}: { factsOf: ${factsOf.name}, outputOf: ${outputOf.name}, ...${JSON.stringify({ id, ...rest })} }`).join(", ")} };`;
 /** 재기 싱크에 보내는 길의 옮겨 싣는 몫(모양만: 이 층은 재기 층을 가져오지 않는다, metrics/ports MetricWire가 이 모양을 채운다) */
 type EmbeddedMetricWire = { readonly bodiesOf: Fn; readonly requestOf: Fn; readonly uses: readonly Fn[] };
 export function metricWireFunctions(wire: EmbeddedMetricWire): readonly ((...args: never[]) => unknown)[] {

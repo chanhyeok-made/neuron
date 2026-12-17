@@ -296,3 +296,19 @@ it("내보내기의 바뀐 기록은 그때 사본이 번호 책에 있었으면
   expect(pub).not.toContain("책 안 비밀");
   expect(await json({ org } as typeof member)).toContain("책 안 비밀");
 });
+
+/** 맥락은 기억과 다른 종류로 짝 책에 쌓인다: 기억 색인에 섞이지 않고, 같은 판정으로 막고, 최근 것부터 싣는다 @intent concept:context@1 concept:memory@1 */
+it("맥락 줄은 기억 색인에 실리지 않고, 남의 번호 책에는 못 쓰며, 최근 맥락은 새 줄부터 준다", async () => {
+  const org = "org-a", n = "1436578f8e609129", ca = "cccccccccccccccccccc";
+  const npc = { org, who: "npc", number: n, conv: ca }, book = `number:${n}.${ca}`;
+  expect(await d.addContext(npc, book, "2026-12-17 미나와 해파리 이야기, 다음에 사진을 보여 주기로 하고 끝남")).toMatchObject({ ok: true });
+  expect(await d.addContext(npc, book, "미나가 수족관에 다녀왔다고 함")).toMatchObject({ ok: true });
+  expect(await d.addContext({ ...npc, conv: "dddddddddddddddddddd" }, book, "남의 책")).toMatchObject({ ok: false });
+  expect(await d.addContext(npc, book, "두\n줄")).toMatchObject({ ok: false });
+  expect(await d.memorySection(npc, book)).toMatchObject({ ok: true, count: 0 });
+  const got = await d.contextSection(npc, book);
+  if (!got.ok) throw new Error("못 읽었어요");
+  expect(got.count).toBe(2);
+  expect(got).toMatchObject({ shown: 2, hidden: 0, old: 0 });
+  expect(got.text.split("\n").map((l) => l.slice(13)).sort()).toEqual(["2026-12-17 미나와 해파리 이야기, 다음에 사진을 보여 주기로 하고 끝남", "미나가 수족관에 다녀왔다고 함"]);
+});

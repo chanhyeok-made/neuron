@@ -21,7 +21,7 @@ import { HARNESS_ENV, harnessOf } from "../../contracts/harness";
 import { notDatabase, shapeNeeds } from "../domain/source-shape";
 import { PART_SCHEMAS } from "../domain/source-schema";
 import { DNA_NAMES, missingDna, staleDna } from "../domain/update";
-import { LAUNCHER_FILE } from "../domain/pin";
+import { LAUNCHER_FILE, SESSION_LAUNCHER_FILE } from "../domain/pin";
 import { injectedCandidates, openedFolder, envCandidates, folderCandidates, sessionConfigCandidates, loadsHere, openedState, placeOf, pickProject, sessionContext, sessionStateName } from "../../session/domain/verdicts";
 import { DEVICE_KEY_COMMAND, PROJECT_ENV, SESSION_DIR } from "../domain/agent-cli";
 import { SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
@@ -852,8 +852,18 @@ else fail("명령: start | remember [--replaces <행 id>] [--in <묶음 id>] [--
 `;
 }
 
-/** 이 모듈이 다는 훅(설정과 스스로 시험 칸이 같은 목록을 쓴다) */
+/**
+ * 이 모듈이 다는 훅(설정과 스스로 시험 칸이 같은 목록을 쓴다).
+ * 메모리가 있으면 그 짝 맥락 책(원천 메모리 문서 id가 열쇠, concept:context)도 단다: 시작에 최근 맥락을 싣고, 끝에 새 대화 기록을 맥락 한 줄로 적는다.
+ * 번호 책 세션(NPC)과 같은 명령(memory context·end)이라 세션마다 다른 길이 없다
+ * @intent concept:context@1 principle:code.one-implementation@1
+ */
 function sessionHooks(c: DnaConfig): Hook[] {
   const s = c.session!;
-  return [{ by: "session", judge: "memory" as const, event: "session-start" as const, run: `${SESSION_FILE} start`, timeoutSec: 15 }, ...(s.memory ? [...(mirrorsMemory(c) ? [{ by: "session", judge: "memory" as const, event: "after-edit" as const, run: `${SESSION_FILE} mirror`, async: true, timeoutSec: 15, needs: ["edits", "memory"] as const }] : []), { by: "session", judge: "memory" as const, event: "stop" as const, run: `${SESSION_FILE} fold`, timeoutSec: 15 }] : [])];
+  const context = s.memory ? `${SESSION_LAUNCHER_FILE} memory %s --book ${s.memory.doc}` : null;
+  return [{ by: "session", judge: "memory" as const, event: "session-start" as const, run: `${SESSION_FILE} start`, timeoutSec: 15 }, ...(s.memory ? [...(mirrorsMemory(c) ? [{ by: "session", judge: "memory" as const, event: "after-edit" as const, run: `${SESSION_FILE} mirror`, async: true, timeoutSec: 15, needs: ["edits", "memory"] as const }] : []), { by: "session", judge: "memory" as const, event: "stop" as const, run: `${SESSION_FILE} fold`, timeoutSec: 15 },
+    { by: "session", judge: "memory" as const, event: "session-start" as const, run: context!.replace("%s", "context"), timeoutSec: 15 },
+    { by: "session", judge: "memory" as const, event: "stop" as const, run: context!.replace("%s", "end"), timeoutSec: CONTEXT_END_TIMEOUT_SEC }] : [])];
 }
+/** 끝 훅의 맥락 적기 기한(초): 모델 한 번(싼 모델, 기록 24000자까지)이 드는 시간. 동기 훅이라 머리 없는 세션도 끝내기 전에 적는다 */
+export const CONTEXT_END_TIMEOUT_SEC = 60;

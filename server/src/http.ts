@@ -290,6 +290,19 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         const g = await d.memoryLifecycle(caller, book);
         return send(res, g.ok ? 200 : g.reason ? 409 : 403, g);
       }
+      // 맥락(concept:context): GET은 최근 맥락(창은 서버가 정한다), POST는 한 줄 더하기. 기억(facts)과 다른 길이다
+      const ctx = /^\/v1\/memory\/([^/]+)\/context$/.exec(url.pathname);
+      if (ctx) {
+        const book = decodeURIComponent(ctx[1]!);
+        if (!ID.test(book)) return send(res, 400, { error: `책 id 모양이 아니에요: ${book}` });
+        if (req.method === "GET") { const g = await d.contextSection(caller, book); return send(res, g.ok ? 200 : 403, g); }
+        if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });
+        const o = ((await json(req)) ?? {}) as Record<string, unknown>;
+        if (typeof o.line !== "string") return send(res, 400, { error: "line은 글이어야 해요" });
+        if (o.why !== undefined && typeof o.why !== "string") return send(res, 400, { error: "why는 글이어야 해요" });
+        const r = await d.addContext(caller, book, o.line, o.why as string | undefined);
+        return send(res, r.ok ? 200 : 403, r);
+      }
       const fact = /^\/v1\/memory\/([^/]+)\/facts$/.exec(url.pathname);
       if (fact) {
         const book = decodeURIComponent(fact[1]!);

@@ -112,6 +112,11 @@ export type HarnessRuntime = {
   readonly id: Harness;
   factsOf(moment: Moment, input: unknown, env: Readonly<Record<string, string | undefined>>): HookFacts;
   outputOf(moment: Moment, result: HookResult): string | null;
+  /**
+   * 대화 기록(하네스가 훅에 준 기록 파일의 줄들, from째 줄부터)을 사람이 읽는 글로: 끝 훅의 맥락 뽑기(memory end)가 하네스 이름을 모르고 읽는 길이다.
+   * 없으면 미지원(그 하네스 세션에서는 맥락을 뽑지 않고 까닭을 알린다). 입구 스크립트에는 싣지 않는다(명령이 쓴다)
+   */
+  turnText?(lines: readonly string[], from?: number): string;
   readonly startProof: boolean;
   /** 공개 공급자 입력을 받는 판과 설치 전에 원천 생성물과 맞댈 세션 파일. 없으면 미지원. */
   /** 지원하는 불변 실행 묶음 판. 없으면 미지원이라 준비·설치를 거절한다. */

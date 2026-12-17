@@ -190,7 +190,7 @@ if (words[0] === "prepare" && has("hook")) {
 }
 // 모르는 --이름은 버리지 않고 멈춘다(contracts/cli.ts): 버리면 엉뚱한 곳에 써도 잘됐다고 답한다
 // 쓰는 법만 묻는 것(--help, -h)은 어느 명령이든 아무것도 바꾸지 않고 답한다(2026-11-06 한 소비 저장소: update --help가 실제 올리기를 돌렸다)
-const USAGE = "명령: init | boot <하네스> <때> [async] | ci <check|update|merge|wake|publish> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] | memory <start|mcp> (책 id는 NEURON_MEMORY_BOOK) | requires [<하네스>|--tools] [--json] | project [--json] | project draw <id> <neuron|지금> | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out 폴더] | leak <규칙 id> --cause <까닭> [--at <샌 때>] [--ref <본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review | routine <이름> | retro | skills [upstream] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes 글] [--repo owner/name] | propose list | propose show <id> | propose close <id> --notes 글 | feedback <제목> --kind <종류> [--link 주소] [--notes 글] [--to dna] | recheck [의도 id [바뀐 의도 id]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title 제목 --why 까닭 | intent edit|retire|record <id> --why 까닭 [--approval 대화#차례] [--said 대화#차례 [--said-via 전달대화#차례]] | intent log [<id>|init|seed] | said [<대화>#<차례> --not-rule --why 까닭 | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   (--root 루트 --config 선언 파일)";
+const USAGE = "명령: init | boot <하네스> <때> [async] | ci <check|update|merge|wake|publish> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] | memory <start|context|end|mcp> [--book <책 id>] (책 id는 --book이나 NEURON_MEMORY_BOOK) | requires [<하네스>|--tools] [--json] | project [--json] | project draw <id> <neuron|지금> | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out 폴더] | leak <규칙 id> --cause <까닭> [--at <샌 때>] [--ref <본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review | routine <이름> | retro | skills [upstream] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes 글] [--repo owner/name] | propose list | propose show <id> | propose close <id> --notes 글 | feedback <제목> --kind <종류> [--link 주소] [--notes 글] [--to dna] | recheck [의도 id [바뀐 의도 id]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title 제목 --why 까닭 | intent edit|retire|record <id> --why 까닭 [--approval 대화#차례] [--said 대화#차례 [--said-via 전달대화#차례]] | intent log [<id>|init|seed] | said [<대화>#<차례> --not-rule --why 까닭 | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   (--root 루트 --config 선언 파일)";
 if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); process.exit(0); }
 const unknown = unknownOptions(words[0], argv);
 if (unknown.length && words[0] === "places") { writeSync(1, `${JSON.stringify(placesFailure([{ code: "invalid-input", reason: unknown.join("; ") }]))}\n`); process.exit(1); }
@@ -283,17 +283,45 @@ process.on("exit", () => { if (words[0] !== "prepare" && staleReads.length) cons
 // boot: 클라우드 씨앗이 첫 훅에서 부르는 세우기 차례(선언·원천을 읽기 전에, 선언 없는 자리에서도). 자리마다 prepare → install-hooks 뒤 진짜 디스패처에 훅을 넘긴다.
 // 자리의 prepare는 지금 돌고 있는 입구(process.argv[1]: 조직의 명령 입구)로 부른다: 틀은 어느 조직의 입구인지 모른다
 if (words[0] === BOOT_COMMAND) process.exit(cloudBoot(words.slice(1), nodeBootIo(process.env, deviceHomeOf(process.env, homedir()), process.argv[1]!)));
-// memory start | memory mcp: 기억 책 한 조각(setup/adapters/memory-book). 선언·저장소 없이 돈다: 책 id는 띄운 쪽이 NEURON_MEMORY_BOOK으로, 표는 전화기 env의 확인표 길(neuronAccessFor)로 받는다.
-// start는 시작 훅(색인을 맥락으로, 못 읽어도 세션을 막지 않는다), mcp는 stdio MCP(memory_remember·memory_read)
-if (words[0] === "memory" && (words[1] === "start" || words[1] === "mcp")) {
-  const { MEMORY_BOOK_ENV, handleMemoryMcp, memoryBook, startText } = await import("./setup/adapters/memory-book");
-  const book = process.env[MEMORY_BOOK_ENV];
-  const access = book ? neuronAccessFor(process.env, "write") : { error: `${MEMORY_BOOK_ENV}(책 id)가 없어요: 띄우는 쪽이 넘겨요` };
-  if (words[1] === "start") {
-    const text = "error" in access ? `기억 책을 싣지 못했어요(세션은 이어 가요): ${access.error}` : startText(book!, await memoryBook(access.url, access.bearer, book!).read());
-    const harness = harnessOf(process.env[HARNESS_ENV], undefined, harnessIds());
-    process.stdout.write(runtimeOf(harness, harnessTable()).outputOf("session-start", { kind: "context", text }) ?? "");
+// memory start | context | end | mcp: 기억 책과 그 짝 맥락 책 한 조각(setup/adapters/memory-book). 선언·저장소 없이 돈다: 책 id는 띄운 쪽이 NEURON_MEMORY_BOOK이나 --book으로(프로젝트 세션은 훅 선언이 원천 메모리 문서 id를), 표는 전화기 env의 확인표 길(neuronAccessFor)로 받는다.
+// start는 시작 훅(기억 색인과 최근 맥락, 못 읽어도 세션을 막지 않는다), context는 최근 맥락만(기억을 따로 싣는 프로젝트 세션의 시작 훅),
+// end는 끝 훅(새 대화 기록을 맥락 한 줄로 맥락 책에만 쓴다, concept:context), mcp는 stdio MCP(memory_remember·memory_read)
+if (words[0] === "memory" && ["start", "context", "end", "mcp"].includes(words[1] ?? "")) {
+  const { MEMORY_BOOK_ENV, contextBook, contextText, handleMemoryMcp, memoryBook, startText } = await import("./setup/adapters/memory-book");
+  const at = words.indexOf("--book"), book = at > 0 ? words[at + 1] : process.env[MEMORY_BOOK_ENV];
+  const access = book ? neuronAccessFor(process.env, "write") : { error: `${MEMORY_BOOK_ENV}(책 id)나 --book이 없어요: 띄우는 쪽이 넘겨요` };
+  const harness = harnessOf(process.env[HARNESS_ENV], undefined, harnessIds());
+  if (words[1] === "start" || words[1] === "context") {
+    const ctx = "error" in access ? null : await contextBook(access.url, access.bearer, book!).recent();
+    const text = "error" in access ? `기억 책을 싣지 못했어요(세션은 이어 가요): ${access.error}`
+      : words[1] === "context" ? contextText(ctx!) : startText(book!, await memoryBook(access.url, access.bearer, book!).read(), ctx!);
+    if (text) process.stdout.write(runtimeOf(harness, harnessTable()).outputOf("session-start", { kind: "context", text }) ?? "");
     process.exit(0);
+  }
+  if (words[1] === "end") {
+    // 끝 훅: 늘 0으로 끝내고 보고 한 줄은 stderr로(맥락을 못 적어도 세션은 막지 않는다). 커서는 판정이 난 끝에만 옮긴다(못 읽거나 못 쓴 기록은 다음 끝에 다시 본다)
+    const { contextEnd, contextEndLine, settled } = await import("./setup/use-cases/context-end");
+    const { EXTRACT_MODEL, EXTRACT_MODEL_ENV } = await import("./setup/domain/context-extract");
+    const say = (t: string) => { console.error(t); process.exit(0); };
+    if ("error" in access) say(`맥락을 적지 못했어요: ${access.error}`);
+    let input: { transcript_path?: unknown; session_id?: unknown } = {};
+    try { input = JSON.parse(readFileSync(0, "utf8") || "{}"); } catch { say("맥락을 적지 못했어요: 훅 입력이 JSON이 아니에요"); }
+    const turnText = harnessTable()[harness]?.turnText;
+    if (!turnText) say(`맥락을 적지 못했어요: 하네스 ${harness}는 대화 기록을 글로 옮기는 길(turnText)이 없어요`);
+    if (typeof input.transcript_path !== "string") say("맥락을 적지 못했어요: 훅 입력에 대화 기록 파일(transcript_path)이 없어요");
+    let raw = "";
+    try { raw = readFileSync(input.transcript_path as string, "utf8"); } catch (e) { say(`맥락을 적지 못했어요: 대화 기록을 읽지 못했어요(${e instanceof Error ? e.message : String(e)})`); }
+    // 다 쓴 줄만(쓰는 중인 끝줄은 다음 끝에)
+    const lines = raw.split("\n");
+    lines.pop();
+    const cursorDir = join(tmpdir(), "neuron-memory-end"), cursor = join(cursorDir, sha256Hex(`${book}\u0000${String(input.session_id ?? input.transcript_path)}`));
+    const from = existsSync(cursor) ? Number(readFileSync(cursor, "utf8")) || 0 : 0;
+    const model = evalModelFor(process.env[EXTRACT_MODEL_ENV] || EXTRACT_MODEL, process.env);
+    if (model.kind !== "ok") say(`맥락을 적지 못했어요: ${model.reason}`);
+    const m = (model as Extract<typeof model, { kind: "ok" }>).model;
+    const r = await contextEnd(turnText!(lines, from), contextBook((access as { url: string }).url, (access as { bearer: Parameters<typeof contextBook>[1] }).bearer, book!), { turn: async (req) => { const t = await m.turn(req); return { text: t.text, usage: t.usage }; } });
+    if (settled(r)) { mkdirSync(cursorDir, { recursive: true }); writeFileSync(cursor, String(lines.length)); }
+    say(contextEndLine(r));
   }
   if ("error" in access) { console.error(access.error); process.exit(1); }
   const port = memoryBook(access.url, access.bearer, book!);

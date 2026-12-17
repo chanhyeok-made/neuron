@@ -7,6 +7,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX, rowTag } from "../../src/contracts/memory";
+import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } from "../../src/contracts/context";
 import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, payloadIdsOnly, proposalIds } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { lockItemWrites } from "./item-lock";
@@ -680,6 +681,47 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         const values = { [MEMORY_FIELDS.state]: MEMORY_STATES.live, [MEMORY_FIELDS.date]: now.slice(0, 10), [MEMORY_FIELDS.created]: now };
         await put({ id, kind: MEMORY_KIND, line, body: { values, order, expires: null } satisfies MemoryItemBody, scope: book }, undefined);
         return { ok: true, id } as const;
+      });
+    },
+    /**
+     * 맥락 한 줄 더하기(concept:context): 기억 책 id를 열쇠로 한 짝 책에, 기억 행과 다른 종류(CONTEXT_KIND)로 쌓는다. 기억 색인·수명·들이기는 memory 종류만 보니 섞이지 않는다.
+     * 판정(누가 닿나)은 기억 책과 같은 memoryAccess 하나다. 기억 책 머리는 만들지 않는다(맥락만 쌓인 책을 기억이 있는 책으로 보이지 않게)
+     * @intent concept:context@1 principle:code.same-check@1 principle:data.no-loss@2
+     */
+    async addContext(c: Caller, book: string, text: string, why = "memory context"): Promise<{ ok: true; id: string } | { ok: false; blocked: true; reason: string }> {
+      if (!ID.test(book)) throw new Error(`책 id 모양이 아니에요: ${book}`);
+      const denied = memoryAccess(c, book);
+      if (denied) return { ok: false, blocked: true, reason: denied };
+      const bad = contextLineProblem(text);
+      if (bad) return { ok: false, blocked: true, reason: bad };
+      const line = text.trim();
+      return asOrg(c.org, async (s) => {
+        await lockItemWrites(s, c.org);
+        const [head] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, book]);
+        if (head && head.kind !== MEMORY_BOOK_KIND) return { ok: false, blocked: true, reason: `id ${book}는 메모리 책이 아니에요` } as const;
+        await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
+        const [{ now }] = await s.query<{ now: string }>("select to_char(now() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as now") as [{ now: string }];
+        const id = `${book}:c-${randomBytes(6).toString("hex")}`;
+        const [row] = await s.query<Row>(
+          "insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6) returning id, kind, line, body, scope_id, rev",
+          [c.org, id, CONTEXT_KIND, line, JSON.stringify({ at: now }), book],
+        );
+        await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, null, $3, $4, $5)", [c.org, id, JSON.stringify(itemOf(row!)), why, c.scope ?? null]);
+        return { ok: true, id } as const;
+      });
+    },
+    /**
+     * 최근 맥락(시작 훅이 기억 색인 아래 싣는 것): 창(상한·기간) 판정은 계약의 recentContext 하나이고, 오늘은 DB 시계다
+     * @intent concept:context@1 principle:code.server-judges@3
+     */
+    async contextSection(c: Caller, book: string): Promise<({ ok: true; count: number } & RecentContext) | { ok: false; blocked: true; reason?: string }> {
+      const denied = memoryAccess(c, book);
+      if (denied) return { ok: false, blocked: true, reason: denied };
+      return asOrg(c.org, async (s) => {
+        const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and scope_id = $2 and kind = $3", [c.org, book, CONTEXT_KIND]);
+        const [{ now }] = await s.query<{ now: string }>("select to_char(now() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as now") as [{ now: string }];
+        const lines = rows.map((r) => ({ id: r.id, line: r.line, at: String((r.body as { at?: unknown }).at ?? "") }));
+        return { ok: true, count: lines.length, ...recentContext(lines, now) } as const;
       });
     },
     /**

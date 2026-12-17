@@ -64,6 +64,8 @@ export const CLI_COMMANDS = {
   "project-key": { options: ["name", "read"], flags: ["json"] },
   // project-docs <프로젝트> [<문서 id>:<동작>… | --clear] --why <까닭> [--approval <대화>#<차례>] [--link <근거>]: 목록 칸 "받는 문서"(그 프로젝트의 키 몸에 더할 남의 문서·자리) 보기·바꾸기, 바꾸면 바뀐 기록에 행 하나
   "project-docs": { options: ["why", "approval", "link"], flags: ["clear"] },
+  // memory <start|context|end|mcp> [--book <책 id>]: 기억 책과 짝 맥락 책(책 id는 --book이나 NEURON_MEMORY_BOOK, 프로젝트 세션은 훅이 원천 메모리 문서 id를 넘긴다)
+  memory: { options: ["book"], flags: [] },
   // source rows <문서 id>…: 원천 데이터베이스 문서의 칸과 행을 JSON으로(neuron 나란히 보기, 걸음 1b)
   source: { options: [], flags: [] },
   // render diff [--key-env <열쇠 환경 변수>] [--json]: 같은 선언·같은 compose를 지금 원천과 neuron 원천으로 돌려 그린 파일마다 견준다(걸음 2 새 그리기 나란히)

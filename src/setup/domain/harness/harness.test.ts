@@ -38,3 +38,18 @@ describe("하네스 표", () => {
     expect(deviceCommand(`${root}/dispatch.mjs`, "codex", "Stop", false)).toBe(`node ${shq(`${root}/dispatch.mjs`)} codex Stop # dna-hoist-dispatch`);
   });
 });
+
+/** 대화 기록을 글로(맥락 끝 훅이 하네스 이름을 모르고 읽는 길) @intent concept:context@1 */
+it("Claude 대화 기록을 사람·모델·도구 줄로 옮기고, 곁가지·메타 줄과 from 앞은 뺀다", () => {
+  const claude = harnessTable()["claude-code"]!;
+  const lines = [
+    JSON.stringify({ type: "user", message: { content: "앞 차례" } }),
+    JSON.stringify({ type: "user", message: { content: "안녕, 나는 미나야" } }),
+    JSON.stringify({ type: "user", isMeta: true, message: { content: "메타" } }),
+    JSON.stringify({ type: "assistant", isSidechain: true, message: { content: [{ type: "text", text: "곁가지" }] } }),
+    JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "반가워요" }, { type: "tool_use", name: "read", input: { conv: "c" } }] } }),
+    JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content: [{ type: "text", text: "x".repeat(1502) }] }] } }),
+    "{쓰는 중",
+  ];
+  expect(claude.turnText!(lines, 1)).toBe(`[사람] 안녕, 나는 미나야\n[모델] 반가워요\n[도구 부름 read] {"conv":"c"}\n[도구 결과] ${"x".repeat(1500)}…(2자 줄임)`);
+});
