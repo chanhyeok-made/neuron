@@ -25,7 +25,8 @@ export function orgRole(roles: readonly { scope: string; role: Role }[]): Role |
 }
 
 export type Me = {
-  org: { id: string; name: string | null };
+  /** emer: 이은 Emer 조직 id(잇지 않았으면 null). 이은 조직의 번호 구성원은 Emer 조직이 정본이라 화면은 번호 잇기 칸 대신 그 말을 그린다 */
+  org: { id: string; name: string | null; emer: string | null };
   /** 부르는 계정(서비스 열쇠면 null)과 그 종류 */
   who: string | null;
   kind: "person" | "agent" | null;

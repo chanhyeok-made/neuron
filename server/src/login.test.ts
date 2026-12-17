@@ -235,7 +235,7 @@ describe("HTTP 로그인 길", () => {
     expect(await (await read("/v1/index")).json()).toEqual({ lines: [] });
     // 머리와 첫 길은 서버가 낸다: 조직 이름·나·주인, 할 일 셋은 아직 하나도 안 했다
     expect(await (await read("/v1/me")).json()).toEqual({
-      org: { id: org, name: "회사" }, who: "owner", kind: "person", role: "owner", roles: [{ scope: "", role: "owner" }],
+      org: { id: org, name: "회사", emer: null }, who: "owner", kind: "person", role: "owner", roles: [{ scope: "", role: "owner" }],
       first: [{ id: "items", done: false }, { id: "agent", done: false }, { id: "people", done: false }],
       give: ["admin", "edit", "read"], propose: true,
       // 스스로 만든 조직은 개인 무료 플랜으로 시작하고, 만든 사람 하나가 사람 자리 하나를 쓴다

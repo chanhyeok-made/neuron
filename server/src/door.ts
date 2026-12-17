@@ -47,6 +47,8 @@ export const LINK_NAME = /^[^\n\r`]{1,100}$/, LINK_TO = /^[^\s`]{1,200}$/;
 export const MIN_KEY = 32;
 /** 번호가 어느 조직에도 이어지지 않았을 때의 막힘(웹이 이 까닭일 때만 「새 조직 만들기」를 그린다) */
 export const NO_ORG = "이 번호가 이어진 조직·구성원이 없어요";
+/** Emer에 이은 조직에서 번호 잇기를 막는 까닭: 번호 구성원의 정본은 Emer 조직이라 손으로 이은 줄은 다음 맞추기에 걷힌다 */
+export const EMER_MANAGED = "이 조직의 구성원은 Emer 조직에서 관리해요: 에이전트를 Emer 조직에 들이면 첫 부르기에 저절로 구성원이 돼요";
 /** 스스로 만든 조직의 첫 구성원 이름 */
 export const FOUNDER = "owner";
 /** 조직 이름: 한 줄, 60자까지 */
@@ -432,6 +434,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       if (!NUMBER.test(number)) return { ok: false, blocked: true, reason: `번호 모양이 아니에요: ${number}` };
       if (!WHO.test(who)) return { ok: false, blocked: true, reason: `계정 이름 모양이 아니에요(영문 소문자·숫자로 시작, . _ - 까지): ${who}` };
       if (!owned.includes(number)) return { ok: false, blocked: true, reason: "내가 주인인 에이전트 번호가 아니에요(목록을 다시 받아 골라요)" };
+      if (await emer.linked(c.org)) return { ok: false, blocked: true, reason: EMER_MANAGED };
       return asOrg(c.org, async (s) => {
         const may = await mayGive(s, c);
         if (!may.length) return { ok: false, blocked: true, reason: "에이전트는 조직의 주인·관리만 이어요" } as const;
@@ -497,6 +500,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     async memberNumber(c: Caller, who: string, number: string): Promise<{ ok: true } | { ok: false; blocked: true; reason: string }> {
       if (c.who !== undefined || c.scope !== undefined) return { ok: false, blocked: true, reason: "번호는 조직의 서비스 열쇠로만 이어요" };
       if (!NUMBER.test(number)) return { ok: false, blocked: true, reason: `번호 모양이 아니에요: ${number}` };
+      if (await emer.linked(c.org)) return { ok: false, blocked: true, reason: EMER_MANAGED };
       const done = await asOrg(c.org, async (s) => {
         if (!(await s.query("select 1 from members where org_id = $1 and who = $2", [c.org, who])).length) return false;
         await s.query("delete from member_numbers where org_id = $1 and (who = $2 or number = $3)", [c.org, who, number]);
@@ -528,8 +532,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return { ok: true, caller: { org: org_id, who, number: a.number, ...(a.conv ? { conv: a.conv } : {}), ...(a.scope === "read" ? { readOnly: true as const } : {}), ...(token ? { assertion: token } : {}) } };
     },
     /** 이 조직을 Emer 조직에 잇는다(서비스 열쇠만, 조직 정본 걸음 4): 이으면 구성원 사본은 확인표가 맞추고 주인 판정은 Emer에서 그때 읽는다 */
-    linkEmerOrg(c: Caller, emerOrg: string) {
-      return emer.link(c, emerOrg);
+    linkEmerOrg(c: Caller, emerOrg: string, assertion?: string) {
+      return emer.link(c, emerOrg, assertion);
     },
     /** 사람 로그인의 userinfo orgs 줄과 사본이 GET /org/{id}에서 읽은 판을 맞댄다(이은 조직만) */
     compareLoginOrgs(claims: readonly OrgClaim[]) {
@@ -776,7 +780,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     /** 나와 내 조직(머리·첫 길): 조직 이름, 부르는 계정과 역할, 첫 길의 할 일과 한 것. 판정은 me.ts의 순수 함수 */
     async me(c: Caller): Promise<Me> {
       return asOrg(c.org, async (s) => {
-        const [o] = await s.query<{ name: string | null }>("select name from orgs where id = $1", [c.org]);
+        const [o] = await s.query<{ name: string | null; emer_org: string | null }>("select name, emer_org from orgs where id = $1", [c.org]);
         const [n] = await s.query<{ items: number | string; agents: number | string; people: number | string; agent_keys: number | string; renders: number | string; plan: string }>(
           `select (select count(*) from items where org_id = $1) as items,
                   (select count(*) from members where org_id = $1 and kind = 'agent') as agents,
@@ -788,7 +792,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         const [m] = c.who ? await s.query<{ kind: "person" | "agent" }>("select kind from members where org_id = $1 and who = $2", [c.org, c.who]) : [];
         const roles = c.who ? await s.query<{ scope: string; role: Role }>("select scope, role from roles where org_id = $1 and who = $2 order by scope, role", [c.org, c.who]) : [];
         return {
-          org: { id: c.org, name: o?.name ?? null },
+          org: { id: c.org, name: o?.name ?? null, emer: o?.emer_org ?? null },
           who: c.who ?? null, kind: m?.kind ?? null, role: orgRole(roles), roles,
           first: firstPath({ items: Number(n!.items), agents: Number(n!.agents), people: Number(n!.people) }),
           give: await mayGive(s, c),

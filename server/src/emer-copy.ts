@@ -3,7 +3,7 @@
  * 판단(모양·주인·맞추기 계획)은 emer-org.ts(순수)가 하고, 여기는 사실을 읽어 주고 계획을 쓴다
  * @intent principle:data.fail-loudly@1 principle:data.no-loss@2 principle:code.ports-adapters@1 principle:code.one-implementation@1
  */
-import { copyPlan, type CopyMember, EMER_ORG_ID, type EmerOrg, type OrgClaim, type OrgReader, ownersOf } from "./emer-org";
+import { copyPlan, type CopyMember, type CopyPlan, EMER_ORG_ID, type EmerOrg, type OrgClaim, type OrgReader, ownersOf } from "./emer-org";
 import { ORG_SCOPE, type MemberKind, type Role } from "./policy";
 import type { Sql } from "./ports";
 import type { Caller } from "./shapes";
@@ -37,16 +37,15 @@ export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader) {
     if (r) await dropWho(s, org, r.who);
   });
 
-  /** 사본을 읽은 Emer 조직에 맞춘다. 사본 판보다 새 판일 때만(동시에 둘이 맞춰도 한 번, 옛 판으로 되돌리지 않는다) */
-  const apply = (org: string, e: EmerOrg) => asOrg(org, async (s) => {
-    await s.query("select pg_advisory_xact_lock(hashtext($1))", [`neuron.emer:${org}`]);
-    const link = await linkIn(s, org);
-    if (!link || link.emer !== e.id || (link.rev !== null && link.rev >= e.members_rev)) return;
+  /** 사본 구성원(번호·역할 포함)을 읽는다 */
+  async function copyIn(s: Sql, org: string): Promise<CopyMember[]> {
     const ms = await s.query<{ who: string; kind: MemberKind; number: string | null }>(
       "select m.who, m.kind, n.number from members m left join member_numbers n on n.org_id = m.org_id and n.who = m.who where m.org_id = $1", [org]);
     const rs = await s.query<{ who: string; scope: string; role: Role }>("select who, scope, role from roles where org_id = $1", [org]);
-    const copy: CopyMember[] = ms.map((m) => ({ who: m.who, kind: m.kind, number: m.number ?? null, role: orgRole(rs.filter((r) => r.who === m.who)) }));
-    const plan = copyPlan(copy, e);
+    return ms.map((m) => ({ who: m.who, kind: m.kind, number: m.number ?? null, role: orgRole(rs.filter((r) => r.who === m.who)) }));
+  }
+  /** 맞추기 계획을 쓰고 판을 적는다(잠금·판 비교는 부르는 쪽) */
+  async function writePlan(s: Sql, org: string, plan: CopyPlan, rev: number): Promise<void> {
     const putRole = (who: string, role: Role) => s.query("insert into roles(org_id, scope, who, role) values ($1, $2, $3, $4) on conflict (org_id, scope, who) do update set role = excluded.role", [org, ORG_SCOPE, who, role]);
     for (const a of plan.add) {
       await s.query("insert into members(org_id, who, kind) values ($1, $2, $3) on conflict (org_id, who) do update set kind = excluded.kind", [org, a.who, a.kind]);
@@ -55,7 +54,16 @@ export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader) {
     }
     for (const c of plan.change) { await s.query("update members set kind = $3 where org_id = $1 and who = $2", [org, c.who, c.kind]); await putRole(c.who, c.role); }
     for (const d of plan.drop) await dropWho(s, org, d.who);
-    await s.query("update orgs set emer_rev = $2 where id = $1", [org, e.members_rev]);
+    await s.query("update orgs set emer_rev = $2 where id = $1", [org, rev]);
+  }
+  const lock = (s: Sql, org: string) => s.query("select pg_advisory_xact_lock(hashtext($1))", [`neuron.emer:${org}`]);
+
+  /** 사본을 읽은 Emer 조직에 맞춘다. 사본 판보다 새 판일 때만(동시에 둘이 맞춰도 한 번, 옛 판으로 되돌리지 않는다) */
+  const apply = (org: string, e: EmerOrg) => asOrg(org, async (s) => {
+    await lock(s, org);
+    const link = await linkIn(s, org);
+    if (!link || link.emer !== e.id || (link.rev !== null && link.rev >= e.members_rev)) return;
+    await writePlan(s, org, copyPlan(await copyIn(s, org), e), e.members_rev);
   });
 
   /** 읽고 맞추기. 읽은 조직, 아니면 막는 까닭 */
@@ -134,14 +142,33 @@ export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader) {
       }
       return out;
     },
-    /** 조직을 Emer 조직에 잇는다(서비스 열쇠만). 판은 비워 다음 확인표·판정이 처음부터 읽게 한다 */
-    async link(c: Caller, emer: string): Promise<{ ok: true } | { ok: false; blocked: true; reason: string }> {
+    /**
+     * 조직을 Emer 조직에 잇는다(서비스 열쇠만). 잇기 전에 assertion(그 Emer 조직 구성원의 전화망 확인표)으로 조직을 읽어 사본과 맞대고,
+     * 번호 있는 지금 구성원 가운데 Emer 조직에 없는 이가 있으면 그 목록을 내고 잇지 않는다(이으면 그 줄·역할·열쇠가 걷히기 때문이다).
+     * 모두 있으면 이으면서 같은 잠금 안에서 사본을 맞춘다
+     */
+    async link(c: Caller, emer: string, assertion?: string): Promise<{ ok: true } | { ok: false; blocked: true; reason: string; missing?: { who: string; number: string }[] }> {
       if (c.who !== undefined || c.scope !== undefined) return { ok: false, blocked: true, reason: "Emer 조직 잇기는 조직의 서비스 열쇠로만 해요" };
       if (!EMER_ORG_ID.test(emer)) return { ok: false, blocked: true, reason: `Emer 조직 id 모양이 아니에요: ${emer}` };
       const [taken] = await sql.tx((s) => s.query<{ org: string | null }>("select neuron_org_of_emer($1) as org", [emer]));
       if (taken?.org && taken.org !== c.org) return { ok: false, blocked: true, reason: "그 Emer 조직은 다른 neuron 조직에 이어져 있어요" };
-      await asOrg(c.org, (s) => s.query("update orgs set emer_org = $2, emer_rev = null, emer_gone_at = null where id = $1", [c.org, emer]));
-      return { ok: true };
+      if (!assertion) return { ok: false, blocked: true, reason: "잇기 전에 Emer 조직을 읽어 지금 구성원과 맞대요: assertion에 그 조직 구성원의 전화망 확인표를 실어요" };
+      if (!reader) return { ok: false, blocked: true, reason: `${NOT_NOW}: 이 서버는 Emer 조직을 읽지 않아요` };
+      const r = await reader(emer, assertion);
+      if (!r.ok) return { ok: false, blocked: true, reason: `${NOT_NOW}: Emer 조직을 못 읽었어요(${r.reason === "failed" ? r.why : r.reason})` };
+      return asOrg(c.org, async (s) => {
+        await lock(s, c.org);
+        const copy = await copyIn(s, c.org);
+        const plan = copyPlan(copy, r.org);
+        if (plan.drop.length) {
+          const missing = plan.drop.map((d) => ({ who: d.who, number: copy.find((m) => m.who === d.who)!.number! }));
+          return { ok: false as const, blocked: true as const, missing,
+            reason: `Emer 조직에 없는 지금 구성원이 ${missing.length}이에요: 이으면 그 줄·역할·열쇠가 걷혀서 잇지 않았어요. Emer 조직에 들이거나 neuron에서 먼저 빼고 다시 이어요` };
+        }
+        await s.query("update orgs set emer_org = $2, emer_rev = null, emer_gone_at = null where id = $1", [c.org, emer]);
+        await writePlan(s, c.org, plan, r.org.members_rev);
+        return { ok: true as const };
+      });
     },
   };
 }

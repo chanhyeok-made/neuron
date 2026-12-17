@@ -1,6 +1,7 @@
 /**
  * 사람: 구성원(사람·에이전트), 초대, 에이전트 잇기와 열쇠. 줄 수 있는 역할(me.give)과 쓰기의 허락은 서버가 정한다.
  * 에이전트 잇기는 Emer에서 고르기(번호로 묶음, 열쇠 없음)가 앞이고, 이름을 지어 열쇠를 내는 길은 Emer 밖 에이전트의 길로 남는다.
+ * Emer 조직에 이은 조직(me.org.emer)은 번호 구성원을 Emer 조직이 관리해서 고르기 대신 그 말을 그린다(서버도 번호 잇기를 막는다).
  * 고를 수 있는 목록·이미 이어진 번호·받으러 갈 길(pick)은 서버가 준다.
  * 만든 초대 링크·열쇠 원문은 이때 한 번만 보인다(서버는 원문을 다시 주지 않는다).
  * @intent principle:code.server-judges@1
@@ -25,7 +26,7 @@ export async function loadPeople(me: Me): Promise<PeopleData> {
     get<{ members: Member[] }>("/v1/members"),
     giving ? get<{ invites: Invite[] }>("/v1/invites") : null,
     giving ? get<{ keys: Key[] }>("/v1/keys") : null,
-    giving ? get<OwnedData>("/v1/agents/owned") : null,
+    giving && !me.org.emer ? get<OwnedData>("/v1/agents/owned") : null,
   ]);
   return { members: m.members, invites: inv ? inv.invites : null, keys: keys ? keys.keys : null, owned };
 }
@@ -226,7 +227,9 @@ export function PeopleView({ data, me }: { data: PeopleData; me: Me }) {
       {giving ? (
         <section aria-labelledby="agent-h">
           <h2 id="agent-h">에이전트 잇기</h2>
-          {data.owned ? <Picking me={me} owned={data.owned} members={rows} done={(a) => setRows((ms) => [...ms.filter((m) => m.who !== a.who), a])} /> : null}
+          {me.org.emer
+            ? <p>이 조직의 구성원은 Emer 조직에서 관리해요. 에이전트를 Emer 조직에 들이면 첫 부르기에 저절로 구성원이 되고, 빼면 다음 부르기에 빠져요.</p>
+            : data.owned ? <Picking me={me} owned={data.owned} members={rows} done={(a) => setRows((ms) => [...ms.filter((m) => m.who !== a.who), a])} /> : null}
           <h3>Emer 밖 에이전트: 이름을 지어 열쇠로 잇기</h3>
           <WhoRoleForm className="agent" whoLabel="에이전트 이름" placeholder="예: review-bot" go="에이전트 잇기" me={me} send={connect}
             note="에이전트도 구성원이에요. 열쇠로 이 조직의 원칙을 읽고, 역할만큼 바꿈을 제안해요." />

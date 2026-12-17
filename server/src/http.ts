@@ -457,7 +457,8 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (req.method !== "PUT") return send(res, 405, { error: "없는 동작이에요" });
         const o = ((await json(req)) ?? {}) as Record<string, unknown>;
         if (typeof o.id !== "string") return send(res, 400, { error: "id에 Emer 조직 id를 적어요" });
-        const r = await d.linkEmerOrg(caller, o.id);
+        if (o.assertion !== undefined && typeof o.assertion !== "string") return send(res, 400, { error: "assertion은 전화망 확인표 글이에요" });
+        const r = await d.linkEmerOrg(caller, o.id, o.assertion as string | undefined);
         return send(res, blockedCode(r), r);
       }
       if (url.pathname === "/v1/org") {

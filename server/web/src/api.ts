@@ -38,7 +38,8 @@ export const get = <T = any>(path: string) => call<T>("GET", path);
 
 /** 나와 내 조직(GET /v1/me): 무엇을 그릴지(give·propose·plan·first)는 서버가 정한다 */
 export type Me = {
-  org: { id: string; name?: string };
+  /** emer: 이은 Emer 조직 id(잇지 않았으면 null): 번호 구성원은 Emer 조직이 관리한다 */
+  org: { id: string; name?: string; emer?: string | null };
   who?: string; kind?: "person" | "agent"; role?: string;
   give: string[]; propose: boolean;
   plan: { id: string; name?: string; known: boolean; reached: string[]; lines: { id: string; used: number; limit: number | null; reached: boolean }[] };
