@@ -15,14 +15,14 @@ export const METRIC_SCHEMA = 3;
 /**
  * 규칙: 막음(검사) · 샘(사람이 고쳐 줌) · 실림(경로 규칙 글이 실린 때) · 연 때(색인에서 본문을 부른 때) · 교정을 물은 때
  * 추적: 세션 시작·끝 · 시작 글의 낭비(session.start_waste, contracts/start-waste) · 턴 끝(trace) · 모델 호출 · 도구 호출 · 훅 실행 · 자리 분배기의 옛 표·새 표 판정(hook.judged, 걸음 6b) · 턴 끝 검사(span)
- * 층마다 한 일: 세우기 · 원천 읽기 · 맥락 조립 · dna 명령 · CI 일 · 새 그리기 나란히(render.compared: 자리 원천을 neuron에 들이고 두 길로 그려 견준 수, 걸음 2)
+ * 층마다 한 일: 세우기 · 원천 읽기 · 맥락 조립 · dna 명령 · CI 일 · 새 그리기 나란히(render.compared: 자리 원천을 neuron에 들이고 두 길로 그려 견준 수, 걸음 2) · 나란히 쓰기(source.mirrored: 정본에 쓴 뒤 neuron에 같은 쓰기를 보내 견준 수)
  * 사람 말: 판정함(said.settled, 글 하나마다) · 끝 훅이 판정 없는 후보를 알림(said.nudged). `대화#차례`만 싣고 사람 글 본문은 싣지 않는다(contracts/said)
  * 재기 자신: 못 보내 쌓다가 상한을 넘어 버린 이벤트 수(metrics.dropped, 버린 것을 조용히 두지 않는다) · 쌓인 것이 차오름(metrics.backlog, 버리기 전에 바깥에서 보이게)
  */
 export const EVENT_KINDS = [
   "rule.blocked", "rule.leaked", "rule.loaded", "rule.opened", "correction.asked",
   "session.started", "session.ended", "session.start_waste", "turn.ended", "llm.called", "tool.called", "hook.ran", "hook.judged", "guard.tested",
-  "setup.prepared", "source.read", "context.composed", "command.ran", "ci.ran", "render.compared",
+  "setup.prepared", "source.read", "context.composed", "command.ran", "ci.ran", "render.compared", "source.mirrored",
   "said.settled", "said.nudged", "metrics.dropped", "metrics.backlog",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
@@ -322,6 +322,8 @@ export const SHAPE = {
     "command.ran": ["command", "exit", "reason", "errors", "notes"],
     "ci.ran": ["job", "outcome", "woke", "merged"],
     "render.compared": ["outcome", "files", "same", "differ", "onlyNow", "onlyNeuron", "judged", "judgeDiffer", "missed", "hook"],
+    // 나란히 쓰기(명령 하나에 한 건): 정본에 쓴 뒤 그림자(neuron)에 같은 쓰기를 보내 되읽어 견준 수. 같다 · 다르다 · 그림자에 못 씀
+    "source.mirrored": ["outcome", "same", "differ", "missed"],
     "said.settled": ["said", "settle", "found", "cue"],
     // 알린 글마다 한 건(said). saids(목록)는 0.289.0 훅이 낸 옛 모양: 쌓인 것을 버리지 않게 받기만 한다(principle:code.api-compat)
     "said.nudged": ["said", "saids"],
@@ -332,7 +334,7 @@ export const SHAPE = {
   required: {
     "rule.blocked": ["rule"], "rule.leaked": ["rule", "cause"], "rule.loaded": ["rule"], "rule.opened": ["rule"],
     "llm.called": ["trace"], "tool.called": ["trace", "tool"], "hook.ran": ["hook"], "hook.judged": ["hook", "print", "verdict", "shadow"], "guard.tested": ["outcome"],
-    "setup.prepared": ["outcome"], "command.ran": ["command", "exit"], "ci.ran": ["job", "outcome"], "render.compared": ["outcome"],
+    "setup.prepared": ["outcome"], "command.ran": ["command", "exit"], "ci.ran": ["job", "outcome"], "render.compared": ["outcome"], "source.mirrored": ["outcome"],
     "said.settled": ["said", "settle", "found"], "session.start_waste": ["bytes_total", "bytes_memory", "memory_reads", "superseded_rows", "duplicate_lines", "index_chars"], "metrics.dropped": ["dropped"], "metrics.backlog": ["bytes", "queued"],
   },
 } as const;

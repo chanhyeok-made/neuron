@@ -91,8 +91,8 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
   const merge = (to: Record<string, unknown>, add: Record<string, unknown>) => {
     for (const [k, v] of Object.entries(add)) if (v === null) delete to[k]; else to[k] = v;
   };
-  const make = async (parent: string | null, title: string, body: string, values: Record<string, unknown>): Promise<Doc> => {
-    const d: Doc = { id: newId(), parent, title, body, revision: 1, created: new Date().toISOString(), order: newOrder(), values };
+  const make = async (parent: string | null, title: string, body: string, values: Record<string, unknown>, id?: string): Promise<Doc> => {
+    const d: Doc = { id: id ?? newId(), parent, title, body, revision: 1, created: new Date().toISOString(), order: newOrder(), values };
     await store.save(d);
     return d;
   };
@@ -147,6 +147,13 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
       const up = parent === null ? null : await load(parent);
       if (parent !== null && !up) return missing("자리", parent);
       const row = (c.op === "add" ? c.row : { title: c.title, body: c.body }) as NewRow;
+      // id를 주면 그 id로 만든다(나란히 쓰기: 정본이 정한 id를 그대로 받는다). 이미 있으면 덮지 않고 실패한다
+      let given: string | undefined;
+      if (c.id !== undefined) {
+        if (!storeRefOk(c.id)) return fail("id 모양이 아니에요: " + String(c.id).slice(0, 140));
+        if (await load(c.id)) return fail("문서 " + c.id + "가 이미 있어요");
+        given = c.id;
+      }
       let values: Record<string, unknown> = {};
       if (row.values && Object.keys(row.values).length) {
         if (!up?.fields) return fail("자리 " + String(parent) + "는 데이터베이스가 아니라 칸 값을 받지 않아요");
@@ -154,7 +161,7 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
         if (!v.ok) return fail(v.error);
         values = Object.fromEntries(Object.entries(v.values).filter(([, x]) => x !== null));
       }
-      return ok({ id: (await make(parent, String(row.title ?? ""), String(row.body ?? ""), values)).id });
+      return ok({ id: (await make(parent, String(row.title ?? ""), String(row.body ?? ""), values, given)).id });
     }
     if (c.op === "set" || c.op === "setText" || c.op === "append") {
       const d = await load(c.row);

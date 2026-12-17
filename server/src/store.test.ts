@@ -82,3 +82,13 @@ it("클라이언트 neuron 원천 길: 원천 포트가 HTTP로 서버 엔진에
   expect(neuronAnswerOf(200, JSON.stringify({ error: "없어요" }))).toEqual({ error: "없어요" });
   expect(neuronAnswerOf(200, "{}").error).toContain("json도 error도");
 });
+
+it("나란히 쓰기: 정본이 정한 id를 주면 서버 엔진이 그 id로 만들고, 같은 id를 다시 주면 덮지 않는다", async () => {
+  const at = { where: base, key, conf: { why: "나란히 시험" } };
+  const id = "0f0e0d0c-0b0a-4909-8807-060504030201";
+  const call = { op: "add", ref: DB, row: { title: "넷째", body: "", values: { id: "rule:s.four", 종류: "규칙", 판: 1 } }, id };
+  expect(await neuronSend(at, call, 0)).toMatchObject({ json: { id } });
+  const src = storeSource({ send: neuronSend, at, waitMs: 0, name: "neuron 원천" });
+  expect(await src.read(id)).toMatchObject({ ok: true, title: "넷째" });
+  expect((await neuronSend(at, call, 0)).error).toContain("이미 있어요");
+});

@@ -1,0 +1,79 @@
+/**
+ * 나란히 쓰기(설계 95cb1896 9절 가·11-2): 정본 원천 포트에 쓴 뒤 같은 쓰기를 그림자 원천 길(문서 저장 요청)에 보내고, 두 쪽을 되읽어 견준 수를 센다.
+ * 정본의 답이 명령의 답이다: 그림자가 실패해도 명령은 바뀌지 않고 수(missed)에만 남는다(정본은 아직 앞 원천, principle:code.side-by-side).
+ * 새 행·문서는 정본이 정한 id를 그대로 그림자에 준다(principle:data.fixed-ids). 판(revision)은 정본이 이미 봤으니 그림자에는 싣지 않는다(두 쪽의 판 수는 다를 수 있다).
+ * 읽기는 정본만 한다(그림자 읽기의 견줌은 render compare가 맡는다)
+ * @intent principle:code.side-by-side@1 principle:data.fixed-ids@1 principle:code.contain-failure@1 rule:dna.abstract-first@1
+ */
+import type { FieldDef, NewRow, PartRef, Source, WireAnswer } from "../../contracts/source";
+import { storeAddCall, storeAddDocCall, storeAddFieldsCall, storeAppendCall, storeReadCall, storeSetCall, storeSetTextCall, type StoreCall, type StoreField } from "./store-wire";
+
+/** 그림자 원천 길: 문서 저장 요청 하나를 보내고 답을 받는다(던지지 않는다) */
+export type ShadowSend = (call: StoreCall) => Promise<WireAnswer>;
+/**
+ * 쓰기 하나마다 하나: 두 쪽이 같다 · 다르다 · 그림자에 쓰지 못했다(못 닿음·거절·실패).
+ * off: 같지 않은 쓰기마다 한 줄(요청 종류·id·까닭, 글 내용은 싣지 않는다): 어긋남을 수가 아니라 줄마다 읽어 닫는다(principle:code.side-by-side)
+ */
+export type MirrorTally = { same: number; differ: number; missed: number; off: string[] };
+export const mirrorTally = (): MirrorTally => ({ same: 0, differ: 0, missed: 0, off: [] });
+
+/** 견줄 모양(순수): 제목·글·행의 칸 값(글·숫자). 칸 이름 차례는 보지 않는다 */
+export function mirrorShapeOf(d: { title?: unknown; body?: unknown; row?: unknown }): string {
+  const row = d.row && typeof d.row === "object" ? Object.entries(d.row as Record<string, unknown>).filter(([, v]) => typeof v === "string" || typeof v === "number").sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)) : [];
+  return JSON.stringify([typeof d.title === "string" ? d.title : "", typeof d.body === "string" ? d.body : "", row]);
+}
+
+/** 정본 원천 포트 위에 나란히 쓰기를 얹는다: 정본의 다른 것(키 정보·표·공간)은 그대로 물려받는다 */
+export function mirrorSource<S extends Source>(primary: S, shadow: ShadowSend, tally: MirrorTally): S {
+  /** 그림자에 쓰고, 문서 하나(id)를 두 쪽에서 되읽어 견준다. id가 없으면(칸 더하기) 그림자 쓰기가 됐나만 센다 */
+  const follow = async (call: StoreCall, id: string | null): Promise<void> => {
+    const at = `${call.op} ${id ?? String(call.ref ?? "")}`;
+    const missed = (why: string) => { tally.missed++; tally.off.push(`${at}: 그림자에 못 씀(${why.slice(0, 200)})`); };
+    try {
+      const w = await shadow(call);
+      if (w.error !== undefined) return missed(w.error);
+      if (id === null) { tally.same++; return; }
+      const [p, s] = await Promise.all([primary.read(id, { rows: false, fresh: true }), shadow(storeReadCall(id, false))]);
+      if (!p.ok) return missed(`정본 되읽기: ${p.error}`);
+      if (s.error !== undefined) return missed(`그림자 되읽기: ${s.error}`);
+      const [pa, sa] = [JSON.parse(mirrorShapeOf(p)) as unknown[], JSON.parse(mirrorShapeOf((s.json ?? {}) as Record<string, unknown>)) as unknown[]];
+      const parts = ["제목", "글", "칸"].filter((_, i) => JSON.stringify(pa[i]) !== JSON.stringify(sa[i]));
+      if (!parts.length) { tally.same++; return; }
+      tally.differ++;
+      tally.off.push(`${at}: 다름(${parts.join("·")})`);
+    } catch (e) { missed((e as Error).message); }
+  };
+  const mirrored: Partial<Source> = {
+    async add(ref: PartRef, row: NewRow, opts?: { appendOnly?: boolean }) {
+      const r = await primary.add(ref, row, opts);
+      if (r.ok) await follow({ ...storeAddCall(ref, row), id: r.id }, r.id);
+      return r;
+    },
+    async addDoc(parent: PartRef, title: string, body: string) {
+      const r = await primary.addDoc(parent, title, body);
+      if (r.ok) await follow({ ...storeAddDocCall(parent, title, body), id: r.id }, r.id);
+      return r;
+    },
+    async set(row: string, values: Readonly<Record<string, unknown>>) {
+      const r = await primary.set(row, values);
+      if (r.ok) await follow(storeSetCall(row, values), row);
+      return r;
+    },
+    async setText(row: string, t: { title?: string; body?: string; revision: number }) {
+      const r = await primary.setText(row, t);
+      if (r.ok) await follow(storeSetTextCall(row, { ...(t.title !== undefined ? { title: t.title } : {}), ...(t.body !== undefined ? { body: t.body } : {}) }), row);
+      return r;
+    },
+    async append(row: string, text: string) {
+      const r = await primary.append(row, text);
+      if (r.ok) await follow(storeAppendCall(row, text), row);
+      return r;
+    },
+    async addFields(ref: PartRef, fields: readonly FieldDef[]) {
+      const r = await primary.addFields(ref, fields);
+      if (r.ok) await follow(storeAddFieldsCall(ref, fields as readonly StoreField[]), null);
+      return r;
+    },
+  };
+  return Object.assign(Object.create(primary) as S, mirrored);
+}

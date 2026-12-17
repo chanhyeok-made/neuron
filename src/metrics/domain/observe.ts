@@ -48,6 +48,10 @@ export function tallyRead(t: SourceReads, r: { ok: true; body: string; rows?: re
 export const sourceReadOf = (t: SourceReads): EventDraft[] =>
   t.docs || Object.keys(t.unread).length ? [{ kind: "source.read", source: "cli", docs: t.docs, rows: t.rows, bytes: t.bytes, ...(Object.keys(t.unread).length ? { unread: { ...t.unread } } : {}), adapter: t.adapter }] : [];
 
+/** 나란히 쓰기 집계(한 실행 안) → source.mirrored(쓴 것이 없으면 없다). 다르거나 그림자에 못 쓴 것이 하나라도 있으면 failure */
+export const sourceMirroredOf = (t: { same: number; differ: number; missed: number }): EventDraft[] =>
+  t.same + t.differ + t.missed ? [{ kind: "source.mirrored", source: "cli", outcome: t.differ + t.missed ? "failure" : "success", same: t.same, differ: t.differ, missed: t.missed }] : [];
+
 /**
  * CI 일 하나의 끝(ci.ran): 일 이름 · GitHub의 job.status(success·failure·cancelled) · 깨운 저장소 수 · 합쳤나. 모르는 일·끝이면 까닭(짐작하지 않는다)
  */

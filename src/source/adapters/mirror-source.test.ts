@@ -1,0 +1,57 @@
+/** 나란히 쓰기: 정본에 쓴 뒤 같은 쓰기를 그림자에 보내고, 되읽어 견준 수를 센다. 정본의 답은 그림자와 상관없다 @intent principle:code.side-by-side@1 principle:data.fixed-ids@1 */
+import { describe, expect, it } from "vitest";
+import { mirrorSource, mirrorTally } from "./mirror-source";
+import { type DocStore, storeAnswer, type StoreDoc } from "./store-wire";
+import { storeSource } from "./store-source";
+
+const memStore = (name: string, docs: StoreDoc[]): DocStore & { docs: Map<string, StoreDoc> } => {
+  const m = new Map(docs.map((d) => [d.id, structuredClone(d)]));
+  return {
+    name, place: name, docs: m,
+    load: (id) => structuredClone(m.get(id) ?? null),
+    kids: (id) => [...m.values()].filter((d) => d.parent === id).map((d) => structuredClone(d)),
+    all: () => [...m.values()].map((d) => structuredClone(d)),
+    save: (d) => { m.set(d.id, structuredClone(d)); },
+    tx: (work) => work(),
+  };
+};
+const db = (): StoreDoc => ({ id: "db00000000000001", parent: "space0000000000001", title: "제보", body: "", revision: 1, created: "2026-12-17T00:00:00Z", order: "1", values: {}, fields: [{ name: "상태", type: "select", options: ["열림", "닫힘"] }] });
+const sourceOver = (s: DocStore) => storeSource({ send: async (_at, call) => storeAnswer(s, call), at: { where: "mem", conf: {} }, waitMs: 0, name: s.name });
+
+describe("나란히 쓰기", () => {
+  it("새 행은 정본의 id 그대로 그림자에 들고, 고친 글·칸·덧붙임까지 두 쪽이 같으면 같음으로 센다", async () => {
+    const a = memStore("정본", [db()]), b = memStore("그림자", [db()]);
+    const tally = mirrorTally();
+    const src = mirrorSource(sourceOver(a), async (call) => storeAnswer(b, call), tally);
+    const added = await src.add("db00000000000001", { title: "막힘", body: "글", values: { 상태: "열림" } });
+    if (!added.ok) throw new Error(added.error);
+    expect(b.docs.get(added.id)?.title).toBe("막힘");
+    expect((await src.setText(added.id, { body: "고친 글", revision: 1 })).ok).toBe(true);
+    expect((await src.set(added.id, { 상태: "닫힘" })).ok).toBe(true);
+    expect((await src.append(added.id, "덧붙임")).ok).toBe(true);
+    expect(b.docs.get(added.id)).toMatchObject({ body: "고친 글\n\n덧붙임", values: { 상태: "닫힘" } });
+    expect(tally).toEqual({ same: 4, differ: 0, missed: 0, off: [] });
+  });
+
+  it("그림자가 이미 다르면 다름으로, 그림자에 자리가 없으면 못 씀으로 세고, 정본의 답은 그대로다", async () => {
+    const a = memStore("정본", [db()]), b = memStore("그림자", [db()]);
+    const tally = mirrorTally();
+    const src = mirrorSource(sourceOver(a), async (call) => storeAnswer(b, call), tally);
+    const added = await src.add("db00000000000001", { title: "행" });
+    if (!added.ok) throw new Error(added.error);
+    b.docs.get(added.id)!.title = "그림자만 고친 제목";
+    expect((await src.append(added.id, "더")).ok).toBe(true);
+    b.docs.delete("db00000000000001");
+    expect((await src.add("db00000000000001", { title: "둘째" })).ok).toBe(true);
+    expect(tally).toMatchObject({ same: 1, differ: 1, missed: 1 });
+    expect(tally.off[0]).toBe(`append ${added.id}: 다름(제목)`);
+    expect(tally.off[1]).toMatch(/^add [0-9a-f-]{36}: 그림자에 못 씀\(자리 db00000000000001이 없어요/);
+  });
+
+  it("엔진은 준 id가 이미 있거나 id 모양이 아니면 만들지 않는다", async () => {
+    const b = memStore("그림자", [db()]);
+    expect((await storeAnswer(b, { op: "add", ref: "db00000000000001", row: { title: "x" }, id: "db00000000000001" })).error).toContain("이미 있어요");
+    expect((await storeAnswer(b, { op: "add", ref: "db00000000000001", row: { title: "x" }, id: "../밖" })).error).toContain("id 모양");
+    expect(b.docs.size).toBe(1);
+  });
+});

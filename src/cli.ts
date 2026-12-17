@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
+import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronMirrorFor, useSourceMirror, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -34,7 +34,7 @@ import { type LeakAsk, leakOf, renderReview, reviewOf, ruleIdsIn, sinceLastRevie
 import { DEFAULT_DAYS, QUESTIONS, renderAnswer } from "./metrics/domain/questions";
 import { handleMcp } from "./metrics/mcp";
 import { ask, offRunTrace, record, recordLine, runTraceOf } from "./metrics/use-cases";
-import { ciRanOf, commandOf, composedOf, preparedOf, renderComparedOf, sourceReadOf, sourceReads, tallyRead } from "./metrics/domain/observe";
+import { ciRanOf, commandOf, composedOf, preparedOf, renderComparedOf, sourceMirroredOf, sourceReadOf, sourceReads, tallyRead } from "./metrics/domain/observe";
 import { openProposals, propose, proposalsReadGate, renderProposal, renderProposals } from "./setup/use-cases/propose";
 import { type Heard, heardOf, heardNotes, openSaid, settleSaid, type SettleRequest } from "./setup/use-cases/said";
 import { runRoutine } from "./setup/use-cases/routine";
@@ -825,8 +825,19 @@ const runTrace = metrics ? runTraceOf(metrics.queue, metrics.stamp, () => perfor
  */
 if (metrics?.due()) await Promise.race([metrics.sink.send([]).catch(() => undefined), new Promise((ok) => setTimeout(ok, 5000).unref())]);
 if (runTrace.link) process.env[TRACE_ENV] = runTrace.link;
+/**
+ * 나란히 쓰기(설계 95cb1896 9절 가, 대화 e2d87d4b7d9755ca36b7): 이 조직에 neuron이 있고 이 자리가 쓰기 확인표를 받았으면, 원천 쓰기마다 같은 쓰기를 neuron 원천 길에도 보내 견준 수를
+ * 끝에 재기 source.mirrored로 남긴다. 정본은 아직 선언의 원천이라 명령의 답은 바뀌지 않는다. 길이 없으면 정본에만 쓴다(지금과 같다)
+ * @until 2027-02-28 정본을 neuron으로 돌리면(설계 9절 나) 나란히 쓰기와 이 줄을 걷는다
+ */
+const mirror = neuronMirrorFor(process.env, `나란히 쓰기: dna ${asked ?? ""}`.trim());
+const mirrored = "error" in mirror ? null : mirror.tally;
+if (!("error" in mirror)) useSourceMirror(mirror.wrap);
 process.on("exit", (code) => {
   for (const d of sourceReadOf(reads)) runTrace.event(d);
+  for (const d of mirrored ? sourceMirroredOf(mirrored) : []) runTrace.event(d);
+  // 어긋난 쓰기는 줄마다 알린다(stdout은 명령의 답이라 stderr로). 정본에는 이미 썼다: 명령의 답은 그대로다
+  if (mirrored?.off.length) console.error(`나란히 쓰기(neuron)에서 어긋난 쓰기 ${mirrored.off.length}개(정본에는 썼어요):\n` + mirrored.off.map((l) => "- " + l).join("\n"));
   runTrace.close(commandOf(initing ? "init" : asked, code));
 });
 /** 재기: 켜져 있으면 보내고 한 줄 알린다. 실패해도 명령의 결과는 바꾸지 않는다 */
