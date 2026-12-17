@@ -2,12 +2,13 @@ import type { ExecutionBinding } from "./facts";
 /**
  * 실행기(.neuron/neuron.mjs): dna cli를 띄운다. 저장소에 dna를 깔지 않아도 돈다(Node가 아닌 저장소, 저장소 없는 자리).
  * 판(2026-11-09 결정: CI·세션은 늘 최신 판): 이 자리가 dna 꾸러미 자신이고 의존성이 깔려 있으면 자리의 코드(받은 꾸러미·고정한 판보다 먼저, 세션 준비 prepare는 빼요), 아니면 받은 꾸러미(DNA_PACKAGE_DIR), 생성기가 준 DNA_VERSION(정확한 판), 레지스트리의 최신 판.
+ * 훅이 부르는 세션 사본(SESSION_LAUNCHER_FILE)은 자리의 코드로 돌지 않는다: 2026-12-17 0.567.0 가지 일터에서 새 판이 적은 훅(memory context --book)을 옛 코드가 몰라 1로 끝나 시작 훅 증거가 없었다(대화 49c88730ad76210388cf).
  * DNA_VERSION이 판 모양이 아니면 짐작하지 않고 멈춘다. 판 읽기는 pin.ts의 readVersion을 글로 옮겨 싣는다(구현 하나).
  * 레지스트리 키는 dna 모듈의 requires(꾸러미 받기)가 장소에 바라는 그대로다. 레지스트리 자리는 .npmrc 없이도 npm에 넘긴다(저장소 없는 자리).
  * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
  */
 import { PRODUCT } from "../../contracts/dna-package";
-import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PIN_VERSION, readVersion, VERSION_ENV } from "./pin";
+import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PIN_VERSION, readVersion, SESSION_LAUNCHER_FILE, VERSION_ENV } from "./pin";
 import { DNA_REGISTRY, NO_REGISTRY } from "./update";
 import { embedFunctions, embedValues } from "./script";
 import { DNA_STAMP } from "./stamp";
@@ -65,7 +66,7 @@ export function launcherScript(at: string = LAUNCHER_FILE, execution?: Execution
   const depth = at.split("/").length;
   return `#!/usr/bin/env node
 // dna가 만든다${DNA_STAMP}. 고치지 말고 dna를 고쳐요(자리를 세울 때 다시 만들어요)
-// dna를 띄워요: node ${LAUNCHER_FILE} <명령>. 이 자리가 dna 자신이고 의존성이 있으면 자리의 코드(세션 준비 prepare는 빼요), 아니면 ${PACKAGE_DIR_ENV}(받은 꾸러미), ${VERSION_ENV}(고정한 판), 최신 판 차례예요.
+// dna를 띄워요: node ${LAUNCHER_FILE} <명령>. 이 자리가 dna 자신이고 의존성이 있으면 자리의 코드(세션 준비 prepare와 훅이 부르는 세션 사본은 빼요), 아니면 ${PACKAGE_DIR_ENV}(받은 꾸러미), ${VERSION_ENV}(고정한 판), 최신 판 차례예요.
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -99,7 +100,9 @@ const binIn = (dir) => { for (const f of BIN_FILES) { const p = join(dir, ...f.s
 // 세션 안에서 도는 실행기라 자리의 코드를 돌려도 가두기 안이다(가두기 밖의 준비는 실행기를 거치지 않고 받은 꾸러미의 명령 입구를 부른다)
 // 세션 준비(prepare)는 자리의 코드로 돌리지 않는다: 옛 가지의 일터면 세션 입구·지시 글을 옛 판으로 다시 짓는다(2026-11-18 원천 사본이 낡았다는 알림).
 // 자리 밖 준비처럼 받은 꾸러미·고정한 판·최신 판으로 짓는다. PR의 코드로 볼 것(check·plan·apply)은 그대로 자리의 코드다
-const selfBin = args[0] !== 'prepare' && INSTALLED_NAMES.includes(nameOf(root)) ? binIn(root) : null;
+// 훅이 부르는 세션 사본도 자리의 코드로 돌리지 않는다: 훅 줄은 준비(prepare)가 받은 꾸러미의 판으로 적었으니 같은 판으로 돌아야 한다.
+// 옛 가지 일터에서 자리의 코드로 돌면 새 판이 적은 깃발을 몰라 시작 훅이 실패한다
+const selfBin = ${JSON.stringify(at !== SESSION_LAUNCHER_FILE)} && args[0] !== 'prepare' && INSTALLED_NAMES.includes(nameOf(root)) ? binIn(root) : null;
 const self = !!selfBin;
 if (self && existsSync(join(root, 'node_modules', 'tsx', 'package.json'))) run(execPath, [selfBin, ...args]);
 // 깔린 꾸러미 자리를 받았으면 그것만 띄운다(레지스트리에 가지 않는다). 쓸 수 없으면 짐작하지 않고 멈춘다

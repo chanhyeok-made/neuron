@@ -178,6 +178,25 @@ describe("실행기", () => {
     expect([r.stdout.trim(), r.stderr]).toEqual([`installed 0.200.0 bin/neuron.mjs prepare --hook cwd ${p.root}`, ""]);
   });
 
+  it("dna 자리라도 훅이 부르는 세션 사본은 자리의 코드로 돌지 않고 준비와 같은 받은 꾸러미로 돈다: 옛 가지 일터가 새 판이 적은 훅 깃발을 몰라 1로 끝났다(2026-12-17 전화 대화 49c88730ad76210388cf)", () => {
+    const p = place("0.200.0");
+    writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: DNA_PACKAGE, version: "0.1.0" }));
+    mkdirSync(join(p.root, "bin"));
+    writeFileSync(join(p.root, "bin/neuron.mjs"), `console.log("self " + process.argv.slice(2).join(" "));`);
+    mkdirSync(join(p.root, "node_modules", "tsx"), { recursive: true });
+    writeFileSync(join(p.root, "node_modules", "tsx", "package.json"), "{}");
+    mkdirSync(join(p.root, dirname(SESSION_LAUNCHER_FILE)), { recursive: true });
+    writeFileSync(join(p.root, SESSION_LAUNCHER_FILE), launcherScript(SESSION_LAUNCHER_FILE));
+    const pkgRoot = mkdtempSync(join(tmpdir(), "dna-pkg-"));
+    made.push(pkgRoot);
+    installed(pkgRoot, LAUNCH_PACKAGE, "0.200.0");
+    p.env[PACKAGE_DIR_ENV] = join(pkgRoot, "node_modules", ...LAUNCH_PACKAGE.split("/"));
+    const r = spawnSync(process.execPath, [join(p.root, SESSION_LAUNCHER_FILE), "memory", "context", "--book", "b"], { cwd: tmpdir(), encoding: "utf8", env: p.env });
+    expect([r.stdout.trim(), r.stderr]).toEqual([`installed 0.200.0 bin/neuron.mjs memory context --book b cwd ${p.root}`, ""]);
+    // 커밋한 실행기(사람·에이전트가 부르는 문)는 그대로 자리의 코드다
+    expect(p.run("check").stdout.trim()).toBe("self check");
+  });
+
   it("받기가 레지스트리 인증에 막히면 npm 오류 뒤에 무엇을 고칠지 한 줄 더하고, 다른 실패엔 더하지 않는다(2026-11-07 Mac 자리)", () => {
     const p = place(null);
     const npm = join(p.root, "fake-bin", "npm");
