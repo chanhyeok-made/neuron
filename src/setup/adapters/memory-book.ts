@@ -50,8 +50,11 @@ export function memoryBook(url: string, bearer: NeuronBearer, book: string, fetc
   };
 }
 
-/** 쓰는 법 한 줄(시작 글 끝과 MCP 도구 설명이 같은 말을 쓴다) */
-const HOW = `새로 안 사실은 memory_remember 도구로 한 줄(${REMEMBER_MAX}자까지)씩 더해요. 바뀐 사실은 replaces에 옛 행 id를 주면 옛 줄은 지우지 않고 대체됨으로 둬요.`;
+/**
+ * 쓰는 법(시작 글 끝과 MCP 도구 설명이 같은 말을 쓴다): 언제 적는지를 분명히 말한다. "새로 안 사실은"만으로는 모델이 부르지 않아 책이 비었다(2026-12-17 NPC 재기, 대화 a34e979189029671375d 차례 53)
+ * 책을 쓰는 쪽(사람 상대·일 세션)을 모르게 일반 말로 둔다(principle:code.know-nothing-now)
+ */
+const HOW = `다음 세션에도 알아야 할 사실(상대가 알려 준 것·정한 것·알아낸 것)을 듣거나 알게 되면, 그 차례 안에서 답하기 전에 memory_remember 도구로 한 줄(${REMEMBER_MAX}자까지)씩 더해요. 대화 글은 다음 세션에 실리지 않을 수 있고 이 책만 남아요. 바뀐 사실은 replaces에 옛 행 id를 주면 옛 줄은 지우지 않고 대체됨으로 둬요.`;
 
 /**
  * 시작 글(순수): 책을 읽었으면 색인과 쓰는 법, 못 읽었으면 까닭 한 줄(세션은 막지 않는다: 기억 없이도 일은 이어진다)
