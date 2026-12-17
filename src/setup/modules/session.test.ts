@@ -15,6 +15,8 @@ import { LAUNCHER_FILE } from "../domain/pin";
 import { MEMORY_MAX, oldMemoryPaths, REMEMBER_COMMAND, SESSION_FILE, sessionModule } from "./session";
 import { DNA_INBOX } from "../../contracts/org";
 import { DNA_PACKAGE } from "../../contracts/dna-package";
+import { PLACE_MARKER } from "../../contracts/place";
+import { assembly } from "../../assembly";
 import { keyNameOf, sourceKindOf, sourceOriginEnv, sourceWireOf } from "../../__fixtures__/example-assembly";
 
 const DOC = "52f2af86-a319-4ae4-8dd3-f709747afad2";
@@ -441,6 +443,23 @@ describe("만든 세션 스크립트", () => {
     expect(await new Promise((x) => p.on("close", x))).toBe(0);
     expect(out).toBe("");
     expect(got).toEqual([]);
+  });
+  it("remember: 원천에 쓴 요청은 확인표 열쇠가 있을 때만 끝날 때 dna 명령(source-mirror)을 떼어 띄워 neuron에 따라 쓰게 넘긴다(나란히 쓰기)", async () => {
+    const root = join(dir, "mirror-root"), placed = join(root, SESSION_FILE), got = join(root, "got.json");
+    mkdirSync(dirname(placed), { recursive: true });
+    writeFileSync(placed, readFileSync(script, "utf8"));
+    // 가짜 dna 명령: 받은 말과 넘긴 파일의 글을 남긴다
+    writeFileSync(join(root, PLACE_MARKER), `import { readFileSync, writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(got)}, JSON.stringify({ cmd: process.argv[2], calls: JSON.parse(readFileSync(process.argv[3], "utf8")) }));\n`);
+    const runAt = (env: Record<string, string>) => new Promise<number>((done) => spawn(process.execPath, [placed, "remember", "나란히", "쓰는", "사실"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", ...env }, stdio: "ignore" }).on("close", (c) => done(c ?? 1)));
+    const names = assembly().phone.env;
+    expect(await runAt({})).toBe(0);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(() => readFileSync(got)).toThrow();
+    expect(await runAt({ [names.assertionUrl]: "http://127.0.0.1:9/assert", [names.assertionKey]: "a" })).toBe(0);
+    let seen: { cmd: string; calls: { call: Record<string, unknown>; id: string | null; reread: boolean }[] } | null = null;
+    for (let i = 0; i < 50 && !seen; i++) { try { seen = JSON.parse(readFileSync(got, "utf8")); } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    expect(seen?.cmd).toBe("source-mirror");
+    expect(seen?.calls).toEqual([{ call: { op: "append", row: DOC, text: expect.stringMatching(/^- 나란히 쓰는 사실 \(\d{4}-\d{2}-\d{2}\)$/) }, id: DOC, reread: true }]);
   });
   it("remember: 한 줄에 날짜를 붙여 덧붙이고, 빈 줄·너무 긴 줄은 보내지 않는다", async () => {
     got.length = 0;

@@ -291,6 +291,23 @@ export function storeAppendCall(row: string, text: string): StoreCall {
 export function storeAddFieldsCall(ref: string, fields: readonly StoreField[]): StoreCall {
   return { op: "addFields", ref, fields };
 }
+/**
+ * 원천 길의 쓰기 요청(이름·인자) → 같은 쓰기의 문서 저장 요청(나란히 쓰기의 그림자 요청). 판(revision)은 싣지 않고(정본이 이미 봤다), 새 행은 정본이 정한 id를 싣는다(principle:data.fixed-ids).
+ * 쓰기 요청이 아니거나 새 행인데 id가 없으면 null. 원천에 바로 쓰는 입구 스크립트가 옮겨 싣는다(같은 파일의 짓기만 부른다)
+ * @intent principle:code.side-by-side@1 principle:data.fixed-ids@1
+ */
+export function storeCallOfWrite(name: string, args: readonly unknown[], id?: string): StoreCall | null {
+  const ref = String(args[0] ?? "");
+  if (name === "addCall") return id ? { ...storeAddCall(ref, args[1] as NewRow), id } : null;
+  if (name === "setCall") return storeSetCall(ref, (args[1] ?? {}) as Readonly<Record<string, unknown>>);
+  if (name === "setTextCall") {
+    const t = (args[1] ?? {}) as { title?: string; body?: string };
+    return storeSetTextCall(ref, { ...(t.title !== undefined ? { title: t.title } : {}), ...(t.body !== undefined ? { body: t.body } : {}) });
+  }
+  if (name === "appendCall") return storeAppendCall(ref, String(args[1] ?? ""));
+  if (name === "addFieldsCall") return storeAddFieldsCall(ref, (args[1] ?? []) as readonly StoreField[]);
+  return null;
+}
 export function storeRowsCall(ref: string, where: Readonly<Record<string, string>>): StoreCall {
   return { op: "rows", ref, where };
 }

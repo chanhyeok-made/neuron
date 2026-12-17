@@ -21,7 +21,7 @@ import { httpRemote } from "./setup/adapters/http";
 import { itemsPath } from "./setup/domain/neuron-rows";
 import { type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
 import type { Source } from "./contracts/source";
-import { mirrorSource, mirrorTally, type MirrorTally } from "./source/adapters/mirror-source";
+import { mirrorFollow, type MirrorFollow, mirrorSource, mirrorTally, type MirrorTally } from "./source/adapters/mirror-source";
 import { neuronSend } from "./source/adapters/neuron-wire";
 import { storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
 import { assertionBearer } from "./setup/adapters/neuron-assertion";
@@ -110,14 +110,14 @@ export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: s
  * 나란히 쓰기(설계 95cb1896 9절 가): 원천 포트를 감싸 쓰기마다 같은 요청을 neuron 원천 길(POST /v1/store)에도 보내고, 되읽어 견준 수를 tally에 센다. why는 바뀐 기록의 까닭이다.
  * 그림자는 명령을 붙잡지 않게 5초까지만 기다린다(principle:code.contain-failure). neuron에 닿을 길(확인표·조직 값)이 없으면 그 까닭
  */
-export function neuronMirrorFor(env: Env, why: string): { wrap: <S extends Source>(s: S) => S; tally: MirrorTally } | { error: string } {
+export function neuronMirrorFor(env: Env, why: string): { wrap: <S extends Source>(s: S) => S; follow: (primary: Pick<Source, "read">) => MirrorFollow; tally: MirrorTally } | { error: string } {
   const a = neuronAccessFor(env, "write");
   if ("error" in a) return a;
   const tally = mirrorTally();
   const shadow = async (call: Parameters<StoreSend>[1]) => {
     try { return await neuronSend({ where: a.url, key: await a.bearer(), conf: { why } }, call, 5000); } catch (e) { return { error: (e as Error).message, unreached: true as const }; }
   };
-  return { wrap: (s) => mirrorSource(s, shadow, tally), tally };
+  return { wrap: (s) => mirrorSource(s, shadow, tally), follow: (p) => mirrorFollow(p, shadow, tally), tally };
 }
 
 export function neuronStoreSourceFor(env: Env, why?: string, keyEnv?: string): (Source & StoreKeyInfo) | { error: string } {

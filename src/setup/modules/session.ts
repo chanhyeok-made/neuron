@@ -32,7 +32,8 @@ import { START_LEDGER_ENV } from "../../contracts/start-waste";
 import { KEY_IDS_ENV, keyIdOf } from "../../contracts/key-ids";
 import { callTrailSay, memoryCopyName, memoryCopyOf, MEMORY_WAIT_MS, passingFailure } from "../domain/session-start";
 import { agoOf, BLOCKED_LOG, blockedLine, SNAPSHOT_DIR, snapshotSeed } from "../domain/source-snapshot";
-import { PLACE_DIR } from "../../contracts/place";
+import { PLACE_DIR, PLACE_MARKER } from "../../contracts/place";
+import { mirrorLaterConf, mirrorLaterRuntime } from "../domain/mirror-later";
 
 export { MEMORY_MAX, REMEMBER_MAX } from "../../contracts/memory";
 export const SESSION_FILE = `${PLACE_DIR}/session/session.mjs`;
@@ -152,7 +153,7 @@ export function sessionScript(c: DnaConfig, place?: string, execution?: Executio
   const { memory, brief } = c.session!;
   // 원천 머리 확인: 키 없이 도는 세션(클라우드)에서 원천 문서 하나를 머리 없이 불러 본다. 401·403이면 네트워크 시크릿에 원천 머리가 빠진 것(규칙 사본·제보·제안이 안 된다)
   const probe = c.intent!.docs?.[0]?.doc ?? null;
-  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV };
+  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, shadow: mirrorLaterConf(assembly().phone.env, PLACE_MARKER) };
   return `#!/usr/bin/env node
 // dna가 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${DNA_CLI} apply\`
 // start(Claude SessionStart 훅): 원천에서 프로젝트 메모리 색인과 지금 판을 받아 넣는다. 못 받으면 까닭 한 줄을 넣고 세션은 막지 않는다
@@ -168,7 +169,7 @@ const C = ${JSON.stringify(conf)};
 const MEMORY_FIELDS = ${JSON.stringify(MEMORY_FIELDS)}, MEMORY_STATES = ${JSON.stringify(MEMORY_STATES)}, MEMORY_CHECKS = ${JSON.stringify(MEMORY_CHECKS)}, MEMORY_KINDS = ${JSON.stringify(MEMORY_KINDS)}, MEMORY_SCHEMA = ${JSON.stringify(MEMORY_SCHEMA)};
 const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
 ${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, DNA_NAMES })}
-${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleDna, missingDna, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, ...harnessTableFunctions(assembly().harnesses.scripts)])}
+${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleDna, missingDna, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, ...sources().mirrorWriteFunctions, ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 // 키: 환경 변수, 없으면 이 기기의 키 파일(사람 기기에서 연 세션: Claude·Codex), 둘 다 없으면 키 없이(클라우드면 네트워크 시크릿이 붙인다)
 const { readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
@@ -179,6 +180,7 @@ const fileKey = () => { if (!C.keyFile) return undefined; try { return readFileS
 const H = runtimeOf(harnessOf(env[C.harnessEnv], (() => { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" ? r.config.harness : undefined; })(), Object.keys(HARNESS_TABLE)), HARNESS_TABLE);
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
+${mirrorLaterRuntime(place ? JSON.stringify(place) : 'decodeURIComponent(new URL("../..", import.meta.url).pathname)')}
 ${keyProbeRuntime(keyAsk)}
 ${SESSION_CONFIG_NOW_RUNTIME}
 // 프로젝트 id를 준 세션 설정은 그 id를 가리키는 자리로 프로젝트를 고른다: 이 자리와 이 기기의 다른 자리(hoist가 적은 것)
@@ -263,8 +265,12 @@ async function dnaBehind() {
   const s = staleDna(installed, await git(["show", base + ":package.json"], 2000));
   return s ? { ...s, base } : null;
 }
-// 원천에 쓰는 길(제보 어댑터와 같은 원천 길)
-const write = (c) => call(c);
+// 원천에 쓰는 길(제보 어댑터와 같은 원천 길): 요청 이름과 인자로 받아, 된 쓰기는 나란히 쓰기에도 넘긴다(mirrorWrite)
+async function write(name, ...args) {
+  const r = await call(wire[name](...args));
+  if (!r.error) await mirrorWrite(name, args, r.json);
+  return r;
+}
 /**
  * 메모리: 데이터베이스면 { db, intro, rows(칸 이름 → 값) }, 아직 문서면 { doc, body }.
  * live면 쓰는 중인 행만 원천에 묻는다(where): 시작 글은 쓰는 중인 행만 싣는데 대체된 행까지 받아 왔다(2026-11-15 160행 중 53행, 치명적인 결함으로 다뤘다).
@@ -507,7 +513,7 @@ async function saveFold(st) {
 async function laterFields(m, values) {
   const lack = MEMORY_SCHEMA.filter((x) => x.later && values[x.name] !== undefined && !(m.fieldNames ?? []).includes(x.name));
   if (!lack.length) return;
-  const f = await write(wire.addFieldsCall(C.memory.doc, lack.map((x) => ({ name: x.name, type: x.type, ...(x.options ? { options: x.options } : {}) }))));
+  const f = await write("addFieldsCall", C.memory.doc, lack.map((x) => ({ name: x.name, type: x.type, ...(x.options ? { options: x.options } : {}) })));
   if (f.error) fail("메모리에 칸(" + lack.map((x) => x.name).join("·") + ")을 두지 못했어요(" + why(f.error) + ")");
   m.fieldNames = [...(m.fieldNames ?? []), ...lack.map((x) => x.name)];
 }
@@ -531,7 +537,7 @@ async function remember(args, quiet, session = sessionIdOf(env, HARNESS_TABLE)) 
   if (m.doc) {
     // 아직 문서인 메모리: 예전처럼 덧붙인다(migrate 전까지)
     if (m.body.split("\\n").some((l) => sameFact(l.replace(/^\\s*[-*]\\s+/, ""), line))) { if (!quiet) stdout.write("이미 있어요\\n"); return; }
-    const r = await write(wire.appendCall(C.memory.doc, "- " + line + " (" + today() + ")"));
+    const r = await write("appendCall", C.memory.doc, "- " + line + " (" + today() + ")");
     if (r.error) fail("메모리에 더하지 못했어요(" + why(r.error) + ")");
     stdout.write("메모리에 더했어요: " + line + "\\n(메모리가 아직 문서예요: node ${SESSION_FILE} migrate로 데이터베이스로 옮겨요)\\n");
     return;
@@ -566,17 +572,17 @@ async function remember(args, quiet, session = sessionIdOf(env, HARNESS_TABLE)) 
   const after = memoryIndex(m.intro, [...rest, next]);
   // 예전 데이터베이스에 없는 나중 칸(확인·근거·확인한 날)은 처음 쓸 때 더한다
   await laterFields(m, next.values);
-  const made = await write(wire.addCall(C.memory.doc, { title: line, body: "", values: next.values }));
+  const made = await write("addCall", C.memory.doc, { title: line, body: "", values: next.values });
   if (made.error) fail("메모리에 더하지 못했어요(" + why(made.error) + ")");
   const madeId = wire.addedOf(made.json);
   if (bundle) {
-    const r = await write(wire.setCall(bundle.id, { [MEMORY_FIELDS.members]: [...membersOf(bundle), madeId].filter(Boolean) }));
+    const r = await write("setCall", bundle.id, { [MEMORY_FIELDS.members]: [...membersOf(bundle), madeId].filter(Boolean) });
     if (r.error || !madeId) fail("사실은 더했지만 묶음 " + bundle.id.slice(0, 8) + "에 넣지 못했어요(" + why(r.error ?? "새 행 id가 없어요") + "): bundle " + bundle.id.slice(0, 8) + " --add <새 행 id>로 넣어요");
   }
   // 묶지 않고 더한 사실은 이 세션의 접을 몫이다(끝 훅 fold가 본다). 묶음에 넣었으면 이미 접혔다
   if (!bundle && madeId) { const st = await foldState(session); if (st.file && !st.added.includes(madeId)) { st.added.push(madeId); await saveFold(st); } }
   for (const o of old) {
-    const r = await write(wire.setCall(o.id, { [MEMORY_FIELDS.state]: MEMORY_STATES.replaced }));
+    const r = await write("setCall", o.id, { [MEMORY_FIELDS.state]: MEMORY_STATES.replaced });
     if (r.error) fail("새 줄은 더했지만 " + o.id + "를 대체됨으로 두지 못했어요(" + why(r.error) + "). 원천에서 그 행의 상태를 대체됨으로 바꿔요");
   }
   stdout.write("메모리에 더했어요: " + line + (bundle ? " (" + (heir ? "바꾼 행의 " : "") + "묶음 " + bundle.id.slice(0, 8) + "에 넣음: 요약이 이 사실을 담는지 다시 봐요)" : "") + (old.length ? " (" + old.map((o) => o.id.slice(0, 8)).join("·") + "를 대체)" : "") + (after.over ? "\\n" + overNote(after) : "") + (!bundle && after.size > MEMORY_FOLD_AT ? "\\n색인 " + after.size + "자가 접기 물금 " + MEMORY_FOLD_AT + "자를 넘어요: 끝내기 전에 이 사실을 맞는 묶음에 넣어요(node ${SESSION_FILE} bundle <묶음 id> --add " + String(madeId ?? "<행 id>").slice(0, 8) + "). 다음엔 remember --in <묶음 id>로 바로 넣어요" : "") + "\\n");
@@ -668,11 +674,11 @@ async function bundleCmd(args) {
     // 요약을 맞추면(--title) 그때의 사실들로 요약 근거를 새로 적는다. 사실만 넣고 빼면 근거는 그대로라 다시 볼 것이 된다
     const values = { [MEMORY_FIELDS.members]: members, ...(title !== null ? { [MEMORY_FIELDS.date]: today(), [MEMORY_FIELDS.summaryOf]: bundleBasis(members, m.rows) } : {}) };
     await laterFields(m, values);
-    const v = await write(wire.setCall(b.id, values));
+    const v = await write("setCall", b.id, values);
     if (v.error) fail("묶음을 고치지 못했어요(" + why(v.error) + ")");
     if (title !== null) {
       const d = await call(wire.docCall(b.id));
-      const t = await write(wire.setTextCall(b.id, { title, revision: wire.docOf(d.json).revision }));
+      const t = await write("setTextCall", b.id, { title, revision: wire.docOf(d.json).revision });
       if (t.error) fail("사실 목록은 고쳤지만 요약을 바꾸지 못했어요(" + why(t.error) + ")");
     }
     const after = memoryIndex(m.intro, m.rows.map((r) => (r.id === b.id ? { ...r, title: title ?? r.title, values: { ...r.values, ...values } } : r)));
@@ -690,7 +696,7 @@ async function bundleCmd(args) {
   for (const f of facts) { const o = owners.get(f.id); if (o) fail("사실 " + f.id.slice(0, 8) + "는 이미 묶음 " + o.slice(0, 8) + "에 있어요: 사실 하나는 묶음 하나에만(옮기려면 bundle " + o.slice(0, 8) + " --remove " + f.id.slice(0, 8) + ")"); }
   const values = { [MEMORY_FIELDS.kind]: MEMORY_KINDS.bundle, [MEMORY_FIELDS.date]: today(), [MEMORY_FIELDS.state]: MEMORY_STATES.live, [MEMORY_FIELDS.members]: facts.map((f) => f.id), [MEMORY_FIELDS.summaryOf]: bundleBasis(facts.map((f) => f.id), m.rows) };
   await laterFields(m, values);
-  const made = await write(wire.addCall(C.memory.doc, { title, body: "", values }));
+  const made = await write("addCall", C.memory.doc, { title, body: "", values });
   if (made.error) fail("묶음을 만들지 못했어요(" + why(made.error) + ")");
   const madeId = wire.addedOf(made.json);
   // 원천이 관계를 실제로 받았는지 다시 읽어 본다(받지 않았으면 사실이 접히지 않는다: 조용히 넘어가지 않는다)
@@ -713,7 +719,7 @@ async function migrate() {
   const todo = MEMORY_SCHEMA.filter((x) => !have.has(x.name));
   for (const pass of [todo.filter((x) => x.type !== "relation"), todo.filter((x) => x.type === "relation")]) {
     if (!pass.length) continue;
-    const f = await write(wire.addFieldsCall(C.memory.doc, pass.map((x) => ({ name: x.name, type: x.type, ...(x.options ? { options: x.options } : {}), ...(x.self ? { target: C.memory.doc } : {}) }))));
+    const f = await write("addFieldsCall", C.memory.doc, pass.map((x) => ({ name: x.name, type: x.type, ...(x.options ? { options: x.options } : {}), ...(x.self ? { target: C.memory.doc } : {}) })));
     if (f.error) fail("메모리에 칸(" + pass.map((x) => x.name).join("·") + ")을 두지 못했어요(" + why(f.error) + ")");
   }
   if (todo.length) {
@@ -728,13 +734,13 @@ async function migrate() {
     const text = (d ? d[1] : fact).trim();
     if (!text || m.rows.some((r) => sameFact(r.title, text))) continue;
     const long = text.length > REMEMBER_MAX;
-    const r = await write(wire.addCall(C.memory.doc, { title: long ? text.slice(0, REMEMBER_MAX - 1) + "…" : text, body: long ? text : "", values: { ...(d ? { [MEMORY_FIELDS.date]: d[2] } : {}), [MEMORY_FIELDS.state]: MEMORY_STATES.live } }));
+    const r = await write("addCall", C.memory.doc, { title: long ? text.slice(0, REMEMBER_MAX - 1) + "…" : text, body: long ? text : "", values: { ...(d ? { [MEMORY_FIELDS.date]: d[2] } : {}), [MEMORY_FIELDS.state]: MEMORY_STATES.live } });
     if (r.error) fail("줄을 옮기다 멈췄어요(" + why(r.error) + "): 다시 돌리면 옮긴 줄은 건너뛰고 이어 가요");
     m.rows.push({ id: wire.addedOf(r.json) ?? "", title: text, values: {} });
     added++;
   }
   if (facts.length) {
-    const s = await write(wire.setTextCall(C.memory.doc, { body: intro.join("\\n").trim(), revision: doc.revision }));
+    const s = await write("setTextCall", C.memory.doc, { body: intro.join("\\n").trim(), revision: doc.revision });
     if (s.error) fail("줄은 옮겼지만 글을 소개만 남기지 못했어요(" + why(s.error) + "): 다시 돌려요");
   }
   const idx = memoryIndex(intro.join("\\n"), (await memoryNow()).rows ?? []);
@@ -788,7 +794,7 @@ async function confirm(args) {
   const values = { [MEMORY_FIELDS.check]: MEMORY_CHECKS.checked, [MEMORY_FIELDS.basis]: basis, [MEMORY_FIELDS.checkedOn]: today() };
   // 예전 데이터베이스에 없는 나중 칸은 처음 쓸 때 더한다(remember와 같다)
   await laterFields(m, values);
-  const v = await write(wire.setCall(hit[0].id, values));
+  const v = await write("setCall", hit[0].id, values);
   if (v.error) fail("행 " + hit[0].id.slice(0, 8) + "에 확인을 적지 못했어요(" + why(v.error) + ")");
   stdout.write("확인했어요: " + hit[0].title + " (" + basis + ", " + today() + ")\\n");
 }
@@ -807,7 +813,7 @@ async function forget(ids) {
     if (!hits.includes(hit[0])) hits.push(hit[0]);
   }
   for (const r of hits) {
-    const v = await write(wire.setCall(r.id, { [MEMORY_FIELDS.state]: MEMORY_STATES.replaced }));
+    const v = await write("setCall", r.id, { [MEMORY_FIELDS.state]: MEMORY_STATES.replaced });
     if (v.error) fail("행 " + r.id.slice(0, 8) + "를 대체됨으로 두지 못했어요(" + why(v.error) + ")" + (hits.indexOf(r) ? ": 앞의 행은 이미 뺐어요" : ""));
   }
   const after = m.rows.map((r) => (hits.includes(r) ? { ...r, values: { ...r.values, [MEMORY_FIELDS.state]: MEMORY_STATES.replaced } } : r));

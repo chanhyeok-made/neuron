@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { checkEvent, SHAPE } from "../../metrics/domain/event";
 import { sourceMirroredOf } from "../../metrics/domain/observe";
-import { mirrorSource, mirrorTally } from "./mirror-source";
-import { type DocStore, storeAnswer, type StoreDoc } from "./store-wire";
+import { mirrorFollow, mirrorSource, mirrorTally } from "./mirror-source";
+import { type DocStore, storeAnswer, storeCallOfWrite, type StoreDoc } from "./store-wire";
 import { storeSource } from "./store-source";
 
 const memStore = (name: string, docs: StoreDoc[]): DocStore & { docs: Map<string, StoreDoc> } => {
@@ -53,6 +53,37 @@ describe("나란히 쓰기", () => {
     const [event] = sourceMirroredOf(tally);
     expect(event).toMatchObject({ outcome: "failure", offs: tally.marks });
     expect(checkEvent(event!, SHAPE)).toEqual([]);
+  });
+
+  it("넣기만 받는 권한으로 더한 행은 정본을 되읽지 않고 그림자 쓰기가 됐나만 센다", async () => {
+    const a = memStore("정본", [db()]), b = memStore("그림자", [db()]);
+    const tally = mirrorTally();
+    const inner = sourceOver(a);
+    let reads = 0;
+    const counted = Object.assign(Object.create(inner), { read: async (...x: Parameters<typeof inner.read>) => { reads++; return inner.read(...x); } }) as typeof inner;
+    const src = mirrorSource(counted, async (call) => storeAnswer(b, call), tally);
+    const added = await src.add("db00000000000001", { title: "남의 함에 넣음" }, { appendOnly: true });
+    if (!added.ok) throw new Error(added.error);
+    expect([reads, b.docs.get(added.id)?.title, tally.same]).toEqual([0, "남의 함에 넣음", 1]);
+  });
+
+  it("원천 길의 쓰기 요청(이름·인자)은 같은 쓰기의 그림자 요청이 된다: 판은 빼고, 새 행은 정본의 id를 싣고, id 없는 새 행·읽기는 짓지 않는다", () => {
+    expect(storeCallOfWrite("addCall", ["db00000000000001", { title: "t", values: { 상태: "열림" } }, true], "row0000000000001")).toEqual({ op: "add", ref: "db00000000000001", row: { title: "t", body: "", values: { 상태: "열림" } }, id: "row0000000000001" });
+    expect(storeCallOfWrite("addCall", ["db00000000000001", { title: "t" }])).toBeNull();
+    expect(storeCallOfWrite("setTextCall", ["row0000000000001", { body: "b", revision: 3 }])).toEqual({ op: "setText", row: "row0000000000001", body: "b" });
+    expect(storeCallOfWrite("setCall", ["row0000000000001", { 상태: "닫힘" }])).toEqual({ op: "set", row: "row0000000000001", values: { 상태: "닫힘" } });
+    expect(storeCallOfWrite("appendCall", ["row0000000000001", "더"])).toEqual({ op: "append", row: "row0000000000001", text: "더" });
+    expect(storeCallOfWrite("addFieldsCall", ["db00000000000001", [{ name: "날", type: "date" }]])).toEqual({ op: "addFields", ref: "db00000000000001", fields: [{ name: "날", type: "date" }] });
+    expect(storeCallOfWrite("docCall", ["row0000000000001"])).toBeNull();
+  });
+
+  it("따라 쓰기(mirrorFollow)는 감싸개 없이 넘겨받은 쓰기도 같은 판정으로 센다", async () => {
+    const a = memStore("정본", [db()]), b = memStore("그림자", [db()]);
+    const tally = mirrorTally();
+    const added = await sourceOver(a).add("db00000000000001", { title: "스크립트가 쓴 행" });
+    if (!added.ok) throw new Error(added.error);
+    await mirrorFollow(sourceOver(a), async (call) => storeAnswer(b, call), tally)(storeCallOfWrite("addCall", ["db00000000000001", { title: "다른 제목" }], added.id)!, added.id);
+    expect(tally.marks).toEqual([`add:${added.id}:title`]);
   });
 
   it("엔진은 준 id가 이미 있거나 id 모양이 아니면 만들지 않는다", async () => {

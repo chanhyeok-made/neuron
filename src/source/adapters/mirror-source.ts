@@ -26,10 +26,15 @@ export function mirrorShapeOf(d: { title?: unknown; body?: unknown; row?: unknow
   return JSON.stringify([typeof d.title === "string" ? d.title : "", typeof d.body === "string" ? d.body : "", row]);
 }
 
-/** 정본 원천 포트 위에 나란히 쓰기를 얹는다: 정본의 다른 것(키 정보·표·공간)은 그대로 물려받는다 */
-export function mirrorSource<S extends Source>(primary: S, shadow: ShadowSend, tally: MirrorTally): S {
-  /** 그림자에 쓰고, 문서 하나(id)를 두 쪽에서 되읽어 견준다. id가 없으면(칸 더하기) 그림자 쓰기가 됐나만 센다 */
-  const follow = async (call: StoreCall, id: string | null): Promise<void> => {
+/** 그림자 따라 쓰기 하나: 요청(정본이 정한 id를 실은 것)과 되읽어 견줄 문서 id(없으면 그림자 쓰기가 됐나만), reread false면 되읽지 않는다(넣기만 받는 권한은 정본을 되읽지 못한다) */
+export type MirrorFollow = (call: StoreCall, id: string | null, reread?: boolean) => Promise<void>;
+
+/**
+ * 그림자에 쓰고, 문서 하나(id)를 두 쪽에서 되읽어 견준 것을 tally에 센다(던지지 않는다). 감싸개(mirrorSource)와, 원천에 바로 쓰는 입구 스크립트가 넘긴 쓰기를 뒤에 따라 쓰는 명령(source-mirror)이 같이 쓴다(구현 하나)
+ * @intent principle:code.one-implementation@1 principle:code.contain-failure@1
+ */
+export function mirrorFollow(primary: Pick<Source, "read">, shadow: ShadowSend, tally: MirrorTally): MirrorFollow {
+  return async (call, id, reread = true) => {
     const target = id ?? String(call.ref ?? "");
     const at = `${call.op} ${target}`;
     const mark = (what: string) => tally.marks.push(`${call.op}:${/^[A-Za-z0-9_-]{0,128}$/.test(target) ? target : ""}:${what}`);
@@ -38,7 +43,7 @@ export function mirrorSource<S extends Source>(primary: S, shadow: ShadowSend, t
     try {
       const w = await shadow(call);
       if (w.error !== undefined) return missed(missKind(w), w.error);
-      if (id === null) { tally.same++; return; }
+      if (id === null || !reread) { tally.same++; return; }
       const [p, s] = await Promise.all([primary.read(id, { rows: false, fresh: true }), shadow(storeReadCall(id, false))]);
       if (!p.ok) return missed("reread", `정본 되읽기: ${p.error}`);
       if (s.error !== undefined) return missed("reread", `그림자 되읽기: ${s.error}`);
@@ -50,10 +55,15 @@ export function mirrorSource<S extends Source>(primary: S, shadow: ShadowSend, t
       mark(parts.map(([, m]) => m).join("+"));
     } catch (e) { missed("failed", (e as Error).message); }
   };
+}
+
+/** 정본 원천 포트 위에 나란히 쓰기를 얹는다: 정본의 다른 것(키 정보·표·공간)은 그대로 물려받는다 */
+export function mirrorSource<S extends Source>(primary: S, shadow: ShadowSend, tally: MirrorTally): S {
+  const follow = mirrorFollow(primary, shadow, tally);
   const mirrored: Partial<Source> = {
     async add(ref: PartRef, row: NewRow, opts?: { appendOnly?: boolean }) {
       const r = await primary.add(ref, row, opts);
-      if (r.ok) await follow({ ...storeAddCall(ref, row), id: r.id }, r.id);
+      if (r.ok) await follow({ ...storeAddCall(ref, row), id: r.id }, r.id, opts?.appendOnly !== true);
       return r;
     },
     async addDoc(parent: PartRef, title: string, body: string) {

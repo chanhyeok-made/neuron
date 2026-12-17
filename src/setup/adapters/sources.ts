@@ -11,6 +11,7 @@ import type { KeyBodies, SourceAdmin, SourceStore } from "../domain/source-schem
 import type { WorklogTool } from "../domain/worklog-tool";
 import type { DocSource, Proposals, Source, SourceKeyInfo } from "../ports";
 import { type SourceLookups, sourceLookups } from "../../source/adapters/kinds";
+import { storeAddCall, storeAddFieldsCall, storeAppendCall, storeCallOfWrite, storeSetCall, storeSetTextCall } from "../../source/adapters/store-wire";
 
 /** 원천에 닿는 곳: 주소와 키(""이면 머리를 붙이지 않는다: 클라우드 세션은 네트워크 시크릿이 붙인다) */
 export type SourceAt = { origin: string; key: string };
@@ -47,6 +48,8 @@ export type SetupSourceLookups = SourceLookups & {
   proposalsOf(kind: string | undefined, at: SourceAt, box: ProposalBox, source: Source): Proposals;
   /** 작업 기록 구현: 작업 기록 도구가 없는 종류면 null. 도구가 있는데 구현이 빠진 판은 짐작하지 않고 멈춘다 */
   worklogToolOf(kind: string | undefined): WorklogTool | null;
+  /** 나란히 쓰기의 그림자 요청 짓기(storeCallOfWrite와 그것이 부르는 짓기): 원천에 바로 쓰는 입구 스크립트가 옮겨 싣는다(setup/domain/mirror-later). 종류와 상관없이 그림자는 문서 저장 요청이다 */
+  readonly mirrorWriteFunctions: readonly ((...args: never[]) => unknown)[];
 };
 
 /** 깔린 표 하나로 고르는 함수들을 짓는다(원천 쪽 sourceLookups와 같은 표·같은 기본 종류) */
@@ -66,5 +69,6 @@ export function setupSourceLookups(installed: InstalledSources): SetupSourceLook
     keyBodiesOf: (kind) => pick(kind, "키 요청 몸이", (i) => i.keyBodies),
     proposalsOf: (kind, at, box, source) => pick(kind, "제안함 어댑터가", (i) => i.proposals)(at, box, source),
     worklogToolOf: (kind) => (base.workToolOfKind(kind) ? pick(kind, "작업 기록 구현이", (i) => i.worklog) : null),
+    mirrorWriteFunctions: [storeCallOfWrite, storeAddCall, storeSetCall, storeSetTextCall, storeAppendCall, storeAddFieldsCall] as unknown as readonly ((...args: never[]) => unknown)[],
   };
 }

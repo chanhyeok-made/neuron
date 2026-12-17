@@ -51,6 +51,7 @@ import { setWorklogTasks, setWorklogWaived } from "./setup/use-cases/worklog-tas
 import { findWork, noteWork, startWork, workDone } from "./setup/use-cases/work-docs";
 import { BARE_COMMANDS, DNA_CLI, CLI_FLAGS, runsBare, unknownOptions, type CliFlagName, type CliOptionName } from "./contracts/cli";
 import { DECLARED_COMMANDS, declaredJsonOf, NO_DECLARATION, parseDeclared } from "./setup/domain/declared";
+import { type MirrorLater, mirrorLaterOf } from "./setup/domain/mirror-later";
 import { runSelftest } from "./selftest/use-cases/run";
 import { DOOR_PICKED_SLOT } from "./contracts/door";
 import { cloudBoot } from "./setup/use-cases/cloud-boot";
@@ -1321,6 +1322,19 @@ if (cmd === "render" && words[1] === "sync") {
   const r = await setWorklogTasks(source!, arg === "on");
   if (!r.ok) fail([r.error]);
   console.log((r as { say: string }).say);
+} else if (cmd === "source-mirror") {
+  // 원천에 바로 쓰는 입구 스크립트(session.mjs·agent.mjs)가 끝날 때 떼어 띄운다(setup/domain/mirror-later): 넘긴 파일의 쓰기를 읽고 지운 뒤,
+  // 문의 나란히 쓰기와 같은 함수(mirrorFollow)로 neuron에 따라 쓰고 되읽어 견준다. 재기는 끝에 source.mirrored 하나(위 exit). 길이 없으면 할 것이 없다(정본 쓰기는 이미 끝났다)
+  if (!arg) fail([`쓰는 법: ${DNA_CLI} source-mirror <파일>(입구 스크립트가 부른다)`]);
+  let text = "";
+  try { text = readFileSync(arg!, "utf8"); } catch (e) { fail([`따라 쓰기 파일을 읽지 못했어요: ${(e as Error).message}`]); }
+  rmSync(arg!, { force: true });
+  const later = mirrorLaterOf(text);
+  if ("error" in later) fail([later.error]);
+  if ("error" in mirror) { console.error(`나란히 쓰기를 하지 않았어요: ${mirror.error}`); process.exit(0); }
+  const at = config.intent?.source ? sourceFor(config.intent.source, process.env) : null;
+  const follow = (mirror as Exclude<typeof mirror, { error: string }>).follow(at?.source ?? { read: async () => ({ ok: false as const, error: "이 자리의 원천 키가 없어요" }) });
+  for (const x of later as MirrorLater[]) await follow(x.call, x.id, x.reread);
 } else if (cmd === "worklog" && (sub === "new" || sub === "note" || sub === "find" || sub === "show")) {
   // 작업 문서(작업 기록 묶음 worklog.docs 아래 부탁 하나에 문서 하나): 원천 포트로 쓰고 읽는다. 작업 기록 도구가 없는 원천(파일·SQL)의 길이고, 다른 원천에서도 같다. 그 자리의 원천 키로
   const bundle = config.worklog?.docs?.id;
