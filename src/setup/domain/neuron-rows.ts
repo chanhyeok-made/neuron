@@ -72,9 +72,10 @@ export function memoryHead(doc: RowsDoc, before: ItemOut | undefined, order?: nu
 
 /** 의도 항목의 원천 행 자리: 의도 몸(version·text·attrs)과 관계 줄에 없는 것만(원천 행 id·행 판·차례·남은 칸 값). 같은 사실을 두 번 두지 않는다 */
 export type IntentRow = { doc: string; id: string; revision: number; order: number; values: Record<string, string | number> };
-const ATTR_NAMES = Object.keys(INTENT_ATTRS);
-const kindOfLabel = (label: unknown): IntentKind | undefined => (Object.entries(INTENT_KINDS) as [IntentKind, string][]).find(([, l]) => l === label)?.[0];
-const isIntentKind = (k: string): k is IntentKind => hasOwnKey(INTENT_KINDS, k);
+/** 의도 속성 칸 이름·종류 이름 → 종류·의도 종류인가(되읽기와 항목 위 문서 저장 neuron-store가 같이 쓴다) */
+export const ATTR_NAMES = Object.keys(INTENT_ATTRS);
+export const kindOfLabel = (label: unknown): IntentKind | undefined => (Object.entries(INTENT_KINDS) as [IntentKind, string][]).find(([, l]) => l === label)?.[0];
+export const isIntentKind = (k: string): k is IntentKind => hasOwnKey(INTENT_KINDS, k);
 
 /**
  * 의도 데이터베이스 → 의도 항목(id = 의도 id)과 관계 줄(가리킨 의도 id). 원천 행이 정본이라 제목·글·판·속성은 행에서 쓰고(그린 사본에서 들인 옛 몸은 사본이 다듬은 글이다),
@@ -115,7 +116,7 @@ function plainValues(i: ItemOut): Record<string, string | number> {
   const v = b.row && isIntentKind(i.kind) ? intentValues(i) : (b.values ?? {});
   return Object.fromEntries(Object.entries(v).filter(([, x]) => !Array.isArray(x))) as Record<string, string | number>;
 }
-function intentValues(i: ItemOut): Record<string, string | number> {
+export function intentValues(i: ItemOut): Record<string, string | number> {
   const b = i.body as { version: number; attrs?: Record<string, string>; row: IntentRow };
   return { id: i.id, 종류: INTENT_KINDS[i.kind as IntentKind], 판: b.version, ...b.attrs, ...b.row.values };
 }

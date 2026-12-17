@@ -515,6 +515,16 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         }
         return send(res, 405, { error: "없는 동작이에요" });
       }
+      // 원천 요청 하나(설계 95cb1896 11-2 길 A′): 원천 길의 요청을 엔진 하나가 조직 항목 위에서 한다. 답은 원천 길의 답 모양({ json } 또는 { error }) 그대로
+      if (url.pathname === "/v1/store") {
+        if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });
+        const v = (await json(req)) as { call?: unknown; why?: unknown } | null;
+        const call = v && typeof v === "object" ? v.call : undefined;
+        if (!call || typeof call !== "object" || Array.isArray(call) || typeof (call as { op?: unknown }).op !== "string") return send(res, 400, { error: "call은 할 일(op)이 든 원천 요청이에요" });
+        if (v!.why !== undefined && typeof v!.why !== "string") return send(res, 400, { error: "why는 글이에요" });
+        const a = await d.store(caller, call as { op: string }, v!.why as string | undefined);
+        return send(res, 200, a.error !== undefined ? { error: a.error } : { json: a.json ?? null });
+      }
       if (url.pathname === "/v1/index") {
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
         const kind = url.searchParams.get("kind") ?? undefined;

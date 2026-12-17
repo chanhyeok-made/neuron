@@ -10,8 +10,8 @@ import { build } from "esbuild";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..", "..");
-/** 그리기 쪽: 여기서 가져오는 꾸러미 src는 묶지 않는다 */
-const RENDER_SIDE = [join("server", "src", "render.ts"), join("server", "src", "door-entry.ts")];
+/** 그리기 쪽(과 원천 요청 길의 엔진 싣기 store-entry): 여기서 가져오는 꾸러미 src는 묶지 않는다 */
+const RENDER_SIDE = [join("server", "src", "render.ts"), join("server", "src", "door-entry.ts"), join("server", "src", "store-entry.ts")];
 
 const r = await build({
   entryPoints: [join(ROOT, "server/src/main.ts")],

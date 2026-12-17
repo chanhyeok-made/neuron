@@ -1,0 +1,126 @@
+/** 항목 ↔ 저장 문서: 들인 항목을 저장 문서로 지어 되돌리면 같은 항목·관계 줄이다(서버가 엔진을 항목 위에서 돌릴 바탕, 설계 95cb1896 11-2) @intent principle:data.no-loss@2 principle:data.fixed-ids@1 */
+import { describe, expect, it } from "vitest";
+import type { DocField } from "../../contracts/source";
+import { storeAnswer } from "../../source/adapters/store-wire";
+import { type DbDoc, docHead, docOfNeuron, intentItemsOf, type ItemOut, type LinkOut, rowsToNeuron } from "../domain/neuron-rows";
+import { type ItemsPort, type ItemsView, itemOfStoreDoc, neuronDocStore, storeDocOfItem } from "./neuron-store";
+
+const field = (name: string, type: DocField["type"] = "text"): DocField => ({ name, type, required: false, unique: false, noDecrease: false });
+const viewOf = (items: readonly ItemOut[], links: readonly LinkOut[]): ItemsView => ({
+  byId: (id) => items.find((i) => i.id === id),
+  byStoreId: (id) => items.find((i) => ((i.body as { row?: { id?: string } }).row?.id ?? i.id) === id),
+  linksFrom: (id) => links.filter((l) => l.from === id),
+  rowsOf: (doc) => items.filter((i) => (i.body as { doc?: string }).doc === doc),
+});
+const flat = (m: Map<string, { name: string; to: string; rev: null }[]>) => [...m].flatMap(([from, ls]) => ls.map((l): LinkOut => ({ from, ...l })));
+
+describe("항목 → 저장 문서 → 항목", () => {
+  it("의도: 저장 문서 id는 원천 행 id, 관계는 가리킨 원천 행 id 목록이고, 되돌리면 같은 의도 id·몸·관계 줄이다", () => {
+    const intents: DbDoc = {
+      id: "d6", title: "원칙", revision: 2, body: "머리말", parent: null, fields: [field("id"), field("종류", "select"), field("판", "number"), field("한 줄"), field("기대는 규칙", "relation")],
+      rows: [
+        { id: "u2", title: "둘째", body: "글", revision: 5, values: { id: "rule:b.two", 종류: "규칙", 판: 2, "기대는 규칙": [{ id: "u1", title: "첫째", values: { id: "rule:b.one" } }] } },
+        { id: "u1", title: "첫째", body: "", revision: 1, values: { id: "rule:b.one", 종류: "규칙", 판: 1, "한 줄": "하나" } },
+      ],
+    };
+    const head = docHead(intents, "intent");
+    const { items, links } = intentItemsOf(intents, new Map());
+    const view = viewOf([head, ...items], flat(links));
+    const two = storeDocOfItem(items[0]!, view)!;
+    expect(two).toEqual({ id: "u2", parent: "d6", title: "둘째", body: "글", revision: 5, created: "", order: "000000000000", values: { id: "rule:b.two", 종류: "규칙", 판: 2, "기대는 규칙": ["u1"] } });
+    const back = itemOfStoreDoc(two, head, items[0], view);
+    expect(back.item).toEqual(items[0]);
+    expect(back.links).toEqual([{ name: "기대는 규칙", to: "rule:b.one" }]);
+  });
+  it("행 종류: 관계 값은 id 목록, 제품의 기대는 것은 이름 글로 지어 되돌리면 같은 관계 줄이다", () => {
+    const products: DbDoc = {
+      id: "p0", title: "제품", revision: 1, body: "", fields: [field("이름"), field("기대는 제품")],
+      rows: [
+        { id: "pa", title: "dna", body: "", revision: 1, values: { 이름: "dna", "기대는 제품": "b-cal" } },
+        { id: "pb", title: "b-cal", body: "", revision: 2, values: { 이름: "b-cal" } },
+      ],
+    };
+    const head = docHead(products, "product");
+    const { items, links } = rowsToNeuron(products, "product");
+    const view = viewOf([head, ...items], flat(links));
+    const a = storeDocOfItem(items[0]!, view)!;
+    expect(a.values).toEqual({ 이름: "dna", "기대는 제품": "b-cal" });
+    const back = itemOfStoreDoc(a, head, items[0], view);
+    expect(back.item).toEqual(items[0]);
+    expect(back.links).toEqual([{ name: "기대는 제품", to: "pb" }]);
+  });
+  it("문서 머리: 판·글·칸·위 문서·행 값·차례가 그대로 돌아오고, 이 길이 모르는 몸 칸은 둔다", () => {
+    const head: ItemOut = { ...docHead({ id: "h1", title: "규칙", revision: 3, body: "글", parent: "h0", row: { 종류: "규칙" }, fields: [field("id")] }, "intent", 4) };
+    head.body = { ...head.body, mark: "x" };
+    const view = viewOf([head], []);
+    const d = storeDocOfItem(head, view)!;
+    expect(d).toMatchObject({ id: "h1", parent: "h0", title: "규칙", body: "글", revision: 3, order: "000000000004", values: { 종류: "규칙" }, fields: [{ name: "id", type: "text" }] });
+    expect(itemOfStoreDoc(d, undefined, head, view).item).toEqual(head);
+  });
+  it("메모리: 책이 범위, 새 행은 위 책의 행 종류로 메모리 항목이 되고 만든 때는 만든 때 칸에도 든다", () => {
+    const book: ItemOut = { id: "m0", kind: "memory-book", line: "메모리", body: { intro: "소개", revision: 1, fields: [field("상태", "select"), { ...field("만든 때", "created_time") }], rowKind: "memory" }, scope: "m0" };
+    const view = viewOf([book], []);
+    const made = itemOfStoreDoc({ id: "x".repeat(16), parent: "m0", title: "사실", body: "", revision: 1, created: "2026-12-17T00:00:00Z", order: "000000000003", values: { 상태: "쓰는 중" } }, book, undefined, view);
+    expect(made.item).toEqual({ id: "x".repeat(16), kind: "memory", line: "사실", scope: "m0", body: { expires: null, values: { 상태: "쓰는 중", "만든 때": "2026-12-17T00:00:00Z" }, order: 3, body: "", revision: 1, created: "2026-12-17T00:00:00Z" } });
+    expect(storeDocOfItem(made.item, view)).toMatchObject({ parent: "m0", order: "000000000003", created: "2026-12-17T00:00:00Z" });
+  });
+  it("모르는 것은 짐작하지 않는다: 의도 관계가 neuron에 없는 행을 가리키거나 의도 id를 바꾸면 멈춘다", () => {
+    const head: ItemOut = { id: "d6", kind: "doc", line: "원칙", body: { revision: 1, body: "", fields: [field("id"), field("기대는 규칙", "relation")], rowKind: "intent" } };
+    const view = viewOf([head], []);
+    const doc = { id: "u9".padEnd(16, "0"), parent: "d6", title: "x", body: "", revision: 1, created: "", order: "", values: { id: "rule:b.x", 종류: "규칙", 판: 1, "기대는 규칙": ["nope"] } };
+    expect(() => itemOfStoreDoc(doc, head, undefined, view)).toThrow("의도를 neuron에서 몰라요");
+    const was: ItemOut = { id: "rule:b.y", kind: "rule", line: "x", body: { version: 1, text: "", row: { doc: "d6", id: doc.id, revision: 1, order: 0, values: {} } } };
+    expect(() => itemOfStoreDoc({ ...doc, values: { id: "rule:b.x", 종류: "규칙", 판: 1 } }, head, was, view)).toThrow("의도 id는 고정");
+  });
+});
+
+describe("엔진(storeAnswer)을 항목 위에서", () => {
+  const memPort = (items: ItemOut[], links: LinkOut[]): ItemsPort & { items: ItemOut[]; lines: LinkOut[] } => {
+    const sid = (i: ItemOut) => ((i.body as { row?: { id?: string } }).row?.id ?? i.id);
+    const parentOf = (i: ItemOut) => { const b = i.body as { parent?: string | null; doc?: string; row?: { doc?: string } }; return i.kind === "memory" ? i.scope : b.row?.doc ?? b.doc ?? b.parent; };
+    const p = {
+      items, lines: links,
+      item: async (id: string) => p.items.find((i) => i.id === id),
+      byStoreId: async (id: string) => p.items.find((i) => sid(i) === id),
+      under: async (parent: string) => p.items.filter((i) => parentOf(i) === parent),
+      docs: async () => p.items,
+      links: async (from: readonly string[]) => p.lines.filter((l) => from.includes(l.from)),
+      put: async (item: ItemOut, ls: readonly { name: string; to: string }[] | null) => {
+        p.items = [...p.items.filter((i) => i.id !== item.id), item];
+        if (ls) p.lines = [...p.lines.filter((l) => l.from !== item.id), ...ls.map((l) => ({ from: item.id, ...l, rev: null }))];
+      },
+      tx: <T,>(work: () => Promise<T>) => work(),
+    };
+    return p;
+  };
+  const intents: DbDoc = {
+    id: "d6aaaaaaaaaaaaaa", title: "원칙", revision: 2, body: "머리말", parent: null, fields: [field("id"), { ...field("종류", "select"), options: ["규칙"] }, field("판", "number"), field("한 줄"), field("기대는 규칙", "relation")],
+    rows: [
+      { id: "u2aaaaaaaaaaaaaa", title: "둘째", body: "글", revision: 5, values: { id: "rule:b.two", 종류: "규칙", 판: 2, "기대는 규칙": [{ id: "u1aaaaaaaaaaaaaa", title: "첫째", values: { id: "rule:b.one", 종류: "규칙", 판: 1, "한 줄": "하나" } }] } },
+      { id: "u1aaaaaaaaaaaaaa", title: "첫째", body: "", revision: 1, values: { id: "rule:b.one", 종류: "규칙", 판: 1, "한 줄": "하나" } },
+    ],
+  };
+  const seed = () => { const { items, links } = intentItemsOf(intents, new Map()); return memPort([docHead(intents, "intent"), ...items], flat(links)); };
+
+  it("읽기: 엔진이 항목 위에서 읽은 데이터베이스는 neuron 되읽기(docOfNeuron)와 같은 행·관계 값이다", async () => {
+    const p = seed();
+    const ans = await storeAnswer(neuronDocStore(p, "org"), { op: "read", ref: intents.id, rows: true });
+    expect(ans.error).toBeUndefined();
+    const read = ans.json as { rows: unknown[] };
+    expect(read.rows).toEqual(docOfNeuron(intents.id, p.items, p.lines)!.rows);
+  });
+  it("쓰기: 새 의도 행은 의도 id 항목이 되고 차례는 맨 뒤, 관계는 가리킨 의도 id 줄, 글 고치기는 읽은 판이 다르면 막는다", async () => {
+    const p = seed();
+    const store = neuronDocStore(p, "org");
+    const added = await storeAnswer(store, { op: "add", ref: intents.id, row: { title: "셋째", body: "새 글", values: { id: "rule:b.three", 종류: "규칙", 판: 1, "기대는 규칙": ["u2aaaaaaaaaaaaaa"] } } });
+    expect(added.error).toBeUndefined();
+    const id = (added.json as { id: string }).id;
+    const three = p.items.find((i) => i.id === "rule:b.three")!;
+    expect(three.body).toMatchObject({ version: 1, text: "새 글", row: { id, doc: intents.id, order: 2, revision: 1 } });
+    expect(p.lines.filter((l) => l.from === "rule:b.three")).toEqual([{ from: "rule:b.three", name: "기대는 규칙", to: "rule:b.two", rev: null }]);
+    expect((await storeAnswer(store, { op: "setText", row: id, body: "고친 글", revision: 9 })).error).toContain("다시 읽고");
+    expect((await storeAnswer(store, { op: "append", row: id, text: "덧" })).error).toBeUndefined();
+    expect(p.items.find((i) => i.id === "rule:b.three")!.body).toMatchObject({ text: "새 글\n\n덧", row: { revision: 2 } });
+    expect(docOfNeuron(intents.id, p.items, p.lines)!.rows!.map((r) => r.title)).toEqual(["둘째", "첫째", "셋째"]);
+  });
+});

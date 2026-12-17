@@ -11,6 +11,12 @@ import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } f
 import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, payloadIdsOnly, proposalIds } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { lockItemWrites } from "./item-lock";
+import type { WireAnswer } from "../../src/contracts/source";
+import type { ItemOut } from "../../src/setup/domain/neuron-rows";
+import type { ItemsPort } from "../../src/setup/adapters/neuron-store";
+import type { StoreCall } from "../../src/source/adapters/store-wire";
+import { INTENT_KINDS } from "../../src/intent/vocabulary";
+import { storeEngine } from "./store-entry";
 import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, LIFECYCLE_PROPOSER, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
@@ -40,6 +46,7 @@ export type LinkLine = Link & { from: string };
 /** 한 항목에서 나가는 줄의 차례: 쓸 때 준 차례, 차례가 없는 옛 줄은 그 뒤에 이름·가리킨 id 차례로 */
 const linkRank = (t = "") => `${t}position nulls last, ${t}name, ${t}to_id`;
 const LINK_RANK = linkRank();
+const INTENT_ITEM_KINDS = Object.keys(INTENT_KINDS);
 export type LinksPut = { ok: true; added: number; removed: number; count: number } | { ok: false; blocked: true };
 /** 관계 이름·어디로의 모양: 한 줄, 길이 상한(관계 이름은 원천의 칸 이름 그대로라 한글이 온다) */
 export const LINK_NAME = /^[^\n\r`]{1,100}$/, LINK_TO = /^[^\s`]{1,200}$/;
@@ -240,6 +247,65 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   /** 관계 줄의 양 끝(id)의 범위: 번호 책 판정에 쓴다 */
   const scopesOf = async (s: Sql, org: string, ids: readonly string[]) =>
     new Map((ids.length ? await s.query<{ id: string; scope_id: string | null }>("select id, scope_id from items where org_id = $1 and id = any($2::text[])", [org, [...new Set(ids)]]) : []).map((r) => [r.id, r.scope_id]));
+  /**
+   * 항목 하나 쓰기의 몸(잠금을 잡은 거래 안에서): 누가 닿나·승인 기록 쓴 이·번호 책 경계를 판정하고, 쓰고, 바뀐 기록을 남긴다.
+   * 항목 쓰기 길(PUT /v1/items)과 원천 요청 길(POST /v1/store)이 이 하나를 같이 쓴다(같은 판정)
+   * @intent principle:code.same-check@1 principle:data.no-loss@2
+   */
+  const putItemIn = async (s: Sql, c: Caller, it: ItemIn, why?: string): Promise<Item> => {
+    if (!ID.test(it.id)) throw new Error(`항목 id 모양이 아니에요: ${it.id}`);
+    const deniedNew = itemAccess(c, it.id, it.scope ?? c.scope ?? null);
+    if (deniedNew) throw new Refused(deniedNew);
+    // 승인 기록(걸음 6c): 쓴 이가 그 승인을 쓸 수 있나는 서버가 판정한다(계약 contracts/hook-approval, 자리와 같은 판정)
+    if (it.kind === HOOK_APPROVAL_KIND) {
+      const number = (it.body?.by as { number?: unknown } | undefined)?.number;
+      const [approver] = typeof number === "string" && NUMBER.test(number)
+        ? await s.query<{ who: string; kind: string }>("select m.who, m.kind from member_numbers n join members m on m.org_id = n.org_id and m.who = n.who where n.org_id = $1 and n.number = $2", [c.org, number])
+        : [];
+      const why = approvalWriterProblem(it.body, c, approver ?? null);
+      if (why) throw new Refused(why);
+    }
+    const [before] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, it.id]);
+    // 있던 행이 번호 책에 있으면(범위 칸을 비워 보내도 범위는 남는다) 그 책의 판정을 따른다: 쓰기 전에 막아 아무것도 바꾸지 않는다
+    const deniedOld = before ? itemAccess(c, before.id, before.scope_id) : null;
+    if (deniedOld) throw new Refused(deniedOld);
+    // 범위를 말하지 않으면 있던 범위가 남는다(아래 coalesce): 그 결과가 번호 책 경계를 넘으면 막는다
+    const moved = before ? bookMove(it.id, before.scope_id, it.scope ?? c.scope ?? before.scope_id) : null;
+    if (moved) throw new Refused(moved);
+    const [row] = await s.query<Row>(
+      `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
+       on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = coalesce(excluded.scope_id, items.scope_id), rev = items.rev + 1, updated_at = now()
+       returning id, kind, line, body, scope_id, rev`,
+      [c.org, it.id, it.kind, it.line ?? "", JSON.stringify(it.body ?? {}), it.scope ?? c.scope ?? null],
+    );
+    const after = itemOf(row!);
+    await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, it.id, before ? JSON.stringify(itemOf(before)) : null, JSON.stringify(after), why ?? null, c.scope ?? null]);
+    return after;
+  };
+  /** 한 항목에서 나가는 관계 줄 바꾸기의 몸(잠금을 잡은 거래 안에서). 관계 줄 길(PUT /v1/links)과 원천 요청 길이 같이 쓴다 */
+  const putLinksIn = async (s: Sql, c: Caller, from: string, links: readonly Link[], why?: string): Promise<LinksPut> => {
+    if (!ID.test(from)) throw new Error(`항목 id 모양이 아니에요: ${from}`);
+    for (const l of links) if (!LINK_NAME.test(l.name) || !LINK_TO.test(l.to)) throw new Error(`관계 줄 모양이 아니에요: ${l.name} → ${l.to}`);
+    const key = (l: Link) => `${l.name}\u0000${l.to}`;
+    const want = new Map(links.map((l) => [key(l), l]));
+    if (want.size !== links.length) throw new Error(`같은 관계 줄이 두 번 있어요: ${from}`);
+    const [f] = await s.query<{ scope_id: string | null }>("select scope_id from items where org_id = $1 and id = $2", [c.org, from]);
+    if (!f || !sees(c)(from, f.scope_id)) return { ok: false, blocked: true } as const;
+    const rows = await s.query<{ name: string; to_id: string; to_rev: number | null; position: number | null }>(`select name, to_id, to_rev, position from links where org_id = $1 and from_id = $2 order by ${LINK_RANK}`, [c.org, from]);
+    const at = await scopesOf(s, c.org, [...links.map((l) => l.to), ...rows.map((r) => r.to_id)]);
+    const seen = (to: string) => sees(c)(to, at.get(to) ?? null);
+    // 볼 수 없는 번호 책 행으로 가는 줄은 달지 않고(줄이 그 행이 있다는 것을 알린다), 있던 그런 줄은 이 쓰기의 몫이 아니라 지우거나 알리지 않고 둔다
+    if (links.some((l) => !seen(l.to))) return { ok: false, blocked: true } as const;
+    const old = rows.filter((r) => seen(r.to_id)).map((r): Link => ({ name: r.name, to: r.to_id, rev: r.to_rev }));
+    const had = new Map(rows.map((r) => [key({ name: r.name, to: r.to_id, rev: r.to_rev }), r]));
+    const gone = old.filter((l) => !want.has(key(l)));
+    // 준 차례가 곧 이 줄의 자리: 판이나 자리가 다르면 다시 쓴다
+    const put = links.map((l, position) => ({ ...l, position })).filter((l) => { const h = had.get(key(l)); return !h || h.to_rev !== l.rev || h.position !== l.position; });
+    for (const l of gone) await s.query("delete from links where org_id = $1 and from_id = $2 and name = $3 and to_id = $4", [c.org, from, l.name, l.to]);
+    for (const l of put) await s.query("insert into links(org_id, from_id, name, to_id, to_rev, position) values ($1, $2, $3, $4, $5, $6) on conflict (org_id, from_id, name, to_id) do update set to_rev = excluded.to_rev, position = excluded.position", [c.org, from, l.name, l.to, l.rev, l.position]);
+    if (gone.length || put.length) await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, from, JSON.stringify({ links: old }), JSON.stringify({ links }), why ?? null, c.scope ?? null]);
+    return { ok: true, added: put.filter((l) => !had.has(key(l))).length, removed: gone.length, count: links.length } as const;
+  };
   /**
    * 제안을 부르는 쪽에 보일 모양으로(보기·제안함·내보내기가 같이 쓰는 한 곳): 범위·대상 행·올릴 곳 가운데 볼 수 없는 번호 책이 있으면 몸을 id만 남긴다(승인자 예외, payloadIdsOnly)
    * @intent principle:code.same-check@1
@@ -549,31 +615,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return asOrg(c.org, async (s) => {
         // 판정에 쓸 행(before)을 읽기 전에 잡는다: 다른 쓰기가 그 사이에 행을 만들거나 옮겨도 판정이 본 행이 곧 쓰는 행이다
         await lockItemWrites(s, c.org);
-        // 승인 기록(걸음 6c): 쓴 이가 그 승인을 쓸 수 있나는 서버가 판정한다(계약 contracts/hook-approval, 자리와 같은 판정)
-        if (it.kind === HOOK_APPROVAL_KIND) {
-          const number = (it.body?.by as { number?: unknown } | undefined)?.number;
-          const [approver] = typeof number === "string" && NUMBER.test(number)
-            ? await s.query<{ who: string; kind: string }>("select m.who, m.kind from member_numbers n join members m on m.org_id = n.org_id and m.who = n.who where n.org_id = $1 and n.number = $2", [c.org, number])
-            : [];
-          const why = approvalWriterProblem(it.body, c, approver ?? null);
-          if (why) throw new Refused(why);
-        }
-        const [before] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, it.id]);
-        // 있던 행이 번호 책에 있으면(범위 칸을 비워 보내도 범위는 남는다) 그 책의 판정을 따른다: 쓰기 전에 막아 아무것도 바꾸지 않는다
-        const deniedOld = before ? itemAccess(c, before.id, before.scope_id) : null;
-        if (deniedOld) throw new Refused(deniedOld);
-        // 범위를 말하지 않으면 있던 범위가 남는다(아래 coalesce): 그 결과가 번호 책 경계를 넘으면 막는다
-        const moved = before ? bookMove(it.id, before.scope_id, it.scope ?? c.scope ?? before.scope_id) : null;
-        if (moved) throw new Refused(moved);
-        const [row] = await s.query<Row>(
-          `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
-           on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = coalesce(excluded.scope_id, items.scope_id), rev = items.rev + 1, updated_at = now()
-           returning id, kind, line, body, scope_id, rev`,
-          [c.org, it.id, it.kind, it.line ?? "", JSON.stringify(it.body ?? {}), it.scope ?? c.scope ?? null],
-        );
-        const after = itemOf(row!);
-        await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, it.id, before ? JSON.stringify(itemOf(before)) : null, JSON.stringify(after), why ?? null, c.scope ?? null]);
-        return after;
+        return putItemIn(s, c, it, why);
       });
     },
     async getItem(c: Caller, id: string): Promise<Got> {
@@ -784,30 +826,49 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      * @intent principle:data.fixed-ids@1 principle:data.one-meaning@1
      */
     async putLinks(c: Caller, from: string, links: readonly Link[], why?: string): Promise<LinksPut> {
-      if (!ID.test(from)) throw new Error(`항목 id 모양이 아니에요: ${from}`);
-      for (const l of links) if (!LINK_NAME.test(l.name) || !LINK_TO.test(l.to)) throw new Error(`관계 줄 모양이 아니에요: ${l.name} → ${l.to}`);
-      const key = (l: Link) => `${l.name}\u0000${l.to}`;
-      const want = new Map(links.map((l) => [key(l), l]));
-      if (want.size !== links.length) throw new Error(`같은 관계 줄이 두 번 있어요: ${from}`);
       return asOrg(c.org, async (s) => {
         // 줄 양 끝의 범위 판정이 쓰는 때의 행을 보게
         await lockItemWrites(s, c.org);
-        const [f] = await s.query<{ scope_id: string | null }>("select scope_id from items where org_id = $1 and id = $2", [c.org, from]);
-        if (!f || !sees(c)(from, f.scope_id)) return { ok: false, blocked: true } as const;
-        const rows = await s.query<{ name: string; to_id: string; to_rev: number | null; position: number | null }>(`select name, to_id, to_rev, position from links where org_id = $1 and from_id = $2 order by ${LINK_RANK}`, [c.org, from]);
-        const at = await scopesOf(s, c.org, [...links.map((l) => l.to), ...rows.map((r) => r.to_id)]);
-        const seen = (to: string) => sees(c)(to, at.get(to) ?? null);
-        // 볼 수 없는 번호 책 행으로 가는 줄은 달지 않고(줄이 그 행이 있다는 것을 알린다), 있던 그런 줄은 이 쓰기의 몫이 아니라 지우거나 알리지 않고 둔다
-        if (links.some((l) => !seen(l.to))) return { ok: false, blocked: true } as const;
-        const old = rows.filter((r) => seen(r.to_id)).map((r): Link => ({ name: r.name, to: r.to_id, rev: r.to_rev }));
-        const had = new Map(rows.map((r) => [key({ name: r.name, to: r.to_id, rev: r.to_rev }), r]));
-        const gone = old.filter((l) => !want.has(key(l)));
-        // 준 차례가 곧 이 줄의 자리: 판이나 자리가 다르면 다시 쓴다
-        const put = links.map((l, position) => ({ ...l, position })).filter((l) => { const h = had.get(key(l)); return !h || h.to_rev !== l.rev || h.position !== l.position; });
-        for (const l of gone) await s.query("delete from links where org_id = $1 and from_id = $2 and name = $3 and to_id = $4", [c.org, from, l.name, l.to]);
-        for (const l of put) await s.query("insert into links(org_id, from_id, name, to_id, to_rev, position) values ($1, $2, $3, $4, $5, $6) on conflict (org_id, from_id, name, to_id) do update set to_rev = excluded.to_rev, position = excluded.position", [c.org, from, l.name, l.to, l.rev, l.position]);
-        if (gone.length || put.length) await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, from, JSON.stringify({ links: old }), JSON.stringify({ links }), why ?? null, c.scope ?? null]);
-        return { ok: true, added: put.filter((l) => !had.has(key(l))).length, removed: gone.length, count: links.length } as const;
+        return putLinksIn(s, c, from, links, why);
+      });
+    },
+    /**
+     * 원천 요청 하나(설계 95cb1896 11-2 길 A′): 원천 길이 ikie·파일에 보내던 요청(StoreCall)을 엔진 하나(storeAnswer)로 조직 항목 위에서 한다.
+     * 읽기는 부르는 쪽이 볼 수 있는 항목만, 쓰기는 항목·관계 줄 쓰기 길과 같은 몸(putItemIn·putLinksIn: 같은 판정·같은 바뀐 기록)으로 잠금 하나 안에서 한다
+     * @intent principle:code.one-implementation@1 principle:code.same-check@1 principle:data.no-loss@2
+     */
+    async store(c: Caller, call: StoreCall, why = "source store"): Promise<WireAnswer> {
+      const engine = await storeEngine();
+      const DOC_ITEM_KINDS = engine.docKinds;
+      return asOrg(c.org, async (s) => {
+        const see = sees(c);
+        const cols = "id, kind, line, body, scope_id, rev";
+        const out = (rows: readonly Row[]): ItemOut[] => rows.filter((r) => see(r.id, r.scope_id)).map((r) => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id }));
+        const one = async (q: string, v: unknown[]) => out(await s.query<Row>(q, v))[0];
+        const port: ItemsPort = {
+          item: (id) => one(`select ${cols} from items where org_id = $1 and id = $2`, [c.org, id]),
+          // 원천 id: 항목 id 그대로가 먼저, 아니면 의도 항목의 원천 행 id(몸의 row.id)
+          byStoreId: async (id) => (await one(`select ${cols} from items where org_id = $1 and id = $2 and kind = any($3::text[])`, [c.org, id, DOC_ITEM_KINDS]))
+            ?? one(`select ${cols} from items where org_id = $1 and body->'row'->>'id' = $2 and kind = any($3::text[])`, [c.org, id, INTENT_ITEM_KINDS]),
+          under: async (parent) => out(await s.query<Row>(
+            `select ${cols} from items where org_id = $1 and kind = any($3::text[])
+             and (body->>'parent' = $2 or body->>'doc' = $2 or body->'row'->>'doc' = $2 or (kind = $4 and scope_id = $2))`, [c.org, parent, DOC_ITEM_KINDS, MEMORY_KIND])),
+          docs: async () => out(await s.query<Row>(`select ${cols} from items where org_id = $1 and kind = any($2::text[])`, [c.org, DOC_ITEM_KINDS])),
+          links: async (from) => {
+            if (!from.length) return [];
+            const rows = await s.query<{ from_id: string; name: string; to_id: string; to_rev: number | null }>(`select from_id, name, to_id, to_rev from links where org_id = $1 and from_id = any($2::text[]) order by from_id, ${LINK_RANK}`, [c.org, [...from]]);
+            const at = await scopesOf(s, c.org, rows.map((r) => r.to_id));
+            return rows.filter((r) => see(r.to_id, at.get(r.to_id) ?? null)).map((r) => ({ from: r.from_id, name: r.name, to: r.to_id, rev: r.to_rev }));
+          },
+          put: async (it, links) => {
+            await putItemIn(s, c, { id: it.id, kind: it.kind, line: it.line, body: it.body, ...(it.scope ? { scope: it.scope } : {}) }, why);
+            if (!links) return;
+            const r = await putLinksIn(s, c, it.id, links.map((l) => ({ ...l, rev: null })), why);
+            if (!r.ok) throw new Refused(`${it.id}의 관계 줄이 볼 수 없는 항목을 가리켜요`);
+          },
+          tx: async (work) => { await lockItemWrites(s, c.org); return work(); },
+        };
+        return engine.answer(port, `조직 ${c.org}`, call);
       });
     },
     /** 관계 줄(from을 주면 그 항목에서 나가는 것만), 이 조직 안에서만 */
