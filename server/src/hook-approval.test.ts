@@ -81,6 +81,24 @@ it("판 붙은 사본: 같은 판은 한 번만 짓고(함께 불러도), 판이
   expect(await c.get("b", "1", build)).toBe(5);
 });
 
+it("판 붙은 사본: 무게 합이 위를 넘으면 수 안이어도 오래 안 쓴 것부터 버리고, 방금 지은 것은 남긴다", async () => {
+  const c = versionedCache<number>(16, { of: (t) => t, max: 10 });
+  let built = 0;
+  const of = (w: number) => async () => { built++; return w; };
+  await c.get("a", "1", of(4));
+  await c.get("b", "1", of(4));
+  expect(c.weight()).toBe(8);
+  await c.get("a", "1", of(4)); // a를 최근으로
+  await c.get("c", "1", of(4)); // 12 > 10: 오래 안 쓴 b를 버린다
+  expect([c.size(), c.weight()]).toEqual([2, 8]);
+  await c.get("a", "1", of(4));
+  expect(built).toBe(3);
+  await c.get("b", "1", of(4));
+  expect(built).toBe(4);
+  await c.get("d", "1", of(20)); // 혼자 위를 넘어도 방금 지은 것은 남는다
+  expect([c.size(), c.weight()]).toEqual([1, 20]);
+});
+
 it("조각 모음은 (id, rev)가 바뀐 행만 다시 받고, 없어진 행은 빼고, 함께 온 새로 보기는 다음 한 번을 나눠 받는다", async () => {
   let rows = [{ id: "a", kind: "doc", rev: 1 }, { id: "b", kind: "memory", rev: 1 }];
   const asked: (readonly string[] | undefined)[] = [];

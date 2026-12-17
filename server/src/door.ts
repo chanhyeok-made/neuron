@@ -84,22 +84,33 @@ const itemOf = (r: Row): Item => ({ id: r.id, kind: r.kind, line: r.line, body: 
 
 /**
  * 판 붙은 사본 두기: 열쇠마다 마지막으로 지은 값 하나를 판과 함께 두고, 같은 판이면 다시 짓지 않는다. 같은 판을 함께 짓는 부름은 한 번 짓기를 나눠 받는다.
- * 판은 지은 값보다 먼저 읽어야 한다(그사이 쓰기가 들면 새 값이 옛 판에 붙을 뿐, 다음 부름이 새 판을 보고 다시 짓는다). 가장 오래 안 쓴 것부터 max를 넘으면 버린다
+ * 판은 지은 값보다 먼저 읽어야 한다(그사이 쓰기가 들면 새 값이 옛 판에 붙을 뿐, 다음 부름이 새 판을 보고 다시 짓는다). 가장 오래 안 쓴 것부터 max를 넘으면 버린다.
+ * weight를 주면 지은 값의 무게 합도 weight.max 안으로 둔다(방금 지은 것은 남긴다): 수로만 묶으면 값 하나가 클 때 수 안에서도 메모리가 넘친다
  */
-export function versionedCache<T>(max: number) {
-  const m = new Map<string, { v: string; p: Promise<T> }>();
+export function versionedCache<T>(max: number, weight?: { of: (t: T) => number; max: number }) {
+  type E = { v: string; p: Promise<T>; w: number };
+  const m = new Map<string, E>();
+  let total = 0;
+  const drop = (key: string) => { const e = m.get(key); if (e) { total -= e.w; m.delete(key); } };
   return {
     get(key: string, v: string, build: () => Promise<T>): Promise<T> {
       const hit = m.get(key);
-      m.delete(key);
-      if (hit && hit.v === v) { m.set(key, hit); return hit.p; }
+      if (hit && hit.v === v) { m.delete(key); m.set(key, hit); return hit.p; }
+      drop(key);
       const p = build();
-      m.set(key, { v, p });
-      p.catch(() => { if (m.get(key)?.p === p) m.delete(key); });
-      while (m.size > max) m.delete(m.keys().next().value!);
+      const e: E = { v, p, w: 0 };
+      m.set(key, e);
+      p.then((t) => {
+        if (!weight || m.get(key) !== e) return;
+        e.w = weight.of(t);
+        total += e.w;
+        for (const k of m.keys()) { if (total <= weight.max) break; if (k !== key) drop(k); }
+      }, () => { if (m.get(key) === e) drop(key); });
+      while (m.size > max) drop(m.keys().next().value!);
       return p;
     },
     size: () => m.size,
+    weight: () => total,
   };
 }
 /**
@@ -107,6 +118,13 @@ export function versionedCache<T>(max: number) {
  * 10MB JSON을 새로 지으며 줄을 서 1초를 넘었다(운영 2026-12-15 02:56Z 5번). 판은 조직 조각 모음(itemPieces)의 세대다
  */
 const ITEMS_JSON_CACHE_MAX = 16;
+/**
+ * GET /v1/items 글 사본 무게 합의 위(글자 수, 조각 글 + 다 이은 글): 열쇠가 부르는 쪽마다 갈리자 16개 안에서 10MB 사본이 쌓여 파드가 메모리 한도
+ * 256Mi에서 OOM으로 잇달아 죽었다(운영 2026-12-16 10:00~11:20Z, 대화 78ac651241a7e937a810). 글자는 2바이트까지라 많아야 96MB쯤이다
+ */
+const ITEMS_JSON_CACHE_CHARS = 48_000_000;
+/** 지은 사본의 무게: 조각 글에 다 이은 글(text, 부를 때 짓는다)까지 셈해 두 배 */
+const itemsJsonChars = (j: ItemsJson) => 2 * j.parts.reduce((n, p) => n + p.text.length, 0);
 /** 지은 항목 목록: 같은 판이면 같은 값(참조)이라, 문 밖에서 이 값에 기대 더 지은 것(압축 등)을 둘 수 있다. text는 배열 글, parts는 그 배열의 안을 조각으로(쉼표로 이으면 text의 안) */
 export type ItemsJson = { readonly text: string; readonly parts: readonly { key: string; text: string }[] };
 /** 조각 끝 고르기: id의 해시로 끝을 정해(평균 PART_EVERY개) 항목을 더하거나 빼도 다른 조각의 끝이 밀리지 않는다 */
@@ -208,7 +226,7 @@ export const LIFECYCLE_PROPOSE_MAX = 20;
 export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader };
 
 export function door(sql: Sql, opts: DoorOpts = {}) {
-  const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX);
+  const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX, { of: itemsJsonChars, max: ITEMS_JSON_CACHE_CHARS });
   const pieces = itemPieces(async (org, ids) => asOrg(org, async (s) => ids
     ? { ids: [], rows: await s.query<{ id: string; kind: string; rev: number; j: string; scope: string | null }>(`select id, kind, rev, scope_id as scope, ${PIECE_SQL} as j from items where org_id = $1 and id = any($2::text[])`, [org, [...ids]]) }
     : { ids: await s.query<{ id: string; rev: number }>("select id, rev from items where org_id = $1 order by id", [org]), rows: [] }));
