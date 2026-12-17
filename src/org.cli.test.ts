@@ -51,3 +51,14 @@ describe("문에서 조직 값 보기", () => {
     expect(r.stderr).toContain("dna 조직 값을 문이 고르기 전에 읽었어요");
   }, 60_000);
 });
+
+// 깃발은 words에서 빠지니 --book은 opt로 읽는다(words에서 찾아 모든 자리의 시작 훅이 '책이 없다'로 비었다, v0.591.0)
+describe("문에서 memory --book", () => {
+  it("--book으로 준 책 id를 받아 다음 단계(확인표 열쇠)에서 멈춘다", () => {
+    const cwd = dir();
+    const r = spawnSync(process.execPath, [BIN, "memory", "context", "--book", "book-1"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd, DNA_ORG: JSON.stringify({ ...raw, name: "acme" }) } });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).not.toContain("--book이 없어요");
+    expect(r.stdout).toContain("자리가 전화망 확인표 열쇠를 세션에 주지 않았어요");
+  }, 60_000);
+});

@@ -86,7 +86,7 @@ export function neuronAccessFor(env: Env, scope: "read" | "write", keyEnv?: stri
     if (!key) return { error: `${keyEnv}가 없어요` };
     return { url, bearer: async () => key };
   }
-  if (!n) return { error: "조직 값에 neuron(주소·aud)이 없어요: 조직 값에 neuron 칸을 줘요(docs/new-org.md)" };
+  if (!n) return { error: "조직 값에 neuron(주소·aud)이 없어요: 조직 값에 neuron 칸을 줘요(docs/README.md)" };
   const names = assembly().phone.env, url = env[names.assertionUrl], key = env[names.assertionKey];
   if (!url || !key) return { error: `${names.assertionUrl}·${names.assertionKey}가 없어요: 자리가 전화망 확인표 열쇠를 세션에 주지 않았어요(자리 주인에게 neuron aud 허락을 부탁해요). 서비스 열쇠로 들려면 --key-env <환경 변수>` };
   return { url: n.url, bearer: assertionBearer({ url, key, aud: n.aud, scope }) };

@@ -288,7 +288,7 @@ if (words[0] === BOOT_COMMAND) process.exit(cloudBoot(words.slice(1), nodeBootIo
 // end는 끝 훅(새 대화 기록을 맥락 한 줄로 맥락 책에만 쓴다, concept:context), mcp는 stdio MCP(memory_remember·memory_read)
 if (words[0] === "memory" && ["start", "context", "end", "mcp"].includes(words[1] ?? "")) {
   const { MEMORY_BOOK_ENV, contextBook, contextText, handleMemoryMcp, memoryBook, startText } = await import("./setup/adapters/memory-book");
-  const at = words.indexOf("--book"), book = at > 0 ? words[at + 1] : process.env[MEMORY_BOOK_ENV];
+  const book = opt("book") ?? process.env[MEMORY_BOOK_ENV];
   const access = book ? neuronAccessFor(process.env, "write") : { error: `${MEMORY_BOOK_ENV}(책 id)나 --book이 없어요: 띄우는 쪽이 넘겨요` };
   const harness = harnessOf(process.env[HARNESS_ENV], undefined, harnessIds());
   if (words[1] === "start" || words[1] === "context") {
