@@ -16,8 +16,9 @@ export type AssertionScope = (typeof ASSERTION_SCOPES)[number];
 /** 확인한 확인표: 누가(번호)·사람인가 에이전트인가·무엇까지 */
 /** orgs: 확인표의 Emer 조직 줄(받는 이름이 orgs 칸을 켰을 때만 온다). 없으면 모름 */
 /** conv: 확인표를 그 대화 하나로 좁힌 칸(자리가 대화마다 나눈 기억을 읽고 쓸 때만 싣는다). 없으면 번호 단위 표 */
-export type Asserted = { number: string; kind: "person" | "agent"; scope: AssertionScope; orgs?: OrgClaim[]; conv?: string };
-export type AssertionFail = JwtFail | "bad_aud" | "expired" | "bad_sub" | "bad_scope" | "no_scope" | "bad_orgs" | "bad_conv";
+/** peer: 그 대화가 일대일일 때 상대 번호(전화망이 대화 멤버에서 정하고, 부르는 쪽은 고르지 못한다). 없으면 상대를 모름 */
+export type Asserted = { number: string; kind: "person" | "agent"; scope: AssertionScope; orgs?: OrgClaim[]; conv?: string; peer?: string };
+export type AssertionFail = JwtFail | "bad_aud" | "expired" | "bad_sub" | "bad_scope" | "no_scope" | "bad_orgs" | "bad_conv" | "bad_peer";
 /** 전화망 대화 id(20자리 16진) */
 export const isConv = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{20}$/.test(v);
 /** 포트: JWKS 본문(JSON)을 읽는다 */
@@ -98,7 +99,10 @@ export function assertionVerifier(o: { aud: string; iss?: string; jwks: JwksSour
     // conv 칸: 없으면 번호 단위 표, 모양이 틀리면 좁힌 뜻을 짐작하지 않고 막는다
     if (body.conv !== undefined && !isConv(body.conv)) return { ok: false, reason: "bad_conv" };
     const conv = body.conv as string | undefined;
-    return { ok: true, who: { number: body.sub, kind, scope: scope as AssertionScope, ...(orgs ? { orgs } : {}), ...(conv ? { conv } : {}) } };
+    // peer 칸: 대화로 좁힌 표에만 뜻이 있다(일대일 대화의 상대). conv 없이 오거나 모양이 틀리거나 자기 번호면 짐작하지 않고 막는다
+    if (body.peer !== undefined && (!isNumber(body.peer) || !conv || body.peer === body.sub)) return { ok: false, reason: "bad_peer" };
+    const peer = body.peer as string | undefined;
+    return { ok: true, who: { number: body.sub, kind, scope: scope as AssertionScope, ...(orgs ? { orgs } : {}), ...(conv ? { conv } : {}), ...(peer ? { peer } : {}) } };
   };
 }
 export type AssertionCheck = ReturnType<typeof assertionVerifier>;

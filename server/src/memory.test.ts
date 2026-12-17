@@ -96,6 +96,24 @@ it("범위 열쇠와 번호 확인표는 제 책만 읽고 쓰고, 번호 책은
   expect(await d.memoryLifecycle({ org, scope: "book-1" }, "book-2")).toMatchObject({ ok: false });
 });
 
+/** 상대 책: 같은 상대면 대화가 바뀌어도 이어지고, 다른 상대·peer 없는 표로는 닿지 않는다 @intent principle:code.server-judges@1 */
+it("상대 책(number:<번호>.peer.<상대>)은 그 상대를 실은 확인표만 닿고, 대화가 바뀌어도 같은 책이다", async () => {
+  const org = "org-a", n = "1436578f8e609129", p = "0a0a0a0a0a0a0a0a", q = "0b0b0b0b0b0b0b0b", ca = "cccccccccccccccccccc", cb = "dddddddddddddddddddd";
+  const book = `number:${n}.peer.${p}`;
+  const first = { org, who: "npc", number: n, conv: ca, peer: p };
+  expect(await d.addFact(first, book, "이름은 소라")).toMatchObject({ ok: true });
+  // 같은 상대가 새 대화를 열어도 같은 책을 읽는다
+  const again = await d.memorySection({ ...first, conv: cb }, book);
+  expect(again.ok && again.text).toContain("이름은 소라");
+  // 다른 상대, peer 없는 표(대화로만 좁힘), 번호 단위 표로는 닿지 않는다
+  expect(await d.memorySection({ ...first, peer: q }, book)).toMatchObject({ ok: false, reason: expect.stringContaining("peer") });
+  expect(await d.memorySection({ org, who: "npc", number: n, conv: ca }, book)).toMatchObject({ ok: false });
+  expect(await d.addFact({ org, who: "npc", number: n }, book, "몰래")).toMatchObject({ ok: false });
+  // 다른 번호가 같은 상대를 실어도 남의 책이다
+  expect(await d.memorySection({ ...first, number: q }, book)).toMatchObject({ ok: false });
+  expect(await d.memorySection(first, `number:${n}.peer.xyz`)).toMatchObject({ ok: false });
+});
+
 /**
  * 공용 항목 길(항목 읽기·쓰기·목록·색인·관계·내보내기·묶음·제안)도 번호 책 행에는 메모리 길과 같은 판정(itemAccess→memoryAccess)을 쓴다:
  * 범위 밖 쪽은 읽기에서 빠지고 쓰기는 막히며 막힌 쓰기는 아무것도 바꾸지 않고, 그 대화로 좁힌 표는 그대로 읽고 쓴다
