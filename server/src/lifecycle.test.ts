@@ -53,3 +53,17 @@ it("수명 쓸기는 제안을 켠 조직에서만 기한 지난 사실마다 �
   expect(p.ok && p.proposal).toMatchObject({ action: "retire", by: "neuron-lifecycle", payload: { id: "f-old" }, origin: { kind: "memory", ref: "lifecycle:memory#book-l@2000-01-11" }, tags: ["lifecycle"] });
   expect((await d.events({ org: "org-off" })).length).toBe(0);
 });
+
+it("몸에 values가 없는 기억 행이 있으면 그 책만 까닭과 함께 막고, 수명 쓸기는 다른 책을 계속 본다", async () => {
+  const o = { org: "org-bad" };
+  await d.createOrg("org-bad");
+  await d.importMemory(o, "book-bad", "소개", [{ id: "b-ok", title: "멀쩡한 사실", values: { 날짜: "2000-01-01" } }]);
+  await d.putItem(o, { id: "b-broken", kind: "memory", line: "몸이 틀린 행", body: { order: 9 }, scope: "book-bad" });
+  await d.importMemory(o, "book-good", "소개", [{ id: "g-old", title: "기한 지난 사실", values: { 날짜: "2000-01-01" } }]);
+  await d.putItem(o, { id: "lifecycle:memory", kind: "lifecycle", line: "메모리 수명", body: { ttlDays: 10, propose: true } });
+  expect(await d.memoryLifecycle(o, "book-bad")).toEqual({ ok: false, blocked: true, reason: "기억 행 b-broken: 몸에 values(칸 값 객체)가 없어요" });
+  await d.lifecycleSweep();
+  const ps = (await d.events(o)).filter((e) => e.kind === "wanted" || e.kind === "no-policy");
+  const ids = await Promise.all(ps.map(async (e) => { const p = await d.proposal(o, e.proposal); return p.ok ? p.proposal.payload.id : null; }));
+  expect(ids).toEqual(["g-old"]);
+});

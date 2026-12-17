@@ -246,7 +246,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     const hidden = (p: P) => !see("", p.scope) || (typeof p.payload.to === "string" && !see("", p.payload.to)) || proposalIds(p.payload).some((id) => !see(id, at.get(id) ?? null));
     return ps.map((p) => (hidden(p) ? { ...p, payload: payloadIdsOnly(p.payload) } : p));
   };
-  /** 책 하나의 수명 판정(GET lifecycle과 수명 쓸기가 같이 쓰는 한 곳). 책이 없으면 막고, 수명 항목이 틀리면 까닭과 함께 막는다 */
+  /** 책 하나의 수명 판정(GET lifecycle과 수명 쓸기가 같이 쓰는 한 곳). 책이 없으면 막고, 수명 항목이나 기억 행 몸이 틀리면 까닭과 함께 막는다 @intent principle:code.contain-failure@1 principle:data.fail-loudly@1 */
   const bookLife = async (s: Sql, org: string, book: string): Promise<({ ok: true } & LifecycleOut) | { ok: false; blocked: true; reason?: string }> => {
     const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = $3)", [org, book, LIFECYCLE_ID]);
     const head = rows.find((r) => r.id === book && r.kind === MEMORY_BOOK_KIND);
@@ -255,6 +255,9 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     if (typeof life === "string") return { ok: false, blocked: true, reason: life } as const;
     const [{ today }] = await s.query<{ today: string }>("select to_char(current_date, 'YYYY-MM-DD') as today") as [{ today: string }];
     const mem = rows.filter((r) => r.kind === MEMORY_KIND && r.scope_id === book).map((r) => ({ r, b: r.body as unknown as MemoryItemBody & { state?: unknown } })).sort((x, y) => x.b.order - y.b.order);
+    // 공용 putItem은 memory 몸을 보지 않으니, 몸이 틀린 행 하나가 판정(그리고 수명 쓸기 전체)을 TypeError로 죽이지 않게 까닭과 함께 이 책만 막는다
+    const bad = mem.find(({ b }) => !b || typeof b.values !== "object" || b.values === null || Array.isArray(b.values));
+    if (bad) return { ok: false, blocked: true, reason: `기억 행 ${bad.r.id}: 몸에 values(칸 값 객체)가 없어요` } as const;
     const lifeRows: LifeRow[] = mem.map(({ r, b }) => ({ id: r.id, title: r.line, values: b.values, expires: typeof b.expires === "string" ? b.expires : null, retired: b.state === "retired" }));
     return { ok: true, ...lifecycleOf(String(head.body.intro ?? ""), lifeRows, life, today) } as const;
   };
