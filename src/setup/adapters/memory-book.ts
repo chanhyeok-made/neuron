@@ -79,7 +79,8 @@ export function contextBook(url: string, bearer: NeuronBearer, book: string, fet
 }
 
 /**
- * "최근 맥락" 절(순수): 기억 색인 아래 싣는다. 맥락은 기억이 아니라고 밝히고, 계속 알아야 할 것은 기억으로 올리라고 말한다(concept:context)
+ * "최근 맥락" 절(순수): 기억 색인 아래 싣는다. 맥락 줄은 있었던 일이라 답의 근거로 쓰라고 말하고, 오래되면 빠지니 계속 알아야 할 것은 기억으로 올리라고 말한다(concept:context)
+ * "기억이 아니라"로만 밝혔더니 모델이 줄에 실린 선호를 근거로 쓰지 않고 모른다고 답했다(2026-12-18 NPC 재기 G, 대화 b9fb61e8e296451566fa 차례 7)
  * 못 읽었으면 까닭 한 줄, 쌓인 것이 없으면 빈 글(절을 싣지 않는다)
  * @intent concept:context@1 principle:code.contain-failure@1 principle:data.fail-loudly@1 rule:dna.repo-free@1
  */
@@ -87,7 +88,7 @@ export function contextText(r: ContextRead): string {
   if (!r.ok) return `최근 맥락을 싣지 못했어요(세션은 이어 가요): ${r.why}`;
   if (!r.shown) return "";
   const cut = r.hidden ? ` 상한에 걸려 더 오래된 ${r.hidden}줄은 싣지 않았어요.` : "";
-  return `## 최근 맥락\n\n끝 훅이 대화마다 저절로 적은 일화예요(최근 것부터). 기억이 아니라 시간이 지나면 실리지 않아요: 계속 알아야 할 것은 기억으로 올려요.${cut}\n\n${r.text.trim()}`;
+  return `## 최근 맥락\n\n앞 대화에서 실제로 있었던 일이에요(끝 훅이 대화마다 적었어요, 최근 것부터). 상대가 알려 준 것·정한 것은 이 줄을 근거로 알고 답해요: 어떤 줄이 그때 몰랐다고 적었어도 다른 줄에 그 사실이 있으면 그 사실을 써요. 오래되면 실리지 않으니 계속 알아야 할 것은 기억으로 올려요.${cut}\n\n${r.text.trim()}`;
 }
 
 /**

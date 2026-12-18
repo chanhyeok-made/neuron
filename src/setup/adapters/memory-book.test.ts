@@ -57,7 +57,7 @@ describe("맥락 책", () => {
     const ctx = contextBook("https://n.example", async () => "t", "b", fetcher);
     const recent = await ctx.recent();
     const text = startText("b", { ok: true, index: { text: "- 이름은 미나", count: 1, over: false, hidden: 0 } }, recent);
-    expect(text.slice(text.indexOf("- 이름은 미나"))).toBe("- 이름은 미나\n\n## 최근 맥락\n\n끝 훅이 대화마다 저절로 적은 일화예요(최근 것부터). 기억이 아니라 시간이 지나면 실리지 않아요: 계속 알아야 할 것은 기억으로 올려요. 상한에 걸려 더 오래된 2줄은 싣지 않았어요.\n\n- 2026-12-16 미나와 해파리 이야기");
+    expect(text.slice(text.indexOf("- 이름은 미나"))).toBe("- 이름은 미나\n\n## 최근 맥락\n\n앞 대화에서 실제로 있었던 일이에요(끝 훅이 대화마다 적었어요, 최근 것부터). 상대가 알려 준 것·정한 것은 이 줄을 근거로 알고 답해요: 어떤 줄이 그때 몰랐다고 적었어도 다른 줄에 그 사실이 있으면 그 사실을 써요. 오래되면 실리지 않으니 계속 알아야 할 것은 기억으로 올려요. 상한에 걸려 더 오래된 2줄은 싣지 않았어요.\n\n- 2026-12-16 미나와 해파리 이야기");
     expect(await ctx.add("준과 일정 이야기")).toEqual({ ok: true, id: "b:c-1" });
     expect(seen.map((s) => [s.url, s.body ?? null])).toEqual([["https://n.example/v1/memory/b/context", null], ["https://n.example/v1/memory/b/context", '{"line":"준과 일정 이야기","why":"memory end"}']]);
     // 쌓인 맥락이 없으면 절을 싣지 않는다
