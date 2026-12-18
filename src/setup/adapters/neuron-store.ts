@@ -63,27 +63,38 @@ function linkValues(i: ItemOut, kind: RowKind | "intent", view: ItemsView): Reco
  * 행 종류·의도·메모리 항목의 parent는 그 데이터베이스(몸의 doc·row.doc·범위)다
  */
 export function storeDocOfItem(i: ItemOut, view: ItemsView): StoreDoc | null {
+  /**
+   * 만든 때: 몸의 created, 없으면 위 데이터베이스의 생성시각 칸 값(들인 행·remember가 쓴 행은 만든 때를 칸 값에만 둔다). 둘 다 없으면 빈 글.
+   * 칸 값을 보지 않으면 엔진이 생성시각 칸을 빈 글로 덮어 원천과 다르게 읽혔다(나란히 쓰기 다름 row, 2026-12-18)
+   */
+  const createdOf = (created: string | undefined, values: Readonly<Record<string, unknown>> | undefined, parent: string | null | undefined): string => {
+    if (created) return created;
+    const up = parent ? view.byId(parent) ?? view.byStoreId(parent) : undefined;
+    const name = (((up?.body as Partial<DocHeadBody> | undefined)?.fields ?? []) as readonly DocField[]).find((f) => f.type === "created_time")?.name;
+    const v = name ? values?.[name] : undefined;
+    return typeof v === "string" ? v : "";
+  };
   if (i.kind === DOC_KIND || i.kind === MEMORY_BOOK_KIND) {
     const h = i.body as Partial<DocHeadBody> & { intro?: string; created?: string };
     return {
       id: i.id, parent: h.parent ?? null, title: i.line, body: (i.kind === MEMORY_BOOK_KIND ? h.intro : h.body) ?? "", revision: h.revision ?? 0,
-      created: h.created ?? "", order: orderText(h.order), ...(h.fields ? { fields: h.fields.map(defOfField) } : {}), values: { ...h.row },
+      created: createdOf(h.created, h.row, h.parent), order: orderText(h.order), ...(h.fields ? { fields: h.fields.map(defOfField) } : {}), values: { ...h.row },
     };
   }
   if (i.kind === MEMORY_ITEM_KIND) {
     const b = i.body as unknown as MemBody;
     if (!i.scope) throw new Error(`메모리 항목 ${i.id}에 책(범위)이 없어요`);
-    return { id: i.id, parent: i.scope, title: i.line, body: b.body ?? "", revision: b.revision ?? 0, created: b.created ?? "", order: orderText(b.order), values: { ...b.values } };
+    return { id: i.id, parent: i.scope, title: i.line, body: b.body ?? "", revision: b.revision ?? 0, created: createdOf(b.created, b.values, i.scope), order: orderText(b.order), values: { ...b.values } };
   }
   if (isIntentKind(i.kind)) {
     const b = i.body as { text: string; row?: IntentRow; created?: string };
     if (!b.row) return null;
     const values = { ...intentValues(i), ...linkValues(i, "intent", view) };
-    return { id: b.row.id, parent: b.row.doc, title: i.line, body: b.text, revision: b.row.revision, created: b.created ?? "", order: orderText(b.row.order), values };
+    return { id: b.row.id, parent: b.row.doc, title: i.line, body: b.text, revision: b.row.revision, created: createdOf(b.created, b.row.values, b.row.doc), order: orderText(b.row.order), values };
   }
   if (isRowKind(i.kind)) {
     const b = i.body as unknown as RowBody & { created?: string };
-    return { id: i.id, parent: b.doc, title: i.line, body: b.body, revision: b.revision, created: b.created ?? "", order: orderText(b.order), values: { ...b.values, ...linkValues(i, i.kind, view) } };
+    return { id: i.id, parent: b.doc, title: i.line, body: b.body, revision: b.revision, created: createdOf(b.created, b.values, b.doc), order: orderText(b.order), values: { ...b.values, ...linkValues(i, i.kind, view) } };
   }
   return null;
 }
