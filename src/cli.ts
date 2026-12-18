@@ -1325,10 +1325,11 @@ if (cmd === "render" && words[1] === "sync") {
 } else if (cmd === "source-mirror") {
   // 원천에 바로 쓰는 입구 스크립트(session.mjs·agent.mjs)가 끝날 때 떼어 띄운다(setup/domain/mirror-later): 넘긴 파일의 쓰기를 읽고 지운 뒤,
   // 문의 나란히 쓰기와 같은 함수(mirrorFollow)로 neuron에 따라 쓰고 되읽어 견준다. 재기는 끝에 source.mirrored 하나(위 exit). 길이 없으면 할 것이 없다(정본 쓰기는 이미 끝났다)
-  if (!arg) fail([`쓰는 법: ${DNA_CLI} source-mirror <파일>(입구 스크립트가 부른다)`]);
+  // 파일은 명령 바로 뒤 말(sub)이다: 셋째 말(arg)로 읽어 v0.598.0~0.601.0에서 떼어 띄운 따라 쓰기가 모두 쓰는 법으로 끝났다
+  if (!sub) fail([`쓰는 법: ${DNA_CLI} source-mirror <파일>(입구 스크립트가 부른다)`]);
   let text = "";
-  try { text = readFileSync(arg!, "utf8"); } catch (e) { fail([`따라 쓰기 파일을 읽지 못했어요: ${(e as Error).message}`]); }
-  rmSync(arg!, { force: true });
+  try { text = readFileSync(sub!, "utf8"); } catch (e) { fail([`따라 쓰기 파일을 읽지 못했어요: ${(e as Error).message}`]); }
+  rmSync(sub!, { force: true });
   const later = mirrorLaterOf(text);
   if ("error" in later) fail([later.error]);
   if ("error" in mirror) { console.error(`나란히 쓰기를 하지 않았어요: ${mirror.error}`); process.exit(0); }
