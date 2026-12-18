@@ -255,7 +255,9 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
     res.once("close", () => { if (!res.writableFinished) end(false)(); });
     try {
       const url = new URL(req.url ?? "/", "http://x");
-      path = url.pathname;
+      // 느림 줄에 종류 거름을 함께 적는다: 데운 전체 목록과 다른 종류 묶음은 파드마다 처음 한 번 짓고 압축해 1초를 넘었다(운영 2026-12-18 03:54Z, 읽기 612·압축 474ms)
+      const kinds = url.searchParams.getAll("kind");
+      path = kinds.length ? `${url.pathname}?kind=${kinds.join(",")}` : url.pathname;
       if (url.pathname === "/healthz") return ready() ? send(res, 200, { ok: true }) : send(res, 503, { error: "데우는 중이에요" });
       // 웹 껍데기(데이터 없음)는 열쇠 없이 내준다: 데이터는 화면이 열쇠로 아래 /v1/*를 불러 받는다
       if (serveWeb(url.pathname, req.method, res)) return;
