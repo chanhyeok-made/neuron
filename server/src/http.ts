@@ -223,9 +223,13 @@ const gzipped = (items: ItemsJson) => {
 
 /** 느림 문턱(ms): 응답 예산(infra 1초)을 넘은 부름만 길·상태·걸린 때를 로그에 남긴다. 바깥 측정은 길을 묶어 세서(GET /v1/*) 어느 길인지 여기서 가린다 */
 export const SLOW_MS = 1000;
-/** head: 머리를 보낸 때(ms, 몸을 다 지은 때). 걸린 때에서 이것을 빼면 보내기(받는 쪽 망)에 든 때다 */
-export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean, head?: number) =>
-  `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${head === undefined ? "" : ` 머리 ${Math.round(head)}ms`}${org ? ` org=${org}` : ""}`;
+/**
+ * head: 머리를 보낸 때(ms, 몸을 다 지은 때). 걸린 때에서 이것을 빼면 보내기(받는 쪽 망)에 든 때다.
+ * steps: 머리 전에 잰 단계(열쇠·읽기·압축)마다 든 때. 머리에서 단계 합을 빼면 단계 밖(차례 기다림·직렬화)에 든 때다:
+ * 파드가 한창 돌 때 items·links가 함께 1초를 넘은 것(2026-12-17 10:01Z·16:23Z)을 로그만으로 가리지 못해서 단다
+ */
+export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean, head?: number, steps: readonly (readonly [string, number])[] = []) =>
+  `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${head === undefined ? "" : ` 머리 ${Math.round(head)}ms`}${steps.map(([n, t]) => ` ${n} ${Math.round(t)}ms`).join("")}${org ? ` org=${org}` : ""}`;
 
 export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }, log: (line: string) => void = console.log): Server {
   const counted = counter();
@@ -234,9 +238,11 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
     let path = "?";
     let org: string | undefined;
     let head: number | undefined;
+    const steps: [string, number][] = [];
+    const step = async <T>(name: string, p: () => Promise<T>): Promise<T> => { const t = performance.now(); try { return await p(); } finally { steps.push([name, performance.now() - t]); } };
     const writeHead = res.writeHead;
     res.writeHead = function (this: ServerResponse, ...a: Parameters<ServerResponse["writeHead"]>) { head ??= performance.now() - t0; return writeHead.apply(this, a); } as ServerResponse["writeHead"];
-    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done, head)); };
+    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done, head, steps)); };
     res.once("finish", end(true));
     res.once("close", () => { if (!res.writableFinished) end(false)(); });
     try {
@@ -251,7 +257,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (!t.ok) return tooMany(res, t.retryAfter);
       }
       if (await serveLogin(d, login, url, req, res, log)) return;
-      const caller = await callerOf(d, check, login, req);
+      const caller = await step("열쇠", () => callerOf(d, check, login, req));
       // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버).
       // 로그인 세션의 번호가 어느 조직에도 없으면 새 조직을 만드는 길도 알린다
       if (typeof caller === "string") {
@@ -506,7 +512,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       if (lk) {
         const from = lk[1] ? decodeURIComponent(lk[1]) : url.searchParams.get("from") ?? undefined;
         if (from !== undefined && !ID.test(from)) return send(res, 400, { error: `항목 id 모양이 아니에요: ${from}` });
-        if (req.method === "GET") return send(res, 200, { links: await d.links(caller, from) });
+        if (req.method === "GET") return send(res, 200, { links: await step("읽기", () => d.links(caller, from)) });
         if (req.method === "PUT" && lk[1]) {
           const v = linksIn(await json(req));
           if (typeof v === "string") return send(res, 400, { error: v });
@@ -538,9 +544,9 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         const kinds = url.searchParams.getAll("kind");
         const bad = kinds.find((k) => !ID.test(k));
         if (bad !== undefined) return send(res, 400, { error: `종류 모양이 아니에요: ${bad}` });
-        const items = await d.listItemsJson(caller, kinds);
+        const items = await step("읽기", () => d.listItemsJson(caller, kinds));
         if (!acceptsGzip(req)) { res.writeHead(200, { "content-type": "application/json", vary: "accept-encoding" }); return res.end(`{"items":${items.text}}`); }
-        const gz = await gzipped(items);
+        const gz = await step("압축", () => gzipped(items));
         res.writeHead(200, { "content-type": "application/json", "content-encoding": "gzip", vary: "accept-encoding" });
         return res.end(gz);
       }
