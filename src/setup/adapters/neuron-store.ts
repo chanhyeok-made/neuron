@@ -202,12 +202,21 @@ export type ItemsPort = {
   tx<T>(work: () => Promise<T>): Promise<T>;
 };
 
+/** 항목의 위 문서(저장 문서 id): 메모리는 범위(책), 의도는 원천 행 자리의 doc, 행은 몸의 doc, 머리는 몸의 parent */
+function parentOfItem(i: ItemOut): string | null {
+  const b = (i.body ?? {}) as { parent?: string | null; doc?: string; row?: { doc?: string } };
+  if (i.kind === MEMORY_ITEM_KIND) return i.scope ?? null;
+  return (isIntentKind(i.kind) ? b.row?.doc : undefined) ?? b.doc ?? b.parent ?? null;
+}
+
 /** 항목 위의 문서 저장(엔진 storeAnswer가 본다): 읽을 때마다 항목을 저장 문서로 짓고, 쓸 때 되돌려 포트로 쓴다. 새 문서의 차례는 형제 가운데 가장 큰 것 다음이다 */
 export function neuronDocStore(port: ItemsPort, place: string): DocStore {
   const viewOf = async (items: readonly ItemOut[]): Promise<ItemsView> => {
     const links = await port.links(items.map((i) => i.id));
     const targets = new Map<string, ItemOut | undefined>();
     for (const l of links) if (!targets.has(l.to) && !items.some((i) => i.id === l.to)) targets.set(l.to, await port.item(l.to));
+    // 위 데이터베이스 머리도 본다: 만든 때를 칸 값에만 둔 항목은 머리의 created_time 칸 이름으로 찾는다(storeDocOfItem의 createdOf)
+    for (const p of new Set(items.map(parentOfItem))) if (p && !items.some((i) => storeIdOf(i) === p) && !targets.has(p)) targets.set(p, await port.byStoreId(p));
     const all = [...items, ...[...targets.values()].filter((x): x is ItemOut => !!x)];
     return {
       byId: (id) => all.find((i) => i.id === id),

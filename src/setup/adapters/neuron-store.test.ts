@@ -64,11 +64,6 @@ describe("항목 → 저장 문서 → 항목", () => {
     expect(made.item).toEqual({ id: "x".repeat(16), kind: "memory", line: "사실", scope: "m0", body: { expires: null, values: { 상태: "쓰는 중", "만든 때": "2026-12-17T00:00:00Z" }, order: 3, body: "", revision: 1, created: "2026-12-17T00:00:00Z" } });
     expect(storeDocOfItem(made.item, view)).toMatchObject({ parent: "m0", order: "000000000003", created: "2026-12-17T00:00:00Z" });
   });
-  it("만든 때를 칸 값에만 둔 항목(들인 행·remember)은 그 칸 값이 만든 때다: 빈 글로 읽으면 엔진이 생성시각 칸을 지워 원천과 달랐다", () => {
-    const book: ItemOut = { id: "m0", kind: "memory-book", line: "메모리", body: { intro: "", revision: 1, fields: [field("상태", "select"), field("만든 때", "created_time")], rowKind: "memory" }, scope: "m0" };
-    const kept: ItemOut = { id: "y".repeat(16), kind: "memory", line: "들인 사실", scope: "m0", body: { values: { 상태: "쓰는 중", "만든 때": "2026-11-13T06:42:56.903Z" }, order: 1, revision: 1, expires: null } };
-    expect(storeDocOfItem(kept, viewOf([book, kept], []))!.created).toBe("2026-11-13T06:42:56.903Z");
-  });
   it("모르는 것은 짐작하지 않는다: 의도 관계가 neuron에 없는 행을 가리키거나 의도 id를 바꾸면 멈춘다", () => {
     const head: ItemOut = { id: "d6", kind: "doc", line: "원칙", body: { revision: 1, body: "", fields: [field("id"), field("기대는 규칙", "relation")], rowKind: "intent" } };
     const view = viewOf([head], []);
@@ -113,6 +108,13 @@ describe("엔진(storeAnswer)을 항목 위에서", () => {
     expect(ans.error).toBeUndefined();
     const read = ans.json as { rows: unknown[] };
     expect(read.rows).toEqual(docOfNeuron(intents.id, p.items, p.lines)!.rows);
+  });
+  it("읽기: 만든 때를 칸 값에만 둔 메모리 행(들인 행·remember)은 엔진이 읽어도 생성시각 칸이 그 값이다(빈 글로 덮지 않는다)", async () => {
+    const book: ItemOut = { id: "m0aaaaaaaaaaaaaa", kind: "memory-book", line: "메모리", body: { intro: "", revision: 1, fields: [field("상태"), field("생성시각", "created_time")], rowKind: "memory" }, scope: "m0aaaaaaaaaaaaaa" };
+    const fact: ItemOut = { id: "m1aaaaaaaaaaaaaa", kind: "memory", line: "들인 사실", scope: book.id, body: { values: { 상태: "쓰는 중", 생성시각: "2026-11-13T06:42:56.903Z" }, order: 1, revision: 1, expires: null } };
+    const ans = await storeAnswer(neuronDocStore(memPort([book, fact], []), "org"), { op: "read", ref: fact.id, rows: false });
+    expect(ans.error).toBeUndefined();
+    expect((ans.json as { row: Record<string, unknown> }).row.생성시각).toBe("2026-11-13T06:42:56.903Z");
   });
   it("쓰기: 새 의도 행은 의도 id 항목이 되고 차례는 맨 뒤, 관계는 가리킨 의도 id 줄, 글 고치기는 읽은 판이 다르면 막는다", async () => {
     const p = seed();
