@@ -11,7 +11,7 @@ import type { Login } from "./login";
 import { gzipParts } from "./gzip-parts";
 import { type Door, ID, type ItemsJson, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
-import { type Caller, WHO } from "./shapes";
+import { type Caller, READ_ONLY, WHO } from "./shapes";
 import { addressOf, counter, type RateLimits, rateLimits } from "./rate";
 import { serveWeb } from "./web";
 
@@ -297,7 +297,8 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (drawn.fill) await d.countFill(caller, drawn.fill).catch((e: unknown) => console.error(`neuron: 그리기 채우기를 세지 못했어요(${caller.org}): ${e instanceof Error ? e.message : String(e)}`));
         return send(res, 200, drawn.response);
       }
-      if (caller.readOnly && req.method !== "GET") return send(res, 403, { error: "읽기만 허락한 확인표예요(scope read)" });
+      // 원천 요청 길은 읽기 할 일이 POST로 온다: 읽기만 허락한 확인표의 쓰기는 door.store의 쓰기 문(put·tx)이 막는다
+      if (caller.readOnly && req.method !== "GET" && url.pathname !== "/v1/store") return send(res, 403, { error: READ_ONLY });
       const life = /^\/v1\/memory\/([^/]+)\/lifecycle$/.exec(url.pathname);
       if (life) {
         const book = decodeURIComponent(life[1]!);

@@ -29,7 +29,7 @@ import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite"
 import { firstPath, type Me, orgActs, orgRole } from "./me";
 import { planUse, plans, RENDER_DAYS } from "./plan";
 import { ORG_SCOPE, type Role } from "./policy";
-import { type Caller, ID, NUMBER, Refused, WHO } from "./shapes";
+import { type Caller, ID, NUMBER, READ_ONLY, Refused, WHO } from "./shapes";
 
 export { type Caller, ID, Refused } from "./shapes";
 export type ItemIn = { id: string; kind: string; line?: string; body?: Record<string, unknown>; scope?: string };
@@ -864,12 +864,14 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
             return rows.filter((r) => see(r.to_id, at.get(r.to_id) ?? null)).map((r) => ({ from: r.from_id, name: r.name, to: r.to_id, rev: r.to_rev }));
           },
           put: async (it, links) => {
+            if (c.readOnly) throw new Refused(READ_ONLY);
             await putItemIn(s, c, { id: it.id, kind: it.kind, line: it.line, body: it.body, ...(it.scope ? { scope: it.scope } : {}) }, why);
             if (!links) return;
             const r = await putLinksIn(s, c, it.id, links.map((l) => ({ ...l, rev: null })), why);
             if (!r.ok) throw new Refused(`${it.id}의 관계 줄이 볼 수 없는 항목을 가리켜요`);
           },
-          tx: async (work) => { await lockItemWrites(s, c.org); return work(); },
+          // 읽기만 허락한 확인표(scope read)는 쓰기 할 일을 시작하지 못한다(쓰기는 모두 잠금 tx 안에서 put으로 간다)
+          tx: async (work) => { if (c.readOnly) throw new Refused(READ_ONLY); await lockItemWrites(s, c.org); return work(); },
         };
         return engine.answer(port, `조직 ${c.org}`, call);
       });

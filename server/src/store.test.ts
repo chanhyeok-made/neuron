@@ -92,3 +92,13 @@ it("나란히 쓰기: 정본이 정한 id를 주면 서버 엔진이 그 id로 �
   expect(await src.read(id)).toMatchObject({ ok: true, title: "넷째" });
   expect((await neuronSend(at, call, 0)).error).toContain("이미 있어요");
 });
+
+it("읽기만 허락한 확인표(scope read)는 원천 요청 길로 읽기만 한다: 읽기 할 일은 답하고, 쓰기 할 일은 아무것도 바꾸지 않고 거절한다", async () => {
+  const ro = { org: "org-s", readOnly: true as const };
+  expect((await d.store(ro, { op: "read", ref: DB, rows: true })).error).toBeUndefined();
+  expect((await d.store(ro, { op: "rows", ref: DB })).json).toMatchObject({ rows: expect.arrayContaining([{ id: "u1aaaaaaaaaaaaaaaa", title: "첫째" }]) });
+  expect((await d.store(ro, { op: "add", ref: DB, row: { title: "막힘", body: "", values: { id: "rule:s.ro", 종류: "규칙", 판: 1 } } })).error).toContain("읽기만 허락한 확인표예요");
+  expect((await d.store(ro, { op: "setText", ref: "u1aaaaaaaaaaaaaaaa", body: "막힘", revision: 1 })).error).toContain("읽기만 허락한 확인표예요");
+  expect(await d.getItem({ org: "org-s" }, "rule:s.ro")).toMatchObject({ ok: false });
+  expect(await d.getItem({ org: "org-s" }, "rule:s.one")).toMatchObject({ ok: true, item: { body: { text: "" } } });
+});
