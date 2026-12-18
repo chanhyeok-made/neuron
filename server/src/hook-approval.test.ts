@@ -67,6 +67,16 @@ it("JSON 글 목록은 사본을 둬도 항목을 쓰면 새로 짓는다(옛 �
   expect(JSON.parse((await d.listItemsJson(org)).text).some((i: { id: string }) => i.id === "doc:c")).toBe(true);
 });
 
+it("데우기는 항목이 있는 조직마다 전체 목록을 지어 두고, 다음 부름은 그 사본을 그대로 받는다(새 파드의 첫 부름이 짓지 않게)", async () => {
+  await d.createOrg("org-b");
+  await d.putItem({ org: "org-b" }, { id: "rule:b", kind: "rule" });
+  await d.createOrg("org-empty");
+  const warmed = await d.warmItems();
+  expect(warmed.map((j) => JSON.parse(j.text).length)).toEqual([6, 1]);
+  expect(await d.listItemsJson(org)).toBe(warmed[0]);
+  expect(await d.listItemsJson({ org: "org-b" })).toBe(warmed[1]);
+});
+
 it("판 붙은 사본: 같은 판은 한 번만 짓고(함께 불러도), 판이 바뀌면 다시, 실패는 두지 않고, max를 넘으면 오래 안 쓴 것부터 버린다", async () => {
   const c = versionedCache<number>(2);
   let n = 0;

@@ -107,3 +107,17 @@ describe("느린 부름 로그", () => {
       .toBe("neuron: 느림 GET /v1/items 200 1266ms 머리 1258ms 열쇠 3ms 읽기 241ms 압축 1010ms org=org-a");
   });
 });
+
+it("데우기를 마치기 전에는 /healthz가 503이라 문이 부름을 보내지 않고, 마치면 200이다", async () => {
+  const p = await engine.open();
+  await migrate(p.owner);
+  let ready = false;
+  const s = httpServer(door(await p.app()), undefined, undefined, undefined, undefined, () => {}, () => ready);
+  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  const url = `http://127.0.0.1:${(s.address() as AddressInfo).port}/healthz`;
+  expect((await fetch(url)).status).toBe(503);
+  ready = true;
+  expect((await fetch(url)).status).toBe(200);
+  s.close();
+  await p.close();
+}, 30_000);

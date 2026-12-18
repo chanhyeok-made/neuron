@@ -231,7 +231,15 @@ export const SLOW_MS = 1000;
 export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean, head?: number, steps: readonly (readonly [string, number])[] = []) =>
   `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${head === undefined ? "" : ` 머리 ${Math.round(head)}ms`}${steps.map(([n, t]) => ` ${n} ${Math.round(t)}ms`).join("")}${org ? ` org=${org}` : ""}`;
 
-export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }, log: (line: string) => void = console.log): Server {
+/** 데우기: 항목 목록 글을 짓고 gzip까지 해 둔다(부르는 길과 같은 사본에). 새 파드는 이것을 마친 뒤에 /healthz가 준비됨을 낸다 */
+export async function warmItems(d: Door): Promise<number> {
+  const all = await d.warmItems();
+  for (const items of all) await gzipped(items);
+  return all.length;
+}
+
+/** ready: 준비됐나(문의 readinessProbe가 /healthz로 본다). 아니면 /healthz는 503이라 문이 이 파드에 부름을 보내지 않는다 */
+export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }, log: (line: string) => void = console.log, ready: () => boolean = () => true): Server {
   const counted = counter();
   return createServer(async (req, res) => {
     const t0 = performance.now();
@@ -248,7 +256,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
     try {
       const url = new URL(req.url ?? "/", "http://x");
       path = url.pathname;
-      if (url.pathname === "/healthz") return send(res, 200, { ok: true });
+      if (url.pathname === "/healthz") return ready() ? send(res, 200, { ok: true }) : send(res, 503, { error: "데우는 중이에요" });
       // 웹 껍데기(데이터 없음)는 열쇠 없이 내준다: 데이터는 화면이 열쇠로 아래 /v1/*를 불러 받는다
       if (serveWeb(url.pathname, req.method, res)) return;
       // 주소 한도는 열쇠를 찾기 전에 센다: 틀린 열쇠·로그인 길을 쏟는 부름도 DB에 닿기 전에 막는다

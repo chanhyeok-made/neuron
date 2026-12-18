@@ -240,6 +240,9 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   const pieces = itemPieces(async (org, ids) => asOrg(org, async (s) => ids
     ? { ids: [], rows: await s.query<{ id: string; kind: string; rev: number; j: string; scope: string | null }>(`select id, kind, rev, scope_id as scope, ${PIECE_SQL} as j from items where org_id = $1 and id = any($2::text[])`, [org, [...ids]]) }
     : { ids: await s.query<{ id: string; rev: number }>("select id, rev from items where org_id = $1 order by id", [org]), rows: [] }));
+  /** 항목 목록 글 사본: 볼 수 있는 책(visible, 모두면 "*")과 종류로 나눈다. 부를 때(listItemsJson)와 데울 때(warmItems)가 같은 열쇠를 쓴다 */
+  const itemsJsonOf = (org: string, now: Awaited<ReturnType<typeof pieces.fresh>>, kinds: readonly string[] | undefined, visible: "*" | readonly string[], see: ((id: string, scope: string | null) => boolean) | undefined) =>
+    itemsJsonCache.get(JSON.stringify([org, [...(kinds ?? [])].sort(), visible]), String(now.gen), async () => { let text: string | undefined; return { get text() { return text ??= now.text(kinds, see); }, parts: now.parts(kinds, see) }; });
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
     sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
   /** 부르는 쪽이 이 항목을 볼 수 있나(번호 책 판정 itemAccess 한 곳). 공용 길은 모두 이것으로 거른다 */
@@ -1163,9 +1166,17 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       // 세션마다 10MB 사본을 새로 지어 메모리가 넘쳐 파드가 잇달아 다시 떴다(운영 2026-12-16 09:55Z~10:56Z, 고장 대화 4f803620b2610b711818)
       const now = await pieces.fresh(c.org);
       const visible = now.books.filter((b) => itemAccess(c, b, b) === null);
-      const key = JSON.stringify([c.org, [...(kinds ?? [])].sort(), visible.length === now.books.length ? "*" : visible]);
-      const see = visible.length === now.books.length ? undefined : sees(c);
-      return itemsJsonCache.get(key, String(now.gen), async () => { let text: string | undefined; return { get text() { return text ??= now.text(kinds, see); }, parts: now.parts(kinds, see) }; });
+      return itemsJsonOf(c.org, now, kinds, visible.length === now.books.length ? "*" : visible, visible.length === now.books.length ? undefined : sees(c));
+    },
+    /**
+     * 데우기: 항목이 있는 조직마다 조각을 읽고 모두 보이는 전체 목록 글(종류 없이)을 지어 둔다. 새 파드는 이것을 마친 뒤에 받는다:
+     * 배포 직후 첫 GET /v1/items가 DB 읽기와 첫 짓기로 1초를 넘었다(운영 2026-12-17 16:42Z, 배포는 하루 16번)
+     */
+    async warmItems(): Promise<ItemsJson[]> {
+      const orgs = await sql.tx((s) => s.query<{ org: string }>("select neuron_item_orgs() as org"));
+      const out: ItemsJson[] = [];
+      for (const { org } of orgs) out.push(await itemsJsonOf(org, await pieces.fresh(org), undefined, "*", undefined));
+      return out;
     },
   };
 }
