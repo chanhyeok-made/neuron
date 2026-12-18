@@ -1,5 +1,5 @@
 /** 나란히 쓰기: 정본에 쓴 뒤 같은 쓰기를 그림자에 보내고, 되읽어 견준 수를 센다. 정본의 답은 그림자와 상관없다 @intent principle:code.side-by-side@1 principle:data.fixed-ids@1 */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkEvent, SHAPE } from "../../metrics/domain/event";
 import { sourceMirroredOf } from "../../metrics/domain/observe";
 import { mirrorFollow, mirrorSource, mirrorTally } from "./mirror-source";
@@ -53,6 +53,27 @@ describe("나란히 쓰기", () => {
     const [event] = sourceMirroredOf(tally);
     expect(event).toMatchObject({ outcome: "failure", offs: tally.marks });
     expect(checkEvent(event!, SHAPE)).toEqual([]);
+  });
+
+  it("새 행의 만든 때는 정본이 정한 것을 그림자가 그대로 받는다(그림자가 늦게 써도 생성시각 칸이 같다)", async () => {
+    const withBorn = (): StoreDoc => ({ ...db(), fields: [...db().fields!, { name: "생성시각", type: "created_time" }] });
+    const a = memStore("정본", [withBorn()]), b = memStore("그림자", [withBorn()]);
+    const tally = mirrorTally();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-18T03:08:11.462Z"));
+      const src = mirrorSource(sourceOver(a), async (call) => { vi.setSystemTime(new Date("2026-12-18T03:08:15.145Z")); return storeAnswer(b, call); }, tally);
+      const added = await src.add("db00000000000001", { title: "들인 사실" });
+      if (!added.ok) throw new Error(added.error);
+      expect(b.docs.get(added.id)?.created).toBe("2026-12-18T03:08:11.462Z");
+      expect(tally).toMatchObject({ same: 1, differ: 0, missed: 0 });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("엔진은 만든 때를 id와 함께일 때만, ISO 모양일 때만 받는다", async () => {
+    const b = memStore("그림자", [db()]);
+    expect((await storeAnswer(b, { op: "add", ref: "db00000000000001", row: { title: "t" }, created: "2026-12-18T03:08:11.462Z" })).error).toMatch(/id와 함께만/);
+    expect((await storeAnswer(b, { op: "add", ref: "db00000000000001", row: { title: "t" }, id: "row0000000000009", created: "어제" })).error).toMatch(/만든 때 모양/);
   });
 
   it("넣기만 받는 권한으로 더한 행은 정본을 되읽지 않고 그림자 쓰기가 됐나만 센다", async () => {

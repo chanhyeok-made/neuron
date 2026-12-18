@@ -41,10 +41,14 @@ export function mirrorFollow(primary: Pick<Source, "read">, shadow: ShadowSend, 
     const missed = (kind: MirrorMiss, why: string) => { tally.missed++; tally.off.push(`${at}: 그림자에 못 씀(${why.slice(0, 200)})`); mark(`missed.${kind}`); };
     const missKind = (w: { refused?: true; unreached?: true }): MirrorMiss => (w.unreached ? "unreached" : w.refused ? "refused" : "failed");
     try {
-      const w = await shadow(call);
+      // 새 행은 정본을 먼저 되읽어 정본이 정한 만든 때를 id와 함께 그림자에 준다(만든 때는 사실이라 그림자가 제 때로 짓지 않는다, principle:data.fixed-ids)
+      const early = call.op === "add" && id !== null && reread && call.created === undefined ? await primary.read(id, { rows: false, fresh: true }) : null;
+      if (early && !early.ok) return missed("reread", `정본 되읽기: ${early.error}`);
+      const born = early ? await createdOfRow(primary, String(call.ref ?? ""), early.row) : undefined;
+      const w = await shadow(born ? { ...call, created: born } : call);
       if (w.error !== undefined) return missed(missKind(w), w.error);
       if (id === null || !reread) { tally.same++; return; }
-      const [p, s] = await Promise.all([primary.read(id, { rows: false, fresh: true }), shadow(storeReadCall(id, false))]);
+      const [p, s] = await Promise.all([early ?? primary.read(id, { rows: false, fresh: true }), shadow(storeReadCall(id, false))]);
       if (!p.ok) return missed("reread", `정본 되읽기: ${p.error}`);
       if (s.error !== undefined) return missed("reread", `그림자 되읽기: ${s.error}`);
       const [pa, sa] = [JSON.parse(mirrorShapeOf(p)) as unknown[], JSON.parse(mirrorShapeOf((s.json ?? {}) as Record<string, unknown>)) as unknown[]];
@@ -55,6 +59,15 @@ export function mirrorFollow(primary: Pick<Source, "read">, shadow: ShadowSend, 
       mark(parts.map(([, m]) => m).join("+"));
     } catch (e) { missed("failed", (e as Error).message); }
   };
+}
+
+/** 정본 행의 만든 때 칸 값(위 데이터베이스의 created_time 칸 이름으로 찾는다). 없거나 못 읽으면 undefined: 그림자가 제 때로 짓고 견줌이 다름으로 센다 */
+async function createdOfRow(primary: Pick<Source, "read">, db: string, row: Readonly<Record<string, string | number>> | undefined): Promise<string | undefined> {
+  if (!db || !row) return undefined;
+  const up = await primary.read(db, { rows: false });
+  const name = up.ok ? up.fields?.find((f) => f.type === "created_time")?.name : undefined;
+  const v = name ? row[name] : undefined;
+  return typeof v === "string" && v ? v : undefined;
 }
 
 /** 정본 원천 포트 위에 나란히 쓰기를 얹는다: 정본의 다른 것(키 정보·표·공간)은 그대로 물려받는다 */
