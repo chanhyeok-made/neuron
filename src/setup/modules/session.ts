@@ -27,6 +27,7 @@ import { DEVICE_KEY_COMMAND, PROJECT_ENV, SESSION_DIR } from "../domain/agent-cl
 import { SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
 import { DNA_CLI } from "../../contracts/cli";
 import { ORG } from "../../contracts/org";
+import { drawRuntime, neuronDrawConf } from "../domain/neuron-draw";
 import { type BoxHome, OPEN_PROPOSAL } from "../domain/source-config";
 import { START_LEDGER_ENV } from "../../contracts/start-waste";
 import { KEY_IDS_ENV, keyIdOf } from "../../contracts/key-ids";
@@ -144,32 +145,6 @@ export function proposalsAsk(kind: string | undefined, home: BoxHome = ORG.home)
   return { ref: box.ref, part: box.part, open: box.part ? OPEN_PROPOSAL : null };
 }
 
-/**
- * 메모리 읽기의 neuron 길(걸음 8의 2): 조직에 neuron이 있고 메모리를 켰으면 주소·aud와 확인표 자리(환경 이름). 없으면 null(지금 원천만)
- * @intent principle:code.side-by-side@1
- */
-function memoryDraw(memory: unknown): { url: string; aud: string; urlEnv: string; keyEnv: string } | null {
-  if (!memory || !ORG.neuron) return null;
-  const e = assembly().phone.env;
-  return { url: ORG.neuron.url, aud: ORG.neuron.aud, urlEnv: e.assertionUrl, keyEnv: e.assertionKey };
-}
-/**
- * neuron 읽기 길을 스크립트에 싣는 글: drawRead(보내기와 요청 짓기·답 읽기, 확인표는 자리의 번호로 받아 끝나기 30초 전까지 다시 쓴다)와 draw(이 부름의 상태).
- * 길이 없으면 drawRead는 null. 함수는 sources().neuronRead.functions를 옮겨 실어야 한다
- */
-function drawRuntime(r: ReturnType<typeof sources>["neuronRead"] | null): string {
-  return `// 메모리 읽기의 neuron 길(걸음 8의 2): neuron 먼저 읽고, 못 읽으면 지금 원천으로 돌아가 까닭을 기록과 시작 글에 남긴다
-const draw = { wrote: false, fell: null, token: null };
-const drawRead = ${r ? `C.draw ? { ready: Boolean(env[C.draw.urlEnv] && env[C.draw.keyEnv]), docCall: ${r.wire.docCall}, docOf: ${r.wire.docOf}, pageCall: ${r.wire.pageCall}, pageOf: ${r.wire.pageOf}, send: async (q, wait) => {
-  const end = Clock.now() + wait;
-  if (!draw.token || Clock.now() > draw.token.exp - 30000) {
-    try { draw.token = await ${r.token}({ url: env[C.draw.urlEnv], key: env[C.draw.keyEnv], aud: C.draw.aud, scope: "read" }, (u, o) => globalThis['fetch'](u, { ...o, signal: AbortSignal.timeout(wait) })); }
-    catch (e) { return { error: "neuron 확인표: " + e.message, noAccess: true }; }
-  }
-  return ${r.wire.send}({ where: C.draw.url, key: draw.token.token, conf: {} }, q, Math.max(1, end - Clock.now()));
-} } : null` : "null"};`;
-}
-
 export function sessionScript(c: DnaConfig, place?: string, execution?: ExecutionBinding): string {
   const s = c.intent!.source;
   // 키의 이름을 묻는 길은 선언의 원천 종류가 고른다(모르는 종류는 멈춘다)
@@ -179,7 +154,7 @@ export function sessionScript(c: DnaConfig, place?: string, execution?: Executio
   const { memory, brief } = c.session!;
   // 원천 머리 확인: 키 없이 도는 세션(클라우드)에서 원천 문서 하나를 머리 없이 불러 본다. 401·403이면 네트워크 시크릿에 원천 머리가 빠진 것(규칙 사본·제보·제안이 안 된다)
   const probe = c.intent!.docs?.[0]?.doc ?? null;
-  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, shadow: mirrorLaterConf(assembly().phone.env, PLACE_MARKER), draw: memoryDraw(memory) };
+  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, shadow: mirrorLaterConf(assembly().phone.env, PLACE_MARKER), draw: memory ? neuronDrawConf(ORG.neuron, assembly().phone.env) : null };
   return `#!/usr/bin/env node
 // dna가 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${DNA_CLI} apply\`
 // start(Claude SessionStart 훅): 원천에서 프로젝트 메모리 색인과 지금 판을 받아 넣는다. 못 받으면 까닭 한 줄을 넣고 세션은 막지 않는다

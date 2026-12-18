@@ -28,7 +28,8 @@ import { METRIC_SINK } from "./metrics/domain/wire";
 import { METRIC_SCHEMA } from "./metrics/domain/event";
 import { PLACE_MARKER } from "./contracts/place";
 import { HOOK_FILE } from "./setup/domain/hook-dispatch";
-import { harnessIds, harnessTable } from "./assembly";
+import { assembly, harnessIds, harnessTable } from "./assembly";
+import { ORG } from "./contracts/org";
 import { START_PROOF_ENV, START_PROOF_FORMAT, START_PROOF_MARK, startFailPath, startFailRead, START_OPEN_ENV, startProofFor, startProofRead } from "./contracts/start-proof";
 
 const PRINCIPLES = "원칙 글이에요.\n\n- **사실만 저장한다.** — 왜: 어긋난다. `principle:data.facts-only` · 판 2\n- **관계는 고정 id로.** — 왜: 끊긴다. `principle:data.fixed-ids` · 판 1";
@@ -1189,6 +1190,37 @@ process.exit(2);
       const via = await kinded.run(ask, null, { DNA_SESSION: "q2", DNA_PROJECT: "other", KEY: "mbd_t0k", [originEnv]: local });
       expect([via.code, got[0]?.url, got[0]?.auth, via.out.includes(`${KIND_ORIGIN}/docs/row1`)]).toEqual([0, `/api/v1/docs/${INBOX}/children`, "Bearer mbd_t0k", true]);
     } finally { server.close(); }
+  });
+
+  // @intent principle:code.side-by-side@1
+  it("받은함은 확인표 자리가 있으면 neuron에서 먼저 읽고(지금 원천은 묻지 않는다), neuron이 못 답하면 지금 원천으로 읽는다", async () => {
+    const INBOX = "9148730e-fd74-4b9e-9cb5-ba83d6d55969";
+    const asked: string[] = [], nAsked: string[] = [];
+    let down = false;
+    const server = createServer((q, res) => { asked.push(decodeURIComponent(String(q.url))); res.end(JSON.stringify({ rows: [{ id: "r1", title: "지금 원천 요청" }] })); });
+    const neuron = createServer(async (q, res) => {
+      let raw = "";
+      for await (const ch of q) raw += ch;
+      if (q.url === "/assert") return res.end(JSON.stringify({ token: "t", exp: new Date(Date.now() + 600_000).toISOString() }));
+      const call = (JSON.parse(raw) as { call: { op: string; ref: string; where?: unknown } }).call;
+      nAsked.push(`${call.op} ${call.ref} ${JSON.stringify(call.where)} ${q.headers.authorization}`);
+      if (down) { res.statusCode = 500; return res.end("down"); }
+      res.end(JSON.stringify({ json: { rows: [{ id: "n1", title: "neuron 요청" }] } }));
+    });
+    await Promise.all([server, neuron].map((x) => new Promise<void>((ok) => x.listen(0, "127.0.0.1", ok))));
+    const at = (x: typeof server) => `http://127.0.0.1:${(x.address() as { port: number }).port}`;
+    try {
+      const r = await repoOf(null, {}, { guards: false, feedback: { inbox: INBOX } });
+      const f = join(r.root, AGENT_FILE);
+      writeFileSync(f, readFileSync(f, "utf8").replaceAll("https://src.test", at(server)).replace(JSON.stringify(ORG.neuron!.url), JSON.stringify(at(neuron))));
+      const e = assembly().phone.env, seat = { DNA_PROJECT: "demo", [e.assertionUrl]: at(neuron) + "/assert", [e.assertionKey]: "seat" };
+      const ctx = async () => JSON.parse((await r.run(["inbox"], { session_id: "n1", source: "startup" }, seat)).out).hookSpecificOutput.additionalContext as string;
+      expect(await ctx()).toContain("「neuron 요청」");
+      expect([nAsked, asked]).toEqual([[`rows ${INBOX} {"종류":"작업 요청","상태":"새로"} Bearer t`], []]);
+      down = true;
+      expect(await ctx()).toContain("「지금 원천 요청」");
+      expect(asked).toEqual([`/api/v1/docs/${INBOX}/rows?where={"종류":"작업 요청","상태":"새로"}`]);
+    } finally { server.close(); neuron.close(); }
   });
 
   it("끝낼 때와 열 때(rule:dna.session-project): 남의 세션이 이 자리에 새로 바꾼 것이 남으면 한 번 막고, 이 자리의 세션이면 받은 작업 요청을 싣는다", async () => {

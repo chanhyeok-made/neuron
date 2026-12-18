@@ -46,6 +46,8 @@ import { VERDICT_FUNCTIONS } from "../../session/domain/verdicts";
 import { HOOK_IO_FUNCTIONS } from "../domain/hook-io";
 import { FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, reportProblems, reportRow } from "../../contracts/feedback";
 import { DNA_CLI } from "../../contracts/cli";
+import { drawRuntime, neuronDrawConf } from "../domain/neuron-draw";
+import { NEURON_READ_MS } from "../domain/session-start";
 import { factsOfJson, FRESH_CONTEXT_STARTS, HARNESS_ENV, harnessOf, mergeResults, MOMENTS } from "../../contracts/harness";
 import { SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
 import { START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, START_PROOF_FUNCTIONS, START_PROOF_MARK } from "../../contracts/start-proof";
@@ -122,6 +124,8 @@ function agentScript(c: DnaConfig, f: Facts): string {
     requestCmd: REQUEST_COMMAND,
     // 받은함(이 자리 주인 프로젝트의 제보함): 남의 세션이 이 입구로 작업 요청을 넣는다. 넣는 키는 세션 프로젝트의 키다(이 자리의 키가 아니다)
     inbox: c.feedback?.inbox && c.intent?.source ? { id: c.feedback.inbox, origin: c.intent.source.origin, originEnv: sources().sourceOriginEnv(c.intent.source), keyEnv: c.intent.source.keyEnv } : null,
+    // 받은함 읽기의 neuron 길(걸음 8): 받은함이 있고 조직에 neuron이 있을 때만(domain/neuron-draw, session.mjs의 메모리 읽기와 같은 길)
+    draw: c.feedback?.inbox && c.intent?.source ? neuronDrawConf(ORG.neuron, assembly().phone.env) : null,
     spool: SPOOL,
     show: SHOW_COMMAND,
     leak: LEAK_COMMAND,
@@ -165,11 +169,12 @@ const { argv, env, exit, execPath, stdout, stderr, getuid } = globalThis['proces
 ${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();
 const C = ${JSON.stringify(conf)};
-${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
-${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...(wireAt ? sources().mirrorWriteFunctions : []), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
+${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, NEURON_READ_MS, FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
+${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...(wireAt ? sources().mirrorWriteFunctions : []), ...(conf.draw ? sources().neuronRead.functions : []), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
+${drawRuntime(conf.draw ? sources().neuronRead : null)}
 ${wireAt ? mirrorLaterRuntime("root") : ""}
 ${metricWireRuntime(assembly().metrics.wire)}
 ${SESSION_CONFIG_NOW_RUNTIME}
@@ -655,8 +660,17 @@ async function received() {
   const sk = sourceKeyFor(sessionConfigNow(allPlaces), C.project, C.inbox.keyEnv, env, () => (C.keyFile ? read(deviceFile(C.keyFile)) : undefined));
   if (sk.kind === "bad") return [];
   const key = sk.kind === "key" ? sk.key : "";
+  const where = { [FEEDBACK_FIELDS.kind]: FEEDBACK_KINDS.request, [FEEDBACK_FIELDS.state]: FEEDBACK_STATES.new };
+  // neuron 먼저(확인표가 있을 때): 못 읽으면 지금 원천으로 읽는다(시작을 막지 않는다). 받은함은 알림일 뿐이라 돌아간 까닭은 시작 글에 싣지 않는다
+  if (drawRead?.ready) {
+    try {
+      const n = await drawRead.send(drawRead.rowsCall(C.inbox.id, where), Math.min(NEURON_READ_MS, hookWait(8000)));
+      const rows = n.error ? null : drawRead.rowsOf(n.json);
+      if (rows) return rows.map((x) => x.title);
+    } catch {}
+  }
   try {
-    const r = await wire.send(inboxAt(key), wire.rowsCall(C.inbox.id, { [FEEDBACK_FIELDS.kind]: FEEDBACK_KINDS.request, [FEEDBACK_FIELDS.state]: FEEDBACK_STATES.new }), hookWait(8000));
+    const r = await wire.send(inboxAt(key), wire.rowsCall(C.inbox.id, where), hookWait(8000));
     return r.error ? [] : (wire.rowsOf(r.json) ?? []).map((x) => x.title);
   } catch { return []; }
 }
