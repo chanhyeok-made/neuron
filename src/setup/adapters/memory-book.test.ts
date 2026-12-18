@@ -1,4 +1,4 @@
-/** 기억 책 한 조각: 받은 책 하나만 부르고, 서버가 그린 색인을 그대로 싣고, 못 읽어도 시작 글로 알린다 @intent principle:code.one-implementation@1 principle:code.contain-failure@1 */
+/** 기억 책 한 조각: 받은 책 하나만 부르고, 서버가 그린 색인을 그대로 싣고, 못 읽어도 시작 글로 알린다 @intent principle:code.one-implementation@1 principle:code.contain-failure@1 rule:dna.repo-free@1 */
 import { describe, expect, it } from "vitest";
 import { contextBook, handleMemoryMcp, memoryBook, startText } from "./memory-book";
 
