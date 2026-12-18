@@ -116,8 +116,14 @@ describe("질문마다 답 짓기", () => {
         ev("5", "2026-12-09T01:00:00Z", { project: "c", via: "now", fellBack: 0 }),
         ev("6", "2026-12-09T01:00:00Z", { project: "d", outcome: "same" }),
       ],
+      // 세션 잇기의 메모리 읽기(걸음 8의 2)는 "<자리> 메모리"로 따로 센다. 읽은 길이 없는 시작 낭비 줄은 세지 않는다
+      "session.start_waste": [
+        ev("7", "2026-12-09T04:00:00Z", { project: "a", via: "neuron", fallback: "unreachable", fellBack: 1 }),
+        ev("8", "2026-12-09T05:00:00Z", { project: "a", bytes_total: 10 }),
+      ],
     });
     expect((await answerOf(r, "draw", { days: 7 })).rows).toEqual([
+      ["a 메모리", 1, 0, 1, 0, "neuron", "unreachable", "2026-12-09T04:00:00Z"],
       ["o/b", 1, 0, 0, 1, "now", "bad-switch", "2026-12-09T01:00:00Z"],
       ["a", 3, 2, 1, 0, "neuron", null, "2026-12-09T03:00:00Z"],
       ["c", 1, 0, 0, 1, "now", null, "2026-12-09T01:00:00Z"],

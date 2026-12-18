@@ -15,8 +15,9 @@ export const START_LEDGER_ENV = "DNA_START_LEDGER";
 /**
  * 기록 한 줄(JSON 한 줄). 원천 문서 하나를 받은 때마다: doc(받은 문서 id) · superseded(받은 행 가운데 쓰는 중이 아닌 행 수, 아는 쪽만).
  * 메모리를 시작 글에 실은 때(세션 잇기): memory(실은 몫의 바이트) · index(자르기 전 색인 글자 수)
+ * 메모리를 읽은 길(세션 잇기, 걸음 8의 2): via(neuron 먼저 읽기를 골랐나, 아니면 now) · fallback(neuron에서 못 읽어 지금 원천으로 돌아간 까닭, 재기 칸 DRAW_FALLBACKS의 말)
  */
-export type StartLedgerLine = { doc?: string; superseded?: number; memory?: number; index?: number };
+export type StartLedgerLine = { doc?: string; superseded?: number; memory?: number; index?: number; via?: "now" | "neuron"; fallback?: string };
 
 /** 시작 글의 낭비(숫자만). 이름은 부탁한 쪽이 정한 속성 이름 그대로다(바꾸면 부탁한 쪽에 알린다) */
 export type StartWaste = {
@@ -32,6 +33,13 @@ export type StartWaste = {
   duplicate_lines: number;
   /** 메모리 색인 글자 수(상한으로 자르기 전) */
   index_chars: number;
+  /**
+   * 메모리를 읽은 길(읽은 길을 적은 메모리 줄이 있을 때만, setup.prepared의 같은 이름 칸과 같은 뜻): via는 neuron 먼저를 고른 읽기가 있었으면 neuron,
+   * fallback은 처음 돌아간 까닭, fellBack은 neuron을 골랐다가 지금 원천으로 돌아가 읽은 수
+   */
+  via?: "now" | "neuron";
+  fallback?: string;
+  fellBack?: number;
 };
 
 /**
@@ -53,7 +61,11 @@ export function startWasteOf(text: string, ledger: string, memoryDoc: string | n
     if (seen.has(t)) duplicate++;
     else seen.add(t);
   }
+  const drawn = memoryDoc ? lines.filter((l) => l.doc === memoryDoc && (l.via === "now" || l.via === "neuron")) : [];
+  const fellBack = drawn.filter((l) => l.via === "neuron" && typeof l.fallback === "string" && l.fallback).length;
+  const fallback = drawn.map((l) => l.fallback).find((f): f is string => typeof f === "string" && f.length > 0);
   return {
+    ...(drawn.length ? { via: drawn.some((l) => l.via === "neuron") ? ("neuron" as const) : ("now" as const), ...(fallback ? { fallback } : {}), fellBack } : {}),
     bytes_total: new TextEncoder().encode(text).length,
     bytes_memory: sum("memory"),
     memory_reads: memoryDoc ? lines.filter((l) => l.doc === memoryDoc).length : 0,

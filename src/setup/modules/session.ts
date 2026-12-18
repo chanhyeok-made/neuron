@@ -30,7 +30,7 @@ import { ORG } from "../../contracts/org";
 import { type BoxHome, OPEN_PROPOSAL } from "../domain/source-config";
 import { START_LEDGER_ENV } from "../../contracts/start-waste";
 import { KEY_IDS_ENV, keyIdOf } from "../../contracts/key-ids";
-import { callTrailSay, memoryCopyName, memoryCopyOf, MEMORY_WAIT_MS, passingFailure } from "../domain/session-start";
+import { callTrailSay, drawFallbackOf, drawFellSay, drawPlan, memoryCopyName, memoryCopyOf, MEMORY_WAIT_MS, NEURON_READ_MS, passingFailure } from "../domain/session-start";
 import { agoOf, BLOCKED_LOG, blockedLine, SNAPSHOT_DIR, snapshotSeed } from "../domain/source-snapshot";
 import { PLACE_DIR, PLACE_MARKER } from "../../contracts/place";
 import { mirrorLaterConf, mirrorLaterRuntime } from "../domain/mirror-later";
@@ -144,6 +144,32 @@ export function proposalsAsk(kind: string | undefined, home: BoxHome = ORG.home)
   return { ref: box.ref, part: box.part, open: box.part ? OPEN_PROPOSAL : null };
 }
 
+/**
+ * 메모리 읽기의 neuron 길(걸음 8의 2): 조직에 neuron이 있고 메모리를 켰으면 주소·aud와 확인표 자리(환경 이름). 없으면 null(지금 원천만)
+ * @intent principle:code.side-by-side@1
+ */
+function memoryDraw(memory: unknown): { url: string; aud: string; urlEnv: string; keyEnv: string } | null {
+  if (!memory || !ORG.neuron) return null;
+  const e = assembly().phone.env;
+  return { url: ORG.neuron.url, aud: ORG.neuron.aud, urlEnv: e.assertionUrl, keyEnv: e.assertionKey };
+}
+/**
+ * neuron 읽기 길을 스크립트에 싣는 글: drawRead(보내기와 요청 짓기·답 읽기, 확인표는 자리의 번호로 받아 끝나기 30초 전까지 다시 쓴다)와 draw(이 부름의 상태).
+ * 길이 없으면 drawRead는 null. 함수는 sources().neuronRead.functions를 옮겨 실어야 한다
+ */
+function drawRuntime(r: ReturnType<typeof sources>["neuronRead"] | null): string {
+  return `// 메모리 읽기의 neuron 길(걸음 8의 2): neuron 먼저 읽고, 못 읽으면 지금 원천으로 돌아가 까닭을 기록과 시작 글에 남긴다
+const draw = { wrote: false, fell: null, token: null };
+const drawRead = ${r ? `C.draw ? { ready: Boolean(env[C.draw.urlEnv] && env[C.draw.keyEnv]), docCall: ${r.wire.docCall}, docOf: ${r.wire.docOf}, pageCall: ${r.wire.pageCall}, pageOf: ${r.wire.pageOf}, send: async (q, wait) => {
+  const end = Clock.now() + wait;
+  if (!draw.token || Clock.now() > draw.token.exp - 30000) {
+    try { draw.token = await ${r.token}({ url: env[C.draw.urlEnv], key: env[C.draw.keyEnv], aud: C.draw.aud, scope: "read" }, (u, o) => globalThis['fetch'](u, { ...o, signal: AbortSignal.timeout(wait) })); }
+    catch (e) { return { error: "neuron 확인표: " + e.message, noAccess: true }; }
+  }
+  return ${r.wire.send}({ where: C.draw.url, key: draw.token.token, conf: {} }, q, Math.max(1, end - Clock.now()));
+} } : null` : "null"};`;
+}
+
 export function sessionScript(c: DnaConfig, place?: string, execution?: ExecutionBinding): string {
   const s = c.intent!.source;
   // 키의 이름을 묻는 길은 선언의 원천 종류가 고른다(모르는 종류는 멈춘다)
@@ -153,7 +179,7 @@ export function sessionScript(c: DnaConfig, place?: string, execution?: Executio
   const { memory, brief } = c.session!;
   // 원천 머리 확인: 키 없이 도는 세션(클라우드)에서 원천 문서 하나를 머리 없이 불러 본다. 401·403이면 네트워크 시크릿에 원천 머리가 빠진 것(규칙 사본·제보·제안이 안 된다)
   const probe = c.intent!.docs?.[0]?.doc ?? null;
-  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, shadow: mirrorLaterConf(assembly().phone.env, PLACE_MARKER) };
+  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, shadow: mirrorLaterConf(assembly().phone.env, PLACE_MARKER), draw: memoryDraw(memory) };
   return `#!/usr/bin/env node
 // dna가 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${DNA_CLI} apply\`
 // start(Claude SessionStart 훅): 원천에서 프로젝트 메모리 색인과 지금 판을 받아 넣는다. 못 받으면 까닭 한 줄을 넣고 세션은 막지 않는다
@@ -168,8 +194,8 @@ const Clock = globalThis['Date'];
 const C = ${JSON.stringify(conf)};
 const MEMORY_FIELDS = ${JSON.stringify(MEMORY_FIELDS)}, MEMORY_STATES = ${JSON.stringify(MEMORY_STATES)}, MEMORY_CHECKS = ${JSON.stringify(MEMORY_CHECKS)}, MEMORY_KINDS = ${JSON.stringify(MEMORY_KINDS)}, MEMORY_SCHEMA = ${JSON.stringify(MEMORY_SCHEMA)};
 const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
-${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, DNA_NAMES })}
-${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleDna, missingDna, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, ...sources().mirrorWriteFunctions, ...harnessTableFunctions(assembly().harnesses.scripts)])}
+${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, NEURON_READ_MS, DNA_NAMES })}
+${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleDna, missingDna, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...sources().mirrorWriteFunctions, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 // 키: 환경 변수, 없으면 이 기기의 키 파일(사람 기기에서 연 세션: Claude·Codex), 둘 다 없으면 키 없이(클라우드면 네트워크 시크릿이 붙인다)
 const { readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
@@ -181,6 +207,7 @@ const H = runtimeOf(harnessOf(env[C.harnessEnv], (() => { const r = sessionConfi
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
 ${mirrorLaterRuntime(place ? JSON.stringify(place) : 'decodeURIComponent(new URL("../..", import.meta.url).pathname)')}
+${drawRuntime(conf.draw ? sources().neuronRead : null)}
 ${keyProbeRuntime(keyAsk)}
 ${SESSION_CONFIG_NOW_RUNTIME}
 // 프로젝트 id를 준 세션 설정은 그 id를 가리키는 자리로 프로젝트를 고른다: 이 자리와 이 기기의 다른 자리(hoist가 적은 것)
@@ -203,11 +230,12 @@ const fail = (t) => {
   stderr.write(t + "\\n"); exit(1);
 };
 // opt.until(epoch ms): 이 부름이 든 일 전체(메모리의 문서와 모든 쪽)의 기한, opt.trail: 부름마다 걸린 때를 적을 곳(opt.what이 이름)
+// opt.w: 지금 원천 대신 보낼 길(neuron 읽기, drawRead). 원천 키의 판정은 지금 원천에만 걸린다
 async function call(q, opt = {}) {
-  if (sourceKey.kind === "bad") return { error: sourceKey.reason };
+  if (!opt.w && sourceKey.kind === "bad") return { error: sourceKey.reason };
   const began = Clock.now();
   const wait = opt.until === undefined ? hookWait(10000) : Math.max(0, Math.min(hookWait(10000), opt.until - began));
-  const r = wait > 0 ? await wire.send(at(), q, wait) : { error: "기한이 다 돼 묻지 않았어요" };
+  const r = wait > 0 ? await (opt.w ? opt.w.send(q, wait) : wire.send(at(), q, wait)) : { error: "기한이 다 돼 묻지 않았어요", late: true };
   if (opt.trail) opt.trail.push({ what: opt.what ?? "부름", ms: Clock.now() - began, ...(r.error ? { error: r.error } : {}) });
   return r;
 }
@@ -268,7 +296,7 @@ async function dnaBehind() {
 // 원천에 쓰는 길(제보 어댑터와 같은 원천 길): 요청 이름과 인자로 받아, 된 쓰기는 나란히 쓰기에도 넘긴다(mirrorWrite)
 async function write(name, ...args) {
   const r = await call(wire[name](...args));
-  if (!r.error) await mirrorWrite(name, args, r.json);
+  if (!r.error) { draw.wrote = true; await mirrorWrite(name, args, r.json); }
   return r;
 }
 /**
@@ -278,7 +306,21 @@ async function write(name, ...args) {
  * opt({ until, trail }): 문서와 모든 쪽을 한 기한 안에서만 기다리고 부름마다 걸린 때를 적는다(시작 훅, 쪽이 늘어도 기다림은 늘지 않는다)
  */
 async function memoryNow(live, opt = {}) {
-  const pageOf = (cursor) => wire.pageCall(C.memory.doc, { limit: 200, ...(live ? { where: { [MEMORY_FIELDS.state]: MEMORY_STATES.live } } : {}), ...(cursor ? { cursor } : {}) });
+  draw.fell = null;
+  const plan = drawPlan(drawRead !== null, draw.wrote, Boolean(drawRead?.ready));
+  if (plan.via === "now") return memoryVia(null, live, opt, plan);
+  const n = await memoryVia(drawRead, live, { ...opt, until: Math.min(opt.until ?? Infinity, Clock.now() + Math.min(NEURON_READ_MS, hookWait(10000))), what: "neuron " }, plan);
+  if (!n.error) return n;
+  const fallback = drawFallbackOf(n);
+  draw.fell = { fallback, error: n.error };
+  return memoryVia(null, live, opt, { via: "neuron", fallback });
+}
+/**
+ * 메모리를 한 길(w: neuron 읽기, null이면 지금 원천)로 읽는다. mark(via·fallback)는 시작 낭비 기록 줄에 실린다(contracts/start-waste): 길마다 한 줄이 아니라 읽은 한 번에 한 줄이다(실패한 neuron 읽기는 줄을 남기지 않는다)
+ */
+async function memoryVia(w, live, opt, mark) {
+  const W = w ?? wire, what = (t) => ({ ...opt, ...(w ? { w } : {}), what: (opt.what ?? "") + t });
+  const pageOf = (cursor) => W.pageCall(C.memory.doc, { limit: 200, ...(live ? { where: { [MEMORY_FIELDS.state]: MEMORY_STATES.live } } : {}), ...(cursor ? { cursor } : {}) });
   // 이 기기의 지난 사본이 데이터베이스였으면 첫 쪽은 문서와 함께 묻는다: 차례로 물으면 왕복 하나가 시작 훅의 긴 길에 더해졌다(2026-11-30 재기).
   // 사본이 없거나 문서였으면 문서를 본 뒤에 묻는다(문서인 메모리에 헛된 부름을 더하지 않게). 그사이 문서로 바뀌었으면 그 답은 버린다
   const copy = await copyNow();
@@ -286,25 +328,25 @@ async function memoryNow(live, opt = {}) {
   // 행이 많은 메모리는 쪽을 cursor로 차례로 받아 왕복이 쪽 수만큼 이어졌다(2026-11-30 큰 메모리 5쪽 ≈1.5초).
   // 표는 읽기 앞에 받아 함께 둔다(읽기가 표보다 늦어도 된다: 그사이 바뀌었으면 다음 표가 달라 다시 받는다, 원천 사본 층과 같은 차례)
   let stamp;
-  if (live && copy?.value?.db === true && wire.stampCall) {
-    const s = await call(wire.stampCall(C.memory.doc), { ...opt, what: "표" });
+  if (live && copy?.value?.db === true && !w && wire.stampCall) {
+    const s = await call(wire.stampCall(C.memory.doc), what("표"));
     stamp = s.error ? undefined : wire.stampOf(s.json, C.memory.doc);
     if (stamp !== undefined && copy.value.stamp === stamp) return copy.value;
   }
-  const first = copy?.value?.db === true ? call(pageOf(), { ...opt, what: "행 1쪽" }) : null;
-  const d = await call(wire.docCall(C.memory.doc), { ...opt, what: "문서" });
+  const first = copy?.value?.db === true ? call(pageOf(), what("행 1쪽")) : null;
+  const d = await call(W.docCall(C.memory.doc), what("문서"));
   if (d.error) return d;
-  if (d.json === undefined) { await ledger({ doc: C.memory.doc }); return { doc: true, body: d.text ?? "" }; }
-  const got = wire.docOf(d.json), intro = got.body ?? "";
-  if (!got.fieldDefs) { await ledger({ doc: C.memory.doc }); return { doc: true, body: intro }; }
+  if (d.json === undefined) { await ledger({ doc: C.memory.doc, ...mark }); return { doc: true, body: d.text ?? "" }; }
+  const got = W.docOf(d.json), intro = got.body ?? "";
+  if (!got.fieldDefs) { await ledger({ doc: C.memory.doc, ...mark }); return { doc: true, body: intro }; }
   // 칸 정의와 행은 받은 자리에서 한 번 판정한다(memoryFieldsOf·memoryRowsOf): 모양이 다른 칸·행은 그것만 빠지고 센다
   const fields = memoryFieldsOf(got.fieldDefs);
   const rows = [];
   let cursor, dropped = 0, pages = 0;
   do {
-    const p = ++pages === 1 && first ? await first : await call(pageOf(cursor), { ...opt, what: "행 " + pages + "쪽" });
-    const pg = p.error ? null : wire.pageOf(p.json);
-    if (!pg) return { error: p.error ?? "행 답의 모양이 달라요" };
+    const p = ++pages === 1 && first ? await first : await call(pageOf(cursor), what("행 " + pages + "쪽"));
+    const pg = p.error ? null : W.pageOf(p.json);
+    if (!pg) return p.error ? p : { error: "행 답의 모양이 달라요" };
     // 행 id는 고정 id다: 같은 id가 또 오면 같은 행이라 한 번만 담는다. 원천의 쪽 나누기가 앞 쪽의 마지막 행을 다음 쪽 첫 행으로 또 준다
     // (2026-11-15 원천 커서가 경계를 포함, 200행 넘는 메모리에서 한 줄이 두 번 실리고 show·forget·--replaces가 "여럿에 맞아요"로 막혔다)
     const page = memoryRowsOf(fields, pg.rows);
@@ -313,7 +355,7 @@ async function memoryNow(live, opt = {}) {
     cursor = pg.next;
   } while (cursor);
   // 받은 행 가운데 쓰는 중이 아닌 행(대체됨): where를 모르는 원천이면 여기서 드러난다
-  await ledger({ doc: C.memory.doc, superseded: rows.filter((r) => (r.values[MEMORY_FIELDS.state] ?? MEMORY_STATES.live) !== MEMORY_STATES.live).length });
+  await ledger({ doc: C.memory.doc, ...mark, superseded: rows.filter((r) => (r.values[MEMORY_FIELDS.state] ?? MEMORY_STATES.live) !== MEMORY_STATES.live).length });
   return { db: true, intro, rows, dropped, fieldNames: fields.map((f) => f.name.normalize("NFC")), ...(stamp !== undefined ? { stamp } : {}) };
 }
 /**
@@ -436,7 +478,7 @@ async function start() {
     // 문서와 모든 쪽을 한 기한 안에서만 기다린다(쪽이 늘어도 기다림은 늘지 않는다). 원천이 잠깐 답하지 않으면 이 기기의 사본을 언제 것인지 밝혀 싣는다(domain/session-start)
     const trail = [];
     const got = await memoryNow(true, { until: Clock.now() + hookWait(MEMORY_WAIT_MS), trail });
-    let m = got, note = "";
+    let m = got, note = draw.fell ? "\\n(" + drawFellSay(draw.fell) + ")" : "";
     if (!got.error) await keepCopy(got);
     else if (passingFailure(got.error)) {
       const log = await noteBlocked(got.error, trail);

@@ -19,6 +19,8 @@ import { HOOK_DEADLINE_ENV } from "../domain/hook-io";
 import { memoryCopyName } from "../domain/session-start";
 import { BLOCKED_LOG, SNAPSHOT_DIR } from "../domain/source-snapshot";
 import { snapshotScope } from "../adapters/snapshot";
+import { assembly } from "../../assembly";
+import { ORG } from "../../contracts/org";
 
 const DB = "52f2af86-a319-4ae4-8dd3-f709747afad2";
 const source = { origin: "http://127.0.0.1:1", originEnv: "SESSION_TEST_ORIGIN", docPath: "/agent/docs/{id}", header: "x-key", keyEnv: "SESSION_TEST_KEY" };
@@ -235,7 +237,8 @@ describe("메모리 데이터베이스(만든 세션 스크립트)", () => {
     const ctx = JSON.parse(out).hookSpecificOutput.additionalContext as string;
     const lines = readFileSync(at, "utf8").trim().split("\n").map((l) => JSON.parse(l));
     // where를 아는 원천은 대체된 행을 내지 않는다(0). 색인·바이트는 실은 몫과 맞는다
-    expect(lines[0]).toEqual({ doc: DB, superseded: 0 });
+    // 확인표 자리(환경)가 없으면 neuron을 고르지 않고 지금 원천으로 읽고 까닭을 남긴다(걸음 8의 2)
+    expect(lines[0]).toEqual({ doc: DB, via: "now", fallback: "no-access", superseded: 0 });
     const memory = lines.find((l) => "memory" in l).memory as number;
     expect([lines.some((l) => l.index > 0), memory > 0, memory <= new TextEncoder().encode(ctx).length]).toEqual([true, true, true]);
     expect(readFileSync(at, "utf8")).not.toContain("Vercel");
@@ -805,5 +808,70 @@ describe("메모리 검사(check)", () => {
     expect(sameFact("주소는 a-b.example", "주소는 ab.example")).toBe(false);
     expect(similarFact("주소는 a-b.example", "주소는 ab.example")).toBe(true);
     expect(similarFact("배포는 Vercel", "배포는 Fly.io")).toBe(false);
+  });
+});
+
+describe("메모리 읽기는 neuron 먼저(걸음 8의 2, 만든 세션 스크립트)", () => {
+  const { st, server } = fakeSource();
+  // 가짜 neuron: 확인표(POST /assert)와 문서 저장 요청(POST /v1/store의 doc·page)을 같은 메모리(st)로 답한다. down이면 500
+  const nst = { calls: [] as string[], down: false };
+  const neuron = createServer(async (req, res) => {
+    let raw = "";
+    for await (const ch of req) raw += ch;
+    const json = (x: unknown) => res.end(JSON.stringify(x));
+    if (req.url === "/assert") return json({ token: "t", exp: new Date(Date.now() + 600_000).toISOString() });
+    const call = (JSON.parse(raw) as { call: { op: string; ref: string } }).call;
+    nst.calls.push(`${call.op} ${call.ref} ${req.headers.authorization}`);
+    if (nst.down) { res.statusCode = 500; return res.end("down"); }
+    if (call.op === "doc") return json({ json: { body: st.body, revision: st.revision, database: { fields: st.fields } } });
+    if (call.op === "page") return json({ json: { rows: st.rows.map((r) => ({ id: r.id, title: r.title, values: r.values })) } });
+    return json({ error: "모르는 요청" });
+  });
+  let origin = "", neuronAt = "";
+  const dir = mkdtempSync(join(tmpdir(), "dna-memdraw-"));
+  const script = join(dir, "session.mjs");
+  const envNames = assembly().phone.env;
+  const run = (env: Record<string, string>) => new Promise<{ out: string }>((done) => {
+    const p = spawn(process.execPath, [script, "start"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat", ...env }, stdio: ["ignore", "pipe", "ignore"] });
+    let out = "";
+    p.stdout.on("data", (d) => { out += d; });
+    p.on("close", () => done({ out }));
+  });
+  const ctxOf = (r: { out: string }) => JSON.parse(r.out).hookSpecificOutput.additionalContext as string;
+  beforeAll(async () => {
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    await new Promise<void>((r) => neuron.listen(0, "127.0.0.1", r));
+    origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    neuronAt = `http://127.0.0.1:${(neuron.address() as AddressInfo).port}`;
+    // 조직 값의 neuron 주소를 가짜 neuron으로 바꿔 싣는다(주소는 조직 값 한 곳에서만 온다)
+    writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(JSON.stringify(ORG.neuron!.url), JSON.stringify(neuronAt)));
+    st.body = "소개\n\n- 사실 가\n- 사실 나";
+    await new Promise<void>((done) => spawn(process.execPath, [script, "migrate"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home") }, stdio: "ignore" }).on("close", () => done()));
+  });
+  beforeEach(() => { st.calls = []; nst.calls = []; nst.down = false; });
+  afterAll(() => { server.close(); neuron.close(); rmSync(dir, { recursive: true, force: true }); });
+
+  it("neuron이 답하면 neuron에서 읽고(지금 원천의 메모리 문서는 묻지 않는다), 기록 줄에 via neuron만 남긴다", async () => {
+    const at = join(dir, "ledger-up.jsonl");
+    writeFileSync(at, "");
+    const ctx = ctxOf(await run({ [START_LEDGER_ENV]: at }));
+    expect(ctx).toContain("- 사실 나");
+    expect(ctx).not.toContain("neuron에서 읽지 못해");
+    expect(nst.calls).toEqual([`doc ${DB} Bearer t`, `page ${DB} Bearer t`]);
+    expect(st.calls.filter((c) => c.includes(DB))).toEqual([]);
+    const w = startWasteOf(ctx, readFileSync(at, "utf8"), DB);
+    expect([w.via, w.fallback, w.fellBack, w.memory_reads]).toEqual(["neuron", undefined, 0, 1]);
+  });
+
+  it("neuron이 못 읽으면 지금 원천에서 읽고, 까닭을 시작 글과 기록 줄(fellBack)에 남긴다(조용히 돌아가지 않는다)", async () => {
+    nst.down = true;
+    const at = join(dir, "ledger-down.jsonl");
+    writeFileSync(at, "");
+    const ctx = ctxOf(await run({ [START_LEDGER_ENV]: at }));
+    expect(ctx).toContain("- 사실 나");
+    expect(ctx).toContain("메모리를 neuron에서 읽지 못해(unread: HTTP 500");
+    expect(st.calls.some((c) => c.startsWith(`GET /api/v1/docs/${DB}`))).toBe(true);
+    const w = startWasteOf(ctx, readFileSync(at, "utf8"), DB);
+    expect([w.via, w.fallback, w.fellBack, w.memory_reads]).toEqual(["neuron", "unread", 1, 1]);
   });
 });

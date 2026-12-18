@@ -15,6 +15,11 @@ export type CallTime = { what: string; ms: number; error?: string };
 
 /** 시작 훅이 메모리 받기 전체(문서와 모든 쪽)를 기다리는 가장 긴 때(ms). 훅 기한이 있으면 그 안에서 더 짧아진다(hookWaitMs) */
 export const MEMORY_WAIT_MS = 10_000;
+/**
+ * neuron 읽기 상한(ms): 세션을 막는 시작 훅(prepare --hook, 세션 잇기의 메모리 읽기)이 neuron에서 읽다 넘기면 지금 원천으로 돌아간다(설계 문서 72592015 "시간 상한").
+ * 메모리 읽기는 MEMORY_WAIT_MS 안에서 이만큼만 neuron에 쓰고 나머지를 지금 원천에 남긴다
+ */
+export const NEURON_READ_MS = 3000;
 
 /** 메모리 사본의 사본 자리 안 이름(자리 안 다른 사본과 섞이지 않는다) */
 export function memoryCopyName(doc: string): string {
@@ -46,4 +51,25 @@ export function memoryCopyOf(text: string): { at: number; value: Record<string, 
   // 받은 메모리의 두 꼴(memoryNow): 데이터베이스(db, intro, rows) · 아직 문서(doc, body)
   const ok = v.db === true ? typeof v.intro === "string" && Array.isArray(v.rows) : v.doc === true && typeof v.body === "string";
   return ok ? { at, value: v } : null;
+}
+
+/**
+ * 메모리 읽기 길(걸음 8의 2, 순수·스스로 완결: 세션 잇기 스크립트에 글로 옮겨 싣는다). via·fallback의 말은 재기 칸(metrics/domain/event DRAW_VIAS·DRAW_FALLBACKS)과 같다.
+ * neuron 길이 없으면(조직에 neuron이 없거나 메모리를 켜지 않음) 지금 원천. 이 부름에서 원천에 쓴 뒤면 지금 원천: 나란히 쓰기는 끝날 때 neuron에 따라 쓰니(mirror-later) 제 쓰기를 못 본다.
+ * 확인표 자리(환경)가 없으면 지금 원천으로 읽고 까닭 no-access를 남긴다(neuron을 고르지 않았으니 돌아감으로 세지 않는다)
+ * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1
+ */
+export function drawPlan(configured: boolean, wrote: boolean, ready: boolean): { via: "now" | "neuron"; fallback?: "no-access" } {
+  if (!configured || wrote) return { via: "now" };
+  return ready ? { via: "neuron" } : { via: "now", fallback: "no-access" };
+}
+/** neuron 읽기 실패의 까닭(순수): 기한 넘김 · 확인표·권한 · 못 닿음 · 그 밖(없는 문서·모양 다름) */
+export function drawFallbackOf(a: { error?: string; late?: true; noAccess?: true; refused?: true; unreached?: true }): "timeout" | "no-access" | "unreachable" | "unread" {
+  if (a.late || /timeout|timed out|aborted/i.test(a.error ?? "")) return "timeout";
+  if (a.noAccess || a.refused) return "no-access";
+  return a.unreached ? "unreachable" : "unread";
+}
+/** 돌아갔음을 시작 글에 밝히는 한 줄(순수): 조용히 지금 원천으로 넘어가지 않는다 */
+export function drawFellSay(fell: { fallback: string; error: string }): string {
+  return "메모리를 neuron에서 읽지 못해(" + fell.fallback + ": " + fell.error.slice(0, 200) + ") 지금 원천에서 읽었어요";
 }

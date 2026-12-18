@@ -7,6 +7,7 @@
  */
 import type { DocSource } from "../ports";
 import { neuronPath } from "./render-diff";
+import { NEURON_READ_MS } from "../domain/session-start";
 
 /**
  * 지금 길로 돌아간 까닭: 못 닿음 · 상한 넘김 · neuron에 없는 문서 · neuron 길(확인표)이 없음 · 칸 값을 모름 · 칸(프로젝트 목록 행)을 못 읽음.
@@ -14,8 +15,8 @@ import { neuronPath } from "./render-diff";
  */
 export type DrawFallback = "unreachable" | "timeout" | "unread" | "no-access" | "bad-switch" | "no-switch";
 export type DrawVia = "now" | "neuron";
-/** neuron 읽기 상한(ms): prepare --hook은 세션을 막는 시작 훅이다(설계 문서 72592015 "시간 상한") */
-export const NEURON_READ_MS = 3000;
+/** neuron 읽기 상한(ms)의 정본은 setup/domain/session-start(세션 잇기의 메모리 읽기와 같이 쓴다) */
+export { NEURON_READ_MS };
 
 /**
  * 이 prepare가 문서를 어디서 읽었나(재기와 시작 글로 낸다): via는 고른 길, fallback은 처음 돌아간 까닭(detail은 사람이 읽는 말), fellBack은 지금 원천으로 돌아가 읽은 수.

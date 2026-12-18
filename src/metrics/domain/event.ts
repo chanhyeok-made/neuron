@@ -310,7 +310,7 @@ export const SHAPE = {
     "correction.asked": [],
     "session.started": ["rules", "index", "chars", "start", "commit"],
     "session.ended": ["turns", "tokens", "calls"],
-    "session.start_waste": ["bytes_total", "bytes_memory", "memory_reads", "superseded_rows", "duplicate_lines", "index_chars"],
+    "session.start_waste": ["bytes_total", "bytes_memory", "memory_reads", "superseded_rows", "duplicate_lines", "index_chars", "via", "fallback", "fellBack"],
     "turn.ended": ["turn", "calls", "tools", "tokens", "context", "grew"],
     "llm.called": ["tokens", "size", "stop"],
     "tool.called": ["tool", "name", "size", "error", "sub"],

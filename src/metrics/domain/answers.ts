@@ -122,13 +122,18 @@ export function renderSeatsOf(rows: readonly EventRow[]): RenderSeat[] {
 }
 
 export type DrawSeat = { seat: string; runs: number; neuron: number; fellBack: number; now: number; lastVia: string | null; lastFallback: string | null; lastAt: string };
-/** setup.prepared 가운데 via가 있는 줄(0.513.0 뒤)을 자리마다(프로젝트, 없으면 저장소) 센다. 걸음 4 자리 넘기기의 확인이다 */
-export function drawSeatsOf(rows: readonly EventRow[]): DrawSeat[] {
+/**
+ * setup.prepared 가운데 via가 있는 줄(0.513.0 뒤)을 자리마다(프로젝트, 없으면 저장소) 센다. 걸음 4 자리 넘기기의 확인이다.
+ * session.start_waste의 via(세션 잇기의 메모리 읽기, 걸음 8의 2)는 "<자리> 메모리"로 따로 센다: 같은 자리의 prepare와 섞으면 어느 길이 돌아갔는지 안 보인다
+ */
+export function drawSeatsOf(rows: readonly EventRow[], memory: readonly EventRow[] = []): DrawSeat[] {
   const out = new Map<string, DrawSeat>();
-  for (const e of [...rows].sort((a, b) => byText(a.timestamp, b.timestamp))) {
+  const all = [...rows.map((e) => ({ e, memory: false })), ...memory.map((e) => ({ e, memory: true }))];
+  for (const { e, memory: isMemory } of all.sort((a, b) => byText(a.e.timestamp, b.e.timestamp))) {
     const p = e.properties;
     if (typeof p.via !== "string") continue;
-    const seat = typeof p.project === "string" && p.project ? p.project : typeof p.repo === "string" && p.repo ? p.repo : "unknown";
+    const base = typeof p.project === "string" && p.project ? p.project : typeof p.repo === "string" && p.repo ? p.repo : "unknown";
+    const seat = isMemory ? base + " 메모리" : base;
     const fallback = typeof p.fallback === "string" ? p.fallback : null;
     const was = out.get(seat) ?? { seat, runs: 0, neuron: 0, fellBack: 0, now: 0, lastVia: null, lastFallback: null, lastAt: e.timestamp };
     out.set(seat, {
@@ -283,7 +288,7 @@ export const RECIPES: Record<QuestionId, Recipe> = {
     .map((s): Row => [s.seat, s.runs, s.success, s.failure, s.skipped, s.last, s.lastDiffer, s.lastJudgeDiffer, s.lastAt])
     .sort((a, b) => Number(a[5] === "success") - Number(b[5] === "success") || byText(a[0]!, b[0]!)),
   // 돌아간 자리가 먼저(마지막에 까닭이 있는 것), 그다음 neuron으로 읽은 자리
-  draw: async (r) => drawSeatsOf(await r.events("setup.prepared"))
+  draw: async (r) => drawSeatsOf(await r.events("setup.prepared"), await r.events("session.start_waste"))
     .map((s): Row => [s.seat, s.runs, s.neuron, s.fellBack, s.now, s.lastVia, s.lastFallback, s.lastAt])
     .sort((a, b) => Number(b[6] !== null) - Number(a[6] !== null) || Number(b[5] === "neuron") - Number(a[5] === "neuron") || byText(a[0]!, b[0]!)),
   // 갈린 때가 남은 자리가 먼저
