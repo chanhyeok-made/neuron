@@ -55,7 +55,7 @@ export function memoryCopyOf(text: string): { at: number; value: Record<string, 
 
 /**
  * 메모리 읽기 길(걸음 8의 2, 순수·스스로 완결: 세션 잇기 스크립트에 글로 옮겨 싣는다). via·fallback의 말은 재기 칸(metrics/domain/event DRAW_VIAS·DRAW_FALLBACKS)과 같다.
- * neuron 길이 없으면(조직에 neuron이 없거나 메모리를 켜지 않음) 지금 원천. 이 부름에서 원천에 쓴 뒤면 지금 원천: 나란히 쓰기는 끝날 때 neuron에 따라 쓰니(mirror-later) 제 쓰기를 못 본다.
+ * neuron 길이 없으면(조직에 neuron이 없거나 메모리를 켜지 않음) 지금 원천. 이 부름에서 지금 원천에 쓴 뒤면 지금 원천: 확인표가 없어 지금 원천에 쓴 것은 neuron이 모른다(확인표가 있으면 쓰기도 neuron이라 wrote가 서지 않는다).
  * 확인표 자리(환경)가 없으면 지금 원천으로 읽고 까닭 no-access를 남긴다(neuron을 고르지 않았으니 돌아감으로 세지 않는다)
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1
  */

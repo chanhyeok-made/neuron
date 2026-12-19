@@ -20,7 +20,7 @@ import { storeEngine } from "./store-entry";
 import { DEFAULT_TTL_DAYS, type Lifecycle, LIFECYCLE_ID, LIFECYCLE_KIND, LIFECYCLE_PROPOSER, lifecycleIn, lifecycleOf, type LifecycleOut, type LifeRow } from "./lifecycle";
 import type { Sql } from "./ports";
 import type { Asserted } from "./assertion";
-import { emerCopy, GONE } from "./emer-copy";
+import { type Copied, emerCopy, GONE } from "./emer-copy";
 import type { OrgClaim, OrgReader } from "./emer-org";
 import { type BundleCopy, type BundleOut, FILE_KIND, type FileSource, type FirstReceipt, mayManageBundles, pickItems, PUBLIC_NOTICE, type ItemRow, type PublishIn, type ReceiptOut, type RenderFiles, renderFilesOf, resolveReceipt } from "./bundle";
 import type { Fill } from "./fill";
@@ -233,7 +233,7 @@ export const LIFECYCLE_PROPOSE_MAX = 20;
 
 /** 문의 배포 값: 새 조직의 첫 받는 줄(코드에 조직 이름을 두지 않고 배포 값 한 곳에) */
 /** emer: Emer 조직 읽기(포트). 없으면 Emer에 이은 조직의 주인 판정은 막힌다 */
-export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader };
+export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader; onEmerCopied?: (c: Copied) => void };
 
 export function door(sql: Sql, opts: DoorOpts = {}) {
   const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX, { of: itemsJsonChars, max: ITEMS_JSON_CACHE_CHARS });
@@ -343,7 +343,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   /** 한 구성원의 조직 역할 */
   const roleOf = async (s: Sql, org: string, who: string): Promise<Role | null> =>
     orgRole(await s.query<{ scope: string; role: Role }>("select scope, role from roles where org_id = $1 and who = $2", [org, who]));
-  const emer = emerCopy(sql, asOrg, opts.emer);
+  const emer = emerCopy(sql, asOrg, opts.emer, opts.onEmerCopied);
   const { installDefaults: policyDefaults, ...approvals } = approval(sql, asOrg, emer.ownersFor, emer.linked);
   /**
    * 새 조직의 기본: 정책 묶음과 첫 받는 줄(배포 값). 받는 줄은 따라 받기로 두고 묶음이 있나는 보지 않는다:

@@ -41,7 +41,10 @@ function itemIn(id: string, v: unknown): (ItemIn & { why?: string }) | string {
   return { id, kind: o.kind, ...(o.line !== undefined ? { line: o.line as string } : {}), ...(o.body ? { body: o.body as Record<string, unknown> } : {}), ...(typeof o.why === "string" ? { why: o.why } : {}) };
 }
 
-/** 메모리 들이기 본문: { intro: 글, rows: [{ id, title, values }] } */
+/**
+ * 메모리 들이기 본문: { intro: 글, rows: [{ id, title, values }] }. 관계 칸(목록)은 행 id 목록으로 바로잡아 들인다
+ * @intent principle:code.checked-at-boundary@1
+ */
 function memoryIn(v: unknown): { intro: string; rows: MemoryRow[]; why?: string } | string {
   if (!v || typeof v !== "object") return "본문이 JSON 객체가 아니에요";
   const o = v as Record<string, unknown>;
@@ -53,7 +56,15 @@ function memoryIn(v: unknown): { intro: string; rows: MemoryRow[]; why?: string 
     if (!x || typeof x !== "object" || typeof x.id !== "string" || !ID.test(x.id)) return `rows[${i}]의 id 모양이 아니에요`;
     if (typeof x.title !== "string") return `rows[${i}]의 title은 글이어야 해요`;
     if (!x.values || typeof x.values !== "object" || Array.isArray(x.values)) return `rows[${i}]의 values는 객체여야 해요`;
-    rows.push({ id: x.id, title: x.title, values: x.values as Record<string, unknown> });
+    // 관계 칸은 행 id 목록으로만 둔다: 원천 문서 읽기 모양({id, title, values})을 그대로 들이면 저장된 관계가 객체가 되어 되읽을 때 가리킨 행을 못 찾는다
+    const values: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(x.values as Record<string, unknown>)) {
+      if (!Array.isArray(val)) { values[k] = val; continue; }
+      const ids = val.map((e) => (typeof e === "string" ? e : e && typeof e === "object" && typeof (e as { id?: unknown }).id === "string" ? (e as { id: string }).id : null));
+      if (ids.some((e) => e === null || !ID.test(e))) return `rows[${i}]의 칸 "${k}"(관계)은 행 id 목록이어야 해요`;
+      values[k] = ids;
+    }
+    rows.push({ id: x.id, title: x.title, values });
   }
   if (new Set(rows.map((r) => r.id)).size !== rows.length) return "rows에 같은 id가 두 번 있어요";
   return { intro: o.intro, rows, ...(typeof o.why === "string" ? { why: o.why } : {}) };

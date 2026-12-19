@@ -40,8 +40,7 @@ import { DNA_STAMP } from "../domain/stamp";
 import { ownOf } from "../../contracts/own";
 import { ORG } from "../../contracts/org";
 import type { Org } from "../../contracts/org-shape";
-import { PLACE_DIRS, PLACE_ENTRIES, PLACE_MARKER, PLACE_MARKERS, placeFileOf } from "../../contracts/place";
-import { mirrorLaterConf, mirrorLaterRuntime } from "../domain/mirror-later";
+import { PLACE_DIRS, PLACE_ENTRIES, PLACE_MARKERS, placeFileOf } from "../../contracts/place";
 import { VERDICT_FUNCTIONS } from "../../session/domain/verdicts";
 import { HOOK_IO_FUNCTIONS } from "../domain/hook-io";
 import { FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, reportProblems, reportRow } from "../../contracts/feedback";
@@ -74,8 +73,6 @@ function agentScript(c: DnaConfig, f: Facts): string {
   // 받은함에 넣고 읽는 요청도 같은 종류가 고른다(스크립트는 원천의 길·몸·답 모양을 모른다)
   const wireAt = c.intent?.source ? sources().sourceWireOf(c.intent.source.kind) : undefined;
   const conf = {
-    // 나란히 쓰기(받은함에 넣는 요청): 원천 길이 있을 때만(setup/domain/mirror-later)
-    shadow: wireAt ? mirrorLaterConf(assembly().phone.env, PLACE_MARKER) : null,
     hookSuppliers: f.hookSuppliers ?? null,
     // 훅 그림자 표(걸음 6b, domain/hook-items): 자리 분배기가 옛 표와 새 표의 판정을 견준다(hook.judged)
     hookShadow: HOOK_SHADOW_FILE,
@@ -170,12 +167,11 @@ ${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();
 const C = ${JSON.stringify(conf)};
 ${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, NEURON_READ_MS, FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
-${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...(wireAt ? sources().mirrorWriteFunctions : []), ...(conf.draw ? sources().neuronRead.functions : []), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
+${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...(conf.draw ? sources().neuronRead.functions : []), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
 ${drawRuntime(conf.draw ? sources().neuronRead : null)}
-${wireAt ? mirrorLaterRuntime("root") : ""}
 ${metricWireRuntime(assembly().metrics.wire)}
 ${SESSION_CONFIG_NOW_RUNTIME}
 const read = (p) => { try { return readFileSync(p, "utf8"); } catch { return null; } };
@@ -595,16 +591,21 @@ async function request() {
   const r = { title, kind: "request", from: st.project, by: session ? "session " + session : "agent", link: flag("link"), body: parts.map(([k, v]) => k + ": " + v).join("\\n") };
   const bad = reportProblems(r);
   if (bad.length) fail(bad.join("\\n"));
-  const sk = sourceKeyFor(sessionConfigNow(allPlaces), st.project, C.inbox.keyEnv, env, () => (C.keyFileOf ? read(deviceFile(C.keyFileOf.replace("<project>", st.project))) : undefined));
-  if (sk.kind === "bad") fail("요청을 넣지 못했어요: " + sk.reason);
-  const key = sk.kind === "key" ? sk.key : "";
   const row = reportRow(r);
-  const res = await wire.send(inboxAt(key), wire.addCall(C.inbox.id, row, true), hookWait(15000));
+  // 확인표가 있으면 정본인 neuron 받은함에 바로 넣는다(쓰기 넘김 2단계): 원천 키는 지금 원천에 넣을 때만 본다
+  // @until 2027-01-31 확인표 없는 자리(CI·사람 손)가 없어지면 지금 원천에 넣기를 걷는다
+  const W = drawWrite ?? wire;
+  let res;
+  if (drawWrite) res = await drawWrite.send(drawWrite.addCall(C.inbox.id, row, true), hookWait(15000));
+  else {
+    const sk = sourceKeyFor(sessionConfigNow(allPlaces), st.project, C.inbox.keyEnv, env, () => (C.keyFileOf ? read(deviceFile(C.keyFileOf.replace("<project>", st.project))) : undefined));
+    if (sk.kind === "bad") fail("요청을 넣지 못했어요: " + sk.reason);
+    res = await wire.send(inboxAt(sk.kind === "key" ? sk.key : ""), wire.addCall(C.inbox.id, row, true), hookWait(15000));
+  }
   if (res.unreached) fail("요청을 넣지 못했어요(" + res.error + ")");
   if (res.refused) fail("요청을 넣지 못했어요(" + res.error + "): " + st.project + "의 키에 " + C.project + " 받은함(" + C.inbox.id + ") 넣기가 없어요. 다른 키로 돌지 않고 사람에게 그 권한을 더해 달라고 알려요");
   if (res.error) fail("요청을 넣지 못했어요(" + res.error + " " + (res.text ?? "").slice(0, 200) + ")");
-  const id = wire.addedOf(res.json ?? {});
-  await mirrorWrite("addCall", [C.inbox.id, row, true], res.json);
+  const id = W.addedOf(res.json ?? {});
   say(C.project + " 받은함에 작업 요청을 넣었어요" + (id ? "(행 " + id + ")" : "") + ". 이 일의 작업 기록에 요청 링크를 남겨요: " + wire.docLink(C.inbox.origin, id ?? C.inbox.id));
 }
 // 끝낼 때(Claude Stop): 이 자리가 남의 자리인데 이 세션에 새로 바뀐 것이 남았으면 한 번 막는다(고치기 직전 훅을 지나지 않는 셸 고치기까지). 시작 기준이 없으면 짐작하지 않고 넘어간다

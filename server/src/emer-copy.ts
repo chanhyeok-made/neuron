@@ -18,7 +18,14 @@ type Link = { emer: string; rev: number | null; gone: boolean };
 export const NOT_NOW = "지금 정할 수 없어요";
 export const GONE = "Emer에서 지운 조직이에요: 데이터는 그대로 있고 내보내기는 서비스 열쇠로 해요";
 
-export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader) {
+/** 사본을 맞춘 뒤(커밋 뒤) 무엇이 바뀌었나: 새 번호가 첫 부르기에 구성원이 된 것을 운영 로그로 보게 */
+export type Copied = { org: string; emer: string; rev: number; added: { who: string; number: string; kind: MemberKind }[]; changed: string[]; dropped: string[] };
+
+export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader, onCopied?: (c: Copied) => void) {
+  const tell = (org: string, emer: string, rev: number, plan: CopyPlan | undefined) => {
+    if (!onCopied || !plan || (!plan.add.length && !plan.change.length && !plan.drop.length)) return;
+    onCopied({ org, emer, rev, added: plan.add.map((a) => ({ who: a.who, number: a.number, kind: a.kind })), changed: plan.change.map((c) => c.who), dropped: plan.drop.map((d) => d.who) });
+  };
   const linkIn = async (s: Sql, org: string): Promise<Link | null> => {
     const [r] = await s.query<{ emer_org: string | null; emer_rev: string | number | null; emer_gone_at: unknown }>("select emer_org, emer_rev, emer_gone_at from orgs where id = $1", [org]);
     return r?.emer_org ? { emer: r.emer_org, rev: r.emer_rev === null ? null : Number(r.emer_rev), gone: !!r.emer_gone_at } : null;
@@ -59,12 +66,14 @@ export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader) {
   const lock = (s: Sql, org: string) => s.query("select pg_advisory_xact_lock(hashtext($1))", [`neuron.emer:${org}`]);
 
   /** 사본을 읽은 Emer 조직에 맞춘다. 사본 판보다 새 판일 때만(동시에 둘이 맞춰도 한 번, 옛 판으로 되돌리지 않는다) */
-  const apply = (org: string, e: EmerOrg) => asOrg(org, async (s) => {
+  const apply = async (org: string, e: EmerOrg) => tell(org, e.id, e.members_rev, await asOrg(org, async (s) => {
     await lock(s, org);
     const link = await linkIn(s, org);
-    if (!link || link.emer !== e.id || (link.rev !== null && link.rev >= e.members_rev)) return;
-    await writePlan(s, org, copyPlan(await copyIn(s, org), e), e.members_rev);
-  });
+    if (!link || link.emer !== e.id || (link.rev !== null && link.rev >= e.members_rev)) return undefined;
+    const plan = copyPlan(await copyIn(s, org), e);
+    await writePlan(s, org, plan, e.members_rev);
+    return plan;
+  }));
 
   /** 읽고 맞추기. 읽은 조직, 아니면 막는 까닭 */
   async function readApply(org: string, emer: string, token: string, number?: string): Promise<{ ok: true; org: EmerOrg } | { ok: false; reason: string }> {
@@ -162,7 +171,7 @@ export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader) {
       if (!reader) return { ok: false, blocked: true, reason: `${NOT_NOW}: 이 서버는 Emer 조직을 읽지 않아요` };
       const r = await reader(emer, assertion);
       if (!r.ok) return { ok: false, blocked: true, reason: `${NOT_NOW}: Emer 조직을 못 읽었어요(${r.reason === "failed" ? r.why : r.reason})` };
-      return asOrg(c.org, async (s) => {
+      const done = await asOrg(c.org, async (s) => {
         await lock(s, c.org);
         const copy = await copyIn(s, c.org);
         const plan = copyPlan(copy, r.org);
@@ -173,8 +182,11 @@ export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader) {
         }
         await s.query("update orgs set emer_org = $2, emer_rev = null, emer_gone_at = null where id = $1", [c.org, emer]);
         await writePlan(s, c.org, plan, r.org.members_rev);
-        return { ok: true as const };
+        return { ok: true as const, plan };
       });
+      if (!done.ok) return done;
+      tell(c.org, emer, r.org.members_rev, done.plan);
+      return { ok: true as const };
     },
   };
 }

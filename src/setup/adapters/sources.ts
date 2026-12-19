@@ -11,9 +11,10 @@ import type { KeyBodies, SourceAdmin, SourceStore } from "../domain/source-schem
 import type { WorklogTool } from "../domain/worklog-tool";
 import type { DocSource, Proposals, Source, SourceKeyInfo } from "../ports";
 import { type SourceLookups, sourceLookups } from "../../source/adapters/kinds";
-import { storeAddCall, storeAddFieldsCall, storeAppendCall, storeCallOfWrite, storeDocCall, storeDocOf, storePageCall, storePageOf, storeRowsCall, storeRowsOf, storeSetCall, storeSetTextCall } from "../../source/adapters/store-wire";
+import { storeAddCall, storeAddFieldsCall, storeAddedOf, storeAppendCall, storeDocCall, storeDocOf, storePageCall, storePageOf, storeRowsCall, storeRowsOf, storeSetCall, storeSetTextCall } from "../../source/adapters/store-wire";
 import { neuronAnswerOf, neuronSend } from "../../source/adapters/neuron-wire";
 import { assertionTokenOf } from "./neuron-assertion";
+import type { NeuronReadNames } from "../domain/neuron-draw";
 
 /** 원천에 닿는 곳: 주소와 키(""이면 머리를 붙이지 않는다: 클라우드 세션은 네트워크 시크릿이 붙인다) */
 export type SourceAt = { origin: string; key: string };
@@ -50,13 +51,12 @@ export type SetupSourceLookups = SourceLookups & {
   proposalsOf(kind: string | undefined, at: SourceAt, box: ProposalBox, source: Source): Proposals;
   /** 작업 기록 구현: 작업 기록 도구가 없는 종류면 null. 도구가 있는데 구현이 빠진 판은 짐작하지 않고 멈춘다 */
   worklogToolOf(kind: string | undefined): WorklogTool | null;
-  /** 나란히 쓰기의 그림자 요청 짓기(storeCallOfWrite와 그것이 부르는 짓기): 원천에 바로 쓰는 입구 스크립트가 옮겨 싣는다(setup/domain/mirror-later). 종류와 상관없이 그림자는 문서 저장 요청이다 */
-  readonly mirrorWriteFunctions: readonly ((...args: never[]) => unknown)[];
   /**
    * 메모리를 neuron에서 읽는 길(걸음 8의 2, 대화 e2d87d4b7d9755ca36b7): 입구 스크립트(session.mjs)가 옮겨 싣는 함수와 그 이름의 묶음.
-   * 확인표 받기(assertionTokenOf)·보내기(neuronSend)와 문서 저장 요청의 문서·쪽 읽기(종류와 상관없이 neuron 길은 문서 저장 요청이다)
+   * 확인표 받기(assertionTokenOf)·보내기(neuronSend)와 문서 저장 요청의 문서·쪽 읽기, 쓰기 짓기(쓰기 넘김 2단계: 확인표가 있으면 스크립트도 neuron에 바로 쓴다).
+   * 종류와 상관없이 neuron 길은 문서 저장 요청이다
    */
-  readonly neuronRead: { readonly functions: readonly ((...args: never[]) => unknown)[]; readonly token: string; readonly wire: Readonly<Record<"send" | "docCall" | "docOf" | "pageCall" | "pageOf" | "rowsCall" | "rowsOf", string>> };
+  readonly neuronRead: NeuronReadNames & { readonly functions: readonly ((...args: never[]) => unknown)[] };
 };
 
 /** 깔린 표 하나로 고르는 함수들을 짓는다(원천 쪽 sourceLookups와 같은 표·같은 기본 종류) */
@@ -77,10 +77,10 @@ export function setupSourceLookups(installed: InstalledSources): SetupSourceLook
     proposalsOf: (kind, at, box, source) => pick(kind, "제안함 어댑터가", (i) => i.proposals)(at, box, source),
     worklogToolOf: (kind) => (base.workToolOfKind(kind) ? pick(kind, "작업 기록 구현이", (i) => i.worklog) : null),
     neuronRead: {
-      functions: [assertionTokenOf, neuronSend, neuronAnswerOf, storeDocCall, storeDocOf, storePageCall, storePageOf, storeRowsCall, storeRowsOf] as unknown as readonly ((...args: never[]) => unknown)[],
+      functions: [assertionTokenOf, neuronSend, neuronAnswerOf, storeDocCall, storeDocOf, storePageCall, storePageOf, storeRowsCall, storeRowsOf, storeAddCall, storeSetCall, storeSetTextCall, storeAppendCall, storeAddFieldsCall, storeAddedOf] as unknown as readonly ((...args: never[]) => unknown)[],
       token: assertionTokenOf.name,
       wire: { send: neuronSend.name, docCall: storeDocCall.name, docOf: storeDocOf.name, pageCall: storePageCall.name, pageOf: storePageOf.name, rowsCall: storeRowsCall.name, rowsOf: storeRowsOf.name },
+      write: { addCall: storeAddCall.name, setCall: storeSetCall.name, setTextCall: storeSetTextCall.name, appendCall: storeAppendCall.name, addFieldsCall: storeAddFieldsCall.name, addedOf: storeAddedOf.name },
     },
-    mirrorWriteFunctions: [storeCallOfWrite, storeAddCall, storeSetCall, storeSetTextCall, storeAppendCall, storeAddFieldsCall] as unknown as readonly ((...args: never[]) => unknown)[],
   };
 }

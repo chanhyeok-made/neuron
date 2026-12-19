@@ -1205,6 +1205,7 @@ process.exit(2);
       const call = (JSON.parse(raw) as { call: { op: string; ref: string; where?: unknown } }).call;
       nAsked.push(`${call.op} ${call.ref} ${JSON.stringify(call.where)} ${q.headers.authorization}`);
       if (down) { res.statusCode = 500; return res.end("down"); }
+      if (call.op === "add") return res.end(JSON.stringify({ json: { id: "n9" } }));
       res.end(JSON.stringify({ json: { rows: [{ id: "n1", title: "neuron 요청" }] } }));
     });
     await Promise.all([server, neuron].map((x) => new Promise<void>((ok) => x.listen(0, "127.0.0.1", ok))));
@@ -1220,6 +1221,12 @@ process.exit(2);
       down = true;
       expect(await ctx()).toContain("「지금 원천 요청」");
       expect(asked).toEqual([`/api/v1/docs/${INBOX}/rows?where={"종류":"작업 요청","상태":"새로"}`]);
+      // 쓰기 넘김 2단계: 확인표가 있으면 작업 요청도 neuron 받은함에 바로 넣는다(지금 원천에는 넣지 않고, 원천 키도 묻지 않는다)
+      down = false; asked.length = 0; nAsked.length = 0;
+      const ask = ["request", "칸 하나", "--what", "칸 더하기", "--why", "필요해요", "--done", "칸이 있어요", "--link", "https://claude.ai/code/x"];
+      const put = await r.run(ask, null, { ...seat, DNA_SESSION: "q1", DNA_PROJECT: "other" });
+      expect([put.code, put.out.includes("(행 n9)")]).toEqual([0, true]);
+      expect([nAsked, asked]).toEqual([[`add ${INBOX} undefined Bearer t`], []]);
     } finally { server.close(); neuron.close(); }
   });
 

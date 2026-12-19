@@ -33,8 +33,7 @@ import { START_LEDGER_ENV } from "../../contracts/start-waste";
 import { KEY_IDS_ENV, keyIdOf } from "../../contracts/key-ids";
 import { callTrailSay, drawFallbackOf, drawFellSay, drawPlan, memoryCopyName, memoryCopyOf, MEMORY_WAIT_MS, NEURON_READ_MS, passingFailure } from "../domain/session-start";
 import { agoOf, BLOCKED_LOG, blockedLine, SNAPSHOT_DIR, snapshotSeed } from "../domain/source-snapshot";
-import { PLACE_DIR, PLACE_MARKER } from "../../contracts/place";
-import { mirrorLaterConf, mirrorLaterRuntime } from "../domain/mirror-later";
+import { PLACE_DIR } from "../../contracts/place";
 
 export { MEMORY_MAX, REMEMBER_MAX } from "../../contracts/memory";
 export const SESSION_FILE = `${PLACE_DIR}/session/session.mjs`;
@@ -154,7 +153,7 @@ export function sessionScript(c: DnaConfig, place?: string, execution?: Executio
   const { memory, brief } = c.session!;
   // 원천 머리 확인: 키 없이 도는 세션(클라우드)에서 원천 문서 하나를 머리 없이 불러 본다. 401·403이면 네트워크 시크릿에 원천 머리가 빠진 것(규칙 사본·제보·제안이 안 된다)
   const probe = c.intent!.docs?.[0]?.doc ?? null;
-  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, shadow: mirrorLaterConf(assembly().phone.env, PLACE_MARKER), draw: memory ? neuronDrawConf(ORG.neuron, assembly().phone.env) : null };
+  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, draw: memory ? neuronDrawConf(ORG.neuron, assembly().phone.env) : null };
   return `#!/usr/bin/env node
 // dna가 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${DNA_CLI} apply\`
 // start(Claude SessionStart 훅): 원천에서 프로젝트 메모리 색인과 지금 판을 받아 넣는다. 못 받으면 까닭 한 줄을 넣고 세션은 막지 않는다
@@ -170,7 +169,7 @@ const C = ${JSON.stringify(conf)};
 const MEMORY_FIELDS = ${JSON.stringify(MEMORY_FIELDS)}, MEMORY_STATES = ${JSON.stringify(MEMORY_STATES)}, MEMORY_CHECKS = ${JSON.stringify(MEMORY_CHECKS)}, MEMORY_KINDS = ${JSON.stringify(MEMORY_KINDS)}, MEMORY_SCHEMA = ${JSON.stringify(MEMORY_SCHEMA)};
 const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
 ${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, NEURON_READ_MS, DNA_NAMES })}
-${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleDna, missingDna, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...sources().mirrorWriteFunctions, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
+${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleDna, missingDna, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 // 키: 환경 변수, 없으면 이 기기의 키 파일(사람 기기에서 연 세션: Claude·Codex), 둘 다 없으면 키 없이(클라우드면 네트워크 시크릿이 붙인다)
 const { readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
@@ -181,7 +180,6 @@ const fileKey = () => { if (!C.keyFile) return undefined; try { return readFileS
 const H = runtimeOf(harnessOf(env[C.harnessEnv], (() => { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" ? r.config.harness : undefined; })(), Object.keys(HARNESS_TABLE)), HARNESS_TABLE);
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
-${mirrorLaterRuntime(place ? JSON.stringify(place) : 'decodeURIComponent(new URL("../..", import.meta.url).pathname)')}
 ${drawRuntime(conf.draw ? sources().neuronRead : null)}
 ${keyProbeRuntime(keyAsk)}
 ${SESSION_CONFIG_NOW_RUNTIME}
@@ -268,11 +266,21 @@ async function dnaBehind() {
   const s = staleDna(installed, await git(["show", base + ":package.json"], 2000));
   return s ? { ...s, base } : null;
 }
-// 원천에 쓰는 길(제보 어댑터와 같은 원천 길): 요청 이름과 인자로 받아, 된 쓰기는 나란히 쓰기에도 넘긴다(mirrorWrite)
+// 원천에 쓰는 길: 확인표가 있으면 정본인 neuron에 바로 쓰고(쓰기 넘김 2단계), 없으면 지금 원천에 쓴다.
+// 새 행 id(added)는 쓴 길이 읽는다. 지금 원천에 쓴 뒤의 읽기는 지금 원천에서(draw.wrote): neuron은 그 쓰기를 모른다
+// @until 2027-01-31 확인표 없는 자리(CI·사람 손)가 없어지면 지금 원천 쓰기를 걷는다
 async function write(name, ...args) {
-  const r = await call(wire[name](...args));
-  if (!r.error) { draw.wrote = true; await mirrorWrite(name, args, r.json); }
-  return r;
+  const w = drawWrite, W = w ?? wire;
+  const r = await call(W[name](...args), w ? { w } : {});
+  if (r.error) return r;
+  if (!w) draw.wrote = true;
+  return { ...r, added: name === "addCall" ? W.addedOf(r.json ?? {}) : undefined };
+}
+// 문서 하나를 쓰기와 같은 길에서 읽는다(neuron이 정본이면 neuron, 이 부름에서 지금 원천에 썼거나 neuron 길이 없으면 지금 원천)
+async function docNow(id) {
+  const n = drawRead?.ready && !draw.wrote ? drawRead : null, W = n ?? wire;
+  const r = await call(W.docCall(id), n ? { w: n } : {});
+  return r.error ? r : { ...r, doc: W.docOf(r.json) };
 }
 /**
  * 메모리: 데이터베이스면 { db, intro, rows(칸 이름 → 값) }, 아직 문서면 { doc, body }.
@@ -591,7 +599,7 @@ async function remember(args, quiet, session = sessionIdOf(env, HARNESS_TABLE)) 
   await laterFields(m, next.values);
   const made = await write("addCall", C.memory.doc, { title: line, body: "", values: next.values });
   if (made.error) fail("메모리에 더하지 못했어요(" + why(made.error) + ")");
-  const madeId = wire.addedOf(made.json);
+  const madeId = made.added;
   if (bundle) {
     const r = await write("setCall", bundle.id, { [MEMORY_FIELDS.members]: [...membersOf(bundle), madeId].filter(Boolean) });
     if (r.error || !madeId) fail("사실은 더했지만 묶음 " + bundle.id.slice(0, 8) + "에 넣지 못했어요(" + why(r.error ?? "새 행 id가 없어요") + "): bundle " + bundle.id.slice(0, 8) + " --add <새 행 id>로 넣어요");
@@ -646,7 +654,7 @@ async function show(id) {
   if (m.error) fail("메모리를 읽지 못했어요(" + why(m.error) + ")");
   const hit = (m.rows ?? []).filter((r) => r.id.startsWith(id));
   if (hit.length !== 1) fail(hit.length ? "행 " + id + "가 여럿에 맞아요: 더 길게 줘요" : "메모리에 행 " + id + "가 없어요");
-  const d = await call(wire.docCall(hit[0].id)), text = d.error ? "" : wire.docOf(d.json).body ?? "", unread = d.error ? "\\n본문을 읽지 못했어요(" + why(d.error) + ")\\n" : "";
+  const d = await docNow(hit[0].id), text = d.error ? "" : d.doc.body ?? "", unread = d.error ? "\\n본문을 읽지 못했어요(" + why(d.error) + ")\\n" : "";
   const inside = isBundle(hit[0]) ? membersOf(hit[0]).map((x) => m.rows.find((r) => r.id === x)).filter(Boolean) : [];
   const probs = bundleProblems(m.rows).filter((p) => p.id === hit[0].id).map((p) => "- " + p.say);
   stdout.write(memoryLine(hit[0], m.rows) + "\\n" + unread + (text.trim() ? "\\n" + text.trim() + "\\n" : "") + (inside.length ? "\\n" + inside.map((r) => memoryLine(r) + (r.values[MEMORY_FIELDS.state] === MEMORY_STATES.replaced ? " [대체됨]" : "")).join("\\n") + "\\n" : "") + (probs.length ? "\\n다시 볼 것:\\n" + probs.join("\\n") + "\\n" : ""));
@@ -694,8 +702,8 @@ async function bundleCmd(args) {
     const v = await write("setCall", b.id, values);
     if (v.error) fail("묶음을 고치지 못했어요(" + why(v.error) + ")");
     if (title !== null) {
-      const d = await call(wire.docCall(b.id));
-      const t = await write("setTextCall", b.id, { title, revision: wire.docOf(d.json).revision });
+      const d = await docNow(b.id);
+      const t = await write("setTextCall", b.id, { title, revision: d.error ? undefined : d.doc.revision });
       if (t.error) fail("사실 목록은 고쳤지만 요약을 바꾸지 못했어요(" + why(t.error) + ")");
     }
     const after = memoryIndex(m.intro, m.rows.map((r) => (r.id === b.id ? { ...r, title: title ?? r.title, values: { ...r.values, ...values } } : r)));
@@ -715,7 +723,7 @@ async function bundleCmd(args) {
   await laterFields(m, values);
   const made = await write("addCall", C.memory.doc, { title, body: "", values });
   if (made.error) fail("묶음을 만들지 못했어요(" + why(made.error) + ")");
-  const madeId = wire.addedOf(made.json);
+  const madeId = made.added;
   // 원천이 관계를 실제로 받았는지 다시 읽어 본다(받지 않았으면 사실이 접히지 않는다: 조용히 넘어가지 않는다)
   const back = await memoryNow();
   const mine = (back.rows ?? []).find((r) => r.id === madeId);
@@ -729,8 +737,9 @@ async function migrate() {
   if (!(await sessionOwnsHere())) fail(notOwner("migrate"));
   let m = await memoryNow();
   if (m.error) fail("메모리를 읽지 못했어요(" + why(m.error) + ")");
-  const raw = await call(wire.docCall(C.memory.doc));
-  const doc = wire.docOf(raw.json), body = doc.body ?? "";
+  const raw = await docNow(C.memory.doc);
+  if (raw.error) fail("메모리 문서를 읽지 못했어요(" + why(raw.error) + ")");
+  const doc = raw.doc, body = doc.body ?? "";
   // 빠진 칸만 더한다(문서면 모두): 원천은 관계 대상이 이미 데이터베이스여야 받아서 관계 아닌 칸을 먼저, 자기를 가리키는 관계 칸을 뒤에 둔다
   const have = new Set(doc.fields ?? []);
   const todo = MEMORY_SCHEMA.filter((x) => !have.has(x.name));
@@ -753,7 +762,7 @@ async function migrate() {
     const long = text.length > REMEMBER_MAX;
     const r = await write("addCall", C.memory.doc, { title: long ? text.slice(0, REMEMBER_MAX - 1) + "…" : text, body: long ? text : "", values: { ...(d ? { [MEMORY_FIELDS.date]: d[2] } : {}), [MEMORY_FIELDS.state]: MEMORY_STATES.live } });
     if (r.error) fail("줄을 옮기다 멈췄어요(" + why(r.error) + "): 다시 돌리면 옮긴 줄은 건너뛰고 이어 가요");
-    m.rows.push({ id: wire.addedOf(r.json) ?? "", title: text, values: {} });
+    m.rows.push({ id: r.added ?? "", title: text, values: {} });
     added++;
   }
   if (facts.length) {

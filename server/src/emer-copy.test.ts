@@ -7,13 +7,13 @@ import { beforeEach, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
 import type { Asserted } from "./assertion";
 import { door, EMER_MANAGED, NO_ORG } from "./door";
-import { GONE, NOT_NOW } from "./emer-copy";
+import { type Copied, GONE, NOT_NOW } from "./emer-copy";
 import type { EmerMember, OrgClaim, OrgRead } from "./emer-org";
 import { migrate } from "./migrate";
 
 const engine = ENGINES.find((e) => e.name === "pglite")!;
 const N1 = "0123456789abcdef", N2 = "1111111111111111", N3 = "2222222222222222", TOK = "a.b.c";
-let d: ReturnType<typeof door>, org: string, reads: number, next: OrgRead, next2: OrgRead;
+let d: ReturnType<typeof door>, org: string, reads: number, next: OrgRead, next2: OrgRead, copied: Copied[];
 const emer = (rev: number, members: EmerMember[]): OrgRead => ({ ok: true, org: { id: "e1", name: "n", members_rev: rev, members } });
 const person = (orgs?: OrgClaim[], number = N1): Asserted => ({ number, kind: "person", scope: "write", ...(orgs ? { orgs } : {}) });
 const caller = async (a: Asserted, token: string | undefined = TOK) => d.callerOfAssertion(a, undefined, token);
@@ -23,12 +23,14 @@ beforeEach(async () => {
   await migrate(p.owner);
   reads = 0;
   next = emer(1, [{ number: N1, role: "owner", kind: "person" }]);
-  d = door(await p.app(), { emer: async (id, token) => { reads++; expect(token).toBe(TOK); return id === "e1" ? next : next2; } });
+  copied = [];
+  d = door(await p.app(), { emer: async (id, token) => { reads++; expect(token).toBe(TOK); return id === "e1" ? next : next2; }, onEmerCopied: (c) => copied.push(c) });
   const f = await d.foundOrg(N1, "이은 조직");
   if (!f.ok) throw new Error(f.reason);
   org = f.org;
   expect(await d.linkEmerOrg({ org }, "e1", TOK)).toEqual({ ok: true });
   reads = 0;
+  copied = [];
 });
 
 it("잇기는 Emer 조직을 읽어 맞대고, Emer에 없는 번호 있는 구성원이 있으면 목록을 내고 잇지 않는다(줄·열쇠를 걷지 않는다)", async () => {
@@ -87,6 +89,11 @@ it("판이 다르면 다시 읽어 사본을 맞춘다: 새 구성원은 번호 
   // 아직 사본에 번호가 없는 새 구성원도 제 확인표의 줄로 들어온다
   next = emer(5, [{ number: N1, role: "owner", kind: "person" }, { number: N2, role: "member", kind: "agent" }, { number: N3, role: "admin", kind: "person" }]);
   expect(await caller(person([{ id: "e1", role: "admin", members_rev: 5 }], N3))).toMatchObject({ ok: true, caller: { org, who: N3 } });
+  // 맞춘 판마다 한 번 알린다(운영 로그 event emer_copy): 새 번호가 손 없이 첫 부르기에 구성원이 된 것을 본다
+  expect(copied).toEqual([
+    { org, emer: "e1", rev: 4, added: [{ who: N2, number: N2, kind: "agent" }], changed: [], dropped: [] },
+    { org, emer: "e1", rev: 5, added: [{ who: N3, number: N3, kind: "person" }], changed: [], dropped: [] },
+  ]);
 });
 
 it("주인 판정은 그때 읽은 Emer 주인(대리 포함)으로: 사본 표의 주인이 아니어도 대리 주인이 대신 정한다", async () => {

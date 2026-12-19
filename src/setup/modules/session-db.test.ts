@@ -811,18 +811,19 @@ describe("메모리 검사(check)", () => {
   });
 });
 
-describe("메모리 읽기는 neuron 먼저(걸음 8의 2, 만든 세션 스크립트)", () => {
+describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 바로(쓰기 넘김 2단계, 만든 세션 스크립트)", () => {
   const { st, server } = fakeSource();
   // 가짜 neuron: 확인표(POST /assert)와 문서 저장 요청(POST /v1/store의 doc·page)을 같은 메모리(st)로 답한다. down이면 500
-  const nst = { calls: [] as string[], down: false };
+  const nst = { calls: [] as string[], scopes: [] as string[], down: false };
   const neuron = createServer(async (req, res) => {
     let raw = "";
     for await (const ch of req) raw += ch;
     const json = (x: unknown) => res.end(JSON.stringify(x));
-    if (req.url === "/assert") return json({ token: "t", exp: new Date(Date.now() + 600_000).toISOString() });
+    if (req.url === "/assert") { nst.scopes.push((JSON.parse(raw) as { scope: string }).scope); return json({ token: "t", exp: new Date(Date.now() + 600_000).toISOString() }); }
     const call = (JSON.parse(raw) as { call: { op: string; ref: string } }).call;
     nst.calls.push(`${call.op} ${call.ref} ${req.headers.authorization}`);
     if (nst.down) { res.statusCode = 500; return res.end("down"); }
+    if (call.op === "add") return json({ json: { id: "n-new" } });
     if (call.op === "doc") return json({ json: { body: st.body, revision: st.revision, database: { fields: st.fields } } });
     if (call.op === "page") return json({ json: { rows: st.rows.map((r) => ({ id: r.id, title: r.title, values: r.values })) } });
     return json({ error: "모르는 요청" });
@@ -848,7 +849,7 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2, 만든 세션 스크�
     st.body = "소개\n\n- 사실 가\n- 사실 나";
     await new Promise<void>((done) => spawn(process.execPath, [script, "migrate"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home") }, stdio: "ignore" }).on("close", () => done()));
   });
-  beforeEach(() => { st.calls = []; nst.calls = []; nst.down = false; });
+  beforeEach(() => { st.calls = []; nst.calls = []; nst.scopes = []; nst.down = false; });
   afterAll(() => { server.close(); neuron.close(); rmSync(dir, { recursive: true, force: true }); });
 
   it("neuron이 답하면 neuron에서 읽고(지금 원천의 메모리 문서는 묻지 않는다), 기록 줄에 via neuron만 남긴다", async () => {
@@ -861,6 +862,24 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2, 만든 세션 스크�
     expect(st.calls.filter((c) => c.includes(DB))).toEqual([]);
     const w = startWasteOf(ctx, readFileSync(at, "utf8"), DB);
     expect([w.via, w.fallback, w.fellBack, w.memory_reads]).toEqual(["neuron", undefined, 0, 1]);
+  });
+
+  // @intent principle:data.fixed-ids@1
+  it("확인표가 있으면 remember는 neuron에 바로 쓰고(쓰기 확인표), 지금 원천에는 쓰지 않는다. neuron이 못 받으면 지금 원천으로 돌아가 쓰지 않고 실패한다", async () => {
+    const r = await new Promise<{ code: number; out: string }>((done) => {
+      const p = spawn(process.execPath, [script, "remember", "neuron에", "바로", "쓰는", "사실"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat" }, stdio: ["ignore", "pipe", "ignore"] });
+      let out = "";
+      p.stdout.on("data", (d) => { out += d; });
+      p.on("close", (c) => done({ code: c ?? 1, out }));
+    });
+    expect(r.code).toBe(0);
+    expect(nst.calls).toContain(`add ${DB} Bearer t`);
+    expect(nst.scopes).toContain("write");
+    expect(st.calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
+    nst.down = true; nst.calls = [];
+    const down = await new Promise<number>((done) => spawn(process.execPath, [script, "remember", "neuron이", "못", "받는", "사실"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat" }, stdio: "ignore" }).on("close", (c) => done(c ?? 1)));
+    expect(down).toBe(1);
+    expect(st.calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
   });
 
   it("neuron이 못 읽으면 지금 원천에서 읽고, 까닭을 시작 글과 기록 줄(fellBack)에 남긴다(조용히 돌아가지 않는다)", async () => {

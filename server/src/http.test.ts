@@ -48,6 +48,14 @@ describe("HTTP 부르는 쪽", () => {
     expect([gz.headers.get("content-encoding"), plain.headers.get("content-encoding")]).toEqual(["gzip", null]);
     expect(await gz.json()).toEqual(await plain.json());
   });
+
+  it("메모리 들이기는 관계 칸을 행 id 목록으로 바로잡아 두고, id가 아닌 관계 값은 400으로 막는다", async () => {
+    const book = "book-rel", put = (values: Record<string, unknown>) => call(serviceKey, "PUT", `/v1/memory/${book}`, { intro: "", rows: [{ id: "fact-1", title: "사실", values: {} }, { id: "bundle-1", title: "묶음", values }] });
+    expect((await put({ 종류: "묶음", "묶는 것": [{ id: "fact-1", title: "사실", values: {} }, "fact-2"] })).status).toBe(200);
+    const items = (await (await call(serviceKey, "GET", "/v1/items")).json()) as { items: { id: string; body: { values?: Record<string, unknown> } }[] };
+    expect(items.items.find((i) => i.id === "bundle-1")?.body.values?.["묶는 것"]).toEqual(["fact-1", "fact-2"]);
+    expect((await put({ "묶는 것": [{ title: "id 없음" }] })).status).toBe(400);
+  });
 });
 
 describe("웹 껍데기", () => {
