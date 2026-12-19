@@ -580,6 +580,15 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return done ? { ok: true } : { ok: false, blocked: true, reason: `구성원이 아니에요: ${who}` };
     },
     /**
+     * 구성원 빼기(서비스 열쇠만): 번호 줄·역할을 걷고 열쇠를 끊는다. 구성원 행과 그가 남긴 기록은 둔다(Emer 사본이 걷는 것과 같은 걸음).
+     * 이은 조직은 Emer가 구성원을 정하니 막는다
+     */
+    async dropMember(c: Caller, who: string): Promise<{ ok: true } | { ok: false; blocked: true; reason: string }> {
+      if (c.who !== undefined || c.scope !== undefined) return { ok: false, blocked: true, reason: "구성원은 조직의 서비스 열쇠로만 빼요" };
+      if (await emer.linked(c.org)) return { ok: false, blocked: true, reason: EMER_MANAGED };
+      return (await emer.dropMember(c.org, who)) ? { ok: true } : { ok: false, blocked: true, reason: `구성원이 아니에요: ${who}` };
+    },
+    /**
      * 확인표 → 부르는 쪽: 번호가 이어진 조직이 하나면 그 조직, 여럿이면 org로 골라야 한다(짐작하지 않는다).
      * 확인표의 사람·에이전트가 구성원의 종류와 다르면 막는다. scope read면 읽기만.
      * token(확인표 원문)이 있으면 먼저 그 orgs 줄로 Emer 조직 사본을 맞추고(조직 정본 걸음 4), 부르는 쪽에 실어 판정 때 Emer를 읽게 한다.

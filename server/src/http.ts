@@ -391,6 +391,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
           const r = await d.memberNumber(caller, who, n.number);
           return send(res, blockedCode(r), r);
         }
+        if (!mb[2] && req.method === "DELETE") { const r = await d.dropMember(caller, who); return send(res, blockedCode(r), r); }
         if (!mb[2] && req.method === "PUT") {
           const v = memberIn(await json(req));
           if (typeof v === "string") return send(res, 400, { error: v });

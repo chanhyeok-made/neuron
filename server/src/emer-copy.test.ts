@@ -52,6 +52,21 @@ it("잇기는 Emer 조직을 읽어 맞대고, Emer에 없는 번호 있는 구�
   expect((await d.me({ org: o2 })).org).toMatchObject({ emer: "e2" });
 });
 
+it("잇기 전에 Emer에 없는 구성원은 서비스 열쇠로 빼고 이을 수 있다: 번호 줄·역할·열쇠를 걷고, 이은 뒤에는 빼지 않는다", async () => {
+  const f = await d.foundOrg(N2, "뺄 구성원이 있는 조직");
+  if (!f.ok) throw new Error(f.reason);
+  const o2 = f.org;
+  expect(await d.putMember({ org: o2 }, "bot", "agent", [{ scope: "org", role: "edit" }])).toMatchObject({ ok: true });
+  expect(await d.memberNumber({ org: o2 }, "bot", N3)).toEqual({ ok: true });
+  expect(await d.dropMember({ org: o2, who: "owner" }, "bot")).toMatchObject({ ok: false, blocked: true });
+  expect(await d.dropMember({ org: o2 }, "nobody")).toMatchObject({ ok: false, blocked: true });
+  expect(await d.dropMember({ org: o2 }, "bot")).toEqual({ ok: true });
+  expect((await d.members({ org: o2 })).find((m) => m.who === "bot")).toMatchObject({ role: null, number: null });
+  next2 = { ok: true, org: { id: "e2", name: "n", members_rev: 7, members: [{ number: N2, role: "owner", kind: "person" }] } };
+  expect(await d.linkEmerOrg({ org: o2 }, "e2", TOK)).toEqual({ ok: true });
+  expect(await d.dropMember({ org: o2 }, "owner")).toEqual({ ok: false, blocked: true, reason: EMER_MANAGED });
+});
+
 it("orgs 칸이 없으면 모름이라 사본을 두고, 빈 목록이면 이 번호의 구성원 줄을 걷는다(구성원 행은 남는다)", async () => {
   expect(await caller(person())).toMatchObject({ ok: true, caller: { org, who: "owner", assertion: TOK } });
   expect(reads).toBe(0);

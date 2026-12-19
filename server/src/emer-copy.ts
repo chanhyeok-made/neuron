@@ -127,6 +127,12 @@ export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader) {
     },
     /** 이 조직이 Emer에 이어졌나(표 없는 쓸기가 미룰 조직을 가른다) */
     linked: async (org: string) => (await linkOf(org)) !== null,
+    /** 구성원 하나의 조직 줄(번호·역할·열쇠)을 걷는다. 구성원이 아니면 false */
+    dropMember: (org: string, who: string) => asOrg(org, async (s) => {
+      if (!(await s.query("select 1 from members where org_id = $1 and who = $2", [org, who])).length) return false;
+      await dropWho(s, org, who);
+      return true;
+    }),
     /**
      * 사람 로그인의 userinfo orgs 줄을 사본과 맞댄다(로그에 남겨 두 읽기 길이 같은 판을 싣는지 본다). 이은 조직만 낸다.
      * rev는 사본이 마지막으로 GET /org/{id}에서 읽은 members_rev(아직 안 읽었으면 null)
