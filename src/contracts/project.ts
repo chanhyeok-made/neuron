@@ -22,13 +22,8 @@ export type ProjectRecord = { id: ProjectId; name: string; home: PartRef; repo?:
   excludes?: readonly RuleExclude[];
   /** 받는 묶음(같은 칸의 `묶음:<묶음 행 id>[; 번호=…]` 줄, domain/receives): 이름 붙인 묶음의 받는 줄·빼기 줄을 받는다. 자리 자기 줄이 묶음보다 좁다(걸음 4.5) */
   bundles?: readonly BundleUse[];
-  /** 그리기(칸 "그리기", 걸음 4 자리 넘기기): 비거나 "지금"이면 지금 원천에서 읽고, "neuron"이면 문서를 neuron에서 먼저 읽는다. 모르는 값은 drawError에 까닭을 싣는다(지금 길로 그리고 시작 글에 알린다).
-   * 지금 길을 걷을 때(걸음 8) 칸과 함께 없앤다 */
-  draw?: "neuron"; drawError?: string };
+};
 
-/** 목록 칸 "그리기"에 적는 말: 지금 원천(기본, 빈칸과 같다) · neuron 먼저 */
-export const DRAW_NOW = "지금";
-export const DRAW_NEURON = "neuron";
 
 /** 목록 칸 "종류"에 적는 말: 선반 */
 export const SHELF_KIND = "선반";
@@ -101,15 +96,13 @@ export interface ProjectStore {
   /** 목록에 묶음 행(종류 묶음, .dna 없음)을 더하고 그 id를 돌려준다. add와 같은 키만 된다 */
   addBundle?(name: string): Promise<Result<{ id: ProjectId }>>;
   /** 목록에 새 프로젝트 행을 더하고 그 id(프로젝트 id)를 돌려준다. 목록에 쓸 수 있는 키(설정 키)로 연 목록에만 있다. number를 주면 칸 "번호"에 적는다(칸이 없으면 먼저 더한다) */
-  add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError" | "excludes" | "bundles" | "draw" | "drawError">): Promise<Result<{ id: ProjectId }>>;
+  add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError" | "excludes" | "bundles">): Promise<Result<{ id: ProjectId }>>;
   /** 그 행의 "읽는 프로젝트"를 통째로 바꾼다(dna rules grant|revoke). 목록에 쓸 수 있는 키만 된다: 읽는 쪽 키는 목록을 고치지 못해 원천이 막는다 */
   setReads?(id: ProjectId, reads: readonly ProjectId[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 문서"를 통째로 바꾼다(dna project-docs). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setGrants?(id: ProjectId, grants: readonly DocGrant[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 선반"을 통째로 바꾼다(dna receive). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setReceives?(id: ProjectId, receives: readonly Receive[], excludes?: readonly RuleExclude[], bundles?: readonly BundleUse[]): Promise<Result<Record<never, never>>>;
-  /** 그 행의 "그리기"를 바꾼다(dna project draw, 걸음 4 자리 넘기기와 되돌리기). 값은 DRAW_NOW·DRAW_NEURON만. 걸음 8에 칸과 함께 걷는다 */
-  setDraw?(id: ProjectId, draw: typeof DRAW_NOW | typeof DRAW_NEURON): Promise<Result<Record<never, never>>>;
 }
 
 /** 선언과 목록의 어긋남(순수): 선언의 project.id·name·intent.home이 목록 행과 다르면 한 줄씩. 목록이 정본이라 선언을 고치라고 말한다 */

@@ -64,7 +64,7 @@ import type { EvalModel } from "./evals/ports";
 import { OPENROUTER_BASE_ENV, OPENROUTER_KEY_ENV, openRouterModel } from "./evals/adapters/openrouter";
 import type { MachineGauge, MutationSource, TestRunner } from "./testaudit/ports";
 
-import { atFor, remoteFor, sourceDocsFor, sourceFor, sourceKeyOf } from "./source-access";
+import { atFor, remoteFor, snapshotted, sourceDocsFor, sourceFor, sourceKeyOf } from "./source-access";
 import { sourcePlaces } from "./setup/adapters/source-places";
 import { canonicalPlaceRoot } from "./setup/adapters/place-roots";
 import { placesFailure } from "./setup/domain/trusted-places";
@@ -127,10 +127,17 @@ export function neuronStoreSourceFor(env: Env, why?: string, keyEnv?: string): (
   return storeSource({ send, at: { where: a.url, conf: why ? { why } : {} }, waitMs: 0, name: "neuron 원천" });
 }
 
-/** 넘긴 자리의 prepare가 문서를 먼저 읽는 neuron(걸음 4): 읽은 문서는 지금 원천 포트처럼 시작 낭비 기록(START_LEDGER)에 남긴다 */
-export function neuronSeatDocsFor(env: Env): DocSource | { error: string } {
-  const n = neuronDocsFor(env);
-  return "error" in n ? n : ledgeredDocs(n, env[START_LEDGER_ENV])!;
+/**
+ * 자리 prepare가 문서를 읽는 neuron(걸음 8 읽기 넘김): inner(재기 감싸개)를 neuron 읽기 바로 위에 두고, 그 위에 지금 원천과 같은 기기 사본 층을 씌운다
+ * (neuron이 잠깐 막히면 지난 사본으로 연다). 사본 자리는 neuron 주소와 이 번호로 가른다: 같은 번호면 neuron이 보이는 것이 같다(확인표는 띄울 때마다 새로 받는다).
+ * 읽은 문서는 지금 원천 포트처럼 시작 낭비 기록(START_LEDGER)에 남긴다
+ */
+export function neuronSeatDocsFor(env: Env, inner: (d: DocSource) => DocSource = (d) => d): DocSource | { error: string } {
+  const a = neuronAccessFor(env, "read");
+  if ("error" in a) return a;
+  const number = env[assembly().phone.env.number];
+  const copied = snapshotted(inner(neuronSource(neuronGet(a.url, a.bearer))), a.url, number ? `number:${number}` : env[assembly().phone.env.assertionKey] ?? "", null);
+  return ledgeredDocs(copied, env[START_LEDGER_ENV])!;
 }
 
 /** neuron 서버 그리기를 부르는 길(걸음 2 ②, render diff --server): 그리기는 읽기만 하니 읽기 확인표로 */

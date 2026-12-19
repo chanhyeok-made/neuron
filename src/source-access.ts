@@ -5,7 +5,7 @@ import { nodeSnapshots, snapshotDocs, snapshotRemote, snapshotScope, stampBook, 
 import { type DocSourceConfig, sourceOf } from "./setup/domain/config";
 import { harnessEnvOf } from "./setup/domain/hook-io";
 import type { SourceAdmin, SourceStore } from "./setup/domain/source-schema";
-import type { Remote, Source, SourceKeyInfo } from "./setup/ports";
+import type { DocSource, Remote, Source, SourceKeyInfo } from "./setup/ports";
 
 /**
  * 원천에 닿는 길(키·주소·어댑터·사본): 조직 값(ORG)을 읽지 않는다. 조직 값을 아직 주지 않은 문(home new)도 이 길로 원천을 세운다.
@@ -67,10 +67,18 @@ export function sourceDocsFor(s: DocSourceConfig, env: Env) {
   const at = sourceFor(s, env);
   if (!at) return null;
   const { source: http, origin, key } = at;
-  if (!snapshots) return http;
-  const dir = `${snapshots.dir.replace(/\/+$/, "")}/${snapshotScope(origin, key, keyIdOf(env, key))}`;
+  return snapshotted(http, origin, key, keyIdOf(env, key));
+}
+
+/**
+ * 문서 포트 하나에 기기 사본 층을 씌운다(사본을 정했을 때만): 원천 주소와 키(또는 시도를 넘어 같은 이름)로 자리를 가른다.
+ * 지금 원천과 neuron 읽기가 같은 층을 지난다: 원천이 잠깐 막히면 지난 사본으로 열고(onStale), 정책이 허락하면 묻지 않고 사본으로 답한다(onServed)
+ */
+export function snapshotted<D extends DocSource>(docs: D, origin: string, key: string, keyId: string | null): D | DocSource {
+  if (!snapshots) return docs;
+  const dir = `${snapshots.dir.replace(/\/+$/, "")}/${snapshotScope(origin, key, keyId)}`;
   const stampBookOf = books.get(dir) ?? books.set(dir, stampBook()).get(dir)!;
-  return snapshotDocs(http, nodeSnapshots(dir), snapshots.policy, { stampBook: stampBookOf, ...(snapshots.onStale ? { onStale: snapshots.onStale } : {}), ...(snapshots.onServed ? { onServed: snapshots.onServed } : {}) });
+  return snapshotDocs(docs, nodeSnapshots(dir), snapshots.policy, { stampBook: stampBookOf, ...(snapshots.onStale ? { onStale: snapshots.onStale } : {}), ...(snapshots.onServed ? { onServed: snapshots.onServed } : {}) });
 }
 
 /** 바깥 글 읽기(훅 묶음): 사본을 정했으면 그 자리의 remote 폴더 사본 층을 지난다(키 없이 받는 글이라 키마다 가르지 않는다). 사본은 부를 때 본다(포트를 사본을 정하기 전에 만든다) */

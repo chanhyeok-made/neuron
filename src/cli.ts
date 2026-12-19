@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | project draw <id> <neuron|지금> | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to dna] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
+ * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to dna] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
  * 인자를 읽고 → 조립 지점에서 포트를 받아 → 쓰임새를 부르고 → 글로 알리기만 한다
  */
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
@@ -84,7 +84,7 @@ import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSou
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfRemember, withShelves } from "./setup/use-cases/shelves";
 import { bundlesText, excludesText, receivesText } from "./setup/domain/receives";
 import { RECEIVE_DEPTHS } from "./contracts/project";
-import { DOC_ACCESS, DRAW_NEURON, DRAW_NOW, PLACE_ACCESS, type DocGrant, type ProjectRecord } from "./contracts/project";
+import { DOC_ACCESS, PLACE_ACCESS, type DocGrant, type ProjectRecord } from "./contracts/project";
 import { newProject, newProjectSay } from "./setup/use-cases/new-project";
 import type { NewProjectJson } from "./contracts/project";
 import { initUndoneSay, undoable } from "./setup/use-cases/init-undo";
@@ -92,9 +92,9 @@ import { INIT_TRAIL_DIR, initOnSource } from "./setup/use-cases/init-source";
 import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTargetsOf, fixFields, newConfigFile, codeRootsOf, ignoreModules, dnaPlacesOf, repoKeyGaps, makeHome, mintRepoKey, nameOf, repoKeyName, REPO_KEY_DAYS, DNA_SHARED_DOCS, SETUP_KEY_NAME, setupKeyWork, PIN_TOUCHES, initsWithSetupKey, pinDna, withFeedback, withProducts, withSession, withDocPart, type DocPart, writeInitConfig } from "./setup/use-cases/init";
 import { runDerive } from "./setup/use-cases/derive";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
-import { renderDiff } from "./setup/use-cases/render-diff";
+import { neuronPath, renderDiff } from "./setup/use-cases/render-diff";
 import { approveHooks } from "./setup/use-cases/hook-approve";
-import { drawChoice, drawSay, type DrawTrace, neuronFirst, neuronWithin } from "./setup/use-cases/draw-switch";
+import { drawSay, type DrawTrace, neuronTraced, neuronWithin } from "./setup/use-cases/draw-switch";
 import { NOTICE_MS, noticeHookApprovals } from "./setup/use-cases/hook-notice";
 import { TOOL_HOOK_KINDS } from "./setup/domain/hook-items";
 import type { DocSourceConfig } from "./setup/domain/source-config";
@@ -191,7 +191,7 @@ if (words[0] === "prepare" && has("hook")) {
 }
 // 모르는 --이름은 버리지 않고 멈춘다(contracts/cli.ts): 버리면 엉뚱한 곳에 써도 잘됐다고 답한다
 // 쓰는 법만 묻는 것(--help, -h)은 어느 명령이든 아무것도 바꾸지 않고 답한다(2026-11-06 한 소비 저장소: update --help가 실제 올리기를 돌렸다)
-const USAGE = "명령: init | boot <하네스> <때> [async] | ci <check|update|merge|wake|publish> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] | memory <start|context|end|mcp> [--book <책 id>] (책 id는 --book이나 NEURON_MEMORY_BOOK) | requires [<하네스>|--tools] [--json] | project [--json] | project draw <id> <neuron|지금> | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out 폴더] | leak <규칙 id> --cause <까닭> [--at <샌 때>] [--ref <본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review | routine <이름> | retro | skills [upstream] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes 글] [--repo owner/name] | propose list | propose show <id> | propose close <id> --notes 글 | feedback <제목> --kind <종류> [--link 주소] [--notes 글] [--to dna] | recheck [의도 id [바뀐 의도 id]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title 제목 --why 까닭 | intent edit|retire|record <id> --why 까닭 [--approval 대화#차례] [--said 대화#차례 [--said-via 전달대화#차례]] | intent log [<id>|init|seed] | said [<대화>#<차례> --not-rule --why 까닭 | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   (--root 루트 --config 선언 파일)";
+const USAGE = "명령: init | boot <하네스> <때> [async] | ci <check|update|merge|wake|publish> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] | memory <start|context|end|mcp> [--book <책 id>] (책 id는 --book이나 NEURON_MEMORY_BOOK) | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out 폴더] | leak <규칙 id> --cause <까닭> [--at <샌 때>] [--ref <본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review | routine <이름> | retro | skills [upstream] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes 글] [--repo owner/name] | propose list | propose show <id> | propose close <id> --notes 글 | feedback <제목> --kind <종류> [--link 주소] [--notes 글] [--to dna] | recheck [의도 id [바뀐 의도 id]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title 제목 --why 까닭 | intent edit|retire|record <id> --why 까닭 [--approval 대화#차례] [--said 대화#차례 [--said-via 전달대화#차례]] | intent log [<id>|init|seed] | said [<대화>#<차례> --not-rule --why 까닭 | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   (--root 루트 --config 선언 파일)";
 if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); process.exit(0); }
 const unknown = unknownOptions(words[0], argv);
 if (unknown.length && words[0] === "places") { writeSync(1, `${JSON.stringify(placesFailure([{ code: "invalid-input", reason: unknown.join("; ") }]))}\n`); process.exit(1); }
@@ -973,21 +973,19 @@ if (cmd === "fields" && words.length === 1) {
 // prepare: 세션 자리를 열 때 커밋하지 않는 지시 글을 원천에서 세운다(세션 설정의 프로젝트가 이 자리일 때만). 자리를 세우는 쪽(설정 스크립트·hoist·시작 훅)이 부른다.
 // --hook: 시작 훅으로 불렸다. 하네스가 지시 파일을 이미 읽은 뒤라 이번에 처음 세운 지시 글은 시작 글로도 싣고, 실패해도 세션을 막지 않는다
 /**
- * 그리기 길(걸음 4 자리 넘기기, use-cases/draw-switch): 이 자리 프로젝트 행의 칸 "그리기"가 neuron이면 문서를 neuron에서 먼저 읽는다.
+ * 그리기 길(use-cases/draw-switch): 문서는 neuron에서만 읽는다(기기 사본 층을 지나고, 읽기마다 상한·까닭을 t에 남긴다).
  * neuron 길(확인표)은 세션 안의 시작 훅에만 있다(자리 지기의 답, 대화 14022255431fa9c1a42e 차례 2): 없으면 지금 원천으로 그리고 까닭(no-access)을 남긴다
  */
-async function drawOf(): Promise<{ t: DrawTrace; neuron?: Exclude<ReturnType<typeof neuronSeatDocsFor>, { error: string }> }> {
-  const id = given?.id ?? config.project.id;
-  if (!id || !config.intent) return { t: drawChoice(undefined) };
-  const got = given ? { ok: true as const, project: given } : await (projectStoreFor(config.intent.source, process.env)?.get(id) ?? Promise.resolve({ ok: false as const, error: "프로젝트 목록을 읽을 키가 없어요" }));
-  const t = got.ok ? drawChoice(got.project) : drawChoice(null, got.error);
-  if (t.via !== "neuron") return { t };
-  const n = neuronSeatDocsFor(process.env);
+function drawOf(): { t: DrawTrace; neuron?: Exclude<ReturnType<typeof neuronSeatDocsFor>, { error: string }> } {
+  if (!config.intent) return { t: { via: "now", fellBack: 0 } };
+  const t: DrawTrace = { via: "neuron", fellBack: 0 };
+  const n = neuronSeatDocsFor(process.env, (d) => neuronTraced(d, t));
+  // @until 2027-01-31 원천 키 걷기(설계 95cb1896 걷기 넷째): 확인표 없는 prepare(사람이 손으로 부름·CI)는 지금 원천으로 그린다. 쓰기 정본을 neuron으로 옮기면 걷는다
   return "error" in n ? { t: { via: "now", fallback: "no-access", detail: n.error, fellBack: 0 } } : { t, neuron: n };
 }
 /** 세션 설정의 프로젝트가 이 자리면 지시 글을 세운다(prepare와 run이 같이 쓴다). 멈춰도 까닭을 돌려준다 */
 async function prepareHere(files: typeof ports.files = ports.files, trace = true) {
-  const { t: draw, neuron } = await drawOf();
+  const { t: draw, neuron } = drawOf();
   const read = sessionRead;
   // 이 훅을 부른 하네스(하네스 계약): 늦게 세운 지시 글을 어느 파일에서 골라 어떤 모양으로 낼지 정한다
   const harness = harnessOf(process.env[HARNESS_ENV], read.kind === "ok" ? read.config.harness : undefined, harnessIds());
@@ -1017,7 +1015,7 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
   let r: Awaited<ReturnType<typeof prepareProject>>;
   try {
-    r = await prepareProject(config, { ...ports, files, ...(neuron ? { docs: (src: DocSourceConfig) => neuronFirst(ports.docs(src), neuron, draw) } : {}) }, session, tools());
+    r = await prepareProject(config, { ...ports, files, ...(neuron ? { docs: (src: DocSourceConfig) => neuronPath(ports.docs(src), neuron) } : {}) }, session, tools());
     if (execution && r.partial) throw new Error("불변 실행 묶음은 부분 준비를 허용하지 않아요");
     if (execution && !has("hook") && !r.problems.length && !r.partial && !r.skipped && r.executionFiles && trace && read.kind === "ok") {
       const capturedDeclaration = declaredJsonOf(execution.version === 2 ? config : rawDeclared ?? null);
@@ -1728,17 +1726,6 @@ if (cmd === "render" && words[1] === "sync") {
   const verdicts = await runSelftest(checksOf(config), selftestPlaceFor(root, ownVersion(), join(tmpdir(), WORK_DIR), process.env, only), { launch: !has("no-launch") });
   console.log(has("json") ? JSON.stringify(verdicts, null, 2) : renderVerdicts(verdicts));
   process.exit(gather([verdictFindings(verdicts)]).blocks ? 1 : 0);
-} else if (cmd === "project" && sub === "draw") {
-  // 걸음 4 자리 넘기기(설계 문서 72592015): 목록 행의 "그리기"를 neuron(넘김)이나 지금(되돌리기)으로. 목록 주인(dna)의 원천 키로, 칸이 없으면 먼저 더한다. 걸음 8에 칸과 함께 걷는다
-  const [id, value] = words.slice(2);
-  if (!id || (value !== DRAW_NEURON && value !== DRAW_NOW)) fail([`쓰는 법: ${DNA_CLI} project draw <프로젝트 id> <${DRAW_NEURON}|${DRAW_NOW}>`]);
-  const store = projectStoreFor(config.intent?.source ?? HOME_SOURCE, process.env);
-  if (!store?.setDraw) fail([noKeySay(config.intent?.source ?? HOME_SOURCE, config.project.name)]);
-  const row = await store!.get(id!);
-  if (!row.ok) fail([row.error]);
-  const r = await store!.setDraw!(id!, value as typeof DRAW_NOW | typeof DRAW_NEURON);
-  if (!r.ok) fail([r.error]);
-  console.log(`${(row as { project: { name: string } }).project.name}(${id})의 그리기를 ${value}(으)로 바꿨어요. 원천 사본이 새로 받히는 다음 세션부터 써요(되돌리기: ${DNA_CLI} project draw ${id} ${value === DRAW_NEURON ? DRAW_NOW : DRAW_NEURON})`);
 } else if (cmd === "project" && sub === "fill") {
   // 빠진 필수 부분 채우기: 이 자리 프로젝트 DB(.dna)에 요구인데 없는 부분만 만든다(선언이 건 것·뺀 것은 두고). 그 자리의 원천 키로, 여러 번 돌려도 같다
   if (!declared.intent?.home) fail(["이 자리에 프로젝트 DB(intent.home)가 없어요"]);

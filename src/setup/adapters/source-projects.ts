@@ -7,7 +7,7 @@ import { DNA_PROJECT_LIST } from "../../contracts/org";
 import { PROJECT_LIST_FIELDS, type DocGrant, type ProjectRecord, type ProjectStore, type Receive, type RuleExclude } from "../domain/source-schema";
 import { grantsOf, grantsText } from "../domain/doc-grants";
 import { bundleOf, receivesFieldText, receivesOf } from "../domain/receives";
-import { BUNDLE_KIND, DRAW_NEURON, DRAW_NOW, SHELF_KIND, type Bundle, type BundleUse } from "../../contracts/project";
+import { BUNDLE_KIND, SHELF_KIND, type Bundle, type BundleUse } from "../../contracts/project";
 import type { DocSource, Source, SourceWrites } from "../ports";
 
 // 목록의 칸 이름은 dna 말(domain/source-schema PROJECT_LIST_FIELDS, dna 집을 세울 때도 같은 칸). 받는 문서의 판정은 domain/doc-grants
@@ -32,9 +32,7 @@ export function projectsOfRows(rows: readonly { id: string; title: string; value
     const rv = receivesOf(String(r.values[PROJECT_LIST_FIELDS.receives] ?? ""));
     const receives = rv.ok ? { ...(rv.receives.length ? { receives: rv.receives } : {}), ...(rv.excludes?.length ? { excludes: rv.excludes } : {}), ...(rv.bundles?.length ? { bundles: rv.bundles } : {}) } : { receivesError: rv.error };
     // 그리기(걸음 4 스위치): 비거나 "지금"이면 기본(지금 원천), 모르는 값은 까닭만 싣는다(조용히 지금 길로 넘어가지 않게 prepare가 시작 글에 알린다)
-    const dw = String(r.values[PROJECT_LIST_FIELDS.draw] ?? "").trim();
-    const draw = !dw || dw === DRAW_NOW ? {} : dw === DRAW_NEURON ? { draw: "neuron" as const } : { drawError: `그리기 "${dw}"를 몰라요(비우거나 "${DRAW_NOW}"·"${DRAW_NEURON}")` };
-    return home ? [{ id: r.id, name: r.title.trim(), home, ...(repo ? { repo } : {}), ...(number ? { number } : {}), ...(reads.length ? { reads } : {}), ...grants, ...kind, ...receives, ...draw }] : [];
+    return home ? [{ id: r.id, name: r.title.trim(), home, ...(repo ? { repo } : {}), ...(number ? { number } : {}), ...(reads.length ? { reads } : {}), ...grants, ...kind, ...receives }] : [];
   });
 }
 
@@ -128,13 +126,6 @@ export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST,
         const f = await ensureText(name);
         if (!f.ok) return f;
         const r = await write.set(id, { [name]: receivesFieldText(receives, excludes, bundles) });
-        return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
-      },
-      async setDraw(id: string, draw: typeof DRAW_NOW | typeof DRAW_NEURON) {
-        const name = PROJECT_LIST_FIELDS.draw;
-        const f = await ensureText(name);
-        if (!f.ok) return f;
-        const r = await write.set(id, { [name]: draw });
         return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
       },
     } : {}),

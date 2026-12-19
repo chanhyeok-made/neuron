@@ -94,15 +94,6 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     const rows = [{ id: "R", title: "review", values: { ".dna": "HR", "읽는 프로젝트": [{ id: "P1", title: "demo", values: {} }, "P2"] } }, { id: "P1", title: "demo", values: { ".dna": "H1", "읽는 프로젝트": [] } }];
     expect(projectsOfRows(rows)).toEqual([{ id: "R", name: "review", home: "HR", reads: ["P1", "P2"] }, { id: "P1", name: "demo", home: "H1" }]);
   });
-  it("그리기 칸: 비거나 지금이면 싣지 않고, neuron이면 draw, 모르는 값은 그 행에 까닭만 싣는다", () => {
-    const rows = [["A", ""], ["B", "지금"], ["C", "neuron"], ["D", "서버"]].map(([id, v]) => ({ id: id!, title: id!.toLowerCase(), values: { ".dna": `H${id}`, 그리기: v } }));
-    expect(projectsOfRows(rows)).toEqual([
-      { id: "A", name: "a", home: "HA" },
-      { id: "B", name: "b", home: "HB" },
-      { id: "C", name: "c", home: "HC", draw: "neuron" },
-      { id: "D", name: "d", home: "HD", drawError: '그리기 "서버"를 몰라요(비우거나 "지금"·"neuron")' },
-    ]);
-  });
   it("묶음 행(종류 묶음)은 프로젝트가 아니고 묶음으로만 오며(.dna가 있어도), 자리의 묶음 줄은 bundles로 싣는다", () => {
     const B = "2c6bb829-0b7e-4c1a-9a51-6f2f1a0c9d11";
     const rows = [
@@ -133,16 +124,6 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
       expect(added).toEqual(has ? [] : [["L", [{ name: "받는 문서", type: "text" }]]]);
       expect(set).toEqual([["S", { "받는 문서": "doc-aaaa-1:read\ndoc-bbbb-2:tail" }]]);
     }
-  });
-  it("그리기 쓰기: 칸이 없으면 글 칸을 먼저 더하고 값을 쓴다(넘기기·되돌리기)", async () => {
-    const added: unknown[] = [];
-    const set: unknown[] = [];
-    const read: DocSource = { read: async () => ({ ok: true as const, revision: 1, body: "", title: "프로젝트", fields: [], children: [], parent: null }) } as unknown as DocSource;
-    const store = sourceProjects(read, "L", undefined, { addFields: async (db: string, f: unknown) => { added.push([db, f]); return { ok: true }; }, set: async (id: string, v: unknown) => { set.push([id, v]); return { ok: true }; } } as never);
-    expect(await store.setDraw!("S", "neuron")).toEqual({ ok: true });
-    expect(await store.setDraw!("S", "지금")).toEqual({ ok: true });
-    expect(added).toEqual([["L", [{ name: "그리기", type: "text" }]], ["L", [{ name: "그리기", type: "text" }]]]);
-    expect(set).toEqual([["S", { 그리기: "neuron" }], ["S", { 그리기: "지금" }]]);
   });
   it("목록 행을 프로젝트로 읽고, .dna가 빈 행은 건너뛴다", () => {
     expect(projectsOfRows(listed)).toEqual([{ id: "P1", name: "demo", home: "H1", repo: "o/demo" }, { id: "P2", name: "other", home: "H2" }]);

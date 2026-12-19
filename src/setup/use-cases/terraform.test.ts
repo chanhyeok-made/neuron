@@ -19,7 +19,8 @@ const hookRun = (prefix: string, arg: string) => new RegExp(`${esc(prefix)}${esc
 import { readSnapshot, snapshotOf } from "../../intent/format";
 import type { DocSource, Files, Ports } from "../ports";
 import { applyProject, captured, checkProject, planProject, prepareProject } from "./terraform";
-import { drawChoice, neuronFirst } from "./draw-switch";
+import { type DrawTrace, neuronTraced } from "./draw-switch";
+import { neuronPath } from "./render-diff";
 import { SHARED_DIR } from "../domain/session-files";
 import { runsBare } from "../../contracts/cli";
 import { globRegex } from "../domain/glob";
@@ -111,21 +112,24 @@ describe("세우기", () => {
     cap.files.remove(".neuron/agent.mjs");
     expect([cap.files.read(".neuron/agent.mjs"), cap.files.list(".").includes(".neuron/agent.mjs"), fs.all[".neuron/agent.mjs"]]).toEqual([null, false, "// 받은 꾸러미가 지은 입구"]);
   });
-  it("넘긴 자리(걸음 4, neuron 먼저 읽기)는 지금 길과 같은 파일(입구·지시 글·훅)을 세우고, neuron이 막혀도 같은 파일을 세우며 까닭을 남긴다(시작 증거는 같은 입구가 낸다)", async () => {
+  it("자리 prepare는 문서를 neuron에서만 읽어 지금 길과 같은 파일(입구·지시 글·훅)을 세우고, neuron이 막히면 지금 원천으로 돌아가지 않고 까닭을 남긴다", async () => {
     const seat = { ".neuron/agent.mjs": "// 받은 꾸러미가 지은 입구" };
     const now = memory({ ...seat }), viaNeuron = memory({ ...seat }), down = memory({ ...seat });
     const nowSeen: string[] = [];
     const nowDocs: DocSource = { read: async (id) => { nowSeen.push(id); return { ok: true, body: PRINCIPLES, revision: 1 }; } };
     expect((await prepareProject(config, ports(now, docs(1)), {})).problems).toEqual([]);
-    const t = drawChoice({ draw: "neuron" });
-    const r = await prepareProject(config, { ...ports(viaNeuron, null), docs: () => neuronFirst(nowDocs, docs(1), t) }, {});
+    const t: DrawTrace = { via: "neuron", fellBack: 0 };
+    const r = await prepareProject(config, { ...ports(viaNeuron, null), docs: () => neuronPath(nowDocs, neuronTraced(docs(1), t)) }, {});
     expect([r.problems, viaNeuron.all, nowSeen, t]).toEqual([[], now.all, [], { via: "neuron", fellBack: 0 }]);
-    const t2 = drawChoice({ draw: "neuron" });
+    const t2: DrawTrace = { via: "neuron", fellBack: 0 };
     const off: DocSource = { read: async () => ({ ok: false, error: "ECONNREFUSED", cause: "network" }) };
-    const r2 = await prepareProject(config, { ...ports(down, null), docs: () => neuronFirst(nowDocs, off, t2) }, {});
-    expect([r2.problems, down.all]).toEqual([[], now.all]);
-    expect(t2).toMatchObject({ via: "neuron", fallback: "unreachable", fellBack: nowSeen.length });
-    expect(nowSeen.length).toBeGreaterThan(0);
+    const r2 = await prepareProject(config, { ...ports(down, null), docs: () => neuronPath(nowDocs, neuronTraced(off, t2)) }, {});
+    expect(nowSeen).toEqual([]);
+    expect(t2).toMatchObject({ via: "neuron", fallback: "unreachable" });
+    expect(t2.fellBack).toBeGreaterThan(0);
+    // 사본 층이 없으니(이 시험) 지난 사본도 없다: 지금 원천 글로 같은 파일을 세우지 않고 분명히 실패한다
+    expect([r2.problems.length, down.all === now.all]).toEqual([1, false]);
+    expect(r2.problems[0]).toContain("ECONNREFUSED");
   });
   it("graph는 검사가 본 것(세울 사본을 얹은 저장소)에서 짓는다: 사본이 없는 CI 클론에서도 의도·관계 이름·글·자리가 나온다(2026-11-09 디스크만 읽어 0개였던 일)", async () => {
     const fs = memory();
