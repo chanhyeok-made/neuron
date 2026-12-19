@@ -14,10 +14,11 @@ export const START_LEDGER_ENV = "DNA_START_LEDGER";
 
 /**
  * 기록 한 줄(JSON 한 줄). 원천 문서 하나를 받은 때마다: doc(받은 문서 id) · superseded(받은 행 가운데 쓰는 중이 아닌 행 수, 아는 쪽만).
+ * by: dna 명령의 문서 포트가 받은 줄이면 "command"(세션 잇기가 받은 줄엔 없다).
  * 메모리를 시작 글에 실은 때(세션 잇기): memory(실은 몫의 바이트) · index(자르기 전 색인 글자 수)
  * 메모리를 읽은 길(세션 잇기, 걸음 8의 2): via(neuron 먼저 읽기를 골랐나, 아니면 now) · fallback(neuron에서 못 읽어 지금 원천으로 돌아간 까닭, 재기 칸 DRAW_FALLBACKS의 말)
  */
-export type StartLedgerLine = { doc?: string; superseded?: number; memory?: number; index?: number; via?: "now" | "neuron"; fallback?: string };
+export type StartLedgerLine = { doc?: string; by?: "command"; superseded?: number; memory?: number; index?: number; via?: "now" | "neuron"; fallback?: string };
 
 /** 시작 글의 낭비(숫자만). 이름은 부탁한 쪽이 정한 속성 이름 그대로다(바꾸면 부탁한 쪽에 알린다) */
 export type StartWaste = {
@@ -27,6 +28,8 @@ export type StartWaste = {
   bytes_memory: number;
   /** 이 시작에서 메모리 원천을 받은 횟수 */
   memory_reads: number;
+  /** 그중 dna 명령(문서 포트, 기록 줄의 by: "command")이 받은 수: 있을 때만(두 번 받은 시작에서 누가 더 받았나를 가른다, 2026-12-19) */
+  memory_reads_cmd?: number;
   /** 받은 행 가운데 이미 대체된(쓰는 중이 아닌) 행 수 */
   superseded_rows: number;
   /** 시작 글에 겹쳐 실린 줄 수(빈 줄을 뺀 줄을 앞뒤 빈칸 없이 견줘 처음 것 말고 다시 나온 수) */
@@ -64,11 +67,14 @@ export function startWasteOf(text: string, ledger: string, memoryDoc: string | n
   const drawn = memoryDoc ? lines.filter((l) => l.doc === memoryDoc && (l.via === "now" || l.via === "neuron")) : [];
   const fellBack = drawn.filter((l) => l.via === "neuron" && typeof l.fallback === "string" && l.fallback).length;
   const fallback = drawn.map((l) => l.fallback).find((f): f is string => typeof f === "string" && f.length > 0);
+  const memLines = memoryDoc ? lines.filter((l) => l.doc === memoryDoc) : [];
+  const byCommand = memLines.filter((l) => l.by === "command").length;
   return {
     ...(drawn.length ? { via: drawn.some((l) => l.via === "neuron") ? ("neuron" as const) : ("now" as const), ...(fallback ? { fallback } : {}), fellBack } : {}),
     bytes_total: new TextEncoder().encode(text).length,
     bytes_memory: sum("memory"),
-    memory_reads: memoryDoc ? lines.filter((l) => l.doc === memoryDoc).length : 0,
+    memory_reads: memLines.length,
+    ...(byCommand ? { memory_reads_cmd: byCommand } : {}),
     superseded_rows: sum("superseded"),
     duplicate_lines: duplicate,
     index_chars: sum("index"),

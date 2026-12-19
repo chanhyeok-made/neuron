@@ -22,6 +22,12 @@ describe("startWasteOf", () => {
     expect([w.memory_reads, w.superseded_rows, w.duplicate_lines]).toEqual([2, 53, 2]);
   });
 
+  it("메모리를 두 번 받으면 dna 명령(문서 포트)이 받은 몫을 따로 센다: 명령이 받지 않았으면 칸이 없다", () => {
+    const twice = [line({ doc: MEM, via: "neuron", superseded: 0 }), line({ doc: MEM, by: "command" }), line({ doc: "rules", by: "command" })].join("\n");
+    expect(startWasteOf("", twice, MEM)).toMatchObject({ memory_reads: 2, memory_reads_cmd: 1 });
+    expect(startWasteOf("", line({ doc: MEM, via: "neuron" }), MEM)).not.toHaveProperty("memory_reads_cmd");
+  });
+
   it("빈 줄은 겹친 줄로 세지 않고, 바이트는 UTF-8로 센다", () => {
     expect(startWasteOf("가\n\n\n나", "", null)).toMatchObject({ bytes_total: 9, duplicate_lines: 0 });
   });

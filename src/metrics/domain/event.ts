@@ -115,6 +115,8 @@ export type EventDraft = {
   bytes_total?: number;
   bytes_memory?: number;
   memory_reads?: number;
+  /** 그중 dna 명령(문서 포트)이 받은 수(세션 잇기가 아닌 쪽, 있을 때만) */
+  memory_reads_cmd?: number;
   superseded_rows?: number;
   duplicate_lines?: number;
   index_chars?: number;
@@ -256,7 +258,7 @@ export const SHAPE = {
     changed: { t: "int" }, docs: { t: "int" }, rows: { t: "int" }, bytes: { t: "int" }, always: { t: "int" }, indexed: { t: "int" }, pathRules: { t: "int" },
     exit: { t: "int" }, errors: { t: "int" }, notes: { t: "int" }, woke: { t: "int" }, served: { t: "int" }, checked: { t: "int" }, fellBack: { t: "int" }, httpStatus: { t: "int" }, dropped: { t: "pos" }, queued: { t: "pos" }, age: { t: "int" },
     files: { t: "int" }, same: { t: "int" }, differ: { t: "int" }, onlyNow: { t: "int" }, onlyNeuron: { t: "int" }, judged: { t: "int" }, judgeDiffer: { t: "int" }, missed: { t: "int" },
-    bytes_total: { t: "int" }, bytes_memory: { t: "int" }, memory_reads: { t: "int" }, superseded_rows: { t: "int" }, duplicate_lines: { t: "int" }, index_chars: { t: "int" },
+    bytes_total: { t: "int" }, bytes_memory: { t: "int" }, memory_reads: { t: "int" }, memory_reads_cmd: { t: "int" }, superseded_rows: { t: "int" }, duplicate_lines: { t: "int" }, index_chars: { t: "int" },
     rev: { t: "pos" },
     error: { t: "bool" }, sub: { t: "bool" }, merged: { t: "bool" }, cue: { t: "bool" }, again: { t: "bool" },
     said: { t: "re", re: SAID_REF },
@@ -310,7 +312,7 @@ export const SHAPE = {
     "correction.asked": [],
     "session.started": ["rules", "index", "chars", "start", "commit"],
     "session.ended": ["turns", "tokens", "calls"],
-    "session.start_waste": ["bytes_total", "bytes_memory", "memory_reads", "superseded_rows", "duplicate_lines", "index_chars", "via", "fallback", "fellBack"],
+    "session.start_waste": ["bytes_total", "bytes_memory", "memory_reads", "memory_reads_cmd", "superseded_rows", "duplicate_lines", "index_chars", "via", "fallback", "fellBack"],
     "turn.ended": ["turn", "calls", "tools", "tokens", "context", "grew"],
     "llm.called": ["tokens", "size", "stop"],
     "tool.called": ["tool", "name", "size", "error", "sub"],
