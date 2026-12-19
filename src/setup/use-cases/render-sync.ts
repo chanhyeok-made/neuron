@@ -9,9 +9,13 @@ import { HOOK_KIND, JUDGE_ITEMS } from "../domain/hook-items";
 import { NOTICE_ITEMS } from "../domain/hook-notice";
 import { JUDGES } from "../domain/judges";
 import type { HeadRows, ItemOut, RowsDoc } from "../domain/neuron-rows";
-import { canon, DOC_ITEM_KINDS } from "../domain/neuron-rows";
+import { canon, DOC_ITEM_KINDS, DOC_KIND, type DocHeadBody, MEMORY_BOOK_KIND } from "../domain/neuron-rows";
 import { linksByFrom, memoryImports, type SyncPart, syncPlan } from "../domain/neuron-sync";
-import { bundledCovers, docsOf, editableOf, layerOfTopic } from "../modules/intent";
+import { DNA_PROJECT_LIST } from "../../contracts/org";
+import { SHELF_KIND } from "../../contracts/project";
+import { PROJECT_LIST_FIELDS, type SourceStore } from "../domain/source-schema";
+import { projectFromParts } from "../domain/project-pack";
+import { bundledCovers, docsOf, editableOf, layerOfTopic, ORG_RULE_DOCS } from "../modules/intent";
 import type { DocSource, NeuronStore } from "../ports";
 
 /**
@@ -23,6 +27,8 @@ import type { DocSource, NeuronStore } from "../ports";
  * 받은 선반(목록 칸 "받는 선반")의 의도 문서와 메모리도 들인다: 그리기가 읽는 문서라서다(2026-12-09 선반을 받는 자리에서 빠져 diff가 멈췄다, 대화 3cec72ec98a0b3727e0f 차례 2).
  * 선반에는 따로 자리가 없어 받는 자리가 자기 키로 읽어 들인다(같은 글이면 같은 항목이라 여러 자리가 들여도 쓰기 0).
  * 그리기가 읽는 문서와 이 목록이 어긋나지 않는지는 render-sync.test가 모듈의 wants로 본다
+ * 조직 규칙의 주인 자리(dna 집 주인)는 dna 집의 프로젝트 목록도 행으로 들인다: 받는 선반·묶음·repos가 그 목록을 원천 포트로 읽고 쓰는데,
+ * 쓰기 정본이 neuron으로 넘어간 뒤(걸음 8) 목록이 neuron에 없어 "문서가 없어요"로 막혔다(2026-12-19 제보 6b5ecd35, 대화 ad7bab48ade1cf00161f)
  * 같은 문서가 두 모양으로 걸리면(선언 오류) 어느 쪽도 고르지 않고 멈춘다
  */
 export function syncParts(c: DnaConfig, covered: (doc: string) => boolean = () => true): SyncPart[] {
@@ -39,6 +45,7 @@ export function syncParts(c: DnaConfig, covered: (doc: string) => boolean = () =
     for (const d of docsOf(i)) if (own.has(d.doc) || !covered(d.doc)) add(d.doc, layerOfTopic(i, d.topic) === "context" ? "row" : "intent");
     add(i.home, "doc");
     add(i.changelog, "change");
+    if (ORG_RULE_DOCS.some((r) => own.has(r.doc))) add(DNA_PROJECT_LIST, "row");
     for (const s of i.shelves ?? []) {
       for (const d of s.docs) add(d.doc, d.layer === "context" ? "row" : "intent");
       add(s.memory, "memory");
@@ -54,7 +61,7 @@ export function syncParts(c: DnaConfig, covered: (doc: string) => boolean = () =
 }
 
 export type SyncResult =
-  | { ok: true; parts: number; written: number; same: number; linksAdded: number; linksRemoved: number; memory: { added: number; changed: number; same: number }; hooks: { written: number; same: number } }
+  | { ok: true; parts: number; parents?: number; written: number; same: number; linksAdded: number; linksRemoved: number; memory: { added: number; changed: number; same: number }; hooks: { written: number; same: number } }
   | { ok: false; unread: { doc: string; error: string }[] };
 
 const WHY = "걸음 2 자리마다: 자리 원천 들이기";
@@ -67,10 +74,68 @@ async function readDoc(source: DocSource, id: string): Promise<RowsDoc | { error
   return { id, ...rest, title: d.title ?? "", ...(d.fields ? { rows: d.rows ?? [] } : {}) };
 }
 
-/** bundled: 꾸러미 파일 읽기(전역 문서 사본을 싣나 보려고, Ports.bundled) */
-export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronStore, bundled: (path: string) => string | null): Promise<SyncResult> {
-  const parts = syncParts(c, bundledCovers(bundled));
-  const got = await Promise.all(parts.map(async (p) => ({ doc: p.doc, r: await readDoc(source, p.doc) })));
+/**
+ * 프로젝트 목록을 들이는 자리(dna 집 주인)는 목록의 선반 행이 가리키는 선반도 들인다: .dna 머리(doc)와 그 부분(규칙은 의도, 맥락은 행, 메모리, 바뀐 기록).
+ * 받는 자리는 선반을 .dna 머리의 부분부터 읽는데(withShelves) 선반에는 자리가 없어 아무도 머리를 들이지 않아 neuron 길에서 "문서가 없어요"로 막혔다(2026-12-20 대화 ad7bab48ade1cf00161f, 선반 자리 배움).
+ * 부분은 받는 자리와 같은 판정(SourceStore.parts → projectFromParts)으로 고른다. shelfAt은 선반 .dna 하나의 프로젝트 DB(문이 준다). 목록·선반을 못 읽으면 그 문서로 멈춘다
+ */
+async function withListedShelves(parts: SyncPart[], list: DocSource, shelfAt: ((home: string) => SourceStore | null) | undefined): Promise<SyncPart[] | { doc: string; error: string }> {
+  if (!shelfAt || !parts.some((p) => p.doc === DNA_PROJECT_LIST)) return parts;
+  const d = await list.read(DNA_PROJECT_LIST, { fresh: true });
+  if (!d.ok) return { doc: DNA_PROJECT_LIST, error: d.error ?? "읽지 못함" };
+  const text = (r: { values: Readonly<Record<string, unknown>> }, f: string) => (typeof r.values[f] === "string" ? (r.values[f] as string).trim() : "");
+  const homes = (d.rows ?? []).flatMap((r) => (text(r, PROJECT_LIST_FIELDS.kind) === SHELF_KIND && text(r, PROJECT_LIST_FIELDS.home) ? [text(r, PROJECT_LIST_FIELDS.home)] : []));
+  const out = [...parts];
+  const add = (doc: string | undefined, kind: HeadRows) => { if (doc && !out.some((p) => p.doc === doc)) out.push({ doc, kind }); };
+  for (const home of homes) {
+    const at = shelfAt(home);
+    const found = at ? await at.parts() : { ok: false as const, error: "원천 키가 없어요" };
+    if (!found.ok) return { doc: home, error: found.error };
+    const pack = projectFromParts(found.parts);
+    add(home, "doc");
+    for (const x of pack.docs) if (x.layer === "rule" || x.layer === "context") add(x.doc, x.layer === "context" ? "row" : "intent");
+    add(pack.memory, "memory");
+    add(pack.changelog, "change");
+  }
+  return out;
+}
+
+/**
+ * 위 문서(parent)를 잃은 문서 머리를 선언의 원천에서 되찾는다(위 데이터베이스의 행 값 row도 잃었으면 함께): 걸음 8 뒤 들이기가 neuron에서 읽어 되썼는데,
+ * neuron 원천 길은 맨 위 문서(.dna) 아래 문서의 위를 null로 답해(store-wire docParent) 머리의 parent가 지워졌고, .dna의 행(부분)이 neuron에서 비었다
+ * (2026-12-20 선반 자리 배움 메모리 부분 0개, 대화 ad7bab48ade1cf00161f). parent·row만 고치고 나머지 몸은 neuron 그대로 둔다(principle:data.no-loss).
+ * 맨 위 문서(위가 정말 없음)는 들일 때마다 칸 없이 한 번씩 다시 읽는다(자리마다 몇 개)
+ */
+async function lostParents(parts: readonly SyncPart[], present: readonly ItemOut[], declared: DocSource): Promise<ItemOut[] | { doc: string; error: string }> {
+  const want = new Set(parts.map((p) => p.doc));
+  const lost = present.filter((i) => want.has(i.id) && (i.kind === DOC_KIND || i.kind === MEMORY_BOOK_KIND) && !(i.body as DocHeadBody).parent);
+  const out: ItemOut[] = [];
+  for (const i of lost) {
+    const d = await declared.read(i.id, { fresh: true, rows: false });
+    if (!d.ok) return { doc: i.id, error: d.error ?? "읽지 못함" };
+    const b = i.body as DocHeadBody;
+    if (d.parent) out.push({ ...i, body: { ...b, parent: d.parent, ...(!b.row && d.row ? { row: d.row } : {}) } });
+  }
+  return out;
+}
+
+/**
+ * bundled: 꾸러미 파일 읽기(전역 문서 사본을 싣나 보려고, Ports.bundled).
+ * declared: 쓰기 정본이 neuron인 자리(걸음 8, 문이 원천 포트에 neuron 길을 씌웠을 때)만 준다. 선언의 원천(같은 키, neuron 길을 씌우지 않음)이다.
+ * 그때 source는 neuron 자신이라 neuron에 아직 없는 문서를 들일 길이 없었다: 머리 항목이 neuron에 없는 문서만 선언의 원천에서 읽어 처음 들인다.
+ * shelfAt: 선반 .dna 하나의 프로젝트 DB(withListedShelves, 프로젝트 목록을 들이는 자리만 쓴다).
+ * 이미 있는 문서는 neuron이 정본이라 읽지도 쓰지도 않는다(선언의 원천으로 덮지 않는다, principle:data.no-loss. neuron에서 읽어 neuron에 되쓰면 관계 칸 모양이 달라 메모리 길이 400으로 멈췄다)
+ */
+export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronStore, bundled: (path: string) => string | null, declared?: DocSource, shelfAt?: (home: string) => SourceStore | null): Promise<SyncResult> {
+  const present = declared ? await store.items(DOC_ITEM_KINDS) : null;
+  const had = present ? new Set(present.map((i) => i.id)) : null;
+  const all = await withListedShelves(syncParts(c, bundledCovers(bundled)), had?.has(DNA_PROJECT_LIST) ? source : (declared ?? source), shelfAt);
+  if (!Array.isArray(all)) return { ok: false, unread: [all] };
+  const parts = had ? all.filter((p) => !had.has(p.doc)) : all;
+  const parents = present && declared ? await lostParents(all, present, declared) : [];
+  if (!Array.isArray(parents)) return { ok: false, unread: [parents] };
+  const reader = declared ?? source;
+  const got = await Promise.all(parts.map(async (p) => ({ doc: p.doc, r: await readDoc(reader, p.doc) })));
   const unread = got.flatMap(({ doc, r }) => ("error" in r ? [{ doc, error: r.error }] : []));
   if (unread.length) return { ok: false, unread };
   const docs = got.map(({ r }) => r as RowsDoc);
@@ -85,6 +150,7 @@ export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronS
     if (p.item) { await store.putItem(p.item, WHY); n.written++; }
     if (p.links) { const r = await store.putLinks(p.id, p.links, WHY); n.linksAdded += r.added; n.linksRemoved += r.removed; }
   }
+  for (const it of parents) await store.putItem(it, `${WHY}: 잃은 위 문서 되찾기`);
   // 걸음 6a·6d: 판정 8개와 승인 바람 알리기의 훅 항목(우리 층 데이터, 꾸러미 판이 정본)을 들인다. 같은 글이면 쓰지 않아 여러 자리가 들여도 쓰기 0
   const hooks = { written: 0, same: 0 };
   for (const { id, ...body } of [...JUDGE_ITEMS, ...NOTICE_ITEMS]) {
@@ -94,5 +160,5 @@ export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronS
     await store.putItem(it, WHY);
     hooks.written++;
   }
-  return { ok: true, parts: parts.length, same: plan.same, ...n, memory, hooks };
+  return { ok: true, parts: parts.length, same: plan.same, ...n, memory, hooks, ...(parents.length ? { parents: parents.length } : {}) };
 }

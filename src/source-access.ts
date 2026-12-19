@@ -62,6 +62,24 @@ export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & Sour
 }
 
 /**
+ * 선언의 원천 그대로(neuron 원천 길 감싸개를 씌우지 않는다, 같은 키·같은 사본 층): neuron에 아직 없는 문서를 처음 들일 때만 쓴다(render sync).
+ * 다른 권한이 아니라 선언의 키 그대로다(rule:dna.key-no-fallback). 키가 없으면 null
+ */
+export function declaredDocsFor(s: DocSourceConfig, env: Env) {
+  const key = sourceKeyOf(s, env);
+  if (key === undefined) return null;
+  const origin = sources().sourceOriginOf(s, env);
+  return snapshotted(sources().sourceAdapterOf(s, { origin, key }), origin, key, keyIdOf(env, key));
+}
+
+/** 선언의 원천 그대로 읽는 프로젝트 DB 하나(declaredDocsFor와 같은 키): neuron에 아직 없는 선반 부분을 처음 들일 때 그 부분을 고른다(render sync). 키가 없으면 null */
+export function declaredStoreFor(s: DocSourceConfig, home: string, env: Env): SourceStore | null {
+  const at = atFor(s, env);
+  const read = declaredDocsFor(s, env);
+  return at && read ? sources().sourceStoreOf(s.kind, at, home, read) : null;
+}
+
+/**
  * 원천 읽기(feedback list·세우기·프로젝트 목록이 모두 이 길): 키는 sourceKeyOf. 사본을 정했으면 원천 주소와 키마다 가른 자리의 사본 층을 지난다
  * (키가 다르면 사본도 다르다: 한 키로 읽은 것을 다른 키가 받지 않는다, rule:dna.key-no-fallback). 띄운 쪽이 그 키에 시도를 넘어 같은 이름을 주었으면 그 이름으로 가른다(contracts/key-ids)
  */

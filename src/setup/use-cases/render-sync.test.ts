@@ -6,6 +6,8 @@ import { MODULES } from "../modules";
 import { snapshotOf } from "../../intent/format";
 import { BUNDLED_DIR, bundledCovers, GLOBAL_DOCS, META_DOC, ORG_RULE_DOCS } from "../modules/intent";
 import type { DocSource, NeuronStore } from "../ports";
+import type { SourceStore } from "../domain/source-schema";
+import { DNA_PROJECT_LIST } from "../../contracts/org";
 import { renderSync, syncParts } from "./render-sync";
 
 const source = { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" };
@@ -46,6 +48,11 @@ describe("syncParts", () => {
     expect(drawn.size).toBeGreaterThan(9);
     const synced = new Set(syncParts(c).map((p) => p.doc));
     expect([...drawn].filter((id) => !synced.has(id))).toEqual([]);
+  });
+  it("조직 규칙의 주인 자리만 dna 집의 프로젝트 목록을 행으로 들인다(제보 6b5ecd35)", () => {
+    expect(syncParts(config()).some((p) => p.doc === DNA_PROJECT_LIST)).toBe(false);
+    if (!ORG_RULE_DOCS.length) return;
+    expect(syncParts(config({ owns: [ORG_RULE_DOCS[0]!.topic] }))).toContainEqual({ doc: DNA_PROJECT_LIST, kind: "row" });
   });
   it("같은 문서가 두 모양으로 선언되면 고르지 않고 멈춘다", () => {
     expect(() => syncParts(config({ changelog: "h1" }))).toThrow("h1가 doc와 change 두 모양");
@@ -116,5 +123,55 @@ describe("renderSync", () => {
     expect(log.filter((l) => l.startsWith("links "))).toEqual([]);
     await renderSync(c, at(w([])), s, copies);
     expect(log.filter((l) => l.startsWith("links "))).toEqual(["links wa"]);
+  });
+  it("쓰기 정본이 neuron이면(declared를 주면) neuron에 아직 없는 문서만 선언의 원천에서 읽어 들이고, 이미 있는 문서는 읽지도 덮지도 않는다(걸음 8 뒤)", async () => {
+    const { s, items } = store();
+    await renderSync(small, read, s, copies);
+    const asked: string[] = [];
+    const neuron: DocSource = { read: async (id: string) => (asked.push(`neuron ${id}`), { ok: false, error: "없어요" }) } as DocSource;
+    const declared: DocSource = { read: async (id: string) => (asked.push(`declared ${id}`), id === "p1" ? { ok: true, title: "목록", revision: 1, body: "", fields: [], rows: [{ id: "pr1", title: "dna", body: "", revision: 1, values: {} }] } : { ok: true, title: "옛 글", revision: 9, body: "덮으면 안 돼요" }) } as DocSource;
+    const c = config({ docs: [{ topic: "rules", doc: "r1" }], changelog: undefined }, { session: { memory: { doc: "m1" } }, worklog: { docs: { id: "p1" } } } as Partial<DnaConfig>);
+    expect(await renderSync(c, neuron, s, copies, declared)).toMatchObject({ ok: true, parts: 1 });
+    // 위 문서가 없는 머리(r1·h1·m1)는 위를 잃었나 보려고 읽기만 한다(선언의 원천도 위가 없어 쓰지 않는다)
+    expect(asked).toEqual(["declared r1", "declared h1", "declared m1", "declared p1"]);
+    expect(items.get("r1")?.line).toBe("규칙");
+    expect(items.has("pr1")).toBe(true);
+  });
+  it("쓰기 정본이 neuron이면 위 문서를 잃은 머리만 선언의 원천에서 parent를 되찾고, 몸은 neuron 그대로 둔다", async () => {
+    const { s, items } = store();
+    const c = config({ docs: [{ topic: "rules", doc: "r1" }], changelog: undefined });
+    items.set("h1", { id: "h1", kind: "doc", line: ".dna", body: { revision: 1, body: "", parent: null } });
+    items.set("r1", { id: "r1", kind: "doc", line: "neuron 제목", body: { revision: 7, body: "neuron 글", parent: null } });
+    const asked: string[] = [];
+    const declared: DocSource = { read: async (id: string) => (asked.push(id), { ok: true, title: "옛", revision: 1, body: "옛 글", parent: id === "h1" ? null : "h1", ...(id === "r1" ? { row: { 이름: "rules" } } : {}) }) } as DocSource;
+    expect(await renderSync(c, read, s, copies, declared)).toMatchObject({ ok: true, parents: 1 });
+    expect(asked).toEqual(["h1", "r1"]);
+    expect(items.get("h1")?.body).toEqual({ revision: 1, body: "", parent: null });
+    expect(items.get("r1")).toEqual({ id: "r1", kind: "doc", line: "neuron 제목", body: { revision: 7, body: "neuron 글", parent: "h1", row: { 이름: "rules" } } });
+  });
+  it("프로젝트 목록을 들이는 자리는 목록의 선반 행이 가리키는 선반 .dna와 그 부분도 neuron에 없으면 들인다(선반 자리 배움, 2026-12-20)", async () => {
+    if (!ORG_RULE_DOCS.length) return;
+    const { s, items, log } = store();
+    const c = config({ docs: [], changelog: undefined, owns: [ORG_RULE_DOCS[0]!.topic] });
+    // 선반(sh1)과 그 부분만 빼고 모두 neuron에 있다: 목록은 neuron에서 읽는다
+    for (const id of [ORG_RULE_DOCS[0]!.doc, "h1", DNA_PROJECT_LIST]) items.set(id, { id, kind: "doc", line: id, body: {} });
+    const list = { ok: true, title: "목록", revision: 1, body: "", fields: [], rows: [
+      { id: "sr", title: "자리 배움", body: "", revision: 1, values: { ".dna": " sh1 ", "종류": "선반" } },
+      { id: "pr", title: "dna", body: "", revision: 1, values: { ".dna": "h1" } },
+    ] };
+    const asked: string[] = [];
+    const neuron: DocSource = { read: async (id: string) => (asked.push(`neuron ${id}`), id === DNA_PROJECT_LIST ? list : { ok: false, error: "없어요" }) } as DocSource;
+    const declaredDocs: Record<string, object> = {
+      sh1: { title: ".dna", revision: 1, body: "" },
+      sm: { title: "메모리", revision: 1, body: "", fields: [], rows: [] },
+      sc: { title: "맥락", revision: 1, body: "글" },
+    };
+    const declared: DocSource = { read: async (id: string) => (asked.push(`declared ${id}`), declaredDocs[id] ? { ok: true, ...declaredDocs[id] } : { ok: false, error: "부르면 안 돼요" }) } as DocSource;
+    const shelfAt = (home: string) => ({ parts: async () => ({ ok: true, parts: home === "sh1" ? [{ part: "memory", ref: "sm", topic: "memory", name: "메모리" }, { part: "context", ref: "sc", topic: "context", name: "맥락" }] : [], loose: [] }) }) as unknown as SourceStore;
+    expect(await renderSync(c, neuron, s, copies, declared, shelfAt)).toMatchObject({ ok: true, parts: 3 });
+    expect(asked.sort()).toEqual([`neuron ${DNA_PROJECT_LIST}`, "declared sc", "declared sh1", "declared sm"].sort());
+    expect(log).toContain("memory sm");
+    expect(items.get("sh1")?.kind).toBe("doc");
+    expect(items.get("sc")?.kind).toBe("row");
   });
 });

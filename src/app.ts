@@ -71,7 +71,7 @@ import { placesFailure } from "./setup/domain/trusted-places";
 export { placesFailure } from "./setup/domain/trusted-places";
 import type { PlacesFailure } from "./contracts/places";
 import type { PlacesPorts } from "./setup/domain/trusted-places";
-export { homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, type SourceSnapshots, type SourceWrap, sourceWrapped, useSourceMirror, useSourceSnapshots } from "./source-access";
+export { declaredDocsFor, declaredStoreFor, homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, type SourceSnapshots, type SourceWrap, sourceWrapped, useSourceMirror, useSourceSnapshots } from "./source-access";
 
 type Env = Readonly<Record<string, string | undefined>>;
 

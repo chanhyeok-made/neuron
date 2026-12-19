@@ -16,7 +16,7 @@ import { homedir, tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { initTrailsAt, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, adoptFormerSetupKey, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
+import { initTrailsAt, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, adoptFormerSetupKey, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, declaredDocsFor, declaredStoreFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
 import { AUDIT_DEFAULTS, renderAudit } from "./testaudit/domain/audit";
 import { checkFloorArgs, floorAt } from "./floor/door";
 import { publishAt, publishSay } from "./publish/door";
@@ -833,6 +833,8 @@ if (runTrace.link) process.env[TRACE_ENV] = runTrace.link;
  * @until 2027-01-31 확인표가 없는 문(CI·손)도 neuron으로 쓰면 선언의 원천에 쓰는 길을 걷는다
  */
 const primary = words[0] === "source-mirror" ? null : neuronPrimaryFor(process.env, `dna ${asked ?? ""}`.trim());
+/** 이 명령의 원천 포트가 neuron 길인가: render sync가 neuron에 없는 문서만 선언의 원천에서 들일지 가른다 */
+const primaryOn = !!primary && !("error" in primary);
 if (primary && !("error" in primary)) useSourceMirror(primary.wrap);
 const mirror = words[0] === "source-mirror" ? neuronMirrorFor(process.env, `따라 쓰기: dna ${asked ?? ""}`.trim()) : { error: "따라 쓰기 명령이 아니에요" };
 const mirrored = "error" in mirror ? null : mirror.tally;
@@ -1142,10 +1144,10 @@ if (cmd === "render" && words[1] === "sync") {
   if ("error" in store) fail([store.error]);
   const source = sourceDocsFor(config.intent!.source, process.env);
   if (!source) fail([noKeySay(config.intent!.source, config.project.name)]);
-  const r = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null);
+  const r = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null, primaryOn ? declaredDocsFor(config.intent!.source, process.env) ?? undefined : undefined, (h) => (primaryOn ? declaredStoreFor : sourceStoreFor)(config.intent!.source, h, process.env));
   if (has("json")) console.log(JSON.stringify(r));
   else if (!r.ok) fail([`못 읽은 원천이 있어 들이지 않았어요: ${r.unread.map((u) => `${u.doc}(${u.error})`).join(", ")}`, NO_FALLBACK]);
-  else console.log(`원천 ${r.parts}개를 들였어요: 쓴 항목 ${r.written}, 같은 항목 ${r.same}, 관계 줄 더함 ${r.linksAdded}·뺌 ${r.linksRemoved}, 메모리 더함 ${r.memory.added}·바뀜 ${r.memory.changed}·같음 ${r.memory.same}, 훅 항목 씀 ${r.hooks.written}·같음 ${r.hooks.same}. 견주려면 \`${DNA_CLI} render diff\``);
+  else console.log(`원천 ${r.parts}개를 들였어요: 쓴 항목 ${r.written}, 같은 항목 ${r.same}, 관계 줄 더함 ${r.linksAdded}·뺌 ${r.linksRemoved}, 메모리 더함 ${r.memory.added}·바뀜 ${r.memory.changed}·같음 ${r.memory.same}, 훅 항목 씀 ${r.hooks.written}·같음 ${r.hooks.same}${r.parents ? `, 잃은 위 문서 되찾음 ${r.parents}` : ""}. 견주려면 \`${DNA_CLI} render diff\``);
   if (!r.ok) process.exitCode = 1;
 } else if (cmd === "render" && words[1] === "diff") {
   // 걸음 2 새 그리기 나란히: 못 읽은 문서가 있으면 견주지 않고 그 목록으로 멈춘다(빈 견줌을 같음으로 세지 않는다).
@@ -1193,7 +1195,7 @@ if (cmd === "render" && words[1] === "sync") {
   if ("error" in neuron) fail([neuron.error]);
   const source = sourceDocsFor(config.intent!.source, process.env);
   if (!source) fail([noKeySay(config.intent!.source, config.project.name)]);
-  const s = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null);
+  const s = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null, primaryOn ? declaredDocsFor(config.intent!.source, process.env) ?? undefined : undefined, (h) => (primaryOn ? declaredStoreFor : sourceStoreFor)(config.intent!.source, h, process.env));
   const d = s.ok ? await renderDiff(config, ports, neuron as Exclude<typeof neuron, { error: string }>, tools()) : null;
   const e = renderComparedOf(s, d, has("hook"));
   runTrace.event(e);
