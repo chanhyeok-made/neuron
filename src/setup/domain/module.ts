@@ -14,14 +14,15 @@ import type { AgentSetup } from "./setup";
 /** dna가 스스로 못 하는 일(원천에 문서 만들기, 비밀 넣기): 계획에 보이고 check는 경고로 본다 */
 /** run: 이 빈 곳을 고치는 저장소 명령(여러 번 돌려도 같아야 한다). apply가 파일을 쓴 뒤 돌린다: 새 판 받기만으로 기존 저장소도 고쳐진다(원클릭) */
 /** 할 것 하나. blocks면 check가 막는다(알리기만 하면 아무도 안 보고 쓸 때야 터지는 것: 2026-11-08 키 권한 빠짐으로 dna 제보가 막힌 일) */
-export type Need = { by: string; who: "human" | "agent"; say: string; run?: string; blocks?: true };
+/** key: 지적의 자리(검사 문이 새 판이 엄격하게 한 검사를 앞말로 알아보고 유예한다, domain/gate STRICTER) */
+export type Need = { by: string; who: "human" | "agent"; say: string; run?: string; blocks?: true; key?: string };
 
 /**
  * 할 것도 지적 한 모양으로(검사 문이 한 번 거른다): 막는 할 것은 오류, 나머지는 알림, 고치는 명령은 고칠 길.
  * 막는 할 것은 낸 모듈을 규칙 자리에 단다(checkRuleOf): 의도 id가 없어도 재기가 어느 검사가 막았는지 센다
  */
 export function needFindings(ns: readonly Need[]): FindingBody[] {
-  const body = (n: Need) => ({ say: `[${n.who === "human" ? "사람" : "에이전트"}] ${n.say} (${n.by})`, ...(n.run ? { fix: n.run } : {}) });
+  const body = (n: Need) => ({ say: `[${n.who === "human" ? "사람" : "에이전트"}] ${n.say} (${n.by})`, ...(n.run ? { fix: n.run } : {}), ...(n.key ? { key: n.key } : {}) });
   return ns.map((n): FindingBody => (n.blocks ? { level: "error", rule: checkRuleOf(n.by), ...body(n) } : { level: "note", ...body(n) }));
 }
 

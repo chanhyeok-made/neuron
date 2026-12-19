@@ -121,13 +121,17 @@ const meets = (g: Grant, c: Can, w?: KeyWant) => g.can.includes(c) && !(c === "w
  */
 /** 읽기 넘침: shut은 닫힌 자리(dna 공간) 읽기라 지금 다시 받을 것, wanted는 넣기만 바란 자리 읽기라 다음에 받을 때 좁아질 것 */
 export type Overread = { shut: string[]; wanted: string[] };
-export function keyShapeGaps(wants: readonly KeyWant[], k: KeyView, shut: readonly { ref: string; name: string }[] = []): { missing: string[]; extra: string[]; overread?: Overread } {
+export function keyShapeGaps(wants: readonly KeyWant[], k: KeyView, shut: readonly { ref: string; name: string }[] = []): { missing: string[]; missingAt?: string[]; extra: string[]; overread?: Overread } {
   const label = (w: KeyWant) => `${w.name}(${k.grants.find((g) => g.ref === w.ref)?.name ?? w.ref})`;
-  const missing = wants.flatMap((w) => w.can.filter((c) => !k.grants.some((g) => covers(w, g) && meets(g, c, w))).map((c) => `${label(w)} ${CAN_SAY[c]}`));
+  const lacks = (w: KeyWant) => w.can.filter((c) => !k.grants.some((g) => covers(w, g) && meets(g, c, w)));
+  const missing = wants.flatMap((w) => lacks(w).map((c) => `${label(w)} ${CAN_SAY[c]}`));
+  // 빠진 바람의 이름(겹침 없이, 제안함·제보함 같은 dna 몫 자리의 뜻): 검사 문이 새 판이 바꾼 바람(gate STRICTER의 key:<이름>:)을 유예하는 데 쓴다.
+  // id가 아니라 이름인 것은 자리 id가 조직 값이라 틀(검사 문)에 적을 수 없어서다
+  const missingAt = [...new Set(wants.filter((w) => lacks(w).length).map((w) => w.name))];
   const writable = new Set(wants.filter((w) => w.can.includes("write") || w.may?.includes("write")).map((w) => w.ref));
   const extra = k.grants.filter((g) => !g.doc && g.can.includes("write") && !writable.has(g.ref)).map((g) => `${g.name ?? g.ref} 쓰기`);
   const overread = overreadOf(wants, k, shut);
-  return { missing, extra, ...(overread.shut.length || overread.wanted.length ? { overread } : {}) };
+  return { missing, ...(missingAt.length ? { missingAt } : {}), extra, ...(overread.shut.length || overread.wanted.length ? { overread } : {}) };
 }
 
 /**

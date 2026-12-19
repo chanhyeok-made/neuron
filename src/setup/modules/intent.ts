@@ -323,12 +323,19 @@ export function keyNeeds(c: DnaConfig, f: Facts): Need[] {
   const seen = Object.values(f.spaces ?? {});
   if (!i.space && seen.length && !seen.includes(space)) return [];
   // 선언한 권한(목록 칸 "받는 문서", 선언 없는 자리만 싣는다)은 project-key check와 같이 넘침으로 세지 않는다
-  const { missing, extra, overread } = repoKeyGaps(space, worklogTasks(c) ? c.worklog?.calendar?.id : undefined, i.source.kind, k, declaredWants(c.project.grants ?? []));
+  const { missing, missingAt, extra, overread } = repoKeyGaps(space, worklogTasks(c) ? c.worklog?.calendar?.id : undefined, i.source.kind, k, declaredWants(c.project.grants ?? []));
   if (!missing.length && !extra.length && !overread) return [];
   const who = `원천 키 ${i.source.keyEnv}${k.name ? `(${k.name})` : ""}`;
   const stranger = !k.grants.some((g) => g.ref === space) ? ` 이 키는 제품 공간(${space})에 아무 권한이 없어요: 다른 저장소의 키가 붙었으면 환경·비밀의 키를 이 저장소 키로 바꿔요.` : "";
-  return [{ by: "intent", who: "human", say: `${who}가 저장소 키 모양과 달라요.${missing.length ? ` 빠진 것: ${missing.join(", ")}.` : ""}${extra.length ? ` 넘치는 것: ${extra.join(", ")}.` : ""}${overreadSay(overread).map((l) => ` ${l}`).join("")}${stranger} ${missing.length ? `빠진 것이 있어 check가 막아요: 이 저장소 키면 이 자리에서 다시 받고(${REKEY_WAY}), 금고 원본과 사본(Actions 비밀 등)을 바꿔요. 받은 뒤 \`${DNA_CLI} project-key check\`로 재요` : `이 저장소 키면 ${sources().sourceKindOf(i.source.kind).label}의 키 권한에서 맞춰요`}`, ...(missing.length ? { blocks: true as const } : {}) }];
+  return [{ by: "intent", who: "human", say: `${who}가 저장소 키 모양과 달라요.${missing.length ? ` 빠진 것: ${missing.join(", ")}.` : ""}${extra.length ? ` 넘치는 것: ${extra.join(", ")}.` : ""}${overreadSay(overread).map((l) => ` ${l}`).join("")}${stranger} ${missing.length ? `빠진 것이 있어 check가 막아요: 이 저장소 키면 이 자리에서 다시 받고(${REKEY_WAY}), 금고 원본과 사본(Actions 비밀 등)을 바꿔요. 받은 뒤 \`${DNA_CLI} project-key check\`로 재요` : `이 저장소 키면 ${sources().sourceKindOf(i.source.kind).label}의 키 권한에서 맞춰요`}`, ...(missing.length ? { blocks: true as const } : {}), ...(missingAt?.length === 1 ? { key: keyGapKey(missingAt[0]!) } : {}) }];
 }
+/**
+ * 키 모양 빠짐의 지적 자리(순수): 빠진 바람(이름)이 하나일 때만 단다. 새 판이 dna 몫 자리를 옮기면(제안함, 0.627.0) 모든 이식한 저장소 키에 그 자리가 빠져
+ * 바꿈 없는 PR까지 막혔다(2026-12-19 20:37Z부터 한 소비 저장소, 전화 대화 a40dbf3f9371b723bc03). 그 바람의 이름을 검사 문의 STRICTER에 key:<이름>:로 적으면 유예 동안 알리기만 한다.
+ * 빠진 자리가 둘 이상이면 달지 않는다: 유예하지 않은 다른 빠짐이 함께 있으면 막아야 한다
+ * @intent rule:dna.checks-guard@1
+ */
+export const keyGapKey = (name: string) => `key:${name}:`;
 
 export const intentModule: DnaModule = {
   id: "intent",

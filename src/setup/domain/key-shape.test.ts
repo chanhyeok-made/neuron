@@ -65,13 +65,13 @@ describe("저장소 키 모양", () => {
   it("일부만 쓰는 쓰기(part)는 바라는 쓰기를 채우지 않는다", () => {
     const k = minted("work", "x");
     const g = gaps({ space: "x", work: "work", dna }, { ...k, grants: k.grants.map((x) => (x.ref === "x" ? { ...x, part: true as const } : x)) });
-    expect(g).toEqual({ missing: ["제품 공간(x) 쓰기"], extra: [] });
+    expect(g).toEqual({ missing: ["제품 공간(x) 쓰기"], missingAt: ["제품 공간"], extra: [] });
   });
 
   it("dna 자신(owner)은 제안함 쓰기가 맞고 제보함 넣기를 바라지 않는다. 제품 공간 항목이 읽기면 빠진 것이다", () => {
     // 공간의 항목이 읽기(문서만 쓰기)면 원천 어댑터가 일부만 쓰기(part)로 옮긴다
     const self: KeyView = { home: { id: "dna", name: "DNA" }, grants: [{ ref: "dna-cal", name: "DNA", can: ["read", "write"] }, { ref: "dna", name: "DNA", can: ["read", "write"], part: true }] };
-    expect(gaps({ space: "dna", dna, owner: true }, self)).toEqual({ missing: ["제품 공간(DNA) 쓰기"], extra: [] });
+    expect(gaps({ space: "dna", dna, owner: true }, self)).toEqual({ missing: ["제품 공간(DNA) 쓰기"], missingAt: ["제품 공간"], extra: [] });
   });
 
   it("키의 공간은 원천 어댑터가 고른 home(고르지 못했으면 없음)", () => {

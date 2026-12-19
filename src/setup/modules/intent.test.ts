@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { DnaConfig } from "../domain/config";
 import { readFileSync } from "node:fs";
-import { CHANGE_HOW, dnaPlacesOf, docsOf, GLOBAL_DOCS, HOME_MISSING, homeProblems, intentModule, keyNeeds, META_DOC, repoKeyGaps, spaceNeeds } from "./intent";
+import { CHANGE_HOW, dnaPlacesOf, docsOf, GLOBAL_DOCS, HOME_MISSING, homeProblems, intentModule, keyGapKey, keyNeeds, META_DOC, repoKeyGaps, spaceNeeds } from "./intent";
 import { DNA_FEEDBACK_INBOX, ORG } from "../../contracts/org";
 import { DNA_PROJECT_LIST } from "../../contracts/org";
 import { declaredWants } from "../domain/doc-grants";
+import { gate } from "../domain/gate";
+import { needFindings } from "../domain/module";
 
 type I = NonNullable<DnaConfig["intent"]>;
 const cfg = (docs: I["docs"]): I => ({ source: { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" }, dir: "intents", docs, code: { roots: ["src"], test: "\\.test\\.ts$" } });
@@ -191,6 +193,23 @@ describe("제품 공간(intent.space)", () => {
     expect(keyNeeds(config("prod"), key([]))).toEqual([{ by: "intent", who: "human", blocks: true, say: expect.stringContaining("빠진 것: 제보함(") }]);
   });
 
+  it("새 판이 옮긴 dna 몫 자리 하나만 빠지면 지적 자리(key)를 달아 검사 문이 유예 동안 알리기만 한다(0.627.0 제안함 옮김, 전화 대화 a40dbf3f9371b723bc03)", () => {
+    const k = cfg([]).source.keyEnv!;
+    const places = dnaPlacesOf(cfg([]).source.kind);
+    const globals = (places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }));
+    const grants = [{ ref: "prod", name: "prod", can: ["write"] }, { ref: DNA_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: DNA_PROJECT_LIST, can: ["read"], doc: true }, ...globals];
+    const needs = keyNeeds(config("prod"), { ...(facts({}) as object), keyViews: { [k]: { name: "키", grants } } } as never);
+    expect(needs).toEqual([{ by: "intent", who: "human", blocks: true, key: keyGapKey("제안함"), say: expect.stringContaining("빠진 것: 제안함(") }]);
+    const table = { [keyGapKey("제안함")]: "2026-12-19" };
+    const findings = needFindings(needs).map((f) => ({ ...f, layer: "intent" }));
+    expect(gate(findings, "2026-12-20", table).blocks).toBe(false);
+    expect(gate(findings, "2027-01-03", table).blocks).toBe(true);
+    // 다른 자리도 함께 빠지면 지적 자리를 달지 않아 바로 막는다
+    const two = keyNeeds(config("prod"), { ...(facts({}) as object), keyViews: { [k]: { name: "키", grants: grants.filter((g) => g.ref !== DNA_PROJECT_LIST) } } } as never);
+    expect(two[0]?.key).toBeUndefined();
+    expect(gate(needFindings(two).map((f) => ({ ...f, layer: "intent" })), "2026-12-20", table).blocks).toBe(true);
+  });
+
   it("선언 없는 자리는 .dna가 놓인 공간으로 모양을 재고, 목록 칸 \"받는 문서\"의 선언은 넘침으로 세지 않는다(전화 대화 962b7670eada60672068 차례 37)", () => {
     const k = cfg([]).source.keyEnv!;
     const places = dnaPlacesOf(cfg([]).source.kind);
@@ -208,7 +227,7 @@ describe("제품 공간(intent.space)", () => {
     expect(places.globals).toEqual([META_DOC.doc, ...ORG.home.principles.map((p) => p.doc)]);
     const base = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: DNA_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: DNA_PROJECT_LIST, can: ["read"], doc: true }];
     const key = (more: object[]) => ({ ...(facts({}) as object), keyViews: { [k]: { name: "키", grants: [...base, ...more] } } }) as never;
-    expect(keyNeeds(config("prod"), key([]))).toEqual([{ by: "intent", who: "human", blocks: true, say: expect.stringContaining(`빠진 것: 전역 문서(${META_DOC.doc}) 읽기`) }]);
+    expect(keyNeeds(config("prod"), key([]))).toEqual([{ by: "intent", who: "human", blocks: true, key: keyGapKey("전역 문서"), say: expect.stringContaining(`빠진 것: 전역 문서(${META_DOC.doc}) 읽기`) }]);
     expect(keyNeeds(config("prod"), key(places.globals!.map((ref) => ({ ref, can: ["read"], doc: true }))))).toEqual([]);
     const old = keyNeeds(config("prod"), key([{ ref: places.space, name: "DNA", can: ["read"] }]));
     expect(old.some((n) => n.say.includes("빠진 것"))).toBe(false);
