@@ -19,14 +19,18 @@ export type { RulesPorts } from "../ports";
 /** 읽는 쪽의 지금 모습: 나, 목록, 받은 문서, 칸과 키의 어긋남 */
 export type ReaderState = { self: ProjectRecord; all: readonly ProjectRecord[]; seen: readonly SeenDoc[]; missing: string[]; extra: string[] };
 
+/** 읽는 프로젝트(id)들의 위 문서(.dna): 목록에 없는 id는 빼고(빠진 것은 readerGaps가 알린다) */
+const homesOf = (all: readonly ProjectRecord[], ids: readonly string[]) => all.filter((x) => ids.includes(x.id)).map((x) => x.home);
+
 export async function readerState(p: RulesPorts, selfId: string): Promise<Result<ReaderState>> {
   if (!p.projects.all) return { ok: false, error: "이 원천은 프로젝트 목록 전체를 주지 않아요" };
-  const [all, seen] = await Promise.all([p.projects.all(), p.seen()]);
+  const all = await p.projects.all();
   if (!all.ok) return all;
-  if (!seen.ok) return { ok: false, error: `이 키가 받은 문서를 읽지 못했어요: ${seen.error}` };
   const self = all.projects.find((x) => x.id === selfId);
   if (!self) return { ok: false, error: `프로젝트 목록에 이 프로젝트(${selfId})가 없어요` };
-  return { ok: true, self, all: all.projects, seen: seen.docs, ...readerGaps(self, all.projects, seen.docs) };
+  const seen = await p.seen(homesOf(all.projects, self.reads ?? []));
+  if (!seen.ok) return { ok: false, error: `이 키가 받은 문서를 읽지 못했어요: ${seen.error}` };
+  return { ok: true, self, all: all.projects, seen: seen.docs, ...readerGaps(self, all.projects, seen.docs, seen.byKey) };
 }
 
 /** 키 몸에 넣을 남의 규칙 읽기(dna project-key): 목록에서 나를 찾아 준 부분을 칸과 견준다(판정은 domain readerKeyDocs). 이 키로 받은 문서는 보지 않는다. later는 이번 키에 빠진 대상 */
@@ -115,9 +119,9 @@ export async function readRules(p: RulesPorts, selfId: string, ask: string): Pro
   if (!self) return { ok: false, error: `프로젝트 목록에 이 프로젝트(${selfId})가 없어요` };
   const t = readTarget(self, all.projects, ask);
   if (!t.ok) return t;
-  const seen = await p.seen();
+  const seen = await p.seen([t.project.home]);
   if (!seen.ok) return { ok: false, error: `이 키가 받은 문서를 읽지 못했어요: ${seen.error}` };
-  const gaps = readerGaps(self, all.projects, seen.docs).missing.filter((m) => m.startsWith(`${t.project.name}의 `));
+  const gaps = readerGaps(self, all.projects, seen.docs, seen.byKey).missing.filter((m) => m.startsWith(`${t.project.name}의 `));
   if (gaps.length) return { ok: false, error: `이 키로 ${t.project.name}의 규칙을 다 읽지 못해요(빠진 것: ${gaps.join(", ")}): 키를 "읽는 프로젝트" 칸대로 다시 받아요` };
   const parts: ReadPart[] = [];
   for (const d of sharedPartsOf(t.project, seen.docs)) {

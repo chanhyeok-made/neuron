@@ -150,7 +150,8 @@ export type BootIo = {
 /** 남의 프로젝트 규칙 읽기의 포트(use-cases/rules, dna rules·check): 목록, 이 키가 받은 문서마다 위 문서와 부분 종류(seenDocs), 부분 하나의 행(읽기만) */
 export type RulesPorts = {
   projects: ProjectStore;
-  seen: () => Promise<Result<{ docs: SeenDoc[] }>>;
+  /** homes: 볼 프로젝트의 위 문서(.dna). 키마다 받은 문서를 아는 원천은 무시하고 키가 받은 문서를 다 준다. byKey false: 키마다 받은 문서가 없는 원천(권한은 조직 판정)이라 넘치는 것을 가르지 않는다 */
+  seen: (homes: readonly string[]) => Promise<Result<{ docs: SeenDoc[]; byKey?: false }>>;
   /** pages: 행이 아니라 뺀 하위 페이지 수(없으면 0), text: 데이터베이스가 아닌 글 문서라 행이 없음. 행 0개가 "비었다"인지 가른다 */
   rows: (ref: string) => Promise<Result<{ rows: readonly SourceRow[]; pages?: number; text?: true }>>;
 };

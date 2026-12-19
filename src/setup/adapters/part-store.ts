@@ -200,3 +200,23 @@ export async function seenDocs(read: DocSource): Promise<Result<{ docs: SeenDoc[
   }));
   return { ok: true, docs };
 }
+
+/**
+ * 키마다 받은 문서가 없는 원천(권한은 조직 판정)에서 위 문서(.dna)마다 그 행(부분)을 읽는다(남의 프로젝트 규칙 읽기, SeenDoc): 위 문서를 행까지 한 번 읽고,
+ * 행마다 그 "종류"·"이름"과 쓸 수 있나(writable, 쓰기와 같은 판정)를 본다. 넘치는 것은 키가 받은 것이 아니라 조직이 보이게 한 것이라 가르지 않는다(byKey false).
+ * 위 문서를 읽지 못하면 그 프로젝트의 부분이 빠진 것으로 남는다(readerGaps가 빠진 것으로 알린다)
+ * @intent principle:code.ports-adapters@1 principle:data.fail-loudly@1
+ */
+export async function seenUnder(read: DocSource, homes: readonly string[], writable: (id: string) => Promise<boolean>): Promise<Result<{ docs: SeenDoc[]; byKey: false }>> {
+  const byLabel = new Map(Object.entries(PART_LABELS).map(([part, label]) => [label, part as PartId]));
+  const under = await Promise.all([...new Set(homes)].map(async (home): Promise<SeenDoc[]> => {
+    const r = await read.read(home, { rows: true });
+    if (!r.ok || !r.rows) return [];
+    return Promise.all(r.rows.map(async (row): Promise<SeenDoc> => {
+      const part = byLabel.get(String(row.values["종류"] ?? "").trim());
+      const topic = String(row.values["이름"] ?? "").trim();
+      return { id: row.id, access: (await writable(row.id)) ? "write" : "read", title: row.title || row.id, parent: home, ...(part ? { part } : {}), ...(topic ? { topic } : {}) };
+    }));
+  }));
+  return { ok: true, docs: under.flat(), byKey: false };
+}

@@ -56,6 +56,8 @@ let primary: SourcePrimary | null = null;
 export const useSourcePrimary = (p: SourcePrimary | null) => { primary = p; };
 /** 원천 포트 하나를 정본 길로(키가 다른 원천 포트도 같은 길로: 프로젝트 목록에 더하기). 정본이 없으면 그대로 */
 export const sourceWrapped = (s: Source): Source => primary?.source ?? s;
+/** 정본 neuron의 원천 포트(정하지 않았으면 null): 키마다 받은 문서가 없는 원천인지 가를 때 */
+export const primarySource = (): (Source & SourceKeyInfo) | null => primary?.source ?? null;
 
 /** 정본 neuron 위에 키 자신의 사실(whoami·keyName)을 선언의 원천 키로: 키가 없으면 답이 없다(undefined, 짐작하지 않는다). 선언의 원천은 부를 때만 짓는다 */
 function keyedPrimary(p: SourcePrimary, s: DocSourceConfig, env: Env): Source & SourceKeyInfo {

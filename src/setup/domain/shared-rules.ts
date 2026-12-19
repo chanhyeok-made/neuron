@@ -64,9 +64,10 @@ export function sharedPartsOf(target: ProjectRecord, seen: readonly SeenDoc[]): 
 
 /**
  * 읽는 키가 칸과 맞나(순수, check와 dna rules가 같은 판단): 빠진 것(칸에 있는데 그 대상의 규칙(NEEDED_SHARED)을 못 읽음)과 넘치는 것(칸에 없는 프로젝트의 부분, 규칙 쪽이 아닌 부분).
+ * byKey false(키마다 받은 문서가 없는 원천)면 넘치는 것은 늘 빈다.
  * 칸을 바꾸고 키를 아직 다시 받지 않은 사이에도 갈린다: 칸에서 뺐는데 키가 읽으면 넘치는 것, 칸에 더했는데 키가 못 읽으면 빠진 것
  */
-export function readerGaps(self: ProjectRecord, all: readonly ProjectRecord[], seen: readonly SeenDoc[]): { missing: string[]; extra: string[] } {
+export function readerGaps(self: ProjectRecord, all: readonly ProjectRecord[], seen: readonly SeenDoc[], byKey?: false): { missing: string[]; extra: string[] } {
   const homes = new Map(all.filter((p) => p.id !== self.id).map((p) => [p.home, p] as const));
   const reads = new Set(self.reads ?? []);
   const missing = (self.reads ?? []).flatMap((id) => {
@@ -75,7 +76,8 @@ export function readerGaps(self: ProjectRecord, all: readonly ProjectRecord[], s
     const have = new Set(sharedPartsOf(p, seen).map((d) => d.part));
     return NEEDED_SHARED.filter((part) => !have.has(part)).map((part) => `${p.name}의 ${part} 읽기`);
   });
-  const extra = seen.flatMap((d) => {
+  // 키마다 받은 문서가 없는 원천(권한은 조직 판정, byKey false)은 넘치는 것을 가르지 않는다: 키가 더 받은 것이 아니라 조직이 보이게 한 것이다
+  const extra = byKey === false ? [] : seen.flatMap((d) => {
     const p = d.parent ? homes.get(d.parent) : undefined;
     // 넣기(append)는 남의 것을 읽지 못한다(기본 원천의 KeyDocLevel): 남의 받은함에 작업 요청을 넣는 권한이라 읽기 판정에 들지 않는다
     if (!p || d.access === "append") return [];

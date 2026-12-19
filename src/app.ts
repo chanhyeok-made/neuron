@@ -37,7 +37,7 @@ import { type DnaPlaces, setupKeyOrder, standingKeyOrder } from "./setup/domain/
 import { withGrants } from "./setup/domain/doc-grants";
 import { withShelfReads } from "./setup/domain/receives";
 import type { DocGrant } from "./contracts/project";
-import { seenDocs } from "./setup/adapters/part-store";
+import { seenDocs, seenUnder } from "./setup/adapters/part-store";
 import { sourceProjects } from "./setup/adapters/source-projects";
 import type { ProjectStore } from "./contracts/project";
 import { nodeDirs, nodeFiles } from "./setup/adapters/node-files";
@@ -66,7 +66,7 @@ import type { EvalModel } from "./evals/ports";
 import { OPENROUTER_BASE_ENV, OPENROUTER_KEY_ENV, openRouterModel } from "./evals/adapters/openrouter";
 import type { MachineGauge, MutationSource, TestRunner } from "./testaudit/ports";
 
-import { atFor, remoteFor, snapshotted, sourceDocsFor, sourceFor, sourceKeyOf, type SourcePrimary, sourceWrapped } from "./source-access";
+import { atFor, primarySource, remoteFor, snapshotted, sourceDocsFor, sourceFor, sourceKeyOf, type SourcePrimary, sourceWrapped } from "./source-access";
 import { sourcePlaces } from "./setup/adapters/source-places";
 import { canonicalPlaceRoot } from "./setup/adapters/place-roots";
 import { placesFailure } from "./setup/domain/trusted-places";
@@ -504,7 +504,11 @@ export function rulesPortsFor(s: DocSourceConfig, env: Env, skip: readonly strin
   const skipped: DocSource = { ...read, read: read.read.bind(read), whoami: async () => { const k = await read.whoami?.(); return k?.ok ? { ok: true, key: { ...k.key, grants: k.key.grants.filter((g) => !skip.includes(g.ref)) } } : k; } };
   return {
     projects,
-    seen: () => seenDocs(skipped),
+    // 정본 neuron이면 키마다 받은 문서가 없어(권한은 조직 판정) 볼 프로젝트의 위 문서 행을 읽고, 아니면 이 키가 받은 문서(whoami)를 본다
+    seen: (homes) => {
+      const p = primarySource();
+      return p ? seenUnder(read, homes, async (id) => (await p.writable?.(id)) === true) : seenDocs(skipped);
+    },
     rows: async (ref) => { const d = await read.read(ref); return d.ok ? (d.rows ? { ok: true, rows: d.rows, ...(d.pages ? { pages: d.pages } : {}) } : { ok: true, rows: [], text: true }) : { ok: false, error: d.error }; },
   };
 }

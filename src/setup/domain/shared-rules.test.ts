@@ -39,6 +39,8 @@ describe("남의 프로젝트 규칙 읽기(판정)", () => {
       "post-box의 m-context(read): \"읽는 프로젝트\"에 없어요",
       "post-box의 m-spec(read): \"읽는 프로젝트\"에 없어요",
     ]);
+    // 키마다 받은 문서가 없는 원천(byKey false)은 보이는 것이 조직 판정이라 넘치는 것을 세지 않는다
+    expect(readerGaps(self, all(self), mailboxRules, false).extra).toEqual([]);
   });
   it("규칙 쪽이 아닌 부분(메모리)을 읽거나 읽기보다 넓게 받으면 넘치는 것, 넣기(남의 받은함)는 읽지 못하는 권한이라 세지 않는다", () => {
     const self = reader(["PM"]);

@@ -1,7 +1,7 @@
 /** 이 키가 받은 문서마다 위 문서와 부분 종류(seenDocs): 대상의 .dna는 읽지 않고 받은 문서만 읽는다 */
 import { describe, expect, it } from "vitest";
 import type { DocSource } from "../ports";
-import { seenDocs } from "./part-store";
+import { seenDocs, seenUnder } from "./part-store";
 
 describe("seenDocs", () => {
   it("받은 문서마다 칸만 읽어 위 문서와 종류·이름을 내고, 못 읽은 문서는 있는 것만", async () => {
@@ -27,5 +27,26 @@ describe("seenDocs", () => {
     expect(await seenDocs({ read: async () => ({ ok: false, error: "x" }) })).toMatchObject({ ok: false });
     // 답은 왔는데 어댑터가 모르는 값이 있으면 그 까닭 그대로 실패한다
     expect(await seenDocs({ read: async () => ({ ok: false, error: "x" }), whoami: async () => ({ ok: false, error: "모르는 권한 값" }) })).toEqual({ ok: false, error: "모르는 권한 값" });
+  });
+});
+
+describe("seenUnder", () => {
+  it("위 문서마다 행을 읽어 종류·이름·쓸 수 있나를 내고, 못 읽은 위 문서는 빠진다", async () => {
+    const read: string[] = [];
+    const src: DocSource = {
+      read: async (id, opts) => {
+        read.push(`${id}${opts?.rows ? " 행" : ""}`);
+        if (id === "HM") return { ok: true, body: "", revision: 1, rows: [
+          { id: "r", title: "규칙 · mb", body: "", revision: 1, values: { 종류: "규칙", 이름: "mb" } },
+          { id: "m", title: "", body: "", revision: 1, values: { 종류: "메모리", 이름: "" } },
+        ] };
+        return { ok: false, error: "HTTP 404", cause: "missing" };
+      },
+    };
+    expect(await seenUnder(src, ["HM", "HX", "HM"], async (id) => id === "m")).toEqual({ ok: true, byKey: false, docs: [
+      { id: "r", access: "read", title: "규칙 · mb", parent: "HM", part: "rules", topic: "mb" },
+      { id: "m", access: "write", title: "m", parent: "HM", part: "memory" },
+    ] });
+    expect(read).toEqual(["HM 행", "HX 행"]);
   });
 });

@@ -21,7 +21,7 @@ function ports(over: Partial<RulesPorts> = {}) {
   const calls: string[] = [];
   const p: RulesPorts = {
     projects: store([review, mailbox]),
-    seen: async () => { calls.push("seen"); return { ok: true, docs: seen }; },
+    seen: async (homes) => { calls.push(`seen ${homes.join(",")}`); return { ok: true, docs: seen }; },
     rows: async (ref) => { calls.push(`rows ${ref}`); return { ok: true, rows: ref === "m-rules" ? [row("rule:mb.compat", "옛 판 견디기", "새 칸 없음을 견뎌요.")] : [] }; },
     ...over,
   };
@@ -34,7 +34,7 @@ describe("dna rules(쓰임새)", () => {
     const r = await readRules(p, "PR", "post-box");
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(calls).toEqual(["seen", "rows m-rules", "rows m-context"]);
+    expect(calls).toEqual(["seen HM", "rows m-rules", "rows m-context"]);
     const text = renderRead(r.project, r.parts);
     expect(text).toContain("# post-box의 규칙(읽기만, node .neuron/neuron.mjs rules)");
     expect(text).toContain("### 옛 판 견디기\n`rule:mb.compat` · 판 2");
