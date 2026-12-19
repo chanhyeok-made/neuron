@@ -861,7 +861,7 @@ process.on("exit", (code) => {
   for (const d of mirrored ? sourceMirroredOf(mirrored) : []) runTrace.event(d);
   // 어긋난 따라 쓰기는 줄마다 알린다(stdout은 명령의 답이라 stderr로). 정본에는 이미 썼다: 명령의 답은 그대로다
   if (mirrored?.off.length) console.error(`따라 쓰기(neuron)에서 어긋난 쓰기 ${mirrored.off.length}개(정본에는 썼어요):\n` + mirrored.off.map((l) => "- " + l).join("\n"));
-  runTrace.close(commandOf(initing ? "init" : asked, code));
+  runTrace.close(commandOf(initing ? "init" : asked, code, initing ? undefined : words[1]));
 });
 /** 재기: 켜져 있으면 보내고 한 줄 알린다. 실패해도 명령의 결과는 바꾸지 않는다 */
 const revs = () => revsOf(config.intent, ports.files);

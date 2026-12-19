@@ -268,6 +268,11 @@ describe("층이 한 일 → 초안", () => {
     expect(commandOf("check", 1)).toEqual({ kind: "command.ran", source: "cli", command: "check", exit: 1 });
     expect(commandOf("leak", 0).command).toBe("other");
     expect(commandOf(undefined, 0).command).toBe("other");
+    // 선반 배움은 아래 명령까지 가른다(엶·남김·놓침), 재지 않는 아래 명령은 그 명령 그대로
+    expect(commandOf("shelf", 0, "show").command).toBe("shelf-show");
+    expect(commandOf("learn", 0, "missed").command).toBe("learn-missed");
+    expect(commandOf("shelf", 0, "remember").command).toBe("other");
+    expect(commandOf("check", 0, "x").command).toBe("check");
   });
   it("세우기: 건너뜀 · 실패 · 옛 글 · 세움 · 같음, 까닭은 아는 것만", () => {
     expect(preparedOf({ problems: [], changes: [1], skipped: "다른 프로젝트" })).toMatchObject({ outcome: "skipped", changed: 1 });

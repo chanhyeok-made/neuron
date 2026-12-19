@@ -66,8 +66,8 @@ export const DRAW_FALLBACKS = ["unreachable", "timeout", "unread", "no-access", 
 export const SETUP_OUTCOMES = ["made", "same", "stale", "failed", "skipped"] as const;
 /** 일의 끝: 성공 · 실패 · 시간 넘김 · 건너뜀 · 멈춤(CI에서 취소) */
 export const OUTCOMES = ["success", "failure", "timeout", "skipped", "cancelled"] as const;
-/** 재는 dna 명령 */
-export const COMMANDS = ["check", "graph", "apply", "plan", "prepare", "update", "selftest", "secrets", "feedback", "propose", "metrics", "review", "init", "ci", "render", "other"] as const;
+/** 재는 dna 명령. 선반 배움은 엶(shelf-show·learn-find)·남김(learn-add)·놓침(learn-missed)을 세려고 아래 명령까지 가른다 */
+export const COMMANDS = ["check", "graph", "apply", "plan", "prepare", "update", "selftest", "secrets", "feedback", "propose", "metrics", "review", "init", "ci", "render", "shelf-show", "learn-find", "learn-add", "learn-missed", "other"] as const;
 /** dna가 만든 CI 일 */
 export const CI_JOBS = ["check", "update", "merge", "wake", "publish"] as const;
 /** 맥락 조립의 부분(3층): 지시 글의 몫마다 글자 수 */
