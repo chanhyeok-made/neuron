@@ -93,6 +93,7 @@ import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTar
 import { runDerive } from "./setup/use-cases/derive";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
 import { neuronPath, renderDiff } from "./setup/use-cases/render-diff";
+import { afterStartEnv } from "./contracts/start-waste";
 import { approveHooks } from "./setup/use-cases/hook-approve";
 import { drawSay, type DrawTrace, neuronTraced, neuronWithin } from "./setup/use-cases/draw-switch";
 import { NOTICE_MS, noticeHookApprovals } from "./setup/use-cases/hook-notice";
@@ -1089,7 +1090,7 @@ if (cmd === "prepare") {
   // 걸음 2 나란히: 세운 자리가 neuron에 들 수 있으면(이 자리 전화망 확인표) 들이고 견주기를 뒤에서 띄운다. 기다리지 않고 결과는 재기 render.compared로만 남는다
   if (compareInBackground(r)) {
     const { spawn } = await import("node:child_process");
-    try { spawn(process.execPath, [...process.execArgv, process.argv[1]!, "render", "compare", "--hook"], { cwd: root, env: process.env, detached: true, stdio: "ignore" }).unref(); } catch { /* 뒤 일이 못 떠도 세션은 연다 */ }
+    try { spawn(process.execPath, [...process.execArgv, process.argv[1]!, "render", "compare", "--hook"], { cwd: root, env: afterStartEnv(process.env), detached: true, stdio: "ignore" }).unref(); } catch { /* 뒤 일이 못 떠도 세션은 연다 */ }
   }
   process.exit(0);
 }

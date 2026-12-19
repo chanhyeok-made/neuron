@@ -13,6 +13,16 @@
 export const START_LEDGER_ENV = "DNA_START_LEDGER";
 
 /**
+ * 시작 훅이 떼어 띄우는 뒤 일(기다리지 않는 자식)에 넘길 환경: 기록 파일 자리를 뺀다. 뒤 일은 시작 글을 만들지 않으니 그 읽기는 시작의 낭비가 아니다.
+ * 넘기면 시작이 느린 날에만 뒤 일의 읽기가 시작에 섞여 세지고(2026-12-19 09:30Z review 시작 둘이 render compare --hook의 메모리 읽기로 memory_reads 2, 전화 대화 43a5946e66d2947a1598 차례 7),
+ * 자리 입구가 파일을 지운 뒤엔 덧붙이기가 빈 파일을 다시 만든다
+ */
+export function afterStartEnv<E extends Record<string, string | undefined>>(env: E): E {
+  const { [START_LEDGER_ENV]: _, ...rest } = env;
+  return rest as E;
+}
+
+/**
  * 기록 한 줄(JSON 한 줄). 원천 문서 하나를 받은 때마다: doc(받은 문서 id) · superseded(받은 행 가운데 쓰는 중이 아닌 행 수, 아는 쪽만).
  * by: dna 명령의 문서 포트가 받은 줄이면 "command"(세션 잇기가 받은 줄엔 없다).
  * 메모리를 시작 글에 실은 때(세션 잇기): memory(실은 몫의 바이트) · index(자르기 전 색인 글자 수)
