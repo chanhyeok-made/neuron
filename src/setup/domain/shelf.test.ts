@@ -10,8 +10,8 @@ const DOC = renderIntents("", [
   { id: "rule:ops.vault", kind: "rule", title: "키는 금고에서", rev: 1, text: "키를 파일에 두지 않아요.", links: [] },
   { id: "rule:ops.old", kind: "rule", title: "옛 규칙", rev: 1, text: "안 써요.", links: [], attrs: { "상태": "안 씀" } },
 ]);
-const mem = (id: string, title: string, when?: string) => ({ id, title, values: { [MEMORY_FIELDS.date]: "2026-11-22", [MEMORY_FIELDS.state]: MEMORY_STATES.live, ...(when ? { [MEMORY_FIELDS.when]: when } : {}) } });
-const base = { shelf: { id: S, name: "운영 배움" }, docs: [{ topic: "shelf-rules", body: DOC }], show: "node .dna/agent.mjs show <id>" };
+const mem = (id: string, title: string, when?: string, opens?: string, date = "2026-11-22") => ({ id, title, values: { [MEMORY_FIELDS.date]: date, [MEMORY_FIELDS.state]: MEMORY_STATES.live, ...(when ? { [MEMORY_FIELDS.when]: when } : {}), ...(opens ? { [MEMORY_FIELDS.opens]: opens } : {}) } });
+const base = { shelf: { id: S, name: "운영 배움" }, docs: [{ topic: "shelf-rules", body: DOC }], show: "node .dna/agent.mjs show <id>", showRow: "dna shelf show \"운영 배움\"" };
 
 describe("선반 절(받는 줄의 깊이로 그리기)", () => {
   it("태그 줄은 전문, 나머지는 id만, 안 씀은 없고, 메모리는 깊이대로 세며 까닭이 실린 것마다 붙는다", () => {
@@ -37,5 +37,22 @@ describe("선반 절(받는 줄의 깊이로 그리기)", () => {
   it("같은 좁기의 줄이 다른 깊이를 주면 그 항목은 싣지 않고 문제로 낸다", () => {
     const r = shelfSection({ ...base, lines: [{ shelf: S, depth: "full", tags: ["배포"] }, { shelf: S, depth: "line", tags: ["배포", "키"] }] });
     expect(r.problems).toEqual([expect.stringContaining("rule:ops.tag-deploy")]);
+  });
+  it("ref 깊이: 메모리는 열 때와 무엇 앞머리, 읽는 명령만 최근 것부터 싣고, 의도는 굵은 머리와 id", () => {
+    const long = "SwiftUI에서 끝없이 도는 애니메이션은 메인 스레드를 써서 저전력 모드에서 타이핑·스크롤을 끊는다";
+    const r = shelfSection({ ...base, memory: { doc: "M", rows: [mem("m1aaaaaaaa", "옛 배움", "ios", undefined, "2026-11-01"), mem("m2bbbbbbbb", long, "ios", "타이핑·스크롤이 끊길 때 / 반복 애니메이션을 지을 때", "2026-12-19")] }, lines: [{ shelf: S, depth: "ref", tags: ["ios", "배포"] }] });
+    expect(r.problems).toEqual([]);
+    expect(r.body).toContain("- **배포는 태그로만** `rule:ops.tag-deploy`");
+    expect(r.body).toContain(`선반 배움(열 때가 맞으면 끝의 명령으로 전문을 읽어요):\n- 열 때: 타이핑·스크롤이 끊길 때 / 반복 애니메이션을 지을 때 → ${long.slice(0, 40)}… \`dna shelf show "운영 배움" m2bbbbbb\`\n- 옛 배움 \`dna shelf show "운영 배움" m1aaaaaa\``);
+    expect(r.body).not.toContain("스크롤을 끊는다");
+    expect(r.memory).toEqual([{ depth: "ref", count: 2, why: `${S}:ref; 태그=ios, 배포` }]);
+  });
+  it("ref 메모리 줄이 상한을 넘으면 최근 것만 싣고 넘친 줄 수와 다 보는 명령을 적는다", () => {
+    const rows = Array.from({ length: 40 }, (_, k) => mem(`m${String(k).padStart(2, "0")}aaaaaaa`, `배움 ${k} `.padEnd(60, "가"), undefined, "열 때 한 줄이 여기 있어요", `2026-12-${String(k % 28 + 1).padStart(2, "0")}`));
+    const r = shelfSection({ ...base, memory: { doc: "M", rows }, lines: [{ shelf: S, depth: "ref" }] });
+    const shown = r.body.split("\n").filter((l) => l.startsWith("- 열 때:")).length;
+    expect(shown).toBeGreaterThan(0);
+    expect(shown).toBeLessThan(40);
+    expect(r.body).toContain(`- ${40 - shown}줄 더: \`dna shelf show "운영 배움"\``);
   });
 });

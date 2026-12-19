@@ -74,8 +74,8 @@ export const CLI_COMMANDS = {
   render: { options: ["key-env", "approval"], flags: ["json", "hook", "server"] },
   // receive [--bundle] <프로젝트|묶음> ["<선반 행 id>:<깊이>[; 번호=…][; 태그=…][; 왜=…]"… ["빼기:<조직 규칙 id>[; 번호=…]; 왜=…"]… ["묶음:<묶음 행 id>[; 번호=…]"]… | --clear]: 목록 칸 "받는 선반"(받는 선반과 깊이, 뺀 조직 규칙, 받는 묶음, domain/receives) 보기·바꾸기. --bundle은 묶음 행(없으면 만든다)
   receive: { options: [], flags: ["clear", "bundle"] },
-  // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"]: 선반 보기·세우기·메모리 한 줄(use-cases/shelves)
-  shelf: { options: ["when"], flags: [] },
+  // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"] [--open "<열 때>"] | shelf show <선반> [<행 id 앞자리>]: 선반 보기·세우기·메모리 한 줄·메모리 보기(use-cases/shelves)
+  shelf: { options: ["when", "open"], flags: [] },
   rules: { options: [], flags: ["json", "shared"] },
   // declared --json: 선언 파일을 풀어 JSON 한 줄로(가둔 채 돌려 밖의 명령에 --declared로 준다)
   declared: { options: [], flags: ["json"] },

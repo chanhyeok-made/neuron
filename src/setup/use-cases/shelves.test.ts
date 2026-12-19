@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { Bundle, ProjectRecord, ProjectStore } from "../../contracts/project";
 import type { FoundPart, SourceStore } from "../../contracts/source";
 import type { DnaConfig } from "../domain/config";
-import { changeReceives, newShelf, shelfIntent, withShelves } from "./shelves";
+import { MEMORY_FIELDS, MEMORY_STATES } from "../../contracts/memory";
+import { changeReceives, newShelf, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./shelves";
 
 const S = "bcaae1db-8261-494f-8c9a-d3bcc3fc3a37";
 const shelf: ProjectRecord = { id: S, name: "운영 배움", home: "H-S", kind: "shelf" };
@@ -97,5 +98,29 @@ describe("선반 세우기와 선반 의도", () => {
     const r = shelfIntent(config.intent!, shelf, parts);
     expect(r.ok && { docs: r.intent.docs, owns: r.intent.owns, changelog: r.intent.changelog, home: r.intent.home }).toEqual({ docs: [{ topic: "rules", doc: "R", layer: "rule" }, { topic: "context", doc: "C", layer: "context" }], owns: ["rules", "context"], changelog: "L", home: "H-S" });
     expect(shelfIntent(config.intent!, shelf, parts.filter((p) => p.part !== "changelog"))).toMatchObject({ ok: false, error: expect.stringContaining("바뀐 기록") });
+  });
+});
+
+describe("선반 메모리의 열 때(shelf remember --open, shelf show)", () => {
+  it("열 때를 주면 칸을 두고 행에 적는다", async () => {
+    const calls: unknown[] = [];
+    const store = { addFields: async (_: string, f: unknown) => { calls.push(f); return { ok: true as const, added: [] }; }, add: async (_: string, row: unknown) => { calls.push(row); return { ok: true as const, id: "r1" }; } } as unknown as SourceStore;
+    expect(await shelfRemember(store, "M", "배움 한 줄", "ios", "2026-12-19", " 끊길 때 ")).toEqual({ ok: true, id: "r1" });
+    expect(calls).toEqual([
+      [{ name: MEMORY_FIELDS.when, type: "text" }, { name: MEMORY_FIELDS.opens, type: "text" }],
+      { title: "배움 한 줄", values: { [MEMORY_FIELDS.date]: "2026-12-19", [MEMORY_FIELDS.state]: MEMORY_STATES.live, [MEMORY_FIELDS.when]: "ios", [MEMORY_FIELDS.opens]: "끊길 때" } },
+    ]);
+  });
+  const rows = [
+    { id: "aa11bbbbcccc", title: "SwiftUI 반복 애니메이션은 메인 스레드를 써요", values: { [MEMORY_FIELDS.date]: "2026-12-19", [MEMORY_FIELDS.state]: MEMORY_STATES.live, [MEMORY_FIELDS.opens]: "타이핑이 끊길 때", [MEMORY_FIELDS.when]: "ios, mac", [MEMORY_FIELDS.basis]: "앱 PR 2565" } },
+    { id: "aa22bbbbcccc", title: "옛 줄", values: { [MEMORY_FIELDS.date]: "2026-11-01", [MEMORY_FIELDS.state]: MEMORY_STATES.replaced } },
+  ];
+  it("앞자리를 주면 그 행의 전문을, 안 주면 쓰는 중인 행마다 ref 줄을 보인다", () => {
+    expect(shelfMemoryView(rows, "show", "aa11")).toEqual({ ok: true, text: "무엇: SwiftUI 반복 애니메이션은 메인 스레드를 써요\n열 때: 타이핑이 끊길 때\n적용 조건: ios, mac\n근거: 앱 PR 2565\n날짜: 2026-12-19 · 상태: 쓰는 중 · 행 aa11bbbbcccc" });
+    expect(shelfMemoryView(rows, "show")).toEqual({ ok: true, text: "- 열 때: 타이핑이 끊길 때 → SwiftUI 반복 애니메이션은 메인 스레드를 써요 `show aa11bbbb`" });
+  });
+  it("앞자리가 여럿에 맞거나 없으면 실패한다", () => {
+    expect(shelfMemoryView(rows, "show", "aa")).toEqual({ ok: false, error: "aa로 시작하는 행이 2개예요: 더 길게 줘요" });
+    expect(shelfMemoryView(rows, "show", "zz")).toEqual({ ok: false, error: "선반 메모리에 zz로 시작하는 행이 없어요" });
   });
 });

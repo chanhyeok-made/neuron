@@ -10,8 +10,8 @@ import { DNA_CLI } from "../../contracts/cli-name";
 import { mentionsIn } from "../../intent/trace";
 import type { PathRule } from "./setup";
 
-/** 받은 선반에서 실은 것의 출처: 선반 이름, 받는 깊이(full·line·index), 그 깊이를 준 줄의 까닭(domain/receives) */
-export type ShelfOrigin = { shelf: string; depth: "full" | "line" | "index"; why?: string };
+/** 받은 선반에서 실은 것의 출처: 선반 이름, 받는 깊이(full·line·ref·index), 그 깊이를 준 줄의 까닭(domain/receives) */
+export type ShelfOrigin = { shelf: string; depth: "full" | "line" | "ref" | "index"; why?: string };
 /** 묶음의 의도 하나: 어느 원천 주제에서, 지시 글에 어떻게 실었나. shelf: 받은 선반에서 왔으면 그 출처 */
 export type ContextItem = { id: string; from: string; how: "full" | "guarded" | "index" | "skipped"; shelf?: ShelfOrigin };
 /** 받은 선반의 메모리 줄 수(의도가 아니라 상한 수에는 세지 않고, 지시 글 길이로만 든다) */
@@ -62,7 +62,7 @@ export function loadsReport(b: ContextBundle, x: { chars: number; budget: number
   for (const m of b.memory ?? []) groupOf(m).memory += m.count;
   const shelves = [...groups.values()];
   const json = { when: [...(x.when ?? [])], full: pick("full"), guarded: pick("guarded"), index: pick("index"), skipped: pick("skipped"), byPath: b.byPath.map((r) => r.id), chars: x.chars, budget: x.budget, ...(shelves.length ? { shelves } : {}) };
-  const DEPTH = { full: "전문", line: "한 줄", index: "id만" } as const;
+  const DEPTH = { full: "전문", line: "한 줄", ref: "열 때와 id", index: "id만" } as const;
   const line = (name: string, ids: readonly string[]) => `- ${name} ${ids.length}개${ids.length ? `: ${ids.join(", ")}` : ""}`;
   const text = [
     `실린 의도(적용 조건 ${json.when.length ? json.when.join(", ") : "없음: 모두 싣기"}):`,

@@ -5,7 +5,7 @@
  * 설계 문서 3700bfd1(2026-11-22)
  * @intent principle:data.fail-loudly@1 principle:code.ports-adapters@1 principle:meta.layers@4
  */
-import { MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX } from "../../contracts/memory";
+import { liveMemory, memoryDate, MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX, type MemoryRow } from "../../contracts/memory";
 import type { Bundle, BundleUse, ProjectRecord, ProjectStore, Receive, RuleExclude } from "../../contracts/project";
 import type { Result } from "../../contracts/source";
 import { DNA_CLI } from "../../contracts/cli-name";
@@ -13,6 +13,7 @@ import type { DnaConfig, IntentShelf } from "../domain/config";
 import { projectFromParts, withProjectParts } from "../domain/project-pack";
 import { REKEY_WAY } from "../domain/key-shape";
 import { bundledLines, changedReceives } from "../domain/receives";
+import { refLine } from "../domain/shelf";
 import { projectAsked } from "../domain/shared-rules";
 import type { SourceStore } from "../domain/source-schema";
 import { conditionsOf } from "../../intent/format";
@@ -158,15 +159,45 @@ export function shelfIntent(i: I, shelf: Pick<ProjectRecord, "id" | "name" | "ho
   return { ok: true, intent: withProjectParts(bare, pack).config.intent! };
 }
 
-/** 선반 메모리 한 줄(쓰임새, dna shelf remember): 사실 행 하나. 적용 조건을 주면 그 태그로 받는 줄의 깊이를 가른다(domain receives depthOf) */
-export async function shelfRemember(store: SourceStore, memory: string, line: string, whenText: string | undefined, today: string): Promise<Result<{ id: string }>> {
+/**
+ * 선반 메모리 한 줄(쓰임새, dna shelf remember): 사실 행 하나. 적용 조건을 주면 그 태그로 받는 줄의 깊이를 가르고(domain receives depthOf),
+ * 열 때를 주면 받는 깊이 ref가 그 한 줄을 싣는다(domain shelf refLine). 두 칸 모두 처음 쓰는 줄이 칸을 더한다
+ */
+export async function shelfRemember(store: SourceStore, memory: string, line: string, whenText: string | undefined, today: string, opensText?: string): Promise<Result<{ id: string }>> {
   const t = line.trim();
   const when = whenText ? conditionsOf(whenText) : [];
+  const opens = opensText?.trim() ?? "";
   if (!t) return { ok: false, error: "더할 한 줄을 줘요" };
   if (t.length > REMEMBER_MAX) return { ok: false, error: `한 줄은 ${REMEMBER_MAX}자까지예요(${t.length}자)` };
-  if (when.length) {
-    const f = await store.addFields(memory, [{ name: MEMORY_FIELDS.when, type: "text" }]);
-    if (!f.ok) return { ok: false, error: `선반 메모리에 "${MEMORY_FIELDS.when}" 칸을 두지 못했어요(더하지 않았어요): ${f.error}` };
+  if (opens.length > REMEMBER_MAX) return { ok: false, error: `열 때는 ${REMEMBER_MAX}자까지예요(${opens.length}자)` };
+  const fields = [...(when.length ? [MEMORY_FIELDS.when] : []), ...(opens ? [MEMORY_FIELDS.opens] : [])];
+  if (fields.length) {
+    const f = await store.addFields(memory, fields.map((name) => ({ name, type: "text" as const })));
+    if (!f.ok) return { ok: false, error: `선반 메모리에 "${fields.join(", ")}" 칸을 두지 못했어요(더하지 않았어요): ${f.error}` };
   }
-  return store.add(memory, { title: t, values: { [MEMORY_FIELDS.date]: today, [MEMORY_FIELDS.state]: MEMORY_STATES.live, ...(when.length ? { [MEMORY_FIELDS.when]: when.join(", ") } : {}) } });
+  return store.add(memory, { title: t, values: { [MEMORY_FIELDS.date]: today, [MEMORY_FIELDS.state]: MEMORY_STATES.live, ...(when.length ? { [MEMORY_FIELDS.when]: when.join(", ") } : {}), ...(opens ? { [MEMORY_FIELDS.opens]: opens } : {}) } });
+}
+
+/**
+ * 선반 메모리 보기(순수, dna shelf show <선반> [<행 id 앞자리>]): 앞자리를 주면 그 행 하나의 전문(무엇·열 때·적용 조건·근거·확인), 안 주면 쓰는 중인 행마다 ref 줄.
+ * 받는 깊이 ref가 싣는 줄의 끝 명령이 이것이다. 앞자리가 둘 이상에 맞거나 없으면 짐작하지 않고 실패한다
+ */
+export function shelfMemoryView(rows: readonly MemoryRow[], read: string, prefix?: string): Result<{ text: string }> {
+  if (!prefix) {
+    const live = liveMemory(rows);
+    return { ok: true, text: live.length ? live.map((r) => refLine(r, read)).join("\n") : "선반 메모리에 쓰는 중인 줄이 없어요" };
+  }
+  const hit = rows.filter((r) => r.id.startsWith(prefix));
+  if (hit.length !== 1) return { ok: false, error: hit.length ? `${prefix}로 시작하는 행이 ${hit.length}개예요: 더 길게 줘요` : `선반 메모리에 ${prefix}로 시작하는 행이 없어요` };
+  const r = hit[0]!;
+  const v = (k: string) => { const x = r.values[k]; return typeof x === "string" && x.trim() ? x.trim() : ""; };
+  const lines = [
+    `무엇: ${r.title}`,
+    ...(v(MEMORY_FIELDS.opens) ? [`열 때: ${v(MEMORY_FIELDS.opens)}`] : []),
+    ...(v(MEMORY_FIELDS.when) ? [`적용 조건: ${v(MEMORY_FIELDS.when)}`] : []),
+    ...(v(MEMORY_FIELDS.basis) ? [`근거: ${v(MEMORY_FIELDS.basis)}`] : []),
+    ...(v(MEMORY_FIELDS.check) ? [`확인: ${v(MEMORY_FIELDS.check)}${v(MEMORY_FIELDS.checkedOn) ? ` (${v(MEMORY_FIELDS.checkedOn)})` : ""}`] : []),
+    `날짜: ${memoryDate(r)} · 상태: ${v(MEMORY_FIELDS.state) || "?"} · 행 ${r.id}`,
+  ];
+  return { ok: true, text: lines.join("\n") };
 }

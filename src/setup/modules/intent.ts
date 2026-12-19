@@ -556,7 +556,7 @@ export const intentModule: DnaModule = {
       const docs = sh.docs.flatMap((d) => { const x = latest(i, f, d.topic, d.doc); return x ? [{ topic: d.topic, body: x.body }] : []; });
       const m = sh.memory ? f.docs[sh.memory] : undefined;
       if (sh.memory && !m) needs.push({ by: "intent", who: "agent", say: `받은 선반 ${sh.name}의 메모리(${sh.memory})를 읽지 못해 싣지 않았어요${f.docErrors[sh.memory] ? `(${f.docErrors[sh.memory]})` : ""}` });
-      const r = shelfSection({ shelf: sh, docs, ...(sh.memory && m?.rows ? { memory: { doc: sh.memory, rows: m.rows } } : {}), lines: sh.lines, ...(i.when ? { when: new Set(i.when) } : {}), show: SHOW_COMMAND });
+      const r = shelfSection({ shelf: sh, docs, ...(sh.memory && m?.rows ? { memory: { doc: sh.memory, rows: m.rows } } : {}), lines: sh.lines, ...(i.when ? { when: new Set(i.when) } : {}), show: SHOW_COMMAND, showRow: `${DNA_CLI} shelf show "${sh.name}"` });
       for (const p of r.problems) needs.push({ by: "intent", who: "agent", say: p, blocks: true });
       const origin = (x: { depth: ShelfOrigin["depth"]; why?: string }): ShelfOrigin => ({ shelf: sh.name, depth: x.depth, ...(x.why ? { why: x.why } : {}) });
       parts.push({ always: r.items.filter((x) => x.how === "full").map((x) => ({ id: x.id, from: x.from, how: x.how, shelf: origin(x) })), onCall: r.items.filter((x) => x.how === "index").map((x) => ({ id: x.id, from: x.from, how: x.how, shelf: origin(x) })) });

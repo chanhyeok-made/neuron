@@ -11,9 +11,11 @@ import { COMMON_FIELDS, CREATED_FIELD } from "./fields";
 /**
  * 날짜는 사실이 맞던 날(옮겨 온 사실은 옛 날짜), 생성시각은 원천이 행을 만든 때(계산하는 칸, 적지 않는다).
  * 적용 조건(when): 의도 행과 같은 이름·같은 뜻(쉼표로 여럿). 선반 메모리만 쓰고 스키마에는 없다: 처음 조건을 단 줄이 칸을 더한다(use-cases/shelves shelfRemember).
- * 받는 줄의 태그·세션 적용 조건이 이 칸으로 거른다(domain/receives depthOf)
+ * 받는 줄의 태그·세션 적용 조건이 이 칸으로 거른다(domain/receives depthOf).
+ * 열 때(opens): 선반 메모리(배움) 한 줄을 열어야 할 때 한 줄(증상과 짓는 일을 둘 다). 받는 깊이 ref가 이 칸과 행 id만 싣는다(domain/shelf). 적용 조건처럼 처음 쓰는 줄이 칸을 더한다.
+ * 설계 문서 694c2a01(2026-12-19, 결정 대화 7273799c1b029bf96ec2 차례 2)
  */
-export const MEMORY_FIELDS = { date: "날짜", state: "상태", created: CREATED_FIELD.name, kind: "종류", members: "묶는 것", check: "확인", basis: "근거", checkedOn: "확인한 날", summaryOf: "요약 근거", when: "적용 조건" } as const;
+export const MEMORY_FIELDS = { date: "날짜", state: "상태", created: CREATED_FIELD.name, kind: "종류", members: "묶는 것", check: "확인", basis: "근거", checkedOn: "확인한 날", summaryOf: "요약 근거", when: "적용 조건", opens: "열 때" } as const;
 export const MEMORY_STATES = { live: "쓰는 중", replaced: "대체됨" } as const;
 /**
  * 행 종류: 사실(비면 사실, 옛 행은 채우지 않는다)과 묶음. 묶음은 주제 하나의 요약 한 줄(제목)이고 "묶는 것" 관계로 사실 여럿을 가리킨다.

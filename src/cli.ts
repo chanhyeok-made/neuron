@@ -81,7 +81,7 @@ import { DEFAULT_CONTEXT_BUDGET } from "./setup/domain/context";
 import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
 import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
-import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfRemember, withShelves } from "./setup/use-cases/shelves";
+import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
 import { bundlesText, excludesText, receivesText } from "./setup/domain/receives";
 import { RECEIVE_DEPTHS } from "./contracts/project";
 import { DOC_ACCESS, PLACE_ACCESS, type DocGrant, type ProjectRecord } from "./contracts/project";
@@ -1600,7 +1600,7 @@ if (cmd === "render" && words[1] === "sync") {
   show(label, ok.receives, ok.excludes, ok.bundles, ok.all, ok.allBundles);
   if (!ok.same) console.log(`키는 그대로예요: ${bundle ? "이 묶음을 받는 자리" : ok.project.name}에서 선반이 새로 붙었으면 키를 다시 받아야 선반이 읽혀요(${REKEY_WAY}). 지시 글은 그 자리의 다음 prepare부터 바뀌어요(목록 사본은 10분, 바로 보려면 --fresh)`);
 } else if (cmd === "shelf") {
-  // 선반(목록에서 종류가 선반인 행, use-cases/shelves): shelf는 선반과 받는 쪽, shelf new <이름>은 이 자리 공간에 선반을 세우고, shelf remember <선반> "<줄>" [--when "a, b"]는 선반 메모리에 한 줄.
+  // 선반(목록에서 종류가 선반인 행, use-cases/shelves): shelf는 선반과 받는 쪽, shelf new <이름>은 이 자리 공간에 선반을 세우고, shelf remember <선반> "<줄>" [--when "a, b"] [--open "<열 때>"]는 선반 메모리에 한 줄, shelf show <선반> [<행 id 앞자리>]는 선반 메모리 보기.
   // 선반의 규칙·맥락은 intent add|edit|retire … --shelf <선반>으로 고친다(같은 바꾸기 길, 바뀐 기록은 선반 것)
   const i = config.intent;
   const src = i?.source ?? HOME_SOURCE;
@@ -1632,9 +1632,9 @@ if (cmd === "render" && words[1] === "sync") {
     console.log(`받게 하려면 \`${DNA_CLI} receive <프로젝트> "${ok.shelf.id}:line; 왜=<까닭>"\`, 규칙은 \`${DNA_CLI} intent add rules <id> --shelf "${ok.shelf.name}" …\`, 메모리는 \`${DNA_CLI} shelf remember "${ok.shelf.name}" "<줄>"\``);
     process.exit(0);
   }
-  if (sub === "remember") {
+  if (sub === "remember" || sub === "show") {
     const line = words[3];
-    if (!arg || !line) fail([`쓰는 법: ${DNA_CLI} shelf remember <선반> "<한 줄>" [--when "<적용 조건>, …"]`]);
+    if (!arg || (sub === "remember" && !line)) fail([sub === "show" ? `쓰는 법: ${DNA_CLI} shelf show <선반> [<행 id 앞자리>]` : `쓰는 법: ${DNA_CLI} shelf remember <선반> "<한 줄>" [--when "<적용 조건>, …"] [--open "<열 때: 증상과 짓는 일>"]`]);
     const all = await store!.all!({ fresh: true });
     if (!all.ok) fail([all.error]);
     const sh = shelfAsked((all as Extract<typeof all, { ok: true }>).projects, arg!);
@@ -1645,12 +1645,20 @@ if (cmd === "render" && words[1] === "sync") {
     if (!parts.ok) fail([`선반 ${shelf.name}을 읽지 못했어요: ${(parts as { error: string }).error}`, NO_FALLBACK]);
     const memory = (parts as Extract<typeof parts, { ok: true }>).parts.filter((x) => x.part === "memory");
     if (memory.length !== 1) fail([`선반 ${shelf.name}에 메모리 부분이 ${memory.length}개예요(하나여야 해요)`]);
-    const r = await shelfRemember(at!, memory[0]!.ref, line!, opt("when"), new Date().toISOString().slice(0, 10));
+    if (sub === "show") {
+      const rows = await at!.rows(memory[0]!.ref);
+      if (!rows.ok) fail([`선반 ${shelf.name}의 메모리를 읽지 못했어요: ${(rows as { error: string }).error}`, NO_FALLBACK]);
+      const v = shelfMemoryView((rows as Extract<typeof rows, { ok: true }>).rows, `${DNA_CLI} shelf show "${shelf.name}"`, line);
+      if (!v.ok) fail([(v as { error: string }).error]);
+      console.log((v as Extract<typeof v, { ok: true }>).text);
+      process.exit(0);
+    }
+    const r = await shelfRemember(at!, memory[0]!.ref, line!, opt("when"), new Date().toISOString().slice(0, 10), opt("open"));
     if (!r.ok) fail([r.error, NO_FALLBACK]);
-    console.log(`선반 ${shelf.name} 메모리에 더했어요: ${line}${opt("when") ? ` (적용 조건 ${opt("when")})` : ""}`);
+    console.log(`선반 ${shelf.name} 메모리에 더했어요: ${line}${opt("when") ? ` (적용 조건 ${opt("when")})` : ""}${opt("open") ? ` (열 때 ${opt("open")})` : ""}`);
     process.exit(0);
   }
-  fail([`쓰는 법: ${DNA_CLI} shelf [new <이름> | remember <선반> "<줄>" [--when …]]`]);
+  fail([`쓰는 법: ${DNA_CLI} shelf [new <이름> | remember <선반> "<줄>" [--when …] [--open …] | show <선반> [<행 id 앞자리>]]`]);
 } else if (cmd === "intent" && config.intent && ["add", "edit", "retire", "record", "log"].includes(sub ?? "")) {
   // 원천 의도 바꾸기와 바뀐 기록: 더하기·고치기·지우기·뒤에 적기 모두 까닭과 함께 기록 행 하나를 남긴다(전역 문서는 사람 허락 글까지)
   // --shelf <선반>: 선반의 규칙·맥락과 선반의 바뀐 기록에 같은 길로(use-cases/shelves shelfIntent)

@@ -30,10 +30,10 @@ export const SHELF_KIND = "선반";
 /** 목록 칸 "종류"에 적는 말: 묶음(걸음 4.5) */
 export const BUNDLE_KIND = "묶음";
 /**
- * 받는 깊이: full 전문, line 굵은 머리와 한 줄, index id만(전문은 부를 때), none 받지 않음.
+ * 받는 깊이: full 전문, line 굵은 머리와 한 줄, ref 열 때 한 줄과 id(메모리 행은 "열 때 → 무엇 앞머리", 전문은 부를 때), index id만(전문은 부를 때), none 받지 않음.
  * 선반의 의도·메모리 행마다 받는 쪽 줄(Receive) 가운데 가장 좁은 줄의 깊이로 싣는다(domain/receives depthOf)
  */
-export const RECEIVE_DEPTHS = ["full", "line", "index", "none"] as const;
+export const RECEIVE_DEPTHS = ["full", "line", "ref", "index", "none"] as const;
 export type ReceiveDepth = (typeof RECEIVE_DEPTHS)[number];
 /**
  * 받는 선반 줄 하나(목록 행의 칸 "받는 선반"): 어느 선반(행 id)을 어떤 깊이로. number를 주면 그 번호의 세션에만, tags를 주면 그 적용 조건이 붙은 항목에만 맞는다(둘 다 없으면 그 선반 모두).
