@@ -81,6 +81,8 @@ import { DEFAULT_CONTEXT_BUDGET } from "./setup/domain/context";
 import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
 import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
+import { learnAdd, learnFind, learnMissed, learnParts, learnShelf, wordAdd } from "./setup/use-cases/learn";
+import { vocabOf, vocabText } from "./setup/domain/vocab";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
 import { bundlesText, excludesText, receivesText } from "./setup/domain/receives";
 import { RECEIVE_DEPTHS } from "./contracts/project";
@@ -1659,6 +1661,70 @@ if (cmd === "render" && words[1] === "sync") {
     process.exit(0);
   }
   fail([`쓰는 법: ${DNA_CLI} shelf [new <이름> | remember <선반> "<줄>" [--when …] [--open …] | show <선반> [<행 id 앞자리>]]`]);
+} else if (cmd === "learn") {
+  // 배움(선반 메모리 행 하나가 배움 하나, use-cases/learn): add는 분류 표로 태그를 판정해 덧붙이고, find는 태그(위 낱말 펼침)로 찾고, missed는 놓침 한 줄을 덧붙이고,
+  // words는 분류 표 보기, word add는 표에 낱말 더하기(표 주인). 선반은 --shelf, 안 주면 목록의 하나뿐인 선반
+  const usage = `쓰는 법: ${DNA_CLI} learn [add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | find <낱말,…> | missed <행 id 앞자리> --why <까닭> [--note <글>] | words | word add <낱말> --axis <영역|관심> [--parent <위>] [--means <뜻>] [--same <같은 말,…>]] [--shelf <선반>]`;
+  if (!sub || !["add", "find", "missed", "words", "word"].includes(sub) || (sub === "word" && arg !== "add")) fail([usage]);
+  const src = config.intent?.source ?? HOME_SOURCE;
+  const store = projectStoreFor(src, process.env, null);
+  if (!store?.all) fail([noKeySay(src, config.project.name)]);
+  const all = await store!.all!();
+  if (!all.ok) fail([all.error, NO_FALLBACK]);
+  const sh = learnShelf((all as Extract<typeof all, { ok: true }>).projects, opt("shelf"));
+  if (!sh.ok) fail([sh.error]);
+  const shelf = (sh as Extract<typeof sh, { ok: true }>).shelf;
+  const at = sourceStoreFor(src, shelf.home, process.env);
+  const parts = at ? await at.parts() : { ok: false as const, error: "원천 키가 없어요" };
+  if (!parts.ok) fail([`선반 ${shelf.name}을 읽지 못했어요: ${(parts as { error: string }).error}`, NO_FALLBACK]);
+  const found = (parts as Extract<typeof parts, { ok: true }>).parts;
+  const lp = learnParts(found, shelf.name);
+  if (!lp.ok) fail([lp.error]);
+  const refs = lp as Extract<typeof lp, { ok: true }>;
+  const today = new Date().toISOString().slice(0, 10);
+  const read = `${DNA_CLI} shelf show "${shelf.name}"`;
+  const vocabRows = async () => {
+    if (!refs.vocab) fail([`선반 ${shelf.name}에 분류 표가 없어요: 표 주인이 \`${DNA_CLI} learn word add <낱말> --axis <영역|관심>\`로 첫 낱말을 넣으면 생겨요`]);
+    const r = await at!.rows(refs.vocab!);
+    if (!r.ok) fail([`선반 ${shelf.name}의 분류 표를 읽지 못했어요: ${(r as { error: string }).error}`, NO_FALLBACK]);
+    const v = vocabOf((r as Extract<typeof r, { ok: true }>).rows);
+    if (v.problems.length) fail([`선반 ${shelf.name}의 분류 표가 틀려 있어요: ${v.problems.join("; ")}`]);
+    return v.vocab;
+  };
+  if (sub === "add") {
+    if (!arg) fail([usage]);
+    const r = await learnAdd(at!, refs, shelf.name, { what: arg!, ...(opt("open") ? { opens: opt("open")! } : {}), ...(opt("tags") ? { tags: opt("tags")! } : {}), ...(opt("basis") ? { basis: opt("basis")! } : {}), guess: has("guess") }, today);
+    if (!r.ok) fail([r.error, NO_FALLBACK]);
+    const ok = r as Extract<typeof r, { ok: true }>;
+    console.log(`선반 ${shelf.name}에 배움을 더했어요 \`${ok.id.slice(0, 8)}\` (태그 ${ok.tags.join(", ")}): ${arg}`);
+    process.exit(0);
+  }
+  if (sub === "words") { console.log(vocabText(await vocabRows())); process.exit(0); }
+  if (sub === "word") {
+    const name = words[3];
+    if (!name) fail([usage]);
+    const r = await wordAdd(at!, refs, () => enablePart(at!, "vocab", shelf.name), { name: name!, ...(opt("axis") ? { axis: opt("axis")! } : {}), ...(opt("parent") ? { parent: opt("parent")! } : {}), ...(opt("means") ? { means: opt("means")! } : {}), ...(opt("same") ? { same: opt("same")! } : {}) });
+    if (!r.ok) fail([r.error, NO_FALLBACK]);
+    console.log(`선반 ${shelf.name}의 분류 표에 ${name}을 더했어요${(r as Extract<typeof r, { ok: true }>).made ? "(분류 표를 새로 만들었어요)" : ""}`);
+    process.exit(0);
+  }
+  const rows = await at!.rows(refs.memory);
+  if (!rows.ok) fail([`선반 ${shelf.name}의 메모리를 읽지 못했어요: ${(rows as { error: string }).error}`, NO_FALLBACK]);
+  const memRows = (rows as Extract<typeof rows, { ok: true }>).rows;
+  if (sub === "find") {
+    if (!arg) fail([usage]);
+    const r = learnFind(memRows, await vocabRows(), arg!, read);
+    if (!r.ok) fail([(r as { error: string }).error]);
+    console.log((r as Extract<typeof r, { ok: true }>).text);
+    process.exit(0);
+  }
+  if (!arg) fail([usage]);
+  const direct = sourceFor(src, process.env);
+  if (!direct) fail([noKeySay(src, config.project.name)]);
+  const r = await learnMissed({ rows: memRows, append: (row, text) => direct!.source.append(row, text) }, arg!, opt("why"), opt("note"), today);
+  if (!r.ok) fail([r.error, NO_FALLBACK]);
+  console.log(`배움 ${(r as Extract<typeof r, { ok: true }>).id.slice(0, 8)}에 덧붙였어요: ${(r as Extract<typeof r, { ok: true }>).line}`);
+  process.exit(0);
 } else if (cmd === "intent" && config.intent && ["add", "edit", "retire", "record", "log"].includes(sub ?? "")) {
   // 원천 의도 바꾸기와 바뀐 기록: 더하기·고치기·지우기·뒤에 적기 모두 까닭과 함께 기록 행 하나를 남긴다(전역 문서는 사람 허락 글까지)
   // --shelf <선반>: 선반의 규칙·맥락과 선반의 바뀐 기록에 같은 길로(use-cases/shelves shelfIntent)

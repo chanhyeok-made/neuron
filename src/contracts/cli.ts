@@ -15,7 +15,7 @@ export { DNA_CLI };
  * (2026-11-10: 지시 글이 feedback·intent check를 말하는데 prepare·env만 돌았다)
  * render(sync·diff)는 prepare가 짓는 것을 neuron 길과 견주니 prepare가 도는 자리에서 같이 돈다(2026-12-09: 저장소 없는 자리 13곳에서 막혔다, 대화 63f5be317c5ed412f6fe)
  */
-export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "source-mirror"];
+export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "source-mirror", "learn"];
 
 /** 명령(첫 두 말)이 선언 없는 자리에서 도는가: <부분> init은 선언에 쓰니 아니다 */
 export const runsBare = (words: readonly string[]): boolean => BARE_COMMANDS.includes(words[0] ?? "") && words[1] !== "init";
@@ -76,6 +76,9 @@ export const CLI_COMMANDS = {
   receive: { options: [], flags: ["clear", "bundle"] },
   // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"] [--open "<열 때>"] | shelf show <선반> [<행 id 앞자리>]: 선반 보기·세우기·메모리 한 줄·메모리 보기(use-cases/shelves)
   shelf: { options: ["when", "open"], flags: [] },
+  // learn add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | learn find <낱말,…> | learn missed <행 id 앞자리> --why <적지 않음|태그 안 맞음|실렸는데 안 엶> [--note <글>]
+  // | learn words | learn word add <낱말> --axis <영역|관심> [--parent <위 낱말>] [--means <뜻>] [--same <같은 말,…>]: 선반 배움과 분류 표(use-cases/learn). 선반이 여럿이면 --shelf <선반>
+  learn: { options: ["open", "tags", "basis", "shelf", "why", "note", "axis", "parent", "means", "same"], flags: ["guess"] },
   rules: { options: [], flags: ["json", "shared"] },
   // declared --json: 선언 파일을 풀어 JSON 한 줄로(가둔 채 돌려 밖의 명령에 --declared로 준다)
   declared: { options: [], flags: ["json"] },

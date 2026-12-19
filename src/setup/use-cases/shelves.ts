@@ -51,14 +51,14 @@ export async function withShelves(projects: ProjectStore | null, storeOf: (home:
     const pack = projectFromParts(parts.parts);
     for (const p of pack.problems) problems.push(`선반 ${rec.name}: ${p}`);
     const docs = pack.docs.flatMap((d) => (d.layer === "rule" || d.layer === "context" ? [{ topic: shelfTopic(rec.id, d.topic), doc: d.doc, layer: d.layer as "rule" | "context" }] : []));
-    shelves.push({ id: rec.id, name: rec.name, docs, ...(pack.memory ? { memory: pack.memory } : {}), ...(pack.changelog ? { changelog: pack.changelog } : {}), lines: lines.filter((l) => l.shelf === rec.id) });
+    shelves.push({ id: rec.id, name: rec.name, docs, ...(pack.memory ? { memory: pack.memory } : {}), ...(pack.changelog ? { changelog: pack.changelog } : {}), ...(pack.vocab ? { vocab: pack.vocab } : {}), lines: lines.filter((l) => l.shelf === rec.id) });
   }
   if (!shelves.length && !excludes.length) return { config: c, problems };
   return { config: { ...c, intent: { ...c.intent, ...(shelves.length ? { shelves } : {}), ...(excludes.length ? { excludes: excludes.map(({ id, why }) => ({ id, why })) } : {}) } }, problems };
 }
 
-/** 선반이 가진 부분: 의도(규칙·맥락), 메모리, 그 의도의 바뀐 기록(intent add --shelf가 쓴다). 작업 기록·제보함·명세는 받는 프로젝트의 것이라 두지 않는다 */
-export const SHELF_PARTS = ["rules", "context", "memory", "changelog"] as const;
+/** 선반이 가진 부분: 의도(규칙·맥락), 메모리(배움), 그 의도의 바뀐 기록(intent add --shelf가 쓴다), 배움의 분류 표(learn). 작업 기록·제보함·명세는 받는 프로젝트의 것이라 두지 않는다 */
+export const SHELF_PARTS = ["rules", "context", "memory", "changelog", "vocab"] as const;
 
 /** 목록에서 선반 하나(id나 이름). 선반이 아니면 짐작해 쓰지 않는다 */
 export function shelfAsked(all: readonly ProjectRecord[], ask: string): { ok: true; shelf: ProjectRecord } | { ok: false; error: string } {

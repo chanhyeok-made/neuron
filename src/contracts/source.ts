@@ -6,8 +6,8 @@
  * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 principle:data.fixed-ids@1
  */
 
-/** 원천의 부분: 규칙·제품 원칙·스펙·맥락·안내는 의도(행 하나가 의도 하나), 메모리는 사실, 제보는 들어온 것, 허락은 에이전트 권한 규칙, 금고는 쓸 금고 이름(행 하나가 금고 하나, 사본 이름이 금고 이름)(구성도 문서 14df4ee6 8절) */
-export const PART_IDS = ["rules", "principles", "spec", "context", "guide", "memory", "worklog", "feedback", "permissions", "vault", "products", "changelog"] as const;
+/** 원천의 부분: 규칙·제품 원칙·스펙·맥락·안내는 의도(행 하나가 의도 하나), 메모리는 사실, 제보는 들어온 것, 허락은 에이전트 권한 규칙, 금고는 쓸 금고 이름(행 하나가 금고 하나, 사본 이름이 금고 이름)(구성도 문서 14df4ee6 8절), 분류 표는 선반 배움의 적용 조건 낱말(contracts/vocab) */
+export const PART_IDS = ["rules", "principles", "spec", "context", "guide", "memory", "worklog", "feedback", "permissions", "vault", "products", "changelog", "vocab"] as const;
 export type PartId = (typeof PART_IDS)[number];
 /**
  * 원천에서 찾은 부분 하나(프로젝트 DB의 행 하나): 무슨 부분이고(part) 어디 있나(ref), 사본 이름(topic: 프로젝트 안에서 겹치지 않는 이름, 예: rules·series), 사람이 보는 이름(name: 제목, 뜻 없음).

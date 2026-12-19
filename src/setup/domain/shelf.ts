@@ -2,6 +2,7 @@
  * 받은 선반 하나를 지시 글 절로 그린다(순수): 선반의 의도(규칙·맥락 사본)와 메모리 행마다 받는 줄의 깊이(domain/receives depthOf)로 싣는다.
  * full은 전문, line은 굵은 머리와 한 줄(intent/format lineOf, 메모리는 제목), ref는 메모리 행마다 "열 때 → 무엇 앞머리"와 읽는 명령(의도는 굵은 머리와 id),
  * index는 id만(전문은 부를 때), none은 싣지 않는다. 안 씀인 의도·대체된 메모리는 싣지 않는다.
+ * 선반에 분류 표가 있으면 항목의 태그는 표의 이름으로 바로잡고 위 낱말까지 펼쳐서, 받는 줄의 태그는 표의 이름으로 바로잡아서 맞댄다(domain/vocab, 태그=성능 줄이 렌더링 배움에 맞는다).
  * ref 메모리 줄은 선반마다 REF_MAX자까지 최근 것부터 싣고, 넘친 줄 수와 다 보는 명령을 적는다(세션 메모리 상한과 따로다, 설계 문서 694c2a01 4절).
  * 실린 의도는 맥락 묶음에 들어가 상한(context.maxListed)과 --loads에 그대로 센다(전문은 늘, 한 줄·색인은 부를 때 몫).
  * 설계 문서 3700bfd1(2026-11-22)
@@ -11,6 +12,7 @@ import type { Receive, ReceiveDepth } from "../../contracts/project";
 import { foldedIds, liveMemory, memoryAddedAt, memoryLine, MEMORY_FIELDS, rowTag, type MemoryRow } from "../../contracts/memory";
 import { conditionsOf, lineOf, parseIntents } from "../../intent/format";
 import { depthOf, receivesText } from "./receives";
+import { expandedTags, tagName, type Vocab } from "./vocab";
 
 /** 선반에서 실은 것 하나: 의도 id(메모리 행이면 memory), 어떻게 실었나, 그 깊이를 준 줄의 까닭 */
 export type ShelfItem = { id: string; how: "full" | "index"; depth: Exclude<ReceiveDepth, "none">; why?: string };
@@ -39,15 +41,20 @@ export function shelfSection(x: {
   show: string;
   /** 선반 메모리 한 줄을 다 읽는 명령(뒤에 행 id 앞자리를 붙인다). ref 줄과 넘침 안내에 쓴다 */
   showRow: string;
+  /** 선반의 분류 표(없으면 태그를 글자 그대로 맞댄다) */
+  vocab?: Vocab;
 }): { body: string; items: (ShelfItem & { from: string })[]; memory: ShelfMemoryLoad[]; problems: string[] } {
   const problems: string[] = [];
   const items: (ShelfItem & { from: string })[] = [];
   const full: string[] = [], line: string[] = [], ref: string[] = [], index: string[] = [];
+  const v = x.vocab;
+  const lines = v ? x.lines.map((l) => (l.tags?.length ? { ...l, tags: l.tags.map((t) => tagName(v, t)) } : l)) : x.lines;
+  const fit = (tags: readonly string[]) => depthOf(lines, v ? expandedTags(v, tags) : tags, x.when);
   for (const d of x.docs) {
     for (const it of parseIntents(d.body).intents) {
       if (it.attrs?.["상태"] === RETIRED) continue;
       const tags = it.attrs?.["적용 조건"] ? conditionsOf(it.attrs["적용 조건"]) : [];
-      const r = depthOf(x.lines, tags, x.when);
+      const r = fit(tags);
       if (!r.ok) { problems.push(`선반 ${x.shelf.name}의 ${it.id}: ${r.error}`); continue; }
       if (r.depth === "none") continue;
       const why = whyOf(r.line);
@@ -68,7 +75,7 @@ export function shelfSection(x: {
     const by = new Map<string, ShelfMemoryLoad>();
     for (const row of liveMemory(x.memory.rows).filter((r) => !folded.has(r.id))) {
       const w = row.values[MEMORY_FIELDS.when];
-      const r = depthOf(x.lines, typeof w === "string" && w.trim() ? conditionsOf(w) : [], x.when);
+      const r = fit(typeof w === "string" && w.trim() ? conditionsOf(w) : []);
       if (!r.ok) { problems.push(`선반 ${x.shelf.name}의 메모리 ${row.id.slice(0, 8)}: ${r.error}`); continue; }
       if (r.depth === "none") continue;
       const why = whyOf(r.line);

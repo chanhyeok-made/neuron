@@ -6,6 +6,7 @@
 import { FEEDBACK_SCHEMA } from "../../contracts/feedback";
 import { COMMON_FIELDS } from "../../contracts/fields";
 import { MEMORY_SCHEMA } from "../../contracts/memory";
+import { VOCAB_SCHEMA } from "../../contracts/vocab";
 import { WORKLOG_SCHEMA } from "../../contracts/worklog";
 import { PERMISSION_SCHEMA } from "../../contracts/permissions";
 import { CHANGE_SCHEMA } from "../../intent/changes";
@@ -79,6 +80,7 @@ export const PART_SCHEMAS: Readonly<Record<PartId, PartSchema>> = {
   permissions: { part: "permissions", fields: PERMISSION_SCHEMA.map((f) => ({ name: f.name, type: f.type, required: true, ...("options" in f ? { options: f.options } : {}) })) },
   vault: { part: "vault", fields: common },
   changelog: { part: "changelog", fields: [...CHANGE_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.required ? { required: true } : {}), ...(f.options ? { options: f.options } : {}) })), ...common] },
+  vocab: { part: "vocab", fields: [...VOCAB_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}), ...(f.self ? { to: "self" as const } : {}) })), ...common] },
   products: { part: "products", fields: [...PRODUCT_SCHEMA.map((f) => ({ name: f.name, type: f.type })), ...common] },
 };
 

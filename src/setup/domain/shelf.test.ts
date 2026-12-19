@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { MEMORY_FIELDS, MEMORY_STATES } from "../../contracts/memory";
 import { renderIntents } from "../../intent/rows";
+import { VOCAB_FIELDS } from "../../contracts/vocab";
 import { shelfSection } from "./shelf";
+import { vocabOf } from "./vocab";
 
 const S = "bcaae1db-8261-494f-8c9a-d3bcc3fc3a37";
 const DOC = renderIntents("", [
@@ -54,5 +56,18 @@ describe("선반 절(받는 줄의 깊이로 그리기)", () => {
     expect(shown).toBeGreaterThan(0);
     expect(shown).toBeLessThan(40);
     expect(r.body).toContain(`- ${40 - shown}줄 더: \`dna shelf show "운영 배움"\``);
+  });
+  it("분류 표가 있으면 위 낱말 줄(태그=성능)이 아래 낱말(렌더링) 배움에 맞고, 같은 말 줄(태그=느림)도 이름으로 읽는다", () => {
+    const { vocab } = vocabOf([
+      { id: "w1", title: "성능", values: { [VOCAB_FIELDS.axis]: "관심", [VOCAB_FIELDS.same]: "느림" } },
+      { id: "w2", title: "렌더링", values: { [VOCAB_FIELDS.axis]: "관심", [VOCAB_FIELDS.parent]: ["w1"] } },
+    ]);
+    const memory = { doc: "M", rows: [mem("m1aaaaaaaa", "반복 애니메이션은 렌더 서버로", "렌더링", "끊길 때")] };
+    for (const tag of ["성능", "느림"]) {
+      const r = shelfSection({ ...base, docs: [], memory, lines: [{ shelf: S, depth: "ref", tags: [tag] }], vocab });
+      expect(r.body).toContain("- 열 때: 끊길 때 → 반복 애니메이션은 렌더 서버로");
+    }
+    // 표가 없으면 글자 그대로 맞댄다(지금까지와 같다)
+    expect(shelfSection({ ...base, docs: [], memory, lines: [{ shelf: S, depth: "ref", tags: ["성능"] }] }).body).toBe("");
   });
 });

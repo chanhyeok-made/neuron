@@ -26,6 +26,7 @@ import { AGENT_FILE, SHOW_COMMAND } from "../domain/agent-cli";
 import { contextItems, contextSection, contextsOf, pathRuleOf } from "../domain/context-load";
 import { type ContextBundle, mergeBundles, type ShelfMemory, type ShelfOrigin } from "../domain/context-bundle";
 import { shelfSection } from "../domain/shelf";
+import { vocabOf } from "../domain/vocab";
 import { type DnaPlaces, keyShapeGaps, keyWants, overreadSay, REKEY_WAY } from "../domain/key-shape";
 import { declaredWants } from "../domain/doc-grants";
 import { DNA_FEEDBACK_INBOX, DNA_INBOX } from "../../contracts/org";
@@ -142,8 +143,8 @@ export const docsOf = (i: I): { topic: string; doc: string }[] => [META_DOC, ...
 const ownedOf = (i: I) => docsOf(i).filter((d) => i.owns?.includes(d.topic));
 /** 받은 선반의 의도 문서(규칙·맥락): 이 프로젝트의 것이 아니라 docsOf에 넣지 않는다(주인·키·품질 판정에 들지 않고, 사본과 지시 글의 선반 절에만) */
 const shelfDocsOf = (i: I) => (i.shelves ?? []).flatMap((s) => s.docs);
-/** 받은 선반에서 읽을 원천 자리: 의도 문서와 메모리 */
-const shelfRefsOf = (i: I) => (i.shelves ?? []).flatMap((s) => [...s.docs.map((d) => d.doc), ...(s.memory ? [s.memory] : [])]);
+/** 받은 선반에서 읽을 원천 자리: 의도 문서와 메모리, 분류 표 */
+const shelfRefsOf = (i: I) => (i.shelves ?? []).flatMap((s) => [...s.docs.map((d) => d.doc), ...(s.memory ? [s.memory] : []), ...(s.vocab ? [s.vocab] : [])]);
 /** 이 저장소가 고치는 의도 원천: 전역 문서가 아닌 선언한 원천(늘 이 저장소 것)과 주인인 전역 문서. 바뀐 기록은 이것들을 본다 */
 export const editableOf = (i: I) => docsOf(i).filter((d) => !isGlobal(d.doc) || i.owns?.includes(d.topic));
 /**
@@ -556,7 +557,12 @@ export const intentModule: DnaModule = {
       const docs = sh.docs.flatMap((d) => { const x = latest(i, f, d.topic, d.doc); return x ? [{ topic: d.topic, body: x.body }] : []; });
       const m = sh.memory ? f.docs[sh.memory] : undefined;
       if (sh.memory && !m) needs.push({ by: "intent", who: "agent", say: `받은 선반 ${sh.name}의 메모리(${sh.memory})를 읽지 못해 싣지 않았어요${f.docErrors[sh.memory] ? `(${f.docErrors[sh.memory]})` : ""}` });
-      const r = shelfSection({ shelf: sh, docs, ...(sh.memory && m?.rows ? { memory: { doc: sh.memory, rows: m.rows } } : {}), lines: sh.lines, ...(i.when ? { when: new Set(i.when) } : {}), show: SHOW_COMMAND, showRow: `${DNA_CLI} shelf show "${sh.name}"` });
+      // 분류 표: 못 읽으면 태그를 글자 그대로 맞대고 알린다(배움은 그대로 싣는다)
+      const vd = sh.vocab ? f.docs[sh.vocab] : undefined;
+      if (sh.vocab && !vd?.rows) needs.push({ by: "intent", who: "agent", say: `받은 선반 ${sh.name}의 분류 표(${sh.vocab})를 읽지 못해 위 낱말을 펼치지 않았어요${f.docErrors[sh.vocab] ? `(${f.docErrors[sh.vocab]})` : ""}` });
+      const vocab = vd?.rows ? vocabOf(vd.rows) : undefined;
+      for (const p of vocab?.problems ?? []) needs.push({ by: "intent", who: "agent", say: `받은 선반 ${sh.name}의 분류 표: ${p}` });
+      const r = shelfSection({ shelf: sh, docs, ...(sh.memory && m?.rows ? { memory: { doc: sh.memory, rows: m.rows } } : {}), lines: sh.lines, ...(i.when ? { when: new Set(i.when) } : {}), show: SHOW_COMMAND, showRow: `${DNA_CLI} shelf show "${sh.name}"`, ...(vocab ? { vocab: vocab.vocab } : {}) });
       for (const p of r.problems) needs.push({ by: "intent", who: "agent", say: p, blocks: true });
       const origin = (x: { depth: ShelfOrigin["depth"]; why?: string }): ShelfOrigin => ({ shelf: sh.name, depth: x.depth, ...(x.why ? { why: x.why } : {}) });
       parts.push({ always: r.items.filter((x) => x.how === "full").map((x) => ({ id: x.id, from: x.from, how: x.how, shelf: origin(x) })), onCall: r.items.filter((x) => x.how === "index").map((x) => ({ id: x.id, from: x.from, how: x.how, shelf: origin(x) })) });

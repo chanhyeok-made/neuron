@@ -40,6 +40,8 @@ export type ProjectFromParts = {
   permissions?: { doc: string };
   /** 의도 바뀐 기록(intent.changelog) */
   changelog?: string;
+  /** 분류 표(선반만 쓴다: 배움의 적용 조건 낱말, contracts/vocab) */
+  vocab?: string;
   vault?: { names: string[] };
   worklog?: { docs: { name: string; id: string }; tasks?: boolean };
   /** 프로젝트 DB에 뺀 까닭이 적힌 부분: 선언이 같은 부분을 걸어도 켜지 않는다(원천이 이긴다) */
@@ -59,7 +61,7 @@ export function projectFromParts(all: readonly FoundPart[]): ProjectFromParts {
     return refs.length === 1 ? refs[0] : undefined;
   };
   const docs = parts.flatMap((p) => (hasOwnKey(INTENT_LAYERS, p.part) ? [{ topic: p.topic, doc: p.ref, layer: INTENT_LAYERS[p.part] }] : []));
-  const inbox = one("feedback"), memory = one("memory"), allow = one("permissions"), changelog = one("changelog");
+  const inbox = one("feedback"), memory = one("memory"), allow = one("permissions"), changelog = one("changelog"), vocab = one("vocab");
   const names = parts.filter((p) => p.part === "vault").map((p) => p.topic);
   const work = one("worklog");
   const workPart = parts.find((p) => p.part === "worklog");
@@ -67,7 +69,7 @@ export function projectFromParts(all: readonly FoundPart[]): ProjectFromParts {
   // 할 일 줄을 쓰나: 원천의 작업 기록 행이 정본(비면 선언·기본값을 따른다)
   const workTasks = work && workPart?.tasks !== undefined ? { tasks: workPart.tasks } : {};
   const waived = [...new Set(all.filter((p) => p.waived && WAIVABLE_PARTS.includes(p.part)).map((p) => p.part))];
-  return { docs, waived, ...(names.length ? { vault: { names } } : {}), ...(work ? { worklog: { docs: { name: workName, id: work }, ...workTasks } } : {}), ...(inbox ? { feedback: { inbox } } : {}), ...(memory ? { memory } : {}), ...(allow ? { permissions: { doc: allow } } : {}), ...(changelog ? { changelog } : {}), problems };
+  return { docs, waived, ...(names.length ? { vault: { names } } : {}), ...(work ? { worklog: { docs: { name: workName, id: work }, ...workTasks } } : {}), ...(inbox ? { feedback: { inbox } } : {}), ...(memory ? { memory } : {}), ...(allow ? { permissions: { doc: allow } } : {}), ...(changelog ? { changelog } : {}), ...(vocab ? { vocab } : {}), problems };
 }
 
 /** 모은 것을 선언에 얹는다: 원천에서 찾은 칸이 이긴다. stale: 선언에 다시 적어 둔 프로젝트 칸(지울 것, 정본은 원천 하나) */

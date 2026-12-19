@@ -1,0 +1,145 @@
+/**
+ * 배움(쓰임새, dna learn): 선반 메모리 행 하나가 배움 하나다. add는 무엇·열 때·태그·근거를 받아 분류 표로 태그를 판정하고 덧붙이며(고치지 않는다),
+ * find는 태그(위 낱말이면 아래 낱말까지)로 배움을 찾고, missed는 놓친 배움 행 끝에 놓침 한 줄을 덧붙이고, word add는 표에 낱말을 더한다(표 주인).
+ * 태그 판정·펼침은 domain/vocab 한 곳이라 쓰기와 싣기·찾기가 같은 판정을 쓴다.
+ * 설계 문서 694c2a01 1·2·5절
+ * @intent principle:code.same-check@1 principle:data.fail-loudly@1 principle:data.no-loss@2
+ */
+import { liveMemory, memoryAddedAt, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX, type MemoryRow } from "../../contracts/memory";
+import { MISSED_HEAD, MISSED_WHY, VOCAB_AXES, VOCAB_FIELDS } from "../../contracts/vocab";
+import { DNA_CLI } from "../../contracts/cli-name";
+import type { FoundPart, Result, SourceStore } from "../../contracts/source";
+import { conditionsOf } from "../../intent/format";
+import { refLine } from "../domain/shelf";
+import { expandedTags, tagsChecked, vocabOf, type Vocab } from "../domain/vocab";
+import type { ProjectRecord } from "../../contracts/project";
+import { shelfAsked } from "./shelves";
+
+/** 배움을 둘 선반: --shelf로 주면 그것, 안 주면 목록의 선반이 하나일 때만 그것(여럿이면 짐작하지 않는다) */
+export function learnShelf(all: readonly ProjectRecord[], ask: string | undefined): Result<{ shelf: ProjectRecord }> {
+  if (ask) return shelfAsked(all, ask);
+  const shelves = all.filter((p) => p.kind === "shelf");
+  if (shelves.length === 1) return { ok: true, shelf: shelves[0]! };
+  return { ok: false, error: shelves.length ? `선반이 ${shelves.length}개예요(${shelves.map((s) => s.name).join(", ")}): --shelf <선반>으로 골라요` : `선반이 없어요: \`${DNA_CLI} shelf new <이름>\`로 세워요` };
+}
+
+/** 선반에서 배움이 쓰는 부분: 메모리 하나(꼭), 분류 표 하나(없을 수 있다: 옛 선반) */
+export function learnParts(parts: readonly FoundPart[], shelf: string): Result<{ memory: string; vocab?: string }> {
+  const memory = parts.filter((p) => p.part === "memory"), vocab = parts.filter((p) => p.part === "vocab");
+  if (memory.length !== 1) return { ok: false, error: `선반 ${shelf}에 메모리 부분이 ${memory.length}개예요(하나여야 해요)` };
+  if (vocab.length > 1) return { ok: false, error: `선반 ${shelf}에 분류 표가 ${vocab.length}개예요(하나여야 해요)` };
+  return { ok: true, memory: memory[0]!.ref, ...(vocab[0] ? { vocab: vocab[0].ref } : {}) };
+}
+
+/** 분류 표 읽기: 문제가 있으면 싣기처럼 알리기만 하지 않고 멈춘다(틀린 표로 쓰면 틀린 태그가 쌓인다) */
+async function vocabAt(store: SourceStore, ref: string | undefined, shelf: string): Promise<Result<{ vocab: Vocab }>> {
+  if (!ref) return { ok: false, error: `선반 ${shelf}에 분류 표가 없어요: 표 주인이 \`${DNA_CLI} learn word add "${shelf}" <낱말> --axis <영역|관심>\`로 첫 낱말을 넣으면 생겨요` };
+  const rows = await store.rows(ref);
+  if (!rows.ok) return { ok: false, error: `선반 ${shelf}의 분류 표를 읽지 못했어요: ${rows.error}` };
+  const v = vocabOf(rows.rows);
+  if (v.problems.length) return { ok: false, error: `선반 ${shelf}의 분류 표가 틀려 있어요(${v.problems.join("; ")}): 표 주인에게 고쳐 달라고 해요` };
+  return { ok: true, vocab: v.vocab };
+}
+
+export type LearnInput = { what: string; opens?: string; tags?: string; basis?: string; guess?: boolean };
+
+/**
+ * 배움 한 줄 더하기(learn add): 열 때·태그·근거는 꼭. 태그는 분류 표의 낱말만이고(같은 말은 이름으로 바로잡는다), 없으면 가까운 낱말과 새 낱말 제안 길을 알려 멈춘다.
+ * 덧붙이기만 한다(고치기·대체는 쓴 번호와 표 주인 몫). 처음 쓰는 칸(적용 조건·열 때)은 더한다
+ */
+export async function learnAdd(store: SourceStore, at: { memory: string; vocab?: string }, shelf: string, x: LearnInput, today: string): Promise<Result<{ id: string; tags: string[] }>> {
+  const what = x.what.trim(), opens = x.opens?.trim() ?? "", basis = x.basis?.trim() ?? "";
+  const tags = x.tags ? conditionsOf(x.tags) : [];
+  const missing = [!what && "무엇(한 줄)", !opens && "--open \"<열 때: 증상과 짓는 일>\"", !tags.length && "--tags <낱말,…>", !basis && "--basis <PR·문서·대화 주소>"].filter(Boolean);
+  if (missing.length) return { ok: false, error: `배움에 ${missing.join(", ")}이 없어요` };
+  if (what.length > REMEMBER_MAX) return { ok: false, error: `무엇은 ${REMEMBER_MAX}자까지예요(${what.length}자)` };
+  if (opens.length > REMEMBER_MAX) return { ok: false, error: `열 때는 ${REMEMBER_MAX}자까지예요(${opens.length}자)` };
+  const v = await vocabAt(store, at.vocab, shelf);
+  if (!v.ok) return v;
+  const t = tagsChecked(v.vocab, tags);
+  if (!t.ok) {
+    const say = t.unknown.map((u) => `"${u.tag}"${u.near ? `(가까운 낱말: ${u.near})` : ""}`).join(", ");
+    return { ok: false, error: `분류 표에 없는 태그예요: ${say}. 표의 낱말로 바꾸거나(\`${DNA_CLI} learn words "${shelf}"\`), 이 낱말을 쓸 배움이 둘 이상이면 \`${DNA_CLI} propose "분류 표 낱말 <낱말>: <뜻 한 줄>" --link <근거> --notes "<축, 위 낱말, 쓸 배움>"\`로 제안해요` };
+  }
+  // 빠진 칸만 더한다: 덧붙이기만 하는 키(표 주인이 아닌 에이전트)는 칸을 더하지 못하니, 칸이 있으면 부르지 않는다
+  const seen = await store.fields(at.memory);
+  if (!seen.ok) return { ok: false, error: `선반 메모리의 칸을 읽지 못했어요(더하지 않았어요): ${seen.error}` };
+  const lack = [MEMORY_FIELDS.when, MEMORY_FIELDS.opens].filter((n) => !seen.fields.some((f) => f.name === n));
+  if (lack.length) {
+    const f = await store.addFields(at.memory, lack.map((name) => ({ name, type: "text" as const })));
+    if (!f.ok) return { ok: false, error: `선반 메모리에 "${lack.join(", ")}" 칸을 두지 못했어요(더하지 않았어요, 선반 주인에게 칸을 부탁해요): ${f.error}` };
+  }
+  const r = await store.add(at.memory, {
+    title: what,
+    values: {
+      [MEMORY_FIELDS.date]: today, [MEMORY_FIELDS.state]: MEMORY_STATES.live, [MEMORY_FIELDS.when]: t.tags.join(", "), [MEMORY_FIELDS.opens]: opens,
+      [MEMORY_FIELDS.basis]: basis, [MEMORY_FIELDS.check]: x.guess ? MEMORY_CHECKS.guess : MEMORY_CHECKS.checked, ...(x.guess ? {} : { [MEMORY_FIELDS.checkedOn]: today }),
+    },
+  });
+  return r.ok ? { ok: true, id: r.id, tags: t.tags } : r;
+}
+
+/** 배움 찾기(learn find, 순수): 쓰는 중인 행 가운데 태그(같은 말·위 낱말 펼침)가 맞는 것, 최근 것부터 ref 줄로. 표에 없는 태그는 짐작하지 않고 실패한다 */
+export function learnFind(rows: readonly MemoryRow[], vocab: Vocab, ask: string, read: string): Result<{ text: string; count: number }> {
+  const want = tagsChecked(vocab, conditionsOf(ask));
+  if (!want.ok) return { ok: false, error: `분류 표에 없는 태그예요: ${want.unknown.map((u) => `"${u.tag}"${u.near ? `(가까운 낱말: ${u.near})` : ""}`).join(", ")}` };
+  const hit = liveMemory(rows).filter((r) => {
+    const w = r.values[MEMORY_FIELDS.when];
+    const tags = expandedTags(vocab, typeof w === "string" ? conditionsOf(w) : []);
+    return want.tags.every((t) => tags.includes(t));
+  }).sort((a, b) => memoryAddedAt(b).localeCompare(memoryAddedAt(a)));
+  return { ok: true, count: hit.length, text: hit.length ? hit.map((r) => refLine(r, read)).join("\n") : `${want.tags.join(", ")}에 맞는 배움이 없어요` };
+}
+
+/** 놓침 까닭: 계약의 이름 그대로 받는다(띄어쓰기는 보지 않는다) */
+export function missedWhy(ask: string | undefined): Result<{ why: string }> {
+  const k = (s: string) => s.replace(/\s+/g, "");
+  const hit = Object.values(MISSED_WHY).find((w) => ask && k(w) === k(ask));
+  return hit ? { ok: true, why: hit } : { ok: false, error: `--why는 ${Object.values(MISSED_WHY).join(" · ")} 가운데 하나예요` };
+}
+
+/**
+ * 놓침 한 줄(learn missed): 배움 행 본문 끝에 `- 놓침 <날> <까닭>: <글>`을 덧붙인다(덧붙이기만 하는 키로도 적힌다, 행 칸은 고치지 않는다).
+ * 행 id 앞자리가 둘 이상에 맞거나 없으면 짐작하지 않는다
+ */
+export async function learnMissed(p: { rows: readonly MemoryRow[]; append(row: string, text: string): Promise<Result<object>> }, prefix: string, why: string | undefined, note: string | undefined, today: string): Promise<Result<{ id: string; line: string }>> {
+  const w = missedWhy(why);
+  if (!w.ok) return w;
+  const hit = p.rows.filter((r) => r.id.startsWith(prefix));
+  if (hit.length !== 1) return { ok: false, error: hit.length ? `${prefix}로 시작하는 배움이 ${hit.length}개예요: 더 길게 줘요` : `선반 메모리에 ${prefix}로 시작하는 배움이 없어요(적지 않은 배움이면 먼저 learn add로 적고 그 id로 불러요)` };
+  const line = `- ${MISSED_HEAD} ${today} ${w.why}${note?.trim() ? `: ${note.trim()}` : ""}`;
+  const r = await p.append(hit[0]!.id, line);
+  return r.ok ? { ok: true, id: hit[0]!.id, line } : { ok: false, error: `배움 ${hit[0]!.id}에 놓침을 덧붙이지 못했어요: ${r.error}` };
+}
+
+/**
+ * 표에 낱말 하나(learn word add, 표 주인): 이름·같은 말이 표에 이미 있으면 멈추고, 위 낱말은 표에 있어야 하며 위의 위는 두지 않는다.
+ * 표가 없는 옛 선반이면 make로 표 부분을 먼저 만든다
+ */
+export async function wordAdd(store: SourceStore, at: { vocab?: string }, make: () => Promise<Result<{ ref: string }>>, w: { name: string; axis?: string; parent?: string; means?: string; same?: string }): Promise<Result<{ id: string; made: boolean }>> {
+  const name = w.name.trim();
+  if (!name) return { ok: false, error: "낱말 이름을 줘요" };
+  const axes = Object.values(VOCAB_AXES) as string[];
+  if (!w.axis || !axes.includes(w.axis)) return { ok: false, error: `--axis는 ${axes.join(" · ")} 가운데 하나예요` };
+  let ref = at.vocab, made = false;
+  if (!ref) {
+    const m = await make();
+    if (!m.ok) return { ok: false, error: `분류 표를 만들지 못했어요: ${m.error}` };
+    ref = m.ref;
+    made = true;
+  }
+  const rows = await store.rows(ref);
+  if (!rows.ok) return { ok: false, error: `분류 표를 읽지 못했어요: ${rows.error}` };
+  const v = vocabOf(rows.rows).vocab;
+  const same = w.same ? conditionsOf(w.same) : [];
+  for (const k of [name, ...same]) {
+    const had = v.byKey.get(k.trim().toLowerCase());
+    if (had) return { ok: false, error: `"${k}"는 표에 이미 낱말 ${had.name}(으)로 있어요` };
+  }
+  const up = w.parent ? v.byKey.get(w.parent.trim().toLowerCase()) : undefined;
+  if (w.parent && !up) return { ok: false, error: `위 낱말 "${w.parent}"가 표에 없어요: 먼저 더해요` };
+  if (up?.parent) return { ok: false, error: `위 낱말 ${up.name}에도 위(${up.parent})가 있어요: 위는 한 층만 둬요(${up.parent}를 위로 줘요)` };
+  if (up && up.axis !== w.axis) return { ok: false, error: `위 낱말 ${up.name}의 축은 ${up.axis ?? "없음"}이에요: 같은 축만 위로 둬요` };
+  const r = await store.add(ref, { title: name, values: { [VOCAB_FIELDS.axis]: w.axis, ...(w.means?.trim() ? { [VOCAB_FIELDS.means]: w.means.trim() } : {}), ...(same.length ? { [VOCAB_FIELDS.same]: same.join(", ") } : {}), ...(up ? { [VOCAB_FIELDS.parent]: [up.id] } : {}) } });
+  return r.ok ? { ok: true, id: r.id, made } : r;
+}

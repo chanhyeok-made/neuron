@@ -24,7 +24,7 @@ export interface PartWrites {
 }
 
 /** 프로젝트 DB 종류 칸의 선택지(사람이 원천에서 보는 말) */
-export const PART_LABELS: Readonly<Record<PartId, string>> = { rules: "규칙", principles: "제품 원칙", spec: "스펙", context: "맥락", guide: "안내", memory: "메모리", worklog: "작업 기록", feedback: "제보", permissions: "허락", vault: "금고", products: "제품 표", changelog: "바뀐 기록" };
+export const PART_LABELS: Readonly<Record<PartId, string>> = { rules: "규칙", principles: "제품 원칙", spec: "스펙", context: "맥락", guide: "안내", memory: "메모리", worklog: "작업 기록", feedback: "제보", permissions: "허락", vault: "금고", products: "제품 표", changelog: "바뀐 기록", vocab: "분류 표" };
 /**
  * 프로젝트 DB의 칸: 종류(무슨 부분), 이름(사본 이름, 프로젝트 안에서 겹치지 않는다).
  * 필수로 두지 않는다: 기본 원천은 행이 있는 문서에 필수 칸을 두면 빈 행 때문에 막는다(2026-11-09 한 소비 저장소 #1593 field_conflict). 빈 행은 parts()가 loose로 알린다
@@ -56,6 +56,7 @@ const BODIES: Readonly<Record<PartId, (name: string) => string>> = {
   permissions: (n) => `${n}에서 에이전트에게 미리 주는 허락이에요. 행 하나가 까닭 하나이고, 규칙 칸에 권한 규칙 글(한 줄에 하나), 종류 칸에 허락·막기·묻기를 둬요.`,
   products: (n) => `${n}의 제품 표예요: 제품 하나가 행 하나이고(행 제목이 제품 이름), 주인은 번호 하나예요. 표의 내용은 주인들이 확인하고, 꾸러미에 사본이 실려 어느 저장소에서든 주인을 찾아요.`,
   changelog: (n) => `${n}의 원천 의도(규칙·스펙·맥락·원칙)를 더하고·고치고·지운 기록이에요. 행 하나가 바뀜 하나이고, 무엇이(전·뒤)·왜(까닭·근거)·누가 허락했나를 남겨요. ${DNA_CLI} intent 명령이 쓰고 ${DNA_CLI} check가 원천과 맞대 봐요.`,
+  vocab: (n) => `${n}의 분류 표예요: 배움(메모리 행)의 적용 조건에 쓰는 낱말이에요. 행 하나가 낱말 하나이고, 축(영역·관심), 위 낱말 하나, 뜻 한 줄, 같은 말을 둬요. ${DNA_CLI} learn add가 이 표에 없는 낱말을 막아요.`,
   vault: (n) => `${n}에서 에이전트가 비밀 값을 쓸 금고예요. 행 하나가 금고 하나이고, 이름 칸이 금고 이름이에요(열쇠는 적은 금고만 열어요).`,
 };
 

@@ -88,8 +88,8 @@ describe("선반 세우기와 선반 의도", () => {
       top: async () => ({ ok: true as const, id: "H-NEW" }),
       sourceAt: () => ({ provision: async (s: { part: string }) => { made.push(s.part); return { ok: true, ref: s.part }; } }) as unknown as SourceStore,
     });
-    expect(await newShelf(ports([me]), "운영 배움", { name: "주인" })).toEqual({ ok: true, created: true, shelf: { id: "NEW", name: "운영 배움", home: "H-NEW" }, added: ["rules", "context", "memory", "changelog"] });
-    expect(made).toEqual(["rules", "context", "memory", "changelog"]);
+    expect(await newShelf(ports([me]), "운영 배움", { name: "주인" })).toEqual({ ok: true, created: true, shelf: { id: "NEW", name: "운영 배움", home: "H-NEW" }, added: ["rules", "context", "memory", "changelog", "vocab"] });
+    expect(made).toEqual(["rules", "context", "memory", "changelog", "vocab"]);
     expect(added).toEqual([{ name: "운영 배움", home: "H-NEW", kind: "shelf" }]);
     expect(await newShelf(ports([shelf]), "운영 배움", { name: "주인" })).toMatchObject({ ok: true, created: false, added: [] });
     expect(await newShelf(ports([{ ...me, name: "운영 배움" }]), "운영 배움", { name: "주인" })).toMatchObject({ ok: false });
