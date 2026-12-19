@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronMirrorFor, useSourceMirror, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
+import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronMirrorFor, neuronPrimaryFor, useSourceMirror, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -827,18 +827,19 @@ const runTrace = metrics ? runTraceOf(metrics.queue, metrics.stamp, () => perfor
 if (metrics?.due()) await Promise.race([metrics.sink.send([]).catch(() => undefined), new Promise((ok) => setTimeout(ok, 5000).unref())]);
 if (runTrace.link) process.env[TRACE_ENV] = runTrace.link;
 /**
- * 나란히 쓰기(설계 95cb1896 9절 가, 대화 e2d87d4b7d9755ca36b7): 이 조직에 neuron이 있고 이 자리가 쓰기 확인표를 받았으면, 원천 쓰기마다 같은 쓰기를 neuron 원천 길에도 보내 견준 수를
- * 끝에 재기 source.mirrored로 남긴다. 정본은 아직 선언의 원천이라 명령의 답은 바뀌지 않는다. 길이 없으면 정본에만 쓴다(지금과 같다)
- * @until 2027-02-28 정본을 neuron으로 돌리면(설계 9절 나) 나란히 쓰기와 이 줄을 걷는다
+ * 원천 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 이 조직에 neuron이 있고 이 자리가 쓰기 확인표를 받았으면 원천 포트의 읽기·쓰기가 neuron 원천 길로 간다(키 정보는 선언의 원천 키에서).
+ * 입구 스크립트의 따라 쓰기(source-mirror)는 감싸지 않는다: 그 명령의 정본은 스크립트가 이미 쓴 선언의 원천이고, 그것을 되읽어 neuron과 견준다
+ * @until 2027-01-31 확인표가 없는 문(CI·손)도 neuron으로 쓰면 선언의 원천에 쓰는 길을 걷는다
  */
-const mirror = neuronMirrorFor(process.env, `나란히 쓰기: dna ${asked ?? ""}`.trim());
+const primary = words[0] === "source-mirror" ? null : neuronPrimaryFor(process.env, `dna ${asked ?? ""}`.trim());
+if (primary && !("error" in primary)) useSourceMirror(primary.wrap);
+const mirror = words[0] === "source-mirror" ? neuronMirrorFor(process.env, `따라 쓰기: dna ${asked ?? ""}`.trim()) : { error: "따라 쓰기 명령이 아니에요" };
 const mirrored = "error" in mirror ? null : mirror.tally;
-if (!("error" in mirror)) useSourceMirror(mirror.wrap);
 process.on("exit", (code) => {
   for (const d of sourceReadOf(reads)) runTrace.event(d);
   for (const d of mirrored ? sourceMirroredOf(mirrored) : []) runTrace.event(d);
-  // 어긋난 쓰기는 줄마다 알린다(stdout은 명령의 답이라 stderr로). 정본에는 이미 썼다: 명령의 답은 그대로다
-  if (mirrored?.off.length) console.error(`나란히 쓰기(neuron)에서 어긋난 쓰기 ${mirrored.off.length}개(정본에는 썼어요):\n` + mirrored.off.map((l) => "- " + l).join("\n"));
+  // 어긋난 따라 쓰기는 줄마다 알린다(stdout은 명령의 답이라 stderr로). 정본에는 이미 썼다: 명령의 답은 그대로다
+  if (mirrored?.off.length) console.error(`따라 쓰기(neuron)에서 어긋난 쓰기 ${mirrored.off.length}개(정본에는 썼어요):\n` + mirrored.off.map((l) => "- " + l).join("\n"));
   runTrace.close(commandOf(initing ? "init" : asked, code));
 });
 /** 재기: 켜져 있으면 보내고 한 줄 알린다. 실패해도 명령의 결과는 바꾸지 않는다 */
@@ -1320,7 +1321,7 @@ if (cmd === "render" && words[1] === "sync") {
   const r = await setWorklogTasks(source!, arg === "on");
   if (!r.ok) fail([r.error]);
   console.log((r as { say: string }).say);
-} else if (cmd === "source-mirror") {
+} else if (words[0] === "source-mirror") {
   // 원천에 바로 쓰는 입구 스크립트(session.mjs·agent.mjs)가 끝날 때 떼어 띄운다(setup/domain/mirror-later): 넘긴 파일의 쓰기를 읽고 지운 뒤,
   // 문의 나란히 쓰기와 같은 함수(mirrorFollow)로 neuron에 따라 쓰고 되읽어 견준다. 재기는 끝에 source.mirrored 하나(위 exit). 길이 없으면 할 것이 없다(정본 쓰기는 이미 끝났다)
   // 파일은 명령 바로 뒤 말(sub)이다: 셋째 말(arg)로 읽어 v0.598.0~0.601.0에서 떼어 띄운 따라 쓰기가 모두 쓰는 법으로 끝났다

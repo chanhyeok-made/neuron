@@ -39,12 +39,14 @@ let books = new Map<string, StampBook>();
 export const useSourceSnapshots = (s: SourceSnapshots | null) => { snapshots = s; books = new Map(); };
 
 /**
- * 나란히 쓰기(설계 95cb1896 9절 가): 문(cli)이 명령마다 한 번 정한다(app.neuronMirrorFor가 짓는 감싸개). 정하면 원천 포트의 쓰기가 정본에 쓴 뒤 같은 쓰기를 그림자 원천 길에도 보낸다.
- * 정하지 않으면 정본에만 쓴다. 읽기는 늘 정본만이다
+ * 원천 길 감싸개: 문(cli)이 명령마다 한 번 정한다(app.neuronPrimaryFor가 짓는 감싸개). 정하면 원천 포트의 읽기·쓰기가 neuron 원천 길로 가고, 키 정보는 선언의 원천에서 물려받는다.
+ * 정하지 않으면 선언의 원천에 읽고 쓴다(확인표가 없는 문)
  */
 export type SourceWrap = <S extends Source>(s: S) => S;
 let mirror: SourceWrap | null = null;
 export const useSourceMirror = (w: SourceWrap | null) => { mirror = w; };
+/** 정한 감싸개를 원천 포트 하나에 씌운다(키가 다른 원천 포트도 같은 길로: 프로젝트 목록에 더하기) */
+export const sourceWrapped = <S extends Source>(s: S): S => (mirror ? mirror(s) : s);
 
 /**
  * 원천 하나(원천 포트와 키 정보): 키는 sourceKeyOf, 주소는 sourceOriginOf, 어댑터는 선언의 종류로 조립의 원천 표(assembly().sources)에서 고른다.
@@ -56,7 +58,7 @@ export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & Sour
   if (key === undefined) return null;
   const origin = sources().sourceOriginOf(s, env);
   const source = sources().sourceAdapterOf(s, { origin, key });
-  return { source: mirror ? mirror(source) : source, origin, key };
+  return { source: sourceWrapped(source), origin, key };
 }
 
 /**

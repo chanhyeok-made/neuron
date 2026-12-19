@@ -21,9 +21,9 @@ import { httpRemote } from "./setup/adapters/http";
 import { itemsPath } from "./setup/domain/neuron-rows";
 import { type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
 import type { Source } from "./contracts/source";
-import { mirrorFollow, type MirrorFollow, mirrorSource, mirrorTally, type MirrorTally } from "./source/adapters/mirror-source";
+import { mirrorFollow, type MirrorFollow, mirrorTally, type MirrorTally } from "./source/adapters/mirror-source";
 import { neuronSend } from "./source/adapters/neuron-wire";
-import { storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
+import { sourceOver, storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
 import { assertionBearer } from "./setup/adapters/neuron-assertion";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
@@ -64,14 +64,14 @@ import type { EvalModel } from "./evals/ports";
 import { OPENROUTER_BASE_ENV, OPENROUTER_KEY_ENV, openRouterModel } from "./evals/adapters/openrouter";
 import type { MachineGauge, MutationSource, TestRunner } from "./testaudit/ports";
 
-import { atFor, remoteFor, snapshotted, sourceDocsFor, sourceFor, sourceKeyOf } from "./source-access";
+import { atFor, remoteFor, snapshotted, sourceDocsFor, sourceFor, sourceKeyOf, type SourceWrap, sourceWrapped } from "./source-access";
 import { sourcePlaces } from "./setup/adapters/source-places";
 import { canonicalPlaceRoot } from "./setup/adapters/place-roots";
 import { placesFailure } from "./setup/domain/trusted-places";
 export { placesFailure } from "./setup/domain/trusted-places";
 import type { PlacesFailure } from "./contracts/places";
 import type { PlacesPorts } from "./setup/domain/trusted-places";
-export { homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, type SourceSnapshots, type SourceWrap, useSourceMirror, useSourceSnapshots } from "./source-access";
+export { homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, type SourceSnapshots, type SourceWrap, sourceWrapped, useSourceMirror, useSourceSnapshots } from "./source-access";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -107,17 +107,30 @@ export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: s
  * 쓰기 판정과 바뀐 기록은 서버가 항목 쓰기와 같은 함수로 한다. why는 바뀐 기록에 남는 까닭이다. Bearer는 부를 때마다 받는다(확인표는 기한 전에 새로)
  */
 /**
- * 나란히 쓰기(설계 95cb1896 9절 가): 원천 포트를 감싸 쓰기마다 같은 요청을 neuron 원천 길(POST /v1/store)에도 보내고, 되읽어 견준 수를 tally에 센다. why는 바뀐 기록의 까닭이다.
- * 그림자는 명령을 붙잡지 않게 5초까지만 기다린다(principle:code.contain-failure). neuron에 닿을 길(확인표·조직 값)이 없으면 그 까닭
+ * 쓰기 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 원천 포트의 읽기·쓰기를 neuron 원천 길(POST /v1/store)로 보낸다. why는 바뀐 기록의 까닭이다.
+ * 키 정보(누구·남은 날·고칠 수 있나·공간)와 원천 포트 밖의 것(제안함 등)은 감싼 원천에서 물려받는다. 바뀌었나 묻기(stamps)는 두지 않는다: 감싼 원천의 표는 neuron 글의 표가 아니다.
+ * 지금 원천에 그림자를 두지 않는다: 지금 원천(문서 원천)은 새 행의 id를 스스로 정해 neuron이 정한 id를 받지 못한다(principle:data.fixed-ids). 앞의 나란히 쓰기는 2026-12-18 05:11Z 뒤 어긋남 0, 읽기는 2026-12-19 04:05Z 뒤 neuron만이었다(principle:code.side-by-side)
+ * @intent rule:org.source-in-neuron@1 principle:data.fixed-ids@1 principle:code.side-by-side@1
  */
-export function neuronMirrorFor(env: Env, why: string): { wrap: <S extends Source>(s: S) => S; follow: (primary: Pick<Source, "read">) => MirrorFollow; tally: MirrorTally } | { error: string } {
+export function neuronPrimaryFor(env: Env, why: string): { wrap: SourceWrap } | { error: string } {
+  const n = neuronStoreSourceFor(env, why);
+  if ("error" in n) return n;
+  return { wrap: (s) => sourceOver(s, n) };
+}
+
+/**
+ * 따라 쓰기(설계 95cb1896 9절 가): 입구 스크립트(session.mjs·agent.mjs)가 선언의 원천에 바로 쓴 것을 같은 요청으로 neuron 원천 길(POST /v1/store)에도 보내고, 되읽어 견준 수를 tally에 센다.
+ * 보내기는 명령을 붙잡지 않게 5초까지만 기다린다(principle:code.contain-failure). neuron에 닿을 길(확인표·조직 값)이 없으면 그 까닭
+ * @until 2027-02-28 입구 스크립트가 neuron에 바로 쓰면(쓰기 넘김 2단계) source-mirror와 이 함수를 걷는다
+ */
+export function neuronMirrorFor(env: Env, why: string): { follow: (primary: Pick<Source, "read">) => MirrorFollow; tally: MirrorTally } | { error: string } {
   const a = neuronAccessFor(env, "write");
   if ("error" in a) return a;
   const tally = mirrorTally();
   const shadow = async (call: Parameters<StoreSend>[1]) => {
     try { return await neuronSend({ where: a.url, key: await a.bearer(), conf: { why } }, call, 5000); } catch (e) { return { error: (e as Error).message, unreached: true as const }; }
   };
-  return { wrap: (s) => mirrorSource(s, shadow, tally), follow: (p) => mirrorFollow(p, shadow, tally), tally };
+  return { follow: (p) => mirrorFollow(p, shadow, tally), tally };
 }
 
 export function neuronStoreSourceFor(env: Env, why?: string, keyEnv?: string): (Source & StoreKeyInfo) | { error: string } {
@@ -444,7 +457,7 @@ export function projectKeyBody(name: string, space: string, work: string | undef
 export function projectStoreFor(s: DocSourceConfig, env: Env, addKeyEnv?: string | null): ProjectStore | null {
   const read = sourceDocsFor(s, env);
   const addAt = addKeyEnv === undefined ? null : atFor(s, env, addKeyEnv ?? undefined);
-  return read ? sourceProjects(read, undefined, addAt ? sources().sourceAdapterOf(s, addAt) : undefined, sourceWritesFor(s, env) ?? undefined) : null;
+  return read ? sourceProjects(read, undefined, addAt ? sourceWrapped(sources().sourceAdapterOf(s, addAt)) : undefined, sourceWritesFor(s, env) ?? undefined) : null;
 }
 
 /** 신뢰 준비 문 하나: 실행 캡처·기기 places·캐시를 읽지 않고 현재 키의 원천만 관측한다. */

@@ -70,7 +70,10 @@ async function createdOfRow(primary: Pick<Source, "read">, db: string, row: Read
   return typeof v === "string" && v ? v : undefined;
 }
 
-/** 정본 원천 포트 위에 나란히 쓰기를 얹는다: 정본의 다른 것(키 정보·표·공간)은 그대로 물려받는다 */
+/**
+ * 정본 원천 포트 위에 나란히 쓰기를 얹는다: 정본의 다른 것(키 정보·표·공간)은 그대로 물려받는다. 문(cli)은 더 쓰지 않고(정본이 neuron, app.neuronPrimaryFor) 시험이 따라 쓰기를 이 감싸개로 본다
+ * @until 2027-02-28 입구 스크립트가 neuron에 바로 쓰면(쓰기 넘김 2단계) 이 파일과 시험을 걷는다
+ */
 export function mirrorSource<S extends Source>(primary: S, shadow: ShadowSend, tally: MirrorTally): S {
   const follow = mirrorFollow(primary, shadow, tally);
   const mirrored: Partial<Source> = {
