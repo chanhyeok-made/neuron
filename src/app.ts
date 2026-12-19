@@ -25,7 +25,7 @@ import { mirrorFollow, type MirrorFollow, mirrorTally, type MirrorTally } from "
 import { neuronSend } from "./source/adapters/neuron-wire";
 import { type StoreAt, storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
 import { partStore } from "./setup/adapters/part-store";
-import { storePartWrites } from "./setup/adapters/store-setup";
+import { storeAdmin, storePartWrites } from "./setup/adapters/store-setup";
 import { assertionBearer } from "./setup/adapters/neuron-assertion";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
@@ -108,6 +108,12 @@ export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: s
  * neuron 원천(읽기·쓰기, 설계 95cb1896 11-2 길 A′): 원천 포트를 문서 저장 길 위에(storeSource) 짓고, 요청은 neuron 서버의 원천 길(POST /v1/store)로 보낸다.
  * 쓰기 판정과 바뀐 기록은 서버가 항목 쓰기와 같은 함수로 한다. why는 바뀐 기록에 남는 까닭이다. Bearer는 부를 때마다 받는다(확인표는 기한 전에 새로)
  */
+/** neuron 자리 짓기의 안내: neuron은 원천 키가 없고 번호의 확인표(전화망 열쇠)로 닿는다 */
+export const NEURON_ADMIN_GUIDE = {
+  renew: "neuron은 원천 키가 없어 늘릴 키가 없어요: 확인표는 자리가 기한 전에 새로 받아요",
+  newKey: "neuron은 원천 키를 만들지 않아요: 이 번호의 확인표가 neuron 쓰기(aud)를 받았는지 자리 주인에게 확인해요.",
+} as const;
+
 /**
  * 쓰기 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 원천 포트의 읽기·쓰기와 프로젝트 DB의 부분 쓰기를 neuron 원천 길(POST /v1/store)로 보낸다. why는 바뀐 기록의 까닭이다.
  * 키 사실 가운데 남은 날(끝나지 않음)·쓸 수 있나(쓰기와 같은 판정)·공간은 neuron이 답하고, 선언의 원천은 짓지 않는다(키 걷기 2단계). 키 자신(whoami·keyName)만 source-access가 원천 키로 묻는다.
@@ -122,6 +128,8 @@ export function neuronPrimaryFor(env: Env, why: string): { primary: SourcePrimar
     primary: {
       source: storeSource(at),
       store: (home, read) => partStore({ home }, storePartWrites(at), read),
+      // 자리 짓기도 같은 길(키 걷기 3-3): 원천 키를 만들지 않으니, 막히면 키 대신 이 번호의 확인표 허락을 고친다
+      admin: storeAdmin(at, NEURON_ADMIN_GUIDE),
       origin: at.at.where,
       // 사본 자리는 neuronSeatDocsFor와 같이 neuron 주소와 이 번호로 가른다: 같은 번호면 neuron이 보이는 것이 같다
       scope: number ? `number:${number}` : env[assembly().phone.env.assertionKey] ?? "",

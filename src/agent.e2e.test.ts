@@ -1298,6 +1298,29 @@ process.exit(2);
     } finally { server.close(); }
   });
 
+  it("끝낼 때 남길 배움(learn): 이 세션이 시작한 뒤 이 자리에 커밋했을 때만 한 번 묻고, 시작 전 커밋·받은 갈래의 커밋은 세지 않는다", async () => {
+    const r = await repoOf(null, {}, { guards: false });
+    const git = (a: string[], at?: string) => spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd: r.root, encoding: "utf8", env: { ...process.env, ...(at ? { GIT_COMMITTER_DATE: at, GIT_AUTHOR_DATE: at } : {}) } });
+    writeFileSync(join(r.root, ".gitignore"), "tmp/\n");
+    git(["init", "-q"]); git(["add", "-A"]); git(["commit", "-qm", "base"], "2026-01-01T00:00:00Z");
+    // 시작 전 커밋 시각의 갈래 하나(세션 안에서 받아 합칠 것)
+    git(["checkout", "-qb", "side"]); writeFileSync(join(r.root, "side.txt"), "옆"); git(["add", "-A"]); git(["commit", "-qm", "side"], "2026-01-02T00:00:00Z");
+    git(["checkout", "-q", "-"]);
+    await r.run(["start"], { session_id: "l1", source: "startup" });
+    const learn = async () => { const o = await r.run(["learn"], { session_id: "l1", stop_hook_active: false }); return o.out ? (JSON.parse(o.out) as { decision: string; reason: string }) : null; };
+    // 커밋이 없으면 묻지 않는다
+    expect(await learn()).toBeNull();
+    // 받은 갈래를 합친 것만이면 묻지 않는다(합치기는 세지 않고, 받은 커밋은 첫 부모 줄 밖이다)
+    git(["merge", "-q", "--no-ff", "-m", "받음", "side"]);
+    expect(await learn()).toBeNull();
+    writeFileSync(join(r.root, "mine.txt"), "이 세션"); git(["add", "-A"]); git(["commit", "-qm", "mine"]);
+    const b = await learn();
+    expect(b?.decision).toBe("block");
+    expect(b?.reason).toContain("learn add");
+    // 세션에 한 번만 묻는다
+    expect(await learn()).toBeNull();
+  });
+
   it("끝낼 때 경로 규칙(paths): 고친 파일이 닿은 규칙을 읽지 않았으면 규칙마다 한 번 막는다. 이어 가는 끝(stop_hook_active)도 건너뛰지 않고, 고리는 leaked 줄이 막는다", async () => {
     const r = await repoOf(null, {}, { guards: false });
     const git = (...a: string[]) => spawnSync("git", a, { cwd: r.root, encoding: "utf8" });

@@ -81,9 +81,9 @@ describe("그리기: 승인·pin", () => {
 
 describe("그림자 표(걸음 6b)", () => {
   // @intent principle:code.side-by-side@1 principle:code.tests-earn-place@1
-  it("막음을 내는 판정의 때만 mayBlock이다: 끝 훅 넷(메모리 접기·작업 기록·작업 문서·사람 말)과 남의 자리·경로 규칙 끝·턴 끝", () => {
+  it("막음을 내는 판정의 때만 mayBlock이다: 끝 훅 다섯(메모리 접기·작업 기록·작업 문서·사람 말·남길 배움)과 남의 자리·경로 규칙 끝·턴 끝", () => {
     const blocks = JUDGE_ITEMS.filter((i) => i.mayBlock).map((i) => i.id).sort();
-    expect(blocks).toEqual(["hook:judge.doc-signals.stop", "hook:judge.memory.stop", "hook:judge.one-project.before-edit", "hook:judge.one-project.stop", "hook:judge.path-rules.stop", "hook:judge.said.stop", "hook:judge.turn-end.stop", "hook:judge.worklog.stop"]);
+    expect(blocks).toEqual(["hook:judge.doc-signals.stop", "hook:judge.learn.stop", "hook:judge.memory.stop", "hook:judge.one-project.before-edit", "hook:judge.one-project.stop", "hook:judge.path-rules.stop", "hook:judge.said.stop", "hook:judge.turn-end.stop", "hook:judge.worklog.stop"]);
   });
   it("켜진 판정의 그 때 훅마다 훅 이름으로 그린 항목을 잇고(없으면 null), 꺼진 판정·판정의 때가 아닌 훅·판정 없는 훅은 싣지 않는다", () => {
     const hooks: Hook[] = [

@@ -26,7 +26,7 @@ describe("새 에이전트의 프로젝트 판정(번호가 열쇠)", () => {
 });
 
 /** 메모리 목록·원천: 만든 것을 센다. fresh로 읽었는지도 적는다(사본 목록은 늦어 둘을 만든다) */
-function world(opts: { failPartsAfter?: number; failRow?: boolean; sink?: "none" | "taken" } = {}) {
+function world(opts: { failPartsAfter?: number; failRow?: boolean; sink?: "none" | "taken"; keyless?: boolean } = {}) {
   const projects: ProjectRecord[] = [];
   const sources = new Map<string, SourceStore>();
   const count = { mint: 0, held: [] as string[], homes: 0, freshReads: 0, staleReads: 0, keys: [] as string[] };
@@ -36,11 +36,15 @@ function world(opts: { failPartsAfter?: number; failRow?: boolean; sink?: "none"
       all: async (o) => { if (o?.fresh) count.freshReads++; else count.staleReads++; return { ok: true, projects: [...projects] }; },
       add: async (p) => { if (opts.failRow) return { ok: false, error: "HTTP 500" }; const id = `row-${projects.length + 1}`; projects.push({ id, ...p }); return { ok: true, id }; },
     },
-    mint: async () => { count.mint++; return { ok: true, secret: `secret-${count.mint}`, space: { id: `space-${count.mint}`, name: "financer" } }; },
-    hold: opts.sink === "none" ? { missing: "없는 환경 변수 KEY_SINK" } : (s) => { count.held.push(s); return opts.sink === "taken" ? { ok: false, error: "받는 명령이 받지 않았어요(종료 1): 409" } : { ok: true, keyRef: "orchard:sink-dna-source-financer" }; },
-    home: async (space, key) => { count.homes++; count.keys.push(key); return { ok: true, space, home: `home-${count.homes}` }; },
+    ...(opts.keyless ? {} : {
+      keys: {
+        mint: async () => { count.mint++; return { ok: true as const, secret: `secret-${count.mint}`, space: { id: `space-${count.mint}`, name: "financer" } }; },
+        hold: opts.sink === "none" ? { missing: "없는 환경 변수 KEY_SINK" } : (s: string) => { count.held.push(s); return opts.sink === "taken" ? { ok: false as const, error: "받는 명령이 받지 않았어요(종료 1): 409" } : { ok: true as const, keyRef: "orchard:sink-dna-source-financer" }; },
+      },
+    }),
+    home: async (space, key) => { count.homes++; count.keys.push(String(key)); return { ok: true, space: space ?? { id: `made-${count.homes}`, name: "financer" }, home: `home-${count.homes}` }; },
     sourceAt: (home, key) => {
-      count.keys.push(key);
+      count.keys.push(String(key));
       if (!sources.has(home)) {
         const m = memorySource();
         // 부분 몇 개를 만든 뒤 멈추는 원천(만들다 끊긴 것)
@@ -110,5 +114,22 @@ describe("dna project new: 대화 없이, 같은 번호로 두 번 불러도 하
     expect(say).toContain("orchard:sink-dna-source-financer");
     expect(say).not.toContain("secret-1");
     expect(JSON.stringify(a)).not.toContain("secret-1");
+  });
+  it("원천 키가 없는 원천(정본이 확인표로 닿는 곳)이면 키를 만들지 않고 집·부분·행을 짓고, 다시 부르면 그 행을 준다", async () => {
+    const w = world({ keyless: true });
+    const a = await newProject(w.ports, "financer", N);
+    expect(a).toMatchObject({ ok: true, created: true, projectId: "row-1", space: { id: "made-1" }, home: "home-1", key: null, parts: { added: [...REQUIRED_PARTS] } });
+    expect(w.count).toMatchObject({ mint: 0, held: [], homes: 1 });
+    expect(new Set(w.count.keys)).toEqual(new Set(["undefined"]));
+    if (!a.ok) throw new Error(a.error);
+    expect(newProjectSay(a)).toContain("원천 키 없이 세웠어요");
+    expect(await newProject(w.ports, "financer", N)).toMatchObject({ ok: true, created: false, projectId: "row-1" });
+    expect(w.count.homes).toBe(1);
+  });
+  it("원천 키 없이 짓다 부분에서 멈추면 목록에 행이 없고 만든 공간을 알린다", async () => {
+    const w = world({ keyless: true, failPartsAfter: 3 });
+    const a = await newProject(w.ports, "financer", N);
+    expect(a.ok === false && a.error).toContain("made-1");
+    expect(w.projects).toHaveLength(0);
   });
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to dna] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
+ * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to dna] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
  * 인자를 읽고 → 조립 지점에서 포트를 받아 → 쓰임새를 부르고 → 글로 알리기만 한다
  */
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
@@ -340,6 +340,16 @@ if (words[0] === "memory" && ["start", "context", "end", "mcp"].includes(words[1
   }
   process.exit(0);
 }
+/**
+ * init·project new·home new·* init도 이 아래에서 돈다: 자리 짓기(sourceAdminFor)도 정본 neuron 길이라, 확인표를 받은 자리는 원천 키 없이 세운다(키 걷기 3-3)
+ * 원천 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 이 조직에 neuron이 있고 이 자리가 쓰기 확인표를 받았으면 원천 포트의 읽기·쓰기·프로젝트 DB 부분 쓰기와 키 사실(남은 날·쓸 수 있나·공간)이 neuron 원천 길로 가고 선언의 원천을 짓지 않는다(키 자신 whoami·keyName만 원천 키로).
+ * 입구 스크립트의 따라 쓰기(source-mirror)는 감싸지 않는다: 그 명령의 정본은 스크립트가 이미 쓴 선언의 원천이고, 그것을 되읽어 neuron과 견준다
+ * @until 2027-01-31 확인표가 없는 문(CI·손)도 neuron으로 쓰면 선언의 원천에 쓰는 길을 걷는다
+ */
+const primary = words[0] === "source-mirror" ? null : neuronPrimaryFor(process.env, `dna ${asked ?? ""}`.trim());
+/** 이 명령의 원천 포트가 neuron 길인가: render sync가 neuron에 없는 문서만 선언의 원천에서 들일지 가른다 */
+const primaryOn = !!primary && !("error" in primary);
+if (primary && !("error" in primary)) useSourcePrimary(primary.primary);
 // init: 선언이 없으면 dna가 아는 기본값으로 쓰고 이어서 apply한다(아무것도 모르는 새 저장소에서 명령 하나로)
 /** 돌고 있는 dna 판 */
 const ownVersion = () => (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
@@ -377,7 +387,8 @@ if (initing) {
   // 원천에 세우는 차례는 use-cases/init-source: 만든 것마다 이 기기의 자취에 적어, 멈춘 뒤 다시 돌리면 이어 받는다(키·공간·홈·목록 행은 하나씩).
   // 다 세우고 끝 코드 0으로 끝나면 자취를 걷는다(apply가 뒤에서 멈추면 저장소의 선언도 되돌아가니 자취는 남아야 한다)
   const trails = initTrailsAt(join(deviceHomeOf(process.env, homedir()), INIT_TRAIL_DIR));
-  const withSetup = setupKeyEnv !== null && initsWithSetupKey(existsSync(configPath), process.env, setupKeyEnv);
+  // 정본 neuron이면 원천 키를 만들지 않는다: 집·부분·목록 행을 이 자리의 확인표로 neuron에 짓는다(키 걷기 3-3)
+  const withSetup = !primaryOn && setupKeyEnv !== null && initsWithSetupKey(existsSync(configPath), process.env, setupKeyEnv);
   const repo = repoOf(root, process.env);
   const onSource = await initOnSource({
     name, label, ...(repo ? { repo } : {}), trails,
@@ -396,8 +407,8 @@ if (initing) {
     useKey(secret) { if (HOME_SOURCE.keyEnv) process.env[HOME_SOURCE.keyEnv] = secret; delete process.env[SESSION_CONFIG_ENV]; },
     admin: () => (existsSync(configPath) ? null : sourceAdminFor(HOME_SOURCE, process.env)),
     sourceAt: (home) => sourceStoreFor(HOME_SOURCE, home, process.env)!,
-    // 설정 키로 세우거나 dna가 키를 만들지 않는 원천이면 프로젝트 목록에도 행을 더한다(그 행 id가 프로젝트 id: 세션 설정 projectId)
-    ...(withSetup || setupKeyEnv === null ? { addProject: (row: { name: string; home: string; repo?: string }) => projectStoreFor(HOME_SOURCE, process.env, setupKeyEnv)!.add!(row) } : {}),
+    // 설정 키로 세우거나, dna가 키를 만들지 않는 원천이거나, 정본 neuron이면 프로젝트 목록에도 행을 더한다(그 행 id가 프로젝트 id: 세션 설정 projectId)
+    ...(withSetup || setupKeyEnv === null || primaryOn ? { addProject: (row: { name: string; home: string; repo?: string }) => projectStoreFor(HOME_SOURCE, process.env, withSetup ? setupKeyEnv : null)!.add!(row) } : {}),
     out: (line) => console.log(line),
     err: (line) => console.error(line),
     made: (line) => initMade.push(line),
@@ -534,6 +545,18 @@ if (words[0] === "project" && words[1] === "new") {
   };
   const name = words[2];
   const number = opt("number");
+  // 정본 neuron이면 원천 키를 만들지 않는다: 이 자리의 확인표로 목록을 읽고, 집·부분·행을 neuron에 짓는다(키 걷기 3-3)
+  if (primaryOn) {
+    if (!name || !number) done({ ok: false, error: `쓰는 법: ${DNA_CLI} project new <이름> --number <번호(16자리)> [--json]` });
+    const admin = sourceAdminFor(HOME_SOURCE, process.env)!;
+    const store = projectStoreFor(HOME_SOURCE, process.env, null);
+    if (!store?.all || !store.add) done({ ok: false, error: `${sourceLabelOf(HOME_SOURCE)}의 프로젝트 목록을 열지 못했어요: 조직 값의 projects를 봐요` });
+    done(await newProject({
+      projects: { all: store!.all!.bind(store), add: store!.add!.bind(store) },
+      home: () => makeHome(admin, name!),
+      sourceAt: (home) => sourceStoreFor(HOME_SOURCE, home, process.env)!,
+    }, name!, number!));
+  }
   const setupKeyEnv = setupKeyEnvOf(HOME_SOURCE) ?? "";
   adoptFormerSetupKey(HOME_SOURCE, process.env);
   if (!setupKeyEnv || !HOME_SOURCE.keyEnv) done({ ok: false, error: `${sourceLabelOf(HOME_SOURCE)}는 dna가 키를 만들지 않는 원천이에요: 새 프로젝트는 그 저장소에서 ${DNA_CLI} init으로 세워요(설정 키가 없어요)` });
@@ -545,11 +568,13 @@ if (words[0] === "project" && words[1] === "new") {
   if (!setup || !process.env[setupKeyEnv] || !store?.all || !store.add) done({ ok: false, error: `${setupKeyEnv}(설정 키)가 없어요: 새 프로젝트는 설정 키가 든 자리(dna 줄의 환경)에서 세워요` });
   done(await newProject({
     projects: { all: store!.all!.bind(store), add: store!.add!.bind(store) },
-    mint: () => mintRepoKey(setup!, name!),
-    // 받는 곳에만 넘긴다(키 파일로 돌아가지 않는다): 이름은 판정이 `dna-source-<이름>`으로 그대로 됨을 본 뒤에만 쓰인다
-    hold: ((sink) => (sink ? (secret: string) => sink.put(sinkNameOf(name!)!, secret) : { missing: `없는 환경 변수 ${assembly().keySink.env}` }))(keySinkFor(process.env)),
+    keys: {
+      mint: () => mintRepoKey(setup!, name!),
+      // 받는 곳에만 넘긴다(키 파일로 돌아가지 않는다): 이름은 판정이 `dna-source-<이름>`으로 그대로 됨을 본 뒤에만 쓰인다
+      hold: ((sink) => (sink ? (secret: string) => sink.put(sinkNameOf(name!)!, secret) : { missing: `없는 환경 변수 ${assembly().keySink.env}` }))(keySinkFor(process.env)),
+    },
     // .dna와 부분은 init처럼 방금 만든 프로젝트 키로 만든다(설정 키는 새 공간을 읽지 못한다)
-    home: (space, key) => makeHome(sourceAdminFor(HOME_SOURCE, { ...process.env, [repoKeyEnv]: key })!, name!, { space }),
+    home: (space, key) => makeHome(sourceAdminFor(HOME_SOURCE, { ...process.env, [repoKeyEnv]: key })!, name!, { space: space! }),
     sourceAt: (home, key) => sourceStoreFor(HOME_SOURCE, home, { ...process.env, [repoKeyEnv]: key })!,
   }, name!, number!));
 }
@@ -829,15 +854,6 @@ const runTrace = metrics ? runTraceOf(metrics.queue, metrics.stamp, () => perfor
  */
 if (metrics?.due()) await Promise.race([metrics.sink.send([]).catch(() => undefined), new Promise((ok) => setTimeout(ok, 5000).unref())]);
 if (runTrace.link) process.env[TRACE_ENV] = runTrace.link;
-/**
- * 원천 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 이 조직에 neuron이 있고 이 자리가 쓰기 확인표를 받았으면 원천 포트의 읽기·쓰기·프로젝트 DB 부분 쓰기와 키 사실(남은 날·쓸 수 있나·공간)이 neuron 원천 길로 가고 선언의 원천을 짓지 않는다(키 자신 whoami·keyName만 원천 키로).
- * 입구 스크립트의 따라 쓰기(source-mirror)는 감싸지 않는다: 그 명령의 정본은 스크립트가 이미 쓴 선언의 원천이고, 그것을 되읽어 neuron과 견준다
- * @until 2027-01-31 확인표가 없는 문(CI·손)도 neuron으로 쓰면 선언의 원천에 쓰는 길을 걷는다
- */
-const primary = words[0] === "source-mirror" ? null : neuronPrimaryFor(process.env, `dna ${asked ?? ""}`.trim());
-/** 이 명령의 원천 포트가 neuron 길인가: render sync가 neuron에 없는 문서만 선언의 원천에서 들일지 가른다 */
-const primaryOn = !!primary && !("error" in primary);
-if (primary && !("error" in primary)) useSourcePrimary(primary.primary);
 const mirror = words[0] === "source-mirror" ? neuronMirrorFor(process.env, `따라 쓰기: dna ${asked ?? ""}`.trim()) : { error: "따라 쓰기 명령이 아니에요" };
 const mirrored = "error" in mirror ? null : mirror.tally;
 process.on("exit", (code) => {

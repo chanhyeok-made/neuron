@@ -10,9 +10,9 @@ export const AGENT_FILE = `${PLACE_DIR}/agent.mjs`;
 /** 에이전트가 부르는 명령(모양 그대로 지시 글에 실린다) */
 export const AGENT_MODES = ["show", "leak", "review", "boot", "key", "use", "request"] as const;
 /** 훅이 부르는 명령 */
-export const HOOK_MODES = ["start", "tool", "stop", "loaded", "edit", "guard", "paths", "place", "end", "inbox", "owned", "said"] as const;
+export const HOOK_MODES = ["start", "tool", "stop", "loaded", "edit", "guard", "paths", "place", "end", "inbox", "owned", "said", "learn"] as const;
 /** 훅 모드가 붙는 때(contracts/harness MOMENTS): 하네스 입력을 사실로 읽을 때 쓴다. owned는 세션 프로젝트 문(세션 시작의 작업 기록 안내를 감싼다) */
-export const MODE_MOMENTS = { start: "session-start", tool: "after-tool", stop: "stop", loaded: "instructions-loaded", edit: "after-edit", guard: "stop", paths: "stop", place: "before-edit", end: "stop", inbox: "session-start", owned: "session-start", said: "stop" } as const satisfies Record<(typeof HOOK_MODES)[number], string>;
+export const MODE_MOMENTS = { start: "session-start", tool: "after-tool", stop: "stop", loaded: "instructions-loaded", edit: "after-edit", guard: "stop", paths: "stop", place: "before-edit", end: "stop", inbox: "session-start", owned: "session-start", said: "stop", learn: "stop" } as const satisfies Record<(typeof HOOK_MODES)[number], string>;
 /** 남의 자리에서도 돌아야 하는 훅(시작 기준·고치기 직전·끝낼 때): 디스패처가 세션 프로젝트의 문(owned) 없이 돌린다. 나머지 훅은 세션 프로젝트 자리에서만 */
 export const CROSS_PLACE_MODES: readonly (typeof HOOK_MODES)[number][] = ["start", "place", "end"];
 /** 세션의 프로젝트를 이 입구의 자리 프로젝트로 정하는 명령(rule:dna.session-project, 명시 주입자) */

@@ -41,6 +41,9 @@ export const JUDGES = {
   "turn-end": { say: "턴 끝 시험", on: (c) => entry(c) && c.guards !== false, moments: ["stop"] },
   // 사람 말 판정(contracts/said): 끝낼 때 이 대화의 판정 없는 사람 글 후보를 한 번 알린다. 전화로 띄운 세션(전화기의 환경 변수가 있는 세션)이 아니면 할 말이 없고, 전화망이 없는 조직엔 켜지 않는다
   said: { say: "사람 말 판정 없는 후보 알리기", on: (c, m) => entry(c) && m.phone, moments: ["stop"] },
+  // 남길 배움 묻기(선반 배움, 설계 694c2a01 5절): 이 세션이 이 자리에 커밋했으면 끝낼 때 한 번 "다른 에이전트도 다시 겪을 배움"을 묻는다. 배움이 있었나는 딱 갈리지 않아 막는 검사는 두지 않고 한 번만 묻는다(principle:code.decisive-checks).
+  // 배움은 조직 원천(neuron)의 선반에 쓰고 그 길은 전화망 확인표로 가니, 전화망이 없는 조직엔 켜지 않는다
+  learn: { say: "남길 배움 묻기(커밋한 세션을 끝낼 때 한 번)", on: (c, m) => entry(c) && m.phone, moments: ["stop"] },
 } as const satisfies Record<string, JudgeDef>;
 export type JudgeId = keyof typeof JUDGES;
 

@@ -655,6 +655,20 @@ async function said(f) {
   queue(seqs.map((s) => stamp({ kind: "said.nudged", said: conv + "#" + s })));
   return { kind: "block", reason: saidNudgeText(conv, seqs, ${JSON.stringify(DNA_CLI)}) };
 }
+// 끝낼 때(Stop): 이 세션이 시작한 뒤 이 자리에 커밋했으면 한 번 "남길 배움?"을 묻는다(선반 배움). 배움이 있었나는 딱 갈리지 않아 막아 세우지 않고 세션에 한 번만 묻는다.
+// 커밋은 이 갈래의 첫 부모 줄에서 시작 뒤 커밋 시각인 합치기 아닌 것만 센다(받은 main의 커밋은 합치기 너머라 세지 않는다). 시작 기준이 없거나 git을 못 읽으면 짐작하지 않고 넘어간다
+// @intent principle:code.decisive-checks@1
+async function learn() {
+  if (!session) return;
+  const lines = workLines();
+  const base = lines.find((l) => l.t === "started" && l.root === root && typeof l.at === "string");
+  if (!base || lines.some((l) => l.t === "learn-asked" && l.root === root)) return;
+  let made = "";
+  try { made = execFileSync("git", ["log", "--first-parent", "--no-merges", "--since=" + base.at, "--format=%H", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: hookWait(5000) }).trim(); } catch { return; }
+  if (!made) return;
+  work({ t: "learn-asked", at: new Clock().toISOString(), root });
+  return { kind: "block", reason: '이 세션에서 커밋했어요. 다른 에이전트도 다시 겪을 배움(증상과 원인, 다음에 열 때)이 있으면 끝내기 전에 한 줄 남겨요: ${DNA_CLI} learn add "<무엇>" --open "<열 때: 증상 / 짓는 일>" --tags <낱말,…> --basis <PR·문서 주소>(낱말은 ${DNA_CLI} learn words). 선반에 있던 배움을 못 보고 다시 겪었으면 ${DNA_CLI} learn missed <행 id> --why "<까닭>"으로 남겨요. 없으면 그대로 끝내요(세션에 한 번 물어요)' };
+}
 // 받은 작업 요청(이 자리 주인 받은함의 새 작업 요청): 세션 프로젝트가 이 자리일 때만 읽는다. 못 읽으면 조용히 비운다(시작을 막지 않는다)
 async function received() {
   if (!C.inbox) return [];
@@ -815,7 +829,7 @@ async function ran(name, moment) {
   if (moment === "stop") await send(line); else queue(line);
 }
 // 지킴: 사실을 받아 결과를 돌려준다(없으면 아무것도 아님). 하네스 출력 모양은 모른다
-const JUDGES = { start, tool, stop, edit, guard, paths, place, end, inbox, loaded, said };
+const JUDGES = { start, tool, stop, edit, guard, paths, place, end, inbox, loaded, said, learn };
 const judge = async (name, f) => (await ownOf(JUDGES, name)?.(f)) ?? { kind: "none" };
 // 입구에서 죽음(판정 밖: 디스패처·자리 훅 돌리기·합치기·문): 하네스를 막지 않되 조용히 넘기지 않는다(principle:code.contain-failure).
 // 죽은 곳(entry)을 재고, 기다리는 시작 훅이면 아직 증거를 쓰지 않았을 때 증거 대신 .fail을 남기고(띄운 쪽이 그 시도의 까닭을 본다) 세션에 한 줄 알린다.
@@ -955,6 +969,8 @@ function agentHooks(c: DnaConfig, org: Pick<Org, "phone"> = ORG): Hook[] {
     { by: "agent", judge: "one-project" as const, event: "stop" as const, run: run("end"), timeoutSec: 10 },
     // 끝낼 때 이 대화의 판정 없는 사람 글 후보(contracts/said): 알려야 하니 기다린다(전화 읽기 둘, 6초 한도)
     ...(org.phone ? [{ by: "agent", judge: "said" as const, event: "stop" as const, run: run("said"), timeoutSec: 15 }] : []),
+    // 끝낼 때 남길 배움 묻기(커밋한 세션에 한 번): 물어야 하니 기다린다(git 한 번)
+    ...(org.phone ? [{ by: "agent", judge: "learn" as const, event: "stop" as const, run: run("learn"), timeoutSec: 10 }] : []),
     // 세션 열 때 받은 작업 요청: 주입된 프로젝트가 이 자리일 때만 원천을 한 번 읽는다. 실을 글이라 기다린다
     ...(c.feedback?.inbox ? [{ by: "agent", judge: "inbox" as const, event: "session-start" as const, run: run("inbox"), timeoutSec: 10 }] : []),
     ...(guardsConf(c) ? [{ by: "agent", judge: "turn-end" as const, event: "stop" as const, run: run("guard"), timeoutSec: guardsConf(c)!.timeoutSec + 30 }] : []),

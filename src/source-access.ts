@@ -48,6 +48,8 @@ export type SourcePrimary = {
   readonly source: Source & SourceKeyInfo;
   /** 프로젝트 DB(부분 쓰기도 neuron으로) */
   store(home: string, read: DocSource): SourceStore;
+  /** 자리 짓기(init·project new·home new·shelf new): 원천 키로 권한을 나누지 않으니 키를 만들지 않고 그 확인표로 짓는다 */
+  readonly admin: SourceAdmin;
   /** 사본 자리를 가르는 주소와 이름(neuron 주소와 이 번호) */
   readonly origin: string;
   readonly scope: string;
@@ -144,8 +146,10 @@ export function atFor(s: DocSourceConfig, env: Env, keyEnv: string | undefined =
   return key === undefined ? null : { origin: sources().sourceOriginOf(s, env), key };
 }
 
-/** 원천을 처음 세우는 어댑터(init·project new): 원천 설정의 종류로 조립의 원천 표(assembly().sources)의 그 종류 세우기 어댑터를 고른다. 키(keyEnv, 기본은 원천 키)가 없으면 null */
+/** 원천을 처음 세우는 어댑터(init·project new, 정본 neuron이면 그 자리 짓기): 원천 설정의 종류로 조립의 원천 표(assembly().sources)의 그 종류 세우기 어댑터를 고른다. 키(keyEnv, 기본은 원천 키)가 없으면 null */
 export function sourceAdminFor(s: DocSourceConfig, env: Env, keyEnv: string | undefined = s.keyEnv): SourceAdmin | null {
+  // 정본 neuron이면 원천 키(keyEnv가 원천 키 칸)로 짓던 자리를 neuron에 짓는다. 다른 키 칸(설정 키로 키 만들기)은 선언의 원천 그대로: 정본은 키를 만들지 않는다
+  if (primary && keyEnv === s.keyEnv) return primary.admin;
   const at = atFor(s, env, keyEnv);
   return at && sources().sourceAdminOf(s.kind, at);
 }

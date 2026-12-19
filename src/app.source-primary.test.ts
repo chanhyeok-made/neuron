@@ -4,12 +4,13 @@
  * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { proposalsFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourcePrimary, type SourcePrimary } from "./app";
+import { proposalsFor, sourceAdminFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourcePrimary, type SourcePrimary } from "./app";
 import { sources } from "./assembly";
 import type { SourceStore } from "./setup/domain/source-schema";
 
 const S = { origin: "https://docs.test", originEnv: "DOCS_ORIGIN", docPath: "/docs/{id}", header: "x-docs-key", keyEnv: "DOCS_KEY" };
 
+const ADMIN = { async standing() { return { ok: false as const, error: "neuron" }; }, async addTop() { return { ok: true as const, id: "t1" }; } };
 const primaryOf = (log: string[]): SourcePrimary => ({
   source: {
     async read(ref) { log.push(`read ${ref}`); return { ok: true, revision: 1, body: "neuron" }; },
@@ -25,6 +26,7 @@ const primaryOf = (log: string[]): SourcePrimary => ({
     async space(id) { log.push(`space ${id}`); return "sp-neuron"; },
   },
   store: (home) => { log.push(`store ${home}`); return { home } as unknown as SourceStore; },
+  admin: ADMIN,
   origin: "https://neuron.test",
   scope: "number:1",
 });
@@ -69,10 +71,18 @@ describe("정본 neuron을 정하면", () => {
     expect(fetched.length).toBeGreaterThan(0);
     expect(fetched.every((u) => u.startsWith("https://docs.test"))).toBe(true);
   });
+
+  it("자리 짓기(init·project new·home new)도 원천 키 없이 정본의 것이고, 설정 키 칸으로 키를 만드는 길은 선언의 원천 그대로다", () => {
+    useSourcePrimary(primaryOf([]));
+    expect(sourceAdminFor(S, {})).toBe(ADMIN);
+    expect(sourceAdminFor(S, { DOCS_SETUP: "k" }, "DOCS_SETUP")).not.toBe(ADMIN);
+    expect(sourceAdminFor(S, {}, "DOCS_SETUP")).toBeNull();
+  });
 });
 
 it("정본을 정하지 않으면 원천 키가 없을 때 원천이 없다", () => {
   expect(sourceFor(S, {})).toBeNull();
+  expect(sourceAdminFor(S, {})).toBeNull();
   expect(sourceStoreFor(S, "home1", {})).toBeNull();
 });
 

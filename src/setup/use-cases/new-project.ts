@@ -31,14 +31,19 @@ export type HeldKey = { ok: true; keyRef: string } | { ok: false; error: string 
 export type NewProjectPorts = {
   /** 목록(설정 키로 연 목록: 읽기·행 더하기) */
   projects: Required<Pick<ProjectStore, "all" | "add">>;
-  /** 설정 키로 프로젝트 키와 공간을 만든다(init mintRepoKey) */
-  mint(): Promise<{ ok: true; secret: string; space: { id: string; name: string } } | { ok: false; error: string }>;
-  /** 만든 키를 받는 곳(`dna-source-<이름>`)에 넘긴다. 받는 곳이 없는 환경이면 빠진 것(사람이 읽을 글): 키 파일로 돌아가지 않고 만들기 전에 그 글로 실패한다 */
-  hold: ((secret: string) => HeldKey) | { readonly missing: string };
-  /** 방금 만든 프로젝트 키(key)로 그 공간에 문서 자리와 .dna를 둔다(init makeHome) */
-  home(space: { id: string; name: string }, key: string): Promise<{ ok: true; space: { id: string; name: string }; home: string } | { ok: false; error: string }>;
-  /** 방금 만든 프로젝트 키로 연 .dna의 원천 포트(init과 같은 길) */
-  sourceAt(home: string, key: string): SourceStore;
+  /**
+   * 원천 키로 권한을 나누는 원천이면: 설정 키로 프로젝트 키와 공간을 만들고(init mintRepoKey), 만든 키를 받는 곳(`dna-source-<이름>`)에 넘긴다.
+   * 받는 곳이 없는 환경이면 hold가 빠진 것(사람이 읽을 글): 키 파일로 돌아가지 않고 만들기 전에 그 글로 실패한다.
+   * 원천 키가 없는 원천(정본이 번호의 확인표로 닿는 곳)이면 없다: 키를 만들지 않고 그 자리 짓기로 바로 세운다
+   */
+  keys?: {
+    mint(): Promise<{ ok: true; secret: string; space: { id: string; name: string } } | { ok: false; error: string }>;
+    hold: ((secret: string) => HeldKey) | { readonly missing: string };
+  };
+  /** 문서 자리와 .dna를 둔다(init makeHome): 키를 만들었으면 그 공간에 방금 만든 키(key)로, 아니면 새 공간에 */
+  home(space: { id: string; name: string } | undefined, key: string | undefined): Promise<{ ok: true; space: { id: string; name: string }; home: string } | { ok: false; error: string }>;
+  /** .dna의 원천 포트(init과 같은 길): 키를 만들었으면 그 키로 */
+  sourceAt(home: string, key: string | undefined): SourceStore;
 };
 
 export async function newProject(p: NewProjectPorts, name: string, number: string): Promise<NewProjectJson> {
@@ -51,28 +56,33 @@ export async function newProject(p: NewProjectPorts, name: string, number: strin
     const pr = step.project;
     return { ok: true, created: false, projectId: pr.id, name: pr.name, number, space: null, home: pr.home, key: null, parts: { added: [] } };
   }
-  if ("missing" in p.hold) return { ok: false, error: `키 받는 곳이 없어(${p.hold.missing}) 아무것도 만들지 않았어요: 새 프로젝트는 받는 곳이 있는 자리 환경(dna 줄)에서 세워요` };
-  const minted = await p.mint();
+  if (!p.keys) return finish(p, name, number, undefined, null, null, "목록에 행을 더하지 않았어요. 만든 공간은 원천에서 지우고 다시 불러요");
+  const { mint, hold } = p.keys;
+  if ("missing" in hold) return { ok: false, error: `키 받는 곳이 없어(${hold.missing}) 아무것도 만들지 않았어요: 새 프로젝트는 받는 곳이 있는 자리 환경(dna 줄)에서 세워요` };
+  const minted = await mint();
   if (!minted.ok) return { ok: false, error: `설정 키로 프로젝트 키와 공간을 만들지 못했어요: ${minted.error}` };
   const made = `공간 ${minted.space.id}와 키 "${repoKeyName(name)}"`;
   // 키는 원천에 이미 있으니 다른 것보다 먼저 받는 곳에 넘긴다. 못 받으면(그 이름에 이미 값이 있는 등) 행을 더하지 않고 멈춘다: 쥔 곳 없는 프로젝트를 목록에 올리지 않는다
-  const held = p.hold(minted.secret);
+  const held = hold(minted.secret);
   if (!held.ok) return { ok: false, error: `${made}를 만들었지만 키 받는 곳(${SINK_PREFIX}${name})이 받지 못했어요: ${held.error}. 목록에 행이 없고 키 값은 어디에도 두지 않았어요: 이 공간과 키는 원천에서 지우고, 받는 곳의 그 이름이 차 있으면 비운 뒤 다시 불러요` };
-  const key = { keyRef: held.keyRef };
   // 여기부터 멈추면 목록에 행이 없다: 다시 부르기 전에 치울 것을 이름으로 알린다(받는 곳의 이름도 차 있어 그대로 다시 부르면 받는 곳이 거절한다)
-  const orphan = `목록에 행을 더하지 않았어요. 이 공간과 키는 원천에서 지우고, 받는 곳의 ${SINK_PREFIX}${name}(${held.keyRef})을 비운 뒤 다시 불러요`;
-  const h = await p.home(minted.space, minted.secret);
-  if (!h.ok) return { ok: false, error: `${made}를 만들었지만 .dna를 두지 못했어요: ${h.error}. ${orphan}` };
-  const parts = await ensureParts(p.sourceAt(h.home, minted.secret), name, true);
-  if (!parts.ok) return { ok: false, error: `${made}, .dna ${h.home}를 만들었지만 부분을 다 만들지 못했어요: ${parts.error}. ${orphan}` };
+  return finish(p, name, number, minted, { keyRef: held.keyRef }, made, `목록에 행을 더하지 않았어요. 이 공간과 키는 원천에서 지우고, 받는 곳의 ${SINK_PREFIX}${name}(${held.keyRef})을 비운 뒤 다시 불러요`);
+}
+
+/** 집·부분·목록 행(키를 만들었든 아니든 같은 차례): 행은 맨 끝에 더해, 목록에 행이 있으면 다 만든 프로젝트다 */
+async function finish(p: NewProjectPorts, name: string, number: string, minted: { secret: string; space: { id: string; name: string } } | undefined, key: { keyRef: string } | null, made: string | null, orphan: string): Promise<NewProjectJson> {
+  const h = await p.home(minted?.space, minted?.secret);
+  if (!h.ok) return { ok: false, error: `${made ? `${made}를 만들었지만 ` : ""}.dna를 두지 못했어요: ${h.error}. ${orphan}` };
+  const parts = await ensureParts(p.sourceAt(h.home, minted?.secret), name, true);
+  if (!parts.ok) return { ok: false, error: `${made ?? `공간 ${h.space.id}`}, .dna ${h.home}를 만들었지만 부분을 다 만들지 못했어요: ${parts.error}. ${orphan}` };
   const row = await p.projects.add({ name, home: h.home, number });
-  if (!row.ok) return { ok: false, error: `${made}, .dna ${h.home}와 부분을 다 만들었지만 목록에 행을 더하지 못했어요: ${row.error}. ${orphan}` };
+  if (!row.ok) return { ok: false, error: `${made ?? `공간 ${h.space.id}`}, .dna ${h.home}와 부분을 다 만들었지만 목록에 행을 더하지 못했어요: ${row.error}. ${orphan}` };
   return { ok: true, created: true, projectId: row.id, name, number, space: h.space, home: h.home, key, parts: { added: parts.added } };
 }
 
 /** 사람이 읽는 답(순수, --json 없이): 만든 것·이미 있던 것과 키를 둔 곳 */
 export function newProjectSay(r: Extract<NewProjectJson, { ok: true }>): string {
   const head = r.created ? `프로젝트 "${r.name}"(번호 ${r.number})를 세웠어요. 프로젝트 id: ${r.projectId}` : `번호 ${r.number}의 프로젝트 "${r.name}"가 이미 있어요(만들지 않았어요). 프로젝트 id: ${r.projectId}`;
-  const key = r.key ? `원천 키는 받는 곳에 넘겼어요: ${r.key.keyRef}(값은 어디에도 찍지 않았어요)` : "원천 키는 이번에 만들지 않았어요: 잃었으면 키 요청(project-key)으로 다시 받아요";
+  const key = r.key ? `원천 키는 받는 곳에 넘겼어요: ${r.key.keyRef}(값은 어디에도 찍지 않았어요)` : r.created ? "원천 키 없이 세웠어요: 이 원천은 번호의 확인표로 닿아요" : "원천 키는 이번에 만들지 않았어요: 잃었으면 키 요청(project-key)으로 다시 받아요";
   return [head, r.space ? `공간 ${r.space.id}, .dna ${r.home}` : `.dna ${r.home}`, ...(r.parts.added.length ? [`새로 만든 부분: ${r.parts.added.join(", ")}`] : []), key].join("\n");
 }

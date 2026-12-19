@@ -117,7 +117,8 @@ export function projectDrift(declared: { id?: string; name: string; home?: strin
 /**
  * `dna project new <이름> --number <번호> --json`의 답(stdout JSON 한 줄): 세우는 쪽(자리의 새 에이전트 세우기)이 대화 없이 읽는 계약.
  * created: 이번에 만들었나(false면 그 번호의 행이 이미 있어 아무것도 만들지 않았다). key: 이번에 만든 원천 키를 받는 곳(`dna-source-<이름>`)이 받고 준 keyRef.
- * created가 true면 key는 늘 있고, false면 늘 null이다(키 파일로 돌아가지 않는다: 받는 곳이 없거나 못 받으면 실패).
+ * 원천 키로 권한을 나누는 원천이면 created가 true일 때 key는 늘 있다(키 파일로 돌아가지 않는다: 받는 곳이 없거나 못 받으면 실패). created가 false면 늘 null이다.
+ * 원천 키가 없는 원천(정본이 번호의 확인표로 닿는 곳)이면 키를 만들지 않아 created가 true여도 key는 null이다: 세우는 쪽은 받는 곳에서 키를 찾지 않는다.
  * 실패는 `{ ok: false, error }`이고 종료 코드가 0이 아니다. 성공이면 stdout에는 이 JSON 한 줄만 나온다. 쓰는 법의 정본은 README "새 에이전트의 프로젝트"
  * 모양은 자리를 띄우는 쪽(자리 new_agent)과 맞췄다(전화 대화 757f6e6a0106b6258490 차례 2)
  */

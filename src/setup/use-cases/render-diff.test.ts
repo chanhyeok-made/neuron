@@ -33,7 +33,7 @@ describe("renderDiff", () => {
       contribute: (_c: DnaConfig, f: { docs: Record<string, { body: string }> }) => ({ setup: { hooks: f.docs["d1"]!.body === "on" ? [{ by: "j", judge: "memory", event: "session-start", run: "m.mjs" }] : [] } }),
     } as unknown as DnaModule;
     const r = await renderDiff({} as DnaConfig, ports(doc("on")), doc("off"), [], { modules: [judged], agents: {} });
-    expect(r).toMatchObject({ ok: true, differ: [], judges: 8, judgeDiffer: [{ judge: "memory", onlyNow: ["session-start m.mjs"], onlyNeuron: [] }] });
+    expect(r).toMatchObject({ ok: true, differ: [], judges: 9, judgeDiffer: [{ judge: "memory", onlyNow: ["session-start m.mjs"], onlyNeuron: [] }] });
   });
   it("키 사실(키가 가리키는 공간)은 두 길 모두 지금 원천 키에서 온다: 문서가 같으면 그 사실을 싣는 파일도 같다", async () => {
     // 키가 가리키는 공간을 그리는 모듈(선언 없는 자리의 제품 공간 줄과 같은 꼴)
