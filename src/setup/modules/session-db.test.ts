@@ -632,6 +632,8 @@ describe("메모리 꿈꾸기(만든 세션 스크립트): dream은 볼 행을 �
     expect(r.out).toContain("bundle <묶음 id> --add <행 id>");
     expect(r.out).not.toContain("돌아보기는 매주 월");
     expect(r.out).toContain("confirm <행 id>");
+    // 채우기: 남에게도 쓸 사실은 선반 배움으로 올리는 길을 함께 보인다
+    expect(r.out).toMatch(/learn add "<무엇>" --open .* --basis "<원래 근거>, 메모리 <행 id>"/);
     expect(st.calls.some((c) => !c.startsWith("GET"))).toBe(false);
     expect((await run("dream", "--max", "1")).out.split("\n").filter((l) => l.startsWith("["))).toHaveLength(1);
     expect((await run("dream", "--since", "어제")).code).toBe(1);
