@@ -4,7 +4,8 @@
  * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sourceDocsFor, sourceFor, sourceStoreFor, useSourcePrimary, type SourcePrimary } from "./app";
+import { proposalsFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourcePrimary, type SourcePrimary } from "./app";
+import { sources } from "./assembly";
 import type { SourceStore } from "./setup/domain/source-schema";
 
 const S = { origin: "https://docs.test", originEnv: "DOCS_ORIGIN", docPath: "/docs/{id}", header: "x-docs-key", keyEnv: "DOCS_KEY" };
@@ -30,7 +31,7 @@ const primaryOf = (log: string[]): SourcePrimary => ({
 
 let fetched: string[] = [];
 const stubFetch = () => { fetched = []; vi.stubGlobal("fetch", async (u: string) => { fetched.push(String(u)); return new Response("{}", { status: 404 }); }); };
-afterEach(() => { useSourcePrimary(null); vi.unstubAllGlobals(); });
+afterEach(() => { useSourcePrimary(null); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("정본 neuron을 정하면", () => {
   it("원천 키가 없어도 원천 포트와 키 사실이 정본에서 오고 선언의 원천에는 아무것도 묻지 않는다", async () => {
@@ -73,4 +74,22 @@ describe("정본 neuron을 정하면", () => {
 it("정본을 정하지 않으면 원천 키가 없을 때 원천이 없다", () => {
   expect(sourceFor(S, {})).toBeNull();
   expect(sourceStoreFor(S, "home1", {})).toBeNull();
+});
+
+describe("정본 neuron의 제안함", () => {
+  it("집의 부분 제안함은 원천 키 없이 정본에 넣는다", async () => {
+    stubFetch();
+    const log: string[] = [];
+    const p = primaryOf(log);
+    useSourcePrimary({ ...p, source: { ...p.source, async add(ref, row, opts) { log.push(`add ${ref} ${row.title} ${opts?.appendOnly}`); return { ok: true, id: "n1" }; } } });
+    vi.spyOn(sources(), "proposalBoxOf").mockReturnValue({ ref: "box", keyRef: "box", part: true });
+    expect(await proposalsFor(S, {})!.send("box", { title: "고침", link: "https://x.test/1" })).toEqual({ ok: true, id: "n1" });
+    expect(log).toEqual(["add box 고침 true"]);
+    expect(fetched).toEqual([]);
+  });
+  it("원천 고유의 제안함(캘린더 안 항목)은 원천 키 없이 닿지 못해 없다고 한다", () => {
+    useSourcePrimary(primaryOf([]));
+    vi.spyOn(sources(), "proposalBoxOf").mockReturnValue({ ref: "box", keyRef: "cal", part: false });
+    expect(proposalsFor(S, {})).toBeNull();
+  });
 });

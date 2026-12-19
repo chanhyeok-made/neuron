@@ -369,9 +369,13 @@ export async function keyNameSay(s: DocSourceConfig, env: Env, error: string): P
 
 /** 제안함: 원천과 같은 키·주소로, dna 집(조직 값 home)의 제안함 모습에 따라 조립의 원천 표(assembly().sources)의 그 종류 제안함이 고른다. 키가 없으면 null */
 export function proposalsFor(s: DocSourceConfig, env: Env): Proposals | null {
-  // 닿는 곳은 선언의 원천 키(캘린더 안 항목 제안함은 그 원천에만 있다), 부분 제안함은 원천 포트(정본 neuron이면 neuron) 위다
-  const at = atFor(s, env), source = sourceFor(s, env)?.source;
-  return at && source ? sources().proposalsOf(s.kind, at, sources().proposalBoxOf(s.kind, ORG.home), source) : null;
+  // 닿는 곳은 선언의 원천 키(캘린더 안 항목 제안함은 그 원천에만 있다), 부분 제안함은 원천 포트(정본 neuron이면 neuron) 위다.
+  // 선언의 원천 키가 없으면 부분 제안함만 원천 포트가 닿는 곳(정본 neuron)으로 돈다: 그 원천 고유의 제안함은 그 키 없이 닿지 못해 null(짐작하지 않는다)
+  const f = sourceFor(s, env);
+  if (!f) return null;
+  const box = sources().proposalBoxOf(s.kind, ORG.home);
+  const at = atFor(s, env) ?? (box.part ? { origin: f.origin, key: f.key } : null);
+  return at ? sources().proposalsOf(s.kind, at, box, f.source) : null;
 }
 
 /** 원천 행 쓰기(의도 바꾸기·바뀐 기록): 원천과 같은 키·주소로. 키가 없으면 null */
