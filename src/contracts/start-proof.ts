@@ -89,7 +89,9 @@ export function startProofRead(text: string | null | undefined): StartProof | nu
 
 /**
  * 증거를 못 낸 까닭(.fail): 기다리는 시작 훅 가운데 끝까지 돌지 못한 것이 있으면 증거 대신 옆 파일 `<증거 자리>.fail`에 한 줄을 쓴다.
- * 싣는 것은 훅 이름(hook-dispatch hookIdOf, 명령 글이 아니다)과 끝 코드(시간 한도·신호로 끊기면 null)뿐이다. 훅이 낸 글은 싣지 않는다.
+ * 싣는 것은 훅 이름(hook-dispatch hookIdOf, 명령 글이 아니다)과 끝 코드(시간 한도·신호로 끊기면 null), 그리고 그 훅이 낸 stderr의 끝(stderrTail)이다. stdout(하네스에 실을 글)은 싣지 않는다.
+ * stderr 끝은 파일 전체가 START_FAIL_MAX자를 넘지 않게 자른다(띄운 쪽은 그보다 긴 파일을 읽지 못한 것으로 친다).
+ * 부탁(stderr 끝): 2026-12-18 전화 대화 fb7a89bc8070f397e577 차례 1(dna.memory가 끝 코드 1로 12번 못 떴는데 까닭이 어디에도 없었다)
  * 증거 파일 자리는 그대로라 띄운 쪽의 판정("증거 파일이 있나")은 바뀌지 않는다. 띄운 쪽은 증거가 없을 때 이 파일을 뜻 없이 기록에 옮겨 싣는다.
  * 앞 시도의 .fail을 비우는 것은 증거 자리와 같이 띄운 쪽 몫이다. 이 시도에 증거가 나중에 생겨도(compact 등) .fail은 건드리지 않는다(그때의 사실이다).
  * 부탁: 2026-11-14 전화 대화 f2601768f9659125f5a4 차례 22~24(원천 막힘 없이 증거가 빠진 시도의 까닭이 PostHog hook.ran에만 있어 양쪽 다 못 봤다)
@@ -102,20 +104,40 @@ export type StartFail = {
   harness: string;
   /** 세션을 연 까닭(하네스가 줄 때) */
   source?: string;
-  /** 끝까지 돌지 못한 훅: 이름과 끝 코드(null은 끊김) */
-  failed: { hook: string; code: number | null }[];
+  /** 끝까지 돌지 못한 훅: 이름과 끝 코드(null은 끊김), 낸 stderr가 있으면 그 끝(앞을 잘라 낸 글) */
+  failed: { hook: string; code: number | null; stderrTail?: string }[];
 };
+
+/** 까닭 파일 전체 글자 수 상한(끝 줄바꿈 포함): 띄운 쪽(자리)이 이보다 긴 파일을 읽지 못한 것으로 친다(2026-12-18 대화 fb7a89bc8070f397e577 차례 1의 PROOF_MAX) */
+export const START_FAIL_MAX = 2000;
 
 /** 까닭 파일 자리(순수, 스스로 완결): 증거 자리 옆 `.fail` */
 export function startFailPath(proofPath: string): string {
   return proofPath + ".fail";
 }
 
-/** 까닭 글(순수, 스스로 완결): 끝 코드가 0이 아닌 훅만 이름과 끝 코드로. 끝에 줄바꿈 하나 */
-export function startFailOf(p: { at: string; harness: string; source?: unknown; ends: readonly { code: number | null; hook?: string }[] }): string {
-  const failed = p.ends.filter((e) => e.code !== 0).map((e) => ({ hook: typeof e.hook === "string" && e.hook ? e.hook : "other", code: typeof e.code === "number" ? e.code : null }));
-  const fail = { format: 1, at: p.at, harness: p.harness, ...(typeof p.source === "string" && p.source ? { source: p.source } : {}), failed }; // format은 START_PROOF_FORMAT와 같다(시험이 본다)
-  return JSON.stringify(fail) + "\n";
+/**
+ * 까닭 글(순수, 스스로 완결): 끝 코드가 0이 아닌 훅만 이름·끝 코드·stderr 끝으로. 끝에 줄바꿈 하나.
+ * stderr 끝은 못 돈 훅마다 같은 몫을 주고, JSON으로 늘어나는 글(따옴표·줄바꿈)까지 세어 전체가 max자 안에 들 때까지 몫을 줄인다. 몫이 0이면 그 칸을 뺀다.
+ */
+export function startFailOf(p: { at: string; harness: string; source?: unknown; ends: readonly { code: number | null; hook?: string; err?: unknown }[] }, max = 2000): string {
+  const bad = p.ends.filter((e) => e.code !== 0);
+  const errs = bad.map((e) => (typeof e.err === "string" ? e.err.trimEnd() : ""));
+  const textOf = (cap: number) => {
+    const failed = bad.map((e, i) => {
+      const tail = cap > 0 ? errs[i]!.slice(-cap) : "";
+      return { hook: typeof e.hook === "string" && e.hook ? e.hook : "other", code: typeof e.code === "number" ? e.code : null, ...(tail ? { stderrTail: tail } : {}) };
+    });
+    const fail = { format: 1, at: p.at, harness: p.harness, ...(typeof p.source === "string" && p.source ? { source: p.source } : {}), failed }; // format은 START_PROOF_FORMAT와 같다(시험이 본다)
+    return JSON.stringify(fail) + "\n";
+  };
+  let cap = Math.max(0, ...errs.map((e) => e.length));
+  let text = textOf(cap);
+  while (text.length > max && cap > 0) {
+    cap = Math.min(cap - 1, Math.floor(cap * (max / text.length)));
+    text = textOf(Math.max(0, cap));
+  }
+  return text;
 }
 
 /** 까닭 글 → 까닭(순수, 띄운 쪽·시험이 읽는다). 모양이 틀리면 null */
@@ -129,7 +151,7 @@ export function startFailRead(text: string | null | undefined): StartFail | null
   }
   const o = j as Record<string, unknown> | null;
   if (!o || typeof o !== "object" || o.format !== START_PROOF_FORMAT || typeof o.at !== "string" || typeof o.harness !== "string" || !Array.isArray(o.failed)) return null;
-  const ok = (o.failed as unknown[]).every((f) => !!f && typeof f === "object" && typeof (f as { hook?: unknown }).hook === "string" && ((f as { code?: unknown }).code === null || Number.isInteger((f as { code?: unknown }).code)));
+  const ok = (o.failed as unknown[]).every((f) => !!f && typeof f === "object" && typeof (f as { hook?: unknown }).hook === "string" && ((f as { code?: unknown }).code === null || Number.isInteger((f as { code?: unknown }).code)) && ((f as { stderrTail?: unknown }).stderrTail === undefined || typeof (f as { stderrTail?: unknown }).stderrTail === "string"));
   return ok ? (o as unknown as StartFail) : null;
 }
 

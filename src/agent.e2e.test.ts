@@ -441,14 +441,14 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(existsSync(proofAt)).toBe(false);
     // 중간에 하나라도 실패하면(끝 코드 1) 다른 훅이 다 돌아도 쓰지 않는다. 시간 한도로 끊겨도 같다
     const good = readFileSync(settingsPath, "utf8");
-    for (const [bad, code] of [[{ type: "command", command: `${HOIST_SKIP}exit 1` }, 1], [{ type: "command", command: `${HOIST_SKIP}sleep 5`, timeout: 1 }, null]] as const) {
+    for (const [bad, code, tail] of [[{ type: "command", command: `${HOIST_SKIP}echo 앞 줄 >&2; echo 원천 키가 없어요 >&2; exit 1` }, 1, "앞 줄\n원천 키가 없어요"], [{ type: "command", command: `${HOIST_SKIP}sleep 5`, timeout: 1 }, null, undefined]] as const) {
       const settings = JSON.parse(good);
       settings.hooks.SessionStart.splice(1, 0, { hooks: [bad] }); // 둘째 자리: 앞뒤 훅은 끝까지 돈다
       writeFileSync(settingsPath, JSON.stringify(settings));
       expect(fire(false, { [START_PROOF_ENV]: proofAt }).status).toBe(0);
       expect(existsSync(proofAt), bad.command).toBe(false);
-      // 끝까지 돈 훅은 싣지 않고 못 돈 것 하나만: 끝 코드 1, 시간 한도로 끊기면 null
-      expect(startFailRead(readFileSync(startFailPath(proofAt), "utf8"))?.failed, bad.command).toEqual([{ hook: "other", code }]);
+      // 끝까지 돈 훅은 싣지 않고 못 돈 것 하나만: 끝 코드 1, 시간 한도로 끊기면 null. 그 훅이 낸 stderr 끝도 싣는다(2026-12-18 대화 fb7a89bc8070f397e577 차례 1: 까닭을 아무도 못 봤다)
+      expect(startFailRead(readFileSync(startFailPath(proofAt), "utf8"))?.failed, bad.command).toEqual([{ hook: "other", code, ...(tail ? { stderrTail: tail } : {}) }]);
       rmSync(startFailPath(proofAt));
     }
     // 훅 기한(DNA_HOOK_DEADLINE): 디스패처는 끊을 때를 훅에 알리고, 그 앞(남길 몫)까지만 바깥을 기다리는 훅은 끊기지 않아 증거가 선다.
