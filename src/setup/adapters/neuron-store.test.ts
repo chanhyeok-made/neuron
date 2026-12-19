@@ -89,6 +89,7 @@ describe("엔진(storeAnswer)을 항목 위에서", () => {
         p.items = [...p.items.filter((i) => i.id !== item.id), item];
         if (ls) p.lines = [...p.lines.filter((l) => l.from !== item.id), ...ls.map((l) => ({ from: item.id, ...l, rev: null }))];
       },
+      writable: async () => true,
       tx: <T,>(work: () => Promise<T>) => work(),
     };
     return p;

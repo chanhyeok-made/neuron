@@ -79,6 +79,9 @@ it("클라이언트 neuron 원천 길: 원천 포트가 HTTP로 서버 엔진에
   expect(why.map((r) => r.why)).toEqual(["클라이언트 시험", "클라이언트 시험"]);
 
   expect(await neuronSend({ where: base, key: "wrong-key", conf: {} }, { op: "all" }, 0)).toMatchObject({ refused: true });
+  // 쓸 수 있나는 서버가 쓰기와 같은 판정으로 답한다(서비스 열쇠는 쓸 수 있다), 없는 문서는 못 쓴다
+  expect(await src.writable(made.id)).toBe(true);
+  expect(await src.writable("zzzzzzzzzzzzzzzzzz")).toBe(false);
   expect(neuronAnswerOf(200, JSON.stringify({ error: "없어요" }))).toEqual({ error: "없어요" });
   expect(neuronAnswerOf(200, "{}").error).toContain("json도 error도");
 });
@@ -100,5 +103,7 @@ it("읽기만 허락한 확인표(scope read)는 원천 요청 길로 읽기만 
   expect((await d.store(ro, { op: "add", ref: DB, row: { title: "막힘", body: "", values: { id: "rule:s.ro", 종류: "규칙", 판: 1 } } })).error).toContain("읽기만 허락한 확인표예요");
   expect((await d.store(ro, { op: "setText", ref: "u1aaaaaaaaaaaaaaaa", body: "막힘", revision: 1 })).error).toContain("읽기만 허락한 확인표예요");
   expect(await d.getItem({ org: "org-s" }, "rule:s.ro")).toMatchObject({ ok: false });
+  // 쓸 수 있나(space 답의 writable)는 쓰기 문과 같은 판정이다: 읽기만 허락한 확인표는 보이지만 못 쓴다
+  expect((await d.store(ro, { op: "space", ref: "u1aaaaaaaaaaaaaaaa" })).json).toEqual({ space: DB, writable: false });
   expect(await d.getItem({ org: "org-s" }, "rule:s.one")).toMatchObject({ ok: true, item: { body: { text: "" } } });
 });

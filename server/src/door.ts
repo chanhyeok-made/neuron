@@ -8,7 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX, rowTag } from "../../src/contracts/memory";
 import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } from "../../src/contracts/context";
-import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, payloadIdsOnly, proposalIds } from "./memory-access";
+import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { lockItemWrites } from "./item-lock";
 import type { WireAnswer } from "../../src/contracts/source";
@@ -269,12 +269,10 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       if (why) throw new Refused(why);
     }
     const [before] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, it.id]);
-    // 있던 행이 번호 책에 있으면(범위 칸을 비워 보내도 범위는 남는다) 그 책의 판정을 따른다: 쓰기 전에 막아 아무것도 바꾸지 않는다
-    const deniedOld = before ? itemAccess(c, before.id, before.scope_id) : null;
-    if (deniedOld) throw new Refused(deniedOld);
-    // 범위를 말하지 않으면 있던 범위가 남는다(아래 coalesce): 그 결과가 번호 책 경계를 넘으면 막는다
-    const moved = before ? bookMove(it.id, before.scope_id, it.scope ?? c.scope ?? before.scope_id) : null;
-    if (moved) throw new Refused(moved);
+    // 있던 행이 번호 책에 있으면(범위 칸을 비워 보내도 범위는 남는다) 그 책의 판정을 따르고, 범위를 말하지 않으면 있던 범위가 남는다(아래 coalesce):
+    // 그 결과가 번호 책 경계를 넘으면 막는다. 쓰기 전에 막아 아무것도 바꾸지 않는다(쓸 수 있나 묻기와 같은 판정)
+    const refused = writeRefusal(c, it.id, before ? { scope: before.scope_id } : null, it.scope ?? c.scope);
+    if (refused) throw new Refused(refused);
     const [row] = await s.query<Row>(
       `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
        on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = coalesce(excluded.scope_id, items.scope_id), rev = items.rev + 1, updated_at = now()
@@ -879,6 +877,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
             const r = await putLinksIn(s, c, it.id, links.map((l) => ({ ...l, rev: null })), why);
             if (!r.ok) throw new Refused(`${it.id}의 관계 줄이 볼 수 없는 항목을 가리켜요`);
           },
+          // 쓸 수 있나(space 답의 writable): 쓰기 문(put)과 같은 판정이다. 읽기만 허락한 확인표는 못 쓰고, 있던 행을 그 범위 그대로 쓸 때의 판정(writeRefusal)을 본다
+          writable: async (it) => !c.readOnly && writeRefusal(c, it.id, { scope: it.scope ?? null }, it.scope ?? c.scope) === null,
           // 읽기만 허락한 확인표(scope read)는 쓰기 할 일을 시작하지 못한다(쓰기는 모두 잠금 tx 안에서 put으로 간다)
           tx: async (work) => { if (c.readOnly) throw new Refused(READ_ONLY); await lockItemWrites(s, c.org); return work(); },
         };

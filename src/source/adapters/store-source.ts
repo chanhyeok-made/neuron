@@ -1,6 +1,6 @@
 /**
  * 원천 포트(Source)를 문서 저장 길 위에(파일·SQL·바깥 저장 종류): 읽기·쓰기 모두 그 종류의 보내기(storeSendOf가 저장 짓기로 지은 것) 하나로 한다(입구 스크립트가 싣는 것과 같은 함수).
- * 행마다의 권한이 없다: 키 정보는 막을 것이 없음으로 답한다(쓸 수 있다, 끝나지 않는다). 종류는 보내기와 닿는 곳(WireAt)만 준다
+ * 키 정보: 끝나지 않는다. 쓸 수 있나는 저장이 행마다 판정하면(neuron) 그 답을, 아니면 보이면 쓸 수 있다. 종류는 보내기와 닿는 곳(WireAt)만 준다
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
  */
 import type { DocField, FieldDef, Result, Source, SourceDoc, WireAnswer, WireAt } from "../../contracts/source";
@@ -9,7 +9,7 @@ import { storeAddCall, storeAddDocCall, storeAddedOf, storeAddFieldsCall, storeA
 export type { StoreSend };
 /** 문서 저장 원천 하나에 닿는 길: 보내기·닿는 곳·기다림(0이면 그 보내기의 기본)·사람이 읽는 이름 */
 export type StoreAt = { readonly send: StoreSend; readonly at: WireAt; readonly waitMs: number; readonly name: string };
-/** 문서 저장 원천의 키 정보(SourceKeyInfo 모양): 행마다의 권한이 없어 늘 쓸 수 있고 끝나지 않는다. 키 이름은 없다 */
+/** 문서 저장 원천의 키 정보(SourceKeyInfo 모양): 끝나지 않고, 쓸 수 있나는 저장의 답을 따른다. 키 이름은 없다 */
 export type StoreKeyInfo = { daysLeft(): Promise<null>; writable(id: string): Promise<boolean>; space(id: string): Promise<string | undefined> };
 
 /** 요청 하나를 보내고 답을 Result로(실패는 까닭 그대로) */
@@ -56,7 +56,13 @@ export function storeSource(s: StoreAt): Source & StoreKeyInfo {
     async addFields(ref, fields) { return storeDone(await ask(storeAddFieldsCall(ref, fields.map((f) => storeField(f, ref))))); },
     async addDoc(parent, title, body) { return storeMade(s, await ask(storeAddDocCall(parent, title, body))); },
     async daysLeft() { return null; },
-    async writable(id) { return (await ask(storeSpaceCall(id))).ok; },
+    // 쓸 수 있나: 행마다 권한이 있는 저장(neuron)은 쓰기와 같은 판정을 space 답의 writable로 준다. 답이 없는 저장(파일·SQL, writable을 모르는 옛 서버)은 보이면 쓸 수 있다
+    async writable(id) {
+      const r = await ask(storeSpaceCall(id));
+      if (!r.ok) return false;
+      const w = (r.json as { writable?: unknown }).writable;
+      return typeof w === "boolean" ? w : true;
+    },
     async space(id) {
       const r = await ask(storeSpaceCall(id));
       return r.ok ? String((r.json as { space?: unknown }).space ?? "") || undefined : undefined;

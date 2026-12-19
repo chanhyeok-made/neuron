@@ -62,6 +62,16 @@ export function bookMove(id: string, from: string | null | undefined, to: string
   return a === b ? null : `번호 책(대화 기억) 안팎으로 행을 옮기지 않아요: ${id} (${a ?? "책 밖"} → ${b ?? "책 밖"})`;
 }
 
+/**
+ * 항목 하나를 쓸 수 있나(쓰기 전 판정 한 곳): 쓸 범위·있던 범위의 번호 책 판정과 책 경계를 본다. 막히면 까닭, 쓸 수 있으면 null.
+ * 쓰기(putItemIn)와 쓸 수 있나 묻기(원천 요청의 space 답 writable)가 이 하나를 같이 쓴다. 범위를 말하지 않으면(to 없음) 있던 범위가 남는다
+ * @intent principle:code.same-check@1 principle:data.no-loss@2
+ */
+export function writeRefusal(c: Caller, id: string, before: { scope: string | null } | null, to: string | null | undefined): string | null {
+  const denied = itemAccess(c, id, to ?? null) ?? (before ? itemAccess(c, id, before.scope) : null);
+  return denied ?? (before ? bookMove(id, before.scope, to ?? before.scope) : null);
+}
+
 /** 제안 몸이 건드리는 행 id(대상·초안·합칠 행). 올릴 곳(to)은 범위라 따로 본다 */
 export function proposalIds(payload: Record<string, unknown>): string[] {
   const item = payload.item as { id?: unknown } | undefined;

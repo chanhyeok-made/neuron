@@ -199,6 +199,8 @@ export type ItemsPort = {
   docs(): Promise<ItemOut[]>;
   links(from: readonly string[]): Promise<LinkOut[]>;
   put(item: ItemOut, links: readonly StoreLink[] | null): Promise<void>;
+  /** 이 항목을 그 범위 그대로 쓸 수 있나: put과 같은 판정이다(서버가 판정한다) */
+  writable(item: ItemOut): Promise<boolean>;
   tx<T>(work: () => Promise<T>): Promise<T>;
 };
 
@@ -256,6 +258,10 @@ export function neuronDocStore(port: ItemsPort, place: string): DocStore {
       for (const x of linked) if (!full.byStoreId(x)) { const t = await port.byStoreId(x); if (t) extra.set(x, t); }
       const { item, links } = itemOfStoreDoc(doc, up, before, { ...full, byStoreId: (id) => full.byStoreId(id) ?? extra.get(id) });
       await port.put(item, links);
+    },
+    writable: async (id) => {
+      const i = await port.byStoreId(id);
+      return i ? port.writable(i) : false;
     },
     tx: (work) => port.tx(work),
   };

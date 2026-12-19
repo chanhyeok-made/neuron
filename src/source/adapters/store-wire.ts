@@ -30,6 +30,8 @@ export type DocStore = {
   kids(id: string): StoreDoc[] | Promise<StoreDoc[]>;
   all(): StoreDoc[] | Promise<StoreDoc[]>;
   save(d: StoreDoc): void | Promise<void>;
+  /** 문서 하나를 쓸 수 있나(행마다 권한이 있는 저장만, 없으면 묻지 않는다: 행마다의 권한이 없는 저장은 보이면 쓸 수 있다) */
+  writable?(id: string): Promise<boolean>;
   tx(work: () => Promise<WireAnswer>): Promise<WireAnswer>;
 };
 
@@ -222,8 +224,10 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
     if (c.op === "space") {
       let d = await load(c.ref);
       if (!d) return missing("문서", c.ref);
+      // 쓸 수 있나는 행마다 권한이 있는 저장만 답한다(그 저장의 쓰기와 같은 판정). 답이 없으면 받는 쪽은 보이면 쓸 수 있다고 읽는다
+      const writable = store.writable ? await store.writable(d.id) : undefined;
       for (let i = 0; d.parent && i < 100; i++) { const up = await load(d.parent); if (!up) break; d = up; }
-      return ok({ space: d.id });
+      return ok(writable === undefined ? { space: d.id } : { space: d.id, writable });
     }
     if (c.op === "proposals") return fail(store.name + "엔 따로 된 제안함이 없어요: 제안함은 dna 집의 부분(데이터베이스)이에요");
     if (c.op === "brief") return fail(store.name + "은 그때 계산하는 글(지금 판)을 주지 않아요");
