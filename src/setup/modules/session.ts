@@ -294,9 +294,12 @@ async function memoryNow(live, opt = {}) {
   if (plan.via === "now") return memoryVia(null, live, opt, plan);
   const n = await memoryVia(drawRead, live, { ...opt, until: Math.min(opt.until ?? Infinity, Clock.now() + Math.min(NEURON_READ_MS, hookWait(10000))), what: "neuron " }, plan);
   if (!n.error) return n;
+  // neuron이 정본이라 지금 원천으로 돌아가 읽지 않는다(그 길은 걷었다): 실패를 그대로 돌려주고, 시작 훅은 이 기기의 사본으로 열거나 분명히 실패한다.
+  // 못 읽은 까닭은 시작 낭비 기록에 한 줄로 남겨 재기(draw의 "<자리> 메모리" fell_back)가 센다
   const fallback = drawFallbackOf(n);
   draw.fell = { fallback, error: n.error };
-  return memoryVia(null, live, opt, { via: "neuron", fallback });
+  await ledger({ doc: C.memory.doc, via: "neuron", fallback });
+  return n;
 }
 /**
  * 메모리를 한 길(w: neuron 읽기, null이면 지금 원천)로 읽는다. mark(via·fallback)는 시작 낭비 기록 줄에 실린다(contracts/start-waste): 길마다 한 줄이 아니라 읽은 한 번에 한 줄이다(실패한 neuron 읽기는 줄을 남기지 않는다)
@@ -461,7 +464,7 @@ async function start() {
     // 문서와 모든 쪽을 한 기한 안에서만 기다린다(쪽이 늘어도 기다림은 늘지 않는다). 원천이 잠깐 답하지 않으면 이 기기의 사본을 언제 것인지 밝혀 싣는다(domain/session-start)
     const trail = [];
     const got = await memoryNow(true, { until: Clock.now() + hookWait(MEMORY_WAIT_MS), trail });
-    let m = got, note = draw.fell ? "\\n(" + drawFellSay(draw.fell) + ")" : "";
+    let m = got, note = "";
     if (!got.error) await keepCopy(got);
     else if (passingFailure(got.error)) {
       const log = await noteBlocked(got.error, trail);
@@ -473,6 +476,8 @@ async function start() {
         await refreshCopy();
       } else m = { error: got.error + "; 이 기기에 지난 사본도 없어요; " + calls };
     } else m = { error: got.error + (trail.length ? "; 부름: " + callTrailSay(trail) : "") };
+    if (draw.fell && m.error) m = { error: drawFellSay(draw.fell) + "; " + m.error };
+    else if (draw.fell) note += "\\n(" + drawFellSay(draw.fell) + ")";
     if (m.error) parts.push("세션 잇기: 프로젝트 메모리(" + C.memory.doc + ")를 받지 못했어요(" + why(m.error) + "). 사람에게 한 번 말해요(커넥터 같은 다른 연결로 돌아 읽지 않아요: 키를 좁게 둔 뜻이 없어져요).");
     else if (m.doc) parts.push(head + cut(m.body.trim() || "(비어 있어요)", MEMORY_MAX, "문서 " + C.memory.doc) + "\\n(메모리가 아직 문서예요: node ${SESSION_FILE} migrate로 데이터베이스로 옮겨요)" + note);
     else {

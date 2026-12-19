@@ -1192,8 +1192,8 @@ process.exit(2);
     } finally { server.close(); }
   });
 
-  // @intent principle:code.side-by-side@1
-  it("받은함은 확인표 자리가 있으면 neuron에서 먼저 읽고(지금 원천은 묻지 않는다), neuron이 못 답하면 지금 원천으로 읽는다", async () => {
+  // @intent principle:code.side-by-side@1 principle:data.fail-loudly@1
+  it("받은함은 확인표 자리가 있으면 neuron에서만 읽는다(지금 원천은 묻지 않고, neuron이 못 답해도 지금 원천으로 돌아가 읽지 않는다)", async () => {
     const INBOX = "9148730e-fd74-4b9e-9cb5-ba83d6d55969";
     const asked: string[] = [], nAsked: string[] = [];
     let down = false;
@@ -1219,8 +1219,9 @@ process.exit(2);
       expect(await ctx()).toContain("「neuron 요청」");
       expect([nAsked, asked]).toEqual([[`rows ${INBOX} {"종류":"작업 요청","상태":"새로"} Bearer t`], []]);
       down = true;
-      expect(await ctx()).toContain("「지금 원천 요청」");
-      expect(asked).toEqual([`/api/v1/docs/${INBOX}/rows?where={"종류":"작업 요청","상태":"새로"}`]);
+      const fell = await r.run(["inbox"], { session_id: "n1", source: "startup" }, seat);
+      expect(fell.out).not.toContain("지금 원천 요청");
+      expect(asked).toEqual([]);
       // 쓰기 넘김 2단계: 확인표가 있으면 작업 요청도 neuron 받은함에 바로 넣는다(지금 원천에는 넣지 않고, 원천 키도 묻지 않는다)
       down = false; asked.length = 0; nAsked.length = 0;
       const ask = ["request", "칸 하나", "--what", "칸 더하기", "--why", "필요해요", "--done", "칸이 있어요", "--link", "https://claude.ai/code/x"];

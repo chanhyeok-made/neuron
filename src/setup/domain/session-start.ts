@@ -28,10 +28,11 @@ export function memoryCopyName(doc: string): string {
 
 /**
  * 원천이 잠깐 답하지 않은 실패인가(세션 잇기 스크립트의 까닭 글): 끊김·시간 넘김(연결 안 됨), 기한이 다 돼 묻지 않음, 408·429·5xx.
+ * 상태 뒤에 답 글이 붙어도 같다("HTTP 500: …": neuron 길은 답 글을 붙인다. 지금 원천 길만 보던 판에선 neuron 5xx가 사본으로 가지 못했다)
  * 401·403(키·권한), 404, 모양이 다른 답, 키 없음은 아니다: 사본으로 덮으면 고칠 것이 가려진다
  */
 export function passingFailure(error: string): boolean {
-  return /^(연결 안 됨|기한이 다 돼)/.test(error) || /^HTTP (408|429|5\d\d)$/.test(error);
+  return /^(연결 안 됨|기한이 다 돼)/.test(error) || /^HTTP (408|429|5\d\d)(:|$)/.test(error);
 }
 
 /** 부름들 → 한 줄(순수): "문서 0.4초 · 행 1쪽 2.1초 · 행 2쪽 7.5초(연결 안 됨: …)". 까닭은 60자까지 */
@@ -55,6 +56,7 @@ export function memoryCopyOf(text: string): { at: number; value: Record<string, 
 
 /**
  * 메모리 읽기 길(걸음 8의 2, 순수·스스로 완결: 세션 잇기 스크립트에 글로 옮겨 싣는다). via·fallback의 말은 재기 칸(metrics/domain/event DRAW_VIAS·DRAW_FALLBACKS)과 같다.
+ * neuron을 고른 읽기가 실패하면 지금 원천으로 돌아가 읽지 않는다(2026-12-19 걷음: v0.618.0 뒤 메모리 읽기 359번 모두 neuron, 돌아감 0).
  * neuron 길이 없으면(조직에 neuron이 없거나 메모리를 켜지 않음) 지금 원천. 이 부름에서 지금 원천에 쓴 뒤면 지금 원천: 확인표가 없어 지금 원천에 쓴 것은 neuron이 모른다(확인표가 있으면 쓰기도 neuron이라 wrote가 서지 않는다).
  * 확인표 자리(환경)가 없으면 지금 원천으로 읽고 까닭 no-access를 남긴다(neuron을 고르지 않았으니 돌아감으로 세지 않는다)
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1
@@ -69,7 +71,7 @@ export function drawFallbackOf(a: { error?: string; late?: true; noAccess?: true
   if (a.noAccess || a.refused) return "no-access";
   return a.unreached ? "unreachable" : "unread";
 }
-/** 돌아갔음을 시작 글에 밝히는 한 줄(순수): 조용히 지금 원천으로 넘어가지 않는다 */
+/** neuron에서 못 읽었음을 시작 글에 밝히는 한 줄(순수): 지금 원천으로 돌아가 읽지 않으니, 이 기기의 사본으로 열었거나 못 실었다는 말과 함께 낸다 */
 export function drawFellSay(fell: { fallback: string; error: string }): string {
-  return "메모리를 neuron에서 읽지 못해(" + fell.fallback + ": " + fell.error.slice(0, 200) + ") 지금 원천에서 읽었어요";
+  return "메모리를 neuron에서 읽지 못했어요(" + fell.fallback + ": " + fell.error.slice(0, 200) + ")";
 }

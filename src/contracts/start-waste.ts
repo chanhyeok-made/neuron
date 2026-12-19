@@ -48,7 +48,7 @@ export type StartWaste = {
   index_chars: number;
   /**
    * 메모리를 읽은 길(읽은 길을 적은 메모리 줄이 있을 때만, setup.prepared의 같은 이름 칸과 같은 뜻): via는 neuron 먼저를 고른 읽기가 있었으면 neuron,
-   * fallback은 처음 돌아간 까닭, fellBack은 neuron을 골랐다가 지금 원천으로 돌아가 읽은 수
+   * fallback은 처음 못 읽은 까닭, fellBack은 neuron을 골랐다가 못 읽은 수(2026-12-19부터 지금 원천으로 돌아가 읽지 않고 사본으로 열거나 실패한다)
    */
   via?: "now" | "neuron";
   fallback?: string;

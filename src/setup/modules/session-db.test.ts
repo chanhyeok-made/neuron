@@ -882,15 +882,22 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
     expect(st.calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
   });
 
-  it("neuron이 못 읽으면 지금 원천에서 읽고, 까닭을 시작 글과 기록 줄(fellBack)에 남긴다(조용히 돌아가지 않는다)", async () => {
+  // @intent principle:data.fail-loudly@1
+  it("neuron이 못 읽으면 지금 원천으로 돌아가 읽지 않는다: 이 기기의 사본으로 열고 까닭을 시작 글과 기록 줄(fellBack)에 남기며, 사본이 없으면 분명히 실패한다", async () => {
     nst.down = true;
     const at = join(dir, "ledger-down.jsonl");
     writeFileSync(at, "");
+    // 앞 시험(neuron이 답함)이 이 기기에 사본을 두었다
     const ctx = ctxOf(await run({ [START_LEDGER_ENV]: at }));
     expect(ctx).toContain("- 사실 나");
-    expect(ctx).toContain("메모리를 neuron에서 읽지 못해(unread: HTTP 500");
-    expect(st.calls.some((c) => c.startsWith(`GET /api/v1/docs/${DB}`))).toBe(true);
+    expect(ctx).toContain("이 기기의 사본");
+    expect(ctx).toContain("메모리를 neuron에서 읽지 못했어요(unread: HTTP 500");
+    expect(st.calls.filter((c) => c.includes(DB))).toEqual([]);
     const w = startWasteOf(ctx, readFileSync(at, "utf8"), DB);
-    expect([w.via, w.fallback, w.fellBack, w.memory_reads]).toEqual(["neuron", "unread", 1, 1]);
+    expect([w.via, w.fallback, w.fellBack]).toEqual(["neuron", "unread", 1]);
+    const bare = ctxOf(await run({ DNA_HOME: join(dir, "home-none") }));
+    expect(bare).not.toContain("- 사실 나");
+    expect(bare).toContain("프로젝트 메모리(" + DB + ")를 받지 못했어요(메모리를 neuron에서 읽지 못했어요(unread: HTTP 500");
+    expect(st.calls.filter((c) => c.includes(DB))).toEqual([]);
   });
 });

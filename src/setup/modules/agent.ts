@@ -662,14 +662,14 @@ async function received() {
   if (sk.kind === "bad") return [];
   const key = sk.kind === "key" ? sk.key : "";
   const where = { [FEEDBACK_FIELDS.kind]: FEEDBACK_KINDS.request, [FEEDBACK_FIELDS.state]: FEEDBACK_STATES.new };
-  // neuron 먼저(확인표가 있을 때): 못 읽으면 지금 원천으로 읽는다(시작을 막지 않는다). 받은함은 알림일 뿐이라 돌아간 까닭은 시작 글에 싣지 않는다
+  // 확인표가 있으면 정본인 neuron에서만 읽는다(지금 원천으로 돌아가 읽지 않는다). 못 읽으면 조용히 비운다: 받은함은 알림일 뿐이라 시작을 막지 않는다
   if (drawRead?.ready) {
     try {
       const n = await drawRead.send(drawRead.rowsCall(C.inbox.id, where), Math.min(NEURON_READ_MS, hookWait(8000)));
-      const rows = n.error ? null : drawRead.rowsOf(n.json);
-      if (rows) return rows.map((x) => x.title);
-    } catch {}
+      return ((n.error ? null : drawRead.rowsOf(n.json)) ?? []).map((x) => x.title);
+    } catch { return []; }
   }
+  // @until 2027-01-31 확인표 없는 자리(CI·사람 손)가 없어지면 지금 원천 읽기를 걷는다
   try {
     const r = await wire.send(inboxAt(key), wire.rowsCall(C.inbox.id, where), hookWait(8000));
     return r.error ? [] : (wire.rowsOf(r.json) ?? []).map((x) => x.title);
