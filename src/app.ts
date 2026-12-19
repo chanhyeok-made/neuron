@@ -23,7 +23,9 @@ import { type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore }
 import type { Source } from "./contracts/source";
 import { mirrorFollow, type MirrorFollow, mirrorTally, type MirrorTally } from "./source/adapters/mirror-source";
 import { neuronSend } from "./source/adapters/neuron-wire";
-import { sourceOver, storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
+import { type StoreAt, storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
+import { partStore } from "./setup/adapters/part-store";
+import { storePartWrites } from "./setup/adapters/store-setup";
 import { assertionBearer } from "./setup/adapters/neuron-assertion";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
@@ -64,14 +66,14 @@ import type { EvalModel } from "./evals/ports";
 import { OPENROUTER_BASE_ENV, OPENROUTER_KEY_ENV, openRouterModel } from "./evals/adapters/openrouter";
 import type { MachineGauge, MutationSource, TestRunner } from "./testaudit/ports";
 
-import { atFor, remoteFor, snapshotted, sourceDocsFor, sourceFor, sourceKeyOf, type SourceWrap, sourceWrapped } from "./source-access";
+import { atFor, remoteFor, snapshotted, sourceDocsFor, sourceFor, sourceKeyOf, type SourcePrimary, sourceWrapped } from "./source-access";
 import { sourcePlaces } from "./setup/adapters/source-places";
 import { canonicalPlaceRoot } from "./setup/adapters/place-roots";
 import { placesFailure } from "./setup/domain/trusted-places";
 export { placesFailure } from "./setup/domain/trusted-places";
 import type { PlacesFailure } from "./contracts/places";
 import type { PlacesPorts } from "./setup/domain/trusted-places";
-export { declaredDocsFor, declaredStoreFor, homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, type SourceSnapshots, type SourceWrap, sourceWrapped, useSourceMirror, useSourceSnapshots } from "./source-access";
+export { declaredDocsFor, declaredStoreFor, homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, type SourcePrimary, type SourceSnapshots, sourceWrapped, useSourcePrimary, useSourceSnapshots } from "./source-access";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -107,15 +109,24 @@ export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: s
  * 쓰기 판정과 바뀐 기록은 서버가 항목 쓰기와 같은 함수로 한다. why는 바뀐 기록에 남는 까닭이다. Bearer는 부를 때마다 받는다(확인표는 기한 전에 새로)
  */
 /**
- * 쓰기 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 원천 포트의 읽기·쓰기를 neuron 원천 길(POST /v1/store)로 보낸다. why는 바뀐 기록의 까닭이다.
- * 키 정보(누구·남은 날·고칠 수 있나·공간)와 원천 포트 밖의 것(제안함 등)은 감싼 원천에서 물려받는다. 바뀌었나 묻기(stamps)는 두지 않는다: 감싼 원천의 표는 neuron 글의 표가 아니다.
+ * 쓰기 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 원천 포트의 읽기·쓰기와 프로젝트 DB의 부분 쓰기를 neuron 원천 길(POST /v1/store)로 보낸다. why는 바뀐 기록의 까닭이다.
+ * 키 사실 가운데 남은 날(끝나지 않음)·쓸 수 있나(쓰기와 같은 판정)·공간은 neuron이 답하고, 선언의 원천은 짓지 않는다(키 걷기 2단계). 키 자신(whoami·keyName)만 source-access가 원천 키로 묻는다.
  * 지금 원천에 그림자를 두지 않는다: 지금 원천(문서 원천)은 새 행의 id를 스스로 정해 neuron이 정한 id를 받지 못한다(principle:data.fixed-ids). 앞의 나란히 쓰기는 2026-12-18 05:11Z 뒤 어긋남 0, 읽기는 2026-12-19 04:05Z 뒤 neuron만이었다(principle:code.side-by-side)
  * @intent rule:org.source-in-neuron@1 principle:data.fixed-ids@1 principle:code.side-by-side@1
  */
-export function neuronPrimaryFor(env: Env, why: string): { wrap: SourceWrap } | { error: string } {
-  const n = neuronStoreSourceFor(env, why);
-  if ("error" in n) return n;
-  return { wrap: (s) => sourceOver(s, n) };
+export function neuronPrimaryFor(env: Env, why: string): { primary: SourcePrimary } | { error: string } {
+  const at = neuronStoreAtFor(env, why);
+  if ("error" in at) return at;
+  const number = env[assembly().phone.env.number];
+  return {
+    primary: {
+      source: storeSource(at),
+      store: (home, read) => partStore({ home }, storePartWrites(at), read),
+      origin: at.at.where,
+      // 사본 자리는 neuronSeatDocsFor와 같이 neuron 주소와 이 번호로 가른다: 같은 번호면 neuron이 보이는 것이 같다
+      scope: number ? `number:${number}` : env[assembly().phone.env.assertionKey] ?? "",
+    },
+  };
 }
 
 /**
@@ -134,10 +145,16 @@ export function neuronMirrorFor(env: Env, why: string): { follow: (primary: Pick
 }
 
 export function neuronStoreSourceFor(env: Env, why?: string, keyEnv?: string): (Source & StoreKeyInfo) | { error: string } {
+  const at = neuronStoreAtFor(env, why, keyEnv);
+  return "error" in at ? at : storeSource(at);
+}
+
+/** neuron 원천 길에 닿는 곳(원천 포트·프로젝트 DB 부분 쓰기가 같이 쓴다): Bearer는 부를 때마다 받는다(확인표는 기한 전에 새로) */
+function neuronStoreAtFor(env: Env, why?: string, keyEnv?: string): StoreAt | { error: string } {
   const a = neuronAccessFor(env, "write", keyEnv);
   if ("error" in a) return a;
   const send: StoreSend = async (at, call, waitMs) => neuronSend({ ...at, key: await a.bearer() }, call, waitMs);
-  return storeSource({ send, at: { where: a.url, conf: why ? { why } : {} }, waitMs: 0, name: "neuron 원천" });
+  return { send, at: { where: a.url, conf: why ? { why } : {} }, waitMs: 0, name: "neuron 원천" };
 }
 
 /**
@@ -352,8 +369,9 @@ export async function keyNameSay(s: DocSourceConfig, env: Env, error: string): P
 
 /** 제안함: 원천과 같은 키·주소로, dna 집(조직 값 home)의 제안함 모습에 따라 조립의 원천 표(assembly().sources)의 그 종류 제안함이 고른다. 키가 없으면 null */
 export function proposalsFor(s: DocSourceConfig, env: Env): Proposals | null {
-  const at = sourceFor(s, env);
-  return at ? sources().proposalsOf(s.kind, { origin: at.origin, key: at.key }, sources().proposalBoxOf(s.kind, ORG.home), at.source) : null;
+  // 닿는 곳은 선언의 원천 키(캘린더 안 항목 제안함은 그 원천에만 있다), 부분 제안함은 원천 포트(정본 neuron이면 neuron) 위다
+  const at = atFor(s, env), source = sourceFor(s, env)?.source;
+  return at && source ? sources().proposalsOf(s.kind, at, sources().proposalBoxOf(s.kind, ORG.home), source) : null;
 }
 
 /** 원천 행 쓰기(의도 바꾸기·바뀐 기록): 원천과 같은 키·주소로. 키가 없으면 null */

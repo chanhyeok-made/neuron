@@ -69,13 +69,3 @@ export function storeSource(s: StoreAt): Source & StoreKeyInfo {
     },
   };
 }
-
-/**
- * 원천 포트를 다른 원천 길로 돌린다(쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 원천 포트의 읽기·쓰기는 길(to)로 가고, 키 정보와 원천 포트 밖의 것은 감싼 원천(from)에서 물려받는다.
- * 바뀌었나 묻기(stamps)는 걷는다: 감싼 원천의 표는 길의 글을 가리키지 않는다(사본 층이 옛 글을 같다고 내지 않게)
- * @intent rule:org.source-in-neuron@1
- */
-export function sourceOver<S extends Source>(from: S, to: Source): S {
-  const port: Source = { read: to.read.bind(to), rows: to.rows.bind(to), add: to.add.bind(to), set: to.set.bind(to), setText: to.setText.bind(to), append: to.append.bind(to), addFields: to.addFields.bind(to), addDoc: to.addDoc.bind(to) };
-  return Object.assign(Object.create(from) as S, port, { stamps: undefined });
-}

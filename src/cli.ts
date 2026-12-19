@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronMirrorFor, neuronPrimaryFor, useSourceMirror, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
+import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronMirrorFor, neuronPrimaryFor, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -828,14 +828,14 @@ const runTrace = metrics ? runTraceOf(metrics.queue, metrics.stamp, () => perfor
 if (metrics?.due()) await Promise.race([metrics.sink.send([]).catch(() => undefined), new Promise((ok) => setTimeout(ok, 5000).unref())]);
 if (runTrace.link) process.env[TRACE_ENV] = runTrace.link;
 /**
- * 원천 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 이 조직에 neuron이 있고 이 자리가 쓰기 확인표를 받았으면 원천 포트의 읽기·쓰기가 neuron 원천 길로 간다(키 정보는 선언의 원천 키에서).
+ * 원천 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 이 조직에 neuron이 있고 이 자리가 쓰기 확인표를 받았으면 원천 포트의 읽기·쓰기·프로젝트 DB 부분 쓰기와 키 사실(남은 날·쓸 수 있나·공간)이 neuron 원천 길로 가고 선언의 원천을 짓지 않는다(키 자신 whoami·keyName만 원천 키로).
  * 입구 스크립트의 따라 쓰기(source-mirror)는 감싸지 않는다: 그 명령의 정본은 스크립트가 이미 쓴 선언의 원천이고, 그것을 되읽어 neuron과 견준다
  * @until 2027-01-31 확인표가 없는 문(CI·손)도 neuron으로 쓰면 선언의 원천에 쓰는 길을 걷는다
  */
 const primary = words[0] === "source-mirror" ? null : neuronPrimaryFor(process.env, `dna ${asked ?? ""}`.trim());
 /** 이 명령의 원천 포트가 neuron 길인가: render sync가 neuron에 없는 문서만 선언의 원천에서 들일지 가른다 */
 const primaryOn = !!primary && !("error" in primary);
-if (primary && !("error" in primary)) useSourceMirror(primary.wrap);
+if (primary && !("error" in primary)) useSourcePrimary(primary.primary);
 const mirror = words[0] === "source-mirror" ? neuronMirrorFor(process.env, `따라 쓰기: dna ${asked ?? ""}`.trim()) : { error: "따라 쓰기 명령이 아니에요" };
 const mirrored = "error" in mirror ? null : mirror.tally;
 process.on("exit", (code) => {
@@ -1449,7 +1449,8 @@ if (cmd === "render" && words[1] === "sync") {
   const i = config.intent!;
   if (!i.source.keyEnv) fail([`이 자리 원천(${sourceLabelOf(i.source)})은 키 없이 돌아요: 맞대 볼 키가 없어요`]);
   const keyEnv = i.source.keyEnv!;
-  const docsNow = sourceDocsFor(i.source, process.env);
+  // 키 자신을 재는 명령이라 선언의 원천 그대로(정본 neuron 길이 아니다, 같은 키)
+  const docsNow = declaredDocsFor(i.source, process.env);
   if (!docsNow) fail([noKeySay(i.source, config.project.name)]);
   const who = await docsNow!.whoami?.();
   if (!who) fail([`원천 키 ${i.source.keyEnv} 자신의 권한(GET agent/key)을 읽지 못했어요. ${NO_FALLBACK}`]);
@@ -1492,7 +1493,7 @@ if (cmd === "render" && words[1] === "sync") {
   // 이번 키에 빠진 대상(칸에는 있음): 몸은 내고 빠진 것을 그대로 알린다(stdout은 몸 그대로 두려고 stderr)
   if (later.length) console.error(`이 키는 "읽는 프로젝트" 가운데 다음을 아직 읽지 못해요: ${later.join(", ")}. 그 저장소를 받으면 \`${DNA_CLI} rules --shared --root <폴더>\`로 --read 줄을 더해 키를 다시 받아요`);
   // 작업 캘린더: 선언이 말하면 그것, 선언 없는 자리는 지금 키가 쓰는 캘린더 하나를 이어받는다(갈아도 잃지 않게, domain inheritedWork)
-  const docsNow = sourceDocsFor(config.intent!.source, process.env);
+  const docsNow = declaredDocsFor(config.intent!.source, process.env);
   const who = config.worklog?.calendar?.id ? undefined : await docsNow?.whoami?.();
   if (who && !who.ok) fail([`원천 키 ${config.intent!.source.keyEnv} 자신의 권한을 읽지 못했어요: ${who.error}`]);
   const w = inheritedWork(config.worklog?.calendar?.id, worklogTasks(config), who?.ok ? who.key : undefined, dnaPlacesOf(config.intent?.source.kind));

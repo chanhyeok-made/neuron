@@ -39,14 +39,37 @@ let books = new Map<string, StampBook>();
 export const useSourceSnapshots = (s: SourceSnapshots | null) => { snapshots = s; books = new Map(); };
 
 /**
- * 원천 길 감싸개: 문(cli)이 명령마다 한 번 정한다(app.neuronPrimaryFor가 짓는 감싸개). 정하면 원천 포트의 읽기·쓰기가 neuron 원천 길로 가고, 키 정보는 선언의 원천에서 물려받는다.
+ * 원천 정본 neuron(문(cli)이 명령마다 한 번 정한다, app.neuronPrimaryFor가 짓는다): 정하면 원천 포트의 읽기·쓰기, 프로젝트 DB의 부분 쓰기, 쓸 수 있나·공간·남은 날이 모두 neuron 길이고
+ * 선언의 원천을 짓지 않는다(원천 키가 없어도 돈다). 키 자신을 말하는 사실(whoami·keyName)만 neuron에 답이 없어, 그 원천 키가 있을 때 부를 때만 선언의 원천에 묻는다.
  * 정하지 않으면 선언의 원천에 읽고 쓴다(확인표가 없는 문)
+ * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
  */
-export type SourceWrap = <S extends Source>(s: S) => S;
-let mirror: SourceWrap | null = null;
-export const useSourceMirror = (w: SourceWrap | null) => { mirror = w; };
-/** 정한 감싸개를 원천 포트 하나에 씌운다(키가 다른 원천 포트도 같은 길로: 프로젝트 목록에 더하기) */
-export const sourceWrapped = <S extends Source>(s: S): S => (mirror ? mirror(s) : s);
+export type SourcePrimary = {
+  readonly source: Source & SourceKeyInfo;
+  /** 프로젝트 DB(부분 쓰기도 neuron으로) */
+  store(home: string, read: DocSource): SourceStore;
+  /** 사본 자리를 가르는 주소와 이름(neuron 주소와 이 번호) */
+  readonly origin: string;
+  readonly scope: string;
+};
+let primary: SourcePrimary | null = null;
+export const useSourcePrimary = (p: SourcePrimary | null) => { primary = p; };
+/** 원천 포트 하나를 정본 길로(키가 다른 원천 포트도 같은 길로: 프로젝트 목록에 더하기). 정본이 없으면 그대로 */
+export const sourceWrapped = (s: Source): Source => primary?.source ?? s;
+
+/** 정본 neuron 위에 키 자신의 사실(whoami·keyName)을 선언의 원천 키로: 키가 없으면 답이 없다(undefined, 짐작하지 않는다). 선언의 원천은 부를 때만 짓는다 */
+function keyedPrimary(p: SourcePrimary, s: DocSourceConfig, env: Env): Source & SourceKeyInfo {
+  let declared: (Source & SourceKeyInfo) | null | undefined;
+  const now = () => {
+    if (declared !== undefined) return declared;
+    const key = sourceKeyOf(s, env);
+    return (declared = key === undefined ? null : sources().sourceAdapterOf(s, { origin: sources().sourceOriginOf(s, env), key }));
+  };
+  return Object.assign(Object.create(p.source) as Source & SourceKeyInfo, {
+    whoami: async () => now()?.whoami?.(),
+    keyName: async () => now()?.keyName?.(),
+  });
+}
 
 /**
  * 원천 하나(원천 포트와 키 정보): 키는 sourceKeyOf, 주소는 sourceOriginOf, 어댑터는 선언의 종류로 조립의 원천 표(assembly().sources)에서 고른다.
@@ -54,11 +77,11 @@ export const sourceWrapped = <S extends Source>(s: S): S => (mirror ? mirror(s) 
  * @intent rule:dna.abstract-first@1 principle:code.one-engine@1
  */
 export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & SourceKeyInfo; origin: string; key: string } | null {
+  if (primary) return { source: keyedPrimary(primary, s, env), origin: primary.origin, key: primary.scope };
   const key = sourceKeyOf(s, env);
   if (key === undefined) return null;
   const origin = sources().sourceOriginOf(s, env);
-  const source = sources().sourceAdapterOf(s, { origin, key });
-  return { source: sourceWrapped(source), origin, key };
+  return { source: sources().sourceAdapterOf(s, { origin, key }), origin, key };
 }
 
 /**
@@ -87,7 +110,7 @@ export function sourceDocsFor(s: DocSourceConfig, env: Env) {
   const at = sourceFor(s, env);
   if (!at) return null;
   const { source: http, origin, key } = at;
-  return snapshotted(http, origin, key, keyIdOf(env, key));
+  return snapshotted(http, origin, key, primary ? null : keyIdOf(env, key));
 }
 
 /**
@@ -127,7 +150,8 @@ export function sourceAdminFor(s: DocSourceConfig, env: Env, keyEnv: string | un
 
 /** 프로젝트 DB(SourceStore): 선언의 원천 설정과 부분을 둘 자리(.dna)로, 조립의 원천 표(assembly().sources)의 그 종류 프로젝트 DB를 고른다. 키가 없으면 null */
 export function sourceStoreFor(s: DocSourceConfig, home: string, env: Env): SourceStore | null {
-  const at = atFor(s, env);
   const read = sourceDocsFor(s, env);
+  if (primary) return read && primary.store(home, read);
+  const at = atFor(s, env);
   return at && read ? sources().sourceStoreOf(s.kind, at, home, read) : null;
 }
