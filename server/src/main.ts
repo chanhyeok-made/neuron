@@ -54,7 +54,9 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     // Emer 조직(/org)은 전화망 발급자에 있다(조직 정본 걸음 4): 판정 때 주인을 읽는다
     const d = door(sql, { firstReceipts: firstReceiptsIn(process.env.NEURON_FIRST_RECEIPTS), emer: fetchOrgReader(process.env.NEURON_EMER_URL ?? PHONE_ISSUER),
       // 사본 맞춤마다 한 줄(event emer_copy): 새 번호가 손 없이 첫 부르기에 구성원이 된 것을 `ship logs neuron --query 'event:=emer_copy'`로 본다
-      onEmerCopied: (c) => console.log(JSON.stringify({ event: "emer_copy", ...c })) });
+      onEmerCopied: (c) => console.log(JSON.stringify({ event: "emer_copy", ...c })),
+      // 주인 표시로 막은 쓰기마다 한 줄(event owner_refused): `ship logs neuron --query 'event:=owner_refused'`로 하루 거절을 센다
+      onOwnerRefused: (r) => console.log(JSON.stringify({ event: "owner_refused", ...r })) });
     // 받는 이름(NEURON_AUD: neuron·neuron-staging)이 있을 때만 전화망 확인표를 받는다. 없으면 열쇠만(그렇다고 알린다)
     const aud = process.env.NEURON_AUD;
     // 그리기(POST /v1/renders)를 달지 못하면 나머지 문은 그대로 열고 그리기만 501로 둔다(한 부분의 실패는 그 안에, principle:code.contain-failure)

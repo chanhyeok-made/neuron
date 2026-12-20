@@ -4,17 +4,18 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { neuronAnswerOf, neuronSend } from "../../src/source/adapters/neuron-wire";
 import { storeSource } from "../../src/source/adapters/store-source";
 import { ENGINES } from "../scenarios/engines";
-import { door } from "./door";
+import { door, type OwnerRefused } from "./door";
 import { httpServer } from "./http";
 import { migrate } from "./migrate";
 
 const engine = ENGINES.find((e) => e.name === "pglite")!;
+const refusedLog: OwnerRefused[] = [];
 let d: ReturnType<typeof door>, close: () => Promise<void>, base = "", key = "", stop = () => {}, owner: Awaited<ReturnType<typeof engine.open>>["owner"];
 beforeAll(async () => {
   const p = await engine.open();
   owner = p.owner;
   await migrate(p.owner);
-  d = door(await p.app());
+  d = door(await p.app(), { onOwnerRefused: (r) => refusedLog.push(r) });
   await d.createOrg("org-s");
   key = await d.issueKey({ org: "org-s" }, "svc");
   const srv = httpServer(d, async () => ({ ok: false, reason: "bad_signature" }));
@@ -126,9 +127,12 @@ it("프로젝트 단위 쓰기: 에이전트 확인표는 남의 주인 자리�
   expect(await d.putItem(other, { id: "x1aaaaaaaaaaaaaaaa", kind: "doc", line: "옮김", body: { parent: P } }).catch((e: Error) => e.message)).toContain(`주인 ${N1}`);
   // 주인 표시는 에이전트가 바꾸지 못한다(주인 없는 공용 자리를 제 것으로 만들지 못하게)
   expect(await d.putItem(other, { id: COMMON, kind: "doc", line: "공용", body: { revision: 1, body: "", parent: null, owner: N2 } }).catch((e: Error) => e.message)).toContain("주인 표시");
-  // 쓸 수 있나(space 답의 writable)도 같은 판정이다
+  // 막은 쓰기는 하나씩 알린다(하루 거절을 세려고): 다섯 번 막았다
+  expect(refusedLog.map((r) => [r.number, r.item])).toEqual([[N2, R], [N2, P], [N2, expect.any(String)], [N2, "x1aaaaaaaaaaaaaaaa"], [N2, COMMON]]);
+  // 쓸 수 있나(space 답의 writable)도 같은 판정이다. 묻기는 거절로 세지 않는다
   expect((await d.store(other, { op: "space", ref: R })).json).toEqual({ space: P, writable: false });
   expect((await d.store(own, { op: "space", ref: R })).json).toEqual({ space: P, writable: true });
+  expect(refusedLog).toHaveLength(5);
 
   // 제 자리와 주인 없는 공용은 쓴다
   expect((await d.store(own, { op: "set", row: R, values: { 메모: "주인이 고침" } })).error).toBeUndefined();
@@ -140,6 +144,7 @@ it("프로젝트 단위 쓰기: 에이전트 확인표는 남의 주인 자리�
   await d.putItem(svc, { id: BOOK, kind: "memory-book", line: "메모리", body: { intro: "", parent: P }, scope: BOOK });
   expect(await d.addFact(other, BOOK, "남의 사실")).toMatchObject({ ok: false, reason: expect.stringContaining(`주인 ${N1}`) });
   expect(await d.addFact(own, BOOK, "제 사실")).toMatchObject({ ok: true });
+  expect(refusedLog.at(-1)).toEqual({ org, number: N2, item: BOOK, reason: expect.stringContaining(`주인 ${N1}`) });
 
   // 쓴 이: 확인표로 쓴 바꿈에 그 번호가 남는다
   const by = await owner.tx(async (s) => {

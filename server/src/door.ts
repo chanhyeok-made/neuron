@@ -233,7 +233,9 @@ export const LIFECYCLE_PROPOSE_MAX = 20;
 
 /** 문의 배포 값: 새 조직의 첫 받는 줄(코드에 조직 이름을 두지 않고 배포 값 한 곳에) */
 /** emer: Emer 조직 읽기(포트). 없으면 Emer에 이은 조직의 주인 판정은 막힌다 */
-export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader; onEmerCopied?: (c: Copied) => void };
+/** onOwnerRefused: 주인 표시로 쓰기를 막을 때마다(쓸 수 있나 묻기는 빼고) 한 번. 남의 자리에 쓰다 막히는 곳을 세려고 둔다 */
+export type OwnerRefused = { org: string; number: string | null; item: string; reason: string };
+export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader; onEmerCopied?: (c: Copied) => void; onOwnerRefused?: (r: OwnerRefused) => void };
 
 export function door(sql: Sql, opts: DoorOpts = {}) {
   const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX, { of: itemsJsonChars, max: ITEMS_JSON_CACHE_CHARS });
@@ -286,6 +288,11 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   /** 주인 판정(쓰기 전): 확인표로 든 에이전트만 사슬을 건다(사람·열쇠는 판정이 받으니 읽지 않는다) */
   const ownerDenied = async (s: Sql, c: Caller, it: { kind: string; body?: unknown; scope?: string | null }, before: Row | undefined): Promise<string | null> =>
     c.kind === "agent" ? ownerRefusal(c, await ownerAt(s, c.org, it, before)) : null;
+  /** 쓰기 길의 주인 거절을 알린다(쓸 수 있나 묻기는 부르지 않는다): 하루 거절 수를 세서 남의 자리에 조용히 막히는 훅을 찾는다 @intent principle:meta.measure@3 */
+  const refusedAt = <T extends string | null>(c: Caller, item: string, reason: T): T => {
+    if (reason !== null) opts.onOwnerRefused?.({ org: c.org, number: c.number ?? null, item, reason });
+    return reason;
+  };
   /**
    * 항목 하나 쓰기의 몸(잠금을 잡은 거래 안에서): 누가 닿나·승인 기록 쓴 이·번호 책 경계를 판정하고, 쓰고, 바뀐 기록을 남긴다.
    * 항목 쓰기 길(PUT /v1/items)과 원천 요청 길(POST /v1/store)이 이 하나를 같이 쓴다(같은 판정)
@@ -310,7 +317,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     const refused = writeRefusal(c, it.id, before ? { scope: before.scope_id } : null, it.scope ?? c.scope);
     if (refused) throw new Refused(refused);
     // 프로젝트 단위 쓰기(주인 표시): 에이전트는 남의 주인 자리에 쓰지 못한다(쓸 수 있나 묻기와 같은 판정)
-    const notOwner = await ownerDenied(s, c, { kind: it.kind, body: it.body, scope: it.scope ?? c.scope ?? null }, before);
+    const notOwner = refusedAt(c, it.id, await ownerDenied(s, c, { kind: it.kind, body: it.body, scope: it.scope ?? c.scope ?? null }, before));
     if (notOwner) throw new Refused(notOwner);
     const [row] = await s.query<Row>(
       `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
@@ -333,7 +340,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     if (!f || !sees(c)(from, f.scope_id)) return { ok: false, blocked: true } as const;
     // 관계 줄도 그 항목의 몫이다: 남의 주인 자리 항목의 줄은 바꾸지 않는다(항목 쓰기와 같은 판정)
     // 같은 거래에서 방금 그 항목을 쓴 길(원천 요청의 put)은 쓰기 때 이미 판정했다(열어 둔 문으로 더한 새 행의 줄도 그 쓰기의 몫이다)
-    const notOwner = ownerJudged ? null : await ownerDenied(s, c, { kind: f.kind, body: f.body, scope: f.scope_id }, f);
+    const notOwner = ownerJudged ? null : refusedAt(c, from, await ownerDenied(s, c, { kind: f.kind, body: f.body, scope: f.scope_id }, f));
     if (notOwner) throw new Refused(notOwner);
     const rows = await s.query<{ name: string; to_id: string; to_rev: number | null; position: number | null }>(`select name, to_id, to_rev, position from links where org_id = $1 and from_id = $2 order by ${LINK_RANK}`, [c.org, from]);
     const at = await scopesOf(s, c.org, [...links.map((l) => l.to), ...rows.map((r) => r.to_id)]);
@@ -687,7 +694,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       if (denied) throw new Refused(denied);
       return asOrg(c.org, async (s) => {
         await lockItemWrites(s, c.org);
-        const notOwner = await bookOwnerDenied(s, c, book);
+        const notOwner = refusedAt(c, book, await bookOwnerDenied(s, c, book));
         if (notOwner) throw new Refused(notOwner);
         // 책은 범위이기도 하다: 행의 버리기·고치기 제안이 이 범위의 정책 사슬(책 → 조직)을 찾는다. 이미 있으면(주인·위 범위를 정했으면) 두고, 없을 때만 조직 바로 아래에 둔다
         await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
@@ -747,7 +754,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       if (line.length > REMEMBER_MAX) return { ok: false, blocked: true, reason: `title은 ${REMEMBER_MAX}자까지예요` };
       return asOrg(c.org, async (s) => {
         await lockItemWrites(s, c.org);
-        const notOwner = await bookOwnerDenied(s, c, book);
+        const notOwner = refusedAt(c, book, await bookOwnerDenied(s, c, book));
         if (notOwner) return { ok: false, blocked: true, reason: notOwner } as const;
         const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book]);
         const head = rows.find((r) => r.id === book);
@@ -796,7 +803,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const line = text.trim();
       return asOrg(c.org, async (s) => {
         await lockItemWrites(s, c.org);
-        const notOwner = await bookOwnerDenied(s, c, book);
+        const notOwner = refusedAt(c, book, await bookOwnerDenied(s, c, book));
         if (notOwner) return { ok: false, blocked: true, reason: notOwner } as const;
         const [head] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, book]);
         if (head && head.kind !== MEMORY_BOOK_KIND) return { ok: false, blocked: true, reason: `id ${book}는 메모리 책이 아니에요` } as const;
