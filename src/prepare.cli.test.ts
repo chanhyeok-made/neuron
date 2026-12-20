@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { EXAMPLE_SOURCES, sourceOriginEnv } from "./__fixtures__/example-assembly";
+import { EXAMPLE_ASSEMBLY, EXAMPLE_SOURCES, sourceOriginEnv } from "./__fixtures__/example-assembly";
 
 /** 기본 원천 종류의 주소를 바꾸는 환경 변수(그 종류가 정한 이름)와 예 키 이름 */
 const ORIGIN_ENV = sourceOriginEnv({ origin: EXAMPLE_SOURCES.trusted[0]!, docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" })!;
@@ -116,6 +116,19 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
     const hook = spawnSync(process.execPath, [BIN, "prepare", "--hook"], { cwd: place, encoding: "utf8", env });
     const context = String(JSON.parse(hook.stdout || "{}").hookSpecificOutput?.additionalContext ?? "");
     expect([plain.status, hook.status, context.includes("dna 시작 훅(prepare)"), context.includes("원천 키(keys.source)가 없어"), hook.stderr.includes("원천 키(keys.source)가 없어")]).toEqual([1, 0, true, true, true]);
+  }, 120_000);
+  // 2026-12-19 자리가 확인표 줄에서 DNA_SOURCE_KEY를 걷자 0.632.0 준비가 원천 키를 요구해 모든 띄우기가 멈췄다(전화 대화 74705c063d9f7ee5c51c): 정본이 neuron이면 프로젝트 목록도 neuron 길로 읽는다
+  // @intent rule:org.source-in-neuron@1
+  it("확인표를 받은 자리는 원천 키가 없어도 세션 설정의 프로젝트를 neuron 길로 읽으러 간다(원천 키를 요구하지 않는다)", async () => {
+    const { place, env } = bare();
+    // 확인표 창구는 닫힌 주소: 원천 키를 요구하지 않았다면 neuron 길에서 확인표를 받으러 가다 막힌다
+    const closed = createServer();
+    await new Promise<void>((ok) => closed.listen(0, "127.0.0.1", ok));
+    const port = (closed.address() as AddressInfo).port;
+    await new Promise<void>((ok) => closed.close(() => ok()));
+    const names = EXAMPLE_ASSEMBLY.phone.env;
+    const r = spawnSync(process.execPath, [BIN, "prepare"], { cwd: place, encoding: "utf8", env: { ...env, [names.assertionUrl]: `http://127.0.0.1:${port}/assert`, [names.assertionKey]: "seat" } });
+    expect([r.status, r.stderr.includes("원천 키(keys.source)가 없어"), r.stderr.includes("fetch failed")]).toEqual([1, false, true]);
   }, 120_000);
 });
 

@@ -745,6 +745,8 @@ function givenKeyEnv(id: string): Env {
   const v = k.kind === "key" ? undefined : keyValueOf(process.env[keyEnv], keyEnv);
   if (v?.kind === "bad") stopGiven([v.reason]);
   const key = k.kind === "key" ? k.key : v?.kind === "key" ? v.key : sourceKeyOf(source, process.env);
+  // 정본이 neuron이면(확인표를 받은 자리) 프로젝트 목록도 neuron 길로 읽으니 원천 키를 요구하지 않는다(키 걷기 4: 자리가 DNA_SOURCE_KEY를 걷자 0.632.0 준비가 모두 멈췄다, 대화 74705c063d9f7ee5c51c)
+  if (key === undefined && primaryOn) return process.env;
   if (key === undefined) stopGiven([`세션 설정이 프로젝트 ${id}를 줬는데 원천 키(keys.source)가 없어 프로젝트 목록을 읽지 못해요. ${NO_FALLBACK}`]);
   return key ? { ...process.env, [keyEnv]: key } : process.env;
 }
