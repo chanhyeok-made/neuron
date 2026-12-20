@@ -199,14 +199,22 @@ const at = (p) => join(root, p);
 const copyFiles = () => { try { return readdirSync(at(C.intentDir)).filter((n) => n.endsWith(".md")).map((n) => C.intentDir + "/" + n).sort((a, b) => a.localeCompare(b)); } catch { return []; } };
 const copies = () => copyFiles().map((p) => read(at(p)) ?? "");
 const origin = () => { try { return execFileSync("git", ["remote", "get-url", "origin"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; } };
-const repo = env.GITHUB_REPOSITORY || repoOfUrl(origin()) || "unknown";
+// 저장소 이름은 사건을 찍을 때만 git에 묻고, 한 번 물은 값은 같은 자리의 자식 입구에 물린다(훅 한 번에 git이 입구마다 뜨던 것, 2026-12-20)
+const repoOf = () => {
+  if (env.GITHUB_REPOSITORY) return env.GITHUB_REPOSITORY;
+  const [place, seen] = (env.DNA_REPO_SEEN ?? "").split("\\n");
+  if (place === root && seen) return seen;
+  const r = repoOfUrl(origin()) || "unknown";
+  env.DNA_REPO_SEEN = root + "\\n" + r;
+  return r;
+};
 // 사건의 dna 판: 이 파일을 만든 판(머리의 만든 판 표시와 같은 자리표, domain/stamp). 자리의 package.json에 건 판은 이 파일을 만든 판이 아니라(새 판 받기 PR 전의 가지·옛 의존성) 쓰지 않는다. 모르면 싣지 않는다
 const BUILT = "${DNA_STAMP}";
 const dna = /\\d+\\.\\d+\\.\\d+[\\w.+-]*/.exec(BUILT)?.[0];
 const fits = (pattern, v) => typeof v === "string" && new RegExp(pattern).test(v);
 // 넘겨받은 추적(일감의 trace:span)과 에이전트 id: 환경 변수, 없으면 세션 설정의 agentId(모양만 본다)
 const relay = relayOf(env[C.traceEnv], env[C.agentIdEnv] ?? (() => { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" ? r.config.agentId : undefined; })(), C.shape);
-const stamp = (d) => JSON.parse(JSON.stringify({ schema: C.schema, id: uuid(), at: new Clock().toISOString(), repo, ...(fits(C.shape.project, C.project) ? { project: C.project } : {}), ...(relay.agentId ? { agentId: relay.agentId } : {}), ...(session ? { session } : {}), source: hook ? "hook" : "agent", agent: harness, ...(dna ? { dna } : {}), ...d }));
+const stamp = (d) => JSON.parse(JSON.stringify({ schema: C.schema, id: uuid(), at: new Clock().toISOString(), repo: repoOf(), ...(fits(C.shape.project, C.project) ? { project: C.project } : {}), ...(relay.agentId ? { agentId: relay.agentId } : {}), ...(session ? { session } : {}), source: hook ? "hook" : "agent", agent: harness, ...(dna ? { dna } : {}), ...d }));
 // 작업 단위 기록(기기의 임시 폴더, 세션마다 파일 하나): 훅과 leak이 한 줄씩 더하고 review가 읽는다
 const workDir = join(tmpdir(), C.workDir);
 const workPath = () => { mkdirSync(workDir, { recursive: true }); return join(workDir, workFileFor(session, session ? [] : readdirSync(workDir).map((name) => ({ name, at: statSync(join(workDir, name)).mtimeMs })))); };
@@ -859,6 +867,8 @@ if (hook) {
       const hz = HARNESS_HOOKS[argv[3]], event = argv[4] ?? "", bg = argv[5] === "async", t0 = Clock.now();
       const starting = !!hz && !bg && event === hz.startEvent;
       const ledger = starting ? openLedger() : null;
+      // 저장소 이름은 띄우기 전에 한 번 물어 둔다: 사건을 찍는 자식 입구마다 git을 다시 띄우지 않고 물려받는다(멈춤 한 번에 git 15개)
+      if (hz) repoOf();
       const outs = (await hz?.run(event, bg)) ?? [];
       // 증거는 훅 글보다 먼저 쓴다: 하네스가 글을 받아 모델을 움직이기 전에 증거가 있어야 띄운 쪽이 첫 움직임 전에 볼 수 있다
       if (hz && !bg && event === hz.startEvent && startProofFor(argv[3], HARNESS_TABLE)) { const ms = Clock.now() - t0; proofTried = true; await proveStart(argv[3], outs); measureStart(outs, ms); } // 잰 때는 훅만(.open 기다림은 빼고)

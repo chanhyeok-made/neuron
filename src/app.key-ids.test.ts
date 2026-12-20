@@ -21,10 +21,12 @@ const attempt = (port: number, ticket: string, id?: string) => ({
 
 let dir = "";
 let stale: StaleUse[] = [];
+/** 새 시도(새 실행): 한 실행 안의 읽기 답은 실행마다 새로다 */
+const run = () => useSourceSnapshots({ dir, policy: snapshotPolicyOf("prepare", new Set(), true), onStale: (s) => stale.push(s) });
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "dna-key-ids-"));
   stale = [];
-  useSourceSnapshots({ dir, policy: snapshotPolicyOf("prepare", new Set(), true), onStale: (s) => stale.push(s) });
+  run();
 });
 afterEach(() => {
   useSourceSnapshots(null);
@@ -39,6 +41,7 @@ describe("원천 사본 자리: 띄운 쪽이 준 키 이름", () => {
     answers(200);
     expect((await sourceDocsFor(S, attempt(51001, "mbd_a_DOCS_KEY", "dna/docs-key-dna"))!.read("list")).ok).toBe(true);
     answers(429);
+    run();
     const r = await sourceDocsFor(S, attempt(51002, "mbd_b_DOCS_KEY", "dna/docs-key-dna"))!.read("list");
     expect(r.ok && r.body).toBe("목록");
     expect(stale.map((s) => s.id)).toEqual(["list"]);
@@ -48,6 +51,7 @@ describe("원천 사본 자리: 띄운 쪽이 준 키 이름", () => {
     answers(200);
     await sourceDocsFor(S, attempt(51001, "mbd_a_DOCS_KEY", "dna/docs-key-dna"))!.read("list");
     answers(429);
+    run();
     const r = await sourceDocsFor(S, attempt(51002, "mbd_b_DOCS_KEY", "meadow/docs-key-meadow"))!.read("list");
     expect(r.ok).toBe(false);
     expect(stale).toEqual([]);
@@ -57,8 +61,10 @@ describe("원천 사본 자리: 띄운 쪽이 준 키 이름", () => {
     answers(200);
     await sourceDocsFor(S, attempt(51001, "mbd_a_DOCS_KEY"))!.read("list");
     answers(429);
+    run();
     expect((await sourceDocsFor(S, attempt(51002, "mbd_b_DOCS_KEY"))!.read("list")).ok).toBe(false);
     // 주소와 키가 같으면(손으로 연 세션) 이름 없이도 지난 사본에 기댄다
+    run();
     expect((await sourceDocsFor(S, attempt(51001, "mbd_a_DOCS_KEY"))!.read("list")).ok).toBe(true);
   }, 15_000);
 });

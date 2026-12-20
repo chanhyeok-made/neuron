@@ -1,7 +1,7 @@
 import { harnessTable, sources } from "./assembly";
 import { keyIdOf } from "./contracts/key-ids";
 import type { SourceAt } from "./setup/adapters/sources";
-import { nodeSnapshots, snapshotDocs, snapshotRemote, snapshotScope, stampBook, type SnapshotPolicy, type StampBook, type StaleUse } from "./setup/adapters/snapshot";
+import { nodeSnapshots, snapshotDocs, snapshotRemote, snapshotScope, stampBook, type RunMemo, type SnapshotPolicy, type StampBook, type StaleUse } from "./setup/adapters/snapshot";
 import { type DocSourceConfig, sourceOf } from "./setup/domain/config";
 import { harnessEnvOf } from "./setup/domain/hook-io";
 import type { SourceAdmin, SourceStore } from "./setup/domain/source-schema";
@@ -36,7 +36,23 @@ export type SourceSnapshots = { dir: string; policy: SnapshotPolicy; onStale?: (
 let snapshots: SourceSnapshots | null = null;
 /** 사본 자리마다 바뀌었나 물은 답(그 자리의 층들이 나눠 쓴다: 한 번 띄우기에 묻기 한 번) */
 let books = new Map<string, StampBook>();
-export const useSourceSnapshots = (s: SourceSnapshots | null) => { snapshots = s; books = new Map(); };
+/** 사본 자리마다 한 실행 안의 읽기 답(그 자리의 층들이 나눠 쓴다: 포트를 몇 번 지어도 한 실행에 한 번 읽는다) */
+let memos = new Map<string, Map<string, Promise<unknown>>>();
+export const useSourceSnapshots = (s: SourceSnapshots | null) => { snapshots = s; books = new Map(); memos = new Map(); };
+/** 쓰기 뒤에는 한 실행 안의 읽기 답과 바뀌었나 물은 답을 버린다: 쓴 뒤 다시 읽는 쪽이 쓰기 전 답을 받지 않게 */
+const forgetReads = () => { books = new Map(); memos = new Map(); };
+/** 원천 포트에서 읽기가 아닌 부름(쓰기·짓기) */
+const READS = new Set(["read", "stamps", "rows", "whoami", "keyName", "daysLeft", "writable", "space", "parts", "fields"]);
+/** 원천 포트의 쓰기를 부르면 한 실행의 읽기 답을 버린다(포트 모양은 그대로, 프로토타입으로 지은 포트도) */
+function forgetting<T extends object>(port: T): T {
+  return new Proxy(port, {
+    get(t, name, recv) {
+      const v = Reflect.get(t, name, recv);
+      if (typeof v !== "function" || typeof name !== "string" || READS.has(name)) return v;
+      return (...a: unknown[]) => { forgetReads(); const r = (v as (...x: unknown[]) => unknown).apply(t, a); if (r instanceof Promise) return r.finally(forgetReads); forgetReads(); return r; };
+    },
+  });
+}
 
 /**
  * 원천 정본 neuron(문(cli)이 명령마다 한 번 정한다, app.neuronPrimaryFor가 짓는다): 정하면 원천 포트의 읽기·쓰기, 프로젝트 DB의 부분 쓰기, 쓸 수 있나·공간·남은 날이 모두 neuron 길이고
@@ -57,7 +73,7 @@ export type SourcePrimary = {
 let primary: SourcePrimary | null = null;
 export const useSourcePrimary = (p: SourcePrimary | null) => { primary = p; };
 /** 원천 포트 하나를 정본 길로(키가 다른 원천 포트도 같은 길로: 프로젝트 목록에 더하기). 정본이 없으면 그대로 */
-export const sourceWrapped = (s: Source): Source => primary?.source ?? s;
+export const sourceWrapped = (s: Source): Source => forgetting(primary?.source ?? s);
 /** 정본 neuron의 원천 포트(정하지 않았으면 null): 키마다 받은 문서가 없는 원천인지 가를 때 */
 export const primarySource = (): (Source & SourceKeyInfo) | null => primary?.source ?? null;
 
@@ -81,11 +97,11 @@ function keyedPrimary(p: SourcePrimary, s: DocSourceConfig, env: Env): Source & 
  * @intent rule:dna.abstract-first@1 principle:code.one-engine@1
  */
 export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & SourceKeyInfo; origin: string; key: string } | null {
-  if (primary) return { source: keyedPrimary(primary, s, env), origin: primary.origin, key: primary.scope };
+  if (primary) return { source: forgetting(keyedPrimary(primary, s, env)), origin: primary.origin, key: primary.scope };
   const key = sourceKeyOf(s, env);
   if (key === undefined) return null;
   const origin = sources().sourceOriginOf(s, env);
-  return { source: sources().sourceAdapterOf(s, { origin, key }), origin, key };
+  return { source: forgetting(sources().sourceAdapterOf(s, { origin, key })), origin, key };
 }
 
 /**
@@ -124,8 +140,11 @@ export function sourceDocsFor(s: DocSourceConfig, env: Env) {
 export function snapshotted<D extends DocSource>(docs: D, origin: string, key: string, keyId: string | null): D | DocSource {
   if (!snapshots) return docs;
   const dir = `${snapshots.dir.replace(/\/+$/, "")}/${snapshotScope(origin, key, keyId)}`;
-  const stampBookOf = books.get(dir) ?? books.set(dir, stampBook()).get(dir)!;
-  return snapshotDocs(docs, nodeSnapshots(dir), snapshots.policy, { stampBook: stampBookOf, ...(snapshots.onStale ? { onStale: snapshots.onStale } : {}), ...(snapshots.onServed ? { onServed: snapshots.onServed } : {}) });
+  // 쓰기가 답을 버리면 다음 부름부터 새 자리를 본다(층을 지은 뒤에 쓴 것도)
+  const book = () => books.get(dir) ?? books.set(dir, stampBook()).get(dir)!;
+  const memo = () => memos.get(dir) ?? memos.set(dir, new Map()).get(dir)!;
+  const runMemo: RunMemo = { has: (k) => memo().has(k), get: (k) => memo().get(k), set: (k, v) => { memo().set(k, v); return runMemo; } };
+  return snapshotDocs(docs, nodeSnapshots(dir), snapshots.policy, { stampBook: { ask: (...a) => book().ask(...a) }, memo: runMemo, ...(snapshots.onStale ? { onStale: snapshots.onStale } : {}), ...(snapshots.onServed ? { onServed: snapshots.onServed } : {}) });
 }
 
 /** 바깥 글 읽기(훅 묶음): 사본을 정했으면 그 자리의 remote 폴더 사본 층을 지난다(키 없이 받는 글이라 키마다 가르지 않는다). 사본은 부를 때 본다(포트를 사본을 정하기 전에 만든다) */
@@ -157,7 +176,7 @@ export function sourceAdminFor(s: DocSourceConfig, env: Env, keyEnv: string | un
 /** 프로젝트 DB(SourceStore): 선언의 원천 설정과 부분을 둘 자리(.dna)로, 조립의 원천 표(assembly().sources)의 그 종류 프로젝트 DB를 고른다. 키가 없으면 null */
 export function sourceStoreFor(s: DocSourceConfig, home: string, env: Env): SourceStore | null {
   const read = sourceDocsFor(s, env);
-  if (primary) return read && primary.store(home, read);
+  if (primary) return read && forgetting(primary.store(home, read));
   const at = atFor(s, env);
-  return at && read ? sources().sourceStoreOf(s.kind, at, home, read) : null;
+  return at && read ? forgetting(sources().sourceStoreOf(s.kind, at, home, read)) : null;
 }

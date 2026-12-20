@@ -35,7 +35,9 @@ export interface SnapshotStore {
   /** 원천이 잠깐 막힌 것을 남긴다(막힘 기록: 누가 막았는지 머리글까지, 나중에 몰아서 본다) */
   noteBlocked?(at: number, id: string, error: string): void;
 }
-export type SnapshotDeps = { now?: () => number; sleep?: (ms: number) => Promise<void>; onStale?: (s: StaleUse) => void; /** 원천에서 다시 받지 않고 사본으로 답한 문서 읽기(그 사본을 읽은 때). checked: 원천의 표로 바뀌지 않았음을 방금 확인했다(at은 확인한 때) */ onServed?: (s: { id: string; at: number; checked?: boolean }) => void; /** 다른 실행의 읽기를 기다리는 가장 긴 때 */ waitMs?: number; /** 바뀌었나 물은 답(같은 사본 자리의 층들이 나눠 쓴다) */ stampBook?: StampBook };
+export type SnapshotDeps = { now?: () => number; sleep?: (ms: number) => Promise<void>; onStale?: (s: StaleUse) => void; /** 원천에서 다시 받지 않고 사본으로 답한 문서 읽기(그 사본을 읽은 때). checked: 원천의 표로 바뀌지 않았음을 방금 확인했다(at은 확인한 때) */ onServed?: (s: { id: string; at: number; checked?: boolean }) => void; /** 다른 실행의 읽기를 기다리는 가장 긴 때 */ waitMs?: number; /** 바뀌었나 물은 답(같은 사본 자리의 층들이 나눠 쓴다) */ stampBook?: StampBook; /** 한 실행 안의 읽기 답(같은 사본 자리의 층들이 나눠 쓴다: 포트를 몇 번 지어도 한 실행에 한 번 읽는다) */ memo?: RunMemo };
+/** 한 실행 안의 읽기 답 자리(열쇠 → 답) */
+export type RunMemo = { has(key: string): boolean; get(key: string): Promise<unknown> | undefined; set(key: string, v: Promise<unknown>): RunMemo };
 
 const POLL = 100;
 const WAIT = 20_000;
@@ -116,8 +118,9 @@ export function snapshotDocs(inner: DocSource, store: SnapshotStore, policy: Sna
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((go) => setTimeout(go, ms)));
   const waitMs = deps.waitMs ?? WAIT;
-  // 한 실행 안에서는 열쇠마다 한 번만(같은 실행이 자기 잠금을 기다리지 않게)
-  const memo = new Map<string, Promise<unknown>>();
+  // 한 실행 안에서는 열쇠마다 한 번만(같은 실행이 자기 잠금을 기다리지 않게). 같은 사본 자리의 층들이 나눠 쓴다(deps.memo):
+  // 층마다 따로 두면 포트를 짓는 곳마다 같은 문서를 다시 읽는다(rules 한 번에 프로젝트 목록 세 번, 전화 대화 537c1de5ba2cdf810210 차례 1)
+  const memo: RunMemo = deps.memo ?? new Map<string, Promise<unknown>>();
   /** 지난 사본으로 답한다(정책이 허락하고 사본이 있을 때만) */
   const staleOf = <T>(key: string, id: string | undefined, error: string, notify: boolean): { v: T } | null => {
     const s = policy.staleOnFailure ? store.get(key) : null;

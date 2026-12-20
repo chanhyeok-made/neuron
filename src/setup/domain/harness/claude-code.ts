@@ -188,7 +188,9 @@ async function runClaude(d, event, bg, sessionDir) {
   try { s = JSON.parse(read(join(d, ".claude", "settings.local.json")) ?? ""); } catch { outs.push({ code: 1, out: "", err: "", hook: "settings" }); }
   const table = {};
   for (const [e, groups] of Object.entries(s.hooks ?? {})) table[e] = (Array.isArray(groups) ? groups : []).flatMap((g) => (g.hooks ?? []).filter((h) => h.type === "command" && typeof h.command === "string" && dispatcherOwns(user, d, sessionDir, hoistSkipOf(h.command)?.kind)).map((h) => ({ ...(g.matcher ? { matcher: g.matcher } : {}), command: hoistFree(h.command), ...(h.async ? { async: true } : {}), ...(h.timeout ? { timeout: h.timeout } : {}) })));
-  const picked = pickHooks(table, event, input).filter((h) => !!h.async === bg);
+  // 이 입구 자리의 문은 이 프로세스에서 판정한다(같은 loadsHere): 훅마다 문 입구(node)를 하나씩 띄우던 것(멈춤 한 번에 8개, 2026-12-20). 남의 자리 입구의 문만 띄운다
+  const here = resolve(d) === resolve(root), loads = here && gated ? loadsHere(loadState(), pickProject(injected(openedCwdOfInput())), C.project) : true;
+  const picked = pickHooks(table, event, input).filter((h) => !!h.async === bg && (loads || direct(h.command)));
   // 호출 관측(공통 호출 관측 계약 0841b84d 판6, Codex 디스패처와 같은 v1 호출자): 기다리는 훅(동기)만, 켤 수 있을 때만 관측자를 둔다(observationPlanOf).
   // 물려받은 context·몫은 훅에 넘기지 않는다: 관측할 때만 자식마다 새로 준다(계약 2절). 관측의 실패는 훅 실행과 그 끝을 바꾸지 않는다
   const base = { ...env, CLAUDE_PROJECT_DIR: d };
@@ -201,7 +203,7 @@ async function runClaude(d, event, bg, sessionDir) {
   const ends = [];
   for (const wave of hookWavesOf(picked.map((h) => h.command))) {
     await Promise.all(wave.map(async (i) => {
-      const h = picked[i], hook = hookIdOf(h.command), via = gated && !direct(h.command);
+      const h = picked[i], hook = hookIdOf(h.command), via = gated && !here && !direct(h.command);
       const [bin, args] = via ? [execPath, [entry, "owned", "sh", "-c", h.command]] : ["sh", ["-c", h.command]];
       // 끊을 때를 훅에 알린다(hookRunOf): 제 한도와 이 때의 바깥 기한(디스패처가 준 것) 가운데 먼저 오는 것. 훅은 그 앞에 바깥 기다리기를 멈추고 가진 것으로 끝까지 돈다.
       // 바깥 기한이 다 됐으면 돌리지 않고 그렇다고 싣는다(돌려도 바깥이 끊어 끝 코드 없이 사라진다)
