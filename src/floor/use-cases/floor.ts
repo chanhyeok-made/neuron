@@ -6,7 +6,7 @@
  * 판정은 floor/domain, 바깥(git·셸·기록)은 포트
  * @intent principle:meta.check-over-memory@2 principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
-import { type FloorCheck, type FloorDecl, type FloorReport, type FloorScope, floorPaths, floorProblems } from "../contract";
+import { type FloorCheck, type FloorDecl, type FloorPlan, type FloorReport, type FloorScope, floorPaths, floorProblems } from "../contract";
 import { blocks, type CheckResult, type Hit, hitsIn, inputOf, judgeCount, judgeRun, matching, missingNeeds, renderFloor, reportOf, runOrder, scopeOf, selectChecks } from "../domain/floor";
 import type { FloorPasses, FloorRepo, FloorRunner, FloorTree } from "../ports";
 
@@ -20,22 +20,44 @@ function countIn(tree: FloorTree, c: NonNullable<FloorCheck["count"]>): Hit[] {
   return files.flatMap((f) => { const t = texts.get(f); return t === undefined ? [] : hitsIn(f, t, c); });
 }
 
-export async function runFloor(decl: FloorDecl | undefined, ports: { repo: FloorRepo; runner: FloorRunner; passes: FloorPasses }, o: { ci?: boolean; all?: boolean; changed?: boolean; scope?: FloorScope; always?: readonly string[]; say?: (line: string) => void } = {}): Promise<FloorRun> {
+/** 고르기의 판정: 무엇을 견줘(기준 판) 무엇을 골랐나(chosen)와 이 판이 맡은 검사(held, 나누지 않았으면 null). 돌리기 전에 정해지고, 돌리기·미리 보기(planFloor)가 같은 것을 쓴다 */
+type Selection = { base: ReturnType<FloorRepo["base"]>; baseSha: string | null; selfBase: boolean; changed: readonly string[] | null; chosen: ReadonlySet<string>; held: ReadonlySet<string> | null; scope: readonly string[] | null };
+
+/** 선언을 보고 고른다(돌리지 않는다): 선언이 틀렸거나 맡을 검사를 못 고르면 까닭 글 */
+function select(decl: FloorDecl | undefined, repo: FloorRepo, o: { ci?: boolean; all?: boolean; changed?: boolean; scope?: FloorScope; always?: readonly string[] }): Selection | { error: string } {
   const bad = decl === undefined ? ["선언에 floor 칸이 없어요: floor.checks에 검사를 적어요(들이는 법은 dna 꾸러미의 docs/floor.md)"] : floorProblems(decl);
-  if (bad.length) return { ok: false, text: ["검사 바닥 선언이 틀려 돌지 않았어요:", ...bad.map((b) => `- ${b}`)].join("\n"), results: [] };
+  if (bad.length) return { error: ["검사 바닥 선언이 틀려 돌지 않았어요:", ...bad.map((b) => `- ${b}`)].join("\n") };
   const checks = decl!.checks;
   // 나눈 일(--only·--except): 고르기(바뀐 경로·with)는 모든 검사로 한 뒤 맡은 검사만 남긴다. 다른 판의 검사가 끄는 검사도 같은 답이 나오게
   const scoped = o.scope ? scopeOf(checks, o.scope) : null;
-  if (scoped && "error" in scoped) return { ok: false, text: `맡을 검사를 고르지 못해 돌지 않았어요: ${scoped.error}`, results: [] };
-  const held = scoped ? new Set(scoped.ids) : null;
-  const base = ports.repo.base();
+  if (scoped && "error" in scoped) return { error: `맡을 검사를 고르지 못해 돌지 않았어요: ${scoped.error}` };
+  const base = repo.base();
   const baseSha = "sha" in base ? base.sha : null;
   // CI에서 바뀐 경로로 고르는데 기준 판이 지금 커밋 자신이면(main에 민 커밋, 원격 가지가 없음) 견줄 것이 없다:
   // 바뀐 경로 0개로 아무것도 돌지 않고 초록이 되지 않게, 모르면 모두 고르고 그렇다고 적는다(대화 56b67d4025c5ced44396 차례 2)
-  const selfBase = !!o.ci && !!o.changed && baseSha !== null && baseSha === ports.repo.head();
+  const selfBase = !!o.ci && !!o.changed && baseSha !== null && baseSha === repo.head();
   const all = !!o.all || (!!o.ci && !o.changed) || selfBase;
-  const changed = all ? null : ports.repo.changed(baseSha);
+  const changed = all ? null : repo.changed(baseSha);
   const chosen = new Set(changed === null ? Object.keys(checks) : selectChecks(checks, changed, { always: o.always, declared: decl!.always, unclaimed: decl!.unclaimed }));
+  return { base, baseSha, selfBase, changed, chosen, held: scoped ? new Set(scoped.ids) : null, scope: scoped ? scoped.ids : null };
+}
+
+/**
+ * 돌리지 않고 고를 검사만 본다(--plan): 같은 인자로 runFloor가 돌릴 검사(맡은 것 가운데 고른 것, 도는 차례). 통과 기록·needs는 보지 않는다(준비 없이 묻게).
+ * 나눈 일을 준비 앞에서 끝낼지 정하는 데 쓴다(대화 a07fbe2ba4fc5cc19175 차례 1): 판정은 runFloor와 같은 select 하나라 두 답이 어긋나지 않는다
+ */
+export function planFloor(decl: FloorDecl | undefined, repo: FloorRepo, o: { ci?: boolean; all?: boolean; changed?: boolean; scope?: FloorScope; always?: readonly string[] } = {}): { ok: true; plan: FloorPlan } | { ok: false; text: string } {
+  const s = select(decl, repo, o);
+  if ("error" in s) return { ok: false, text: s.error };
+  const run = runOrder(decl!.checks).filter((id) => s.chosen.has(id) && (!s.held || s.held.has(id)));
+  return { ok: true, plan: { v: 1, base: s.baseSha, select: s.changed === null ? "all" : "changed", why: s.selfBase ? "self-base" : null, changed: s.changed === null ? null : s.changed.length, scope: s.scope, run } };
+}
+
+export async function runFloor(decl: FloorDecl | undefined, ports: { repo: FloorRepo; runner: FloorRunner; passes: FloorPasses }, o: { ci?: boolean; all?: boolean; changed?: boolean; scope?: FloorScope; always?: readonly string[]; say?: (line: string) => void } = {}): Promise<FloorRun> {
+  const s = select(decl, ports.repo, o);
+  if ("error" in s) return { ok: false, text: s.error, results: [] };
+  const checks = decl!.checks;
+  const { base, baseSha, selfBase, changed, chosen, held } = s;
   const passes = o.ci ? {} : ports.passes.read();
   const next: Record<string, string> = { ...passes };
   const workFiles = ports.repo.work.files();
@@ -76,6 +98,6 @@ export async function runFloor(decl: FloorDecl | undefined, ports: { repo: Floor
   const ok = !results.some(blocks);
   const n = changed === null ? null : changed.length;
   const self = selfBase ? "\n기준 판이 지금 커밋 자신이라 견줄 바뀐 경로가 없어 모든 검사를 골랐어요(민 커밋만 보려면 DNA_FLOOR_BASE에 앞 커밋을 줘요)" : "";
-  const scope = scoped ? scoped.ids : null;
+  const scope = s.scope;
   return { ok, text: `${renderFloor(checks, results, { base: where, changed: n, scope })}${self}${note}`, results, report: reportOf(checks, results, { base: baseSha, changed: n, scope }) };
 }

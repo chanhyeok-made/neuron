@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { FloorCheck, FloorDecl } from "../contract";
 import type { FloorPasses, FloorRepo, FloorTree } from "../ports";
-import { runFloor } from "./floor";
+import { planFloor, runFloor } from "./floor";
 
 const tree = (files: Record<string, string>): FloorTree => ({ files: () => Object.keys(files), read: (ps) => new Map(ps.filter((p) => p in files).map((p) => [p, files[p]!])) });
 const skip = (n: string) => ["  it", `.skip("${n}", () => {});`].join("");
@@ -145,5 +145,20 @@ describe("검사 바닥 한 문", () => {
     const r = await runFloor(decl, { ...p.ports, passes: { ...p.ports.passes, write: () => { throw new Error("EPERM"); } } });
     expect(r.ok).toBe(true);
     expect(r.text).toContain("통과 기록을 적지 못했어요(다음에 같은 입력도 다시 돌아요): EPERM");
+  });
+  it("--plan은 돌리지 않고, 같은 인자로 돌면 돌 검사만 낸다(나눈 판에 고를 것이 없으면 빈 run, 기준 판이 자기 자신이면 모두)", async () => {
+    const d: FloorDecl = { checks: { tsc: { run: "tsc", paths: ["src/**"] }, ios: { run: "swift test", paths: ["ios/**"], after: ["tsc"] }, web: { run: "vitest", paths: ["web/**"] } } };
+    const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
+    const o = { ci: true, changed: true, scope: { only: ["ios"] } } as const;
+    expect(planFloor(d, p.ports.repo, o)).toEqual({ ok: true, plan: { v: 1, base: "b1", select: "changed", why: null, changed: 1, scope: ["tsc", "ios"], run: ["tsc"] } });
+    expect(p.ran).toEqual([]);
+    await runFloor(d, p.ports, o);
+    expect(p.ran).toEqual(["tsc"]);
+    const web = planFloor(d, p.ports.repo, { ci: true, changed: true, scope: { only: ["web"] } });
+    expect(web.ok && web.plan.run).toEqual([]);
+    const self = place({ "src/a.ts": "x" }, {}, [], { head: "b1" });
+    const all = planFloor(d, self.ports.repo, { ci: true, changed: true });
+    expect(all.ok && [all.plan.select, all.plan.why, all.plan.run]).toEqual(["all", "self-base", ["tsc", "ios", "web"]]);
+    expect(planFloor(d, p.ports.repo, { scope: { only: ["nope"] } }).ok).toBe(false);
   });
 });

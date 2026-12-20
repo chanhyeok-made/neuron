@@ -101,6 +101,28 @@ export type FloorReport = {
   checks: Readonly<Record<string, FloorReportCheck>>;
 };
 
+/**
+ * 고를 검사(--plan이 stdout에 쓰는 JSON): 같은 인자로 돌면 돌릴 검사를 돌리지 않고 알린다. 쓰는 저장소의 워크플로가 나눈 일을 준비(의존 깔기·짓기) 앞에서 끝낼지 정하는 데 읽는 계약이라 칸을 바꾸면 v를 올린다(대화 a07fbe2ba4fc5cc19175 차례 1).
+ * run: 이 판이 맡은 검사 가운데 고른 것(도는 차례, 앞 검사 after가 먼저). 비면 이 판은 아무것도 돌리지 않는다.
+ * 통과 기록(--ci가 아닐 때의 cached)과 needs는 보지 않는다: run에 든 검사도 돌 때 cached·unready일 수 있다. 빈 run만 "돌 것 없음"으로 읽는다.
+ * 견줄 것을 모르면 짐작해 빼지 않는다: 기준 판이 지금 커밋 자신이면 모두 고르고(why self-base), 기준 판이 없으면 일터의 모든 파일을 바뀐 것으로 본다(돌 때와 같다)
+ */
+export type FloorPlan = {
+  v: 1;
+  /** 견준 기준 판(커밋 sha). 없으면 null */
+  base: string | null;
+  /** 모든 검사를 골랐나(all), 바뀐 경로로 골랐나(changed) */
+  select: "all" | "changed";
+  /** 바뀐 경로로 고르라 했는데 모두 고른 까닭: self-base 기준 판이 지금 커밋 자신. 아니면 null */
+  why: "self-base" | null;
+  /** 바뀐 경로의 수(select가 all이면 null) */
+  changed: number | null;
+  /** 이 판이 맡은 검사 id(--only·--except, 앞 검사 after까지). 나누지 않았으면 null */
+  scope: readonly string[] | null;
+  /** 돌릴 검사 id(도는 차례) */
+  run: readonly string[];
+};
+
 /** 검사 id의 모양: 소문자·숫자·마디 사이 - . */
 export const FLOOR_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 const LINK = /^https?:\/\/\S+$/;

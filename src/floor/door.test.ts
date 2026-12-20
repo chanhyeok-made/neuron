@@ -11,6 +11,7 @@ describe("문의 낱말", () => {
     expect(floorArgs(["--changed", "--all"])).toEqual({ error: "--changed와 --all은 함께 줄 수 없어요(바뀐 경로로 고르기와 모두 고르기)" });
     expect(floorArgs(["--report"])).toEqual({ error: "--report에 결과를 쓸 파일 경로를 줘요" });
     expect(floorArgs(["--report", "--ci"])).toEqual({ error: "--report 다음에 파일 경로를 줘요(낱말 --ci가 왔어요)" });
+    expect(floorArgs(["--ci", "--plan", "--report", "a.json"])).toEqual({ error: "--plan과 --report는 함께 줄 수 없어요(--plan은 돌리지 않아 검사별 결과가 없어요)" });
     expect(floorArgs(["--fast"])).toEqual({ error: "모르는 낱말이에요: --fast" });
   });
   it("--only·--except는 여러 번·쉼표로 받고, 함께 주거나 값이 빠지면 까닭으로 멈춘다", () => {

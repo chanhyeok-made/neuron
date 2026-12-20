@@ -85,7 +85,8 @@ floor: {
 - `dna floor --ci`: 모든 검사를 통과 기록 없이 돌려요. CI는 이 문만 불러요.
 - `dna floor --ci --changed`: 통과 기록 없이, 바뀐 경로에 닿는 검사만 돌려요. 시험을 묶음으로 나눠 PR에서는 닿은 묶음만 돌리는 저장소가 써요(아래 [묶음 시험](#묶음-시험-바뀐-곳만-돌리고-검사마다-상태를-남기기)). `--all`과는 함께 줄 수 없어요.
 - `--only <검사 id,…>` · `--except <검사 id,…>`: 검사를 여러 일(job)에 나눠 같이 돌릴 때 이 판이 맡을 검사예요(아래 [나눠 돌리기](#나눠-돌리기-검사를-여러-일에)). 둘은 함께 줄 수 없어요.
-- `--report <파일>`: 어느 것과도 함께 줄 수 있어요. 검사별 결과를 그 파일에 JSON으로 써요. 못 쓰면 1로 끝나요.
+- `--report <파일>`: `--plan` 말고는 어느 것과도 함께 줄 수 있어요. 검사별 결과를 그 파일에 JSON으로 써요. 못 쓰면 1로 끝나요.
+- `--plan`: 돌리지 않고, 같은 낱말로 돌면 돌릴 검사를 stdout에 JSON 한 줄로 내요(아래 [돌 것이 있나 먼저 묻기](#돌-것이-있나-먼저-묻기)).
 
 기준 판은 이 차례로 골라요.
 
@@ -218,6 +219,21 @@ CI는 PR에서는 바뀐 곳만, main에서는 모두 돌리고, 검사별 결�
 jq -s 'map(.checks | to_entries[] | select(.value.result != "elsewhere")) | group_by(.key)
   | map({ key: .[0].key, value: (map(.value) | (map(select(.result == "fail" or .result == "unready")) | first) // .[0]) }) | from_entries' floor-a.json floor-b.json
 ```
+
+## 돌 것이 있나 먼저 묻기
+
+나눈 일마다 의존 깔기·짓기를 한 뒤에야 "고를 것 없음"을 알면 그 준비가 헛돌아요. 같은 낱말에 `--plan`을 더하면 돌리지 않고 고를 검사만 알려 줘요. 고르는 판정은 돌 때와 하나라 두 답이 어긋나지 않아요.
+
+```sh
+node .neuron/neuron.mjs floor --ci --changed --only test-seat --plan
+# {"v":1,"base":"<sha>","select":"changed","why":null,"changed":3,"scope":["typecheck","test-seat"],"run":[]}
+```
+
+- 모양은 [contract.ts](../src/floor/contract.ts)의 `FloorPlan`이에요(`v` 1). `run`은 이 판이 맡은 검사 가운데 고른 것(도는 차례)이에요. **비었을 때만** 이 일을 준비 앞에서 끝내요.
+- 통과 기록과 `needs`는 보지 않아요. 그래서 준비(의존 깔기) 없이 물을 수 있고, `run`에 든 검사도 돌 때 `cached`·`unready`일 수 있어요.
+- 견줄 것을 모르면 빼지 않아요: 기준 판이 지금 커밋 자신이면 모두 고르고(`why`가 `self-base`), 기준 판이 없으면 일터의 모든 파일을 바뀐 것으로 봐요(돌 때와 같아요). 선언이 틀렸거나 맡을 검사를 못 고르면 1로 끝나고 stdout에 아무것도 쓰지 않아요.
+- 묻는 일도 돌 때와 같은 기준 판을 봐야 해요: 같은 checkout(`fetch-depth`)과 같은 `DNA_FLOOR_BASE`로 불러요.
+- dna 꾸러미를 의존 깔기 없이 받으려면 `DNA_PACKAGE_DIR`를 주지 말고 `DNA_VERSION`에 판(잠금 파일의 판)을 줘요. `.neuron/neuron.mjs`가 꾸러미 하나만 `npm exec`로 받아 띄워요(받기 토큰은 조직 값 `registry.tokenEnv`의 환경 변수).
 
 ## 들이는 차례
 
