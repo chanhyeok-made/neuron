@@ -27,7 +27,7 @@ function fixture() {
     const executable = realpathSync(process.execPath);
     return { version: 2, suppliers: [{ id, executable, args: [file], files: [file, executable].map((path) => ({ path, sha256: hash(path) })), hooks: [{ event: "before-tool", tools: ".*", timeoutSec: 5 }, { event: "after-tool", tools: ".*", timeoutSec: 5 }, { event: "session-start", sources: ["compact"], timeoutSec: 5 }] }] };
   };
-  const envFor = (id: string) => ({ PATH: process.env.PATH, HOME: home, DNA_HOME: join(home, id + "-home"), CODEX_HOME: join(home, id + "-codex"), DNA_CODEX_BIN: codex, DNA_HARNESS: "codex", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "codex", place: root, hookExecution: { version: 1, directory: join(home, id + "-bundle") }, hookSuppliers: supplier(id) }) });
+  const envFor = (id: string) => ({ PATH: process.env.PATH, HOME: home, DNA_HOME: join(home, id + "-home"), CODEX_HOME: join(home, id + "-codex"), DNA_CODEX_BIN: codex, DNA_HARNESS: "codex", EXAMPLE_ORG_PLAIN: "1", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "codex", place: root, hookExecution: { version: 1, directory: join(home, id + "-bundle") }, hookSuppliers: supplier(id) }) });
   const run = (env: ReturnType<typeof envFor>, args: string[]) => spawnSync(process.execPath, [BIN, ...args, "--root", root, "--declared", declaration], { cwd: root, env, encoding: "utf8", timeout: 40_000 });
   return { home, root, declaration, envFor, run };
 }

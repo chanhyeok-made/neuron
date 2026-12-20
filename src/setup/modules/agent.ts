@@ -600,8 +600,8 @@ async function request() {
   const bad = reportProblems(r);
   if (bad.length) fail(bad.join("\\n"));
   const row = reportRow(r);
-  // 확인표가 있으면 정본인 neuron 받은함에 바로 넣는다(쓰기 넘김 2단계): 원천 키는 지금 원천에 넣을 때만 본다
-  // @until 2027-01-31 확인표 없는 자리(CI·사람 손)가 없어지면 지금 원천에 넣기를 걷는다
+  // 조직에 neuron이 있으면(C.draw) 정본인 neuron 받은함에만 넣는다: 그 길이 없으면 선언의 원천에 넣지 않고 멈춘다. 원천 키는 neuron 없는 조직에서만 본다
+  if (C.draw && !drawWrite) fail("요청을 넣지 못했어요: " + NO_DRAW);
   const W = drawWrite ?? wire;
   let res;
   if (drawWrite) res = await drawWrite.send(drawWrite.addCall(C.inbox.id, row, true), hookWait(15000));
@@ -680,9 +680,6 @@ async function learn() {
 // 받은 작업 요청(이 자리 주인 받은함의 새 작업 요청): 세션 프로젝트가 이 자리일 때만 읽는다. 못 읽으면 조용히 비운다(시작을 막지 않는다)
 async function received() {
   if (!C.inbox) return [];
-  const sk = sourceKeyFor(sessionConfigNow(allPlaces), C.project, C.inbox.keyEnv, env, () => (C.keyFile ? read(deviceFile(C.keyFile)) : undefined));
-  if (sk.kind === "bad") return [];
-  const key = sk.kind === "key" ? sk.key : "";
   const where = { [FEEDBACK_FIELDS.kind]: FEEDBACK_KINDS.request, [FEEDBACK_FIELDS.state]: FEEDBACK_STATES.new };
   // 확인표가 있으면 정본인 neuron에서만 읽는다(지금 원천으로 돌아가 읽지 않는다). 못 읽으면 조용히 비운다: 받은함은 알림일 뿐이라 시작을 막지 않는다
   if (drawRead?.ready) {
@@ -691,7 +688,11 @@ async function received() {
       return ((n.error ? null : drawRead.rowsOf(n.json)) ?? []).map((x) => x.title);
     } catch { return []; }
   }
-  // @until 2027-01-31 확인표 없는 자리(CI·사람 손)가 없어지면 지금 원천 읽기를 걷는다
+  // 조직에 neuron이 있으면 선언의 원천으로 읽지 않는다(그 길이 없으면 받은 요청을 싣지 않는다)
+  if (C.draw) return [];
+  const sk = sourceKeyFor(sessionConfigNow(allPlaces), C.project, C.inbox.keyEnv, env, () => (C.keyFile ? read(deviceFile(C.keyFile)) : undefined));
+  if (sk.kind === "bad") return [];
+  const key = sk.kind === "key" ? sk.key : "";
   try {
     const r = await wire.send(inboxAt(key), wire.rowsCall(C.inbox.id, where), hookWait(8000));
     return r.error ? [] : (wire.rowsOf(r.json) ?? []).map((x) => x.title);

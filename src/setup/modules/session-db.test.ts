@@ -21,6 +21,9 @@ import { BLOCKED_LOG, SNAPSHOT_DIR } from "../domain/source-snapshot";
 import { snapshotScope } from "../adapters/snapshot";
 import { assembly } from "../../assembly";
 import { ORG } from "../../contracts/org";
+import { NO_DRAW } from "../domain/neuron-draw";
+// neuron 없는 조직의 스크립트(선언의 원천 길을 재는 시험): 조직에 neuron이 있으면 스크립트는 neuron 길만 쓴다
+const NEURON_DRAW = /"draw":\{[^{}]*\}/, NO_NEURON = '"draw":null';
 
 const DB = "52f2af86-a319-4ae4-8dd3-f709747afad2";
 const source = { origin: "http://127.0.0.1:1", originEnv: "SESSION_TEST_ORIGIN", docPath: "/agent/docs/{id}", header: "x-key", keyEnv: "SESSION_TEST_KEY" };
@@ -93,7 +96,7 @@ describe("닮은 줄은 버리지 않는다(만든 세션 스크립트, review F
   let origin = "";
   const dir = mkdtempSync(join(tmpdir(), "dna-memnear-"));
   const script = join(dir, "session.mjs");
-  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null));
+  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   const run = (...args: string[]) => new Promise<{ code: number; out: string; err: string }>((done) => {
     const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
@@ -137,7 +140,7 @@ describe("메모리 데이터베이스(만든 세션 스크립트)", () => {
   let origin = "";
   const dir = mkdtempSync(join(tmpdir(), "dna-memdb-"));
   const script = join(dir, "session.mjs");
-  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null));
+  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   const run = (...args: string[]) => new Promise<{ code: number; out: string; err: string }>((done) => {
     const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
@@ -237,8 +240,8 @@ describe("메모리 데이터베이스(만든 세션 스크립트)", () => {
     const ctx = JSON.parse(out).hookSpecificOutput.additionalContext as string;
     const lines = readFileSync(at, "utf8").trim().split("\n").map((l) => JSON.parse(l));
     // where를 아는 원천은 대체된 행을 내지 않는다(0). 색인·바이트는 실은 몫과 맞는다
-    // 확인표 자리(환경)가 없으면 neuron을 고르지 않고 지금 원천으로 읽고 까닭을 남긴다(걸음 8의 2)
-    expect(lines[0]).toEqual({ doc: DB, via: "now", fallback: "no-access", superseded: 0 });
+    // neuron 없는 조직은 선언의 원천으로 읽는다(돌아감이 아니라 까닭이 없다)
+    expect(lines[0]).toEqual({ doc: DB, via: "now", superseded: 0 });
     const memory = lines.find((l) => "memory" in l).memory as number;
     expect([lines.some((l) => l.index > 0), memory > 0, memory <= new TextEncoder().encode(ctx).length]).toEqual([true, true, true]);
     expect(readFileSync(at, "utf8")).not.toContain("Vercel");
@@ -298,7 +301,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
   let origin = "";
   const dir = mkdtempSync(join(tmpdir(), "dna-memcopy-"));
   const script = join(dir, "session.mjs");
-  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null));
+  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   const run = (args: string[], env: Record<string, string> = {}) => new Promise<{ code: number; out: string; err: string; ms: number }>((done) => {
     const began = Date.now();
     const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), ...env }, stdio: ["ignore", "pipe", "pipe"] });
@@ -424,7 +427,7 @@ describe("메모리 묶음(만든 세션 스크립트): 사실은 그대로 두�
   let origin = "";
   const dir = mkdtempSync(join(tmpdir(), "dna-membundle-"));
   const script = join(dir, "session.mjs");
-  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null));
+  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   /** stdin이 있으면 훅 입력으로 준다(없으면 닫는다) */
   const runInput = (extra: Record<string, string>, stdin: string | null, ...args: string[]) => new Promise<{ code: number; out: string; err: string }>((done) => {
     const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", ...extra }, stdio: [stdin === null ? "ignore" : "pipe", "pipe", "pipe"] });
@@ -591,7 +594,7 @@ describe("메모리 꿈꾸기(만든 세션 스크립트): dream은 볼 행을 �
   let origin = "";
   const dir = mkdtempSync(join(tmpdir(), "dna-memdream-"));
   const script = join(dir, "session.mjs");
-  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null));
+  writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   const run = (...args: string[]) => new Promise<{ code: number; out: string; err: string }>((done) => {
     const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
@@ -882,6 +885,17 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
     const down = await new Promise<number>((done) => spawn(process.execPath, [script, "remember", "neuron이", "못", "받는", "사실"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat" }, stdio: "ignore" }).on("close", (c) => done(c ?? 1)));
     expect(down).toBe(1);
     expect(st.calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
+  });
+
+  // @intent rule:org.source-in-neuron@1 principle:data.fail-loudly@1
+  it("조직에 neuron이 있는데 확인표도 NEURON_KEY도 없으면 선언의 원천에 읽지도 쓰지도 않고 까닭(NO_DRAW)을 말한다", async () => {
+    const bare = { [envNames.assertionUrl]: "", [envNames.assertionKey]: "", DNA_HOME: join(dir, "bare-home") };
+    st.calls = [];
+    const ctx = ctxOf(await run(bare));
+    expect(ctx).toContain(NO_DRAW);
+    const wrote = await new Promise<number>((done) => spawn(process.execPath, [script, "remember", "갈", "곳", "없는", "사실"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", ...bare }, stdio: "ignore" }).on("close", (c) => done(c ?? 1)));
+    expect(wrote).toBe(1);
+    expect(st.calls).toEqual([]);
   });
 
   // @intent principle:data.fail-loudly@1

@@ -111,7 +111,8 @@ async function repo() {
   const root = join(top, "repo");
   for (const [p, t] of Object.entries(fs.all)) {
     mkdirSync(dirname(join(root, p)), { recursive: true });
-    writeFileSync(join(root, p), t);
+    // 가짜 원천(선언의 원천)으로 여정을 본다: 시험 조직의 neuron 길(draw)은 빼고 neuron 없는 조직처럼 만든 스크립트로 돈다(neuron 길은 session 시험이 본다)
+    writeFileSync(join(root, p), p.endsWith(".mjs") ? t.replace(/"draw":\{[^{}]*\}/, '"draw":null') : t);
     if (p.endsWith(".mjs") || p.endsWith(".sh")) chmodSync(join(root, p), 0o755);
   }
   mkdirSync(join(root, "db"), { recursive: true });

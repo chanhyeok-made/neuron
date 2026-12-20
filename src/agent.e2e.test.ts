@@ -92,7 +92,7 @@ async function fakeSink(): Promise<{ host: string; got: Sent[]; close: () => voi
 }
 
 /** 빈 저장소에 세우고 디스크에 쓴다(node_modules 없이). 예전 입구가 있던 저장소면 지워지는지도 본다 */
-async function repoOf(host: string | null, before: Record<string, string> = {}, more: Partial<DnaConfig> = {}) {
+async function repoOf(host: string | null, before: Record<string, string> = {}, more: Partial<DnaConfig> = {}, keep: { neuron?: boolean } = {}) {
   const fs = memory({ ...before });
   const config = configOf(host, more);
   const { problems } = await applyProject(config, portsOf(fs));
@@ -101,7 +101,9 @@ async function repoOf(host: string | null, before: Record<string, string> = {}, 
   mkdirSync(root);
   for (const [p, t] of Object.entries(fs.all)) {
     mkdirSync(dirname(join(root, p)), { recursive: true });
-    writeFileSync(join(root, p), host ? t.replaceAll(PH, host) : t);
+    // 가짜 원천(선언의 원천)으로 본다: 시험 조직의 neuron 길(draw)은 빼고 neuron 없는 조직처럼 만든 스크립트로 돈다(neuron 길은 session 시험이 본다)
+    const u = p.endsWith(".mjs") && !keep.neuron ? t.replace(/"draw":\{[^{}]*\}/, '"draw":null') : t;
+    writeFileSync(join(root, p), host ? u.replaceAll(PH, host) : u);
     if (p.endsWith(".mjs") || p.endsWith(".sh")) chmodSync(join(root, p), 0o755);
   }
   const tmp = join(root, "tmp");
@@ -1211,7 +1213,7 @@ process.exit(2);
     await Promise.all([server, neuron].map((x) => new Promise<void>((ok) => x.listen(0, "127.0.0.1", ok))));
     const at = (x: typeof server) => `http://127.0.0.1:${(x.address() as { port: number }).port}`;
     try {
-      const r = await repoOf(null, {}, { guards: false, feedback: { inbox: INBOX } });
+      const r = await repoOf(null, {}, { guards: false, feedback: { inbox: INBOX } }, { neuron: true });
       const f = join(r.root, AGENT_FILE);
       writeFileSync(f, readFileSync(f, "utf8").replaceAll("https://src.test", at(server)).replace(JSON.stringify(ORG.neuron!.url), JSON.stringify(at(neuron))));
       const e = assembly().phone.env, seat = { DNA_PROJECT: "demo", [e.assertionUrl]: at(neuron) + "/assert", [e.assertionKey]: "seat" };

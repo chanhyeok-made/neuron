@@ -31,7 +31,7 @@ describe("prepare의 실패 까닭", () => {
     mkdirSync(join(home, "claude"));
     writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
     writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${EXAMPLE_SOURCES.trusted[0]}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [] } };\n`);
-    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", [ORIGIN_ENV]: "http://127.0.0.1:9", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", when: ["x"] }) };
+    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: "http://127.0.0.1:9", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", when: ["x"] }) };
     const r = spawnSync(process.execPath, [BIN, "prepare"], { cwd: repo, encoding: "utf8", env });
     const lines = r.stderr.trim().split("\n");
     expect([r.status, lines[0]!.startsWith("적용 조건: x"), lines.at(-1)!.startsWith("지시 글을 세우지 못했어요"), lines.at(-1)!.includes("원천 키(DOCS_KEY)가 없어요"), r.stdout.includes("세우지 못했어요")]).toEqual([1, true, true, true, false]);
@@ -63,7 +63,7 @@ describe("느린 원천과 시작 훅", () => {
       mkdirSync(join(home, "claude"));
       writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
       writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
-      const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", [ORIGIN_ENV]: origin, DOCS_KEY: "k", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo" }) };
+      const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: origin, DOCS_KEY: "k", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo" }) };
       const run = (args: string[], more: Record<string, string> = {}) => new Promise<{ code: number | null; out: string }>((done) => {
         const p = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...env, ...more } });
         let out = "";
@@ -107,7 +107,7 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
     made.push(home);
     const place = join(home, "place");
     mkdirSync(place);
-    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), DNA_HARNESS: "claude-code", [ORIGIN_ENV]: "http://127.0.0.1:9", DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p-1", harness: "pi" }) };
+    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: "http://127.0.0.1:9", DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p-1", harness: "pi" }) };
     return { place, env };
   };
   it("원천 키가 없어 세션 설정의 프로젝트를 못 읽으면 prepare는 1, prepare --hook은 0이고 까닭을 시작 글로 싣는다", () => {
@@ -116,6 +116,15 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
     const hook = spawnSync(process.execPath, [BIN, "prepare", "--hook"], { cwd: place, encoding: "utf8", env });
     const context = String(JSON.parse(hook.stdout || "{}").hookSpecificOutput?.additionalContext ?? "");
     expect([plain.status, hook.status, context.includes("dna 시작 훅(prepare)"), context.includes("원천 키(keys.source)가 없어"), hook.stderr.includes("원천 키(keys.source)가 없어")]).toEqual([1, 0, true, true, true]);
+  }, 120_000);
+  // 정본이 neuron인 조직에서 확인표도 NEURON_KEY도 없으면 원천 키를 찾지 않고 neuron 길이 없다는 까닭으로 멈춘다(선언의 원천으로 돌아가지 않는다, 대화 e2d87d4b7d9755ca36b7 차례 152)
+  // @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
+  it("정본이 neuron인 조직은 neuron 길이 없으면 원천 키를 찾지 않고 그 까닭을 시작 글로 싣는다", () => {
+    const { place, env } = bare();
+    const plain = spawnSync(process.execPath, [BIN, "prepare"], { cwd: place, encoding: "utf8", env: { ...env, EXAMPLE_ORG_PLAIN: "" } });
+    const hook = spawnSync(process.execPath, [BIN, "prepare", "--hook"], { cwd: place, encoding: "utf8", env: { ...env, EXAMPLE_ORG_PLAIN: "" } });
+    const context = String(JSON.parse(hook.stdout || "{}").hookSpecificOutput?.additionalContext ?? "");
+    expect([plain.status, hook.status, context.includes("원천 정본은 neuron인데 이 문엔 neuron에 닿을 길이 없어요"), context.includes("원천 키(keys.source)가 없어")]).toEqual([1, 0, true, false]);
   }, 120_000);
   // 2026-12-19 자리가 확인표 줄에서 DNA_SOURCE_KEY를 걷자 0.632.0 준비가 원천 키를 요구해 모든 띄우기가 멈췄다(전화 대화 74705c063d9f7ee5c51c): 정본이 neuron이면 프로젝트 목록도 neuron 길로 읽는다
   // @intent rule:org.source-in-neuron@1
@@ -127,7 +136,7 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
     const port = (closed.address() as AddressInfo).port;
     await new Promise<void>((ok) => closed.close(() => ok()));
     const names = EXAMPLE_ASSEMBLY.phone.env;
-    const r = spawnSync(process.execPath, [BIN, "prepare"], { cwd: place, encoding: "utf8", env: { ...env, [names.assertionUrl]: `http://127.0.0.1:${port}/assert`, [names.assertionKey]: "seat" } });
+    const r = spawnSync(process.execPath, [BIN, "prepare"], { cwd: place, encoding: "utf8", env: { ...env, EXAMPLE_ORG_PLAIN: "", [names.assertionUrl]: `http://127.0.0.1:${port}/assert`, [names.assertionKey]: "seat" } });
     expect([r.status, r.stderr.includes("원천 키(keys.source)가 없어"), r.stderr.includes("fetch failed")]).toEqual([1, false, true]);
   }, 120_000);
 });
@@ -158,7 +167,7 @@ describe("미리 받기는 정한 키로만", () => {
     writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
     writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
     // 실행 환경에는 저장소 키(DOCS_KEY)가 있고, 세션 설정은 다른 키 자리(SESSION_KEY)를 말한다
-    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", [ORIGIN_ENV]: origin, DOCS_KEY: "repo-key" };
+    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: origin, DOCS_KEY: "repo-key" };
     const run = (session: object, more: Record<string, string> = {}, args: string[] = []) => new Promise<number | null>((done) => {
       const p = spawn(process.execPath, [BIN, "prepare", ...args], { cwd: repo, env: { ...env, DNA_SESSION_CONFIG: JSON.stringify(session), ...more } });
       p.stdout.resume();

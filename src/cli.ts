@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronMirrorFor, neuronPrimaryFor, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
+import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronMirrorFor, neuronPrimaryFor, sourceBlocked, useSourceBlocked, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -343,16 +343,18 @@ if (words[0] === "memory" && ["start", "context", "end", "mcp"].includes(words[1
 /**
  * init·project new·home new·* init도 이 아래에서 돈다: 자리 짓기(sourceAdminFor)도 정본 neuron 길이라, 확인표를 받은 자리는 원천 키 없이 세운다(키 걷기 3-3)
  * 원천 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 이 조직에 neuron이 있고 이 자리가 쓰기 확인표를 받았으면 원천 포트의 읽기·쓰기·프로젝트 DB 부분 쓰기와 키 사실(남은 날·쓸 수 있나·공간)이 neuron 원천 길로 가고 선언의 원천을 짓지 않는다(키 자신 whoami·keyName만 원천 키로).
+ * 확인표가 없는 문(CI·손)은 NEURON_KEY(읽기 구성원 열쇠)로 같은 길을 간다. 둘 다 없으면 선언의 원천으로 돌아가지 않고 원천 길을 막는다(useSourceBlocked): 원천을 부르는 명령은 그 까닭으로 멈춘다(대화 e2d87d4b7d9755ca36b7 차례 152)
  * 입구 스크립트의 따라 쓰기(source-mirror)는 감싸지 않는다: 그 명령의 정본은 스크립트가 이미 쓴 선언의 원천이고, 그것을 되읽어 neuron과 견준다
- * @until 2027-01-31 확인표가 없는 문(CI·손)도 neuron으로 쓰면 선언의 원천에 쓰는 길을 걷는다
  */
 const primary = words[0] === "source-mirror" ? null : neuronPrimaryFor(process.env, `dna ${asked ?? ""}`.trim());
-/** 이 명령의 원천 포트가 neuron 길인가: render sync가 neuron에 없는 문서만 선언의 원천에서 들일지 가른다 */
+/** 이 명령의 원천 포트가 neuron 길인가 */
 const primaryOn = !!primary && !("error" in primary);
 if (primary && !("error" in primary)) useSourcePrimary(primary.primary);
-// 이 조직의 쓰기 정본은 neuron인데 이 문엔 그 길이 없으면(CI·손) 선언의 원천은 넘김 뒤 새로 쓴 의도를 모른다: 검사가 그것을 "없는 의도"로 막지 않게 알린다
-// @until 2027-01-31 확인표 없는 문(CI·손)도 neuron으로 읽으면 걷는다
-else if (primary && ORG.neuron) ports.behind = `이 문엔 neuron 길이 없어 선언의 원천을 읽었어요: ${primary.error}`;
+// 이 조직의 원천 정본은 neuron인데 이 문엔 그 길이 없다: 선언의 원천은 넘김 뒤 쓴 것을 모르니 읽지도 쓰지도 않는다(rule:org.source-in-neuron)
+// 막는 것은 이 조직의 원천 종류(집 원천과 같은 종류)뿐: 새 조직을 세울 때 준 다른 종류의 원천(home new --source 파일 원천 등)은 그 조직의 것이다
+else if (primary && ORG.neuron) useSourceBlocked(`원천 정본은 neuron인데 이 문엔 neuron에 닿을 길이 없어요: ${primary.error}. ${NO_FALLBACK}`, (s) => (s.kind ?? null) === (HOME_SOURCE.kind ?? null));
+// init은 원천에 집·부분·목록 행을 짓는다: 그 길이 막혔으면 저장소에 아무것도 쓰기 전에 그 까닭으로 멈춘다(짓지 않고 0으로 끝나지 않는다)
+if (words[0] === "init" && sourceBlocked(HOME_SOURCE)) { console.error(sourceBlocked(HOME_SOURCE)); process.exit(1); }
 // init: 선언이 없으면 dna가 아는 기본값으로 쓰고 이어서 apply한다(아무것도 모르는 새 저장소에서 명령 하나로)
 /** 돌고 있는 dna 판 */
 const ownVersion = () => (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
@@ -750,6 +752,9 @@ function givenKeyEnv(id: string): Env {
   const key = k.kind === "key" ? k.key : v?.kind === "key" ? v.key : sourceKeyOf(source, process.env);
   // 정본이 neuron이면(확인표를 받은 자리) 프로젝트 목록도 neuron 길로 읽으니 원천 키를 요구하지 않는다(키 걷기 4: 자리가 DNA_SOURCE_KEY를 걷자 0.632.0 준비가 모두 멈췄다, 대화 74705c063d9f7ee5c51c)
   if (key === undefined && primaryOn) return process.env;
+  // 정본이 neuron인데 이 문엔 그 길이 없으면 원천 키로 선언의 원천 목록을 읽지 않는다(useSourceBlocked)
+  const blocked = sourceBlocked();
+  if (blocked) stopGiven([`세션 설정이 프로젝트 ${id}를 줬는데 프로젝트 목록을 읽지 못해요: ${blocked}`]);
   if (key === undefined) stopGiven([`세션 설정이 프로젝트 ${id}를 줬는데 원천 키(keys.source)가 없어 프로젝트 목록을 읽지 못해요. ${NO_FALLBACK}`]);
   return key ? { ...process.env, [keyEnv]: key } : process.env;
 }
@@ -1001,13 +1006,13 @@ if (cmd === "fields" && words.length === 1) {
 // --hook: 시작 훅으로 불렸다. 하네스가 지시 파일을 이미 읽은 뒤라 이번에 처음 세운 지시 글은 시작 글로도 싣고, 실패해도 세션을 막지 않는다
 /**
  * 그리기 길(use-cases/draw-switch): 문서는 neuron에서만 읽는다(기기 사본 층을 지나고, 읽기마다 상한·까닭을 t에 남긴다).
- * neuron 길(확인표)은 세션 안의 시작 훅에만 있다(자리 지기의 답, 대화 14022255431fa9c1a42e 차례 2): 없으면 지금 원천으로 그리고 까닭(no-access)을 남긴다
+ * neuron 길(확인표)은 세션 안의 시작 훅에만 있다(자리 지기의 답, 대화 14022255431fa9c1a42e 차례 2): 없으면 까닭(no-access)을 남기고 원천 포트로 그린다(정본 neuron인 조직은 그 포트가 막혀 멈춘다)
  */
 function drawOf(): { t: DrawTrace; neuron?: Exclude<ReturnType<typeof neuronSeatDocsFor>, { error: string }> } {
   if (!config.intent) return { t: { via: "now", fellBack: 0 } };
   const t: DrawTrace = { via: "neuron", fellBack: 0 };
   const n = neuronSeatDocsFor(process.env, (d) => neuronTraced(d, t));
-  // @until 2027-01-31 원천 키 걷기(설계 95cb1896 걷기 넷째): 확인표 없는 prepare(사람이 손으로 부름·CI)는 지금 원천으로 그린다. 쓰기 정본을 neuron으로 옮기면 걷는다
+  // 확인표 없는 prepare(사람 손·CI)는 neuron 문서 길(자리 번호)이 없다: 조직에 neuron이 있으면 원천 길이 막혀(useSourceBlocked) 선언의 원천으로 그리지 않고 그 까닭으로 멈춘다. neuron 없는 조직만 선언의 원천으로 그린다
   return "error" in n ? { t: { via: "now", fallback: "no-access", detail: n.error, fellBack: 0 } } : { t, neuron: n };
 }
 /** 세션 설정의 프로젝트가 이 자리면 지시 글을 세운다(prepare와 run이 같이 쓴다). 멈춰도 까닭을 돌려준다 */
@@ -1167,7 +1172,7 @@ if (cmd === "render" && words[1] === "sync") {
   if ("error" in store) fail([store.error]);
   const source = sourceDocsFor(config.intent!.source, process.env);
   if (!source) fail([noKeySay(config.intent!.source, config.project.name)]);
-  const r = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null, primaryOn ? declaredDocsFor(config.intent!.source, process.env) ?? undefined : undefined, (h) => (primaryOn ? declaredStoreFor : sourceStoreFor)(config.intent!.source, h, process.env));
+  const r = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null, undefined, (h) => sourceStoreFor(config.intent!.source, h, process.env));
   if (has("json")) console.log(JSON.stringify(r));
   else if (!r.ok) fail([`못 읽은 원천이 있어 들이지 않았어요: ${r.unread.map((u) => `${u.doc}(${u.error})`).join(", ")}`, NO_FALLBACK]);
   else console.log(`원천 ${r.parts}개를 들였어요: 쓴 항목 ${r.written}, 같은 항목 ${r.same}, 관계 줄 더함 ${r.linksAdded}·뺌 ${r.linksRemoved}, 메모리 더함 ${r.memory.added}·바뀜 ${r.memory.changed}·같음 ${r.memory.same}, 훅 항목 씀 ${r.hooks.written}·같음 ${r.hooks.same}${r.parents ? `, 잃은 위 문서 되찾음 ${r.parents}` : ""}. 견주려면 \`${DNA_CLI} render diff\``);
@@ -1218,7 +1223,7 @@ if (cmd === "render" && words[1] === "sync") {
   if ("error" in neuron) fail([neuron.error]);
   const source = sourceDocsFor(config.intent!.source, process.env);
   if (!source) fail([noKeySay(config.intent!.source, config.project.name)]);
-  const s = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null, primaryOn ? declaredDocsFor(config.intent!.source, process.env) ?? undefined : undefined, (h) => (primaryOn ? declaredStoreFor : sourceStoreFor)(config.intent!.source, h, process.env));
+  const s = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null, undefined, (h) => sourceStoreFor(config.intent!.source, h, process.env));
   const d = s.ok ? await renderDiff(config, ports, neuron as Exclude<typeof neuron, { error: string }>, tools()) : null;
   const e = renderComparedOf(s, d, has("hook"));
   runTrace.event(e);

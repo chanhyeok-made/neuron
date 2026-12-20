@@ -45,17 +45,4 @@ describe("사본의 표시", () => {
     expect(lonely({ ...c, shelves })).toEqual(["rule:mine.lonely"]);
     expect(lonely(c)).toEqual(["rule:mine.lonely", "rule:shelf.kept"]);
   });
-  it("쓰기 정본이 아닌 원천을 읽었으면(behind) 없는 의도·앞선 판을 막지 않고, 판 없는 표시는 그대로 막는다", () => {
-    const rule = (id: string) => [`### ${id}`, `\`${id}\` · 판 1`, ""].join("\n");
-    const files = filesOf({
-      ".dna/intents/mine.md": `## 규칙\n\n${rule("rule:mine.old")}`,
-      "apps/a.ts": `/** ${AT} rule:mine.new@2 */\nexport const a = 1;\n`,
-      "apps/b.ts": `/** ${AT} rule:mine.old@2 */\nexport const b = 1;\n`,
-      "apps/c.ts": `/** ${AT} rule:mine.old */\nexport const c = 1;\n`,
-    });
-    const codes = (behind?: string) => checkIntents(c, files, [], behind).findings.filter((f) => f.level === "error").map((f) => `${f.code}:${f.intent}`).sort();
-    expect(codes()).toEqual(["ahead:rule:mine.old", "no-rev:rule:mine.old", "unknown:rule:mine.new"]);
-    expect(codes("CI엔 neuron 길이 없음")).toEqual(["no-rev:rule:mine.old"]);
-    expect(checkIntents(c, files, [], "CI엔 neuron 길이 없음").behind).toBe("CI엔 neuron 길이 없음");
-  });
 });

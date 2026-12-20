@@ -153,7 +153,7 @@ export function sessionScript(c: DnaConfig, place?: string, execution?: Executio
   const { memory, brief } = c.session!;
   // 원천 머리 확인: 키 없이 도는 세션(클라우드)에서 원천 문서 하나를 머리 없이 불러 본다. 401·403이면 네트워크 시크릿에 원천 머리가 빠진 것(규칙 사본·제보·제안이 안 된다)
   const probe = c.intent!.docs?.[0]?.doc ?? null;
-  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, draw: memory ? neuronDrawConf(ORG.neuron, assembly().phone.env) : null };
+  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, draw: neuronDrawConf(ORG.neuron, assembly().phone.env) };
   return `#!/usr/bin/env node
 // dna가 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${DNA_CLI} apply\`
 // start(Claude SessionStart 훅): 원천에서 프로젝트 메모리 색인과 지금 판을 받아 넣는다. 못 받으면 까닭 한 줄을 넣고 세션은 막지 않는다
@@ -220,14 +220,15 @@ async function get(q) {
 }
 // 원천 키가 빠졌나: 빠졌으면 사람에게 할 말, 아니면 null. 키 없이 도는 원천은 묻지 않는다. 클라우드에서 세션 환경이 키를 붙이나는 원천 길이 알아본다(무엇을 어디에 더하나까지)
 async function keyMissing() {
-  if (key || !C.probe || !wire.keyNeeded()) return null;
+  // 조직에 neuron이 있으면 원천 키로 원천을 읽지 않으니 원천 키가 빠졌는지 묻지 않는다
+  if (C.draw || key || !C.probe || !wire.keyNeeded()) return null;
   if (!cloud) return noKey + ". 그전엔 이 세션에서 규칙 사본 받기(apply·check)·제보·제안이 안 돼요."; // 사람 기기: 키가 없으면 머리를 붙일 프록시도 없다
   const say = await wire.unkeyedSay(at(), C.probe, hookWait(5000));
   return say && say.missing + "(" + C.keyEnv + "도 없어요). 이 세션에선 규칙 사본 받기(apply·check)·제보·제안이 안 돼요. 사람에게 한 번 말해요: " + say.fix + ".";
 }
 // 세션 환경이 붙이는 키가 이 저장소 제보함에 쓸 수 있나(클라우드, 키 없이 도는 세션만). check는 CI 키만 보고, 프로젝트 스레드는 프로젝트에 정한 환경의 키를 받아 다른 저장소 키가 붙을 수 있다(2026-11-06 우편함 스레드 제보 403)
 async function inboxBlocked() {
-  if (key || !cloud || !C.inbox) return null;
+  if (C.draw || key || !cloud || !C.inbox) return null;
   const d = await call(wire.docCall(C.inbox));
   if (d.error ? !d.refused : wire.docOf(d.json).editable !== false) return null;
   const me = await call(keyProbe.call);
@@ -266,18 +267,19 @@ async function dnaBehind() {
   const s = staleDna(installed, await git(["show", base + ":package.json"], 2000));
   return s ? { ...s, base } : null;
 }
-// 원천에 쓰는 길: 확인표가 있으면 정본인 neuron에 바로 쓰고(쓰기 넘김 2단계), 없으면 지금 원천에 쓴다.
-// 새 행 id(added)는 쓴 길이 읽는다. 지금 원천에 쓴 뒤의 읽기는 지금 원천에서(draw.wrote): neuron은 그 쓰기를 모른다
-// @until 2027-01-31 확인표 없는 자리(CI·사람 손)가 없어지면 지금 원천 쓰기를 걷는다
+// 원천에 쓰는 길: 조직에 neuron이 있으면(C.draw) 정본인 neuron에만 쓴다(확인표나 NEURON_KEY). 그 길이 없으면 선언의 원천으로 돌아가지 않고 실패한다(rule:org.source-in-neuron).
+// neuron 없는 조직만 선언의 원천에 쓴다. 새 행 id(added)는 쓴 길이 읽는다. 선언의 원천에 쓴 뒤의 읽기는 그 원천에서(draw.wrote)
 async function write(name, ...args) {
+  if (C.draw && !drawWrite) return { error: NO_DRAW };
   const w = drawWrite, W = w ?? wire;
   const r = await call(W[name](...args), w ? { w } : {});
   if (r.error) return r;
   if (!w) draw.wrote = true;
   return { ...r, added: name === "addCall" ? W.addedOf(r.json ?? {}) : undefined };
 }
-// 문서 하나를 쓰기와 같은 길에서 읽는다(neuron이 정본이면 neuron, 이 부름에서 지금 원천에 썼거나 neuron 길이 없으면 지금 원천)
+// 문서 하나를 쓰기와 같은 길에서 읽는다(조직에 neuron이 있으면 neuron만, 없으면 선언의 원천)
 async function docNow(id) {
+  if (C.draw && !drawRead?.ready) return { error: NO_DRAW };
   const n = drawRead?.ready && !draw.wrote ? drawRead : null, W = n ?? wire;
   const r = await call(W.docCall(id), n ? { w: n } : {});
   return r.error ? r : { ...r, doc: W.docOf(r.json) };
@@ -291,6 +293,8 @@ async function docNow(id) {
 async function memoryNow(live, opt = {}) {
   draw.fell = null;
   const plan = drawPlan(drawRead !== null, draw.wrote, Boolean(drawRead?.ready));
+  // 조직에 neuron이 있는데 이 문에 그 길이 없으면 선언의 원천으로 읽지 않는다: 까닭을 남기고 실패한다(시작 훅은 이 기기의 사본으로 열거나 분명히 실패한다)
+  if (plan.via === "now" && drawRead) { draw.fell = { fallback: plan.fallback ?? "no-access", error: NO_DRAW }; return { error: NO_DRAW }; }
   if (plan.via === "now") return memoryVia(null, live, opt, plan);
   const n = await memoryVia(drawRead, live, { ...opt, until: Math.min(opt.until ?? Infinity, Clock.now() + Math.min(NEURON_READ_MS, hookWait(10000))), what: "neuron " }, plan);
   if (!n.error) return n;
@@ -492,8 +496,11 @@ async function start() {
   }));
   if (C.proposals) jobs.push(within("dna 제안함", async (parts) => {
     // 전역 문서의 주인(dna)만: 이식한 저장소가 낸 제안이 정해진 때 없이 쌓이지 않게 열 때마다 수를 싣는다(2026-11-12 열린 제안 5개가 쌓여 있었다)
-    const q = C.proposals.part ? wire.rowsCall(C.proposals.ref, C.proposals.open) : wire.proposalsCall(C.proposals.ref), r = await call(q);
-    const open = r.error ? null : C.proposals.part ? wire.rowsOf(r.json) : wire.openOf(r.json);
+    // 조직에 neuron이 있으면 제안함도 neuron에서만 읽는다(선언의 원천으로 돌아가지 않는다)
+    const P = !C.draw ? wire : drawRead?.ready && C.proposals.part ? drawRead : null;
+    const q = P && (C.proposals.part ? P.rowsCall(C.proposals.ref, C.proposals.open) : wire.proposalsCall(C.proposals.ref));
+    const r = P ? await call(q, C.draw ? { w: P } : {}) : { error: C.proposals.part ? NO_DRAW : "제안함이 선언의 원천 캘린더에만 있어 neuron에서 읽지 못해요" };
+    const open = r.error ? null : C.proposals.part ? P.rowsOf(r.json) : wire.openOf(r.json);
     if (!open) parts.push("dna 제안함: 열린 제안을 읽지 못했어요(" + why(r.error ?? "답의 모양이 달라요") + ")");
     else if (open.length) parts.push("## dna 제안함\\n\\n열린 제안 " + open.length + "개예요(이식한 저장소가 낸 전역 문서 고침): ${DNA_CLI} propose list로 보고, 받으면 사람 허락을 받아 ${DNA_CLI} intent add|edit로 원천을 바꾼 뒤 propose close로 닫아요(받지 않으면 까닭을 적어 닫아요).");
   }));

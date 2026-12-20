@@ -77,7 +77,7 @@ export interface Remote {
 }
 
 /** docs: 원천마다 읽는 곳. 비밀이 없으면 조립 지점이 null을 준다 */
-export type Ports = { files: Files; /** dna 꾸러미 자신의 파일(읽기만) */ bundled?: Pick<Files, "read"> & Partial<Pick<Files, "list">>; docs: (source: DocSourceConfig) => DocSource | null; remote: Remote; secrets: (name: string) => boolean; /** 원천을 쓰기 정본이 아닌 곳에서 읽었다면 그 까닭(예: 확인표 없는 CI가 neuron 대신 선언의 원천을 읽음). 그 원천엔 넘김 뒤 새로 쓴 의도가 없을 수 있어 "없는 의도"·"앞선 판"을 가르지 않는다 */ behind?: string; /** 이 CI 일이 넘겨받았다고 밝힌 저장소 비밀 이름(dna가 만든 워크플로가 DNA_SECRETS로 적는다). 없으면(세션·로컬·직접 만든 CI) CI 비밀은 여기서 볼 수 없어 판단하지 않는다: 정말 없으면 그 비밀을 넘겨받는 dna 워크플로가 띄운다 */ passed?: readonly string[] };
+export type Ports = { files: Files; /** dna 꾸러미 자신의 파일(읽기만) */ bundled?: Pick<Files, "read"> & Partial<Pick<Files, "list">>; docs: (source: DocSourceConfig) => DocSource | null; remote: Remote; secrets: (name: string) => boolean; /** 이 CI 일이 넘겨받았다고 밝힌 저장소 비밀 이름(dna가 만든 워크플로가 DNA_SECRETS로 적는다). 없으면(세션·로컬·직접 만든 CI) CI 비밀은 여기서 볼 수 없어 판단하지 않는다: 정말 없으면 그 비밀을 넘겨받는 dna 워크플로가 띄운다 */ passed?: readonly string[] };
 
 /** dna의 판을 읽는 곳(레지스트리의 판 목록, vX.Y.Z 모양으로). 못 읽으면 까닭 */
 export interface Releases {

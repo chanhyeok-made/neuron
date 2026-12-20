@@ -71,7 +71,17 @@ export type SourcePrimary = {
   readonly scope: string;
 };
 let primary: SourcePrimary | null = null;
-export const useSourcePrimary = (p: SourcePrimary | null) => { primary = p; };
+export const useSourcePrimary = (p: SourcePrimary | null) => { primary = p; blocked = null; };
+/**
+ * 원천 정본이 neuron인데 이 문에 neuron 길(확인표·NEURON_KEY)이 없을 때 그 까닭(문(cli)이 명령마다 한 번 정한다): 정하면 선언의 원천으로 돌아가지 않고
+ * 원천에 닿는 모든 길(sourceFor·사본·프로젝트 DB·짓기·처음 들이기)이 없다고 답한다. 부르는 쪽은 키가 없을 때처럼 멈추고 이 까닭을 말한다(noKeySay)
+ * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1 principle:data.fail-loudly@1
+ */
+let blocked: { why: string; of: (s: DocSourceConfig) => boolean } | null = null;
+/** of: 막는 원천(이 조직의 선언의 원천). 다른 원천(새 조직을 세울 때 준 원천 등)은 막지 않는다. 비우면 모든 원천 */
+export const useSourceBlocked = (why: string | null, of: (s: DocSourceConfig) => boolean = () => true) => { blocked = why ? { why, of } : null; if (why) primary = null; };
+/** 원천 길이 막힌 까닭(막지 않았거나 s가 막은 원천이 아니면 null). s를 비우면 막았는지만 본다 */
+export const sourceBlocked = (s?: DocSourceConfig): string | null => (blocked && (!s || blocked.of(s)) ? blocked.why : null);
 /** 원천 포트 하나를 정본 길로(키가 다른 원천 포트도 같은 길로: 프로젝트 목록에 더하기). 정본이 없으면 그대로 */
 export const sourceWrapped = (s: Source): Source => forgetting(primary?.source ?? s);
 /** 정본 neuron의 원천 포트(정하지 않았으면 null): 키마다 받은 문서가 없는 원천인지 가를 때 */
@@ -98,6 +108,7 @@ function keyedPrimary(p: SourcePrimary, s: DocSourceConfig, env: Env): Source & 
  */
 export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & SourceKeyInfo; origin: string; key: string } | null {
   if (primary) return { source: forgetting(keyedPrimary(primary, s, env)), origin: primary.origin, key: primary.scope };
+  if (sourceBlocked(s)) return null;
   const key = sourceKeyOf(s, env);
   if (key === undefined) return null;
   const origin = sources().sourceOriginOf(s, env);
@@ -109,6 +120,7 @@ export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & Sour
  * 다른 권한이 아니라 선언의 키 그대로다(rule:dna.key-no-fallback). 키가 없으면 null
  */
 export function declaredDocsFor(s: DocSourceConfig, env: Env) {
+  if (sourceBlocked(s)) return null;
   const key = sourceKeyOf(s, env);
   if (key === undefined) return null;
   const origin = sources().sourceOriginOf(s, env);
@@ -161,6 +173,7 @@ export function remoteFor(inner: Remote): Remote {
 
 /** 키 칸(keyEnv)으로 원천에 닿는 곳: 키 칸이 없으면 키 없이 도는 원천(key ""), 키 칸의 키가 없으면 null */
 export function atFor(s: DocSourceConfig, env: Env, keyEnv: string | undefined = s.keyEnv): SourceAt | null {
+  if (sourceBlocked(s) && keyEnv === s.keyEnv) return null;
   const key = keyIn(keyEnv, env);
   return key === undefined ? null : { origin: sources().sourceOriginOf(s, env), key };
 }

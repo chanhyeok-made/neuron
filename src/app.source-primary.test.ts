@@ -4,7 +4,7 @@
  * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { proposalsFor, sourceAdminFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourcePrimary, type SourcePrimary } from "./app";
+import { declaredDocsFor, noKeySay, proposalsFor, sourceAdminFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourceBlocked, useSourcePrimary, type SourcePrimary } from "./app";
 import { sources } from "./assembly";
 import type { SourceStore } from "./setup/domain/source-schema";
 
@@ -33,7 +33,7 @@ const primaryOf = (log: string[]): SourcePrimary => ({
 
 let fetched: string[] = [];
 const stubFetch = () => { fetched = []; vi.stubGlobal("fetch", async (u: string) => { fetched.push(String(u)); return new Response("{}", { status: 404 }); }); };
-afterEach(() => { useSourcePrimary(null); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { useSourceBlocked(null); useSourcePrimary(null); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("정본 neuron을 정하면", () => {
   it("원천 키가 없어도 원천 포트와 키 사실이 정본에서 오고 선언의 원천에는 아무것도 묻지 않는다", async () => {
@@ -101,5 +101,19 @@ describe("정본 neuron의 제안함", () => {
     useSourcePrimary(primaryOf([]));
     vi.spyOn(sources(), "proposalBoxOf").mockReturnValue({ ref: "box", keyRef: "cal", part: false });
     expect(proposalsFor(S, {})).toBeNull();
+  });
+});
+
+describe("정본 neuron에 닿을 길이 없으면(막힘)", () => {
+  it("원천 키가 있어도 선언의 원천으로 돌아가지 않고 원천 포트가 없으며 까닭을 그대로 말한다", () => {
+    stubFetch();
+    const env = { DOCS_KEY: "k" };
+    useSourceBlocked("neuron 길 없음");
+    expect(sourceFor(S, env)).toBeNull();
+    expect(declaredDocsFor(S, env)).toBeNull();
+    expect(sourceStoreFor(S, "home1", env)).toBeNull();
+    expect(sourceAdminFor(S, env)).toBeNull();
+    expect(noKeySay(S, "원천")).toBe("neuron 길 없음");
+    expect(fetched).toEqual([]);
   });
 });
