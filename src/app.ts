@@ -22,7 +22,6 @@ import { httpRemote } from "./setup/adapters/http";
 import { itemsPath } from "./setup/domain/neuron-rows";
 import { type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
 import type { Source } from "./contracts/source";
-import { mirrorFollow, type MirrorFollow, mirrorTally, type MirrorTally } from "./source/adapters/mirror-source";
 import { neuronSend } from "./source/adapters/neuron-wire";
 import { type StoreAt, storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
 import { partStore } from "./setup/adapters/part-store";
@@ -138,21 +137,6 @@ export function neuronPrimaryFor(env: Env, why: string): { primary: SourcePrimar
       scope: number ? `number:${number}` : env[assembly().phone.env.assertionKey] ?? (env[NEURON_KEY_ENV] ? `key:${sha256Hex(env[NEURON_KEY_ENV]!).slice(0, 16)}` : ""),
     },
   };
-}
-
-/**
- * 따라 쓰기(설계 95cb1896 9절 가): 입구 스크립트(session.mjs·agent.mjs)가 선언의 원천에 바로 쓴 것을 같은 요청으로 neuron 원천 길(POST /v1/store)에도 보내고, 되읽어 견준 수를 tally에 센다.
- * 보내기는 명령을 붙잡지 않게 5초까지만 기다린다(principle:code.contain-failure). neuron에 닿을 길(확인표·조직 값)이 없으면 그 까닭
- * @until 2027-02-28 입구 스크립트가 neuron에 바로 쓰면(쓰기 넘김 2단계) source-mirror와 이 함수를 걷는다
- */
-export function neuronMirrorFor(env: Env, why: string): { follow: (primary: Pick<Source, "read">) => MirrorFollow; tally: MirrorTally } | { error: string } {
-  const a = neuronAccessFor(env, "write");
-  if ("error" in a) return a;
-  const tally = mirrorTally();
-  const shadow = async (call: Parameters<StoreSend>[1]) => {
-    try { return await neuronSend({ where: a.url, key: await a.bearer(), conf: { why } }, call, 5000); } catch (e) { return { error: (e as Error).message, unreached: true as const }; }
-  };
-  return { follow: (p) => mirrorFollow(p, shadow, tally), tally };
 }
 
 export function neuronStoreSourceFor(env: Env, why?: string, keyEnv?: string): (Source & StoreKeyInfo) | { error: string } {

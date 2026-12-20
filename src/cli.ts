@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronMirrorFor, neuronPrimaryFor, sourceBlocked, useSourceBlocked, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
+import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronPrimaryFor, sourceBlocked, useSourceBlocked, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -34,7 +34,7 @@ import { type LeakAsk, leakOf, renderReview, reviewOf, ruleIdsIn, sinceLastRevie
 import { DEFAULT_DAYS, QUESTIONS, renderAnswer } from "./metrics/domain/questions";
 import { handleMcp } from "./metrics/mcp";
 import { ask, offRunTrace, record, recordLine, runTraceOf } from "./metrics/use-cases";
-import { ciRanOf, commandOf, composedOf, preparedOf, renderComparedOf, sourceMirroredOf, sourceReadOf, sourceReads, tallyRead } from "./metrics/domain/observe";
+import { ciRanOf, commandOf, composedOf, preparedOf, renderComparedOf, sourceReadOf, sourceReads, tallyRead } from "./metrics/domain/observe";
 import { openProposals, propose, proposalsReadGate, renderProposal, renderProposals } from "./setup/use-cases/propose";
 import { type Heard, heardOf, heardNotes, openSaid, settleSaid, type SettleRequest } from "./setup/use-cases/said";
 import { runRoutine } from "./setup/use-cases/routine";
@@ -51,7 +51,6 @@ import { setWorklogTasks, setWorklogWaived } from "./setup/use-cases/worklog-tas
 import { findWork, noteWork, startWork, workDone } from "./setup/use-cases/work-docs";
 import { BARE_COMMANDS, DNA_CLI, CLI_FLAGS, runsBare, unknownOptions, type CliFlagName, type CliOptionName } from "./contracts/cli";
 import { DECLARED_COMMANDS, declaredJsonOf, NO_DECLARATION, parseDeclared } from "./setup/domain/declared";
-import { type MirrorLater, mirrorLaterOf } from "./setup/domain/mirror-later";
 import { runSelftest } from "./selftest/use-cases/run";
 import { DOOR_PICKED_SLOT } from "./contracts/door";
 import { cloudBoot } from "./setup/use-cases/cloud-boot";
@@ -344,9 +343,8 @@ if (words[0] === "memory" && ["start", "context", "end", "mcp"].includes(words[1
  * init·project new·home new·* init도 이 아래에서 돈다: 자리 짓기(sourceAdminFor)도 정본 neuron 길이라, 확인표를 받은 자리는 원천 키 없이 세운다(키 걷기 3-3)
  * 원천 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 이 조직에 neuron이 있고 이 자리가 쓰기 확인표를 받았으면 원천 포트의 읽기·쓰기·프로젝트 DB 부분 쓰기와 키 사실(남은 날·쓸 수 있나·공간)이 neuron 원천 길로 가고 선언의 원천을 짓지 않는다(키 자신 whoami·keyName만 원천 키로).
  * 확인표가 없는 문(CI·손)은 NEURON_KEY(읽기 구성원 열쇠)로 같은 길을 간다. 둘 다 없으면 선언의 원천으로 돌아가지 않고 원천 길을 막는다(useSourceBlocked): 원천을 부르는 명령은 그 까닭으로 멈춘다(대화 e2d87d4b7d9755ca36b7 차례 152)
- * 입구 스크립트의 따라 쓰기(source-mirror)는 감싸지 않는다: 그 명령의 정본은 스크립트가 이미 쓴 선언의 원천이고, 그것을 되읽어 neuron과 견준다
  */
-const primary = words[0] === "source-mirror" ? null : neuronPrimaryFor(process.env, `dna ${asked ?? ""}`.trim());
+const primary = neuronPrimaryFor(process.env, `dna ${asked ?? ""}`.trim());
 /** 이 명령의 원천 포트가 neuron 길인가 */
 const primaryOn = !!primary && !("error" in primary);
 if (primary && !("error" in primary)) useSourcePrimary(primary.primary);
@@ -864,13 +862,8 @@ const runTrace = metrics ? runTraceOf(metrics.queue, metrics.stamp, () => perfor
  */
 if (metrics?.due()) await Promise.race([metrics.sink.send([]).catch(() => undefined), new Promise((ok) => setTimeout(ok, 5000).unref())]);
 if (runTrace.link) process.env[TRACE_ENV] = runTrace.link;
-const mirror = words[0] === "source-mirror" ? neuronMirrorFor(process.env, `따라 쓰기: dna ${asked ?? ""}`.trim()) : { error: "따라 쓰기 명령이 아니에요" };
-const mirrored = "error" in mirror ? null : mirror.tally;
 process.on("exit", (code) => {
   for (const d of sourceReadOf(reads)) runTrace.event(d);
-  for (const d of mirrored ? sourceMirroredOf(mirrored) : []) runTrace.event(d);
-  // 어긋난 따라 쓰기는 줄마다 알린다(stdout은 명령의 답이라 stderr로). 정본에는 이미 썼다: 명령의 답은 그대로다
-  if (mirrored?.off.length) console.error(`따라 쓰기(neuron)에서 어긋난 쓰기 ${mirrored.off.length}개(정본에는 썼어요):\n` + mirrored.off.map((l) => "- " + l).join("\n"));
   runTrace.close(commandOf(initing ? "init" : asked, code, initing ? undefined : words[1]));
 });
 /** 재기: 켜져 있으면 보내고 한 줄 알린다. 실패해도 명령의 결과는 바꾸지 않는다 */
@@ -1352,20 +1345,6 @@ if (cmd === "render" && words[1] === "sync") {
   const r = await setWorklogTasks(source!, arg === "on");
   if (!r.ok) fail([r.error]);
   console.log((r as { say: string }).say);
-} else if (words[0] === "source-mirror") {
-  // 원천에 바로 쓰는 입구 스크립트(session.mjs·agent.mjs)가 끝날 때 떼어 띄운다(setup/domain/mirror-later): 넘긴 파일의 쓰기를 읽고 지운 뒤,
-  // 문의 나란히 쓰기와 같은 함수(mirrorFollow)로 neuron에 따라 쓰고 되읽어 견준다. 재기는 끝에 source.mirrored 하나(위 exit). 길이 없으면 할 것이 없다(정본 쓰기는 이미 끝났다)
-  // 파일은 명령 바로 뒤 말(sub)이다: 셋째 말(arg)로 읽어 v0.598.0~0.601.0에서 떼어 띄운 따라 쓰기가 모두 쓰는 법으로 끝났다
-  if (!sub) fail([`쓰는 법: ${DNA_CLI} source-mirror <파일>(입구 스크립트가 부른다)`]);
-  let text = "";
-  try { text = readFileSync(sub!, "utf8"); } catch (e) { fail([`따라 쓰기 파일을 읽지 못했어요: ${(e as Error).message}`]); }
-  rmSync(sub!, { force: true });
-  const later = mirrorLaterOf(text);
-  if ("error" in later) fail([later.error]);
-  if ("error" in mirror) { console.error(`나란히 쓰기를 하지 않았어요: ${mirror.error}`); process.exit(0); }
-  const at = config.intent?.source ? sourceFor(config.intent.source, process.env) : null;
-  const follow = (mirror as Exclude<typeof mirror, { error: string }>).follow(at?.source ?? { read: async () => ({ ok: false as const, error: "이 자리의 원천 키가 없어요" }) });
-  for (const x of later as MirrorLater[]) await follow(x.call, x.id, x.reread);
 } else if (cmd === "worklog" && (sub === "new" || sub === "note" || sub === "find" || sub === "show")) {
   // 작업 문서(작업 기록 묶음 worklog.docs 아래 부탁 하나에 문서 하나): 원천 포트로 쓰고 읽는다. 작업 기록 도구가 없는 원천(파일·SQL)의 길이고, 다른 원천에서도 같다. 그 자리의 원천 키로
   const bundle = config.worklog?.docs?.id;
