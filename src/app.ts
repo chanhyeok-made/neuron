@@ -1,3 +1,4 @@
+import { NEURON_KEY_ENV } from "./setup/domain/neuron-draw";
 import { DNA_PROJECT_LIST } from "./contracts/org";
 export { checkSupplierFiles } from "./setup/adapters/hook-suppliers";
 import { assembly, harnessTable, sources } from "./assembly";
@@ -94,7 +95,9 @@ export function neuronAccessFor(env: Env, scope: "read" | "write", keyEnv?: stri
   }
   if (!n) return { error: "조직 값에 neuron(주소·aud)이 없어요: 조직 값에 neuron 칸을 줘요(docs/README.md)" };
   const names = assembly().phone.env, url = env[names.assertionUrl], key = env[names.assertionKey];
-  if (!url || !key) return { error: `${names.assertionUrl}·${names.assertionKey}가 없어요: 자리가 전화망 확인표 열쇠를 세션에 주지 않았어요(자리 주인에게 neuron aud 허락을 부탁해요). 서비스 열쇠로 들려면 --key-env <환경 변수>` };
+  // 확인표 없는 문(CI·사람 손)은 서비스 열쇠 NEURON_KEY로 든다(확인표가 있으면 늘 확인표: 실패해도 열쇠로 돌아가지 않는다)
+  if ((!url || !key) && env[NEURON_KEY_ENV]) return neuronAccessFor(env, scope, NEURON_KEY_ENV);
+  if (!url || !key) return { error: `${names.assertionUrl}·${names.assertionKey}도 ${NEURON_KEY_ENV}도 없어요: 자리는 전화망 확인표 열쇠를 세션에 줘요(자리 주인에게 neuron aud 허락을 부탁해요), CI·손은 neuron 읽기 열쇠를 ${NEURON_KEY_ENV}로 줘요` };
   return { url: n.url, bearer: assertionBearer({ url, key, aud: n.aud, scope }) };
 }
 
@@ -132,7 +135,7 @@ export function neuronPrimaryFor(env: Env, why: string): { primary: SourcePrimar
       admin: storeAdmin(at, NEURON_ADMIN_GUIDE),
       origin: at.at.where,
       // 사본 자리는 neuronSeatDocsFor와 같이 neuron 주소와 이 번호로 가른다: 같은 번호면 neuron이 보이는 것이 같다
-      scope: number ? `number:${number}` : env[assembly().phone.env.assertionKey] ?? "",
+      scope: number ? `number:${number}` : env[assembly().phone.env.assertionKey] ?? (env[NEURON_KEY_ENV] ? `key:${sha256Hex(env[NEURON_KEY_ENV]!).slice(0, 16)}` : ""),
     },
   };
 }
@@ -243,7 +246,8 @@ export function portsFor(root: string, env: Env, onRead?: (r: Awaited<ReturnType
       };
     },
     remote: remoteFor(httpRemote),
-    secrets: (name) => !!env[name] || proxied.has(name),
+    // NEURON_KEY는 neuron에 드는 길이다: 자리는 확인표가 같은 몫을 한다
+    secrets: (name) => !!env[name] || proxied.has(name) || (name === NEURON_KEY_ENV && !!env[assembly().phone.env.assertionUrl] && !!env[assembly().phone.env.assertionKey]),
     ...(env.GITHUB_ACTIONS === "true" && env[PASSED_ENV] !== undefined ? { passed: env[PASSED_ENV]!.split(",").map((s) => s.trim()).filter(Boolean) } : {}),
   };
 }

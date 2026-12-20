@@ -134,10 +134,16 @@ describe("원천을 못 읽었을 때 고칠 곳", () => {
 });
 
 describe("neuronAccessFor", () => {
-  it("기본은 전화망 확인표: 서비스 열쇠가 env에 있어도 --key-env 없이는 쓰지 않고, 확인표 열쇠가 없으면 막힌다(다른 권한으로 돌아가지 않는다)", async () => {
+  it("기본은 전화망 확인표, 확인표 없는 문(CI·손)은 NEURON_KEY만: 다른 서비스 열쇠는 --key-env 없이는 쓰지 않고, 둘 다 없으면 막힌다(다른 권한으로 돌아가지 않는다)", async () => {
     const { neuronAccessFor } = await import("./app");
     const r = neuronAccessFor({ NEURON_SERVICE_KEY_A: "svc", NEURON_SERVICE_URL: "https://local.test" }, "read");
-    expect(r).toEqual({ error: expect.stringContaining("확인표 열쇠를 세션에 주지 않았어요") });
+    expect(r).toEqual({ error: expect.stringContaining("NEURON_KEY도 없어요") });
+    const k = neuronAccessFor({ NEURON_KEY: "ci", NEURON_SERVICE_URL: "https://local.test" }, "read");
+    expect("bearer" in k && await k.bearer()).toBe("ci");
+    // 확인표가 있으면 NEURON_KEY가 있어도 확인표로 든다
+    const names = assembly().phone.env;
+    const a = neuronAccessFor({ NEURON_KEY: "ci", [names.assertionUrl]: "https://phone.test/a", [names.assertionKey]: "k" }, "read");
+    expect("url" in a && a.url).not.toBe("https://local.test");
     const s = neuronAccessFor({ NEURON_SERVICE_KEY_A: "svc", NEURON_SERVICE_URL: "https://local.test" }, "read", "NEURON_SERVICE_KEY_A");
     expect("url" in s && s.url).toBe("https://local.test");
     expect("bearer" in s && await s.bearer()).toBe("svc");

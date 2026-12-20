@@ -315,7 +315,9 @@ describe("일부만 쓰기", () => {
     expect(without.all[".github/workflows/dna.yml"]).not.toContain("KEY:");
     const withIntent = memory();
     await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(withIntent, docs(1)));
-    expect(withIntent.all[".github/workflows/dna.yml"]).toContain("KEY: ${{ secrets.KEY }}");
+    // 조직에 neuron이 있으면 CI는 원천을 neuron에서 NEURON_KEY로 읽고, 선언의 원천 키는 넘기지 않는다
+    expect(withIntent.all[".github/workflows/dna.yml"]).toContain("NEURON_KEY: ${{ secrets.NEURON_KEY }}");
+    expect(withIntent.all[".github/workflows/dna.yml"]).not.toContain("secrets.KEY }}");
   });
   it("새 판 받기(pull): 저장소가 스스로 dna update를 돌려 자기 저장소에 PR을 연다. update: false면 만들지 않는다", async () => {
     const fs = memory();
@@ -323,7 +325,7 @@ describe("일부만 쓰기", () => {
     const yml = fs.all[".github/workflows/dna-update.yml"]!;
     expect(yml).toContain('cron: "17 */12 * * *"');
     expect(yml).toContain('node .neuron/neuron.mjs update --out "$RUNNER_TEMP/dna"');
-    expect(yml).toContain("KEY: ${{ secrets.KEY }}");
+    expect(yml).toContain("NEURON_KEY: ${{ secrets.NEURON_KEY }}");
     expect(yml).toContain("persist-credentials: false");
     // 합치기만 해 보는 실행(workflow_run)은 묶음을 따로 둬 기다리던 새 판 받기를 취소하지 않는다(2026-11-09 v0.216.1 놓침)
     // 묶음은 일(job)에 둔다: 워크플로에 두면 일의 if로 건너뛸 커밋 상태 깨움도 묶음에 들어 기다리던 합치기 실행을 밀어낸다(2026-11-12)
@@ -360,9 +362,9 @@ describe("일부만 쓰기", () => {
     expect(appJob).toContain("if: steps.app.outcome == 'failure'");
     expect(jobsReadingAppKeyOutsideEnvironment(check)).toEqual([]);
     // 비밀은 넘겨받았다고 밝힌 일에서만 판단한다: check 일은 넘겨받는 비밀 이름을 적고, 밝히지 않은 곳(세션·직접 만든 CI)은 없다고 하지 않는다(2026-11-06 이식한 저장소 CI의 거짓 "DNA_APP_ID를 넣어요")
-    expect(checkJob).toContain('DNA_SECRETS: "DNA_NPM_TOKEN,KEY"');
+    expect(checkJob).toContain('DNA_SECRETS: "DNA_NPM_TOKEN,NEURON_KEY"');
     expect((await planProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(memory(), docs(1)))).needs.some((n) => n.say.includes("DNA_APP_KEY"))).toBe(false);
-    const withApp = { ...ports(fs, docs(1)), secrets: (n: string) => n === "KEY" || n === "DNA_APP_ID" };
+    const withApp = { ...ports(fs, docs(1)), secrets: (n: string) => n === "NEURON_KEY" || n === "DNA_APP_ID" };
     expect((await planProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, withApp)).needs.some((n) => n.say.includes("DNA_APP_KEY"))).toBe(false);
     // 지난번 새 판 PR이 머리 검사 모두 초록이면 그 머리 그대로 합치고, 이번 예약은 거기서 멈춘다. merge: false면 합치지 않는다
     expect(yml).toContain("--match-head-commit");

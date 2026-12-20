@@ -59,6 +59,6 @@ describe("문에서 memory --book", () => {
     const r = spawnSync(process.execPath, [BIN, "memory", "context", "--book", "book-1"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd, DNA_ORG: JSON.stringify({ ...raw, name: "acme" }) } });
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).not.toContain("--book이 없어요");
-    expect(r.stdout).toContain("자리가 전화망 확인표 열쇠를 세션에 주지 않았어요");
+    expect(r.stdout).toContain("자리는 전화망 확인표 열쇠를 세션에 줘요");
   }, 60_000);
 });

@@ -8,6 +8,7 @@
 import { sources } from "../../assembly";
 import { DECLARATION_FILES } from "../../contracts/declaration";
 import { ORG, type Org } from "../../contracts/org";
+import { NEURON_KEY_ENV, sourceSecretOf } from "../domain/neuron-draw";
 import { deviceKeyFile } from "../domain/script";
 import { agentLoads, agentText, conditionsOf, parseIntents, readSnapshot, snapshotOf, withoutIntents } from "../../intent/format";
 import { DECLARED_LAYERS, declaredLayer, type Layer, legacyRoleMoves } from "../../intent/layers";
@@ -376,7 +377,7 @@ export const intentModule: DnaModule = {
   },
   wants: (c) => {
     const i = c.intent!;
-    return { docs: [{ source: i.source, ids: [...docsOf(i).map((d) => d.doc), ...(i.home ? [i.home] : []), ...(i.changelog ? [i.changelog] : []), ...shelfRefsOf(i)], owns: ownedOf(i).map((d) => d.doc), ...(i.home ? { shallow: [i.home] } : {}), ...(i.home && !i.space ? { placed: [i.home] } : {}), spare: docsOf(i).map((d) => d.doc).filter((doc) => isGlobal(doc) && !ownedOf(i).some((o) => o.doc === doc)) }], files: [...docsOf(i).map((d) => snapshotPath(i, d.topic)), ...shelfDocsOf(i).map((d) => snapshotPath(i, d.topic)), ...DECLARATION_FILES], bundled: GLOBAL_DOCS.map((g) => bundledPath(g.topic)), secrets: i.source.keyEnv ? [i.source.keyEnv] : [] };
+    return { docs: [{ source: i.source, ids: [...docsOf(i).map((d) => d.doc), ...(i.home ? [i.home] : []), ...(i.changelog ? [i.changelog] : []), ...shelfRefsOf(i)], owns: ownedOf(i).map((d) => d.doc), ...(i.home ? { shallow: [i.home] } : {}), ...(i.home && !i.space ? { placed: [i.home] } : {}), spare: docsOf(i).map((d) => d.doc).filter((doc) => isGlobal(doc) && !ownedOf(i).some((o) => o.doc === doc)) }], files: [...docsOf(i).map((d) => snapshotPath(i, d.topic)), ...shelfDocsOf(i).map((d) => snapshotPath(i, d.topic)), ...DECLARATION_FILES], bundled: GLOBAL_DOCS.map((g) => bundledPath(g.topic)), secrets: ((k) => (k ? [k] : []))(sourceSecretOf(ORG.neuron, i.source.keyEnv)) };
   },
   // 원천 키: 클라우드 환경은 프록시가 Bearer 머리 하나로 넣고(세션은 키 없이 보내고 원천은 Bearer를 받는다), 기기는 키 파일, CI는 원천을 읽을 때만(전역 문서만 읽으면 꾸러미 사본으로 돈다)
   // 키 없이 도는 원천(keyEnv 없음)은 비밀이 들지 않는다
@@ -385,14 +386,20 @@ export const intentModule: DnaModule = {
     const vault = sources().keyNameOf(s.kind, c.project.name);
     if (!s.keyEnv || vault === null) return [];
     const host = new URL(s.origin).host;
-    return [{ feature: "원천(의도·메모리·작업 기록·받은함)", kind: "secret", env: s.keyEnv, vault, host, header: { name: "Authorization", value: `Bearer {{vault:${vault}}}` }, device: `키 파일 ~/${deviceKeyFile(vault)}(node ${AGENT_FILE} key에 표준 입력으로)`, places: ["cloud", "device", ...(needsSourceKey(c.intent!) ? (["ci"] as const) : [])] }];
+    // CI(확인표 없는 문)는 조직에 neuron이 있으면 원천을 neuron에서 NEURON_KEY로 읽는다: 선언의 원천 키를 CI에 바라지 않는다
+    const ci = needsSourceKey(c.intent!), neuron = ORG.neuron;
+    return [
+      { feature: "원천(의도·메모리·작업 기록·받은함)", kind: "secret", env: s.keyEnv, vault, host, header: { name: "Authorization", value: `Bearer {{vault:${vault}}}` }, device: `키 파일 ~/${deviceKeyFile(vault)}(node ${AGENT_FILE} key에 표준 입력으로)`, places: ["cloud", "device", ...(ci && !neuron ? (["ci"] as const) : [])] },
+      ...(ci && neuron ? [{ feature: "원천(CI가 neuron에서 읽기)", kind: "secret" as const, env: NEURON_KEY_ENV, host: new URL(neuron.url).host, places: ["ci" as const] }] : []),
+    ];
   },
   contribute(c: DnaConfig, f: Facts): Contribution {
     const i = c.intent!;
     const needs: Need[] = [];
     const needsKey = needsSourceKey(i);
     const keyEnv = i.source.keyEnv;
-    if (needsKey && keyEnv && !f.secrets[keyEnv]) needs.push({ by: "intent", who: "human", say: `원천 문서를 읽을 비밀 ${i.source.keyEnv}가 없어요: 있는 사본을 그대로 써요` });
+    const readEnv = sourceSecretOf(ORG.neuron, keyEnv);
+    if (needsKey && readEnv && !f.secrets[readEnv]) needs.push({ by: "intent", who: "human", say: `원천 문서를 읽을 비밀 ${readEnv}가 없어요: 있는 사본을 그대로 써요` });
     const left = keyEnv ? f.keys?.[keyEnv] : undefined;
     if (typeof left === "number" && left <= KEY_WARN_DAYS) needs.push({ by: "intent", who: "human", say: left <= 0 ? `원천 키 ${i.source.keyEnv}가 끝났어요: ${sources().sourceKindOf(i.source.kind).label}에서 다시 만들고 금고 원본과 사본(Actions 비밀 등)을 바꿔요` : `원천 키 ${i.source.keyEnv}가 ${left}일 뒤 끝나요: ${sources().sourceKindOf(i.source.kind).label}에서 다시 만들고 금고 원본과 사본(Actions 비밀 등)을 바꿔요` });
     for (const { topic, doc } of ownedOf(i)) if (f.writable?.[doc] === false) needs.push({ by: "intent", who: "human", say: `주인인 원천 ${topic}(${doc})을 ${keyEnv ?? "이 원천"}로 고칠 수 없어요: 그 문서나 위 문서가 이 키가 쓰지 못하는 캘린더의 항목에 붙어 있어요. 그 연결을 떼요(보호된 문서면 앱에서 잠깐 풀고)` });

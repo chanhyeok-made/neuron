@@ -27,7 +27,7 @@ import { DEVICE_KEY_COMMAND, PROJECT_ENV, SESSION_DIR } from "../domain/agent-cl
 import { SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
 import { DNA_CLI } from "../../contracts/cli";
 import { ORG } from "../../contracts/org";
-import { drawRuntime, neuronDrawConf } from "../domain/neuron-draw";
+import { drawRuntime, neuronDrawConf, sourceSecretOf } from "../domain/neuron-draw";
 import { type BoxHome, OPEN_PROPOSAL } from "../domain/source-config";
 import { START_LEDGER_ENV } from "../../contracts/start-waste";
 import { KEY_IDS_ENV, keyIdOf } from "../../contracts/key-ids";
@@ -105,7 +105,7 @@ export const sessionModule: DnaModule = {
   // 메모리 원천의 모양·칸·행(색인 상한)을 본다. 원천을 읽는 곳은 의도와 같다(intent.source)
   // 검사에만 쓴다(checkOnly): 세션을 세울 때(prepare)는 읽지 않는다. 시작 글의 메모리는 session.mjs start가 쓰는 중인 행만 한 번 받는다
   // (2026-11-15 prepare와 start가 시작마다 메모리를 두 번 받았다. prepare 쪽은 본문까지 다 받아 쓰지도 않았다, 전화 대화 c6dcf89b4f9210df1c0c 차례 10)
-  wants: (c) => ({ files: [...DECLARATION_FILES], secrets: c.intent?.source.keyEnv ? [c.intent.source.keyEnv] : [], ...(c.intent && c.session?.memory ? { docs: [{ source: c.intent.source, ids: [c.session.memory.doc], checkOnly: [c.session.memory.doc] }] } : {}) }),
+  wants: (c) => ({ files: [...DECLARATION_FILES], secrets: ((k) => (k ? [k] : []))(c.intent ? sourceSecretOf(ORG.neuron, c.intent.source.keyEnv) : undefined), ...(c.intent && c.session?.memory ? { docs: [{ source: c.intent.source, ids: [c.session.memory.doc], checkOnly: [c.session.memory.doc] }] } : {}) }),
   contribute(c, f) {
     const s = c.session!;
     const keyEnv = c.intent!.source.keyEnv;
