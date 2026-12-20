@@ -110,6 +110,15 @@ describe("엔진(storeAnswer)을 항목 위에서", () => {
     const read = ans.json as { rows: unknown[] };
     expect(read.rows).toEqual(docOfNeuron(intents.id, p.items, p.lines)!.rows);
   });
+  it("읽기: 관계가 같은 데이터베이스의 행을 가리키면 그 행을 저장에서 다시 읽지 않는다(요청 하나에 저장 읽기 수가 행 수에 따라 늘지 않는다)", async () => {
+    const p = seed();
+    let byStoreId = 0, under = 0;
+    const counted: ItemsPort = { ...p, byStoreId: (id) => { byStoreId++; return p.byStoreId(id); }, under: (id) => { under++; return p.under(id); } };
+    const ans = await storeAnswer(neuronDocStore(counted, "org"), { op: "read", ref: intents.id, rows: true });
+    expect(ans.error).toBeUndefined();
+    // 데이터베이스 읽기(load) 한 번, 행 목록(kids)과 그 행들의 위 데이터베이스 머리 한 번씩: 둘째의 "기대는 규칙"이 가리킨 첫째와 그 위 데이터베이스는 이미 읽은 것이다
+    expect([byStoreId, under]).toEqual([2, 1]);
+  });
   it("읽기: 만든 때를 칸 값에만 둔 메모리 행(들인 행·remember)은 엔진이 읽어도 생성시각 칸이 그 값이다(빈 글로 덮지 않는다)", async () => {
     const book: ItemOut = { id: "m0aaaaaaaaaaaaaa", kind: "memory-book", line: "메모리", body: { intro: "", revision: 1, fields: [field("상태"), field("생성시각", "created_time")], rowKind: "memory" }, scope: "m0aaaaaaaaaaaaaa" };
     const fact: ItemOut = { id: "m1aaaaaaaaaaaaaa", kind: "memory", line: "들인 사실", scope: book.id, body: { values: { 상태: "쓰는 중", 생성시각: "2026-11-13T06:42:56.903Z" }, order: 1, revision: 1, expires: null } };

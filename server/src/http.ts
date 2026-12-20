@@ -551,7 +551,10 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         const call = v && typeof v === "object" ? v.call : undefined;
         if (!call || typeof call !== "object" || Array.isArray(call) || typeof (call as { op?: unknown }).op !== "string") return send(res, 400, { error: "call은 할 일(op)이 든 원천 요청이에요" });
         if (v!.why !== undefined && typeof v!.why !== "string") return send(res, 400, { error: "why는 글이에요" });
-        const a = await d.store(caller, call as { op: string }, v!.why as string | undefined);
+        // 느림 줄에 할 일(op)을 함께 적는다: 원천 정본을 neuron으로 옮긴 뒤(0.616.0) 이 길이 모든 원천 읽기·쓰기를 받아, 어느 할 일이 1초를 넘는지 길만으로는 못 가렸다
+        const op = (call as { op: string }).op;
+        if (/^[A-Za-z]{1,32}$/.test(op)) path = `${url.pathname}?op=${op}`;
+        const a = await step("저장", () => d.store(caller, call as { op: string }, v!.why as string | undefined));
         return send(res, 200, a.error !== undefined ? { error: a.error } : { json: a.json ?? null });
       }
       if (url.pathname === "/v1/index") {

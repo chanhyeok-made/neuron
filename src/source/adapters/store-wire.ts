@@ -49,7 +49,18 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
   type Doc = StoreDoc;
   const ok = (json: unknown): WireAnswer => ({ text: JSON.stringify(json), json });
   const fail = (error: string): WireAnswer => ({ error });
-  const load = async (id: unknown): Promise<Doc | null> => (storeRefOk(id) ? await store.load(id) : null);
+  const WRITES = ["add", "addDoc", "set", "setText", "append", "addFields", "addOptions"];
+  // 읽기 요청 하나 안에서는 같은 문서를 한 번만 읽는다: read가 관계 값마다 그 행과 위 데이터베이스를 다시 읽어 메모리 책 하나에 저장을 189번 불렀다
+  // (neuron POST /v1/store 1초 넘음, 2026-12-20). 쓰기 요청은 쓴 뒤 다시 읽는 것이 새 값을 봐야 해서 담아 두지 않는다
+  const seen = WRITES.includes(call.op) ? null : new Map<string, Promise<Doc | null>>();
+  const load = (id: unknown): Promise<Doc | null> => {
+    if (!storeRefOk(id)) return Promise.resolve(null);
+    const had = seen?.get(id);
+    if (had) return had;
+    const p = Promise.resolve(store.load(id));
+    seen?.set(id, p);
+    return p;
+  };
   const kids = async (id: string) => await store.kids(id);
   // 행의 짧은 이름은 id 앞 8자다(세션 메모리의 bundle·--replaces): 앞 8자가 겹치지 않게 id는 무작위 uuid로 짓고, 만든 차례는 order에 따로 둔다
   const newId = () => (globalThis as { crypto: { randomUUID(): string } }).crypto.randomUUID();
@@ -99,7 +110,6 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
     return d;
   };
   const where = (d: Doc, w: unknown) => !w || typeof w !== "object" || Object.entries(w as Record<string, unknown>).every(([k, v]) => String(d.values[k] ?? "") === String(v));
-  const WRITES = ["add", "addDoc", "set", "setText", "append", "addFields", "addOptions"];
   try {
     return WRITES.includes(call.op) ? await store.tx(() => answer(call)) : await answer(call);
   } catch (e) {
@@ -121,6 +131,8 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
       const up = d.parent ? await load(d.parent) : null;
       const scalar = (r: Doc, fields: readonly Field[]) => Object.fromEntries(Object.entries(valuesOf(r, fields)).filter(([, v]) => typeof v === "string" || typeof v === "number"));
       const children = await kids(d.id);
+      // 관계는 거의 같은 데이터베이스의 행을 가리킨다: 이미 읽은 행은 다시 읽지 않는다
+      for (const r of children) if (!seen?.has(r.id)) seen?.set(r.id, Promise.resolve(r));
       const base = { title: d.title, body: d.body, revision: d.revision, parent: docParent(d, up), children: children.map((x) => x.id), ...(up?.fields ? { row: scalar(d, up.fields) } : {}) };
       if (!d.fields) return ok(base);
       const fields = d.fields.map((f) => ({ name: f.name, type: f.type, required: !!f.required, unique: !!f.unique, noDecrease: !!f.noDecrease, ...(f.type === "select" || f.type === "multi_select" ? { options: f.options ?? [] } : {}) }));
