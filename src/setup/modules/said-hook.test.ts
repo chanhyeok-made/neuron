@@ -124,6 +124,8 @@ describe("끝 훅 said", () => {
     sent.length = 0;
     const r = await run(root, { ...env, DNA_HOME: broken }, stop);
     expect(r.out).toContain("said");
+    // 죽은 까닭(파일 자리에 폴더를 못 만듦)을 알림에 싣는다: 받은 세션이 짐작으로 원인을 찾지 않게
+    expect(r.out).toMatch(/까닭: [^)]*(ENOTDIR|EEXIST)/);
     expect(sent.flatMap((x) => x.body.batch).find((b) => b.event === "hook.ran")?.properties).toMatchObject({ judges: ["said"], crashed: "judge" });
 
     // 같은 세션의 다음 끝에서 또 죽으면 다시 알리지 않는다(끝 알림이 세션을 끝없이 깨우지 않게). 죽음은 그대로 남긴다

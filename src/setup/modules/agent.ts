@@ -826,12 +826,13 @@ function boot() {
 // 훅 한 번(hook.ran): 지킴을 돌려 하네스 출력으로 쓰고, 때·판정 결과·걸린 시간·죽은 곳을 쌓는다(턴 끝은 바로 보내고, 다른 때는 다음 send가). 죽어도 하네스를 막지 않는다
 async function ran(name, moment) {
   const t0 = Clock.now();
-  let result = { kind: "none" }, crashed;
-  try { result = await judge(name, facts); } catch { crashed = "judge"; }
+  let result = { kind: "none" }, crashed, why = "";
+  // 죽은 까닭의 첫 줄을 알림에 싣는다: 까닭 없이 "예외로 멈췄다"만 보이면 받은 세션이 무엇을 볼지 몰라 원인을 짐작으로 제보한다
+  try { result = await judge(name, facts); } catch (e) { crashed = "judge"; why = String(e?.message ?? e).split("\\n")[0].slice(0, 200); }
   // 판정이 죽으면 막지 않고(지킴의 버그가 일을 멈추지 않게) 지나간 것을 세션에 알린다: 조용히 통과하지 않는다
   // 끝(stop)에 싣는 글은 세션을 다시 잇는다: 같은 지킴이 같은 까닭(원천에 못 닿음 등)으로 끝마다 죽으면 알림이 끝없이 세션을 깨운다(원천 확인표가 막힌 동안 한 세션을 7번 깨웠다). 끝에서는 세션마다 지킴 하나에 한 번만 알리고, 표시를 못 쓰면 알리지 않는다(죽음은 hook.ran crashed로 남는다)
   const quiet = crashed && moment === "stop" && !firstCrashNote(name);
-  const shown = crashed && !quiet ? { kind: "context", text: "dna 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요. 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 dna에 제보해요(${DNA_CLI} feedback --to dna)" } : result;
+  const shown = crashed && !quiet ? { kind: "context", text: "dna 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요" + (why ? "(까닭: " + why + ")" : "") + ". 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 dna에 제보해요(${DNA_CLI} feedback --to dna)" } : result;
   try { answer(moment, shown); } catch { crashed ??= "output"; }
   const verdict = result.kind === "block" ? "block" : result.kind === "context" ? "note" : "none";
   const line = [stamp({ kind: "hook.ran", hook: C.shape.types.hook.of.includes(moment) ? moment : "other", verdict, judges: [name], ms: Clock.now() - t0, ...(crashed ? { crashed } : {}), ...(moment === "stop" && facts?.again === true ? { again: true } : {}), ...turnTrace() })];
