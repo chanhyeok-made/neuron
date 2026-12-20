@@ -89,3 +89,25 @@ export function payloadIdsOnly(payload: Record<string, unknown>): Record<string,
   if (item && typeof item === "object") out.item = { id: item.id, kind: item.kind };
   return out;
 }
+
+/** 주인 표시 칸(문서 몸): owner는 그 아래(부모 사슬) 항목의 주인 번호, open "add"는 남도 바로 아래에 새 행만 더할 수 있다는 뜻 */
+export const OWNER_MARK = "owner", OPEN_MARK = "open", OPEN_ADD = "add";
+
+/** 한 쓰기의 주인 자리(서버가 부모 사슬을 걸어 채운다): 있던 자리의 가장 가까운 주인(자기 포함), 쓸 자리의 가장 가까운 주인(부모부터), 쓸 자리 바로 위가 열어 둔 문인가, 주인 표시를 바꾸나 */
+export type OwnerAt = { isNew: boolean; beforeOwner: string | null; afterOwner: string | null; openAdd: boolean; markChanged: boolean };
+
+/**
+ * 프로젝트 단위 쓰기 판정(순수): 에이전트 확인표는 가장 가까운 주인이 다른 번호인 자리에 쓰지 못한다(있던 자리와 쓸 자리 둘 다).
+ * 바로 위가 열어 둔 문(open add)이면 새 행만 더한다. 주인 표시(owner·open)는 사람과 조직 서비스 열쇠만 바꾼다(에이전트가 남의 자리를 제 것으로 만들지 못하게).
+ * 사람·열쇠로 든 쪽과 주인 표시가 없는 자리(조직 공용)는 막지 않는다. 쓰기(putItemIn)와 쓸 수 있나(writable)가 이 하나를 같이 쓴다
+ * @intent principle:code.same-check@1 principle:code.server-judges@1 principle:meta.one-project@3
+ */
+export function ownerRefusal(c: Caller, at: OwnerAt): string | null {
+  if (c.kind !== "agent") return null;
+  if (at.markChanged) return "주인 표시(owner·open)는 사람이나 조직 서비스 열쇠만 바꿔요";
+  if (at.isNew && at.openAdd) return null;
+  for (const o of [at.isNew ? null : at.beforeOwner, at.afterOwner]) {
+    if (o !== null && o !== c.number) return `이 자리의 주인은 ${o}예요: 주인 ${o}에게 부탁하거나 제안으로 내요`;
+  }
+  return null;
+}

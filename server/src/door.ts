@@ -8,7 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX, rowTag } from "../../src/contracts/memory";
 import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } from "../../src/contracts/context";
-import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
+import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, OPEN_ADD, OPEN_MARK, OWNER_MARK, type OwnerAt, ownerRefusal, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { lockItemWrites } from "./item-lock";
 import type { WireAnswer } from "../../src/contracts/source";
@@ -250,6 +250,42 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   /** 관계 줄의 양 끝(id)의 범위: 번호 책 판정에 쓴다 */
   const scopesOf = async (s: Sql, org: string, ids: readonly string[]) =>
     new Map((ids.length ? await s.query<{ id: string; scope_id: string | null }>("select id, scope_id from items where org_id = $1 and id = any($2::text[])", [org, [...new Set(ids)]]) : []).map((r) => [r.id, r.scope_id]));
+  /** 항목의 위 문서(원천 문서 id): 메모리·맥락은 범위(책), 의도는 원천 행 자리의 doc, 행은 몸의 doc, 머리는 몸의 parent(neuron-store의 parentOfItem과 같은 뜻) */
+  const parentOfRow = (kind: string, body: unknown, scope: string | null | undefined): string | null => {
+    const b = (body ?? {}) as { parent?: unknown; doc?: unknown; row?: { doc?: unknown } };
+    if (kind === MEMORY_KIND || kind === CONTEXT_KIND) return scope ?? null;
+    const p = (INTENT_ITEM_KINDS.includes(kind) ? b.row?.doc : undefined) ?? b.doc ?? b.parent;
+    return typeof p === "string" ? p : null;
+  };
+  const markOf = (body: unknown, k: string): unknown => (body && typeof body === "object" ? (body as Record<string, unknown>)[k] : undefined);
+  /** 부모 사슬을 위로 걸어 가장 가까운 주인 번호(없으면 null). 돌거나 너무 깊으면 멈춘다 */
+  const ownerUp = async (s: Sql, org: string, start: string | null): Promise<{ owner: string | null; top: Row | undefined }> => {
+    let id = start, top: Row | undefined;
+    const seen = new Set<string>();
+    while (id && !seen.has(id) && seen.size < 32) {
+      seen.add(id);
+      const [r] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [org, id]);
+      if (!r) break;
+      top ??= r;
+      const o = markOf(r.body, OWNER_MARK);
+      if (typeof o === "string") return { owner: o, top };
+      id = parentOfRow(r.kind, r.body, r.scope_id);
+    }
+    return { owner: null, top };
+  };
+  /** 한 쓰기의 주인 자리(ownerRefusal이 판정한다): 있던 자리는 자기부터, 쓸 자리는 부모부터 본다(새 몸에 적은 owner로 제 것이 되지 않게) */
+  const ownerAt = async (s: Sql, org: string, it: { kind: string; body?: unknown; scope?: string | null }, before: Row | undefined): Promise<OwnerAt> => {
+    const beforeOwner = before ? (typeof markOf(before.body, OWNER_MARK) === "string" ? markOf(before.body, OWNER_MARK) as string : (await ownerUp(s, org, parentOfRow(before.kind, before.body, before.scope_id))).owner) : null;
+    const up = await ownerUp(s, org, parentOfRow(it.kind, it.body, it.scope ?? before?.scope_id ?? null));
+    const changed = (k: string) => JSON.stringify(markOf(before?.body, k) ?? null) !== JSON.stringify(markOf(it.body, k) ?? null);
+    return { isNew: !before, beforeOwner, afterOwner: up.owner, openAdd: markOf(up.top?.body, OPEN_MARK) === OPEN_ADD, markChanged: changed(OWNER_MARK) || changed(OPEN_MARK) };
+  };
+  /** 책에 쓰기(메모리 길): 책 자리의 가장 가까운 주인(책 자기부터)을 항목 쓰기와 같은 판정으로 본다 */
+  const bookOwnerDenied = async (s: Sql, c: Caller, book: string): Promise<string | null> =>
+    c.kind === "agent" ? ownerRefusal(c, { isNew: false, beforeOwner: (await ownerUp(s, c.org, book)).owner, afterOwner: null, openAdd: false, markChanged: false }) : null;
+  /** 주인 판정(쓰기 전): 확인표로 든 에이전트만 사슬을 건다(사람·열쇠는 판정이 받으니 읽지 않는다) */
+  const ownerDenied = async (s: Sql, c: Caller, it: { kind: string; body?: unknown; scope?: string | null }, before: Row | undefined): Promise<string | null> =>
+    c.kind === "agent" ? ownerRefusal(c, await ownerAt(s, c.org, it, before)) : null;
   /**
    * 항목 하나 쓰기의 몸(잠금을 잡은 거래 안에서): 누가 닿나·승인 기록 쓴 이·번호 책 경계를 판정하고, 쓰고, 바뀐 기록을 남긴다.
    * 항목 쓰기 길(PUT /v1/items)과 원천 요청 길(POST /v1/store)이 이 하나를 같이 쓴다(같은 판정)
@@ -273,6 +309,9 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     // 그 결과가 번호 책 경계를 넘으면 막는다. 쓰기 전에 막아 아무것도 바꾸지 않는다(쓸 수 있나 묻기와 같은 판정)
     const refused = writeRefusal(c, it.id, before ? { scope: before.scope_id } : null, it.scope ?? c.scope);
     if (refused) throw new Refused(refused);
+    // 프로젝트 단위 쓰기(주인 표시): 에이전트는 남의 주인 자리에 쓰지 못한다(쓸 수 있나 묻기와 같은 판정)
+    const notOwner = await ownerDenied(s, c, { kind: it.kind, body: it.body, scope: it.scope ?? c.scope ?? null }, before);
+    if (notOwner) throw new Refused(notOwner);
     const [row] = await s.query<Row>(
       `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
        on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = coalesce(excluded.scope_id, items.scope_id), rev = items.rev + 1, updated_at = now()
@@ -280,18 +319,22 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       [c.org, it.id, it.kind, it.line ?? "", JSON.stringify(it.body ?? {}), it.scope ?? c.scope ?? null],
     );
     const after = itemOf(row!);
-    await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, it.id, before ? JSON.stringify(itemOf(before)) : null, JSON.stringify(after), why ?? null, c.scope ?? null]);
+    await s.query("insert into item_changes(org_id, item_id, before, after, why, by, by_number) values ($1, $2, $3, $4, $5, $6, $7)", [c.org, it.id, before ? JSON.stringify(itemOf(before)) : null, JSON.stringify(after), why ?? null, c.scope ?? null, c.number ?? null]);
     return after;
   };
   /** 한 항목에서 나가는 관계 줄 바꾸기의 몸(잠금을 잡은 거래 안에서). 관계 줄 길(PUT /v1/links)과 원천 요청 길이 같이 쓴다 */
-  const putLinksIn = async (s: Sql, c: Caller, from: string, links: readonly Link[], why?: string): Promise<LinksPut> => {
+  const putLinksIn = async (s: Sql, c: Caller, from: string, links: readonly Link[], why?: string, ownerJudged = false): Promise<LinksPut> => {
     if (!ID.test(from)) throw new Error(`항목 id 모양이 아니에요: ${from}`);
     for (const l of links) if (!LINK_NAME.test(l.name) || !LINK_TO.test(l.to)) throw new Error(`관계 줄 모양이 아니에요: ${l.name} → ${l.to}`);
     const key = (l: Link) => `${l.name}\u0000${l.to}`;
     const want = new Map(links.map((l) => [key(l), l]));
     if (want.size !== links.length) throw new Error(`같은 관계 줄이 두 번 있어요: ${from}`);
-    const [f] = await s.query<{ scope_id: string | null }>("select scope_id from items where org_id = $1 and id = $2", [c.org, from]);
+    const [f] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, from]);
     if (!f || !sees(c)(from, f.scope_id)) return { ok: false, blocked: true } as const;
+    // 관계 줄도 그 항목의 몫이다: 남의 주인 자리 항목의 줄은 바꾸지 않는다(항목 쓰기와 같은 판정)
+    // 같은 거래에서 방금 그 항목을 쓴 길(원천 요청의 put)은 쓰기 때 이미 판정했다(열어 둔 문으로 더한 새 행의 줄도 그 쓰기의 몫이다)
+    const notOwner = ownerJudged ? null : await ownerDenied(s, c, { kind: f.kind, body: f.body, scope: f.scope_id }, f);
+    if (notOwner) throw new Refused(notOwner);
     const rows = await s.query<{ name: string; to_id: string; to_rev: number | null; position: number | null }>(`select name, to_id, to_rev, position from links where org_id = $1 and from_id = $2 order by ${LINK_RANK}`, [c.org, from]);
     const at = await scopesOf(s, c.org, [...links.map((l) => l.to), ...rows.map((r) => r.to_id)]);
     const seen = (to: string) => sees(c)(to, at.get(to) ?? null);
@@ -304,7 +347,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     const put = links.map((l, position) => ({ ...l, position })).filter((l) => { const h = had.get(key(l)); return !h || h.to_rev !== l.rev || h.position !== l.position; });
     for (const l of gone) await s.query("delete from links where org_id = $1 and from_id = $2 and name = $3 and to_id = $4", [c.org, from, l.name, l.to]);
     for (const l of put) await s.query("insert into links(org_id, from_id, name, to_id, to_rev, position) values ($1, $2, $3, $4, $5, $6) on conflict (org_id, from_id, name, to_id) do update set to_rev = excluded.to_rev, position = excluded.position", [c.org, from, l.name, l.to, l.rev, l.position]);
-    if (gone.length || put.length) await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, from, JSON.stringify({ links: old }), JSON.stringify({ links }), why ?? null, c.scope ?? null]);
+    if (gone.length || put.length) await s.query("insert into item_changes(org_id, item_id, before, after, why, by, by_number) values ($1, $2, $3, $4, $5, $6, $7)", [c.org, from, JSON.stringify({ links: old }), JSON.stringify({ links }), why ?? null, c.scope ?? null, c.number ?? null]);
     return { ok: true, added: put.filter((l) => !had.has(key(l))).length, removed: gone.length, count: links.length } as const;
   };
   /**
@@ -606,7 +649,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const [m] = await asOrg(org_id, (s) => s.query<{ kind: string }>("select kind from members where org_id = $1 and who = $2", [org_id, who]));
       if (m?.kind !== a.kind) return { ok: false, reason: `확인표는 ${a.kind}인데 구성원 ${who}는 ${m?.kind ?? "없음"}이에요` };
       if (await emer.gone(org_id)) return { ok: false, reason: GONE };
-      return { ok: true, caller: { org: org_id, who, number: a.number, ...(a.conv ? { conv: a.conv } : {}), ...(a.peer ? { peer: a.peer } : {}), ...(a.scope === "read" ? { readOnly: true as const } : {}), ...(token ? { assertion: token } : {}) } };
+      return { ok: true, caller: { org: org_id, who, number: a.number, kind: a.kind, ...(a.conv ? { conv: a.conv } : {}), ...(a.peer ? { peer: a.peer } : {}), ...(a.scope === "read" ? { readOnly: true as const } : {}), ...(token ? { assertion: token } : {}) } };
     },
     /** 이 조직을 Emer 조직에 잇는다(서비스 열쇠만, 조직 정본 걸음 4): 이으면 구성원 사본은 확인표가 맞추고 주인 판정은 Emer에서 그때 읽는다 */
     linkEmerOrg(c: Caller, emerOrg: string, assertion?: string) {
@@ -644,6 +687,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       if (denied) throw new Refused(denied);
       return asOrg(c.org, async (s) => {
         await lockItemWrites(s, c.org);
+        const notOwner = await bookOwnerDenied(s, c, book);
+        if (notOwner) throw new Refused(notOwner);
         // 책은 범위이기도 하다: 행의 버리기·고치기 제안이 이 범위의 정책 사슬(책 → 조직)을 찾는다. 이미 있으면(주인·위 범위를 정했으면) 두고, 없을 때만 조직 바로 아래에 둔다
         await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
         const old = new Map((await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = any($3))", [c.org, book, rows.map((r) => r.id)])).map((r) => [r.id, r]));
@@ -668,7 +713,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
              returning id, kind, line, body, scope_id, rev`,
             [c.org, it.id, it.kind, it.line, JSON.stringify(it.body), book],
           );
-          await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, it.id, b ? JSON.stringify(itemOf(b)) : null, JSON.stringify(itemOf(row!)), why, c.scope ?? null]);
+          await s.query("insert into item_changes(org_id, item_id, before, after, why, by, by_number) values ($1, $2, $3, $4, $5, $6, $7)", [c.org, it.id, b ? JSON.stringify(itemOf(b)) : null, JSON.stringify(itemOf(row!)), why, c.scope ?? null, c.number ?? null]);
           if (it.kind === MEMORY_KIND) n[b ? "changed" : "added"]++;
         }
         const ids = new Set(rows.map((r) => r.id));
@@ -702,6 +747,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       if (line.length > REMEMBER_MAX) return { ok: false, blocked: true, reason: `title은 ${REMEMBER_MAX}자까지예요` };
       return asOrg(c.org, async (s) => {
         await lockItemWrites(s, c.org);
+        const notOwner = await bookOwnerDenied(s, c, book);
+        if (notOwner) return { ok: false, blocked: true, reason: notOwner } as const;
         const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book]);
         const head = rows.find((r) => r.id === book);
         if (head && head.kind !== MEMORY_BOOK_KIND) return { ok: false, blocked: true, reason: `id ${book}는 메모리 책이 아니에요` } as const;
@@ -717,7 +764,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
              returning id, kind, line, body, scope_id, rev`,
             [c.org, it.id, it.kind, it.line ?? "", JSON.stringify(it.body ?? {}), it.scope],
           );
-          await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, $3, $4, $5, $6)", [c.org, it.id, before ? JSON.stringify(itemOf(before)) : null, JSON.stringify(itemOf(row!)), why, c.scope ?? null]);
+          await s.query("insert into item_changes(org_id, item_id, before, after, why, by, by_number) values ($1, $2, $3, $4, $5, $6, $7)", [c.org, it.id, before ? JSON.stringify(itemOf(before)) : null, JSON.stringify(itemOf(row!)), why, c.scope ?? null, c.number ?? null]);
         };
         if (!head) {
           await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
@@ -749,6 +796,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const line = text.trim();
       return asOrg(c.org, async (s) => {
         await lockItemWrites(s, c.org);
+        const notOwner = await bookOwnerDenied(s, c, book);
+        if (notOwner) return { ok: false, blocked: true, reason: notOwner } as const;
         const [head] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, book]);
         if (head && head.kind !== MEMORY_BOOK_KIND) return { ok: false, blocked: true, reason: `id ${book}는 메모리 책이 아니에요` } as const;
         await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
@@ -758,7 +807,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           "insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6) returning id, kind, line, body, scope_id, rev",
           [c.org, id, CONTEXT_KIND, line, JSON.stringify({ at: now }), book],
         );
-        await s.query("insert into item_changes(org_id, item_id, before, after, why, by) values ($1, $2, null, $3, $4, $5)", [c.org, id, JSON.stringify(itemOf(row!)), why, c.scope ?? null]);
+        await s.query("insert into item_changes(org_id, item_id, before, after, why, by, by_number) values ($1, $2, null, $3, $4, $5, $6)", [c.org, id, JSON.stringify(itemOf(row!)), why, c.scope ?? null, c.number ?? null]);
         return { ok: true, id } as const;
       });
     },
@@ -874,11 +923,15 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
             if (c.readOnly) throw new Refused(READ_ONLY);
             await putItemIn(s, c, { id: it.id, kind: it.kind, line: it.line, body: it.body, ...(it.scope ? { scope: it.scope } : {}) }, why);
             if (!links) return;
-            const r = await putLinksIn(s, c, it.id, links.map((l) => ({ ...l, rev: null })), why);
+            const r = await putLinksIn(s, c, it.id, links.map((l) => ({ ...l, rev: null })), why, true);
             if (!r.ok) throw new Refused(`${it.id}의 관계 줄이 볼 수 없는 항목을 가리켜요`);
           },
           // 쓸 수 있나(space 답의 writable): 쓰기 문(put)과 같은 판정이다. 읽기만 허락한 확인표는 못 쓰고, 있던 행을 그 범위 그대로 쓸 때의 판정(writeRefusal)을 본다
-          writable: async (it) => !c.readOnly && writeRefusal(c, it.id, { scope: it.scope ?? null }, it.scope ?? c.scope) === null,
+          writable: async (it) => {
+            if (c.readOnly || writeRefusal(c, it.id, { scope: it.scope ?? null }, it.scope ?? c.scope) !== null) return false;
+            const [before] = await s.query<Row>(`select ${cols} from items where org_id = $1 and id = $2`, [c.org, it.id]);
+            return (await ownerDenied(s, c, { kind: it.kind, body: it.body, scope: it.scope ?? null }, before)) === null;
+          },
           // 읽기만 허락한 확인표(scope read)는 쓰기 할 일을 시작하지 못한다(쓰기는 모두 잠금 tx 안에서 put으로 간다)
           tx: async (work) => { if (c.readOnly) throw new Refused(READ_ONLY); await lockItemWrites(s, c.org); return work(); },
         };

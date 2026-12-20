@@ -107,3 +107,44 @@ it("읽기만 허락한 확인표(scope read)는 원천 요청 길로 읽기만 
   expect((await d.store(ro, { op: "space", ref: "u1aaaaaaaaaaaaaaaa" })).json).toEqual({ space: DB, writable: false });
   expect(await d.getItem({ org: "org-s" }, "rule:s.one")).toMatchObject({ ok: true, item: { body: { text: "" } } });
 });
+
+it("프로젝트 단위 쓰기: 에이전트 확인표는 남의 주인 자리에 못 쓰고(열어 둔 문은 새 행만), 제 자리와 주인 없는 공용은 쓰며, 쓸 수 있나도 같은 판정이고 쓴 번호가 남는다", async () => {
+  const org = "org-s", svc = { org };
+  const N1 = "1111111111111111", N2 = "2222222222222222";
+  const own = { org, who: "p1", number: N1, kind: "agent" as const }, other = { org, who: "p2", number: N2, kind: "agent" as const };
+  const P = "p1aaaaaaaaaaaaaaaa", F = "f1aaaaaaaaaaaaaaaa", R = "r1aaaaaaaaaaaaaaaa", COMMON = "c0aaaaaaaaaaaaaaaa";
+  await d.putItem(svc, { id: P, kind: "doc", line: "프로젝트 p1", body: { revision: 1, body: "", parent: null, owner: N1 } });
+  await d.putItem(svc, { id: F, kind: "doc", line: "제보", body: { revision: 1, body: "", parent: P, fields: [field("메모")], rowKind: "row", open: "add" } });
+  await d.putItem(svc, { id: R, kind: "row", line: "있던 제보", body: { doc: F, revision: 1, order: 0, values: {}, text: "" } });
+  await d.putItem(svc, { id: COMMON, kind: "doc", line: "공용", body: { revision: 1, body: "", parent: null } });
+
+  // 남: 열어 둔 문(제보 DB)에 새 행은 되고, 있던 행·프로젝트 문서·그 아래 새 문서는 막힌다
+  expect((await d.store(other, { op: "add", ref: F, row: { title: "남의 제보", body: "", values: { 메모: "a" } } })).error).toBeUndefined();
+  expect((await d.store(other, { op: "set", row: R, values: { 메모: "고침" } })).error).toContain(`주인 ${N1}에게 부탁하거나 제안으로 내요`);
+  expect((await d.store(other, { op: "setText", row: P, body: "고침", revision: 1 })).error).toContain(`주인 ${N1}`);
+  expect((await d.store(other, { op: "addDoc", parent: P, title: "끼어듦", body: "" })).error).toContain(`주인 ${N1}`);
+  expect(await d.putItem(other, { id: "x1aaaaaaaaaaaaaaaa", kind: "doc", line: "옮김", body: { parent: P } }).catch((e: Error) => e.message)).toContain(`주인 ${N1}`);
+  // 주인 표시는 에이전트가 바꾸지 못한다(주인 없는 공용 자리를 제 것으로 만들지 못하게)
+  expect(await d.putItem(other, { id: COMMON, kind: "doc", line: "공용", body: { revision: 1, body: "", parent: null, owner: N2 } }).catch((e: Error) => e.message)).toContain("주인 표시");
+  // 쓸 수 있나(space 답의 writable)도 같은 판정이다
+  expect((await d.store(other, { op: "space", ref: R })).json).toEqual({ space: P, writable: false });
+  expect((await d.store(own, { op: "space", ref: R })).json).toEqual({ space: P, writable: true });
+
+  // 제 자리와 주인 없는 공용은 쓴다
+  expect((await d.store(own, { op: "set", row: R, values: { 메모: "주인이 고침" } })).error).toBeUndefined();
+  expect((await d.store(own, { op: "addDoc", parent: P, title: "제 문서", body: "" })).error).toBeUndefined();
+  expect((await d.store(other, { op: "setText", row: COMMON, body: "공용 고침", revision: 1 })).error).toBeUndefined();
+
+  // 메모리 길(사실 더하기)도 같은 판정이다: 남의 프로젝트 책에는 더하지 못한다
+  const BOOK = "b1aaaaaaaaaaaaaaaa";
+  await d.putItem(svc, { id: BOOK, kind: "memory-book", line: "메모리", body: { intro: "", parent: P }, scope: BOOK });
+  expect(await d.addFact(other, BOOK, "남의 사실")).toMatchObject({ ok: false, reason: expect.stringContaining(`주인 ${N1}`) });
+  expect(await d.addFact(own, BOOK, "제 사실")).toMatchObject({ ok: true });
+
+  // 쓴 이: 확인표로 쓴 바꿈에 그 번호가 남는다
+  const by = await owner.tx(async (s) => {
+    await s.query("set local role none");
+    return s.query<{ by_number: string | null }>("select by_number from item_changes where org_id = $1 and item_id = $2 order by seq desc limit 1", [org, R]);
+  });
+  expect(by[0]?.by_number).toBe(N1);
+});

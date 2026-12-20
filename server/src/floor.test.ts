@@ -11,7 +11,7 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
     const p = await engine.open();
     owner = p.owner;
     close = p.close;
-    expect(await migrate(owner)).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql", "004_member_numbers.sql", "005_link_order.sql", "006_org_name.sql", "007_invites.sql", "008_render_days.sql", "009_lifecycle_sweep.sql", "010_erase_org.sql", "011_bundles.sql", "012_bundle_receipts.sql", "013_render_fills.sql", "014_emer_org.sql", "015_proposal_maker.sql", "016_item_orgs.sql", "017_item_orgs_read.sql", "018_orgs_owner_read.sql"]);
+    expect(await migrate(owner)).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql", "004_member_numbers.sql", "005_link_order.sql", "006_org_name.sql", "007_invites.sql", "008_render_days.sql", "009_lifecycle_sweep.sql", "010_erase_org.sql", "011_bundles.sql", "012_bundle_receipts.sql", "013_render_fills.sql", "014_emer_org.sql", "015_proposal_maker.sql", "016_item_orgs.sql", "017_item_orgs_read.sql", "018_orgs_owner_read.sql", "019_item_changes_by_number.sql"]);
     // 여러 번 돌려도 같다
     expect(await migrate(owner)).toEqual([]);
     // 표마다 조직 id와 행 보안(주인도 따름)을 슈퍼유저일 때 읽어 둔다
@@ -59,12 +59,12 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
       expect(await d.memberNumber({ org: "org-a", who: "bot-a" }, "bot-a", n)).toMatchObject({ ok: false });
       expect(await d.memberNumber({ org: "org-a" }, "nobody", n)).toMatchObject({ ok: false });
       expect(await d.memberNumber({ org: "org-a" }, "bot-a", n)).toEqual({ ok: true });
-      expect(await d.callerOfAssertion(a)).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a", number: n } });
-      expect(await d.callerOfAssertion({ ...a, scope: "read" })).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a", number: n, readOnly: true } });
+      expect(await d.callerOfAssertion(a)).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a", number: n, kind: "agent" } });
+      expect(await d.callerOfAssertion({ ...a, scope: "read" })).toEqual({ ok: true, caller: { org: "org-a", who: "bot-a", number: n, kind: "agent", readOnly: true } });
       expect(await d.callerOfAssertion({ ...a, kind: "person" })).toMatchObject({ ok: false });
       await d.memberNumber({ org: "org-b" }, "bot-b", n);
       expect(await d.callerOfAssertion(a)).toMatchObject({ ok: false, reason: expect.stringContaining("neuron-org") });
-      expect(await d.callerOfAssertion(a, "org-b")).toEqual({ ok: true, caller: { org: "org-b", who: "bot-b", number: n } });
+      expect(await d.callerOfAssertion(a, "org-b")).toEqual({ ok: true, caller: { org: "org-b", who: "bot-b", number: n, kind: "agent" } });
       // 번호 줄은 번호 하나로만 보이고, 조직을 정하지 않으면 안 보인다
       expect(await app.query("select number from member_numbers")).toEqual([]);
     });
