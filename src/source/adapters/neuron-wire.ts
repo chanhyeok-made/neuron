@@ -24,9 +24,13 @@ export async function neuronSend(at: WireAt, call: StoreCall, waitMs: number): P
   } catch (e) { return { error: "연결 안 됨: " + (e as Error).message, unreached: true }; }
 }
 
-/** neuron 원천 길의 HTTP 답(상태·글) → 뜻으로 가른 답(순수). 서버는 { json } 또는 { error }로 답하고, 다른 모양은 짐작하지 않고 실패로 둔다 */
+/**
+ * neuron 원천 길의 HTTP 답(상태·글) → 뜻으로 가른 답(순수). 서버는 { json } 또는 { error }로 답하고, 다른 모양은 짐작하지 않고 실패로 둔다.
+ * 실패 글(error)에 싣는 답 본문은 한 줄로 접는다(원문은 text에 그대로): 오류 글은 시작 글·알림에 한 줄로 실리는데, 배포 중 앞단이 준 여러 줄 HTML(502)이
+ * 그대로 실려 시작 글에 같은 줄이 겹쳤다(2026-12-20 21:05Z·21:07Z 시작 둘 duplicate_lines 5·15, monitor signal/dna-start-waste, 전화 대화 43a5946e66d2947a1598 차례 14)
+ */
 export function neuronAnswerOf(status: number, text: string): WireAnswer {
-  if (status < 200 || status >= 300) return { error: "HTTP " + status + ": " + text.slice(0, 300), text, ...(status === 401 || status === 403 ? { refused: true as const } : {}) };
+  if (status < 200 || status >= 300) return { error: "HTTP " + status + ": " + text.replace(/\s+/g, " ").trim().slice(0, 300), text, ...(status === 401 || status === 403 ? { refused: true as const } : {}) };
   let body: unknown;
   try { body = JSON.parse(text); } catch { return { error: "neuron 원천 길이 JSON이 아닌 답을 줬어요", text }; }
   const b = body && typeof body === "object" ? (body as Record<string, unknown>) : {};

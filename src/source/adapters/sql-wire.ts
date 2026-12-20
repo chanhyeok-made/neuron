@@ -31,7 +31,7 @@ export function sqlStore(at: WireAt, waitMs: number): DocStore {
     } catch (e) { throw { wire: { error: "SQL 원천 " + at.where + "에 닿지 못했어요: " + (e as Error).message, unreached: true } }; }
     const text = await r.text();
     if (r.status === 401 || r.status === 403) throw { wire: { error: "HTTP " + r.status, text, refused: true } };
-    if (r.status < 200 || r.status >= 300) throw new Error("HTTP " + r.status + " " + text.slice(0, 300));
+    if (r.status < 200 || r.status >= 300) throw new Error("HTTP " + r.status + " " + text.replace(/\s+/g, " ").trim().slice(0, 300)); // 본문은 한 줄로(neuronAnswerOf와 같은 까닭)
     let j: { baton?: unknown; base_url?: unknown; results?: unknown };
     try { j = JSON.parse(text); } catch { throw new Error("Hrana 답이 JSON이 아니에요: " + text.slice(0, 200)); }
     if (!Array.isArray(j.results) || j.results.length !== requests.length) throw new Error("Hrana 답 모양이 아니에요(results가 요청 수와 달라요): " + text.slice(0, 200));
