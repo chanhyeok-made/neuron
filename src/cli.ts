@@ -350,6 +350,9 @@ const primary = words[0] === "source-mirror" ? null : neuronPrimaryFor(process.e
 /** 이 명령의 원천 포트가 neuron 길인가: render sync가 neuron에 없는 문서만 선언의 원천에서 들일지 가른다 */
 const primaryOn = !!primary && !("error" in primary);
 if (primary && !("error" in primary)) useSourcePrimary(primary.primary);
+// 이 조직의 쓰기 정본은 neuron인데 이 문엔 그 길이 없으면(CI·손) 선언의 원천은 넘김 뒤 새로 쓴 의도를 모른다: 검사가 그것을 "없는 의도"로 막지 않게 알린다
+// @until 2027-01-31 확인표 없는 문(CI·손)도 neuron으로 읽으면 걷는다
+else if (primary && ORG.neuron) ports.behind = `이 문엔 neuron 길이 없어 선언의 원천을 읽었어요: ${primary.error}`;
 // init: 선언이 없으면 dna가 아는 기본값으로 쓰고 이어서 apply한다(아무것도 모르는 새 저장소에서 명령 하나로)
 /** 돌고 있는 dna 판 */
 const ownVersion = () => (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;

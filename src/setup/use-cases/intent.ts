@@ -30,20 +30,23 @@ function read(c: WithShelves, files: Files) {
   return { intents, problems, marks: marksOf(c, code), byAgents };
 }
 
-/** unread: 이번에 읽지 못한 선언의 원천 문서(있으면 의도 목록이 다 있지 않다) */
-export type IntentReport = { count: number; problems: string[]; findings: Finding[]; ok: boolean; unread: string[] };
+/** unread: 이번에 읽지 못한 선언의 원천 문서(있으면 의도 목록이 다 있지 않다). behind: 쓰기 정본이 아닌 원천을 읽은 까닭(있으면 의도 목록이 늦을 수 있다) */
+export type IntentReport = { count: number; problems: string[]; findings: Finding[]; ok: boolean; unread: string[]; behind?: string };
 
 /**
  * 의도 검사: 표시·판(trace.ts)과 층(layers.ts). unread는 원천을 읽은 쪽(사실)이 넘긴 읽지 못한 문서 id: 있으면 "없는 의도" 판정을 하지 않는다
  * @intent rule:dna.seven-layers@2 principle:data.fail-loudly@1
  */
-export function checkIntents(c: NonNullable<DnaConfig["intent"]>, files: Files, unread: readonly string[] = []): IntentReport {
+export function checkIntents(c: NonNullable<DnaConfig["intent"]>, files: Files, unread: readonly string[] = [], behind?: string): IntentReport {
   const { intents, problems, marks, byAgents } = read(c, files);
   const missed = docsOf(c).map((d) => d.doc).filter((doc) => unread.includes(doc));
   const topicOf = (file: string) => (file.startsWith(`${c.dir}/`) && file.endsWith(".md") ? file.slice(c.dir.length + 1, -3) : null);
   const layerOf = (file: string) => { const t = topicOf(file); return t ? layerOfTopic(c, t) : undefined; };
-  const fs = [...findings(intents, marks, byAgents, !missed.length), ...mentionFindings(intents), ...layerFindings(intents, layerOf), ...cycleFindings(intents)];
-  return { count: intents.length, problems, findings: fs, ok: !problems.length && !fs.some((f) => f.level === "error"), unread: missed };
+  // 쓰기 정본이 아닌 원천을 읽었으면(behind) 넘김 뒤 새로 쓴 행·올린 판이 없을 수 있다: 읽지 못한 문서와 같이 "없는 의도"를 가르지 않고, 원천보다 앞선 표시도 가르지 않는다
+  // (2026-12-20 한 소비 저장소의 CI가 쓰기 정본에만 있는 규칙을 없는 의도로 막음)
+  const fs = [...findings(intents, marks, byAgents, !missed.length && !behind), ...mentionFindings(intents), ...layerFindings(intents, layerOf), ...cycleFindings(intents)]
+    .filter((f) => !(behind && f.code === "ahead"));
+  return { count: intents.length, problems, findings: fs, ok: !problems.length && !fs.some((f) => f.level === "error"), unread: missed, ...(behind ? { behind } : {}) };
 }
 
 /** 의도 검사가 막을 때 지키는 의도(재기가 규칙에 붙인다): 판·id가 어긋난 것은 판 올리기, 구현·시험이 없는 것은 선언한 것의 구현 */

@@ -133,11 +133,11 @@ export const CHECKS: readonly Check[] = [
     enabled: (c) => !!c.intent,
     run(c, p, seen) {
       // 원천을 읽은 층의 사실: 읽지 못한 문서가 있으면 의도 목록이 다 있지 않아 "없는 의도"는 가르지 않고 한 줄로 알린다(읽기 실패 자체는 1층 할 것이 알린다)
-      const r = checkIntents(c.intent!, p.files, Object.keys(seen.facts?.docErrors ?? {}));
+      const r = checkIntents(c.intent!, p.files, Object.keys(seen.facts?.docErrors ?? {}), p.behind);
       // 요약은 이 검사가 낸 다시 볼 것도 센다: 요약의 "다시 볼 것"이 recheck(의도 사이)만 세어, 위에 판 어긋남 줄이 있는데 "다시 볼 것 0개"로 읽혔다(2026-11-22 한 소비 자리, 대화 ac7cf63f7ce93a3a9aab 차례 23)
       const notes = r.findings.filter((f) => f.level !== "error").length;
       return { summary: `의도 ${r.count}개${notes ? `(다시 볼 것 ${notes}개)` : ""}`,
-        findings: [...r.problems.map((say) => ({ level: "error" as const, say: `의도 오류 ${say}`, rule: INTENT_PROBLEM_RULE })), ...(r.unread.length ? [{ level: "note" as const, say: `원천 문서 ${r.unread.length}개를 읽지 못해 의도가 다 있지 않아요: 코드 표시·관계가 없는 의도를 가리키는지는 보지 않았어요`, rule: "principle:data.fail-loudly" }] : []), ...r.findings.map((f) => ({ level: f.level === "error" ? ("error" as const) : ("note" as const), say: `${f.level === "error" ? "의도 오류" : "다시 볼 것"} ${f.intent}: ${f.message}`, rule: intentRuleOf(f.code) }))],
+        findings: [...r.problems.map((say) => ({ level: "error" as const, say: `의도 오류 ${say}`, rule: INTENT_PROBLEM_RULE })), ...(r.unread.length ? [{ level: "note" as const, say: `원천 문서 ${r.unread.length}개를 읽지 못해 의도가 다 있지 않아요: 코드 표시·관계가 없는 의도를 가리키는지는 보지 않았어요`, rule: "principle:data.fail-loudly" }] : []), ...(r.behind ? [{ level: "note" as const, say: `원천을 쓰기 정본이 아닌 곳에서 읽어 의도가 늦을 수 있어요(${r.behind}): 코드 표시·관계가 없는 의도나 원천보다 앞선 판을 가리키는지는 보지 않았어요`, rule: "principle:data.fail-loudly" }] : []), ...r.findings.map((f) => ({ level: f.level === "error" ? ("error" as const) : ("note" as const), say: `${f.level === "error" ? "의도 오류" : "다시 볼 것"} ${f.intent}: ${f.message}`, rule: intentRuleOf(f.code) }))],
       };
     },
   },
