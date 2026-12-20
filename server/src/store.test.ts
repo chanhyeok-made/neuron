@@ -153,3 +153,32 @@ it("프로젝트 단위 쓰기: 에이전트 확인표는 남의 주인 자리�
   });
   expect(by[0]?.by_number).toBe(N1);
 });
+
+it("문 열쇠는 원천 요청 길에서 그 문서와 바로 아래 행만 읽고, 그 아래에 새 행만 더한다", async () => {
+  const org = "org-s", c = { org }, FB = "fbaaaaaaaaaaaaaaaa", OTHER = "obaaaaaaaaaaaaaaaa";
+  await d.putItem(c, { id: FB, kind: "doc", line: "제보", body: { revision: 1, body: "", fields: [field("종류")] } });
+  await d.putItem(c, { id: OTHER, kind: "doc", line: "남의 것", body: { revision: 1, body: "", fields: [field("종류")] } });
+  const { createHash } = await import("node:crypto");
+  const raw = "door-test-raw-value-1234567890abcdef";
+  const hash = createHash("sha256").update(raw).digest("hex");
+  // 서비스 열쇠만 등록하고, 값은 받지 않고 해시만 받는다
+  expect((await d.doorKey({ org, who: "npc" }, "hub-fb", FB, hash)).ok).toBe(false);
+  expect((await d.doorKey(c, "hub-fb", "nodocaaaaaaaaaaaaa", hash)).ok).toBe(false);
+  const reg = await fetch(`${base}/v1/keys`, { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ id: "hub-fb", door: FB, keyHash: hash }) });
+  expect(reg.status).toBe(201);
+  const call = async (body: unknown) => (await (await fetch(`${base}/v1/store`, { method: "POST", headers: { authorization: `Bearer ${raw}`, "content-type": "application/json" }, body: JSON.stringify({ call: body }) })).json()) as { json?: unknown; error?: string };
+
+  const id = "fbr1aaaaaaaaaaaaaa";
+  const added = await call({ op: "add", ref: FB, id, row: { title: "제보 하나", values: { 종류: "bug" } } });
+  expect(added.error).toBeUndefined();
+  expect((await call({ op: "doc", ref: FB })).error).toBeUndefined();
+  expect(((await call({ op: "doc", ref: id })).json as { id?: string } | null)?.id).toBe(id);
+  // 같은 id로 다시 더하기·다른 문서에 더하기·다른 문서 읽기·고치기는 막힌다
+  expect((await call({ op: "add", ref: FB, id, row: { title: "덮기", values: {} } })).error).toBeDefined();
+  expect((await call({ op: "add", ref: OTHER, row: { title: "x", values: {} } })).error).toBeDefined();
+  expect((await call({ op: "doc", ref: OTHER })).error).toBeDefined();
+  expect((await call({ op: "append", row: id, text: "덧" })).error).toBeDefined();
+  expect((await d.getItem(c, OTHER))).toMatchObject({ ok: true, item: { line: "남의 것" } });
+  // 다른 길은 부르지 못한다
+  expect((await fetch(`${base}/v1/items`, { headers: { authorization: `Bearer ${raw}` } })).status).toBe(403);
+});

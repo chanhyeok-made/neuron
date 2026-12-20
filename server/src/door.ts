@@ -29,7 +29,7 @@ import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite"
 import { firstPath, type Me, orgActs, orgRole } from "./me";
 import { planUse, plans, RENDER_DAYS } from "./plan";
 import { ORG_SCOPE, type Role } from "./policy";
-import { type Caller, ID, NUMBER, READ_ONLY, Refused, WHO } from "./shapes";
+import { type Caller, DOOR_ONLY, ID, NUMBER, READ_ONLY, Refused, WHO } from "./shapes";
 
 export { type Caller, ID, Refused } from "./shapes";
 export type ItemIn = { id: string; kind: string; line?: string; body?: Record<string, unknown>; scope?: string };
@@ -500,6 +500,23 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return raw;
     },
     /**
+     * 문 열쇠 등록: 조직의 서비스 열쇠만, 있는 문서 하나에. 원문은 받지 않고 금고가 만든 값의 sha256만 받는다(값이 neuron·전화를 지나지 않게).
+     * 문 열쇠는 원천 요청 길에서 그 문서와 바로 아래 행만 읽고, 그 아래에 새 행만 더한다(store의 문 판정)
+     * @intent principle:code.server-judges@1 principle:data.fail-loudly@1
+     */
+    async doorKey(c: Caller, id: string, door: string, keyHash: string): Promise<{ ok: true; key: { id: string; door: string } } | Blocked> {
+      if (c.who !== undefined || c.scope !== undefined || c.number !== undefined || c.door !== undefined) return { ok: false, blocked: true, reason: "문 열쇠는 조직의 서비스 열쇠로만 등록해요" };
+      if (!ID.test(id) || !ID.test(door)) return { ok: false, blocked: true, reason: "열쇠 id·문서 id 모양이 아니에요" };
+      if (!/^[0-9a-f]{64}$/.test(keyHash)) return { ok: false, blocked: true, reason: "keyHash는 열쇠 값의 sha256(소문자 hex 64자)이에요" };
+      return asOrg(c.org, async (s) => {
+        const [d] = await s.query<{ kind: string }>("select kind from items where org_id = $1 and id = $2", [c.org, door]);
+        if (!d) return { ok: false, blocked: true, reason: `없는 문서예요: ${door}` } as const;
+        if ((await s.query("select 1 from keys where org_id = $1 and id = $2", [c.org, id])).length) return { ok: false, blocked: true, reason: `이미 있는 열쇠 id예요: ${id}` } as const;
+        await s.query("insert into keys(org_id, id, key_hash, door) values ($1, $2, $3, $4)", [c.org, id, keyHash, door]);
+        return { ok: true, key: { id, door } } as const;
+      });
+    },
+    /**
      * 구성원의 열쇠 더 내기: 조직의 서비스 열쇠는 어느 구성원에게나, 주인·관리는 내가 줄 수 있는 역할의 에이전트에게만(걸음 5g).
      * 사람의 열쇠는 웹에서 내지 않는다(사람은 로그인으로 든다). 원문은 이때 한 번만 돌려준다
      * @intent principle:code.server-judges@1
@@ -610,8 +627,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const h = hashKey(raw);
       return sql.tx(async (s) => {
         await s.query("select set_config('neuron.key', $1, true)", [h]);
-        const [r] = await s.query<{ org_id: string; scope_id: string | null; who: string | null }>("select org_id, scope_id, who from keys where key_hash = $1 and revoked_at is null", [h]);
-        return r ? { org: r.org_id, ...(r.scope_id ? { scope: r.scope_id } : {}), ...(r.who ? { who: r.who } : {}) } : undefined;
+        const [r] = await s.query<{ org_id: string; scope_id: string | null; who: string | null; door: string | null }>("select org_id, scope_id, who, door from keys where key_hash = $1 and revoked_at is null", [h]);
+        return r ? { org: r.org_id, ...(r.scope_id ? { scope: r.scope_id } : {}), ...(r.who ? { who: r.who } : {}), ...(r.door ? { door: r.door } : {}) } : undefined;
       });
     },
     /** 구성원의 전화망 번호 잇기(서비스 열쇠만): 그 번호의 확인표가 이 조직의 그 구성원으로 부른다 */
@@ -909,8 +926,16 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return asOrg(c.org, async (s) => {
         const see = sees(c);
         const cols = "id, kind, line, body, scope_id, rev";
-        const out = (rows: readonly Row[]): ItemOut[] => rows.filter((r) => see(r.id, r.scope_id)).map((r) => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id }));
+        // 문 열쇠는 그 문서와 바로 아래 행만 본다(부모 사슬 한 칸)
+        const door = c.door;
+        const inDoor = (r: { id: string; kind: string; body: unknown; scope_id: string | null }) => door === undefined || r.id === door || parentOfRow(r.kind, r.body, r.scope_id) === door;
+        const out = (rows: readonly Row[]): ItemOut[] => rows.filter((r) => see(r.id, r.scope_id) && inDoor(r)).map((r) => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id }));
         const one = async (q: string, v: unknown[]) => out(await s.query<Row>(q, v))[0];
+        // 문 열쇠의 쓰기: 그 문서 바로 아래의 새 행만, 관계 줄 없이(있던 행·문서 자체·다른 자리는 막는다)
+        const doorRefusal = async (it: ItemOut, links: readonly unknown[] | null) => {
+          if (parentOfRow(it.kind, it.body, it.scope ?? null) !== door || it.id === door || (links !== null && links.length > 0)) return true;
+          return (await s.query("select 1 from items where org_id = $1 and id = $2", [c.org, it.id])).length > 0;
+        };
         const port: ItemsPort = {
           item: (id) => one(`select ${cols} from items where org_id = $1 and id = $2`, [c.org, id]),
           // 원천 id: 항목 id 그대로가 먼저, 아니면 의도 항목의 원천 행 id(몸의 row.id)
@@ -923,11 +948,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           links: async (from) => {
             if (!from.length) return [];
             const rows = await s.query<{ from_id: string; name: string; to_id: string; to_rev: number | null }>(`select from_id, name, to_id, to_rev from links where org_id = $1 and from_id = any($2::text[]) order by from_id, ${LINK_RANK}`, [c.org, [...from]]);
+            if (door !== undefined) return [];
             const at = await scopesOf(s, c.org, rows.map((r) => r.to_id));
             return rows.filter((r) => see(r.to_id, at.get(r.to_id) ?? null)).map((r) => ({ from: r.from_id, name: r.name, to: r.to_id, rev: r.to_rev }));
           },
           put: async (it, links) => {
             if (c.readOnly) throw new Refused(READ_ONLY);
+            if (door !== undefined && (await doorRefusal(it, links))) throw new Refused(DOOR_ONLY);
             await putItemIn(s, c, { id: it.id, kind: it.kind, line: it.line, body: it.body, ...(it.scope ? { scope: it.scope } : {}) }, why);
             if (!links) return;
             const r = await putLinksIn(s, c, it.id, links.map((l) => ({ ...l, rev: null })), why, true);
@@ -936,6 +963,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           // 쓸 수 있나(space 답의 writable): 쓰기 문(put)과 같은 판정이다. 읽기만 허락한 확인표는 못 쓰고, 있던 행을 그 범위 그대로 쓸 때의 판정(writeRefusal)을 본다
           writable: async (it) => {
             if (c.readOnly || writeRefusal(c, it.id, { scope: it.scope ?? null }, it.scope ?? c.scope) !== null) return false;
+            if (door !== undefined) return !(await doorRefusal(it, null));
             const [before] = await s.query<Row>(`select ${cols} from items where org_id = $1 and id = $2`, [c.org, it.id]);
             return (await ownerDenied(s, c, { kind: it.kind, body: it.body, scope: it.scope ?? null }, before)) === null;
           },

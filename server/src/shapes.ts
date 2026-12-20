@@ -5,7 +5,9 @@
 /** 읽기만 허락한 확인표가 쓰려 할 때의 거절 글(http의 403과 원천 요청 길의 쓰기 문이 같이 쓴다) */
 export const READ_ONLY = "읽기만 허락한 확인표예요(scope read)";
 /** kind: 확인표로 든 쪽의 종류(사람·에이전트). 열쇠로 든 쪽(서비스·범위 열쇠)에는 없다 */
-export type Caller = { org: string; scope?: string; who?: string; number?: string; kind?: "person" | "agent"; conv?: string; peer?: string; readOnly?: true; assertion?: string };
+export type Caller = { org: string; scope?: string; who?: string; number?: string; kind?: "person" | "agent"; conv?: string; peer?: string; readOnly?: true; assertion?: string; door?: string };
+/** door: 문 열쇠가 여는 문서 id. 원천 요청 길(/v1/store)만 부르고, 그 문서와 바로 아래 행만 읽고, 그 아래에 새 행만 더한다 */
+export const DOOR_ONLY = "문 열쇠는 원천 요청 길(/v1/store)에서 그 문서에 새 행 더하기와 읽기만 해요";
 /** 문이 받지 않은 쓰기·판정(까닭은 밖에 내도 되는 우리 글): 문 밖(http)이 409로 답한다 */
 export class Refused extends Error {}
 /** 전화망 번호(16자리 16진) */

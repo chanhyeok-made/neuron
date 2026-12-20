@@ -11,7 +11,7 @@ import type { Login } from "./login";
 import { gzipParts } from "./gzip-parts";
 import { type Door, ID, type ItemsJson, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
-import { type Caller, READ_ONLY, WHO } from "./shapes";
+import { type Caller, DOOR_ONLY, READ_ONLY, WHO } from "./shapes";
 import { addressOf, counter, type RateLimits, rateLimits } from "./rate";
 import { serveWeb } from "./web";
 
@@ -308,6 +308,8 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (drawn.fill) await d.countFill(caller, drawn.fill).catch((e: unknown) => console.error(`neuron: 그리기 채우기를 세지 못했어요(${caller.org}): ${e instanceof Error ? e.message : String(e)}`));
         return send(res, 200, drawn.response);
       }
+      // 문 열쇠는 원천 요청 길만 부른다(그 안의 판정은 door.store가 한다)
+      if (caller.door !== undefined && url.pathname !== "/v1/store") return send(res, 403, { error: DOOR_ONLY });
       // 원천 요청 길은 읽기 할 일이 POST로 온다: 읽기만 허락한 확인표의 쓰기는 door.store의 쓰기 문(put·tx)이 막는다
       if (caller.readOnly && req.method !== "GET" && url.pathname !== "/v1/store") return send(res, 403, { error: READ_ONLY });
       const life = /^\/v1\/memory\/([^/]+)\/lifecycle$/.exec(url.pathname);
@@ -377,6 +379,13 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         return send(res, 200, { agents: got?.agents ?? null, ...(got?.cut ? { cut: got.cut } : {}), linked: await d.linkedNumbers(caller), pick });
       }
       if (url.pathname === "/v1/keys") {
+        // 문 열쇠 등록(서비스 열쇠만): { id, door, keyHash }. 값은 받지 않고 sha256만 받는다
+        if (req.method === "POST") {
+          const o = ((await json(req)) ?? {}) as Record<string, unknown>;
+          if (typeof o.id !== "string" || typeof o.door !== "string" || typeof o.keyHash !== "string") return send(res, 400, { error: "id·door·keyHash는 글이어야 해요" });
+          const r = await d.doorKey(caller, o.id, o.door, o.keyHash);
+          return send(res, r.ok ? 201 : blockedCode(r), r);
+        }
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
         const r = await d.agentKeys(caller);
         return send(res, blockedCode(r), r);
