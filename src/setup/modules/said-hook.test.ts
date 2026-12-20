@@ -125,5 +125,11 @@ describe("끝 훅 said", () => {
     const r = await run(root, { ...env, DNA_HOME: broken }, stop);
     expect(r.out).toContain("said");
     expect(sent.flatMap((x) => x.body.batch).find((b) => b.event === "hook.ran")?.properties).toMatchObject({ judges: ["said"], crashed: "judge" });
+
+    // 같은 세션의 다음 끝에서 또 죽으면 다시 알리지 않는다(끝 알림이 세션을 끝없이 깨우지 않게). 죽음은 그대로 남긴다
+    sent.length = 0;
+    const again = await run(root, { ...env, DNA_HOME: broken }, stop);
+    expect(again.out).not.toContain("예외로 멈춰");
+    expect(sent.flatMap((x) => x.body.batch).find((b) => b.event === "hook.ran")?.properties).toMatchObject({ judges: ["said"], crashed: "judge" });
   });
 });

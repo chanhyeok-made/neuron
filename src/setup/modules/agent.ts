@@ -821,12 +821,19 @@ async function ran(name, moment) {
   let result = { kind: "none" }, crashed;
   try { result = await judge(name, facts); } catch { crashed = "judge"; }
   // 판정이 죽으면 막지 않고(지킴의 버그가 일을 멈추지 않게) 지나간 것을 세션에 알린다: 조용히 통과하지 않는다
-  const shown = crashed ? { kind: "context", text: "dna 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요. 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 dna에 제보해요(${DNA_CLI} feedback --to dna)" } : result;
+  // 끝(stop)에 싣는 글은 세션을 다시 잇는다: 같은 지킴이 같은 까닭(원천에 못 닿음 등)으로 끝마다 죽으면 알림이 끝없이 세션을 깨운다(원천 확인표가 막힌 동안 한 세션을 7번 깨웠다). 끝에서는 세션마다 지킴 하나에 한 번만 알리고, 표시를 못 쓰면 알리지 않는다(죽음은 hook.ran crashed로 남는다)
+  const quiet = crashed && moment === "stop" && !firstCrashNote(name);
+  const shown = crashed && !quiet ? { kind: "context", text: "dna 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요. 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 dna에 제보해요(${DNA_CLI} feedback --to dna)" } : result;
   try { answer(moment, shown); } catch { crashed ??= "output"; }
   const verdict = result.kind === "block" ? "block" : result.kind === "context" ? "note" : "none";
   const line = [stamp({ kind: "hook.ran", hook: C.shape.types.hook.of.includes(moment) ? moment : "other", verdict, judges: [name], ms: Clock.now() - t0, ...(crashed ? { crashed } : {}), ...(moment === "stop" && facts?.again === true ? { again: true } : {}), ...turnTrace() })];
   // 턴 끝은 보내는 때: 판정마다 제 줄을 그 턴에 보낸다(쌓기만 하면 세션 마지막 턴 끝의 줄은 다음 훅이 없어 기기에 남는다). 자주 도는 다른 때는 쌓기만
   if (moment === "stop") await send(line); else queue(line);
+}
+function firstCrashNote(name) {
+  if (!session) return false;
+  const p = join(tmpdir(), C.sessionDir, "crash-noted-" + name + "-" + sessionStateName(session));
+  try { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, "", { flag: "wx" }); return true; } catch { return false; }
 }
 // 지킴: 사실을 받아 결과를 돌려준다(없으면 아무것도 아님). 하네스 출력 모양은 모른다
 const JUDGES = { start, tool, stop, edit, guard, paths, place, end, inbox, loaded, said, learn };
