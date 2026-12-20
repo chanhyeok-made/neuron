@@ -93,12 +93,12 @@ export function repoKeyGaps(space: string, work: string | undefined, kind: strin
   return keyShapeGaps([...keyWants({ space, work, dna: dnaPlacesOf(kind), owner }), ...declared], k, owner ? [] : [{ ref: DNA_SPACE, name: "dna 공간" }]);
 }
 /** dna 몫의 자리(순수): 집 하나(이 꾸러미의 집이 아니어도, 예: `dna home new`가 세운 집)에서 */
-export function dnaPlacesAt(kind: string | undefined, home: Pick<Org["home"], "proposals" | "calendar" | "feedback" | "projects"> & Partial<Pick<Org["home"], "meta" | "principles" | "rules" | "space">>): DnaPlaces {
+export function dnaPlacesAt(kind: string | undefined, home: Pick<Org["home"], "proposals" | "calendar" | "feedback" | "projects"> & Partial<Pick<Org["home"], "meta" | "principles" | "rules" | "space" | "addsInStore">>): DnaPlaces {
   const box = sources().proposalBoxOf(kind, home);
   // 전역 문서(메타·전역 원칙): 모든 프로젝트의 지시 글에 실려 문서 하나씩 읽는다. dna 공간 읽기를 닫은 뒤(0.424.0) 좁힌 키가 이 문서들을 못 읽었다(전화 대화 ac7cf63f7ce93a3a9aab 차례 16)
   const globals = [...(home.meta ? [home.meta.doc] : []), ...(home.principles ?? []).map((p) => p.doc)];
   const orgRules = (home.rules ?? []).map((r) => r.doc);
-  return { proposals: box.keyRef, proposalsPart: box.part, inbox: home.feedback, projects: home.projects, ...(globals.length ? { globals } : {}), ...(orgRules.length ? { orgRules } : {}), ...(home.space ? { space: home.space } : {}) };
+  return { proposals: box.keyRef, proposalsPart: box.part, ...(home.addsInStore ? { addsOffKey: true as const } : {}), inbox: home.feedback, projects: home.projects, ...(globals.length ? { globals } : {}), ...(orgRules.length ? { orgRules } : {}), ...(home.space ? { space: home.space } : {}) };
 }
 export const META_DOC = { topic: "meta", doc: ORG.home.meta.doc } as const;
 /**

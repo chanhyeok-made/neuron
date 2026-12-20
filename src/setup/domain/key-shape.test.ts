@@ -27,6 +27,13 @@ describe("저장소 키 모양", () => {
     expect(keyWants({ space: "dna", dna, owner: true })).toEqual([{ ref: "dna", name: "제품 공간", can: ["write"] }, { ref: "dna-cal", name: "제안함", can: [], may: ["write"] }]);
   });
 
+  it("넣기 자리가 정본에만 있는 집(addsOffKey): 제안함·제보함 넣기를 바라지 않아, 그 넣기가 없는 키도 빠진 것이 없다", () => {
+    const off = { ...dna, addsOffKey: true as const };
+    expect(repoKeyWants(undefined, off).map((w) => w.name)).toEqual(["프로젝트 목록"]);
+    const k: KeyView = { name: "x", home: { id: "x", name: "x" }, grants: [{ ref: "x", can: ["read", "write"] }, { ref: dna.projects, can: ["read"], doc: true }] };
+    expect(gaps({ space: "x", dna: off }, k)).toEqual({ missing: [], extra: [] });
+  });
+
   it("다른 저장소의 키: 제품 공간 쓰기와 dna 몫이 빠지고 남의 공간 쓰기가 넘친다", () => {
     const other: KeyView = { name: "acme-dna 쓰기", home: { id: "dna", name: "DNA" }, grants: [{ ref: "dna-cal", name: "DNA", can: ["read", "write"] }, { ref: "dna", name: "DNA 공간", can: ["read", "write"] }] };
     const g = gaps({ space: "shoebox", dna }, other);

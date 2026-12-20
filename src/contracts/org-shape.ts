@@ -107,6 +107,11 @@ export type Org = {
     proposals: string;
     calendar?: string;
     source?: Readonly<Record<string, unknown>>;
+    /**
+     * 넣기 자리(제안함·제보함)가 선언의 원천이 아니라 정본(neuron)에만 있다: 원천 키 모양과 키 요청 몸이 그 넣기를 바라지 않는다.
+     * 그 원천엔 그 자리가 없거나 허락 계정이 줄 수 없어, 바라면 아무도 키를 다시 받지 못한다
+     */
+    addsInStore?: true;
     space: string;
     feedback: string;
     products: string;
@@ -181,7 +186,7 @@ export function orgProblems(x: unknown): string[] {
       }
     }
   }
-  need("home", isObj(h) && doc(h.meta) && Array.isArray(h.principles) && h.principles.every((g) => doc(g) && isText((g as { topic?: unknown }).topic)) && isText(h.proposals) && (h.calendar === undefined || isText(h.calendar)) && (h.source === undefined || isObj(h.source)) && isText(h.space) && isText(h.feedback) && isText(h.products) && isText(h.projects));
+  need("home", isObj(h) && doc(h.meta) && Array.isArray(h.principles) && h.principles.every((g) => doc(g) && isText((g as { topic?: unknown }).topic)) && isText(h.proposals) && (h.calendar === undefined || isText(h.calendar)) && (h.source === undefined || isObj(h.source)) && (h.addsInStore === undefined || h.addsInStore === true) && isText(h.space) && isText(h.feedback) && isText(h.products) && isText(h.projects));
   return out;
 }
 

@@ -19,8 +19,6 @@ export const STRICTER: Readonly<Record<string, string>> = {
   "refs:": "2026-11-07",
   "parts:": "2026-11-09",
   "selftest:": "2026-11-09",
-  // 0.627.0이 제안함을 다른 자리로 옮겨 이식한 저장소 키에 그 자리 넣기가 빠졌다: 키를 다시 받는 동안 알리기만 한다(modules/intent keyGapKey)
-  "key:제안함:": "2026-12-19",
 };
 
 /** 두 날(YYYY-MM-DD) 사이 날수(순수) */

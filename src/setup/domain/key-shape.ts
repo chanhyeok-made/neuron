@@ -18,6 +18,7 @@ export type { KeyWant } from "./source-schema";
  * 어느 쪽인지는 제안함 표(domain/source-config PROPOSAL_BOXES)의 종류마다 줄만 가른다
  */
 export type DnaPlaces = { proposals: string; proposalsPart: boolean; inbox: string; projects: string;
+  /** 넣기 자리(제안함·제보함)가 원천 키 밖(정본 neuron)에만 있다: 키 모양이 그 넣기를 바라지 않는다(조직 값 home.addsInStore) */ addsOffKey?: true;
   /** 전역 문서(메타·전역 원칙)의 id: 모든 프로젝트 키가 문서 하나씩 읽는다 */ globals?: readonly string[];
   /** 조직 규칙 원천(조직 값 home.rules)의 id: 모든 프로젝트 키가 문서 하나씩 읽는다. 전역 문서와 이름을 갈라 키 요청을 받는 쪽이 층을 헷갈리지 않는다 */ orgRules?: readonly string[];
   /** 전역 문서가 놓인 dna 공간: 그 공간 읽기도 전역 문서 읽기를 채운다(옛 키가 공간째 읽는다) */ space?: string };
@@ -36,8 +37,12 @@ export function repoKeyWants(work: string | undefined, dna: DnaPlaces): KeyWant[
     // 제안함은 넣기만: 읽고 닫는 것은 전역 문서의 주인만 한다(use-cases/propose proposalsReadGate). 부분 제안함에 읽기를 같이 바라면 문서 하나의 권한으로는 쓰기가 되어(기본 원천)
     // 이식한 저장소 키가 남의 제안을 고치거나 끝낼 수 있다(조정 전화 대화 46bb7a577d098631af8f 차례 31). 캘린더 갈래도 넣기만이다: 읽기를 바라면 그 캘린더에 붙은 dna 문서를
     // 모든 프로젝트 키가 읽었다(2026-11-22 조정이 좁히기로 정함, 전화 대화 962b7670eada60672068 차례 12. 원천이 읽기 없는 넣기를 받는 것은 대화 0009e029d4797d98a79a 차례 2)
-    ...[dna.proposalsPart ? ({ ref: dna.proposals, name: "제안함", can: ["add"], doc: true } as const) : ({ ref: dna.proposals, name: "제안함", can: ["add"] } as const)],
-    { ref: dna.inbox, name: "제보함", can: ["add"], may: ["write"], doc: true },
+    // 넣기 자리가 정본(neuron)에만 있으면(조직 값 home.addsInStore) 원천 키에 바라지 않는다: 0.626.0이 제안함을 정본 부분으로 옮긴 뒤 원천에 없는 그 자리 넣기를 바라
+    // 아무도 키를 다시 받지 못했다(제보함의 원천 사본도 허락 계정이 줄 수 없다, 전화 대화 d2e919ba70f25d0fa841 차례 4)
+    ...(dna.addsOffKey ? [] : [
+      dna.proposalsPart ? ({ ref: dna.proposals, name: "제안함", can: ["add"], doc: true } as const) : ({ ref: dna.proposals, name: "제안함", can: ["add"] } as const),
+      { ref: dna.inbox, name: "제보함", can: ["add"], may: ["write"], doc: true } as const,
+    ]),
     { ref: dna.projects, name: "프로젝트 목록", can: ["read"], doc: true },
     // 전역 문서는 문서 하나씩 읽는다: dna 공간 읽기를 닫으면(0.424.0) 공간에 놓인 이 문서들도 닫혀, 좁힌 키의 prepare가 메타·전역 원칙을 404로 못 읽고 옛 사본에 기댔다
     // (2026-11-22 받는 프로젝트가 키를 다시 받고 잰 것, 전화 대화 ac7cf63f7ce93a3a9aab 차례 16)
