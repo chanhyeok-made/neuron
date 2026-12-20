@@ -31,6 +31,11 @@ describe("docOfNeuron", () => {
     const text: RowsDoc = { id: "d5", title: "작업 기록", revision: 4, body: "글" };
     expect(docOfNeuron("d5", [docHead(text, "row")], [])).toEqual({ revision: 4, body: "글", title: "작업 기록" });
   });
+  it("걷은(state retired) 행은 지우지 않고 retired를 달아 되읽는다", () => {
+    const { items, links } = asNeuron(projects);
+    const gone = items.map((i) => (i.id === "a1" ? { ...i, body: { ...i.body, state: "retired" } } : i));
+    expect(docOfNeuron("d4", gone, links)!.rows!.map((r) => [r.id, r.retired])).toEqual([["a2", undefined], ["a1", true]]);
+  });
   it("머리 항목이 없는 문서는 모른다", () => {
     expect(docOfNeuron("d9", asNeuron(projects).items, [])).toBeUndefined();
   });

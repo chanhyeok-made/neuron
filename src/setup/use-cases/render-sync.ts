@@ -84,7 +84,7 @@ async function withListedShelves(parts: SyncPart[], list: DocSource, shelfAt: ((
   const d = await list.read(DNA_PROJECT_LIST, { fresh: true });
   if (!d.ok) return { doc: DNA_PROJECT_LIST, error: d.error ?? "읽지 못함" };
   const text = (r: { values: Readonly<Record<string, unknown>> }, f: string) => (typeof r.values[f] === "string" ? (r.values[f] as string).trim() : "");
-  const homes = (d.rows ?? []).flatMap((r) => (text(r, PROJECT_LIST_FIELDS.kind) === SHELF_KIND && text(r, PROJECT_LIST_FIELDS.home) ? [text(r, PROJECT_LIST_FIELDS.home)] : []));
+  const homes = (d.rows ?? []).flatMap((r) => (!r.retired && text(r, PROJECT_LIST_FIELDS.kind) === SHELF_KIND && text(r, PROJECT_LIST_FIELDS.home) ? [text(r, PROJECT_LIST_FIELDS.home)] : []));
   const out = [...parts];
   const add = (doc: string | undefined, kind: HeadRows) => { if (doc && !out.some((p) => p.doc === doc)) out.push({ doc, kind }); };
   for (const home of homes) {

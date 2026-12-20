@@ -72,8 +72,13 @@ export type DocField = { name: string; type: "text" | "number" | "select" | "rel
  * 가리킨 행을 읽지 못했으면 values가 비고 unread에 까닭이 있다(키가 그 문서를 못 봄과 원천이 늦음을 가른다: 빈 값을 없는 관계로 읽지 않게)
  */
 export type DocValue = string | number | readonly { id: string; title: string; values: Readonly<Record<string, string | number>>; unread?: { error: string; cause?: ReadCause } }[];
-/** 읽은 문서의 행 하나(판까지) */
-export type DocRow = { id: string; title: string; body: string; revision: number; values: Readonly<Record<string, DocValue>> };
+/** 읽은 문서의 행 하나(판까지). retired: 원천이 행을 지우지 않고 걷어 둔 것(안 씀, 읽는 쪽이 살아 있는 행으로 세지 않는다) */
+export type DocRow = { id: string; title: string; body: string; revision: number; values: Readonly<Record<string, DocValue>>; retired?: true };
+/**
+ * 걷은 항목인가(neuron 항목 몸의 state): 지우는 길은 없고 걷기는 행을 남기고 상태만 바꾼다(principle:data.no-loss). 판정은 여기 하나에서(원천 어댑터의 행 풀이·owner-marks)
+ * @intent principle:code.one-implementation@1
+ */
+export const isRetired = (body: unknown): boolean => !!body && typeof body === "object" && (body as { state?: unknown }).state === "retired";
 /** 원천 문서 하나: 글과 판, 데이터베이스면 칸과 행(하위 페이지, 만든 차례) */
 /** children: 하위 페이지 id(데이터베이스면 행 id, 칸만 읽을 때도 준다), parent: 위 문서 id(맨 위면 null, 원천이 알려 주지 않으면 없음)(.dna 자리 검사) */
 /** row: 이 문서가 위 데이터베이스의 행이면 그 칸 값(관계는 빼고). 위 문서를 읽지 못하는 키도 제 행 값은 본다(남의 프로젝트 부분의 종류, rules) */

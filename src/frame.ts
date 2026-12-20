@@ -45,7 +45,8 @@ export type { CallObservationEvent, CallObservationProblem } from "./contracts/c
 export { CALL_OBSERVATION_ALLOWANCE_ENV, CALL_OBSERVATION_CALLER_FUNCTIONS, CALL_OBSERVATION_CONTEXT_ENV } from "./setup/domain/call-observation-caller";
 export { FILE_SOURCE, SQL_SOURCE } from "./setup/adapters/builtin-sources";
 export { type StoreKindParts, storeSourceKind } from "./setup/adapters/store-kind";
-export { partStore, type PartStoreSettings, type PartWrites } from "./setup/adapters/part-store";
+export { PART_LABELS, partStore, type PartStoreSettings, type PartWrites } from "./setup/adapters/part-store";
+export { isRetired } from "./contracts/source";
 export { sourceProposals } from "./setup/adapters/source-proposals";
 
 // ── 전화 자리: 허락·판정 묻기, 일과 깨움, 키 받는 곳

@@ -63,6 +63,15 @@ const listed: { id: string; title: string; values: Record<string, string> }[] = 
 ];
 
 describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 id)", () => {
+  it("걷은 행은 목록·.dna로 찾기에 없고, 그 id로 찾으면 걷었다고 분명히 실패한다", async () => {
+    const rows = [{ id: "P1", title: "demo", values: { ".dna": "H1" } }, { id: "P9", title: "trial", values: { ".dna": "H9" }, retired: true as const }];
+    const read: DocSource = { read: async () => ({ ok: true as const, revision: 1, body: "", title: "프로젝트", fields: [], rows: rows.map((r) => ({ ...r, body: "", revision: 1 })), children: [], parent: null }) };
+    const store = sourceProjects(read, "L");
+    expect(await store.all!()).toEqual({ ok: true, projects: [{ id: "P1", name: "demo", home: "H1" }] });
+    expect(await store.byHome!("H9")).toEqual({ ok: true });
+    expect(await store.get("P9")).toEqual({ ok: false, error: "프로젝트 P9는 프로젝트 목록에서 걷은(retired) 프로젝트예요: 세션 설정의 projectId를 살아 있는 프로젝트로 바꾸거나 자리 줄을 걷어요" });
+    expect(await store.get("P0")).toEqual({ ok: false, error: "프로젝트 목록에 P0가 없어요: 세션 설정의 projectId를 봐요" });
+  });
   it("쓸 수 있는 키로 연 목록만 행을 더하고, 쓸 때와 읽을 때 같은 칸을 쓴다", async () => {
     const seen: unknown[] = [];
     const read: DocSource = { read: async () => ({ ok: false, error: "x" }) } as unknown as DocSource;
@@ -133,7 +142,7 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     expect(await store.get("P2")).toEqual({ ok: true, project: { id: "P2", name: "other", home: "H2" } });
     expect((await store.get("P9")).ok).toBe(false);
     expect(await store.byHome("H1")).toMatchObject({ ok: true, project: { id: "P1" } });
-    expect(await store.byHome("H9")).toEqual({ ok: true });
+    expect(await store.byHome!("H9")).toEqual({ ok: true });
     const down = await sourceProjects(listSource([], "HTTP 403"), "L").get("P1");
     expect(down.ok === false && down.error).toContain("HTTP 403");
   });

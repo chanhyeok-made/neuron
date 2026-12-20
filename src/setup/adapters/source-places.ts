@@ -5,7 +5,7 @@ import type { PlacesIssue } from "../../contracts/places";
 import type { ReadFailure } from "../../contracts/source";
 import type { PlacesObservation } from "../domain/trusted-places";
 import type { DocSource } from "../ports";
-import { projectsOfRows } from "./source-projects";
+import { projectsOfRows, retiredOfRows, retiredProject } from "./source-projects";
 
 const unread = (r: ReadFailure, projectId?: string): PlacesIssue => ({ code: r.cause === "network" ? "source-unavailable" : "not-found-or-denied", reason: r.error, ...(projectId ? { projectId } : {}) });
 /** factory는 관측마다 새 연결을 준다(키 정보의 실행 내 cache도 다음 관측으로 가져가지 않는다). */
@@ -17,9 +17,10 @@ export function sourcePlaces(freshSource: () => DocSource | null, list: string):
     const read = await source.read(list, { fresh: true });
     if (!read.ok) return { ok: false, issues: [unread(read)] };
     if (!read.rows) return { ok: false, issues: [{ code: "source-unavailable", reason: "원천 프로젝트 목록의 행을 받지 못했어요" }] };
-    const all = projectsOfRows(read.rows), projects: Extract<PlacesObservation, { ok: true }>["projects"] = [], issues: PlacesIssue[] = [];
+    const all = projectsOfRows(read.rows), retired = retiredOfRows(read.rows), projects: Extract<PlacesObservation, { ok: true }>["projects"] = [], issues: PlacesIssue[] = [];
     for (const id of ids) {
       const ps = all.filter((p) => p.id === id);
+      if (retired.has(id)) { issues.push({ code: "not-found-or-denied", projectId: id, reason: retiredProject(id) }); continue; }
       if (ps.length !== 1 || !ps[0]!.name) {
         issues.push({ code: ps.length > 1 ? "conflict" : "not-found-or-denied", projectId: id, reason: "원천 목록에서 유일한 이름/home을 확인하지 못했어요" }); continue;
       }

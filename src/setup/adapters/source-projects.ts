@@ -12,9 +12,12 @@ import type { DocSource, Source, SourceWrites } from "../ports";
 
 // 목록의 칸 이름은 dna 말(domain/source-schema PROJECT_LIST_FIELDS, dna 집을 세울 때도 같은 칸). 받는 문서의 판정은 domain/doc-grants
 
-/** 목록 행 → 프로젝트(순수). .dna 칸이 빈 행은 프로젝트가 아니라 건너뛴다 */
-export function projectsOfRows(rows: readonly { id: string; title: string; values: Readonly<Record<string, unknown>> }[]): ProjectRecord[] {
+type ListRow = { id: string; title: string; values: Readonly<Record<string, unknown>>; retired?: true };
+
+/** 목록 행 → 프로젝트(순수). .dna 칸이 빈 행과 걷은 행(retired, 대화 e2d87d4b7d9755ca36b7 차례 143)은 프로젝트가 아니라 건너뛴다 */
+export function projectsOfRows(rows: readonly ListRow[]): ProjectRecord[] {
   return rows.flatMap((r) => {
+    if (r.retired) return [];
     // 묶음 행은 프로젝트가 아니다(bundlesOfRows, .dna가 있어도)
     if (String(r.values[PROJECT_LIST_FIELDS.kind] ?? "").trim() === BUNDLE_KIND) return [];
     const home = String(r.values[PROJECT_LIST_FIELDS.home] ?? "").trim();
@@ -36,23 +39,28 @@ export function projectsOfRows(rows: readonly { id: string; title: string; value
   });
 }
 
+/** 걷은 프로젝트 행의 id(순수): 그 id로 찾으면 없는 것처럼 넘기지 않고 걷었다고 실패한다(principle:data.fail-loudly) */
+export const retiredOfRows = (rows: readonly ListRow[]): ReadonlySet<string> => new Set(rows.filter((r) => r.retired).map((r) => r.id));
+/** 걷은 프로젝트를 찾을 때의 까닭(목록 get·places 한 곳의 말) */
+export const retiredProject = (id: string): string => `프로젝트 ${id}는 프로젝트 목록에서 걷은(retired) 프로젝트예요: 세션 설정의 projectId를 살아 있는 프로젝트로 바꾸거나 자리 줄을 걷어요`;
+
 /** 목록 행 → 묶음(순수): 종류가 묶음인 행만. 칸 "받는 선반"의 판정은 domain bundleOf(틀리면 그 묶음에 까닭만 싣는다) */
-export const bundlesOfRows = (rows: readonly { id: string; title: string; values: Readonly<Record<string, unknown>> }[]): Bundle[] =>
-  rows.filter((r) => String(r.values[PROJECT_LIST_FIELDS.kind] ?? "").trim() === BUNDLE_KIND).map((r) => bundleOf(r.id, r.title.trim(), String(r.values[PROJECT_LIST_FIELDS.receives] ?? "")));
+export const bundlesOfRows = (rows: readonly ListRow[]): Bundle[] =>
+  rows.filter((r) => !r.retired && String(r.values[PROJECT_LIST_FIELDS.kind] ?? "").trim() === BUNDLE_KIND).map((r) => bundleOf(r.id, r.title.trim(), String(r.values[PROJECT_LIST_FIELDS.receives] ?? "")));
 
 /** 목록 행 하나의 칸 값(순수): 쓸 때와 읽을 때(projectsOfRows)가 같은 칸 이름을 쓴다 */
 export const projectRowValues = (p: { home: string; repo?: string; number?: string; kind?: "shelf" }): Record<string, string> => ({ [PROJECT_LIST_FIELDS.home]: p.home, ...(p.repo ? { [PROJECT_LIST_FIELDS.repo]: p.repo } : {}), ...(p.number ? { [PROJECT_LIST_FIELDS.number]: p.number } : {}), ...(p.kind === "shelf" ? { [PROJECT_LIST_FIELDS.kind]: SHELF_KIND } : {}) });
 
 /** create를 주면(목록에 행을 더할 수 있는 키의 원천 쓰기) add가, write를 주면(행 칸 값 바꾸기) setReads·setGrants가 열린다 */
 export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST, create?: Pick<Source, "add">, write?: Pick<SourceWrites, "set" | "addFields">): ProjectStore {
-  type Loaded = { ok: true; projects: ProjectRecord[]; bundles: Bundle[] } | { ok: false; error: string };
+  type Loaded = { ok: true; projects: ProjectRecord[]; bundles: Bundle[]; retired: ReadonlySet<string> } | { ok: false; error: string };
   const loads = new Map<boolean, Promise<Loaded>>();
   // fresh: 사본(사본 층)에서 찾던 행이 없으면 원천의 지금 목록을 한 번 더 본다(목록은 띄울 때마다 읽지 않고 사본으로 답한다)
   const load = (fresh = false) => {
     if (!loads.has(fresh)) loads.set(fresh, read.read(list, fresh ? { fresh: true } : undefined).then((d): Loaded => {
       if (!d.ok) return { ok: false as const, error: `프로젝트 목록(${list})을 읽지 못했어요: ${d.error}` };
       if (!d.rows) return { ok: false as const, error: `프로젝트 목록(${list})이 데이터베이스가 아니에요` };
-      return { ok: true as const, projects: projectsOfRows(d.rows), bundles: bundlesOfRows(d.rows) };
+      return { ok: true as const, projects: projectsOfRows(d.rows), bundles: bundlesOfRows(d.rows), retired: retiredOfRows(d.rows) };
     }));
     return loads.get(fresh)!;
   };
@@ -84,7 +92,10 @@ export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST,
     async get(id) {
       const r = await pick((ps) => ps.find((p) => p.id === id));
       if (!r.ok) return r;
-      return r.found ? { ok: true, project: r.found } : { ok: false, error: `프로젝트 목록에 ${id}가 없어요: 세션 설정의 projectId를 봐요` };
+      if (r.found) return { ok: true, project: r.found };
+      // 못 찾았으면 pick이 지금 목록까지 읽었다: 걷은 행이면 그렇다고 말한다
+      const now = await load(true);
+      return { ok: false, error: now.ok && now.retired.has(id) ? retiredProject(id) : `프로젝트 목록에 ${id}가 없어요: 세션 설정의 projectId를 봐요` };
     },
     async byHome(home) {
       const r = await pick((ps) => { const f = ps.filter((p) => p.home === home); return f.length ? f : undefined; });

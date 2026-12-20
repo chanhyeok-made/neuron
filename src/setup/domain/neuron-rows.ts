@@ -5,7 +5,7 @@
  * 가리킨 곳을 찾지 못하면 짐작하지 않고 멈춘다. 옛 길을 걷을 때(걸음 8) 들이는 쪽은 함께 걷는다
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 principle:data.fixed-ids@1 principle:code.one-implementation@1
  */
-import type { DocField, DocRow, DocValue, SourceDoc } from "../../contracts/source";
+import { isRetired, type DocField, type DocRow, type DocValue, type SourceDoc } from "../../contracts/source";
 import { hasOwnKey } from "../../contracts/own";
 import { PRODUCT_FIELDS } from "../../directory/index";
 import { INTENT_ATTRS, INTENT_KINDS, type IntentKind } from "../../intent/vocabulary";
@@ -223,7 +223,7 @@ export function rowsFromNeuron(items: readonly ItemOut[], links: readonly LinkOu
         addRel(values, l.name, relOf(l.to, byId));
       }
     }
-    return { id: i.id, title: i.line, body: b.body, revision: b.revision, values };
+    return { id: i.id, title: i.line, body: b.body, revision: b.revision, values, ...(isRetired(i.body) ? { retired: true as const } : {}) };
   });
 }
 

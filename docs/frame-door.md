@@ -66,6 +66,8 @@
 - `storeSourceKind`, `StoreKindParts` — 문서 저장 종류 하나를 원천 칸 한 줄로 지어요. 종류는 저장 짓기, 선언 쪽, 키, 사람 할 일만 주고 엔진·원천 포트·세우기·제안함은 틀이 지어요. `FILE_SOURCE`·`SQL_SOURCE`도 이것으로 지어요.
 - `DocStore`, `StoreDoc`, `StoreOf` — 문서 저장 종류가 짓는 저장(읽기, 쓰기, 거래)과 문서 하나의 모양, 닿는 곳에서 저장을 짓는 함수예요. 짓기는 입구 스크립트에 옮겨 실려서 이름 있는 함수로 두고 가져온 이름을 부르지 않아요.
 - `partStore`, `PartStoreSettings`, `PartWrites` — 문서 저장 원천 위에 프로젝트 데이터를 두는 받침이에요.
+- `PART_LABELS` — 프로젝트 부분마다 원천 행의 종류 칸에 적는 이름이에요(제보는 "제보").
+- `isRetired` — 원천 항목이 걷은(state retired) 것인지 가리는 판정 하나예요. 표를 읽는 길은 모두 이것으로 걷은 행을 건너요.
 - `sourceProposals` — 집의 부분에 있는 제안함이에요. 원천 포트 위에서 돌아요.
 - `bearer`, `blockedSay`, `causeOf`, `getRetry`, `jsonOf` — HTTP 원천 구현의 받침이에요. 키 머리, 막힌 까닭, 실패 갈래, 다시 읽기, JSON 읽기예요.
 - `CONCURRENCY`, `limiter`, `ROWS_PAGE`, `TIMEOUT` — HTTP 원천 구현이 지키는 동시 수, 한 쪽 행 수, 시간 상한이에요.
