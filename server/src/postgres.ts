@@ -37,5 +37,6 @@ export function openPostgres(url: string, opts: { max?: number } = {}): Sql {
       }
     },
     close: () => pool.end(),
+    load: () => ({ waiting: pool.waitingCount, busy: pool.totalCount - pool.idleCount }),
   };
 }

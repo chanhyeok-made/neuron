@@ -128,6 +128,11 @@ describe("느린 부름 로그", () => {
     expect(slowLine("GET", "/v1/items", 200, 1266.4, "org-a", true, 1258.2, [["열쇠", 3.2], ["읽기", 240.6], ["압축", 1010]]))
       .toBe("neuron: 느림 GET /v1/items 200 1266ms 머리 1258ms 열쇠 3ms 읽기 241ms 압축 1010ms org=org-a");
   });
+
+  it("받을 때 풀이 붐볐으면 기다린 부름 수와 쓰는 연결 수를 단계 뒤에 적는다", () => {
+    expect(slowLine("POST", "/v1/store", 200, 1500, "org-a", true, 1500, [["열쇠", 900]], { waiting: 7, busy: 10 }))
+      .toBe("neuron: 느림 POST /v1/store 200 1500ms 머리 1500ms 열쇠 900ms 풀 대기 7 씀 10 org=org-a");
+  });
 });
 
 it("데우기를 마치기 전에는 /healthz가 503이라 문이 부름을 보내지 않고, 마치면 200이다", async () => {

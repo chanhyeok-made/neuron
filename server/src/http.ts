@@ -8,6 +8,7 @@ import { proposalIn } from "./approval";
 import { publishIn, receiveIn } from "./bundle";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
+import type { PoolLoad } from "./ports";
 import { gzipParts } from "./gzip-parts";
 import { type Door, ID, type ItemsJson, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
@@ -259,8 +260,8 @@ export const SLOW_MS = 1000;
  * steps: 머리 전에 잰 단계(열쇠·읽기·압축)마다 든 때. 머리에서 단계 합을 빼면 단계 밖(차례 기다림·직렬화)에 든 때다:
  * 파드가 한창 돌 때 items·links가 함께 1초를 넘은 것(2026-12-17 10:01Z·16:23Z)을 로그만으로 가리지 못해서 단다
  */
-export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean, head?: number, steps: readonly (readonly [string, number])[] = []) =>
-  `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${head === undefined ? "" : ` 머리 ${Math.round(head)}ms`}${steps.map(([n, t]) => ` ${n} ${Math.round(t)}ms`).join("")}${org ? ` org=${org}` : ""}`;
+export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean, head?: number, steps: readonly (readonly [string, number])[] = [], pool?: PoolLoad) =>
+  `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${head === undefined ? "" : ` 머리 ${Math.round(head)}ms`}${steps.map(([n, t]) => ` ${n} ${Math.round(t)}ms`).join("")}${pool ? ` 풀 대기 ${pool.waiting} 씀 ${pool.busy}` : ""}${org ? ` org=${org}` : ""}`;
 
 /** 데우기: 항목 목록 글을 짓고 gzip까지 해 둔다(부르는 길과 같은 사본에). 새 파드는 이것을 마친 뒤에 /healthz가 준비됨을 낸다 */
 export async function warmItems(d: Door): Promise<number> {
@@ -270,11 +271,13 @@ export async function warmItems(d: Door): Promise<number> {
 }
 
 /** ready: 준비됐나(문의 readinessProbe가 /healthz로 본다). 아니면 /healthz는 503이라 문이 이 파드에 부름을 보내지 않는다 */
-export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }, log: (line: string) => void = console.log, ready: () => boolean = () => true): Server {
+export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }, log: (line: string) => void = console.log, ready: () => boolean = () => true, load?: () => PoolLoad): Server {
   const counted = counter();
   const sharedCaller = sharedLookups();
   return createServer(async (req, res) => {
     const t0 = performance.now();
+    // 받을 때의 풀 붐빔: 느린 부름이 DB 연결 차례를 기다렸나를 가린다(열쇠 단계가 저장보다 긴 느림이 한 파드에 몰렸다, 2026-12-20 10:34Z)
+    const pool = load?.();
     let path = "?";
     let org: string | undefined;
     let head: number | undefined;
@@ -282,7 +285,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
     const step = async <T>(name: string, p: () => Promise<T>): Promise<T> => { const t = performance.now(); try { return await p(); } finally { steps.push([name, performance.now() - t]); } };
     const writeHead = res.writeHead;
     res.writeHead = function (this: ServerResponse, ...a: Parameters<ServerResponse["writeHead"]>) { head ??= performance.now() - t0; return writeHead.apply(this, a); } as ServerResponse["writeHead"];
-    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done, head, steps)); };
+    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done, head, steps, pool)); };
     res.once("finish", end(true));
     res.once("close", () => { if (!res.writableFinished) end(false)(); });
     try {

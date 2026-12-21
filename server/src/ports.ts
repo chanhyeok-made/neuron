@@ -5,4 +5,8 @@ export interface Sql {
   /** 한 트랜잭션: 조직 설정(set_config …, true)은 이 안에서만 산다 */
   tx<T>(fn: (s: Sql) => Promise<T>): Promise<T>;
   close(): Promise<void>;
+  /** 풀 붐빔(선택): 연결을 기다리는 부름 수와 쓰는 연결 수. 풀이 없는 어댑터(PGlite)는 달지 않는다 */
+  load?(): PoolLoad;
 }
+
+export interface PoolLoad { waiting: number; busy: number }

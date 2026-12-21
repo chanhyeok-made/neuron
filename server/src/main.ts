@@ -66,7 +66,7 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     if (hops === null) console.log("neuron: NEURON_PROXY_HOPS가 없어 주소 한도는 세지 않아요(부르는 쪽 한도만)");
     // 데운 뒤에야 준비됨: 배포 직후 첫 부름이 짓기를 떠안지 않게. 데우기가 실패해도 받기는 연다(첫 부름이 늦을 뿐, principle:code.contain-failure)
     let warm = false;
-    const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined, render, loginOf(process.env), { limits: rateLimits, hops }, console.log, () => warm);
+    const server = httpServer(d, aud ? assertionVerifier({ aud, jwks: fetchJwks() }) : undefined, render, loginOf(process.env), { limits: rateLimits, hops }, console.log, () => warm, sql.load);
     if (!aud) console.log("neuron: NEURON_AUD가 없어 전화망 확인표는 받지 않아요(열쇠만)");
     // 문(ALB)은 유휴 연결을 300초까지 다시 쓴다. Node 기본(5초)으로 먼저 닫으면 문이 닫힌 연결에 요청을 실어 답 없이 끝난다(502·status 0).
     // 그래서 문보다 길게 열어 두고, 머리 기다림은 그보다 조금 길게 둔다(Node 문서의 순서)
