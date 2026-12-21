@@ -116,7 +116,8 @@ export const sessionModule: DnaModule = {
     const what = [s.memory && `${c.project.name}의 프로젝트 메모리(원천 문서 ${s.memory.doc})`, s.brief && "지금 판(하는 일·최근 결과)"].filter(Boolean).join("와 ");
     const body = [
       `세션끼리는 원천으로만 이어져요. 세션을 열면 훅이 ${what}${s.brief ? "을" : "를"} 넣어요.`,
-      s.memory && `- 다음 세션이 다시 물어야 할 사실은 알게 된 그 자리에서 \`${REMEMBER_COMMAND}\`로 더해요(${REMEMBER_MAX}자까지, 같은 사실은 더하지 않고 바뀐 사실은 \`--replaces <행 id>\`, 확인한 사실은 \`--checked "<근거>"\`, 짐작은 \`--guess\`). \`[묶음]\` 줄은 \`node ${SESSION_FILE} show <행 id>\`로 펼쳐요. 규칙은 메모리에 두지 않고 원천 문서에 두고, 메모리엔 id·위치만 적어요. 이 프로젝트의 주인이 아닌 번호의 세션이면 원천이 쓰기를 막고 주인 번호를 알려 줘요: 그 사실은 주인에게 전해요(자기 메모리에 쓴 것도 옮기기 훅이 같은 말로 알려요).`,
+      s.memory && `- 다음 세션이 다시 물어야 할 사실은 알게 된 그 자리에서 \`${REMEMBER_COMMAND}\`로 더해요(${REMEMBER_MAX}자까지, 같은 사실은 더하지 않고 바뀐 사실은 \`--replaces <행 id>\`, 확인한 사실은 \`--checked "<근거>"\`, 짐작은 \`--guess\`). \`[묶음]\` 줄은 \`node ${SESSION_FILE} show <행 id>\`로 펼쳐요. 규칙은 메모리에 두지 않고 원천 문서에 두고, 메모리엔 id·위치만 적어요.`,
+      // 주인 아닌 번호의 막힌 쓰기는 지시 글에 적지 않는다: 원천이 막은 까닭(주인 번호)을 remember와 옮기기 훅이 그 자리에서 세션에 낸다. 지시 글 한 문장(약 240바이트)이 이식한 저장소의 AGENTS.override.md를 32KiB 너머로 밀었다(0.643.8)
       // 넘기는 자리는 작업 기록 절이 정한다(원천에 작업 문서 도구가 없으면 PR 본문): 여기서 "원천의 작업 기록"이라 못 박으면 그 절과 어긋난다
       c.worklog && "- 다른 세션에 넘길 일은 대화가 아니라 작업 기록('작업 기록' 절이 말하는 곳)에 남겨요(받는 세션이 그것만 봐요).",
     ].filter(Boolean).join("\n");
