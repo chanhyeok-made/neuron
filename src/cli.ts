@@ -1819,21 +1819,37 @@ if (cmd === "render" && words[1] === "sync") {
   if (!r.ok) fail([r.error]);
   console.log((r as { say: string }).say);
 } else if (cmd === "project") {
-  // 프로젝트 읽기(바깥·사람): 원천 키가 가리키는 프로젝트(원천 공간)와 이 자리 선언이 같은지. 키는 세션 설정의 keys.source가 먼저, 없으면 이 자리 키(환경 변수·기기 키 파일)
+  // 프로젝트 읽기(바깥·사람): 이 자리가 읽는 프로젝트(원천 공간)와 이 자리 선언이 같은지.
+  // 원천 정본이 neuron이면(primaryOn) neuron이 이 자리 번호로 프로젝트 DB(intent.home)를 읽는지 묻는다: 원천 키 자신을 원천에 묻지 않는다(키를 묻는 옛 원천 길이 401로 막던 것, 제보 92be33bb)
+  // @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
+  // neuron 길이 없으면 원천 키가 가리키는 공간을 원천에 묻는다. 키는 세션 설정의 keys.source가 먼저, 없으면 이 자리 키(환경 변수·기기 키 파일)
   const keyName = sessionRead.kind === "ok" ? sessionRead.config.keys?.source : undefined;
   const keyEnv = config.intent?.source.keyEnv;
-  const key = (keyName && process.env[keyName]) || (keyEnv && process.env[keyEnv]) || undefined;
-  if (!key) fail([keyName ? `세션 설정이 원천 키를 ${keyName}에 둔다고 했는데 비었어요` : config.intent ? noKeySay(config.intent.source, config.project.name) : "이 자리 선언에 원천(intent)이 없어요"]);
-  const got = await keySpaceFor(sourceOrigin, key!, config.intent?.source.kind);
-  if (got.kind === "bad") fail([`원천 키${keyName ? `(${keyName})` : ""}가 가리키는 프로젝트를 몰라요: ${got.reason}`]);
-  const space = (got as { space: { id: string; name?: string } }).space;
+  let space: { id: string; name?: string };
+  if (primaryOn) {
+    const home = config.intent?.home;
+    if (!home) fail(["이 자리 선언에 프로젝트 DB(intent.home)가 없어 neuron에 프로젝트를 물을 수 없어요"]);
+    // neuron은 책(프로젝트 DB)이 곧 공간이라 home의 공간 답은 home 자신이다: 읽을 수 있나의 증거로만 쓰고, 프로젝트(공간) id는 선언의 intent.space가 먼저(shelf new와 같은 순서)
+    const read = await primary!.primary.source.space?.(home!);
+    if (!read) fail([`neuron이 프로젝트 DB ${home}를 이 자리 번호로 읽지 못했어요(번호에 그 책을 읽을 권한이 없거나 책이 없어요)`]);
+    space = { id: config.intent?.space ?? read! };
+  } else {
+    // 정본이 neuron인데 이 문에 neuron 길이 없으면 원천 키로 선언의 원천에 묻지 않는다(rule:dna.key-no-fallback)
+    const blockedWhy = sourceBlocked(config.intent?.source);
+    if (blockedWhy) fail([blockedWhy]);
+    const key = (keyName && process.env[keyName]) || (keyEnv && process.env[keyEnv]) || undefined;
+    if (!key) fail([keyName ? `세션 설정이 원천 키를 ${keyName}에 둔다고 했는데 비었어요` : config.intent ? noKeySay(config.intent.source, config.project.name) : "이 자리 선언에 원천(intent)이 없어요"]);
+    const got = await keySpaceFor(sourceOrigin, key!, config.intent?.source.kind);
+    if (got.kind === "bad") fail([`원천 키${keyName ? `(${keyName})` : ""}가 가리키는 프로젝트를 몰라요: ${got.reason}`]);
+    space = (got as { space: { id: string; name?: string } }).space;
+  }
   const here = spacedPlaceOf(config);
   const places = executionSession.kind === "ok" && executionSession.config.hookExecution?.version === 2 ? capturedExecution?.places ?? executionPlaces(executionSession.config, { root, ...here }) : [{ root, ...here }, ...devicePlacesOf(readDevice).filter((p) => p.root !== root)];
   const named = sessionRead.kind === "ok" ? sessionRead.config.name : undefined;
   const out = {
     // 프로젝트 = 원천 공간: id가 정본, name은 원천에서 보이는 이름. 선언 이름(project.name)은 이 기기·저장소가 그 공간을 부르는 이름
     project: { space, name: named ?? null },
-    key: { from: keyName ?? keyEnv ?? null },
+    key: { from: primaryOn ? "neuron" : keyName ?? keyEnv ?? null },
     place: { root, name: config.project.name, names: config.project.names ?? [], space: here.space ?? null, matches: here.space === space.id },
     places: places.filter((p) => p.space === space.id).map((p) => ({ root: p.root, name: p.project })),
     problems: [
