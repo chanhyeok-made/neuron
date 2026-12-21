@@ -52,7 +52,7 @@ describe("세션 잇기 모듈", () => {
   });
   it("세션을 열 때 훅과 제 메모리 옮기기 훅(하네스가 제 메모리 사실을 줄 때만)과 끝낼 때 접기 훅을 내고, 지시 글은 메모리 더하는 명령만 싣는다(원천 이름을 모른다)", () => {
     const c = sessionModule.contribute(full, { secrets: { SESSION_TEST_KEY: true } } as never);
-    expect(c.setup!.hooks).toEqual([{ by: "session", judge: "memory", event: "session-start", run: `${SESSION_FILE} start`, timeoutSec: 15, }, { by: "session", judge: "memory", event: "after-edit", run: `${SESSION_FILE} mirror`, async: true, timeoutSec: 15, needs: ["edits", "memory"] }, { by: "session", judge: "memory", event: "stop", run: `${SESSION_FILE} fold`, timeoutSec: 15 },
+    expect(c.setup!.hooks).toEqual([{ by: "session", judge: "memory", event: "session-start", run: `${SESSION_FILE} start`, timeoutSec: 15, }, { by: "session", judge: "memory", event: "after-edit", run: `${SESSION_FILE} mirror`, timeoutSec: 15, needs: ["edits", "memory"] }, { by: "session", judge: "memory", event: "stop", run: `${SESSION_FILE} fold`, timeoutSec: 15 },
       // 맥락(concept:context): 원천 메모리 문서 id가 짝 맥락 책의 열쇠다
       { by: "session", judge: "memory", event: "session-start", run: `.neuron/dna/launch.mjs memory context --book ${DOC}`, timeoutSec: 15 },
       { by: "session", judge: "memory", event: "stop", run: `.neuron/dna/launch.mjs memory end --book ${DOC}`, timeoutSec: 60 }]);

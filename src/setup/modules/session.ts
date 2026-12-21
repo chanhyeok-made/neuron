@@ -116,7 +116,7 @@ export const sessionModule: DnaModule = {
     const what = [s.memory && `${c.project.name}의 프로젝트 메모리(원천 문서 ${s.memory.doc})`, s.brief && "지금 판(하는 일·최근 결과)"].filter(Boolean).join("와 ");
     const body = [
       `세션끼리는 원천으로만 이어져요. 세션을 열면 훅이 ${what}${s.brief ? "을" : "를"} 넣어요.`,
-      s.memory && `- 다음 세션이 다시 물어야 할 사실은 알게 된 그 자리에서 \`${REMEMBER_COMMAND}\`로 더해요(${REMEMBER_MAX}자까지, 같은 사실은 더하지 않고 바뀐 사실은 \`--replaces <행 id>\`, 확인한 사실은 \`--checked "<근거>"\`, 짐작은 \`--guess\`). \`[묶음]\` 줄은 \`node ${SESSION_FILE} show <행 id>\`로 펼쳐요. 규칙은 메모리에 두지 않고 원천 문서에 두고, 메모리엔 id·위치만 적어요.`,
+      s.memory && `- 다음 세션이 다시 물어야 할 사실은 알게 된 그 자리에서 \`${REMEMBER_COMMAND}\`로 더해요(${REMEMBER_MAX}자까지, 같은 사실은 더하지 않고 바뀐 사실은 \`--replaces <행 id>\`, 확인한 사실은 \`--checked "<근거>"\`, 짐작은 \`--guess\`). \`[묶음]\` 줄은 \`node ${SESSION_FILE} show <행 id>\`로 펼쳐요. 규칙은 메모리에 두지 않고 원천 문서에 두고, 메모리엔 id·위치만 적어요. 이 프로젝트의 주인이 아닌 번호의 세션이면 원천이 쓰기를 막고 주인 번호를 알려 줘요: 그 사실은 주인에게 전해요(자기 메모리에 쓴 것도 옮기기 훅이 같은 말로 알려요).`,
       // 넘기는 자리는 작업 기록 절이 정한다(원천에 작업 문서 도구가 없으면 PR 본문): 여기서 "원천의 작업 기록"이라 못 박으면 그 절과 어긋난다
       c.worklog && "- 다른 세션에 넘길 일은 대화가 아니라 작업 기록('작업 기록' 절이 말하는 곳)에 남겨요(받는 세션이 그것만 봐요).",
     ].filter(Boolean).join("\n");
@@ -862,6 +862,9 @@ async function forget(ids) {
 }
 // mirror(Claude PostToolUse 훅, Write|Edit): 에이전트 자기 메모리 폴더(…/memory/ 아래 *.md, 팀 메모리처럼 한 겹 더 들어간 것도, 저장소 밖)에 쓴 사실을 원천 메모리에 한 줄로 옮긴다.
 // 세션은 자기 메모리에 쓰라는 지시를 더 세게 받아 remember를 잊는다(2026-11-05 원천 메모리가 하루 내내 그대로, 결정 "훅이 옮기기"). 같은 사실이 있으면 더하지 않는다
+// 동기로 돈다: 백그라운드(async)면 실패 글이 다음 차례에야 가고, 머리 없는 세션(-p)은 끝날 때 도는 훅을 죽여 원천이 막은 쓰기(남의 주인 자리)가 소리 없이 버려졌다(2026-12-21 제보).
+// 쓸 수 있나는 원천만 판정한다: 막히면 그 까닭(주인 번호)을 그대로 세션에 낸다
+// @intent principle:data.fail-loudly@1 principle:code.server-judges@1
 async function mirror() {
   let input = "";
   for await (const chunk of globalThis['process'].stdin) input += chunk;
@@ -907,7 +910,7 @@ else fail("명령: start | remember [--replaces <행 id>] [--in <묶음 id>] [--
 function sessionHooks(c: DnaConfig): Hook[] {
   const s = c.session!;
   const context = s.memory ? `${SESSION_LAUNCHER_FILE} memory %s --book ${s.memory.doc}` : null;
-  return [{ by: "session", judge: "memory" as const, event: "session-start" as const, run: `${SESSION_FILE} start`, timeoutSec: 15 }, ...(s.memory ? [...(mirrorsMemory(c) ? [{ by: "session", judge: "memory" as const, event: "after-edit" as const, run: `${SESSION_FILE} mirror`, async: true, timeoutSec: 15, needs: ["edits", "memory"] as const }] : []), { by: "session", judge: "memory" as const, event: "stop" as const, run: `${SESSION_FILE} fold`, timeoutSec: 15 },
+  return [{ by: "session", judge: "memory" as const, event: "session-start" as const, run: `${SESSION_FILE} start`, timeoutSec: 15 }, ...(s.memory ? [...(mirrorsMemory(c) ? [{ by: "session", judge: "memory" as const, event: "after-edit" as const, run: `${SESSION_FILE} mirror`, timeoutSec: 15, needs: ["edits", "memory"] as const }] : []), { by: "session", judge: "memory" as const, event: "stop" as const, run: `${SESSION_FILE} fold`, timeoutSec: 15 },
     { by: "session", judge: "memory" as const, event: "session-start" as const, run: context!.replace("%s", "context"), timeoutSec: 15 },
     { by: "session", judge: "memory" as const, event: "stop" as const, run: context!.replace("%s", "end"), timeoutSec: CONTEXT_END_TIMEOUT_SEC }] : [])];
 }
