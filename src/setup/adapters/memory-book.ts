@@ -6,6 +6,7 @@
  * @intent principle:code.one-implementation@1 principle:code.server-judges@3 principle:code.ports-adapters@1 principle:code.contain-failure@1 principle:data.fail-loudly@1 rule:dna.repo-free@1
  */
 import { REMEMBER_MAX } from "../../contracts/memory";
+import { bodyLine } from "./http";
 import type { NeuronBearer } from "./neuron-source";
 
 /** 띄우는 쪽이 책 id를 넘기는 환경 변수(시작 훅과 MCP가 같은 값을 읽는다) */
@@ -29,7 +30,7 @@ function bookCall(url: string, bearer: NeuronBearer, book: string, fetcher: type
     } catch (e) { return { ok: false, why: `neuron에 닿지 못했어요: ${e instanceof Error ? e.message : String(e)}` }; }
     const text = await r.text();
     let body: unknown;
-    try { body = JSON.parse(text); } catch { return { ok: false, why: `neuron ${r.status}: ${text.slice(0, 200)}` }; }
+    try { body = JSON.parse(text); } catch { return { ok: false, why: `neuron ${r.status}: ${bodyLine(text, 200)}` }; }
     const o = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
     if (!r.ok || o.ok === false) return { ok: false, why: `neuron ${r.status}: ${typeof o.reason === "string" ? o.reason : typeof o.error === "string" ? o.error : "막혔어요"}` };
     return { ok: true, body: o };

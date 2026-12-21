@@ -37,6 +37,14 @@ describe("memoryBook", () => {
     expect(out.result.content[0]!.text).toBe("더하지 못했어요: neuron 403: 번호 책은 그 대화로 좁힌 확인표(conv)만 읽고 써요");
   });
 
+  // 2026-12-21 02:36Z neuron 502 때 기억 책과 맥락 책이 둘 다 앞단 HTML을 줄째 실어 시작 글에 같은 줄이 겹쳤다(duplicate_lines 8, 전화 대화 43a5946e66d2947a1598 차례 20)
+  it("JSON이 아닌 여러 줄 답(앞단 502 HTML)은 한 줄로 접어 싣는다: 기억·맥락이 함께 못 읽어도 시작 글에 겹친 줄이 없다", async () => {
+    const html = "<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n</body>\r\n</html>\r\n";
+    const f = (async () => new Response(html, { status: 502 })) as unknown as typeof fetch;
+    const text = startText(BOOK, await memoryBook("https://neuron.test", async () => "표", BOOK, f).read(), await contextBook("https://neuron.test", async () => "표", BOOK, f).recent());
+    expect(text).toBe(`기억 책(${BOOK})을 싣지 못했어요(세션은 이어 가요): neuron 502: <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> </body> </html>\n\n최근 맥락을 싣지 못했어요(세션은 이어 가요): neuron 502: <html> <head><title>502 Bad Gateway</title></head> <body> <center><h1>502 Bad Gateway</h1></center> </body> </html>`);
+  });
+
   it("MCP 도구는 책을 인자로 받지 않는다(띄울 때 받은 책 하나뿐)", async () => {
     const { calls, f } = fake(() => ({ status: 200, body: { ok: true, id: `${BOOK}:f-1` } }));
     const b = memoryBook("https://neuron.test", async () => "표", BOOK, f);

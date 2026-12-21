@@ -1,4 +1,4 @@
-import { type AdminView, type Can, jsonOf, type KeyBodies, type KeyGrants, type KeyWant, type SourceAdmin } from "../../frame";
+import { type AdminView, bodyLine, type Can, jsonOf, type KeyBodies, type KeyGrants, type KeyWant, type SourceAdmin } from "../../frame";
 /**
  * ikie 원천을 처음 세우는 어댑터(SourceAdmin·KeyBodies의 ikie 구현)와 그 아래 ikie 공개 API(접근 키 Bearer, IkieApi). 비밀은 조립 지점이 넘긴다.
  * ikie의 키 권한 모양(캘린더·공간·문서 권한, 설정 키 안에 드나: key-issue keyOverreach)은 이 파일만 안다: dna는 부분 이름과 권한(KeyWant)으로만 말한다.
@@ -191,7 +191,7 @@ export function httpIkieApi(origin: string, key: string): IkieApi {
       const text = await r.text().catch(() => "");
       let code: string | undefined;
       try { code = (JSON.parse(text) as { error?: unknown }).error as string | undefined; } catch { code = undefined; }
-      return { ok: false, error: `${method} ${path}: HTTP ${r.status} ${text.slice(0, 200)}`, status: r.status, ...(typeof code === "string" ? { code } : {}) };
+      return { ok: false, error: `${method} ${path}: HTTP ${r.status} ${bodyLine(text, 200)}`, status: r.status, ...(typeof code === "string" ? { code } : {}) };
     }
     const j = await jsonOf(r);
     return j.ok ? { ok: true, d: j.d as T } : { ok: false, error: `${method} ${path}: ${j.error}`, status: r.status };

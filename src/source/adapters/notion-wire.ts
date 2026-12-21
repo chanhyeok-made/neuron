@@ -55,12 +55,12 @@ export function notionStore(at: WireAt, waitMs: number): DocStore {
         const after = (Number(r.headers.get("retry-after")) || 0) * 1000;
         const ms = after || 300 * Math.min(tries + 1, 5) + Math.floor(Math.random() * 200);
         // 기한 안에 못 끝나면 바로 멈춘다: Notion이 준 기다림(Retry-After)이 기한을 넘으면 그 수를 말한다(연결 하나의 초당 요청 한도가 찼을 때)
-        if (Date.now() + ms > until) throw new Error(after ? "Notion이 HTTP " + r.status + "로 " + Math.round(after / 1000) + "초 뒤에 다시 하라고 했어요(이 연결의 요청 한도가 찼어요). 기다림 " + Math.round(wait / 1000) + "초를 넘어 쓰지 않았어요: 잠시 뒤 다시 해요" : "Notion이 " + Math.round(wait / 1000) + "초 안에 받지 않았어요(HTTP " + r.status + " " + text.slice(0, 200) + ")");
+        if (Date.now() + ms > until) throw new Error(after ? "Notion이 HTTP " + r.status + "로 " + Math.round(after / 1000) + "초 뒤에 다시 하라고 했어요(이 연결의 요청 한도가 찼어요). 기다림 " + Math.round(wait / 1000) + "초를 넘어 쓰지 않았어요: 잠시 뒤 다시 해요" : "Notion이 " + Math.round(wait / 1000) + "초 안에 받지 않았어요(HTTP " + r.status + " " + text.replace(/\s+/g, " ").trim().slice(0, 200) + ")");
         await nap(ms);
         continue;
       }
-      if (r.status < 200 || r.status >= 300) throw new Error("Notion HTTP " + r.status + " " + method + " " + path + ": " + text.slice(0, 300));
-      try { return JSON.parse(text) as T; } catch { throw new Error("Notion 답이 JSON이 아니에요: " + text.slice(0, 200)); }
+      if (r.status < 200 || r.status >= 300) throw new Error("Notion HTTP " + r.status + " " + method + " " + path + ": " + text.replace(/\s+/g, " ").trim().slice(0, 300));
+      try { return JSON.parse(text) as T; } catch { throw new Error("Notion 답이 JSON이 아니에요: " + text.replace(/\s+/g, " ").trim().slice(0, 200)); }
     }
   };
   const textOf = (p: { title?: Rich[]; rich_text?: Rich[] } | undefined) => (p?.title ?? p?.rich_text ?? []).map((x) => x.plain_text ?? x.text?.content ?? "").join("");

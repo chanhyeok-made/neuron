@@ -33,8 +33,8 @@ export function sqlStore(at: WireAt, waitMs: number): DocStore {
     if (r.status === 401 || r.status === 403) throw { wire: { error: "HTTP " + r.status, text, refused: true } };
     if (r.status < 200 || r.status >= 300) throw new Error("HTTP " + r.status + " " + text.replace(/\s+/g, " ").trim().slice(0, 300)); // 본문은 한 줄로(neuronAnswerOf와 같은 까닭)
     let j: { baton?: unknown; base_url?: unknown; results?: unknown };
-    try { j = JSON.parse(text); } catch { throw new Error("Hrana 답이 JSON이 아니에요: " + text.slice(0, 200)); }
-    if (!Array.isArray(j.results) || j.results.length !== requests.length) throw new Error("Hrana 답 모양이 아니에요(results가 요청 수와 달라요): " + text.slice(0, 200));
+    try { j = JSON.parse(text); } catch { throw new Error("Hrana 답이 JSON이 아니에요: " + text.replace(/\s+/g, " ").trim().slice(0, 200)); }
+    if (!Array.isArray(j.results) || j.results.length !== requests.length) throw new Error("Hrana 답 모양이 아니에요(results가 요청 수와 달라요): " + text.replace(/\s+/g, " ").trim().slice(0, 200));
     baton = typeof j.baton === "string" ? j.baton : null;
     if (typeof j.base_url === "string" && j.base_url) base = j.base_url.replace(/\/+$/, "");
     return j.results as Result[];

@@ -45,13 +45,23 @@ export function limiter(n: number): <T>(job: () => Promise<T>) => Promise<T> {
 export const bearer = (key: string): Record<string, string> => key ? { authorization: `Bearer ${key}` } : {};
 
 /**
+ * 답 본문 → 실패 글에 싣는 한 줄(순수): 빈칸·줄바꿈을 한 칸으로 접고 max자까지. 실패 글은 시작 글·알림에 한 줄로 실리는데, 앞단이 준 여러 줄 HTML(502)이
+ * 그대로 실리면 시작 글에 같은 줄이 겹친다(2026-12-20 neuron 원천 길, 2026-12-21 02:36Z 기억·맥락 책 길 duplicate_lines 8, 전화 대화 43a5946e66d2947a1598 차례 20).
+ * 시작 훅 스크립트에 글로 옮겨 싣는 함수(neuronAnswerOf·sql-wire)는 이 함수를 부르지 못해 같은 접기를 제 안에 둔다
+ * @intent principle:meta.fix-at-source@1
+ */
+export function bodyLine(text: string, max: number): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/**
  * 잠깐 막힌 답(408·429·5xx)을 누가 냈는지 가릴 머리글(한도·앞단): 원천 앱인지 앞단(CDN·방화벽)인지는 머리글과 본문 모양으로 가른다(2026-11-12 원천 주인 답, 대화 803b8a29).
  * 실패 글에 그대로 실어 시작 글·막힘 기록(사본 자리의 blocked.log)에 남긴다
  */
 const DIAGNOSTIC = /^(retry-after|ratelimit.*|x-ratelimit.*|x-vercel-id|x-vercel-mitigated|x-vercel-cache|server|cf-ray|via)$/i;
 export async function blockedSay(r: Response): Promise<string> {
   const heads = [...r.headers].filter(([k]) => DIAGNOSTIC.test(k)).map(([k, v]) => `${k}: ${v}`);
-  const body = (await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 120);
+  const body = bodyLine(await r.text().catch(() => ""), 120);
   return [heads.join(", "), body ? `본문 ${body}` : ""].filter(Boolean).join("; ");
 }
 

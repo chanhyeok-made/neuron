@@ -10,6 +10,6 @@ export type {
   ProposalBox, ReadFailure, Result, Source, SourceAdmin, SourceConfig, SourceKind, SourceSpace, SourceStore, SourceWire, WireAnswer, WireAt, WireField,
 } from "../contracts/source";
 export type { DocStore, StoreDoc, StoreOf } from "./adapters/store-wire";
-export { bearer, blockedSay, causeOf, CONCURRENCY, getRetry, jsonOf, limiter, ROWS_PAGE, TIMEOUT } from "./adapters/http";
+export { bearer, blockedSay, bodyLine, causeOf, CONCURRENCY, getRetry, jsonOf, limiter, ROWS_PAGE, TIMEOUT } from "./adapters/http";
 export type { FeedbackInbox } from "../feedback/ports";
 export { sourceInbox } from "../feedback/adapters/source";

@@ -69,7 +69,7 @@
 - `PART_LABELS` — 프로젝트 부분마다 원천 행의 종류 칸에 적는 이름이에요(제보는 "제보").
 - `isRetired` — 원천 항목이 걷은(state retired) 것인지 가리는 판정 하나예요. 표를 읽는 길은 모두 이것으로 걷은 행을 건너요.
 - `sourceProposals` — 집의 부분에 있는 제안함이에요. 원천 포트 위에서 돌아요.
-- `bearer`, `blockedSay`, `causeOf`, `getRetry`, `jsonOf` — HTTP 원천 구현의 받침이에요. 키 머리, 막힌 까닭, 실패 갈래, 다시 읽기, JSON 읽기예요.
+- `bearer`, `blockedSay`, `bodyLine`, `causeOf`, `getRetry`, `jsonOf` — HTTP 원천 구현의 받침이에요. 키 머리, 막힌 까닭, 실패 글에 싣는 답 본문 한 줄, 실패 갈래, 다시 읽기, JSON 읽기예요.
 - `CONCURRENCY`, `limiter`, `ROWS_PAGE`, `TIMEOUT` — HTTP 원천 구현이 지키는 동시 수, 한 쪽 행 수, 시간 상한이에요.
 - `FeedbackInbox`, `sourceInbox` — 제보 받는 함의 계약과, 원천 위의 구현이에요.
 
