@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
 import type { AssertionCheck } from "./assertion";
 import { door } from "./door";
-import { httpServer, slowLine } from "./http";
+import { httpServer, sharedLookups, slowLine } from "./http";
+import type { IncomingMessage } from "node:http";
 import { migrate } from "./migrate";
 
 const engine = ENGINES.find((e) => e.name === "pglite")!;
@@ -55,6 +56,19 @@ describe("HTTP 부르는 쪽", () => {
     const items = (await (await call(serviceKey, "GET", "/v1/items")).json()) as { items: { id: string; body: { values?: Record<string, unknown> } }[] };
     expect(items.items.find((i) => i.id === "bundle-1")?.body.values?.["묶는 것"]).toEqual(["fact-1", "fact-2"]);
     expect((await put({ "묶는 것": [{ title: "id 없음" }] })).status).toBe(400);
+  });
+});
+
+describe("부르는 쪽 찾기 나눠 받기", () => {
+  const req = (auth: string | undefined, org?: string) => ({ headers: { ...(auth ? { authorization: auth } : {}), ...(org ? { "neuron-org": org } : {}) } }) as IncomingMessage;
+  it("같은 Bearer·조직으로 동시에 온 찾기는 한 번만 돌고, 끝난 뒤나 다른 조직·쿠키는 따로 돈다", async () => {
+    const shared = sharedLookups();
+    let runs = 0;
+    const find = async () => { runs++; await new Promise((ok) => setTimeout(ok, 5)); return "c"; };
+    await Promise.all([shared(req("Bearer t"), find), shared(req("Bearer t"), find), shared(req("Bearer t"), find)]);
+    expect(runs).toBe(1);
+    await Promise.all([shared(req("Bearer t"), find), shared(req("Bearer t", "org-b"), find), shared(req(undefined), find), shared(req(undefined), find)]);
+    expect(runs).toBe(5);
   });
 });
 

@@ -129,6 +129,26 @@ async function callerOf(d: Door, check: AssertionCheck | undefined, login: Login
   return r.ok ? r.caller : r.reason;
 }
 
+/**
+ * 같은 Bearer 값(과 고른 조직)의 부르는 쪽 찾기가 이미 돌고 있으면 그 결과를 같이 받는다. 끝나면 곧 잊어서(기억해 두지 않아서) 판정이 늦게 바뀌지 않는다.
+ * 세션 하나가 띄울 때 같은 확인표로 원천 여럿을 한꺼번에 부르는데, 부름마다 찾기가 DB 거래 여러 개를 따로 잡아 연결 풀(10)을 기다렸다.
+ * 그래서 열쇠 단계만 1초를 넘었다(운영 2026-12-20 10:34Z·13:22Z, 열쇠 1~2초·읽기 0.1초)
+ */
+export function sharedLookups() {
+  const running = new Map<string, Promise<Caller | string>>();
+  return (req: IncomingMessage, find: () => Promise<Caller | string>): Promise<Caller | string> => {
+    const raw = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
+    if (!raw) return find();
+    const org = req.headers["neuron-org"];
+    const key = `${raw}\u0000${typeof org === "string" ? org : ""}`;
+    const now = running.get(key);
+    if (now) return now;
+    const p = find().finally(() => running.delete(key));
+    running.set(key, p);
+    return p;
+  };
+}
+
 /** 사람 로그인을 여는 길(GET, 발급자로 302) */
 export const LOGIN_PATH = "/web/auth/login";
 /** 로그인한 사람이 새 조직을 만드는 길(POST { name }, neuron-web 머리) */
@@ -252,6 +272,7 @@ export async function warmItems(d: Door): Promise<number> {
 /** ready: 준비됐나(문의 readinessProbe가 /healthz로 본다). 아니면 /healthz는 503이라 문이 이 파드에 부름을 보내지 않는다 */
 export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }, log: (line: string) => void = console.log, ready: () => boolean = () => true): Server {
   const counted = counter();
+  const sharedCaller = sharedLookups();
   return createServer(async (req, res) => {
     const t0 = performance.now();
     let path = "?";
@@ -278,7 +299,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (!t.ok) return tooMany(res, t.retryAfter);
       }
       if (await serveLogin(d, login, url, req, res, log)) return;
-      const caller = await step("열쇠", () => callerOf(d, check, login, req));
+      const caller = await step("열쇠", () => sharedCaller(req, () => callerOf(d, check, login, req)));
       // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버).
       // 로그인 세션의 번호가 어느 조직에도 없으면 새 조직을 만드는 길도 알린다
       if (typeof caller === "string") {
