@@ -852,11 +852,23 @@ const judge = async (name, f) => (await ownOf(JUDGES, name)?.(f)) ?? { kind: "no
 // 죽은 곳(entry)을 재고, 기다리는 시작 훅이면 아직 증거를 쓰지 않았을 때 증거 대신 .fail을 남기고(띄운 쪽이 그 시도의 까닭을 본다) 세션에 한 줄 알린다.
 // 2026-11-16 전수 점검: catch {}가 삼켜 재기·증거·알림 어디에도 남지 않았다
 let proofTried = false, spoke = false;
+// 시작의 두 줄 잇기: 두 줄을 함께 띄우는 하네스(splitsAsync, Claude)는 기다리는 시작 훅(먼저 혼자 도는 세우기가 입구·훅 표를 지금 판으로 바꾼다)과
+// 따로 도는 시작 훅(session.started를 내는 start 등)을 같은 때에 띄운다. 따로 도는 줄이 바뀌기 전 입구로 돌아, 오래 쉰 일터를 다시 띄우면 시작 사건이 옛 판으로 나갔다.
+// 그래서 기다리는 줄이 끝나면 표시를 남기고, 따로 도는 줄은 그 표시(같은 입력·같은 자리의 지문)를 상한까지 기다린 뒤 훅 표를 읽어 띄운다(띄우는 자식은 새 입구를 읽는다)
+const startDoneFile = () => join(tmpdir(), "dna-start-done-" + createHash("sha256").update(resolve(root) + "\\n" + JSON.stringify(input)).digest("hex").slice(0, 24));
+const START_DONE_WAIT_MS = 90000; // 기다리는 시작 줄의 한도 안(세우기 60초 + 다른 시작 훅): 넘으면 기다리지 않고 띄운다(지난 모양)
+function markStartDone() { try { writeFileSync(startDoneFile(), ""); } catch {} }
+async function awaitStartDone() {
+  const f = startDoneFile(), outer = hookOuterOf(env, globalThis['performance'].timeOrigin), until = Math.min(Clock.now() + START_DONE_WAIT_MS, outer === null ? Infinity : outer - 15000);
+  while (!existsSync(f) && Clock.now() < until) await new Promise((r) => later(r, 100));
+  try { rmSync(f, { force: true }); } catch {}
+}
 async function entryCrashed(e) {
   const hz = mode === ${JSON.stringify(PLACE_HOOKS_MODE)} ? HARNESS_HOOKS[argv[3]] : undefined;
   const starting = !!hz && argv[5] !== "async" && argv[4] === hz.startEvent;
   const moment = starting ? "session-start" : ownOf(MODE_MOMENTS, mode);
   try { queue([stamp({ kind: "hook.ran", hook: moment && C.shape.types.hook.of.includes(moment) ? moment : "other", verdict: "none", judges: [hz ? "place-hooks" : /^[a-z][a-z0-9.-]{0,60}$/.test(mode ?? "") ? mode : "other"], crashed: "entry", ...turnTrace() })]); } catch {}
+  if (starting && hz.splitsAsync) markStartDone();
   if (starting && !proofTried) try { await proveStart(argv[3], [{ hook: "place-hooks", code: null }]); } catch {}
   if (starting && !spoke) try { const o = runtimeOf(argv[3], HARNESS_TABLE).outputOf("session-start", { kind: "context", text: "dna 자리 훅이 예외로 멈춰 이 자리(" + C.project + ")의 시작 글을 싣지 못했어요(" + String(e?.message ?? e).split("\\n")[0].slice(0, 200) + "). 세션은 막지 않았어요: 되풀이되면 dna에 제보해요(${DNA_CLI} feedback --to dna)" }); if (o) say(o); } catch {}
 }
@@ -871,7 +883,9 @@ if (hook) {
       const ledger = starting ? openLedger() : null;
       // 저장소 이름은 띄우기 전에 한 번 물어 둔다: 사건을 찍는 자식 입구마다 git을 다시 띄우지 않고 물려받는다(멈춤 한 번에 git 15개)
       if (hz) repoOf();
+      if (hz?.splitsAsync && bg && event === hz.startEvent) await awaitStartDone();
       const outs = (await hz?.run(event, bg)) ?? [];
+      if (starting && hz.splitsAsync) markStartDone();
       // 증거는 훅 글보다 먼저 쓴다: 하네스가 글을 받아 모델을 움직이기 전에 증거가 있어야 띄운 쪽이 첫 움직임 전에 볼 수 있다
       if (hz && !bg && event === hz.startEvent && startProofFor(argv[3], HARNESS_TABLE)) { const ms = Clock.now() - t0; proofTried = true; await proveStart(argv[3], outs); measureStart(outs, ms); } // 잰 때는 훅만(.open 기다림은 빼고)
       const o = starting ? windowStart(mergeHookOutputs(event, outs)) : mergeHookOutputs(event, outs);

@@ -255,8 +255,9 @@ async function hoistClaude(dispatcher) {
   say("Claude 사용자 설정에 기기 디스패처를 달았어요: " + to + " → " + dispatcher);
   return { ok: true, sealed: [{ path: to, what: "claude-code 사용자 설정(dna 훅 줄)" }] };
 }
-// 하네스 표의 한 줄: 저장소 훅 파일(Claude 어댑터가 만든다), 그 훅 명령을 이 자리에서 돌릴 글로(옮겨 단 훅의 건너뛰기를 뗀다), 이 기기에 있나(사용자 설정은 늘 써 볼 수 있다), 올리기, 세션 시작 때의 이름(시작 훅 증거가 본다)
-const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/settings.local.json", bare: hoistFree, found: () => true, hoist: hoistClaude, startEvent: CLAUDE_EVENTS["session-start"], stopEvent: CLAUDE_EVENTS.stop, run: (event, bg) => runClaude(root, event, bg, env.DNA_SESSION_DIR ?? env.CLAUDE_PROJECT_DIR ?? ""), turnLog: claudeTurnLogOf };
+// 하네스 표의 한 줄: 저장소 훅 파일(Claude 어댑터가 만든다), 그 훅 명령을 이 자리에서 돌릴 글로(옮겨 단 훅의 건너뛰기를 뗀다), 이 기기에 있나(사용자 설정은 늘 써 볼 수 있다), 올리기,
+// 따로 도는 훅(async)을 기다리는 훅과 다른 줄로 함께 띄우나(splitsAsync: 자리 입구가 시작 때 두 줄을 차례로 잇는다), 세션 시작 때의 이름(시작 훅 증거가 본다)
+const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/settings.local.json", bare: hoistFree, found: () => true, hoist: hoistClaude, splitsAsync: true, startEvent: CLAUDE_EVENTS["session-start"], stopEvent: CLAUDE_EVENTS.stop, run: (event, bg) => runClaude(root, event, bg, env.DNA_SESSION_DIR ?? env.CLAUDE_PROJECT_DIR ?? ""), turnLog: claudeTurnLogOf };
 `;
 /**
  * Claude Code가 돌 때 쓰는 것(깐 하네스 표의 한 줄): 훅 입출력이 틀의 훅 글 모양(Claude 모양) 그대로라 그 번역을 쓴다.
