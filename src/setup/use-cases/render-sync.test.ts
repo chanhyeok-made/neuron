@@ -149,6 +149,15 @@ describe("renderSync", () => {
     expect(items.get("h1")?.body).toEqual({ revision: 1, body: "", parent: null });
     expect(items.get("r1")).toEqual({ id: "r1", kind: "doc", line: "neuron 제목", body: { revision: 7, body: "neuron 글", parent: "h1", row: { 이름: "rules" } } });
   });
+  it("읽은 쪽이 위 문서를 모른다고(null) 답해도 neuron에 있던 위·행 값·차례는 지우지 않는다(0.641.0 시작 훅 들이기가 .dna 아래 위를 지움, 2026-12-21 review)", async () => {
+    const { s, items, log } = store();
+    const c = config({ docs: [{ topic: "rules", doc: "r1" }], changelog: undefined });
+    items.set("r1", { id: "r1", kind: "doc", line: "규칙", body: { revision: 1, body: "글", parent: "h1", row: { 이름: "rules" }, order: 0 } });
+    const neuronLike: DocSource = { read: async (id: string) => ({ ok: true, title: id === "r1" ? "규칙" : ".dna", revision: id === "r1" ? 1 : 2, body: id === "r1" ? "글" : "", parent: null }) } as DocSource;
+    expect(await renderSync(c, neuronLike, s, copies)).toMatchObject({ ok: true });
+    expect(items.get("r1")?.body).toEqual({ revision: 1, body: "글", parent: "h1", row: { 이름: "rules" }, order: 0 });
+    expect(log).not.toContain("item r1");
+  });
   it("프로젝트 목록을 들이는 자리는 목록의 선반 행이 가리키는 선반 .dna와 그 부분도 neuron에 없으면 들인다(선반 자리 배움, 2026-12-20)", async () => {
     if (!ORG_RULE_DOCS.length) return;
     const { s, items, log } = store();

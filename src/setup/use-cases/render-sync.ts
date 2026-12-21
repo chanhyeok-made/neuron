@@ -120,9 +120,22 @@ async function lostParents(parts: readonly SyncPart[], present: readonly ItemOut
 }
 
 /**
+ * 머리를 다시 쓸 때 읽은 쪽이 위 문서를 모른다고(null·없음) 답하면 neuron에 있던 위(parent)·위 데이터베이스의 행 값(row)·차례(order)를 지우지 않고 둔다(principle:data.no-loss).
+ * neuron 원천 길은 맨 위 문서(.dna) 아래 문서의 위를 null로 답해서(store-wire docParent), 0.641.0부터 시작 훅의 들이기(render compare)가 neuron을 읽어 neuron에 되쓰며
+ * .dna 아래 규칙·맥락·작업 기록의 위를 세션마다 지웠다: 받는 자리가 부분을 못 찾아 규칙이 빠졌다(2026-12-21 review, 대화 3a97d9568d20157f0b41, 제보 3bd93d9a)
+ */
+function keptParent(it: ItemOut, was: ItemOut | undefined): ItemOut {
+  if (!was || (it.kind !== DOC_KIND && it.kind !== MEMORY_BOOK_KIND)) return it;
+  const b = it.body as DocHeadBody, w = was.body as DocHeadBody;
+  if (b.parent || !w.parent) return it;
+  return { ...it, body: { ...b, parent: w.parent, ...(!b.row && w.row ? { row: w.row } : {}), ...(w.order !== undefined ? { order: w.order } : {}) } };
+}
+const sameItem = (a: ItemOut, b: ItemOut) => a.kind === b.kind && a.line === b.line && canon(a.body) === canon(b.body);
+
+/**
  * bundled: 꾸러미 파일 읽기(전역 문서 사본을 싣나 보려고, Ports.bundled).
- * declared: 쓰기 정본이 neuron인 자리(걸음 8, 문이 원천 포트에 neuron 길을 씌웠을 때)만 준다. 선언의 원천(같은 키, neuron 길을 씌우지 않음)이다.
- * 그때 source는 neuron 자신이라 neuron에 아직 없는 문서를 들일 길이 없었다: 머리 항목이 neuron에 없는 문서만 선언의 원천에서 읽어 처음 들인다.
+ * declared: 쓰기 정본이 neuron인 자리(걸음 8, 문이 원천 포트에 neuron 길을 씌웠을 때)만 준다. 그때 source는 neuron 자신이라, 머리 항목이 neuron에 없는 문서만 declared에서 읽어 처음 들인다.
+ * 0.641.0부터 선언의 원천 길은 걷혀 문은 neuron 길 자신을 준다: 이미 있는 문서는 다시 쓰지 않고, neuron에 없는 문서는 못 읽은 것으로 알린다(principle:data.fail-loudly).
  * shelfAt: 선반 .dna 하나의 프로젝트 DB(withListedShelves, 프로젝트 목록을 들이는 자리만 쓴다).
  * 이미 있는 문서는 neuron이 정본이라 읽지도 쓰지도 않는다(선언의 원천으로 덮지 않는다, principle:data.no-loss. neuron에서 읽어 neuron에 되쓰면 관계 칸 모양이 달라 메모리 길이 400으로 멈췄다)
  */
@@ -147,7 +160,8 @@ export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronS
   const plan = syncPlan(parts, docs, before, linksByFrom(lines));
   const n = { written: 0, linksAdded: 0, linksRemoved: 0 };
   for (const p of plan.puts) {
-    if (p.item) { await store.putItem(p.item, WHY); n.written++; }
+    const item = p.item ? keptParent(p.item, before.get(p.id)) : null;
+    if (item && !(before.get(p.id) && sameItem(before.get(p.id)!, item))) { await store.putItem(item, WHY); n.written++; }
     if (p.links) { const r = await store.putLinks(p.id, p.links, WHY); n.linksAdded += r.added; n.linksRemoved += r.removed; }
   }
   for (const it of parents) await store.putItem(it, `${WHY}: 잃은 위 문서 되찾기`);
