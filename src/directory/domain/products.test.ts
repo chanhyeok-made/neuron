@@ -135,3 +135,28 @@ describe("owner --json (기계가 읽는 주인 찾기)", () => {
     expect(!r.ok && r.error).toContain("하나가 아니에요");
   });
 });
+
+describe("옛 이름", () => {
+  const renamed = table(["망", { 주인: "a", "옛 이름": "전화망, 우편" }], ["생성기", { 주인: "b", "기대는 제품": "전화망" }]);
+  it("기대는 제품에 옛 이름으로 적힌 것을 지금 이름으로 읽는다", () => {
+    expect(productProblems(renamed)).toEqual([]);
+    expect(renamed[1]).toMatchObject({ relies: ["망"] });
+    expect(renamed[0]).toMatchObject({ former: ["전화망", "우편"] });
+  });
+  it("옛 이름으로도 찾고(--json도), 기대는 쪽이 그대로 보인다", () => {
+    expect(findProducts(renamed, "전화망", { exact: true }).map((p) => p.name)).toEqual(["망"]);
+    const r = ownersJsonOf(findProducts(renamed, "우편", { exact: true }), "우편", renamed, HINT);
+    expect(r.ok && r.json.products[0]).toMatchObject({ name: "망", former: ["전화망", "우편"], users: [{ name: "생성기", owner: "b" }] });
+    expect(renderOwners(findProducts(renamed, "전화망"), "전화망", renamed, HINT)).toContain("옛 이름: 전화망, 우편");
+  });
+  it("옛 이름이 다른 이름과 겹치면 표의 문제다", () => {
+    expect(productProblems(table(["망", { 주인: "a", "옛 이름": "생성기" }], ["생성기", { 주인: "b" }])).join()).toContain("옛 이름 \"생성기\"");
+  });
+  it("기계 사본에 옛 이름이 실리고, 거꾸로 읽어도 같다", () => {
+    const r = productsJsonOf("src", 1, renamed);
+    expect(r.ok && r.json.products[0]).toMatchObject({ name: "망", former: ["전화망", "우편"] });
+    expect(r.ok && r.json.products[1]).toMatchObject({ relies: ["망"] });
+    expect(r.ok && productsOfJson(r.json)[0]).toMatchObject({ former: ["전화망", "우편"] });
+    expect(renderProductsCopy(renamed)).toContain("- 옛 이름: 전화망, 우편");
+  });
+});

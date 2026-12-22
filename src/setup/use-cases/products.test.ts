@@ -64,6 +64,23 @@ describe("editProduct", () => {
     expect((await editProduct(s, ref, { kind: "set", product: "없음", field: "주인", value: "a" })).ok).toBe(false);
     expect((await editProduct(s, ref, { kind: "set", product: "Orchard", field: "담당자", value: "a" })).ok).toBe(false);
   });
+  it("이름을 바꾸면 지금 이름이 옛 이름 칸에 남고, 옛 이름으로 적은 기댐·고침이 그대로 같은 행을 가리킨다", async () => {
+    const { s, ref } = await table();
+    const r = await editProduct(s, ref, { kind: "rename", product: "전화망", to: "망" }, s);
+    expect(r.ok && r.say).toContain('"전화망" → "망"');
+    expect(await valuesOf(s, ref, "망")).toMatchObject({ "옛 이름": "전화망" });
+    expect((await editProduct(s, ref, { kind: "set", product: "전화망", field: "맡은 것", value: "글 길" })).ok).toBe(true);
+    expect(await valuesOf(s, ref, "망")).toMatchObject({ "맡은 것": "글 길" });
+    expect((await editProduct(s, ref, { kind: "set", product: "Orchard", field: "주인", value: "b2" })).ok).toBe(true);
+    expect((await editProduct(s, ref, { kind: "rename", product: "망", to: "전화망" }, s)).ok).toBe(true);
+    expect(await valuesOf(s, ref, "전화망")).toMatchObject({ "옛 이름": "망" });
+  });
+  it("이름 바꾸기는 다른 이름과 겹치거나 제목을 쓸 길이 없으면 쓰지 않는다", async () => {
+    const { s, ref } = await table();
+    expect((await editProduct(s, ref, { kind: "rename", product: "전화망", to: "Orchard" }, s)).ok).toBe(false);
+    expect((await editProduct(s, ref, { kind: "rename", product: "전화망", to: "망" })).ok).toBe(false);
+    expect(await valuesOf(s, ref, "전화망")).toBeDefined();
+  });
 });
 
 describe("planProductEdit", () => {

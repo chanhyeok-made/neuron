@@ -37,14 +37,15 @@ export const PRODUCT_KEYS = {
   resources: { field: "자원과 고치는 길", meaning: "쓰는 자원과 고칠 때 누구에게 무엇으로 부탁하나(빈 글일 수 있다)" },
   expected: { field: "기대 역할", meaning: "사람이 기대한다고 말한 일, 끝에 (말한 사람 YYYY-MM-DD) 꼬리표. 없으면 칸이 없다" },
   guess: { field: "기대 역할 추측", meaning: "에이전트의 짐작, 끝에 (짐작한 쪽 YYYY-MM-DD) 꼬리표. 없으면 칸이 없다" },
+  former: { field: "옛 이름", meaning: "이 제품의 예전 이름들. 찾기·기대는 제품·고치기에서 지금 이름과 같이 이 행을 가리킨다(이름을 바꿔도 옛 이름으로 부르던 쪽이 깨지지 않게). 없으면 칸이 없다" },
 } as const;
 export type ProductKey = keyof typeof PRODUCT_KEYS;
 
 /** 원천 표의 칸 이름(영문 열쇠 → 한글 칸). 표 DB의 칸과 사람이 읽는 사본의 줄 이름이 같다 */
-export const PRODUCT_FIELDS = { does: "맡은 것", owner: "주인", projects: "속한 프로젝트", relies: "기대는 제품", resources: "자원과 고치는 길", expected: "기대 역할", guess: "기대 역할 추측" } as const satisfies { [K in Exclude<ProductKey, "id" | "name">]: (typeof PRODUCT_KEYS)[K]["field"] };
+export const PRODUCT_FIELDS = { does: "맡은 것", owner: "주인", projects: "속한 프로젝트", relies: "기대는 제품", resources: "자원과 고치는 길", expected: "기대 역할", guess: "기대 역할 추측", former: "옛 이름" } as const satisfies { [K in Exclude<ProductKey, "id" | "name">]: (typeof PRODUCT_KEYS)[K]["field"] };
 
 /** 기계 사본의 제품 한 줄 */
-export type DirectoryProduct = { id: string; name: string; owner: string; relies: string[]; projects: string[]; does?: string; resources?: string; expected?: string; guess?: string };
+export type DirectoryProduct = { id: string; name: string; owner: string; relies: string[]; projects: string[]; does?: string; resources?: string; expected?: string; guess?: string; former?: string[] };
 /** 기계 사본 전체 */
 export type ProductsJson = { format: number; source: string; revision: number; products: DirectoryProduct[] };
 
@@ -61,7 +62,7 @@ export function parseProductsJson(text: string | null): { ok: true; json: Produc
   if (typeof o.source !== "string" || !Array.isArray(o.products)) return { ok: false, error: `${PRODUCTS_JSON}의 모양이 형식 ${PRODUCTS_FORMAT}과 달라요` };
   const str = (x: unknown) => typeof x === "string";
   const strs = (x: unknown) => Array.isArray(x) && x.every(str);
-  const bad = o.products.findIndex((p) => !p || !str(p.id) || !str(p.name) || !str(p.owner) || !strs(p.relies) || !strs(p.projects) || (["does", "resources", "expected", "guess"] as const).some((k) => p[k] !== undefined && !str(p[k])));
+  const bad = o.products.findIndex((p) => !p || !str(p.id) || !str(p.name) || !str(p.owner) || !strs(p.relies) || !strs(p.projects) || (["does", "resources", "expected", "guess"] as const).some((k) => p[k] !== undefined && !str(p[k])) || (p.former !== undefined && !strs(p.former)));
   if (bad >= 0) return { ok: false, error: `${PRODUCTS_JSON}의 products[${bad}] 모양이 형식 ${PRODUCTS_FORMAT}과 달라요(id·name·owner는 글, relies·projects는 글 목록)` };
   return { ok: true, json: o as ProductsJson };
 }
@@ -69,11 +70,11 @@ export function parseProductsJson(text: string | null): { ok: true; json: Produc
 /**
  * 주인 찾기의 답 모양 형식 1(`dna owner <말> --json`과 `dna-owner <말> --json`이 같은 것을 낸다).
  * { "format": 1, "query": "<말>", "products": [{ "name", "owner": "<번호 하나>", "does", "resources", "projects": [..], "relies": ["<기대는 제품 이름>"..],
- *   "users": [{ "name": "<이 제품에 기대는 제품>", "owner": "<그 주인 번호>" }..], "expected"?, "guess"? }] }
- * 말과 이름·주인 번호가 통째로 같은 것(대소문자 무시)만 답한다. 판 규칙은 기계 사본과 같다
+ *   "users": [{ "name": "<이 제품에 기대는 제품>", "owner": "<그 주인 번호>" }..], "expected"?, "guess"?, "former"?: ["<옛 이름>"..] }] }
+ * 말과 이름·옛 이름·주인 번호가 통째로 같은 것(대소문자 무시)만 답한다. 판 규칙은 기계 사본과 같다
  */
 export const OWNERS_FORMAT = 1;
-export type OwnersJson = { format: number; query: string; products: { name: string; owner: string; does: string; resources: string; projects: string[]; relies: string[]; users: { name: string; owner: string }[]; expected?: string; guess?: string }[] };
+export type OwnersJson = { format: number; query: string; products: { name: string; owner: string; does: string; resources: string; projects: string[]; relies: string[]; users: { name: string; owner: string }[]; expected?: string; guess?: string; former?: string[] }[] };
 
 /** 읽는 쪽 한 줄의 모양: 누가(표의 제품 이름), 어떤 길로, 어느 모양(기계 사본·주인 찾기 답)의 어떤 칸을. 실제 목록은 쓰는 조직의 층에 둔다(틀은 조직의 제품 이름을 모른다) */
 export type DirectoryReader = { who: string; way: string; reads: "products.json" | "owners.json"; keys: readonly string[] };
