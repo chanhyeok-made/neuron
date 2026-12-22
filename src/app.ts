@@ -20,7 +20,7 @@ import { sourceInbox } from "./feedback/adapters/source";
 import type { FeedbackInbox } from "./feedback/ports";
 import { httpRemote } from "./setup/adapters/http";
 import { itemsPath } from "./setup/domain/neuron-rows";
-import { type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
+import { bearerOfOrg, type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
 import type { Source } from "./contracts/source";
 import { neuronSend } from "./source/adapters/neuron-wire";
 import { type StoreAt, storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
@@ -90,14 +90,15 @@ export function neuronAccessFor(env: Env, scope: "read" | "write", keyEnv?: stri
     const url = env.NEURON_SERVICE_URL ?? n?.url, key = env[keyEnv];
     if (!url) return { error: "NEURON_SERVICE_URL도 조직 값 neuron.url도 없어요" };
     if (!key) return { error: `${keyEnv}가 없어요` };
-    return { url, bearer: async () => key };
+    // 주소를 바꾼 시험 서버(NEURON_SERVICE_URL)에는 조직 값의 neuron 조직이 뜻이 없어 싣지 않는다
+    return { url, bearer: bearerOfOrg(async () => key, env.NEURON_SERVICE_URL ? undefined : n?.org) };
   }
   if (!n) return { error: "조직 값에 neuron(주소·aud)이 없어요: 조직 값에 neuron 칸을 줘요(docs/README.md)" };
   const names = assembly().phone.env, url = env[names.assertionUrl], key = env[names.assertionKey];
   // 확인표 없는 문(CI·사람 손)은 서비스 열쇠 NEURON_KEY로 든다(확인표가 있으면 늘 확인표: 실패해도 열쇠로 돌아가지 않는다)
   if ((!url || !key) && env[NEURON_KEY_ENV]) return neuronAccessFor(env, scope, NEURON_KEY_ENV);
   if (!url || !key) return { error: `${names.assertionUrl}·${names.assertionKey}도 ${NEURON_KEY_ENV}도 없어요: 자리는 전화망 확인표 열쇠를 세션에 줘요(자리 주인에게 neuron aud 허락을 부탁해요), CI·손은 neuron 읽기 열쇠를 ${NEURON_KEY_ENV}로 줘요` };
-  return { url: n.url, bearer: assertionBearer({ url, key, aud: n.aud, scope }) };
+  return { url: n.url, bearer: bearerOfOrg(assertionBearer({ url, key, aud: n.aud, scope }), n.org) };
 }
 
 /** neuron 원천(읽기만): 모으기·모듈이 지금 원천과 같은 코드로 돈다 */
@@ -148,7 +149,7 @@ export function neuronStoreSourceFor(env: Env, why?: string, keyEnv?: string): (
 function neuronStoreAtFor(env: Env, why?: string, keyEnv?: string): StoreAt | { error: string } {
   const a = neuronAccessFor(env, "write", keyEnv);
   if ("error" in a) return a;
-  const send: StoreSend = async (at, call, waitMs) => neuronSend({ ...at, key: await a.bearer() }, call, waitMs);
+  const send: StoreSend = async (at, call, waitMs) => neuronSend({ ...at, key: await a.bearer(), conf: { ...at.conf, ...(a.bearer.org ? { org: a.bearer.org } : {}) } }, call, waitMs);
   return { send, at: { where: a.url, conf: why ? { why } : {} }, waitMs: 0, name: "neuron 원천" };
 }
 

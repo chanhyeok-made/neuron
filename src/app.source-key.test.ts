@@ -148,4 +148,27 @@ describe("neuronAccessFor", () => {
     expect("url" in s && s.url).toBe("https://local.test");
     expect("bearer" in s && await s.bearer()).toBe("svc");
   });
+
+  it("조직 값의 neuron.org를 모든 부름(읽기·원천 길)에 neuron-org 머리로 싣는다: 다른 조직의 번호·열쇠면 neuron이 막는다. 주소를 바꾼 시험 서버에는 싣지 않는다", async () => {
+    const { neuronDocsFor, neuronStoreSourceFor } = await import("./app");
+    const { ORG } = await import("./contracts/org");
+    expect(ORG.neuron?.org).toBe("example");
+    const seen: { url: string; org: string | undefined }[] = [];
+    vi.stubGlobal("fetch", async (u: string, init: { headers: Record<string, string> }) => { seen.push({ url: String(u), org: init.headers["neuron-org"] }); return new Response("{}", { status: 500 }); });
+    const docs = neuronDocsFor({ NEURON_KEY: "ci" });
+    if ("error" in docs) throw new Error(docs.error);
+    await docs.read("d").catch(() => undefined);
+    const store = neuronStoreSourceFor({ NEURON_KEY: "ci" });
+    if ("error" in store) throw new Error(store.error);
+    await store.read("d");
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    expect(seen.every((s) => s.org === "example")).toBe(true);
+    expect(seen.some((s) => s.url.endsWith("/v1/store"))).toBe(true);
+    seen.length = 0;
+    const local = neuronDocsFor({ NEURON_KEY: "ci", NEURON_SERVICE_URL: "https://local.test" });
+    if ("error" in local) throw new Error(local.error);
+    await local.read("d").catch(() => undefined);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((s) => s.org === undefined)).toBe(true);
+  });
 });

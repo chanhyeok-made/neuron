@@ -109,7 +109,7 @@ const blockedCode = (r: { ok: boolean; reason?: string }) => (r.ok ? 200 : r.rea
 /**
  * 부르는 쪽 찾기: Bearer 값이 확인표 모양이면 전화망 확인표(받는 이름이 설정된 서버만), 아니면 열쇠.
  * Bearer가 없으면 로그인 세션 쿠키(사람, 걸음 5a): 확인표와 같은 길(번호 → 구성원)로 부른다.
- * 확인표·세션에는 조직이 없어 번호가 여러 조직에 이어졌으면 neuron-org 머리로 고른다
+ * 확인표·세션에는 조직이 없어 번호가 여러 조직에 이어졌으면 neuron-org 머리로 고른다. 열쇠는 조직 하나에 묶여, 머리가 다른 조직이면 막는다
  */
 async function callerOf(d: Door, check: AssertionCheck | undefined, login: Login | undefined, req: IncomingMessage): Promise<Caller | string> {
   const raw = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
@@ -122,7 +122,12 @@ async function callerOf(d: Door, check: AssertionCheck | undefined, login: Login
     const r = await d.callerOfAssertion({ number, kind: "person", scope: "write" }, typeof org === "string" ? org : undefined);
     return r.ok ? r.caller : r.reason;
   }
-  if (!looksLikeAssertion(raw)) return (await d.callerOfKey(raw)) ?? "열쇠가 맞지 않아요";
+  if (!looksLikeAssertion(raw)) {
+    // 열쇠는 조직 하나에 묶인다: 부르는 쪽이 다른 조직을 골랐으면(조직 값 neuron.org) 그 조직의 것인 양 답하지 않는다
+    const c = await d.callerOfKey(raw);
+    if (!c) return "열쇠가 맞지 않아요";
+    return typeof org === "string" && org !== c.org ? "이 열쇠는 고른 조직의 열쇠가 아니에요" : c;
+  }
   if (!check) return "이 서버는 전화망 확인표를 받지 않아요";
   const a = await check(raw);
   if (!a.ok) return `확인표가 맞지 않아요: ${a.reason}`;

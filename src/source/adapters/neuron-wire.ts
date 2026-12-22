@@ -15,7 +15,8 @@ export async function neuronSend(at: WireAt, call: StoreCall, waitMs: number): P
     const why = typeof at.conf.why === "string" && at.conf.why ? at.conf.why : undefined;
     const r = await globalThis["fetch"](at.where.replace(/\/+$/, "") + "/v1/store", {
       method: "POST",
-      headers: { ...(at.key ? { authorization: "Bearer " + at.key } : {}), "content-type": "application/json" },
+      // 고른 조직(조직 값 neuron.org)은 neuron-org 머리로: 그 조직의 번호·열쇠가 아니면 neuron이 막는다(다른 조직 값으로 새지 않는다)
+      headers: { ...(at.key ? { authorization: "Bearer " + at.key } : {}), ...(typeof at.conf.org === "string" && at.conf.org ? { "neuron-org": at.conf.org } : {}), "content-type": "application/json" },
       body: JSON.stringify(why ? { call, why } : { call }),
       // 0은 "그 종류의 기본"(StoreAt.waitMs): 이 길의 기본은 15초다
       signal: AbortSignal.timeout(waitMs > 0 ? waitMs : 15000),

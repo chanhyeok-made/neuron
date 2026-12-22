@@ -819,7 +819,7 @@ describe("메모리 검사(check)", () => {
 describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 바로(쓰기 넘김 2단계, 만든 세션 스크립트)", () => {
   const { st, server } = fakeSource();
   // 가짜 neuron: 확인표(POST /assert)와 문서 저장 요청(POST /v1/store의 doc·page)을 같은 메모리(st)로 답한다. down이면 500
-  const nst = { calls: [] as string[], scopes: [] as string[], down: false };
+  const nst = { calls: [] as string[], scopes: [] as string[], orgs: [] as (string | undefined)[], down: false };
   const neuron = createServer(async (req, res) => {
     let raw = "";
     for await (const ch of req) raw += ch;
@@ -827,6 +827,7 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
     if (req.url === "/assert") { nst.scopes.push((JSON.parse(raw) as { scope: string }).scope); return json({ token: "t", exp: new Date(Date.now() + 600_000).toISOString() }); }
     const call = (JSON.parse(raw) as { call: { op: string; ref: string } }).call;
     nst.calls.push(`${call.op} ${call.ref} ${req.headers.authorization}`);
+    nst.orgs.push(req.headers["neuron-org"] as string | undefined);
     if (nst.down) { res.statusCode = 500; return res.end("down"); }
     if (call.op === "add") return json({ json: { id: "n-new" } });
     if (call.op === "doc") return json({ json: { body: st.body, revision: st.revision, database: { fields: st.fields } } });
@@ -854,7 +855,7 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
     st.body = "소개\n\n- 사실 가\n- 사실 나";
     await new Promise<void>((done) => spawn(process.execPath, [script, "migrate"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home") }, stdio: "ignore" }).on("close", () => done()));
   });
-  beforeEach(() => { st.calls = []; nst.calls = []; nst.scopes = []; nst.down = false; });
+  beforeEach(() => { st.calls = []; nst.calls = []; nst.scopes = []; nst.orgs = []; nst.down = false; });
   afterAll(() => { server.close(); neuron.close(); rmSync(dir, { recursive: true, force: true }); });
 
   it("neuron이 답하면 neuron에서 읽고(지금 원천의 메모리 문서는 묻지 않는다), 기록 줄에 via neuron만 남긴다", async () => {
@@ -864,6 +865,8 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
     expect(ctx).toContain("- 사실 나");
     expect(ctx).not.toContain("neuron에서 읽지 못해");
     expect(nst.calls).toEqual([`doc ${DB} Bearer t`, `page ${DB} Bearer t`]);
+    // 조직 값의 neuron 조직을 머리로 싣는다: 다른 조직의 번호면 neuron이 막는다(조직 값이 다른 조직으로 새지 않게)
+    expect(nst.orgs).toEqual([ORG.neuron!.org, ORG.neuron!.org]);
     expect(st.calls.filter((c) => c.includes(DB))).toEqual([]);
     const w = startWasteOf(ctx, readFileSync(at, "utf8"), DB);
     expect([w.via, w.fallback, w.fellBack, w.memory_reads]).toEqual(["neuron", undefined, 0, 1]);

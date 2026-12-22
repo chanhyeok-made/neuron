@@ -82,9 +82,11 @@ export type Org = {
   metrics?: { host: string; key: string };
   /**
    * neuron(dna 다음 원천 서비스): 주소와 전화망 확인표의 받는 쪽 이름(aud). 자리는 서비스 열쇠 없이 자기 번호의 확인표로 든다(adapters/neuron-assertion).
-   * 주소와 aud는 짝이라 한 칸에 둔다(주소만 바꾸면 확인표가 다른 곳에 맞아 막힌다). neuron이 없는 조직은 칸째 뺀다
+   * 주소와 aud는 짝이라 한 칸에 둔다(주소만 바꾸면 확인표가 다른 곳에 맞아 막힌다). neuron이 없는 조직은 칸째 뺀다.
+   * org는 이 조직의 neuron 조직 id다: 주면 모든 부름에 neuron-org 머리로 실어, 부르는 번호·열쇠가 그 조직의 것이 아니면 neuron이 막는다.
+   * 다른 조직의 자리가 이 조직 값(꾸러미 기본값)으로 돌아도 그 조직의 집을 그리지 않고 분명히 실패한다(2026-12-22 회사 조직, 대화 16cac9ff149e48c89325)
    */
-  neuron?: { url: string; aud: string };
+  neuron?: { url: string; aud: string; org?: string };
   /**
    * 세션을 띄우는 자리가 진짜 열쇠 대신 세션 env에 넣는 표의 모양(정규식 글, 통째로 맞는지 본다). 그 표는 자리의 창구를 거칠 때만 진짜 값이 되니,
    * 이 모양의 값은 바깥(저장소 Actions 비밀)으로 옮기지 않는다(setup/use-cases/secrets). 그런 자리가 없는 조직은 칸째 뺀다
@@ -170,7 +172,7 @@ export function orgProblems(x: unknown): string[] {
   const sink = (t: unknown) => t === undefined || isObj(t) && isText(t.host) && /^https?:\/\//.test(t.host) && isText(t.key);
   need("metrics", sink(x.metrics));
   const n = x.neuron;
-  need("neuron", n === undefined || isObj(n) && isText(n.url) && /^https?:\/\//.test(n.url) && isText(n.aud));
+  need("neuron", n === undefined || isObj(n) && isText(n.url) && /^https?:\/\//.test(n.url) && isText(n.aud) && (n.org === undefined || isText(n.org)));
   // @until 2026-12-31 옛 칸 이름(OLD_METRICS) 받기를 걷는다: 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json 사본)에 옛 이름이 남았을 수 있어 그때까지 같은 뜻으로 받는다(metricsOfGiven)
   need(OLD_METRICS, sink(x[OLD_METRICS]));
   if (x.metrics !== undefined && x[OLD_METRICS] !== undefined) out.push(`metrics와 옛 칸 ${OLD_METRICS}가 같이 있어요: 하나(metrics)만 둬요`);

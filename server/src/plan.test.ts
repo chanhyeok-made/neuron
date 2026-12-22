@@ -41,6 +41,14 @@ describe("플랜 쓴 양(문·HTTP)", () => {
     fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const plan = async () => ((await (await call("GET", "/v1/me")).json()) as { plan: ReturnType<typeof planUse> }).plan;
 
+  it("열쇠에 다른 조직을 고른 머리(neuron-org)가 오면 그 조직인 양 답하지 않고 막는다(조직 값이 다른 조직으로 새지 않게)", async () => {
+    const me = (org: string) => fetch(`${base}/v1/me`, { headers: { authorization: `Bearer ${key}`, "neuron-org": org } });
+    expect((await me("org-a")).status).toBe(200);
+    const other = await me("org-b");
+    expect(other.status).toBe(401);
+    expect(await other.text()).toContain("고른 조직의 열쇠가 아니에요");
+  });
+
   it("그리기 요청과 끊지 않은 에이전트 열쇠를 세고, 플랜을 바꾸면 한도가 따라간다", async () => {
     for (let i = 0; i < 2; i++) expect((await call("POST", "/v1/renders", { version: "9.9.9", org: "a".repeat(64), config: {}, facts: {} })).status).toBe(200);
     const r = await d.addAgent({ org: "org-a" }, "bot-a", "edit");

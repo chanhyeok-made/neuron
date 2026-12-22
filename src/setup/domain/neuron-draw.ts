@@ -22,8 +22,8 @@ export const sourceSecretOf = (neuron: unknown, keyEnv: string | undefined): str
 /** 조직에 neuron이 있는데 이 문에 neuron 길(확인표·NEURON_KEY)이 없을 때 스크립트가 내는 까닭: 선언의 원천으로 돌아가지 않는다(rule:org.source-in-neuron, rule:dna.key-no-fallback) */
 export const NO_DRAW = `원천 정본은 neuron인데 이 문엔 neuron에 닿을 길이 없어요: 자리는 전화망 확인표 열쇠를 세션에 주고, CI·손은 neuron 읽기 열쇠를 ${NEURON_KEY_ENV}로 줘요. 선언의 원천으로 돌아가지 않아요`;
 /** 조직에 neuron이 있으면 주소·aud와 확인표 자리(환경 이름)·서비스 열쇠 자리, 없으면 null(지금 원천만) */
-export const neuronDrawConf = (neuron: { url: string; aud: string } | undefined, env: { assertionUrl: string; assertionKey: string }): { url: string; aud: string; urlEnv: string; keyEnv: string; serviceKeyEnv: string } | null =>
-  neuron ? { url: neuron.url, aud: neuron.aud, urlEnv: env.assertionUrl, keyEnv: env.assertionKey, serviceKeyEnv: NEURON_KEY_ENV } : null;
+export const neuronDrawConf = (neuron: { url: string; aud: string; org?: string } | undefined, env: { assertionUrl: string; assertionKey: string }): { url: string; aud: string; org?: string; urlEnv: string; keyEnv: string; serviceKeyEnv: string } | null =>
+  neuron ? { url: neuron.url, aud: neuron.aud, ...(neuron.org ? { org: neuron.org } : {}), urlEnv: env.assertionUrl, keyEnv: env.assertionKey, serviceKeyEnv: NEURON_KEY_ENV } : null;
 
 /**
  * neuron 읽기 길을 스크립트에 싣는 글: drawRead(보내기와 요청 짓기·답 읽기, 확인표는 자리의 번호로 받아 끝나기 30초 전까지 다시 쓴다)와 draw(이 부름의 상태).
@@ -37,7 +37,7 @@ export function drawRuntime(r: NeuronReadNames | null): string {
     else try { draw.${slot} = await ${r!.token}({ url: env[C.draw.urlEnv], key: env[C.draw.keyEnv], aud: C.draw.aud, scope: "${scope}" }, (u, o) => globalThis['fetch'](u, { ...o, signal: AbortSignal.timeout(wait) })); }
     catch (e) { return { error: "neuron 확인표: " + e.message, noAccess: true }; }
   }
-  return ${r!.wire.send}({ where: C.draw.url, key: draw.${slot}.token, conf: {} }, q, Math.max(1, end - Clock.now()));
+  return ${r!.wire.send}({ where: C.draw.url, key: draw.${slot}.token, conf: C.draw.org ? { org: C.draw.org } : {} }, q, Math.max(1, end - Clock.now()));
 }`;
   return `// 원천의 neuron 길(걸음 8·쓰기 넘김): 조직에 neuron이 있으면(C.draw) neuron이 정본이라 읽기·쓰기 모두 neuron으로만 간다. 그 길이 없으면 선언의 원천으로 돌아가지 않고 NO_DRAW로 실패한다
 const NO_DRAW = ${JSON.stringify(NO_DRAW)};

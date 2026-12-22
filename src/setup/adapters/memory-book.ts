@@ -7,7 +7,7 @@
  */
 import { REMEMBER_MAX } from "../../contracts/memory";
 import { bodyLine } from "./http";
-import type { NeuronBearer } from "./neuron-source";
+import { type NeuronBearer, neuronAuth } from "./neuron-source";
 
 /** 띄우는 쪽이 책 id를 넘기는 환경 변수(시작 훅과 MCP가 같은 값을 읽는다) */
 export const MEMORY_BOOK_ENV = "NEURON_MEMORY_BOOK";
@@ -26,7 +26,7 @@ function bookCall(url: string, bearer: NeuronBearer, book: string, fetcher: type
   return async (path: string, init?: { method: string; body: unknown }): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; why: string }> => {
     let r: Response;
     try {
-      r = await fetcher(at + path, { method: init?.method ?? "GET", headers: { authorization: `Bearer ${await bearer()}`, ...(init ? { "content-type": "application/json" } : {}) }, ...(init ? { body: JSON.stringify(init.body) } : {}) });
+      r = await fetcher(at + path, { method: init?.method ?? "GET", headers: { ...(await neuronAuth(bearer)), ...(init ? { "content-type": "application/json" } : {}) }, ...(init ? { body: JSON.stringify(init.body) } : {}) });
     } catch (e) { return { ok: false, why: `neuron에 닿지 못했어요: ${e instanceof Error ? e.message : String(e)}` }; }
     const text = await r.text();
     let body: unknown;
