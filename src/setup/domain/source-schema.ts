@@ -61,11 +61,13 @@ const common: readonly FieldDef[] = COMMON_FIELDS.map((f) => ({ name: f.name, ty
 const memoryFields: readonly FieldDef[] = MEMORY_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}), ...(f.self ? { to: "self" as const } : {}), ...(f.later ? { optional: true as const, seed: true as const } : {}) }));
 const feedbackFields: readonly FieldDef[] = FEEDBACK_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.required ? { required: true } : {}), ...(f.options ? { options: f.options } : {}) }));
 
-const intentPart = (part: PartId): PartSchema => ({ part, fields: [...intentFields(part), ...common] });
+/** 의도 층의 행 종류: 행이 의도다. 맥락 층(context)만 의도 항목이 아닌 일반 행으로 둔다(부분 세우기와 들이기 syncParts가 같이 쓴다) */
+export const intentRowsOf = (layer: string | undefined): "row" | "intent" => (layer === "context" ? "row" : "intent");
+const intentPart = (part: PartId): PartSchema => ({ part, fields: [...intentFields(part), ...common], rows: intentRowsOf(part) });
 /**
  * dna가 이 저장소에서 고치지 않는 의도 문서(전역 원칙 등)의 모양: 공통 칸 없이 의도 칸만, 선택지는 보지 않는다(그 주인이 쓰는 종류만 두면 되고, 여기서 더할 수 없다)
  */
-export const FOREIGN_INTENT_SCHEMA: PartSchema = { part: "rules", fields: intentFields("rules").map(({ options: _o, to: _t, ...f }) => f) };
+export const FOREIGN_INTENT_SCHEMA: PartSchema = { part: "rules", fields: intentFields("rules").map(({ options: _o, to: _t, ...f }) => f), rows: "intent" };
 
 /** 부분 → 스키마. 메모리·제보 스키마에는 공통 칸이 이미 들어 있고, 허락은 규칙·종류 칸만(까닭은 행 제목) */
 export const PART_SCHEMAS: Readonly<Record<PartId, PartSchema>> = {
@@ -74,14 +76,14 @@ export const PART_SCHEMAS: Readonly<Record<PartId, PartSchema>> = {
   spec: intentPart("spec"),
   context: intentPart("context"),
   guide: intentPart("guide"),
-  memory: { part: "memory", fields: memoryFields },
-  worklog: { part: "worklog", fields: WORKLOG_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.required ? { required: true } : {}), ...(f.options ? { options: f.options } : {}) })) },
-  feedback: { part: "feedback", fields: feedbackFields },
-  permissions: { part: "permissions", fields: PERMISSION_SCHEMA.map((f) => ({ name: f.name, type: f.type, required: true, ...("options" in f ? { options: f.options } : {}) })) },
-  vault: { part: "vault", fields: common },
-  changelog: { part: "changelog", fields: [...CHANGE_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.required ? { required: true } : {}), ...(f.options ? { options: f.options } : {}) })), ...common] },
-  vocab: { part: "vocab", fields: [...VOCAB_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}), ...(f.self ? { to: "self" as const } : {}) })), ...common] },
-  products: { part: "products", fields: [...PRODUCT_SCHEMA.map((f) => ({ name: f.name, type: f.type })), ...common] },
+  memory: { part: "memory", fields: memoryFields, rows: "memory" },
+  worklog: { part: "worklog", fields: WORKLOG_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.required ? { required: true } : {}), ...(f.options ? { options: f.options } : {}) })), rows: "row" },
+  feedback: { part: "feedback", fields: feedbackFields, rows: "row" },
+  permissions: { part: "permissions", fields: PERMISSION_SCHEMA.map((f) => ({ name: f.name, type: f.type, required: true, ...("options" in f ? { options: f.options } : {}) })), rows: "permission" },
+  vault: { part: "vault", fields: common, rows: "row" },
+  changelog: { part: "changelog", fields: [...CHANGE_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.required ? { required: true } : {}), ...(f.options ? { options: f.options } : {}) })), ...common], rows: "change" },
+  vocab: { part: "vocab", fields: [...VOCAB_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}), ...(f.self ? { to: "self" as const } : {}) })), ...common], rows: "row" },
+  products: { part: "products", fields: [...PRODUCT_SCHEMA.map((f) => ({ name: f.name, type: f.type })), ...common], rows: "product" },
 };
 
 export type { ProjectId, ProjectRecord, ProjectStore, DocGrant, Receive, RuleExclude } from "../../contracts/project";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gather } from "./layer";
 import { shapeProblems, type PartSchema } from "./source";
 
-const schema: PartSchema = { part: "feedback", fields: [{ name: "종류", type: "select", required: true, options: ["bug", "wish"] }, { name: "링크", type: "url" }, { name: "묶는 것", type: "relation", optional: true, to: "self" }] };
+const schema: PartSchema = { part: "feedback", rows: "row", fields: [{ name: "종류", type: "select", required: true, options: ["bug", "wish"] }, { name: "링크", type: "url" }, { name: "묶는 것", type: "relation", optional: true, to: "self" }] };
 
 describe("shapeProblems: 읽은 칸 × 스키마", () => {
   it("맞으면 없다(쓰지 않는 칸은 없어도 된다)", () => {

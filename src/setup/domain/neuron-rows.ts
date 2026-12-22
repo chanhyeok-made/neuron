@@ -5,7 +5,7 @@
  * 가리킨 곳을 찾지 못하면 짐작하지 않고 멈춘다. 옛 길을 걷을 때(걸음 8) 들이는 쪽은 함께 걷는다
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 principle:data.fixed-ids@1 principle:code.one-implementation@1
  */
-import { isRetired, type DocField, type DocRow, type DocValue, type SourceDoc } from "../../contracts/source";
+import { isRetired, type DocField, type DocRow, type DocValue, type RowsAre, type SourceDoc } from "../../contracts/source";
 import { hasOwnKey } from "../../contracts/own";
 import { PRODUCT_FIELDS } from "../../directory/index";
 import { INTENT_ATTRS, INTENT_KINDS, type IntentKind } from "../../intent/vocabulary";
@@ -35,6 +35,10 @@ export const DOC_ITEM_KINDS: readonly string[] = [DOC_KIND, MEMORY_BOOK_KIND, ME
 /** 종류로 거른 항목 목록 길(GET /v1/items?kind=…) */
 export const itemsPath = (kinds: readonly string[]) => `/v1/items${kinds.length ? `?${kinds.map((k) => `kind=${encodeURIComponent(k)}`).join("&")}` : ""}`;
 export type HeadRows = RowKind | "intent" | "memory" | "doc";
+export const HEAD_ROWS: readonly HeadRows[] = [...ROW_KINDS, "intent", "memory", "doc"];
+/** 원천 계약의 행 종류(RowsAre)와 같은 말인가: 한쪽에만 더하면 타입 검사가 막는다 */
+const _sameRows: [RowsAre] extends [HeadRows] ? ([HeadRows] extends [RowsAre] ? true : never) : never = true;
+void _sameRows;
 export type DocHeadBody = { revision: number; body: string; fields?: readonly DocField[]; rowKind?: HeadRows; parent?: string | null; row?: Readonly<Record<string, string | number>>; order?: number; children?: readonly string[] };
 /** 메모리 책의 몸: 글은 intro(neuron 메모리 길의 이름), 나머지는 문서 머리와 같다 */
 export type MemoryBookBody = Omit<DocHeadBody, "body"> & { intro: string };

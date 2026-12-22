@@ -26,6 +26,6 @@ export function storeAdmin(s: StoreAt, guide: AdminView["guide"]): SourceAdmin {
 export const storePartWrites = (s: StoreAt): PartWrites => ({
   addRow: async (parent, row) => storeMade(s, await storeAsk(s, storeAddCall(parent, row))),
   setValues: async (row, values) => storeDone(await storeAsk(s, storeSetCall(row, values))),
-  saveFields: async (ref, fields, target) => storeDone(await storeAsk(s, storeAddFieldsCall(ref, fields.map((f) => storeField(f, ref, f.type === "relation" && f.to && f.to !== "self" ? target(f.to) : null))))),
+  saveFields: async (ref, fields, target, rows) => storeDone(await storeAsk(s, storeAddFieldsCall(ref, fields.map((f) => storeField(f, ref, f.type === "relation" && f.to && f.to !== "self" ? target(f.to) : null)), rows))),
   addOptions: async (ref, field, names) => storeDone(await storeAsk(s, storeAddOptionsCall(ref, field, names))),
 });

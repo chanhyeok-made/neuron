@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { memorySource } from "../adapters/memory-source";
 import type { DnaConfig } from "../domain/config";
+import { PART_SCHEMAS } from "../domain/source-schema";
 import { bundlesOfRows, sourceProjects, projectsOfRows } from "../adapters/source-projects";
 import type { DocSource } from "../ports";
 import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./project";
@@ -28,7 +29,7 @@ describe("원천의 프로젝트 + 저장소 선언", () => {
   it("프로젝트 DB에 새로 더한 부분은 선언을 고치지 않아도 실린다", async () => {
     const s = memorySource(["s1", "r1", "f1"]);
     await adoptLoose(s, config);
-    const ctx = await s.provision({ part: "context", fields: [] }, "demo", "context");
+    const ctx = await s.provision({ part: "context", rows: "row", fields: [] }, "demo", "context");
     const { config: merged, problems } = await withSourceProject(s, config);
     expect(problems).toEqual([]);
     expect(merged.intent!.docs).toContainEqual({ topic: "context", doc: (ctx as { ref: string }).ref, layer: "context" });
@@ -38,7 +39,7 @@ describe("원천의 프로젝트 + 저장소 선언", () => {
 
   it("세션 설정의 waive가 뺀 작업 기록은 걸지 않는다(선언에 worklog가 있어도)", async () => {
     const s = memorySource();
-    await s.provision({ part: "worklog", fields: [] }, "작업 기록", "worklog");
+    await s.provision({ part: "worklog", rows: "row", fields: [] }, "작업 기록", "worklog");
     const withWork = { ...config, worklog: { docs: { name: "w", id: "x" } } } as DnaConfig;
     expect((await withSourceProject(s, withWork)).config.worklog?.docs?.id).toBe("worklog-1");
     const { config: merged, problems } = await withSourceProject(s, withWork, [{ part: "worklog", why: "가둔 자리", approval: "e3644830e1f9efd4d5f3#21" }]);
@@ -197,7 +198,7 @@ describe("빠진 필수 부분 알기·채우기", () => {
   /** 작업 기록만 없는 옛 프로젝트 DB */
   const legacy = async () => {
     const s = memorySource();
-    for (const part of ["rules", "context", "spec", "feedback", "memory", "changelog"] as const) await s.provision({ part, fields: [] }, "demo", part);
+    for (const part of ["rules", "context", "spec", "feedback", "memory", "changelog"] as const) await s.provision({ part, rows: PART_SCHEMAS[part].rows, fields: [] }, "demo", part);
     return s;
   };
 

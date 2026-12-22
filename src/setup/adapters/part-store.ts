@@ -5,7 +5,7 @@
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:code.one-implementation@1
  */
 // 순수 칸 모양은 계약(contracts/source)에서 바로 읽는다: domain/source-schema는 조직 값(부분 표)을 읽어, 틀의 문(src/frame.ts)이 이 파일을 내면 문이 조직 값을 고르기 전에 읽게 된다
-import { seedFields, type FieldDef, type FoundPart, type Grant, type PartId, type PartSchema, type Result, type SourceStore } from "../../contracts/source";
+import { seedFields, type FieldDef, type FoundPart, type Grant, type PartId, type PartSchema, type Result, type RowsAre, type SourceStore } from "../../contracts/source";
 import type { DocSource } from "../ports";
 import type { SeenDoc } from "../domain/shared-rules";
 import { DNA_CLI } from "../../contracts/cli-name";
@@ -19,7 +19,8 @@ export type PartStoreSettings = { home: string };
 export interface PartWrites {
   addRow(parent: string, row: { title: string; body: string; values?: Readonly<Record<string, unknown>> }): Promise<Result<{ id: string }>>;
   setValues(row: string, values: Readonly<Record<string, unknown>>): Promise<Result<object>>;
-  saveFields(ref: string, fields: readonly FieldDef[], target: (part: PartId) => string | null): Promise<Result<object>>;
+  /** rows: 행 하나가 무엇인가(칸을 처음 둘 때만 뜻이 있다, contracts RowsAre) */
+  saveFields(ref: string, fields: readonly FieldDef[], target: (part: PartId) => string | null, rows?: RowsAre): Promise<Result<object>>;
   addOptions(ref: string, field: string, names: readonly string[]): Promise<Result<object>>;
 }
 
@@ -76,12 +77,12 @@ export function partStore(settings: PartStoreSettings, write: PartWrites, read: 
     return { ok: true, at };
   }
   /** 관계 칸의 대상은 이미 데이터베이스여야 하는 원천이 있다(기본 원천: 칸을 처음 두면 데이터베이스가 된다): 관계 아닌 칸을 먼저, 관계 칸을 뒤에(어느 원천에도 맞는 차례) */
-  async function put(ref: string, fields: readonly FieldDef[]): Promise<Result<object>> {
+  async function put(ref: string, fields: readonly FieldDef[], rows?: RowsAre): Promise<Result<object>> {
     const t = await targets(fields);
     if (!t.ok) return t;
     for (const pass of [fields.filter((f) => f.type !== "relation"), fields.filter((f) => f.type === "relation")]) {
       if (!pass.length) continue;
-      const r = await write.saveFields(ref, pass, (part) => t.at[part] ?? null);
+      const r = await write.saveFields(ref, pass, (part) => t.at[part] ?? null, rows);
       if (!r.ok) return r;
     }
     return { ok: true as const };
@@ -90,7 +91,8 @@ export function partStore(settings: PartStoreSettings, write: PartWrites, read: 
   /** .dna를 프로젝트 DB로(칸 종류·이름이 없으면 더한다, 있으면 그대로): 칸을 두면 아래 문서가 행이 된다. 한 번 되면 다시 하지 않는다(읽기 캐시가 옛 모양을 줘도 칸을 두 번 만들지 않게) */
   let ready: Promise<Result<object>> | undefined;
   function homeReady(): Promise<Result<object>> {
-    ready ??= store.addFields(settings.home, HOME_FIELDS).then((r) => (r.ok ? { ok: true as const } : { ok: false as const, error: `.dna(${settings.home})를 프로젝트 DB로 두지 못했어요: ${r.error}` }));
+    // .dna의 행은 아래 부분 문서다(부분마다 제 칸을 가진 문서): 행 종류 doc
+    ready ??= store.addFields(settings.home, HOME_FIELDS, "doc").then((r) => (r.ok ? { ok: true as const } : { ok: false as const, error: `.dna(${settings.home})를 프로젝트 DB로 두지 못했어요: ${r.error}` }));
     return ready.then((r) => { if (!r.ok) ready = undefined; return r; });
   }
   const store: SourceStore = {
@@ -100,7 +102,7 @@ export function partStore(settings: PartStoreSettings, write: PartWrites, read: 
       const doc = await write.addRow(settings.home, { title: `${PART_LABELS[schema.part]} · ${name}`, body: BODIES[schema.part](name), values: homeValues(schema.part, topic) });
       if (!doc.ok) return doc;
       if (PLAIN_PARTS.has(schema.part)) return { ok: true, ref: doc.id };
-      const r = await put(doc.id, seedFields(schema));
+      const r = await put(doc.id, seedFields(schema), schema.rows);
       return r.ok ? { ok: true, ref: doc.id } : { ok: false, error: `${doc.id}의 칸을 두지 못했어요: ${r.error}` };
     },
     async fields(ref) {
@@ -108,12 +110,12 @@ export function partStore(settings: PartStoreSettings, write: PartWrites, read: 
       if (!d.ok) return d;
       return d.fields ? { ok: true, fields: d.fields } : { ok: false, error: `${ref}는 데이터베이스가 아니에요` };
     },
-    async addFields(ref, fields) {
+    async addFields(ref, fields, rows) {
       const d = await read.read(ref, { rows: false });
       if (!d.ok) return d;
       const have = (name: string) => (d.fields ?? []).find((h) => h.name === name);
       const missing = fields.filter((f) => !have(f.name));
-      const r = await put(ref, missing);
+      const r = await put(ref, missing, rows);
       if (!r.ok) return r;
       const added = missing.map((f) => f.name);
       // 있는 칸에 빠진 선택지는 선택지 더하기로(이름이 다른 선택지는 건드리지 않는다)

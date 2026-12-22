@@ -30,7 +30,7 @@ export function sourceStoreContract(adapters: StoreAdapter[]): void {
 
     it("빠진 칸만 더하고, 다시 더해도 같다", async () => {
       const s = await make();
-      const made = await s.provision({ part: "memory", fields: [{ name: "날짜", type: "date" }] }, "demo", "memory");
+      const made = await s.provision({ part: "memory", rows: "memory", fields: [{ name: "날짜", type: "date" }] }, "demo", "memory");
       const ref = (made as { ref: string }).ref;
       const first = await s.addFields(ref, PART_SCHEMAS.memory.fields.filter((f) => f.type !== "relation"));
       expect(first.ok && first.added).not.toContain("날짜");
@@ -41,10 +41,10 @@ export function sourceStoreContract(adapters: StoreAdapter[]): void {
     it("있는 칸의 빠진 선택지만 더한다(있는 선택지는 그대로)", async () => {
       const s = await make();
       const kind = PART_SCHEMAS.feedback.fields.find((f) => f.name === "종류")!;
-      const ref = ((await s.provision({ part: "feedback", fields: [{ ...kind, options: ["버그"] }] }, "demo", "feedback")) as { ref: string }).ref;
+      const ref = ((await s.provision({ part: "feedback", rows: "row", fields: [{ ...kind, options: ["버그"] }] }, "demo", "feedback")) as { ref: string }).ref;
       expect(await s.addFields(ref, [kind])).toMatchObject({ ok: true, added: ["종류"] });
       const got = await s.fields(ref);
-      expect(got.ok && shapeProblems({ part: "feedback", fields: [kind] }, got.fields)).toEqual([]);
+      expect(got.ok && shapeProblems({ part: "feedback", rows: "row", fields: [kind] }, got.fields)).toEqual([]);
       expect(await s.addFields(ref, [kind])).toMatchObject({ ok: true, added: [] });
     });
 

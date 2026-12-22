@@ -1,7 +1,8 @@
 /** 이 키가 받은 문서마다 위 문서와 부분 종류(seenDocs): 대상의 .dna는 읽지 않고 받은 문서만 읽는다 */
 import { describe, expect, it } from "vitest";
 import type { DocSource } from "../ports";
-import { seenDocs, seenUnder } from "./part-store";
+import { PART_SCHEMAS } from "../domain/source-schema";
+import { partStore, type PartWrites, seenDocs, seenUnder } from "./part-store";
 
 describe("seenDocs", () => {
   it("받은 문서마다 칸만 읽어 위 문서와 종류·이름을 내고, 못 읽은 문서는 있는 것만", async () => {
@@ -48,5 +49,20 @@ describe("seenUnder", () => {
       { id: "m", access: "write", title: "m", parent: "HM", part: "memory" },
     ] });
     expect(read).toEqual(["HM 행", "HX 행"]);
+  });
+});
+
+describe("partStore 행 종류", () => {
+  it("부분을 세우면 .dna는 문서(doc)를 행으로, 규칙 부분은 의도(intent)를 행으로 하는 데이터베이스가 되도록 칸 더하기에 행 종류를 싣는다", async () => {
+    const saved: string[] = [];
+    const write: PartWrites = {
+      addRow: async () => ({ ok: true, id: "R" }),
+      setValues: async () => ({ ok: true }),
+      saveFields: async (ref, _f, _t, rows) => { saved.push(`${ref} ${rows}`); return { ok: true }; },
+      addOptions: async () => ({ ok: true }),
+    } as PartWrites;
+    const read: DocSource = { read: async () => ({ ok: true, body: "", revision: 1, fields: [] }) };
+    expect(await partStore({ home: "HM" }, write, read).provision(PART_SCHEMAS.rules, "x", "x")).toMatchObject({ ok: true, ref: "R" });
+    expect([...new Set(saved)]).toEqual(["HM doc", "R intent"]);
   });
 });

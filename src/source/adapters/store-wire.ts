@@ -17,7 +17,8 @@ export type StoreField = WireField & { unique?: boolean; noDecrease?: boolean };
 /** 저장에 둔 칸 하나 */
 export type StoreFieldDef = { name: string; type: string; required?: boolean; unique?: boolean; noDecrease?: boolean; options?: string[]; target?: string };
 /** 저장에 둔 문서 하나 */
-export type StoreDoc = { id: string; parent: string | null; title: string; body: string; revision: number; created: string; order: string; fields?: StoreFieldDef[]; values: Record<string, unknown> };
+/** 저장에 둔 문서 하나. rows는 데이터베이스의 행 하나가 무엇인가(칸을 처음 둘 때 받은 것, contracts RowsAre): 행마다 따로 짓는 저장(neuron)만 쓰고 나머지는 그대로 둔다 */
+export type StoreDoc = { id: string; parent: string | null; title: string; body: string; revision: number; created: string; order: string; fields?: StoreFieldDef[]; rows?: string; values: Record<string, unknown> };
 /**
  * 엔진이 보는 저장: 이름(알림 글)·자리, 읽기·쓰기, 쓰기 요청 하나를 감싸는 거래(그 안의 읽고 고쳐 쓰기에 다른 세션이 끼지 않는다).
  * 엔진은 load에 id 모양(storeRefOk)을 본 뒤에만 id를 준다. 닿지 못함·거절은 { wire: WireAnswer }를 던져 뜻 그대로 돌려준다(그 밖의 던짐은 까닭 글이 된다).
@@ -205,6 +206,8 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
     if (c.op === "addFields" || c.op === "addOptions") {
       const d = await load(c.ref);
       if (!d) return missing("자리", c.ref);
+      // 행 종류는 데이터베이스가 될 때 한 번만 받는다: 이미 데이터베이스면 행의 뜻을 조용히 바꾸지 않는다
+      if (!d.fields && typeof c.rows === "string") d.rows = c.rows;
       const fields = (d.fields ??= []);
       const want = (c.op === "addOptions" ? [{ name: c.field, options: c.names }] : c.fields) as (Partial<StoreField> & { name: string })[];
       for (const f of want) {
@@ -311,8 +314,8 @@ export function storeSetTextCall(row: string, t: { title?: string; body?: string
 export function storeAppendCall(row: string, text: string): StoreCall {
   return { op: "append", row, text };
 }
-export function storeAddFieldsCall(ref: string, fields: readonly StoreField[]): StoreCall {
-  return { op: "addFields", ref, fields };
+export function storeAddFieldsCall(ref: string, fields: readonly StoreField[], rows?: string): StoreCall {
+  return { op: "addFields", ref, fields, ...(rows ? { rows } : {}) };
 }
 /**
  * 원천 길의 쓰기 요청(이름·인자) → 같은 쓰기의 문서 저장 요청(나란히 쓰기의 그림자 요청). 판(revision)은 싣지 않고(정본이 이미 봤다), 새 행은 정본이 정한 id를 싣는다(principle:data.fixed-ids).

@@ -33,7 +33,7 @@ export async function newDnaHome(admin: SourceAdmin, shapeAt: (space: string) =>
   }
   const shape = shapeAt(space);
   for (const m of made) {
-    const r = await shape.addFields(m.id, m.part.fields);
+    const r = await shape.addFields(m.id, m.part.fields, m.part.rows);
     if (!r.ok) return say(`${m.part.title}(${m.id})에 칸을 두지 못했어요`, r.error);
   }
   return { ok: true, home: homeBlockOf(space, made), made: !given };

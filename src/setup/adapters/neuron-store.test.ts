@@ -140,4 +140,27 @@ describe("엔진(storeAnswer)을 항목 위에서", () => {
     expect(p.items.find((i) => i.id === "rule:b.three")!.body).toMatchObject({ text: "새 글\n\n덧", row: { revision: 2 } });
     expect(docOfNeuron(intents.id, p.items, p.lines)!.rows!.map((r) => r.title)).toEqual(["둘째", "첫째", "셋째"]);
   });
+  it("새 데이터베이스: 칸을 처음 더할 때 받은 행 종류로 서서 집(doc) 아래 부분은 칸 있는 문서 머리, 의도 부분의 행은 의도 항목이 된다(없으면 일반 행)", async () => {
+    const p = memPort([], []);
+    const store = neuronDocStore(p, "org");
+    const id = async (a: Promise<{ json?: unknown; error?: string }>) => { const r = await a; expect(r.error).toBeUndefined(); return (r.json as { id: string }).id; };
+    const home = await id(storeAnswer(store, { op: "addDoc", parent: null, title: ".dna", body: "" }));
+    expect((await storeAnswer(store, { op: "addFields", ref: home, fields: [{ name: "부분", type: "text" }], rows: "doc" })).error).toBeUndefined();
+    const rules = await id(storeAnswer(store, { op: "addDoc", parent: home, title: "규칙", body: "" }));
+    expect(p.items.find((i) => i.id === rules)!.kind).toBe("doc");
+    expect((await storeAnswer(store, { op: "addFields", ref: rules, fields: [{ name: "id", type: "text" }, { name: "종류", type: "select", options: ["규칙"] }, { name: "판", type: "number" }], rows: "intent" })).error).toBeUndefined();
+    // 한 번 선 행 종류는 뒤 칸 더하기가 바꾸지 않는다
+    expect((await storeAnswer(store, { op: "addFields", ref: rules, fields: [{ name: "한 줄", type: "text" }], rows: "row" })).error).toBeUndefined();
+    await id(storeAnswer(store, { op: "add", ref: rules, row: { title: "하나", body: "", values: { id: "rule:c.one", 종류: "규칙", 판: 1 } } }));
+    expect(p.items.find((i) => i.id === "rule:c.one")?.kind).toBe("rule");
+    const log = await id(storeAnswer(store, { op: "addDoc", parent: home, title: "작업 기록", body: "" }));
+    expect((await storeAnswer(store, { op: "addFields", ref: log, fields: [{ name: "상태", type: "text" }] })).error).toBeUndefined();
+    expect((p.items.find((i) => i.id === log)!.body as { rowKind?: string }).rowKind).toBe("row");
+  });
+  it("새 데이터베이스: 모르는 행 종류는 짐작하지 않고 실패한다", async () => {
+    const p = memPort([], []);
+    const store = neuronDocStore(p, "org");
+    const home = ((await storeAnswer(store, { op: "addDoc", parent: null, title: ".dna", body: "" })).json as { id: string }).id;
+    expect((await storeAnswer(store, { op: "addFields", ref: home, fields: [{ name: "부분", type: "text" }], rows: "rule" })).error).toContain("행 종류 rule");
+  });
 });

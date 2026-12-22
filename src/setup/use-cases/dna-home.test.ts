@@ -43,6 +43,14 @@ describe("dna 집 세우기: 멈출 때", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatch(/메타 규칙\(.+\)에 칸을 두지 못했어요: 막힘 \(공간 .+에 만든 것: 메타 규칙 /);
   });
+  it("칸을 둘 때 부분마다 행 종류를 싣는다: 메타 규칙·전역 원칙은 의도, 제품 표는 제품(새 neuron 데이터베이스가 일반 행으로 서지 않게)", async () => {
+    const admin = memoryAdmin();
+    const rows: string[] = [];
+    const r = await newDnaHome(admin, () => ({ addFields: async (_ref, _f, kind) => { rows.push(String(kind)); return { ok: true, added: [] }; } }), "회사", TOPICS);
+    expect(r.ok).toBe(true);
+    const bySlot = dnaHomeParts("x", TOPICS).map((p, i) => `${p.slot} ${rows[i]}`);
+    expect(bySlot).toEqual(expect.arrayContaining(["meta intent", "principles intent", "products product", "proposals row"]));
+  });
   it("부분 목록은 조직 값 home의 문서 칸과 같다(주제마다 전역 원칙 하나)", () => {
     const slots = dnaHomeParts("x", TOPICS).map((p) => p.slot);
     const docSlots = Object.keys(ORG.home).filter((k) => !["space", "calendar"].includes(k));

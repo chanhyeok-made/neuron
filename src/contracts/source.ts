@@ -36,11 +36,17 @@ export type FieldType = "text" | "number" | "select" | "relation" | "url" | "dat
  * 칸 하나. to: 관계가 가리키는 곳(self는 같은 부분, 부분 id는 그 프로젝트의 다른 부분, 없으면 대상을 정하지 않는다). optional: 쓸 때 더하는 칸이라 없어도 된다(값을 넣을 때 필수는 required).
  * seed: 없어도 되지만 부분을 처음 만들 때 둔다(고칠 때 바로 쓰는 칸)
  */
+/**
+ * 데이터베이스의 행 하나가 무엇인가(칸을 처음 둘 때 원천에 알린다): doc 아래 문서, intent 의도, memory 메모리 한 줄, 그 밖은 행 종류(row 일반 행·change 바뀐 기록·product 제품·permission 허락·project 프로젝트·skill 스킬).
+ * 행마다 따로 짓는 원천(neuron)은 이것으로 새 행의 종류를 고르고, 문서가 곧 행인 원천은 모른 체한다. 주지 않으면 원천이 제 기본을 쓴다
+ */
+export type RowsAre = "doc" | "intent" | "memory" | "row" | "change" | "product" | "permission" | "project" | "skill";
 export type FieldDef = { name: string; type: FieldType; required?: boolean; unique?: boolean; noDecrease?: boolean; options?: readonly string[]; to?: "self" | PartId; optional?: true; seed?: true };
 /** 부분을 처음 만들 때 두는 칸: 있어야 하는 칸과 seed */
 export const seedFields = (schema: PartSchema): readonly FieldDef[] => schema.fields.filter((f) => !f.optional || f.seed);
 /** 부분 하나의 스키마 */
-export type PartSchema = { part: PartId; fields: readonly FieldDef[] };
+/** 부분의 모양: 칸과 행 하나가 무엇인가(rows, 칸을 처음 둘 때 원천에 알린다) */
+export type PartSchema = { part: PartId; fields: readonly FieldDef[]; rows: RowsAre };
 
 /** 원천이 알려 준 칸(읽은 것) */
 export type SeenField = { name: string; type: string; required?: boolean; unique?: boolean; noDecrease?: boolean; options?: readonly string[] };
@@ -135,7 +141,7 @@ export interface SourceStore extends Pick<Source, "rows" | "set"> {
   /** 부분의 칸(모양 보기): 있나·같나를 잰다 */
   fields(ref: PartRef): Promise<Result<{ fields: readonly SeenField[] }>>;
   /** 빠진 칸과 있는 칸의 빠진 선택지만 더한다(있는 것은 그대로, 여러 번 돌려도 같다). added는 칸을 더하거나 선택지를 더한 칸 이름 */
-  addFields(ref: PartRef, fields: readonly FieldDef[]): Promise<Result<{ added: readonly string[] }>>;
+  addFields(ref: PartRef, fields: readonly FieldDef[], rows?: RowsAre): Promise<Result<{ added: readonly string[] }>>;
   /** 행 하나를 더한다(메모리 한 줄, 제보 하나, 작업 요청) */
   add(ref: PartRef, row: NewRow): Promise<Result<{ id: string }>>;
   /** 프로젝트 DB의 행들. loose: 프로젝트 DB 안에 있는데 종류나 사본 이름이 비어 부분으로 읽지 못한 자리(claim으로 적는다) */

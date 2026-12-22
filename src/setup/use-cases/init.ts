@@ -220,7 +220,7 @@ export async function fixFields(source: SourceStore, targets: readonly { ref: st
     if (!seen.ok) { out.failed.push({ id: ref, error: seen.error }); continue; }
     const adds = shapeProblems(schema, seen.fields).flatMap((p) => (p.add ? [p.add] : []));
     if (!adds.length) { out.had.push(ref); continue; }
-    const r = await source.addFields(ref, adds);
+    const r = await source.addFields(ref, adds, schema.rows);
     if (r.ok) out.added.push(ref); else out.failed.push({ id: ref, error: r.error });
   }
   return out;

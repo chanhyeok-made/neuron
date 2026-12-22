@@ -141,7 +141,7 @@ describe("dna init(원천 키가 있을 때)", () => {
     // 제품 표는 제품 표 스키마로(products 모듈이 "dna fields로 더해요"라 알리는 곳)
     expect(fieldTargetsOf({ ...c, products: { table: "p1" } } as DnaConfig).map((t) => [t.ref, t.schema.part])).toContainEqual(["p1", "products"]);
     const s = memorySource();
-    const r1 = await s.provision({ part: "rules", fields: PART_SCHEMAS.rules.fields.filter((f) => f.name !== "생성시각") }, "x", "rules");
+    const r1 = await s.provision({ part: "rules", rows: "intent", fields: PART_SCHEMAS.rules.fields.filter((f) => f.name !== "생성시각") }, "x", "rules");
     const full = await s.provision(PART_SCHEMAS.memory, "x", "memory");
     const ref = (x: typeof r1) => (x.ok ? x.ref : "");
     const r = await fixFields(s, [{ ref: ref(r1), schema: PART_SCHEMAS.rules }, { ref: ref(full), schema: PART_SCHEMAS.memory }, { ref: "없음", schema: PART_SCHEMAS.feedback }]);
@@ -150,8 +150,8 @@ describe("dna init(원천 키가 있을 때)", () => {
   });
   it("dna fields는 명세에 새로 생긴 선택지만 더하고, 이름이 다른 선택지가 있으면 건드리지 않는다(사람이 본다)", async () => {
     const s = memorySource();
-    const old = { part: "feedback" as const, fields: PART_SCHEMAS.feedback.fields.map((f) => (f.name === "종류" ? { ...f, options: ["버그", "바람", "질문", "기타"] } : f)) };
-    const renamed = { part: "feedback" as const, fields: PART_SCHEMAS.feedback.fields.map((f) => (f.name === "종류" ? { ...f, options: ["버그", "바램", "질문", "기타"] } : f)) };
+    const old = { part: "feedback" as const, rows: "row" as const, fields: PART_SCHEMAS.feedback.fields.map((f) => (f.name === "종류" ? { ...f, options: ["버그", "바람", "질문", "기타"] } : f)) };
+    const renamed = { part: "feedback" as const, rows: "row" as const, fields: PART_SCHEMAS.feedback.fields.map((f) => (f.name === "종류" ? { ...f, options: ["버그", "바램", "질문", "기타"] } : f)) };
     const a = await s.provision(old, "x", "a"), b = await s.provision(renamed, "x", "b");
     if (!a.ok || !b.ok) throw new Error("만들기 실패");
     expect(await fixFields(s, [{ ref: a.ref, schema: PART_SCHEMAS.feedback }, { ref: b.ref, schema: PART_SCHEMAS.feedback }])).toEqual({ added: [a.ref], had: [b.ref], failed: [] });

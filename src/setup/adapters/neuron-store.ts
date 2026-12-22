@@ -8,7 +8,7 @@
  */
 import type { DocField } from "../../contracts/source";
 import type { DocStore, StoreDoc, StoreFieldDef } from "../../source/adapters/store-wire";
-import { ATTR_NAMES, DOC_KIND, intentValues, isIntentKind, kindOfLabel, type DocHeadBody, type HeadRows, type IntentRow, type ItemOut, type LinkOut, MEMORY_BOOK_KIND, MEMORY_ITEM_KIND, nameList, ROW_KINDS, type RowBody, type RowKind, TEXT_REFS } from "../domain/neuron-rows";
+import { ATTR_NAMES, DOC_KIND, HEAD_ROWS, intentValues, isIntentKind, kindOfLabel, type DocHeadBody, type HeadRows, type IntentRow, type ItemOut, type LinkOut, MEMORY_BOOK_KIND, MEMORY_ITEM_KIND, nameList, ROW_KINDS, type RowBody, type RowKind, TEXT_REFS } from "../domain/neuron-rows";
 
 /** 항목 하나가 바뀐 뒤의 관계 줄(그 항목에서 나가는 것 모두) */
 export type StoreLink = { name: string; to: string };
@@ -78,7 +78,7 @@ export function storeDocOfItem(i: ItemOut, view: ItemsView): StoreDoc | null {
     const h = i.body as Partial<DocHeadBody> & { intro?: string; created?: string };
     return {
       id: i.id, parent: h.parent ?? null, title: i.line, body: (i.kind === MEMORY_BOOK_KIND ? h.intro : h.body) ?? "", revision: h.revision ?? 0,
-      created: createdOf(h.created, h.row, h.parent), order: orderText(h.order), ...(h.fields ? { fields: h.fields.map(defOfField) } : {}), values: { ...h.row },
+      created: createdOf(h.created, h.row, h.parent), order: orderText(h.order), ...(h.fields ? { fields: h.fields.map(defOfField) } : {}), ...(h.rowKind ? { rows: h.rowKind } : {}), values: { ...h.row },
     };
   }
   if (i.kind === MEMORY_ITEM_KIND) {
@@ -97,6 +97,13 @@ export function storeDocOfItem(i: ItemOut, view: ItemsView): StoreDoc | null {
     return { id: i.id, parent: b.doc, title: i.line, body: b.body, revision: b.revision, created: createdOf(b.created, b.values, b.doc), order: orderText(b.order), values: { ...b.values, ...linkValues(i, i.kind, view) } };
   }
   return null;
+}
+
+/** 받은 행 종류 글 → 행 종류. 모르는 말은 짐작하지 않고 멈춘다(@intent principle:data.fail-loudly@1) */
+function headRowsOf(rows: string | undefined): HeadRows | undefined {
+  if (rows === undefined) return undefined;
+  if ((HEAD_ROWS as readonly string[]).includes(rows)) return rows as HeadRows;
+  throw new Error(`행 종류 ${rows}를 몰라요(${HEAD_ROWS.join("·")} 가운데 하나)`);
 }
 
 /** 저장 문서를 둘 자리: 위 데이터베이스 머리 항목(없으면 맨 위 문서)과 그 행 종류 */
@@ -127,7 +134,8 @@ export function itemOfStoreDoc(d: StoreDoc, up: ItemOut | undefined, before: Ite
     if (!before && d.parent !== null && up && rowKind && rowKind !== "doc") return rowItem(rowKind);
     const kept = (before?.body ?? {}) as Record<string, unknown>;
     const memoryBook = before?.kind === MEMORY_BOOK_KIND;
-    const fields = d.fields ? { fields: d.fields.map(fieldOfDef), rowKind: (kept.rowKind as HeadRows | undefined) ?? (memoryBook ? "memory" : "row") } : {};
+    // 행 종류: 이미 둔 것, 없으면 데이터베이스가 될 때 받은 것(d.rows), 그것도 없으면 메모리 책은 memory·나머지는 일반 행
+    const fields = d.fields ? { fields: d.fields.map(fieldOfDef), rowKind: (kept.rowKind as HeadRows | undefined) ?? headRowsOf(d.rows) ?? (memoryBook ? "memory" : "row") } : {};
     const { body: _b, intro: _i, ...rest } = kept;
     const head = {
       ...rest, revision: d.revision, ...(memoryBook ? { intro: d.body } : { body: d.body }), ...fields, ...created,

@@ -13,7 +13,7 @@ import { canon, DOC_ITEM_KINDS, DOC_KIND, type DocHeadBody, MEMORY_BOOK_KIND } f
 import { linksByFrom, memoryImports, type SyncPart, syncPlan } from "../domain/neuron-sync";
 import { DNA_PROJECT_LIST } from "../../contracts/org";
 import { SHELF_KIND } from "../../contracts/project";
-import { PROJECT_LIST_FIELDS, type SourceStore } from "../domain/source-schema";
+import { intentRowsOf, PROJECT_LIST_FIELDS, type SourceStore } from "../domain/source-schema";
 import { projectFromParts } from "../domain/project-pack";
 import { bundledCovers, docsOf, editableOf, layerOfTopic, ORG_RULE_DOCS } from "../modules/intent";
 import type { DocSource, NeuronStore } from "../ports";
@@ -42,12 +42,12 @@ export function syncParts(c: DnaConfig, covered: (doc: string) => boolean = () =
   const i = c.intent;
   if (i) {
     const own = new Set(editableOf(i).map((d) => d.doc));
-    for (const d of docsOf(i)) if (own.has(d.doc) || !covered(d.doc)) add(d.doc, layerOfTopic(i, d.topic) === "context" ? "row" : "intent");
+    for (const d of docsOf(i)) if (own.has(d.doc) || !covered(d.doc)) add(d.doc, intentRowsOf(layerOfTopic(i, d.topic)));
     add(i.home, "doc");
     add(i.changelog, "change");
     if (ORG_RULE_DOCS.some((r) => own.has(r.doc))) add(DNA_PROJECT_LIST, "row");
     for (const s of i.shelves ?? []) {
-      for (const d of s.docs) add(d.doc, d.layer === "context" ? "row" : "intent");
+      for (const d of s.docs) add(d.doc, intentRowsOf(d.layer));
       add(s.memory, "memory");
       add(s.changelog, "change");
     }
