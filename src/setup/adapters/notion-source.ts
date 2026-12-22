@@ -6,6 +6,7 @@
 import { type InstalledSource, storeSourceKind } from "../../frame";
 import { NOTION_KIND } from "../../source/adapters/notion-kind";
 import { NOTION_KEY_PROBE, NOTION_WAIT_MS, notionDocLink, notionKeyNeeded, notionStore, notionUnkeyedSay } from "../../source/adapters/notion-wire";
+import { PRODUCT } from "../../frame";
 
 /** Notion 원천: 연결(integration) 토큰으로 닿는 Notion 쪽 하나. dna가 키를 만들거나 늘리지 않는다(mintKey 없음) */
 export const NOTION_SOURCE: InstalledSource = storeSourceKind({
@@ -13,6 +14,6 @@ export const NOTION_SOURCE: InstalledSource = storeSourceKind({
   keyNeeded: notionKeyNeeded, unkeyedSay: notionUnkeyedSay, docLink: notionDocLink, probe: NOTION_KEY_PROBE,
   guide: {
     renew: "Notion 원천의 키(연결 토큰)는 Notion 연결 설정(https://www.notion.so/profile/integrations)에서 새로 만들어 금고 원본을 바꾸고, 이 기기엔 키 넣기 명령으로 다시 넣어요.",
-    newKey: "Notion 원천의 키는 Notion 연결(내부 연결) 토큰 하나예요: dna가 만들지 않아요. 연결을 만들고 dna가 쓸 쪽의 연결에 그 연결을 더한 뒤, 토큰을 금고에 두고 선언의 keyEnv 환경 변수로 줘요.",
+    newKey: `Notion 원천의 키는 Notion 연결(내부 연결) 토큰 하나예요: ${PRODUCT}이 만들지 않아요. 연결을 만들고 ${PRODUCT}이 쓸 쪽의 연결에 그 연결을 더한 뒤, 토큰을 금고에 두고 선언의 keyEnv 환경 변수로 줘요.`,
   },
 });

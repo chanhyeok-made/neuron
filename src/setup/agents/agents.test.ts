@@ -95,7 +95,7 @@ describe("Claude", () => {
     const rule = { name: "a.b", id: "context:a.b", paths: ["src/**"], body: "# 가\n`context:a.b` · 판 1", doc: "d", rev: 2, what: "경로 맥락" };
     const withRule = { ...setup, pathRules: [rule] };
     const t = text(claude.edits(withRule, { name: "p" }, ["agents-md"], { [RULES_DIR]: [`${RULES_DIR}/a.b.md`, `${RULES_DIR}/old.md`] }));
-    expect(t[`${RULES_DIR}/a.b.md`]).toMatch(/^---\npaths:\n  - "src\/\*\*"\n---\n<!-- dna가 원천 문서 d · 판 2에서/);
+    expect(t[`${RULES_DIR}/a.b.md`]).toMatch(/^---\npaths:\n  - "src\/\*\*"\n---\n<!-- neuron이 원천 문서 d · 판 2에서/);
     const edits = claude.edits(withRule, { name: "p" }, ["agents-md"], { [RULES_DIR]: [`${RULES_DIR}/old.md`] });
     expect(edits.find((e) => e.path === `${RULES_DIR}/old.md`)?.remove).toBe(true);
     expect(claude.wants?.dirs).toEqual([RULES_DIR, OLD_RULES_DIR, SKILLS_DIR]);

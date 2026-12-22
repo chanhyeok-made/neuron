@@ -134,7 +134,7 @@ export function mergeHookOutputs(event: string, outs: readonly { code: number | 
     if (why !== null) blocks.push(why);
     if (o.code === 2) continue;
     // 셸이 명령을 띄우지 못함(126 실행 못 함·127 없음): 조용히 지나가지 않고 알린다(막지는 않는다: 훅이 없어진 것을 세션이 고칠 수 있게)
-    if (o.code === 126 || o.code === 127) { context.push("dna 훅을 띄우지 못했어요(끝 코드 " + o.code + (o.err.trim() ? ": " + o.err.trim().split("\n")[0] : "") + "). 이 훅의 지킴은 이번에 돌지 않았어요: 세우기(prepare)로 훅 파일을 다시 세우고, 그래도 없으면 사람에게 알려요"); continue; }
+    if (o.code === 126 || o.code === 127) { context.push("neuron 훅을 띄우지 못했어요(끝 코드 " + o.code + (o.err.trim() ? ": " + o.err.trim().split("\n")[0] : "") + "). 이 훅의 지킴은 이번에 돌지 않았어요: 세우기(prepare)로 훅 파일을 다시 세우고, 그래도 없으면 사람에게 알려요"); continue; }
     const text = o.out.trim();
     if (!text) continue;
     let j: { decision?: unknown; reason?: unknown; hookSpecificOutput?: { additionalContext?: unknown } } | null = null;

@@ -15,6 +15,7 @@ import { DOC_ACCESS, GRANT_SCOPE_WORD, PLACE_ACCESS, type DocAccess, type DocGra
 import type { Can, KeyWant } from "../../contracts/source";
 import { type Approved, approvedLines, CHANGE_FIELDS, CHANGE_OPS, type ChangeEntry } from "../../intent/changes";
 import { textPrint } from "../../intent/format";
+import { PRODUCT } from "../../contracts/dna-package";
 
 const HEAD = /^([0-9A-Za-z][0-9A-Za-z-]{7,63}):([a-z][a-z-]*)$/;
 const APPROVAL = /^[A-Za-z0-9]{20}#\d+$/;
@@ -86,7 +87,7 @@ export const grantsText = (grants: readonly DocGrant[]): string =>
  * 칸 바꾸기(순수, dna project-docs): 읽는 쪽이 제 칸을 고치면(부른 자리가 그 프로젝트) 원천에 묻기 전에 실패한다. 준 줄로 칸을 통째로 바꾼다(빈 목록이면 비운다)
  */
 export function changedGrants(callerId: string | undefined, target: ProjectRecord, lines: readonly string[]): { ok: true; grants: DocGrant[]; same: boolean } | { ok: false; error: string } {
-  if (callerId === target.id) return { ok: false, error: `${target.name} 자리에서는 제 "받는 문서" 칸을 고치지 못해요: 권한을 스스로 넓히지 않게 목록 주인(dna)에게 부탁해요` };
+  if (callerId === target.id) return { ok: false, error: `${target.name} 자리에서는 제 "받는 문서" 칸을 고치지 못해요: 권한을 스스로 넓히지 않게 목록 주인(${PRODUCT})에게 부탁해요` };
   if (target.grantsError) return { ok: false, error: `${target.name}의 "받는 문서" 칸이 지금 틀려 있어요(${target.grantsError}): 새 줄을 모두 다시 줘요` };
   const g = grantsOf(lines.join("\n"));
   if (!g.ok) return { ok: false, error: `${g.error}(아무것도 바꾸지 않았어요)` };
@@ -115,7 +116,7 @@ export function grantWant(g: DocGrant): KeyWant {
  */
 export function withGrants(wants: readonly KeyWant[], grants: readonly DocGrant[]): { ok: true; wants: KeyWant[] } | { ok: false; error: string } {
   const clash = grants.filter((g) => wants.some((w) => w.ref === g.id && !!w.doc === !g.at));
-  if (clash.length) return { ok: false, error: `"받는 문서"의 ${clash.map((g) => g.id).join(", ")}는 키 몸에 이미 있어요(dna 몫 자리·제품 공간·작업 캘린더나 남의 규칙 읽기): 칸에서 빼요` };
+  if (clash.length) return { ok: false, error: `"받는 문서"의 ${clash.map((g) => g.id).join(", ")}는 키 몸에 이미 있어요(${PRODUCT} 몫 자리·제품 공간·작업 캘린더나 남의 규칙 읽기): 칸에서 빼요` };
   return { ok: true, wants: [...wants, ...grants.map(grantWant)] };
 }
 

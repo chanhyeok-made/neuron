@@ -25,7 +25,7 @@ type Selection = { base: ReturnType<FloorRepo["base"]>; baseSha: string | null; 
 
 /** 선언을 보고 고른다(돌리지 않는다): 선언이 틀렸거나 맡을 검사를 못 고르면 까닭 글 */
 function select(decl: FloorDecl | undefined, repo: FloorRepo, o: { ci?: boolean; all?: boolean; changed?: boolean; scope?: FloorScope; always?: readonly string[] }): Selection | { error: string } {
-  const bad = decl === undefined ? ["선언에 floor 칸이 없어요: floor.checks에 검사를 적어요(들이는 법은 dna 꾸러미의 docs/floor.md)"] : floorProblems(decl);
+  const bad = decl === undefined ? [`선언에 floor 칸이 없어요: floor.checks에 검사를 적어요(들이는 법은 neuron 꾸러미의 docs/floor.md)`] : floorProblems(decl);
   if (bad.length) return { error: ["검사 바닥 선언이 틀려 돌지 않았어요:", ...bad.map((b) => `- ${b}`)].join("\n") };
   const checks = decl!.checks;
   // 나눈 일(--only·--except): 고르기(바뀐 경로·with)는 모든 검사로 한 뒤 맡은 검사만 남긴다. 다른 판의 검사가 끄는 검사도 같은 답이 나오게

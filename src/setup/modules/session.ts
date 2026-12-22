@@ -34,6 +34,7 @@ import { KEY_IDS_ENV, keyIdOf } from "../../contracts/key-ids";
 import { callTrailSay, drawFallbackOf, drawFellSay, drawPlan, memoryCopyName, memoryCopyOf, MEMORY_WAIT_MS, NEURON_READ_MS, passingFailure } from "../domain/session-start";
 import { agoOf, BLOCKED_LOG, blockedLine, SNAPSHOT_DIR, snapshotSeed } from "../domain/source-snapshot";
 import { PLACE_DIR } from "../../contracts/place";
+import { PRODUCT } from "../../contracts/dna-package";
 
 export { MEMORY_MAX, REMEMBER_MAX } from "../../contracts/memory";
 export const SESSION_FILE = `${PLACE_DIR}/session/session.mjs`;
@@ -110,7 +111,7 @@ export const sessionModule: DnaModule = {
     const s = c.session!;
     const keyEnv = c.intent!.source.keyEnv;
     // 키 없이 도는 원천(keyEnv 없음)은 둘 키가 없다
-    const needs: Need[] = !keyEnv || f.secrets[keyEnv] ? [] : [{ by: "session", who: "human" as const, say: `세션이 도는 곳에 이 저장소의 원천 키를 둬요: 저장소마다 나눈 클라우드 환경의 네트워크 시크릿(원천 주소에 Authorization: Bearer <키>, 세션은 키를 못 봐요. dna의 제보·제안 명령도 이 길로 가요)이나 환경 변수·로컬 셸의 ${keyEnv}. 없으면 세션을 열 때 메모리·지금 판을 받지 못해요` }];
+    const needs: Need[] = !keyEnv || f.secrets[keyEnv] ? [] : [{ by: "session", who: "human" as const, say: `세션이 도는 곳에 이 저장소의 원천 키를 둬요: 저장소마다 나눈 클라우드 환경의 네트워크 시크릿(원천 주소에 Authorization: Bearer <키>, 세션은 키를 못 봐요. ${PRODUCT}의 제보·제안 명령도 이 길로 가요)이나 환경 변수·로컬 셸의 ${keyEnv}. 없으면 세션을 열 때 메모리·지금 판을 받지 못해요` }];
     if (s.memory) needs.push(...memoryNeeds(s.memory.doc, f));
     // 받침에 맞는 조사: 지금 판(받침)이 끝이면 "을", 메모리로 끝나면 "를"
     const what = [s.memory && `${c.project.name}의 프로젝트 메모리(원천 문서 ${s.memory.doc})`, s.brief && "지금 판(하는 일·최근 결과)"].filter(Boolean).join("와 ");
@@ -156,7 +157,7 @@ export function sessionScript(c: DnaConfig, place?: string, execution?: Executio
   const probe = c.intent!.docs?.[0]?.doc ?? null;
   const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, draw: neuronDrawConf(ORG.neuron, assembly().phone.env) };
   return `#!/usr/bin/env node
-// dna가 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${DNA_CLI} apply\`
+// ${PRODUCT}이 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${DNA_CLI} apply\`
 // start(Claude SessionStart 훅): 원천에서 프로젝트 메모리 색인과 지금 판을 받아 넣는다. 못 받으면 까닭 한 줄을 넣고 세션은 막지 않는다
 // remember [--replaces <행 id>] [--distinct] "<한 줄>": 메모리에 사실 한 줄(행 하나)을 더한다. 같은 사실이 있으면 더하지 않고, 닮은 사실이 있으면 묻는다(--distinct면 다른 사실로 더한다)(상한과 상관없이 쌓는다: 넘침은 싣는 때에 자르고 빚으로 알린다)
 // list: 쓰는 중인 색인을 자르지 않고 다 본다 · remember --in <묶음 id> "<한 줄>": 더한 사실을 그 묶음에 넣는다 · bundle "<요약>" <사실 id>…: 사실 여럿을 묶음 한 줄로 접는다(사실은 그대로) · bundle <묶음 id> [--add <id>…] [--remove <id>…] [--title "<요약>"]
@@ -235,10 +236,10 @@ async function inboxBlocked() {
   const me = await call(keyProbe.call);
   return keyProbe.nameOfAnswer(me.json) ?? "이름 모름";
 }
-// 이 기기의 dna가 기본 가지보다 낮나(사람 기기만: 클라우드는 늘 새로 받는다). 기본 가지를 짧게 받아(5초) 그 package.json이 건 판과 깔린 판을 맞댄다. git이 없거나 못 받으면 조용히 넘긴다(세션을 막지 않는다)
-// 걸린 dna 꾸러미가 이 기기에 없으면 그 판: 클라우드에서도 본다(설정 스크립트가 깔지 않으면 ${DNA_CLI}가 조용히 안 돌았다, 2026-11-06)
+// 이 기기의 ${PRODUCT}이 기본 가지보다 낮나(사람 기기만: 클라우드는 늘 새로 받는다). 기본 가지를 짧게 받아(5초) 그 package.json이 건 판과 깔린 판을 맞댄다. git이 없거나 못 받으면 조용히 넘긴다(세션을 막지 않는다)
+// 걸린 ${PRODUCT} 꾸러미가 이 기기에 없으면 그 판: 클라우드에서도 본다(설정 스크립트가 깔지 않으면 ${DNA_CLI}가 조용히 안 돌았다, 2026-11-06)
 // 실행기(${LAUNCHER_FILE})가 있는 자리는 실행기가 판을 받아 띄우니 깔지 않아도 되고 낮아도 된다(도식 7c, 2026-11-08 Mac 자리의 세션이 0.97.0이 낮다고 잘못 알림)
-// 깔린 dna를 맞대는 두 검사(없음·낮음)가 함께 쓰는 한 곳: 실행기가 있는 자리면 깔린 꾸러미는 쓰이지 않아 맞댈 것이 없다(null)
+// 깔린 ${PRODUCT}을 맞대는 두 검사(없음·낮음)가 함께 쓰는 한 곳: 실행기가 있는 자리면 깔린 꾸러미는 쓰이지 않아 맞댈 것이 없다(null)
 async function installedDna() {
   const { fileURLToPath } = await import("node:url");
   const root = ${place ? JSON.stringify(place + "/") : 'fileURLToPath(new URL("../..", import.meta.url))'};
@@ -350,7 +351,7 @@ async function memoryVia(w, live, opt, mark) {
   return { db: true, intro, rows, dropped, fieldNames: fields.map((f) => f.name.normalize("NFC")), ...(stamp !== undefined ? { stamp } : {}) };
 }
 /**
- * 메모리 사본(이 기기): dna 명령의 원천 사본과 같은 자리(DNA_HOME/source/<자리>, 자리는 원천 주소와 키마다 snapshotSeed)에 둔다.
+ * 메모리 사본(이 기기): ${PRODUCT} 명령의 원천 사본과 같은 자리(DNA_HOME/source/<자리>, 자리는 원천 주소와 키마다 snapshotSeed)에 둔다.
  * 시작 훅이 받으면 두고, 원천이 잠깐 답하지 않으면 언제 것인지 밝혀 싣는다(domain/session-start). 못 두거나 못 읽어도 시작을 막지 않는다
  */
 async function copyDir() {
@@ -369,7 +370,7 @@ async function keepCopy(m) {
 async function copyNow() {
   try { return memoryCopyOf(readFileSync((await copyDir()) + "/" + memoryCopyName(C.memory.doc), "utf8")); } catch { return null; }
 }
-// 원천이 잠깐 막힌 것을 dna 명령과 같은 막힘 기록에 남긴다: 부름마다 걸린 때까지(다시 나면 어느 부름이 몇 초였는지 본다)
+// 원천이 잠깐 막힌 것을 ${PRODUCT} 명령과 같은 막힘 기록에 남긴다: 부름마다 걸린 때까지(다시 나면 어느 부름이 몇 초였는지 본다)
 async function noteBlocked(error, trail) {
   try {
     const { appendFileSync, mkdirSync } = await import("node:fs");
@@ -450,7 +451,7 @@ async function sessionOwnsHere(given) {
 }
 const notOwner = (cmd) => "이 세션은 " + C.project + "가 아닌 프로젝트의 일을 해요: " + C.project + " 메모리엔 쓰지 않아요(rule:dna.session-project). 세션 프로젝트 자리에서 " + cmd + "해요";
 /**
- * 시작 글의 부분 하나(메모리·제안함·판·키·dna 판)가 던져도 그 부분만 빠지고 나머지는 싣는다: 빠진 부분은 무엇이 멈췄는지 한 줄로 밝힌다.
+ * 시작 글의 부분 하나(메모리·제안함·판·키·${PRODUCT} 판)가 던져도 그 부분만 빠지고 나머지는 싣는다: 빠진 부분은 무엇이 멈췄는지 한 줄로 밝힌다.
  * 먼저 띄운 확인(키·제보함·판)도 바로 받아 두어(settled) 늦게 기다려도 처리 안 된 거절로 훅이 죽지 않는다.
  * 2026-11-16 전수 점검: 부분 하나가 던지면 시작 글 전체가 빠지고 아무 말도 남지 않았다
  * @intent principle:code.contain-failure@1
@@ -495,15 +496,15 @@ async function start() {
     // 시작 글에 실은 메모리 몫(바이트): 받지 못했다는 알림 한 줄은 메모리 몫이 아니다
     if (!m.error) await ledger({ memory: new TextEncoder().encode(parts[parts.length - 1]).length });
   }));
-  if (C.proposals) jobs.push(within("dna 제안함", async (parts) => {
-    // 전역 문서의 주인(dna)만: 이식한 저장소가 낸 제안이 정해진 때 없이 쌓이지 않게 열 때마다 수를 싣는다(2026-11-12 열린 제안 5개가 쌓여 있었다)
+  if (C.proposals) jobs.push(within("${PRODUCT} 제안함", async (parts) => {
+    // 전역 문서의 주인(${PRODUCT})만: 이식한 저장소가 낸 제안이 정해진 때 없이 쌓이지 않게 열 때마다 수를 싣는다(2026-11-12 열린 제안 5개가 쌓여 있었다)
     // 조직에 neuron이 있으면 제안함도 neuron에서만 읽는다(선언의 원천으로 돌아가지 않는다)
     const P = !C.draw ? wire : drawRead?.ready && C.proposals.part ? drawRead : null;
     const q = P && (C.proposals.part ? P.rowsCall(C.proposals.ref, C.proposals.open) : wire.proposalsCall(C.proposals.ref));
     const r = P ? await call(q, C.draw ? { w: P } : {}) : { error: C.proposals.part ? NO_DRAW : "제안함이 선언의 원천 캘린더에만 있어 neuron에서 읽지 못해요" };
     const open = r.error ? null : C.proposals.part ? P.rowsOf(r.json) : wire.openOf(r.json);
-    if (!open) parts.push("dna 제안함: 열린 제안을 읽지 못했어요(" + why(r.error ?? "답의 모양이 달라요") + ")");
-    else if (open.length) parts.push("## dna 제안함\\n\\n열린 제안 " + open.length + "개예요(이식한 저장소가 낸 전역 문서 고침): ${DNA_CLI} propose list로 보고, 받으면 사람 허락을 받아 ${DNA_CLI} intent add|edit로 원천을 바꾼 뒤 propose close로 닫아요(받지 않으면 까닭을 적어 닫아요).");
+    if (!open) parts.push("${PRODUCT} 제안함: 열린 제안을 읽지 못했어요(" + why(r.error ?? "답의 모양이 달라요") + ")");
+    else if (open.length) parts.push("## ${PRODUCT} 제안함\\n\\n열린 제안 " + open.length + "개예요(이식한 저장소가 낸 전역 문서 고침): ${DNA_CLI} propose list로 보고, 받으면 사람 허락을 받아 ${DNA_CLI} intent add|edit로 원천을 바꾼 뒤 propose close로 닫아요(받지 않으면 까닭을 적어 닫아요).");
   }));
   if (C.brief) jobs.push(within("지금 판", async (parts) => {
     const b = await get(wire.briefCall(C.brief.path));
@@ -512,16 +513,16 @@ async function start() {
   await Promise.all(jobs);
   parts.push(...slots.flat());
   const m0 = await missing, b0 = await blocked, d0 = await behind;
-  for (const [what, r] of [["원천 키 확인", m0], ["제보함 확인", b0], ["dna 판 확인", d0]]) if (r.e !== undefined) parts.push(stopped(what, r.e));
+  for (const [what, r] of [["원천 키 확인", m0], ["제보함 확인", b0], ["${PRODUCT} 판 확인", d0]]) if (r.e !== undefined) parts.push(stopped(what, r.e));
   if (m0.v) parts.push("세션 잇기: " + m0.v);
   const keyName = m0.v ? null : b0.v;
   if (keyName) parts.push("세션 잇기: 이 세션 환경이 원천에 붙이는 키(" + keyName + ")로는 이 저장소 제보함(" + C.inbox + ")에 쓸 수 없어요. 이 세션에선 제보가 막혀요. 사람에게 한 번 말해요: 이 저장소의 키가 아니면 이 프로젝트의 클라우드 환경이 다른 저장소의 키를 붙이는 거예요(이 저장소 키를 붙인 환경으로 바꿔요), 이 저장소 키면 그 키 권한에 제보함 쓰기를 더해요. 다른 키로 돌아 내지 않아요.");
   const a0 = await settled(dnaAbsent);
-  if (a0.e !== undefined) parts.push(stopped("dna 깔림 확인", a0.e));
+  if (a0.e !== undefined) parts.push(stopped("${PRODUCT} 깔림 확인", a0.e));
   const absent = a0.v;
-  if (absent) parts.push("dna 판: 이 저장소가 건 dna(" + absent + ")가 이 기기에 깔리지 않았어요. ${DNA_CLI}(apply·check·feedback·propose)가 안 돌아요. npm ci로 깔아요(비공개 레지스트리 키가 있어야 해요). 클라우드 세션이면 사람에게 한 번 말해요: 이 저장소 클라우드 환경의 설정 스크립트에 npm ci를 더해요.");
+  if (absent) parts.push("${PRODUCT} 판: 이 저장소가 건 ${PRODUCT}(" + absent + ")가 이 기기에 깔리지 않았어요. ${DNA_CLI}(apply·check·feedback·propose)가 안 돌아요. npm ci로 깔아요(비공개 레지스트리 키가 있어야 해요). 클라우드 세션이면 사람에게 한 번 말해요: 이 저장소 클라우드 환경의 설정 스크립트에 npm ci를 더해요.");
   const old = absent ? null : d0.v;
-  if (old) parts.push("dna 판: 이 기기에 깔린 dna(" + old.have + ")가 기본 가지(" + old.base + ")가 건 판(" + old.want + ")보다 낮아요. 낮은 판에선 새 판의 훅·키 파일 같은 길이 없어 막힐 수 있어요. 지금 가지가 이미 합친 가지면 기본 가지로 옮겨 받고, 아니면 기본 가지를 합친 뒤 npm ci로 새 판을 깔아요.");
+  if (old) parts.push("${PRODUCT} 판: 이 기기에 깔린 ${PRODUCT}(" + old.have + ")가 기본 가지(" + old.base + ")가 건 판(" + old.want + ")보다 낮아요. 낮은 판에선 새 판의 훅·키 파일 같은 길이 없어 막힐 수 있어요. 지금 가지가 이미 합친 가지면 기본 가지로 옮겨 받고, 아니면 기본 가지를 합친 뒤 npm ci로 새 판을 깔아요.");
   if (parts.length) stdout.write(H.outputOf("session-start", { kind: "context", text: parts.join("\\n\\n") }) ?? "");
 }
 const today = () => new Clock().toISOString().slice(0, 10);

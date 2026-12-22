@@ -7,6 +7,7 @@
 import type { FindingBody } from "../../contracts/layer";
 import { DNA_CLI } from "../../contracts/cli";
 import { PLACE_DIR } from "../../contracts/place";
+import { PRODUCT } from "../../contracts/dna-package";
 
 export const RECHECK_FILE = `${PLACE_DIR}/recheck.json`;
 /** 열린 채로 이만큼 지나면 check가 막는다 */
@@ -36,7 +37,7 @@ export function readRechecks(text: string | null): Rechecks {
 }
 
 export const renderRechecks = (r: Rechecks): string =>
-  `${JSON.stringify({ note: "dna가 만든 다시 볼 것: 가리키는 의도의 판이 오른 일. 확인하면 `" + DNA_CLI + " recheck <from> [<to>]`로 닫거나 가리키는 의도의 판을 올려요. 손으로 고치지 않아요", open: Object.fromEntries(Object.entries(r).sort(([a], [z]) => a.localeCompare(z))) }, null, 2)}\n`;
+  `${JSON.stringify({ note: `${PRODUCT}이 만든 다시 볼 것: 가리키는 의도의 판이 오른 일. 확인하면 \`` + DNA_CLI + " recheck <from> [<to>]`로 닫거나 가리키는 의도의 판을 올려요. 손으로 고치지 않아요", open: Object.fromEntries(Object.entries(r).sort(([a], [z]) => a.localeCompare(z))) }, null, 2)}\n`;
 
 export type RecheckStep = { next: Rechecks; added: (Recheck & { key: string })[]; closed: (Recheck & { key: string; why: string })[] };
 

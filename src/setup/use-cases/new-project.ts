@@ -11,6 +11,7 @@ import { AGENT_NUMBER, type NewProjectJson, type ProjectRecord, type ProjectStor
 import type { SourceStore } from "../../contracts/source";
 import { SINK_PREFIX, sinkNameOf } from "../domain/key-sink";
 import { ensureParts, repoKeyName } from "./init";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 판정(순수): 그 번호의 행이 있으면 그것, 없으면 만든다. 이름만 같은 행(번호가 비었거나 다름)은 짐작해 잇지 않고 멈춘다 */
 export function newProjectStep(projects: readonly ProjectRecord[], name: string, number: string): { kind: "exists"; project: ProjectRecord } | { kind: "make" } | { kind: "bad"; error: string } {
@@ -18,10 +19,10 @@ export function newProjectStep(projects: readonly ProjectRecord[], name: string,
   // 키 받는 곳의 이름이 바꾸지 않고 그대로 `dna-source-<이름>`이어야 한다: 받는 쪽(자리)이 그 이름을 미리 적고, 다르면 멈춘다(대화 757f6e6a0106b6258490 차례 2)
   if (sinkNameOf(name) !== `${SINK_PREFIX}${name}`) return { kind: "bad", error: `이름은 영문 소문자·숫자·-로 써요(받은 것 "${name}"): 키 받는 곳의 이름 ${SINK_PREFIX}<이름>이 그대로 돼야 해요` };
   const mine = projects.filter((p) => p.number === number);
-  if (mine.length > 1) return { kind: "bad", error: `프로젝트 목록에 번호 ${number}인 행이 여럿이에요(${mine.map((p) => p.id).join(", ")}): 하나로 합쳐요(dna에 알려요)` };
+  if (mine.length > 1) return { kind: "bad", error: `프로젝트 목록에 번호 ${number}인 행이 여럿이에요(${mine.map((p) => p.id).join(", ")}): 하나로 합쳐요(${PRODUCT}에 알려요)` };
   if (mine[0]) return { kind: "exists", project: mine[0] };
   const named = projects.filter((p) => p.name.toLowerCase() === name.toLowerCase());
-  if (named.length) return { kind: "bad", error: `프로젝트 목록에 이름 "${name}"인 행이 이미 있는데 다른 번호예요(${named.map((p) => `${p.id}: ${p.number ? `번호 ${p.number}` : "번호 없음"}`).join(", ")}): 같은 에이전트면 dna에 번호를 적어 달라고 하고, 다른 에이전트면 다른 이름을 줘요` };
+  if (named.length) return { kind: "bad", error: `프로젝트 목록에 이름 "${name}"인 행이 이미 있는데 다른 번호예요(${named.map((p) => `${p.id}: ${p.number ? `번호 ${p.number}` : "번호 없음"}`).join(", ")}): 같은 에이전트면 ${PRODUCT}에 번호를 적어 달라고 하고, 다른 에이전트면 다른 이름을 줘요` };
   return { kind: "make" };
 }
 
@@ -58,7 +59,7 @@ export async function newProject(p: NewProjectPorts, name: string, number: strin
   }
   if (!p.keys) return finish(p, name, number, undefined, null, null, "목록에 행을 더하지 않았어요. 만든 공간은 원천에서 지우고 다시 불러요");
   const { mint, hold } = p.keys;
-  if ("missing" in hold) return { ok: false, error: `키 받는 곳이 없어(${hold.missing}) 아무것도 만들지 않았어요: 새 프로젝트는 받는 곳이 있는 자리 환경(dna 줄)에서 세워요` };
+  if ("missing" in hold) return { ok: false, error: `키 받는 곳이 없어(${hold.missing}) 아무것도 만들지 않았어요: 새 프로젝트는 받는 곳이 있는 자리 환경(${PRODUCT} 줄)에서 세워요` };
   const minted = await mint();
   if (!minted.ok) return { ok: false, error: `설정 키로 프로젝트 키와 공간을 만들지 못했어요: ${minted.error}` };
   const made = `공간 ${minted.space.id}와 키 "${repoKeyName(name)}"`;

@@ -21,6 +21,7 @@
  * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
  */
 import { DISPATCH_TIMEOUT, factsOfClaudeShape, HARNESS_ENV, type HarnessRuntime, type HarnessScript, type HookShape, inputOfClaudeShape, outputOfClaudeShape, PLACE_DIR, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
+import { PRODUCT } from "../../../frame";
 
 /** 맞춘 Gemini CLI 판: 훅 자리·때·입출력 모양과 지시 파일 읽기는 이 판의 문서와 가짜 API로 돌린 실행으로 맞췄다(2026-11-30) */
 export const GEMINI_MATCHED_VERSION = "0.71.1";
@@ -94,7 +95,7 @@ async function hoistGemini(dispatcher) {
     writeFileSync(to, JSON.stringify(next, null, 2) + "\\n");
   } catch (e) { return { ok: false, why: "Gemini 설정에 쓰지 못했어요(" + (e?.code ?? e) + "): " + to }; }
   say("Gemini 설정에 기기 디스패처를 달았어요: " + to + " → " + dispatcher + " · 지시 글: " + C.gemini.rulesFile);
-  return { ok: true, sealed: [{ path: to, what: "Gemini 사용자 설정(dna 훅 줄·지시 글 이름)" }] };
+  return { ok: true, sealed: [{ path: to, what: "Gemini 사용자 설정(${PRODUCT} 훅 줄·지시 글 이름)" }] };
 }
 // 이 자리 훅 돌리기: Gemini 때를 Claude 모양 때로 옮겨 이 자리 gemini 훅 표(gemini 어댑터가 세운다)에서 맞는 훅을 이 자리에서 돌린다(훅에는 옮긴 때 이름으로 넘긴다).
 // Gemini는 기다리는 줄만 부르니 비동기 훅은 여기서 떼어 돌린다. 표를 못 읽으면 끝까지 돌지 못한 한 줄로 센다(시작 훅 증거가 거저 나오지 않게, contracts/start-proof).

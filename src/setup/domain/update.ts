@@ -6,7 +6,7 @@
 import { ORG } from "../../contracts/org";
 import { DECLARATION_IMPORT, LAUNCH_PACKAGE, PINNED_DEPENDENCIES } from "./pin";
 
-import { DNA_PACKAGE as OWN_PACKAGE } from "../../contracts/dna-package";
+import { DNA_PACKAGE as OWN_PACKAGE, PRODUCT } from "../../contracts/dna-package";
 
 /** 틀 자신의 꾸러미 이름(정본 contracts/dna-package): 스크립트에 옮기는 함수(staleDna·missingDna)가 부르니 같은 파일의 이름으로 두고 embedValues로 싣는다 */
 export const DNA_PACKAGE: string = OWN_PACKAGE;
@@ -25,7 +25,7 @@ export type DnaRegistry = { readonly name: string; readonly scope: string; reado
 /** 레지스트리가 없는 조직(조직 값에 registry가 없다)은 null: 받은 꾸러미 폴더(DNA_PACKAGE_DIR)로만 돈다(contracts/org-shape) */
 export const DNA_REGISTRY: DnaRegistry | null = ORG.registry ? { name: LAUNCH_PACKAGE, scope: ORG.registry.scope, url: ORG.registry.url, tokenEnv: ORG.registry.tokenEnv } : null;
 /** 레지스트리가 없는 조직에서 레지스트리가 있어야 하는 일(판 목록 읽기, 꾸러미로 걸기·올리기)을 부르면 짐작하지 않고 멈추는 글 */
-export const NO_REGISTRY = "이 조직은 dna 꾸러미 레지스트리가 없어요(조직 값에 registry가 없어요): 받은 꾸러미 폴더를 DNA_PACKAGE_DIR로 주고 돌려요. 판을 올리려면 그 폴더를 새 판으로 바꿔요";
+export const NO_REGISTRY = `이 조직은 ${PRODUCT} 꾸러미 레지스트리가 없어요(조직 값에 registry가 없어요): 받은 꾸러미 폴더를 DNA_PACKAGE_DIR로 주고 돌려요. 판을 올리려면 그 폴더를 새 판으로 바꿔요`;
 
 /** 저장소 .npmrc에 dna가 두는 구간(그 밖의 줄은 그대로 둔다). 토큰은 ${…}: 없으면 npm이 글자 그대로 보내 401이고, 선택 의존 dna만 건너뛴다(npm 10은 ${…?}를 풀지 않고 글자 그대로 보냈다, 2026-11-04 v0.50.0 올리기 401) */
 export const NPMRC_BEGIN = "# dna:registry";
@@ -34,7 +34,7 @@ export function npmrcBlock(): string | null {
   if (!DNA_REGISTRY) return null;
   const host = DNA_REGISTRY.url.replace(/^https?:/, "");
   return [
-    `${NPMRC_BEGIN} (dna가 만든다: 비공개 dna 꾸러미를 받는 곳. 읽기 토큰은 환경 변수 ${DNA_REGISTRY.tokenEnv})`,
+    `${NPMRC_BEGIN} (${PRODUCT}이 만든다: 비공개 ${PRODUCT} 꾸러미를 받는 곳. 읽기 토큰은 환경 변수 ${DNA_REGISTRY.tokenEnv})`,
     `${DNA_REGISTRY.scope}:registry=${DNA_REGISTRY.url}`,
     `${host}:_authToken=\${${DNA_REGISTRY.tokenEnv}}`,
     NPMRC_END,

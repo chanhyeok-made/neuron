@@ -162,7 +162,7 @@ describe("pi 확장(가짜 pi와 가짜 디스패처)", async () => {
     ((await import(pathToFileURL(broken).href)) as { default: (p: unknown) => void }).default({ on: (n: string, f: (e: unknown, c: unknown) => unknown) => { h[n] = f; }, sendMessage: (m: unknown) => out.push(m) });
     expect(await h.tool_call!({ toolName: "bash", toolCallId: "t", input: { command: "ls" } }, ctx)).toBeUndefined();
     await h.session_start!({ reason: "startup" }, ctx);
-    expect(JSON.stringify(out)).toContain("dna 훅을 부르지 못했어요(SessionStart");
+    expect(JSON.stringify(out)).toContain("neuron 훅을 부르지 못했어요(SessionStart");
     process.env.LOG = prev.LOG;
     if (prev.CLAUDE_PROJECT_DIR === undefined) delete process.env.CLAUDE_PROJECT_DIR; else process.env.CLAUDE_PROJECT_DIR = prev.CLAUDE_PROJECT_DIR;
   });

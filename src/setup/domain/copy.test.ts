@@ -48,7 +48,7 @@ describe("사본(copy)", () => {
     const byPath = Object.fromEntries(m.files.map((f) => [f.path, f.text]));
     expect(Object.keys(byPath)).toContain("lib/dna/contracts/feedback.ts");
     const copied = byPath["lib/dna/contracts/feedback.ts"]!;
-    expect(copied.split("\n")[0]).toMatch(/^\/\/ dna가 만든 사본\(꾸러미의 src\/contracts\/feedback\.ts\)/);
+    expect(copied.split("\n")[0]).toMatch(/^\/\/ neuron이 만든 사본\(꾸러미의 src\/contracts\/feedback\.ts\)/);
     expect(copied.slice(copied.indexOf("\n") + 1)).toBe(files["src/contracts/feedback.ts"]);
     expect(byPath["lib/dna/dna-tools/feedback.ts"]!.split("\n")[1]).toBe(`export * from "../feedback/index";`);
   });

@@ -9,11 +9,12 @@
 import type { ShelfSkill } from "../../contracts/skills";
 import type { FileEdit } from "./edit";
 import type { Need } from "./module";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** dna가 둔 스킬 폴더의 표(이 파일이 있는 폴더만 dna 몫이다) */
 export const SHELF_MARK = ".dna-shelf";
 
-export const shelfMark = (name: string, rev: number) => `dna 스킬 선반의 ${name} · 판 ${rev}을 세울 때 둔 폴더예요. 손으로 고치지 않아요: 선반(dna 꾸러미 skills/${name})에서 고쳐요\n`;
+export const shelfMark = (name: string, rev: number) => `${PRODUCT} 스킬 선반의 ${name} · 판 ${rev}을 세울 때 둔 폴더예요. 손으로 고치지 않아요: 선반(${PRODUCT} 꾸러미 skills/${name})에서 고쳐요\n`;
 
 /**
  * 스킬들 → 그 하네스 폴더의 고치기·막음·.gitignore 자리(순수).
@@ -29,7 +30,7 @@ export function skillPlacement(by: string, dir: string, skills: readonly ShelfSk
   for (const s of skills) {
     const now = under(s.name);
     if (now.length && !marked(s.name)) {
-      needs.push({ by, who: "agent", blocks: true, say: `${dir}/${s.name}이 선반 스킬과 이름이 같은데 dna가 둔 것이 아니에요(표 ${SHELF_MARK} 없음): 덮지 않았어요. 커밋하지 않은 사본(손으로 깐 것)이면 그 폴더를 지워요. 다음 세우기부터 선반 것이 놓여요. 저장소에 커밋한 스킬이면 선반으로 옮기거나(그 스킬의 주인이 정해요) 선언 skills에서 빼요` });
+      needs.push({ by, who: "agent", blocks: true, say: `${dir}/${s.name}이 선반 스킬과 이름이 같은데 ${PRODUCT}이 둔 것이 아니에요(표 ${SHELF_MARK} 없음): 덮지 않았어요. 커밋하지 않은 사본(손으로 깐 것)이면 그 폴더를 지워요. 다음 세우기부터 선반 것이 놓여요. 저장소에 커밋한 스킬이면 선반으로 옮기거나(그 스킬의 주인이 정해요) 선언 skills에서 빼요` });
       continue;
     }
     const paths = s.files.map((f) => `${dir}/${s.name}/${f.path}`);

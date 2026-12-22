@@ -1,3 +1,4 @@
+import { PRODUCT } from "../../contracts/dna-package";
 /** 파일 안의 만든 구간과 JSON 고치기(순수): 손으로 쓴 부분은 그대로 두고 dna가 만든 곳만 바꾼다 */
 
 const START = (id: string) => `<!-- dna:${id}:start`;
@@ -5,7 +6,7 @@ const END = (id: string) => `<!-- dna:${id}:end -->`;
 
 /** 글 안의 구간 id를 body로 바꾼다(없으면 끝에 더하고, 파일이 없으면 head 다음에 구간만) */
 export function setBlock(current: string | null, id: string, body: string, head = ""): string {
-  const part = `${START(id)} (dna가 만든다. 손으로 고치지 않는다: 선언·원천에서 고친다) -->\n${body.trim()}\n${END(id)}`;
+  const part = `${START(id)} (${PRODUCT}이 만든다. 손으로 고치지 않는다: 선언·원천에서 고친다) -->\n${body.trim()}\n${END(id)}`;
   if (current === null) return `${head.trim() ? `${head.trim()}\n\n` : ""}${part}\n`;
   const i = current.indexOf(START(id));
   const j = current.indexOf(END(id));

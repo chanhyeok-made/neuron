@@ -33,6 +33,7 @@ import { declaredWants } from "../domain/doc-grants";
 import { DNA_FEEDBACK_INBOX, DNA_INBOX } from "../../contracts/org";
 import { DNA_CLI } from "../../contracts/cli";
 import { ignoreSessionFiles } from "../domain/session-files";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 원칙 문서의 글에서 지시에 실을 부분: 문서 끝의 함께 보기·차례 링크(--- 아래), 속성 줄, "안 씀" 의도는 뺀다(format.ts agentText) */
 export const principleText = agentText;
@@ -61,7 +62,7 @@ export const PROPOSE_HOW = "- 메타 규칙·전역 원칙에서 고칠 것은 �
 /** 원천 의도를 바꾸는 길(주인인 원천이 있는 저장소): 손으로 고치지 않고 명령으로 바꿔 바뀐 기록을 남긴다. 전역 문서는 허락 글까지 */
 // 전역 문서의 허락은 전화망의 허락 글로만 확인한다(intent-change.ts approvalFor): 전화망이 없는 조직엔 부탁할 전화도 줄 대화 id도 없어, 그 길을 쓰라고 하지 않고 사람에게 넘기라고 한다(조정 대화 6480ba3499862d705631 차례 7)
 export const CHANGE_HOW = (global: boolean, org: Pick<Org, "phone" | "people"> = ORG) => "- 원천 의도는 `" + DNA_CLI + " intent add <주제> <id> | edit <id> | retire <id>`로 바꿔요(`--why`에 까닭·맥락, `--link`에 근거). 무엇이(전·뒤)·왜·누가 허락했나가 바뀐 기록에 남아요. 지우기는 행을 남기고 안 씀으로 둬요. 앱에서 바뀐 것은 `intent record <id>`로 뒤에 적어요" + (!global ? "." : org.phone ? ". 메타·전역 원칙은 먼저 전화 ask_approval로 " + org.people.approver + "에게 허락을 부탁하고(무엇을에 의도 id), 받은 허락 글을 `--approval <대화 id>#<차례>`로 줘요." : ". 메타·전역 원칙은 " + org.people.approver + "의 허락이 있어야 바꾸는데, 이 조직엔 허락을 받아 확인하는 길이 없어요: 바꿀 것은 " + org.people.approver + "에게 넘겨요.");
-export const INDEX_HOW = `- 아래 원칙은 굵은 문장과 id만(메타 규칙은 한 줄까지) 실려요. 고치는 코드가 그 원칙에 닿으면(괄호는 적용 조건) 먼저 \`${SHOW_COMMAND}\`로 전문을 읽어요(dna가 깔리지 않은 세션에서도 돌아요).`;
+export const INDEX_HOW = `- 아래 원칙은 굵은 문장과 id만(메타 규칙은 한 줄까지) 실려요. 고치는 코드가 그 원칙에 닿으면(괄호는 적용 조건) 먼저 \`${SHOW_COMMAND}\`로 전문을 읽어요(${PRODUCT}이 깔리지 않은 세션에서도 돌아요).`;
 
 type I = NonNullable<DnaConfig["intent"]>;
 const snapshotPath = (i: I, topic: string) => `${i.dir}/${topic}.md`;
@@ -91,7 +92,7 @@ export function dnaPlacesOf(kind: string | undefined): DnaPlaces {
 export function repoKeyGaps(space: string, work: string | undefined, kind: string | undefined, k: KeyView, declared: readonly KeyWant[] = []): ReturnType<typeof keyShapeGaps> {
   const owner = space === DNA_SPACE;
   // 선언한 권한(목록 칸 "받는 문서"의 자리 줄, domain doc-grants declaredWants): 모양 밖이지만 까닭·허락과 함께 남긴 것이라 넘침으로 알리지 않고, 키에 없으면 빠진 것으로 본다
-  return keyShapeGaps([...keyWants({ space, work, dna: dnaPlacesOf(kind), owner }), ...declared], k, owner ? [] : [{ ref: DNA_SPACE, name: "dna 공간" }]);
+  return keyShapeGaps([...keyWants({ space, work, dna: dnaPlacesOf(kind), owner }), ...declared], k, owner ? [] : [{ ref: DNA_SPACE, name: `${PRODUCT} 공간` }]);
 }
 /** dna 몫의 자리(순수): 집 하나(이 꾸러미의 집이 아니어도, 예: `dna home new`가 세운 집)에서 */
 export function dnaPlacesAt(kind: string | undefined, home: Pick<Org["home"], "proposals" | "calendar" | "feedback" | "projects"> & Partial<Pick<Org["home"], "meta" | "principles" | "rules" | "space" | "addsInStore">>): DnaPlaces {
@@ -247,7 +248,7 @@ export function dnaDatabasesOf(c: DnaConfig): string[] {
 }
 
 /** .dna 자리를 적으라는 알림: 원천에서 dna 몫(원천·제보·메모리)과 그냥 문서를 사람이 한눈에 가르게 */
-export const HOME_MISSING = "intent.home이 없어요: 원천에 .dna 문서를 두고 이 저장소의 원천(규칙·스펙·맥락·제보·메모리)을 그 아래로 옮긴 뒤 그 id를 적어요. 저장소의 .claude/처럼 dna 몫과 그냥 문서가 갈려요";
+export const HOME_MISSING = `intent.home이 없어요: 원천에 .dna 문서를 두고 이 저장소의 원천(규칙·스펙·맥락·제보·메모리)을 그 아래로 옮긴 뒤 그 id를 적어요. 저장소의 .claude/처럼 ${PRODUCT} 몫과 그냥 문서가 갈려요`;
 /**
  * .dna 자리 검사: 이 저장소가 원천에서 읽고 쓰는 문서(전역 문서 말고 선언한 원천·제보함·메모리)는 모두 .dna 바로 아래에 있다.
  * .dna는 프로젝트 DB여도 되고(행이 곧 부분, v0.215.0) 옛 문서여도 된다. 그 안의 모르는 자리는 프로젝트 DB 대조가 본다. 행 글이 바깥 문서를 링크로 가리키는 것은 막지 않는다(자리만 본다). 2026-11-03 공간마다 dna 몫과 그냥 문서가 섞여 헷갈린 일
@@ -346,7 +347,7 @@ export const intentModule: DnaModule = {
     const out: string[] = [];
     const topics = new Set<string>();
     for (const d of i.docs) {
-      if (d.topic === META_DOC.topic || d.doc === META_DOC.doc) out.push(`intent.docs ${d.topic}: 메타 규칙(${META_DOC.topic})은 dna가 늘 싣는 층이라 선언에 적지 않아요`);
+      if (d.topic === META_DOC.topic || d.doc === META_DOC.doc) out.push(`intent.docs ${d.topic}: 메타 규칙(${META_DOC.topic})은 ${PRODUCT}이 늘 싣는 층이라 선언에 적지 않아요`);
       if (ORG_RULE_DOCS.some((r) => r.topic === d.topic || r.doc === d.doc)) out.push(`intent.docs ${d.topic}: 조직 규칙은 조직 값 home.rules에서 한 번 선언해요`);
       if (!/^[a-z0-9-]+$/.test(d.topic)) out.push(`intent.docs topic ${d.topic}: 소문자·숫자·-만 써요(사본 파일 이름)`);
       if (topics.has(d.topic)) out.push(`intent.docs topic ${d.topic}가 두 번 있어요`);
@@ -364,7 +365,7 @@ export const intentModule: DnaModule = {
     }
     for (const d of i.docs) {
       if (d.layer === undefined) continue;
-      if (!(DECLARED_LAYERS as readonly string[]).includes(d.layer)) out.push(`intent.docs ${d.topic}: layer는 ${DECLARED_LAYERS.join("·")} 가운데 하나예요(메타·전역 원칙은 dna가 정해요)`);
+      if (!(DECLARED_LAYERS as readonly string[]).includes(d.layer)) out.push(`intent.docs ${d.topic}: layer는 ${DECLARED_LAYERS.join("·")} 가운데 하나예요(메타·전역 원칙은 ${PRODUCT}이 정해요)`);
       const role = i.principles?.includes(d.topic) ? "product-principle" : i.agentRules?.includes(d.topic) ? "rule" : i.contexts?.includes(d.topic) ? "context" : null;
       if (role && d.layer !== role) out.push(`intent.docs ${d.topic}: layer ${d.layer}가 역할(${role === "product-principle" ? "principles에는 product-principle만" : role})과 달라요`);
     }
@@ -426,7 +427,7 @@ export const intentModule: DnaModule = {
       const d = f.docs[doc];
       if (!d) {
         const b = latest(i, f, topic, doc);
-        return b?.from === "bundled" ? [{ path: snapshotPath(i, topic), by: "intent", ...scope, what: `사본 ← dna 꾸러미 판 ${b.revision}`, next: () => bundledOf(f, doc)!.text }] : [];
+        return b?.from === "bundled" ? [{ path: snapshotPath(i, topic), by: "intent", ...scope, what: `사본 ← ${PRODUCT} 꾸러미 판 ${b.revision}`, next: () => bundledOf(f, doc)!.text }] : [];
       }
       const t = sourceText(d, previousOf(i, f, topic, doc));
       const where = `원천 문서 ${topic}(${doc})`;

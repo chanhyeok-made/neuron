@@ -52,7 +52,7 @@ describe("제 열쇠만 묻기", () => {
     const tool = { packHome: /^\.claude\/pack\//, packDir: ".dna/pack", signalRun: /\sdocs$/, say: { pack: "훅 묶음" } } as unknown as WorklogTool;
     const r = packHooks(tool, JSON.stringify({ constructor: [{ hooks: [{ type: "command", command: ".claude/pack/x.sh" }] }], toString: [] }));
     expect(r.hooks).toEqual([]);
-    expect(r.problems.filter((p) => p.includes("dna가 몰라요"))).toHaveLength(2);
+    expect(r.problems.filter((p) => p.includes("neuron이 몰라요"))).toHaveLength(2);
   });
   it("F14 ASC 플랫폼: constructor는 플랫폼이 아니다", () => {
     for (const k of INHERITED) expect(isPlatform(k)).toBe(false);

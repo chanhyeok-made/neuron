@@ -1,3 +1,4 @@
+import { PRODUCT } from "./dna-package";
 /**
  * 일감 추적을 잇는 계약(순수): 세션 생성기·하위 프로세스는 환경 변수 TRACE_ENV(`trace:span`)로, 커밋은 끝줄(TRACE_TRAILER)로 넘긴다.
  * 세션 시작 훅이 git 커밋 훅(prepare-commit-msg)을 세워 그 세션의 커밋에 끝줄을 붙이고, CI가 PR 머리 커밋의 끝줄을 읽어 일의 끝(ci.ran)을 같은 일감 아래 잇는다(2026-11-09 결정)
@@ -13,7 +14,7 @@ const TRACE_HOOK_MARK = "# dna-trace-hook";
 export const traceHookText = (): string =>
   [
     "#!/bin/sh",
-    `${TRACE_HOOK_MARK}: 커밋에 일감 추적(${TRACE_TRAILER})을 붙여요. dna가 세워요(손으로 고치지 않아요)`,
+    `${TRACE_HOOK_MARK}: 커밋에 일감 추적(${TRACE_TRAILER})을 붙여요. ${PRODUCT}이 세워요(손으로 고치지 않아요)`,
     `[ -n "$${TRACE_ENV}" ] || exit 0`,
     'case "$2" in merge|squash) exit 0 ;; esac',
     `exec git interpret-trailers --in-place --if-exists replace --trailer "${TRACE_TRAILER}: $${TRACE_ENV}" "$1"`,

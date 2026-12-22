@@ -16,6 +16,7 @@ import { RECHECK_FILE } from "../domain/recheck";
 import { MADE_FILE, madeJsonOf } from "../../contracts/made-files";
 import { CONTRACTS_FILE, type Pusher, renderJson, SELF_PUSHER, selfPusherPaths, withPusher } from "../../contracts/product-contracts";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
+import { PRODUCT } from "../../contracts/dna-package";
 
 export const CI_FILE = ".github/workflows/dna.yml";
 export const UPDATE_FILE = ".github/workflows/dna-update.yml";
@@ -48,7 +49,7 @@ const runsOn = (kind: keyof typeof RUNNER_VARS) => `    runs-on: \${{ vars.${RUN
 /** 잡이 멈추면 GitHub 기본 6시간까지 돈다(비용 한도를 한 번에 태운다). dna 잡은 몇 분이면 끝난다 */
 export const JOB_TIMEOUT_MINUTES = 10;
 
-const HEAD = "# dna가 만든다" + DNA_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "을 고쳐 `" + DNA_CLI + " apply`";
+const HEAD = `# ${PRODUCT}이 만든다` + DNA_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "을 고쳐 `" + DNA_CLI + " apply`";
 
 /** 비공개 dna를 받는 읽기 토큰(레지스트리, .npmrc의 dna 구간이 읽는다): 일 전체가 아니라 레지스트리를 읽는 단계에만 준다 */
 const TOKEN = "DNA_NPM_TOKEN";
@@ -115,7 +116,7 @@ function notOnRun(lines: readonly string[]): string[] {
  * 마지막 단계: 일의 끝(job.status)을 재고 이 기계에 쌓인 재기를 보낸다(CI 기계는 사라진다). 앞 단계가 실패해도 돌고(always), 재기가 실패해도 일을 실패시키지 않는다
  */
 const ciRanStep = (job: "check" | "update", also = "", merged = false) => [
-  "      - name: dna 재기(일의 끝)",
+  `      - name: ${PRODUCT} 재기(일의 끝)`,
   `        if: always()${also ? ` && ${also}` : ""}`,
   "        continue-on-error: true",
   // 일감 추적: PR 머리 커밋의 끝줄(세션의 커밋 훅이 붙였다)을 읽어 이 일의 끝을 그 일감 아래 잇는다. 얕게 받은 자리엔 그 커밋이 없을 수 있어 하나만 더 받는다
@@ -207,7 +208,7 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
   const needs: Need[] =
     ci.check === false && ci.update === false
       ? []
-      : (() => { const missing = [...secrets.filter((k) => !has(k)), ...(has("DNA_NPM_TOKEN") ? [] : ["DNA_NPM_TOKEN(dna 레지스트리 읽기)"])]; return missing.length ? [{ by: "ci", who: "human" as const, say: `GitHub 저장소 비밀에 ${missing.join(", ")}을 넣어요` }] : []; })();
+      : (() => { const missing = [...secrets.filter((k) => !has(k)), ...(has("DNA_NPM_TOKEN") ? [] : [`DNA_NPM_TOKEN(${PRODUCT} 레지스트리 읽기)`])]; return missing.length ? [{ by: "ci", who: "human" as const, say: `GitHub 저장소 비밀에 ${missing.join(", ")}을 넣어요` }] : []; })();
 
   if (ci.update !== false) {
     const merge = ci.update?.merge !== false;
@@ -221,13 +222,13 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
     const notRun = onRun ? ` && ${NOT_WAKE}` : "";
     const update = [
       HEAD,
-      "# 이 저장소가 스스로 만든 파일을 dna 최신 판에 맞춘다(pull): 최신 판으로 apply·check 한 뒤 바뀐 것이 있으면 이 저장소에 PR을 연다. check 결과는 PR 본문에도 싣는다.",
+      `# 이 저장소가 스스로 만든 파일을 ${PRODUCT} 최신 판에 맞춘다(pull): 최신 판으로 apply·check 한 뒤 바뀐 것이 있으면 이 저장소에 PR을 연다. check 결과는 PR 본문에도 싣는다.`,
       ...(merge ? [`# 열어 둔 새 판 PR은 그 머리의 검사가 모두 초록이면 스스로 합친다(${ORG.people.approver} 2026-11-03: 사람이 합치기를 기다리다 판이 밀려 갭이 쌓였다). 빨강·충돌이면 그대로 두고 다음 예약 때 PR을 다시 세운다`, "# 새 판 PR에서 다른 워크플로가 끝나거나(workflow_run) 커밋 상태가 초록으로 적히면(status) 합치기만 해 보고 끝낸다(새 판 받기는 예약·손으로 돌릴 때만: 끝날 때마다 PR을 다시 밀면 검사가 끝없이 다시 돈다)"] : ["# 합치기는 사람이 한다(ci.update.merge: false)."]),
       "# GITHUB_TOKEN으로 연 PR에는 다른 CI가 돌지 않고 워크플로 파일도 못 민다(필수 검사가 있는 저장소는 합칠 수 없었다, 2026-10-31, 이식한 저장소의 PR #1280).",
       `# 그래서 ${appSecretsAt()}(dna GitHub App)의 이 저장소 토큰으로 밀고 PR을 연다. 비밀이 없으면 GITHUB_TOKEN으로 바꾸지 않고 실패한다(2026-11-09 ${ORG.people.approver}: 설정값은 앞단에서 걸린다)`,
       "# App 열쇠는 기본 가지에서 도는 이 일만 받는다: 저장소 비밀이면 PR 가지의 워크플로가 열쇠로 봇인 척 밀 수 있다(2026-11-14)",
       `name: ${UPDATE_NAME}`,
-      `# 새 판이 나가면 dna 판 내기가 바로 깨운다(repository_dispatch ${RELEASE_EVENT}, 2026-11-09 ${ORG.people.approver}). 예약은 깨우기를 놓쳤을 때의 그물, 손으로도 돌린다`,
+      `# 새 판이 나가면 ${PRODUCT} 판 내기가 바로 깨운다(repository_dispatch ${RELEASE_EVENT}, 2026-11-09 ${ORG.people.approver}). 예약은 깨우기를 놓쳤을 때의 그물, 손으로도 돌린다`,
       `on: { schedule: [{ cron: "${ci.update?.cron ?? UPDATE_CRON}" }], workflow_dispatch: {}, repository_dispatch: { types: [${RELEASE_EVENT}] }${onRun} }`,
       // 검사 읽기(checks·statuses)는 이 워크플로의 GITHUB_TOKEN으로 한다: dna App에는 그 권한이 없어 gh pr checks가 조용히 비고, 새 판 PR이 한 번도 스스로 합쳐지지 않았다(2026-11-03)
       // gh pr checks는 검사를 낸 워크플로 실행까지 읽어서 actions: read도 있어야 한다: 없으면 "Resource not accessible by integration"으로 멈춰 새 판을 아예 못 받았다(2026-11-03 다섯 저장소 v0.39에 멈춤)
@@ -291,7 +292,7 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
           ]
         : []),
       ...(onRun ? notOnRun(setupSteps(node, packageJson)) : setupSteps(node, packageJson)),
-      "      - name: dna 새 판 받기",
+      `      - name: ${PRODUCT} 새 판 받기`,
       ...(merge ? [`        if: env.MERGED != '1'${notRun}`] : []),
       `        run: ${DNA_CLI} update --out "$RUNNER_TEMP/dna"`,
       ...secretEnv([...new Set([TOKEN, ...secrets])]),
@@ -336,9 +337,9 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
 export function madeEdits(ci: NonNullable<DnaConfig["ci"]>, edits: readonly FileEdit[], at: { intent: boolean; packageJson: boolean; partial?: boolean; files?: Readonly<Record<string, string | null>>; pushers?: DnaConfig["pushers"] }): { edits: FileEdit[]; needs: Need[] } {
   if (ci.update === false) return { edits: [], needs: [] };
   const json = madeJsonOf(edits, [...(at.intent ? [RECHECK_FILE] : []), ...(at.packageJson ? ["package.json", "package-lock.json"] : [])]);
-  const made: FileEdit[] = at.partial ? [] : [{ path: MADE_FILE, by: "ci", what: `dna가 만드는 파일 목록(${json.paths.length}개)`, next: () => renderJson(json) }];
+  const made: FileEdit[] = at.partial ? [] : [{ path: MADE_FILE, by: "ci", what: `${PRODUCT}이 만드는 파일 목록(${json.paths.length}개)`, next: () => renderJson(json) }];
   if (!edits.some((e) => e.path === CONTRACTS_FILE && !e.remove)) return { edits: made, needs: [] };
-  const keep = (hand: Pusher | null): FileEdit => ({ path: CONTRACTS_FILE, by: "ci", what: "새 판 받기 손(dna가 만드는 파일만 바꾸면 주인 표시 없이)", next: (cur) => withPusher(cur ?? "", hand, at.files?.[CONTRACTS_FILE] ?? null) });
+  const keep = (hand: Pusher | null): FileEdit => ({ path: CONTRACTS_FILE, by: "ci", what: `새 판 받기 손(${PRODUCT}이 만드는 파일만 바꾸면 주인 표시 없이)`, next: (cur) => withPusher(cur ?? "", hand, at.files?.[CONTRACTS_FILE] ?? null) });
   if (at.partial) return { edits: [...made, keep(null)], needs: [] };
   const paths = selfPusherPaths(json.paths, at.pushers?.[SELF_PUSHER]?.paths);
   // 좁히기가 틀리면 그 줄을 넓게 짓지 않는다: 지금 줄을 두고 막는다

@@ -42,7 +42,7 @@ export function copyProblems(c: CopyDecl): string[] {
   const out: string[] = [];
   const dir = c.dir;
   if (typeof dir !== "string" || !dir.trim() || dir === "." || dir.startsWith("/") || dir.split("/").some((s) => s === ".." || s === "") || PLACE_DIRS.some((d) => dir.startsWith(d)))
-    out.push(`copy.dir은 저장소 안의 폴더예요(상대 경로, .. 없이, ${PLACE_DIRS.join("·")} 밖): 그 폴더에 dna가 사본을 써요`);
+    out.push(`copy.dir은 저장소 안의 폴더예요(상대 경로, .. 없이, ${PLACE_DIRS.join("·")} 밖): 그 폴더에 ${PRODUCT}이 사본을 써요`);
   const known = Object.keys(copyablePaths());
   const paths = Array.isArray(c.paths) ? c.paths : [];
   if (!paths.length) out.push(`copy.paths에 받을 경로를 적어요(받을 수 있는 것: ${known.join(", ")})`);
@@ -92,7 +92,7 @@ export function copyClosure(name: string, files: Readonly<Record<string, string 
 }
 
 /** 사본 파일의 머리 주석(.ts·.mjs만, JSON은 주석이 없어 그대로) */
-const headOf = (from: string) => `// dna가 만든 사본(꾸러미의 ${from}). 고치지 말고 dna 원본을 고치거나 ${DECLARATION_LABEL}의 copy를 고쳐 \`${DNA_CLI} apply\`\n`;
+const headOf = (from: string) => `// ${PRODUCT}이 만든 사본(꾸러미의 ${from}). 고치지 말고 ${PRODUCT} 원본을 고치거나 ${DECLARATION_LABEL}의 copy를 고쳐 \`${DNA_CLI} apply\`\n`;
 const commentable = (p: string) => /\.(ts|mts|mjs|js)$/.test(p);
 
 /** 사본 파일 하나: 저장소 경로와 글 */
@@ -128,7 +128,7 @@ export function copyFiles(c: CopyDecl, files: Readonly<Record<string, string | n
 export const COPY_LIST = "dna-copy.json";
 
 export function copyListOf(files: readonly CopyFile[]): string {
-  return `${JSON.stringify({ note: `dna가 만든 사본 목록이에요. 고치지 말고 ${DECLARATION_LABEL}의 copy를 고쳐 \`${DNA_CLI} apply\``, files: files.map((f) => f.path) }, null, 2)}\n`;
+  return `${JSON.stringify({ note: `${PRODUCT}이 만든 사본 목록이에요. 고치지 말고 ${DECLARATION_LABEL}의 copy를 고쳐 \`${DNA_CLI} apply\``, files: files.map((f) => f.path) }, null, 2)}\n`;
 }
 
 /** 목록 파일에 적힌 사본 경로(없거나 모양이 틀리면 빈 목록: 지울 것을 짐작하지 않는다) */

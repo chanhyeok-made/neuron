@@ -101,7 +101,7 @@ describe("층과 초안(meta.layers 판 3)", () => {
   it("선언한 층이 틀리거나 역할과 다르면 선언 문제", async () => {
     const { intentModule } = await import("./intent");
     const c = { project: { name: "x" }, intent: { ...cfg([{ topic: "rules", doc: "r", layer: "spec" }, { topic: "a", doc: "a", layer: "meta" }]), agentRules: ["rules"] } } as DnaConfig;
-    expect(intentModule.problems!(c, {} as never)).toEqual(["intent.docs rules: layer spec가 역할(rule)과 달라요", "intent.docs a: layer는 product-principle·spec·guide·rule·context 가운데 하나예요(메타·전역 원칙은 dna가 정해요)"]);
+    expect(intentModule.problems!(c, {} as never)).toEqual(["intent.docs rules: layer spec가 역할(rule)과 달라요", "intent.docs a: layer는 product-principle·spec·guide·rule·context 가운데 하나예요(메타·전역 원칙은 neuron이 정해요)"]);
   });
 
   it("초안인 행은 싣지 않고, 사본에 있던 의도면 지난 것을 둔다", async () => {

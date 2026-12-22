@@ -12,6 +12,7 @@ import { DNA_CLI } from "../../contracts/cli";
 import { DNA_STAMP } from "../domain/stamp";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
 import { PLACE_DIR } from "../../contracts/place";
+import { PRODUCT } from "../../contracts/dna-package";
 
 export const RUNNER_DIR = `${PLACE_DIR}/runner`;
 export const SLOT_FILE = `${RUNNER_DIR}/slot.sh`;
@@ -22,7 +23,7 @@ export const DEFAULT_CACHE_DAYS = 7;
 /** GitHub macOS 러너를 일부러 쓰는 잡: runs-on 줄이나 그 바로 위 줄에 이 표시와 까닭을 적는다 */
 export const HOSTED_MAC_MARK = "dna: hosted-mac";
 
-const HEAD = "# dna가 만든다" + DNA_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "의 runner를 고쳐 `" + DNA_CLI + " apply`";
+const HEAD = `# ${PRODUCT}이 만든다` + DNA_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "의 runner를 고쳐 `" + DNA_CLI + " apply`";
 
 const slotScript = (slots: number) => `#!/bin/sh
 ${HEAD}

@@ -17,5 +17,5 @@ it("feedback set --to는 원천을 부르기 전에 0 아닌 종료와 누가 �
   const r = spawnSync(process.execPath, [BIN, "feedback", "set", "0a850a73-fb81-4ad8-a824-82121b3ee26d", "fixed", "--to", "dna"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd } });
   expect(r.status).toBe(1);
   expect(r.stdout).toBe("");
-  expect(r.stderr).toContain("dna 제보함에 낸 제보는 dna가 닫아요");
+  expect(r.stderr).toContain("neuron 제보함에 낸 제보는 neuron이 닫아요");
 }, 60_000);

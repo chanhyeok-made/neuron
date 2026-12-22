@@ -24,6 +24,7 @@ import { PLACE_MARKERS, readPlaced } from "./contracts/place";
 import { setupSourceLookups } from "./setup/adapters/sources";
 import { type DnaConfig, type DnaDeclaration, declarationOf } from "./setup/domain/config";
 import { orgBoot, orgNote, orgSourceBad, PACKAGED_FROM } from "./setup/domain/org-given";
+import { PRODUCT } from "./contracts/dna-package";
 
 // ── 입구·조립: 무엇을 끼웠는지(src/assembly.ts)와 그것을 두는 것
 export { installAssembly } from "./assembly";
@@ -67,6 +68,7 @@ export type * from "./evals/frame";
 export { HARNESS_ENV, HARNESS_ID, type Harness, type HarnessRuntime, type HarnessTable, type ToolKind, type TurnLog } from "./contracts/harness";
 /** 자리 폴더(새 것): 하네스·작업 기록 어댑터가 자리 파일을 둘 곳(contracts/place) */
 export { PLACE_DIR } from "./contracts/place";
+export { FORMER_PRODUCT, PRODUCT } from "./contracts/dna-package";
 export { readVersion, type HarnessProbe } from "./contracts/selftest";
 export { embedFunctions, type HarnessScript } from "./setup/domain/script";
 export { HARNESS_MODULE_CONTRACT, type HarnessModule, type HarnessParts } from "./harness-module";
@@ -149,7 +151,7 @@ export async function openDoor(entry: CliEntry): Promise<{ note: string | null; 
       return readFileSync(path, "utf8");
     } catch (e) {
       if ((e as { code?: string })?.code === "ENOENT") return null;
-      return stop(`dna 조직 값 파일 ${path}을 읽지 못했어요: ${(e as Error)?.message ?? e}`);
+      return stop(`${PRODUCT} 조직 값 파일 ${path}을 읽지 못했어요: ${(e as Error)?.message ?? e}`);
     }
   };
   // DNA_ORG의 경로는 지금 폴더 기준, 자리의 org.json은 루트 기준(새 자리 폴더 먼저, 없으면 옛 폴더)
@@ -223,5 +225,5 @@ async function runUnset(): Promise<void> {
   const { DNA_CLI } = await import("./contracts/cli-name");
   // 어느 문으로 돌았는지(문 고르기 src/door-cli.ts가 둔 한 줄)를 끝에 붙인다: 틀만 받은 트리는 여기서 처음 멈춘다
   const picked = (globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_PICKED_SLOT)] as string | undefined;
-  stop(`dna 조직 값을 아직 주지 않았어요: 조직 값 파일을 ${ORG_ENV}로 줘요(칸과 뜻은 dna 꾸러미 docs/README.md의 조직 값 절).\n처음이면 ${DNA_CLI} start <이름> 한 명령으로 집·조직 값 파일·프로젝트를 세워요(나눠 하려면 home new <이름> --source '<원천 선언 JSON>'의 답의 home을 조직 값 파일에 넣어요).${picked ? `\n${picked}` : ""}`);
+  stop(`${PRODUCT} 조직 값을 아직 주지 않았어요: 조직 값 파일을 ${ORG_ENV}로 줘요(칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절).\n처음이면 ${DNA_CLI} start <이름> 한 명령으로 집·조직 값 파일·프로젝트를 세워요(나눠 하려면 home new <이름> --source '<원천 선언 JSON>'의 답의 home을 조직 값 파일에 넣어요).${picked ? `\n${picked}` : ""}`);
 }

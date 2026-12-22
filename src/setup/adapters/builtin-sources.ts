@@ -11,6 +11,7 @@ import { SQL_KIND } from "../../source/adapters/sql-kind";
 import { SQL_KEY_PROBE, SQL_WAIT_MS, sqlDocLink, sqlKeyNeeded, sqlStore, sqlUnkeyedSay } from "../../source/adapters/sql-wire";
 import type { InstalledSource } from "./sources";
 import { storeSourceKind } from "./store-kind";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 파일 원천: 한 기기의 폴더(키 없음). 사람이 원천 화면에서 할 일도 없다 */
 export const FILE_SOURCE: InstalledSource = storeSourceKind({
@@ -25,6 +26,6 @@ export const SQL_SOURCE: InstalledSource = storeSourceKind({
   keyNeeded: sqlKeyNeeded, unkeyedSay: sqlUnkeyedSay, docLink: sqlDocLink, probe: SQL_KEY_PROBE,
   guide: {
     renew: "SQL 원천의 키(DB 토큰)는 DB를 낸 곳(Turso·sqld)에서 새로 만들어 금고 원본을 바꾸고, 이 기기엔 키 넣기 명령으로 다시 넣어요.",
-    newKey: "SQL 원천의 키는 DB를 낸 곳에서 만든 토큰 하나예요: dna가 만들지 않아요. 금고에 두고 선언의 keyEnv 환경 변수로 줘요.",
+    newKey: `SQL 원천의 키는 DB를 낸 곳에서 만든 토큰 하나예요: ${PRODUCT}이 만들지 않아요. 금고에 두고 선언의 keyEnv 환경 변수로 줘요.`,
   },
 });

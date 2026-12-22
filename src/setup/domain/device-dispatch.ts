@@ -12,6 +12,7 @@ import { hookSuppliersProblem } from "../../contracts/hook-suppliers";
 import { sessionConfigOf } from "../../contracts/session-config";
 import { embedFunctions, embedValues } from "./script";
 import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 기기 dna 자리를 바꾸는 환경 변수(없으면 홈/.dna) */
 export const DEVICE_HOME_ENV = "DNA_HOME";
@@ -25,7 +26,7 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 22;
+export const DEVICE_DISPATCH_REV = 23;
 
 
 /** 사용자 설정에 다는 명령 글(순수, 판과 상관없이 늘 같다): 절대 경로를 박아 훅이 다른 사용자로 돌아도 찾는다. 끝 표시는 저장소 훅이 비키는 표시(DISPATCH_MARK) */
@@ -91,8 +92,8 @@ export function placeCall(entry: string, entryText: string | null, harness: stri
 export function deviceDispatcherScript(bound?: { place: string; entry: string }): string {
   return `#!/usr/bin/env node
 // dna-device-dispatch rev ${DEVICE_DISPATCH_REV}
-// dna가 기기에 둔 훅 디스패처(손으로 고치지 않아요, install-hooks가 낮은 판이나 같은 판의 다른 글을 덮어써요): 하네스 사용자 설정의 dna 훅이 부른다.
-// 세션 자리에서 dna 자리를 찾아 자리마다 그 자리 입구를 그 자리 판으로 부르고 결과를 합친다. 저장소 파일은 자리 찾기 말고는 읽지 않는다
+// ${PRODUCT}이 기기에 둔 훅 디스패처(손으로 고치지 않아요, install-hooks가 낮은 판이나 같은 판의 다른 글을 덮어써요): 하네스 사용자 설정의 ${PRODUCT} 훅이 부른다.
+// 세션 자리에서 ${PRODUCT} 자리를 찾아 자리마다 그 자리 입구를 그 자리 판으로 부르고 결과를 합친다. 저장소 파일은 자리 찾기 말고는 읽지 않는다
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { argv, env, execPath, stdout } from 'node:process';

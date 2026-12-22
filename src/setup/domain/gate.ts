@@ -6,6 +6,7 @@
  * @intent principle:code.one-implementation@1 rule:dna.checks-guard@1 principle:data.facts-only@3
  */
 import type { Finding } from "../../contracts/layer";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 예전 기준선 파일(빚을 저장하던 곳): apply가 걷는다 */
 export const OLD_BASELINE_FILE = ".dna/baseline.json";
@@ -41,7 +42,7 @@ export type Gated = {
  * 유예 안의 지적 앞말: 어느 조직이 읽어도 뜻이 서게 "dna가 언제 더한 검사이고 언제부터 막나"를 날로 적는다.
  * "<날>부터, N일 남음"은 그 판 전부터 쓰던 저장소에만 뜻이 있어, 오늘 세운 새 조직 저장소에는 무엇이 남았는지 알 수 없었다(조정 대화 6480ba3499862d705631 차례 17의 60)
  */
-export const graceSay = (since: string): string => `새 검사(dna가 ${since}에 더한 검사라 ${blocksFrom(since)}부터 막고, 그 전까지는 알리기만 해요)`;
+export const graceSay = (since: string): string => `새 검사(${PRODUCT}이 ${since}에 더한 검사라 ${blocksFrom(since)}부터 막고, 그 전까지는 알리기만 해요)`;
 /** 유예가 끝나 막기 시작하는 날(YYYY-MM-DD): 엄격해진 날 + GRACE_DAYS + 1 */
 export const blocksFrom = (since: string): string => dayOf(Math.round(Date.parse(`${since}T00:00:00Z`) / 86400000) + GRACE_DAYS + 1);
 /** 1970-01-01부터 센 날수 → YYYY-MM-DD(순수, 그레고리력 UTC: 날수에서 해·달·날을 바로 셈한다) */

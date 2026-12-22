@@ -4,6 +4,7 @@
 import { DNA_INBOX, ownedGlobalOf } from "../modules/intent";
 import type { OpenProposal, Proposal, Proposals } from "../ports";
 import { DNA_CLI } from "../../contracts/cli";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /**
  * 몸 검사(서버도 같은 것을 본다): 제목, 출처 저장소 owner/name, 출처 링크 https.
@@ -26,20 +27,20 @@ export async function propose(send: Proposals | null, p: Partial<Proposal>, inte
   if (owns.length) return { ok: false, held: true, lines: [`이 저장소가 전역 문서(${owns.join("·")})의 주인이에요: 제안하면 자기 제안함에 쌓이기만 해요. ${DNA_CLI} intent add|edit|retire로 원천을 직접 고치고(사람 허락 글을 --approval로, 바뀐 기록이 남아요) ${DNA_CLI} apply로 사본을 받아요`] };
   // 저장소 없는 자리(config.bare)는 출처 저장소가 없어 제안함(서버가 owner/name을 본다)에 못 낸다: 주인에게 직접 부탁하는 길을 알린다(2026-11-16 조정 자리, 대화 c8317316ba68bd0eeebe 차례 1)
   if (bare && !p.repo) return { ok: false, held: true, lines: [BARE_PROPOSE] };
-  if (!send) return { ok: false, lines: ["원천 키가 없어요: 제안은 이 저장소의 원천 키(dna 제안함에 넣는 권한)로 내요"] };
+  if (!send) return { ok: false, lines: [`원천 키가 없어요: 제안은 이 저장소의 원천 키(${PRODUCT} 제안함에 넣는 권한)로 내요`] };
   // 몸이 틀리면 보내기 전에 멈춘다(held): 키·연결 탓이 아니라 부르는 쪽이 키 안내를 덧붙이지 않는다
   const bad = proposalProblems(p, send.repoRequired ?? false);
   if (bad.length) return { ok: false, held: true, lines: bad };
   const r = await send.send(DNA_INBOX, p as Proposal);
-  return r.ok ? { ok: true, id: r.id, lines: [`dna 제안함에 냈어요(할 일 ${r.id}). 이 조직 dna 집(dna를 세운 원천)의 주인이 읽고 원천을 고치거나 까닭을 적어 닫아요`] } : { ok: false, lines: [`제안을 내지 못했어요(${r.error})`] };
+  return r.ok ? { ok: true, id: r.id, lines: [`${PRODUCT} 제안함에 냈어요(할 일 ${r.id}). 이 조직 ${PRODUCT} 집(${PRODUCT}을 세운 원천)의 주인이 읽고 원천을 고치거나 까닭을 적어 닫아요`] } : { ok: false, lines: [`제안을 내지 못했어요(${r.error})`] };
 }
 
 /** 저장소 없는 자리에서 제안을 내려 할 때: 제안함 대신 전역 문서의 주인(dna)에게 전화로 */
-export const BARE_PROPOSE = `저장소 없는 자리라 출처 저장소가 없어 제안함에 낼 수 없어요: 전역 문서(메타·전역 원칙)나 dna가 싣는 글을 바꿀 일은 dna(\`${DNA_CLI} owner dna\`)에게 전화 task로 무엇·왜·끝난 기준을 적어 부탁해요`;
+export const BARE_PROPOSE = `저장소 없는 자리라 출처 저장소가 없어 제안함에 낼 수 없어요: 전역 문서(메타·전역 원칙)나 ${PRODUCT}이 싣는 글을 바꿀 일은 dna(\`${DNA_CLI} owner dna\`)에게 전화 task로 무엇·왜·끝난 기준을 적어 부탁해요`;
 
 /** 제안함 읽기·닫기(list·show·close)는 전역 문서의 주인만 한다. 주인이 아니면 부르기 전에 막을 글, 주인이면 undefined(다른 키로는 서버가 404를 줘서 까닭을 몰랐다, 2026-11-16 조정 자리) */
 export function proposalsReadGate(intent: Parameters<typeof ownedGlobalOf>[0]): string | undefined {
-  return ownedGlobalOf(intent).length ? undefined : `제안함은 전역 문서의 주인(dna)만 읽고 닫아요. 이 자리는 주인이 아니라 읽을 수 없어요. 낸 제안은 dna가 읽고 원천을 고치거나 까닭을 적어 닫아요`;
+  return ownedGlobalOf(intent).length ? undefined : `제안함은 전역 문서의 주인(${PRODUCT})만 읽고 닫아요. 이 자리는 주인이 아니라 읽을 수 없어요. 낸 제안은 ${PRODUCT}이 읽고 원천을 고치거나 까닭을 적어 닫아요`;
 }
 
 /** 제안함에 남은 제안을 한 줄씩(제보 목록과 같은 모양). 닫는 법을 끝에 */

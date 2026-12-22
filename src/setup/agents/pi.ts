@@ -8,6 +8,7 @@
 import { type AgentAdapter, ignoreSessionFiles, loadedFrom, settingsHooks } from "../../frame";
 import { AGENTS_OVERRIDE } from "../domain/harness/codex";
 import { PI_EVENTS, PI_HOOKS, PI_HOOKS_FILE } from "../domain/harness/pi";
+import { PRODUCT } from "../../frame";
 
 const EVENTS: ReadonlySet<string> = new Set(PI_EVENTS);
 
@@ -28,7 +29,7 @@ export const pi: AgentAdapter = {
   edits: (setup) => [
     ignoreSessionFiles("pi", [PI_HOOKS_FILE]),
     ...(setup.hooks.length ? [{
-      path: PI_HOOKS_FILE, by: "pi", what: "pi 훅 표(dna 확장이 부르는 자리 훅, 세울 때)", at: "session" as const, serves: "guard" as const,
+      path: PI_HOOKS_FILE, by: "pi", what: `pi 훅 표(${PRODUCT} 확장이 부르는 자리 훅, 세울 때)`, at: "session" as const, serves: "guard" as const,
       next: () => JSON.stringify({ hooks: piHooksOf(setup.hooks) }, null, 2) + "\n",
     }] : []),
   ],

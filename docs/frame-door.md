@@ -100,6 +100,7 @@
 - `hoistFree` — 옮긴 훅 명령에서 건너뛰기 앞머리를 떼요. 하네스 표 한 줄의 `bare`가 이것이에요.
 - `HARNESS_ENV`, `ToolKind`, `TurnLog` — 하네스가 저를 밝히는 환경 변수, 도구 갈래, 차례 기록이에요.
 - `PLACE_DIR` — 자리 폴더(`.neuron`)예요. 하네스·작업 기록 구현이 세션 자리 파일(훅 표·훅 묶음)을 이 아래에 둬요.
+- `PRODUCT`, `FORMER_PRODUCT` — 제품 이름(`neuron`)과 옛 이름(`dna`)이에요. 사람·에이전트에게 보이는 글귀는 이름을 적지 않고 이것으로 불러요(정본 `src/contracts/dna-package.json`).
 - `Harness`, `HARNESS_ID` — 하네스 id와 그 모양이에요. 세션 설정과 재기 사건은 모양만 보고, 있는지는 깐 하네스 표가 정해요.
 - `HarnessRuntime`, `HarnessTable` — 깐 하네스 표의 한 줄과 표예요. 줄은 id, 훅 번역(사실 읽기·출력 짓기), 시작 훅 증거를 내는지, 세션 id와 클라우드를 알리는 환경 변수예요. 입구 스크립트에 그대로 실려요.
 - `AgentAdapter`, `AgentSetup`, `Section`, `PathRule`, `renderSections`, `FileEdit` — 지시 글과 설정 파일을 짓는 계약이에요.

@@ -85,7 +85,7 @@ export function ikieKeyView(name: string | undefined, access: unknown): Result<{
     ...list(o.spaces).map(place("spaces")),
     ...list(o.docs).flatMap(doc),
   ];
-  if (odd.length) return { ok: false, error: `ikie 키 답에 dna가 모르는 권한 값이 있어요(${odd.join(", ")}): 짐작하지 않아요. dna의 ikie 키 어댑터(source/adapters/ikie-key)가 이 값을 읽도록 dna에 알려요` };
+  if (odd.length) return { ok: false, error: `ikie 키 답에 neuron이 모르는 권한 값이 있어요(${odd.join(", ")}): 짐작하지 않아요. neuron의 ikie 키 어댑터(source/adapters/ikie-key)가 이 값을 읽도록 neuron에 알려요` };
   const home = ikieKeyHome(o.madeSpace, o.spaces);
   return { ok: true, key: { ...(name ? { name } : {}), ...(home ? { home } : {}), grants } };
 }

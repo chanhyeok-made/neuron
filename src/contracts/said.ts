@@ -1,3 +1,4 @@
+import { PRODUCT } from "./dna-package";
 /**
  * 사람 말 판정의 계약(순수): 사람이 대화에서 원칙·역할·규칙으로 읽히는 말을 하면, 그 글(`<대화>#<차례>`)마다 어디로 갔는지 판정을 하나 남긴다.
  * 판정의 정본은 그 사람 글이 있는 대화 안의 글 하나다(refs에 `said:<대화>#<차례>`): 원천을 바꾼 판정(의도·제안·넘김)만 거기 쓰고, "규칙 아님"은 사람에게 알림이 가지 않게
@@ -96,7 +97,7 @@ export function saidNudgeText(conv: string, seqs: readonly number[], cli: string
 
 /** 대화에 남기는 판정 글(순수): 원천을 바꾼 판정만 쓴다(규칙 아님은 쓰지 않는다) */
 export function saidMarkBody(seq: number, settle: Exclude<SaidSettle, "not-rule">, to: string, origin?: string): string {
-  const where = settle === "intent" ? `원천 의도 ${to}에 넣었어요` : settle === "proposal" ? `dna 제안함에 제안했어요(${to})` : `주인에게 넘겼어요(대화 ${to})`;
+  const where = settle === "intent" ? `원천 의도 ${to}에 넣었어요` : settle === "proposal" ? `${PRODUCT} 제안함에 제안했어요(${to})` : `주인에게 넘겼어요(대화 ${to})`;
   return `${origin ? `대화 ${origin}` : "이 대화"} 차례 ${seq}의 말을 ${where}.`;
 }
 

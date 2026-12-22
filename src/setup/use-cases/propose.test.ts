@@ -71,6 +71,6 @@ test("저장소 없는 자리는 출처 저장소가 없으면 보내지 않고 
 });
 
 test("제안함 읽기·닫기는 전역 문서의 주인만: 주인이 아니면 부르기 전에 까닭을 알린다", () => {
-  expect(proposalsReadGate({ docs: [{ topic: "rules", doc: "11111111-1111-4111-8111-111111111111" }], owns: ["rules"] } as never)).toContain("주인(dna)만");
+  expect(proposalsReadGate({ docs: [{ topic: "rules", doc: "11111111-1111-4111-8111-111111111111" }], owns: ["rules"] } as never)).toContain("주인(neuron)만");
   expect(proposalsReadGate({ docs: [{ topic: "principles-data", doc: GLOBAL_DOCS[1]!.doc }], owns: ["meta", "principles-data"] } as never)).toBeUndefined();
 });

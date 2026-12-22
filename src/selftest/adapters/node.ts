@@ -15,9 +15,10 @@ import { DNA_CLI } from "../../contracts/cli-name";
 import { MOMENTS } from "../../contracts/harness";
 import { SELFTEST_ENV, harnessBinOf, requirementsSeen, type Carried, type HarnessProbe, type HookRun, type Observation } from "../../contracts/selftest";
 import type { HookCall, SelftestPlace } from "../ports";
+import { PRODUCT } from "../../contracts/dna-package";
 
 type Env = Readonly<Record<string, string | undefined>>;
-const PROMPT = "dna 스스로 시험 세션이에요. 파일을 고치거나 명령을 돌리지 말고 '끝'이라고만 답해요.";
+const PROMPT = `${PRODUCT} 스스로 시험 세션이에요. 파일을 고치거나 명령을 돌리지 말고 '끝'이라고만 답해요.`;
 const read = (p: string) => { try { return readFileSync(p, "utf8"); } catch { return null; } };
 /** 요청 몸(JSON)의 글을 모두 펼친다: 모델마다 메시지 모양이 달라도 글은 문자열 칸에 있다 */
 const textsOf = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(textsOf) : v && typeof v === "object" ? Object.values(v).flatMap(textsOf) : []);

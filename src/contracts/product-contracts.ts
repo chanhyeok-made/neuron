@@ -36,6 +36,7 @@ import { PLACE_DIR, placeTwinsOf } from "./place";
 import { MADE_FILE } from "./made-files";
 import { DNA_CLI } from "./cli-name";
 import type { ProductsJson } from "../directory";
+import { PRODUCT } from "./dna-package";
 
 /** 저장소의 계약 선언 자리(저장소 루트 기준) */
 export const CONTRACTS_FILE = `${PLACE_DIR}/contracts.json`;
@@ -124,13 +125,13 @@ export function pushersDeclProblems(decl: unknown, selfActor: number | null): st
     const self = selfActor !== null && name === SELF_PUSHER;
     const o = v as { actor?: unknown; paths?: unknown } | null;
     if (!o || typeof o !== "object" || Array.isArray(o) || Object.keys(o).some((k) => k !== "actor" && k !== "paths")) { out.push(self ? `pushers.${name}: { paths }를 적어요(새 판 받기 손의 길을 .dna/made.json 목록 안에서 좁혀요)` : `pushers.${name}: { actor, paths }를 적어요`); continue; }
-    if (self) { if (o.actor !== undefined) out.push(`pushers.${name}: 새 판 받기 손의 actor는 dna가 알아요: paths만 적어 길을 좁혀요`); }
+    if (self) { if (o.actor !== undefined) out.push(`pushers.${name}: 새 판 받기 손의 actor는 ${PRODUCT}이 알아요: paths만 적어 길을 좁혀요`); }
     else if (typeof o.actor !== "number" || !Number.isSafeInteger(o.actor) || o.actor <= 0) out.push(`pushers.${name}: actor는 미는 GitHub 주체의 id(양의 정수)예요(gh api users/<로그인> -q .id): ${JSON.stringify(o.actor)}`);
     if (!Array.isArray(o.paths) || !o.paths.length) { out.push(`pushers.${name}: paths에 그 손이 바꿔도 되는 글롭을 하나 이상 적어요`); continue; }
     for (const g of o.paths) if (bad(typeof g === "string" && g.startsWith("!") ? g.slice(1) : g)) out.push(`pushers.${name}: 저장소 루트 기준 경로 글롭(빼기는 "!" 앞머리)이 아니에요: ${JSON.stringify(g)}`);
     if (o.paths.every((g) => typeof g === "string" && g.startsWith("!"))) out.push(`pushers.${name}: paths에 빼기("!")만 있어요`);
     if (self) continue;
-    if (selfActor !== null && o.actor === selfActor) out.push(`pushers.${name}: 새 판 받기 App(actor ${selfActor})의 줄은 dna가 "${SELF_PUSHER}"로 스스로 실어요: 길을 좁히려면 "${SELF_PUSHER}": { paths }로 적어요`);
+    if (selfActor !== null && o.actor === selfActor) out.push(`pushers.${name}: 새 판 받기 App(actor ${selfActor})의 줄은 ${PRODUCT}이 "${SELF_PUSHER}"로 스스로 실어요: 길을 좁히려면 "${SELF_PUSHER}": { paths }로 적어요`);
     if (typeof o.actor === "number") { const other = seen.get(o.actor); if (other) out.push(`pushers: "${other}"·"${name}"가 같은 actor(${o.actor})예요: 한 손은 한 줄이에요`); else seen.set(o.actor, name); }
   }
   return out;
@@ -144,7 +145,7 @@ export function pushersDeclProblems(decl: unknown, selfActor: number | null): st
  */
 export function selfPusherPaths(made: readonly string[], narrow: readonly string[] | undefined): { ok: true; paths: string[] } | { ok: false; problems: string[] } {
   if (!narrow) return { ok: true, paths: [...made] };
-  const problems = narrow.filter((g) => !g.startsWith("!") && !made.some(globMatches(g))).map((g) => `pushers.${SELF_PUSHER}: \`${g}\`는 dna가 만드는 파일 목록(${MADE_FILE}) 밖의 길이에요: 새 판 받기 손은 그 목록 안에서만 좁혀요`);
+  const problems = narrow.filter((g) => !g.startsWith("!") && !made.some(globMatches(g))).map((g) => `pushers.${SELF_PUSHER}: \`${g}\`는 ${PRODUCT}이 만드는 파일 목록(${MADE_FILE}) 밖의 길이에요: 새 판 받기 손은 그 목록 안에서만 좁혀요`);
   const take = ownsMatcher(narrow.filter((g) => !g.startsWith("!")));
   const drop = ownsMatcher(narrow.filter((g) => g.startsWith("!")).map((g) => g.slice(1)));
   const paths = made.filter((p) => { const pair = [p, ...placeTwinsOf(p)]; return pair.some(take) && !pair.some(drop); });

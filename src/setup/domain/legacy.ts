@@ -39,7 +39,7 @@ export function legacyIn(path: string, text: string): LegacyShape[] {
   if (SKIP.test(path) || CONFIG(path) || !CODE.test(path)) return [];
   const imports = [...new Set([...text.matchAll(SUBPATH)].map((m) => m[2]!))].filter((sub) => !LIVE.has(sub)).map((sub): LegacyShape => {
     const home = newHomeOf(sub);
-    return { path, kind: "import", say: home ? `${path}가 ${LEGACY_PACKAGE}/${sub}를 가져와요: ${home}/${sub}로 옮기고 package.json에 ${home}를 박은 판으로 걸어요` : `${path}가 ${LEGACY_PACKAGE}/${sub}를 가져와요: cli 몫이라 제품 코드가 쓸 길이 아니에요. dna 제보함에 쓰임새를 알려요` };
+    return { path, kind: "import", say: home ? `${path}가 ${LEGACY_PACKAGE}/${sub}를 가져와요: ${home}/${sub}로 옮기고 package.json에 ${home}를 박은 판으로 걸어요` : `${path}가 ${LEGACY_PACKAGE}/${sub}를 가져와요: cli 몫이라 제품 코드가 쓸 길이 아니에요. ${PRODUCT} 제보함에 쓰임새를 알려요` };
   });
   const transpile = NEXT_CONFIG.test(path) && ORG.registry && new RegExp(`transpilePackages[^\\]]*["']${QUOTED}["']`).test(text)
     ? [{ path, kind: "transpile" as const, say: `${path}의 transpilePackages에 ${LEGACY_PACKAGE}가 있어요: 가져오기를 옮긴 뒤 쓰는 ${packageName({ scope: ORG.registry.scope, product: PRODUCT }, "core")}·${packageName({ scope: ORG.registry.scope, product: PRODUCT }, "tools")}로 바꿔요` }]

@@ -14,6 +14,7 @@ import type { Hook, HookEvent } from "../domain/setup";
 import { ownOf } from "../../contracts/own";
 import { DNA_CLI } from "../../contracts/cli";
 import type { WorklogTool } from "../domain/worklog-tool";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /**
  * 작업 기록 부분이 없는 원천 프로젝트(저장소 없이 세운 자리 등): 할 일·문서 규칙은 없고 작업 문서 신호(docs·docs-stop)만 단다.
@@ -68,7 +69,7 @@ export function packHooks(t: WorklogTool, hooksJson: string, env?: Hook["env"]):
   const problems: string[] = [];
   for (const [name, entries] of Object.entries(j)) {
     const event = ownOf(PACK_EVENTS, name);
-    if (!event) { problems.push(`${t.say.pack}의 때 ${name}를 dna가 몰라요: 이 훅은 달지 않아요`); continue; }
+    if (!event) { problems.push(`${t.say.pack}의 때 ${name}를 ${PRODUCT}이 몰라요: 이 훅은 달지 않아요`); continue; }
     for (const e of entries ?? []) {
       for (const h of e.hooks ?? []) {
         const cmd = h.command ?? "";
@@ -159,7 +160,7 @@ export function noTool(c: DnaConfig): Contribution {
   const docs = c.worklog?.docs;
   const body = docs
     ? [
-      `부탁 하나마다 작업 기록 묶음 ${docs.name}(${docs.id}) 아래에 작업 문서 하나를 두고, 무엇을 왜 했고 어떻게 끝났는지와 결과(PR·배포) 링크를 그 문서에 남겨요. 이 원천(${label})에는 따로 된 도구가 없어 dna 명령으로 써요.`,
+      `부탁 하나마다 작업 기록 묶음 ${docs.name}(${docs.id}) 아래에 작업 문서 하나를 두고, 무엇을 왜 했고 어떻게 끝났는지와 결과(PR·배포) 링크를 그 문서에 남겨요. 이 원천(${label})에는 따로 된 도구가 없어 ${PRODUCT} 명령으로 써요.`,
       `- 일을 시작하기 전에 \`${DNA_CLI} worklog find [<말>]\`로 비슷한 일을 전에 한 기록이 있나 보고, \`${DNA_CLI} worklog show <id>\`로 읽어요.`,
       `- 시작: \`${DNA_CLI} worklog new "<부탁>" --why "<까닭>"\`(만든 문서 id가 나와요).`,
       `- 한 일·결과: \`${DNA_CLI} worklog note <id> "<한 일>" --link <PR·배포 주소>\`, 끝낼 때 \`--done\`을 붙여 어떻게 끝났는지 적어요.`,

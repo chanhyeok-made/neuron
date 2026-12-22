@@ -27,6 +27,7 @@ import { CONTEXT_LAYER, type ContextBundle, listedIds } from "../domain/context-
 import { HOOKS_LAYER } from "../domain/judges";
 import type { Hook } from "../domain/setup";
 import { readPlaced } from "../../contracts/place";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 검사가 보는 것 가운데 원천에서 미리 읽어 둔 것: 원천의 사실(2층), 세울 맥락 묶음(3층) */
 /** found: 프로젝트 DB에서 읽은 부분(SourceStore.parts, 못 읽었으면 없다) */
@@ -68,7 +69,7 @@ export const CHECKS: readonly Check[] = [
     enabled: () => true,
     run(_c, p) {
       const edited = p.files.list(".").filter((path) => path.endsWith(".md")).filter((path) => { const t = p.files.read(path); return !!t?.startsWith("<!-- 원천 문서 ") && handEdited(t); });
-      return { summary: `손으로 고친 사본 ${edited.length}개`, findings: edited.map((path) => ({ level: "error" as const, say: `${path}: dna가 원천에서 만든 사본인데 글이 머리 줄의 지문과 달라요(손으로 고쳤어요)`, fix: `손 고침은 되돌리고(git checkout), 바꿀 것은 원천에서 고친 뒤 \`${DNA_CLI} apply\`로 가져와요`, rule: "principle:meta.one-source", key: `copies:${path}` })) };
+      return { summary: `손으로 고친 사본 ${edited.length}개`, findings: edited.map((path) => ({ level: "error" as const, say: `${path}: ${PRODUCT}이 원천에서 만든 사본인데 글이 머리 줄의 지문과 달라요(손으로 고쳤어요)`, fix: `손 고침은 되돌리고(git checkout), 바꿀 것은 원천에서 고친 뒤 \`${DNA_CLI} apply\`로 가져와요`, rule: "principle:meta.one-source", key: `copies:${path}` })) };
     },
   },
   {
@@ -93,7 +94,7 @@ export const CHECKS: readonly Check[] = [
       const left = leftCopyLists(p.files.list("."), c.copy?.dir ?? null);
       return {
         summary: `남은 사본 목록 ${left.length}개`,
-        findings: left.map((path) => ({ level: "warn" as const, say: `${path}: 선언의 copy가 가리키지 않는 dna 사본이 남았어요(dna가 더는 맞추지 않아요)`, fix: `그 목록에 적힌 파일과 목록 파일을 지워요(같은 폴더의 손으로 둔 파일은 남겨요). 다시 받으려면 ${DECLARATION_LABEL}의 copy.dir을 그 폴더로 둬요`, rule: "principle:meta.one-source", key: `copy-left:${path}` })),
+        findings: left.map((path) => ({ level: "warn" as const, say: `${path}: 선언의 copy가 가리키지 않는 ${PRODUCT} 사본이 남았어요(${PRODUCT}이 더는 맞추지 않아요)`, fix: `그 목록에 적힌 파일과 목록 파일을 지워요(같은 폴더의 손으로 둔 파일은 남겨요). 다시 받으려면 ${DECLARATION_LABEL}의 copy.dir을 그 폴더로 둬요`, rule: "principle:meta.one-source", key: `copy-left:${path}` })),
       };
     },
   },
@@ -106,7 +107,7 @@ export const CHECKS: readonly Check[] = [
     enabled: (c) => !c.bare && !floorDeclared(c),
     run: () => ({
       summary: "검사 바닥 없음",
-      findings: [{ level: "note" as const, say: `${DECLARATION_LABEL}에 검사 바닥(floor 칸)이 없어요: 올리기 전·CI가 같은 한 문으로 검사를 돌리고, 세는 검사는 기준 판보다 늘 때만 막는 틀을 아직 쓰지 않아요`, fix: `dna 꾸러미의 docs/floor.md "들이는 차례"대로 지금 CI의 검사를 floor 칸에 옮기고 CI를 \`${FLOOR_COMMAND} --ci\`로 바꿔요(어느 검사를 둘지는 이 저장소가 골라요)`, rule: "principle:meta.check-over-memory", key: "floor:none" }],
+      findings: [{ level: "note" as const, say: `${DECLARATION_LABEL}에 검사 바닥(floor 칸)이 없어요: 올리기 전·CI가 같은 한 문으로 검사를 돌리고, 세는 검사는 기준 판보다 늘 때만 막는 틀을 아직 쓰지 않아요`, fix: `${PRODUCT} 꾸러미의 docs/floor.md "들이는 차례"대로 지금 CI의 검사를 floor 칸에 옮기고 CI를 \`${FLOOR_COMMAND} --ci\`로 바꿔요(어느 검사를 둘지는 이 저장소가 골라요)`, rule: "principle:meta.check-over-memory", key: "floor:none" }],
     }),
   },
   {

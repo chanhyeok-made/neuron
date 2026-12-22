@@ -7,6 +7,7 @@
  */
 import type { FileEdit } from "./edit";
 import { dropBlock, handWritten, withLines } from "./text";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 커밋한 지시 파일의 dna 구간 이름(예전 판이 썼다) */
 export const INSTRUCTIONS_BLOCK = "instructions";
@@ -17,8 +18,8 @@ export function retireInstructions(path: string, by: string, now: string | null 
   const rest = dropBlock(now, INSTRUCTIONS_BLOCK);
   if (rest === now) return [];
   return handWritten(rest, head)
-    ? [{ path, by, what: "dna 구간 걷기(지시 글은 세울 때 원천에서)", next: () => rest }]
-    : [{ path, by, what: "dna만 쓴 지시 파일 지우기(지시 글은 세울 때 원천에서)", remove: true, next: () => "" }];
+    ? [{ path, by, what: `${PRODUCT} 구간 걷기(지시 글은 세울 때 원천에서)`, next: () => rest }]
+    : [{ path, by, what: `${PRODUCT}만 쓴 지시 파일 지우기(지시 글은 세울 때 원천에서)`, remove: true, next: () => "" }];
 }
 
 /**

@@ -5,6 +5,7 @@
  * @intent principle:code.ports-adapters@1 rule:dna.one-click@3
  */
 import { CLAUDE_EVENTS, DISPATCH_TIMEOUT, factsOfClaudeShape, HARNESS_ENV, HOOK_ENDS_ENV, HOOK_FILE, hookEndsOf, type HarnessRuntime, type HarnessScript, inputOfClaudeShape, outputOfClaudeShape, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
+import { PRODUCT } from "../../../frame";
 
 /** 세울 때 만드는 지시 파일: Codex가 폴더마다 AGENTS.md 대신 읽는 파일(pi도 읽는다). 0.391.0에 틀 session-files에서 이 구현으로 옮김 */
 export const AGENTS_OVERRIDE = "AGENTS.override.md";
@@ -203,7 +204,7 @@ async function hoistCodex(dispatcher) {
     say("Codex 훅에 기기 디스패처를 달았어요: " + to + " → " + dispatcher + " (" + trust.info + ")");
     parentAgents();
     // config.toml은 자동 포함하지 않는다. 설치·신뢰 확인 뒤 실행 환경의 추가 보호는 가능하다(docs/hook-suppliers.md).
-    return { ok: true, sealed: [{ path: to, what: "codex 훅(dna 훅 줄)" }, ...(C.hookSuppliers ? [C.codexHooksFile, C.codexDispatcher].map((p) => ({ path: codeAt(p), what: "승인한 공급자 Codex 결선" })) : [])] };
+    return { ok: true, sealed: [{ path: to, what: "codex 훅(${PRODUCT} 훅 줄)" }, ...(C.hookSuppliers ? [C.codexHooksFile, C.codexDispatcher].map((p) => ({ path: codeAt(p), what: "승인한 공급자 Codex 결선" })) : [])] };
   }
   return { ok: false, why: "Codex 훅 자리 어디에도 쓰지 못했어요" };
 }
@@ -263,9 +264,9 @@ function trustCodex(file, commands) {
   });
 }
 // 하네스 표의 한 줄: 저장소 훅 파일(Codex 어댑터가 만든다), 그 훅 명령을 이 자리에서 돌릴 글로(저장소 뿌리로 들어가는 앞머리를 뗀다), 이 기기에 있나(훅 자리나 명령이 있을 때만), 올리기, 세션 시작 때의 이름(시작 훅 증거가 본다)
-// 이 자리 훅 돌리기: 이 자리 Codex 훅 파일(.codex/hooks.json: dna 디스패처 한 줄과 사람이 단 훅)에서 이 이벤트·도구에 맞는 훅을 이 자리에서 돌린다.
-// 저장소 뿌리로 들어가는 앞머리는 떼고(이미 이 자리다) Claude 훅과 같은 변수로 돈다. 비동기 훅은 dna 디스패처(.dna/hook.mjs)가 스스로 떼어 돌린다.
-// dna 디스패처에는 끝들을 돌려 달라고 하고(HOOK_ENDS_ENV) 안의 훅마다의 끝으로 펼친다: Claude 손처럼 훅 하나하나의 끝 코드가 시작 훅 증거(startedToEnd)와 재기에 닿는다.
+// 이 자리 훅 돌리기: 이 자리 Codex 훅 파일(.codex/hooks.json: ${PRODUCT} 디스패처 한 줄과 사람이 단 훅)에서 이 이벤트·도구에 맞는 훅을 이 자리에서 돌린다.
+// 저장소 뿌리로 들어가는 앞머리는 떼고(이미 이 자리다) Claude 훅과 같은 변수로 돈다. 비동기 훅은 ${PRODUCT} 디스패처(.dna/hook.mjs)가 스스로 떼어 돌린다.
+// ${PRODUCT} 디스패처에는 끝들을 돌려 달라고 하고(HOOK_ENDS_ENV) 안의 훅마다의 끝으로 펼친다: Claude 손처럼 훅 하나하나의 끝 코드가 시작 훅 증거(startedToEnd)와 재기에 닿는다.
 // 디스패처가 끝들을 돌려주지 않으면(옛 판 디스패처·죽음) 그 한 줄을 끝까지 돌지 못한 것으로 센다: 안이 다 돌았는지 모르는데 증거가 거저 나오지 않게(글은 그대로 싣는다)
 function runCodex(event, bg) {
   if (bg) return [];

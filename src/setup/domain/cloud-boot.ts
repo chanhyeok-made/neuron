@@ -17,6 +17,7 @@ import { LAUNCH_BEFORE, LAUNCH_PACKAGE, launchPackageOf, PIN_VERSION, readVersio
 import { registryArgs } from "./launcher";
 import { DNA_REGISTRY, NO_REGISTRY } from "./update";
 import { deviceHomeOf, embedFunctions, embedValues } from "./script";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 씨앗의 표시(판 표시가 없어 deviceRevOf가 0으로 읽는다: hoist가 늘 덮어쓴다) */
 export const CLOUD_BOOT_MARK = "dna-cloud-boot";
@@ -38,7 +39,7 @@ export function claudeLinesOf(events: readonly string[]): { event: string; bg: b
 /** 씨앗(의존성 없이 돈다): 기기 디스패처 자리에 둔다. 세우는 차례는 모르고, 레지스트리의 dna boot에 훅을 그대로 넘긴다 */
 export function cloudBootScript(): string {
   return `#!/usr/bin/env node
-// ${CLOUD_BOOT_MARK}: dna 클라우드 씨앗(손으로 고치지 않아요). 첫 훅이 레지스트리의 dna boot로 자리를 세우면 hoist가 이 파일을 진짜 디스패처로 덮어써요
+// ${CLOUD_BOOT_MARK}: ${PRODUCT} 클라우드 씨앗(손으로 고치지 않아요). 첫 훅이 레지스트리의 dna boot로 자리를 세우면 hoist가 이 파일을 진짜 디스패처로 덮어써요
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -55,7 +56,7 @@ if (harness === ${JSON.stringify(CLOUD_BOOT_SETUP)}) {
   try { user = existsSync(to) ? JSON.parse(readFileSync(to, "utf8")) : null; } catch { stderr.write("사용자 설정을 읽지 못했어요(고치지 않았어요): " + to + "\\n"); exit(1); }
   mkdirSync(dirname(to), { recursive: true });
   writeFileSync(to, JSON.stringify(deviceSettingsOf(user, self, "claude-code", claudeLinesOf(EVENTS), ${DISPATCH_TIMEOUT}), null, 2) + "\\n");
-  stdout.write("dna 클라우드 씨앗을 뒀어요: " + self + " (세션이 뜰 때 레지스트리의 dna가 자리마다 prepare → install-hooks)\\n");
+  stdout.write("${PRODUCT} 클라우드 씨앗을 뒀어요: " + self + " (세션이 뜰 때 레지스트리의 ${PRODUCT}이 자리마다 prepare → install-hooks)\\n");
   exit(0);
 }
 if (existsSync(failed) && event !== "SessionStart") exit(0);
@@ -79,8 +80,8 @@ let r;
 try { r = !DNA_REGISTRY ? { error: { message: NO_REGISTRY } } : "error" in want ? { error: { message: want.error } } : spawnSync("npm", ["exec", "--yes", ...registryArgs(DNA_REGISTRY), "--package=" + pkgName + "@" + (want.version ?? "latest"), "--", "dna", BOOT_COMMAND, ...argv.slice(2)], { env, input: raw, stdio: ["pipe", "inherit", "inherit"], timeout: 600000 }); } finally { rmSync(lock, { recursive: true, force: true }); }
 // 세웠으면 지난 실패 표시를 걷는다(남겨 두면 실패한 것처럼 보인다)
 if (r.status === 0) { if (real()) rmSync(failed, { force: true }); exit(0); }
-writeFileSync(failed, "레지스트리의 dna를 부르지 못했어요(" + (r.error?.message ?? "끝난 코드 " + r.status) + ")\\n");
-if (event === "SessionStart" && bg !== "async") stdout.write("dna를 세우지 못했어요(이 세션엔 dna 맥락·훅이 없어요): 레지스트리의 dna(" + pkgName + ")를 부르지 못했어요(" + (r.error?.message ?? "끝난 코드 " + r.status) + ")" + (DNA_REGISTRY ? ". 환경의 " + new URL(DNA_REGISTRY.url).host + " 시크릿·도메인을 봐요" : "") + ". 사람에게 알려요\\n");
+writeFileSync(failed, "레지스트리의 ${PRODUCT}을 부르지 못했어요(" + (r.error?.message ?? "끝난 코드 " + r.status) + ")\\n");
+if (event === "SessionStart" && bg !== "async") stdout.write("${PRODUCT}을 세우지 못했어요(이 세션엔 ${PRODUCT} 맥락·훅이 없어요): 레지스트리의 ${PRODUCT}(" + pkgName + ")를 부르지 못했어요(" + (r.error?.message ?? "끝난 코드 " + r.status) + ")" + (DNA_REGISTRY ? ". 환경의 " + new URL(DNA_REGISTRY.url).host + " 시크릿·도메인을 봐요" : "") + ". 사람에게 알려요\\n");
 exit(0);
 `;
 }

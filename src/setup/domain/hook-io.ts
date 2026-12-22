@@ -209,7 +209,7 @@ export function hookRunOf(timeoutSec: number, outer: number | null, now: number)
 
 /** 바깥 기한이 다 돼 돌리지 않은 훅의 출력(Claude 모양): 조용히 빠지지 않고 덧붙일 글로 알린다 */
 export function hookSkippedOutput(event: string, hook: string): string {
-  return JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: "dna 훅 " + hook + "을 이번 " + event + "의 기한이 다 돼 돌리지 않았어요(앞 훅들이 한도를 다 썼어요). 이 훅의 지킴은 이번에 돌지 않았어요." } });
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: "neuron 훅 " + hook + "을 이번 " + event + "의 기한이 다 돼 돌리지 않았어요(앞 훅들이 한도를 다 썼어요). 이 훅의 지킴은 이번에 돌지 않았어요." } });
 }
 
 /** 훅을 차례로 돌리는 쪽(디스패처·자리 입구·boot)이 입구 스크립트에 싣는 함수(서로 부른다: 같이 싣는다) */

@@ -19,6 +19,7 @@ import { DNA_PROJECT_LIST } from "../../contracts/org";
 import { PART_SCHEMAS, type PartId, type PartSchema, shapeProblems, type SourceStore } from "../domain/source-schema";
 import { type DnaConfig, type DocSourceConfig, WORKLOG_TASKS_DEFAULT } from "../domain/config";
 import { type Org, ORG } from "../../contracts/org";
+import { PRODUCT } from "../../contracts/dna-package";
 
 export const CONFIG_FILE = DECLARATION_FILE;
 /**
@@ -59,7 +60,7 @@ export const HOME_TITLE = ".dna";
 /** .dna 아래 문서 이름: "층 · 저장소"(층이 이름 앞에 보여 사람이 한눈에 가른다) */
 export const homeTitle = (layer: string, name: string) => `${layer} · ${name}`;
 /** .dna의 글: 저장소가 있든 없든 맞는 말로(선언 파일·apply는 저장소 있는 자리의 길일 뿐, 2026-11-10 인프라 주인) */
-export const HOME_BODY = (name: string) => `${name} 프로젝트가 dna로 읽고 쓰는 원천이에요. 프로젝트 목록의 행이 이 자리를 가리키고, 이 아래 부분(프로젝트 규칙·스펙·맥락·제보·메모리)을 dna가 자리를 세울 때(저장소 없는 자리는 \`${DNA_CLI} prepare\`, 저장소는 \`${DNA_CLI} apply\`) 지시 글과 의도 사본에 실어요. 작업 문서 같은 그냥 문서는 여기 두지 않아요. 문서 이름은 "층 · 주제"(규칙·스펙·맥락·안내·허락·제보·메모리)로 써서 무엇인지 이름에서 보이게 해요.`;
+export const HOME_BODY = (name: string) => `${name} 프로젝트가 ${PRODUCT}으로 읽고 쓰는 원천이에요. 프로젝트 목록의 행이 이 자리를 가리키고, 이 아래 부분(프로젝트 규칙·스펙·맥락·제보·메모리)을 ${PRODUCT}이 자리를 세울 때(저장소 없는 자리는 \`${DNA_CLI} prepare\`, 저장소는 \`${DNA_CLI} apply\`) 지시 글과 의도 사본에 실어요. 작업 문서 같은 그냥 문서는 여기 두지 않아요. 문서 이름은 "층 · 주제"(규칙·스펙·맥락·안내·허락·제보·메모리)로 써서 무엇인지 이름에서 보이게 해요.`;
 /** 프로젝트 메모리 문서(.dna 아래 "메모리 · <이름>"): init과 session init이 같은 모양으로 만든다 */
 /** 선언의 세션 잇기 줄(init과 session init이 같은 글). kind: 원천 종류, 옛 판이 읽는 메모리 길 칸을 원천 길에서 지어 함께 적는다(modules/session oldMemoryPaths가 걷을 날을 든다) */
 export const sessionDecl = (memory: string, kind?: string) => {
@@ -140,21 +141,21 @@ export function initConfig(f: InitFacts, org: Pick<Org, "app" | "metrics" | "reg
  * 이 저장소의 기본 틀 선언: \`${DNA_CLI} plan\`으로 볼 것을, \`${DNA_CLI} apply\`로 세워요(dna init이 썼어요).
  * ${f.made ? "프로젝트 규칙은 원천 데이터베이스(intent.docs의 layer: \"rule\")에 행으로 더해요" : `프로젝트 규칙을 두려면 원천 키(${f.source.keyEnv})를 두고 init을 다시 돌리거나, 원천에 문서를 만들고 intent.docs에 layer: \"rule\"로 걸어요`}
  */
-// 이 이름은 dna 실행기(${DNA_CLI.replace(/^node /, "")})가 돌 때 이어 줘요. 편집기·tsc에서 타입까지 보려면 이 꾸러미를 package.json에 받아요
+// 이 이름은 ${PRODUCT} 실행기(${DNA_CLI.replace(/^node /, "")})가 돌 때 이어 줘요. 편집기·tsc에서 타입까지 보려면 이 꾸러미를 package.json에 받아요
 import { defineConfig } from '${DECLARATION_IMPORT}';
 
 export default defineConfig({
   project: { name: ${JSON.stringify(f.name)} },
   intent: {
     source: ${JSON.stringify(f.source).replace(/"(\w+)":/g, "$1: ").replace(/,/g, ", ").replace(/^\{/, "{ ").replace(/\}$/, " }")},
-    dir: "intents",${f.made ? `\n    // 원천에서 dna가 읽고 쓰는 문서를 모은 자리(.dna): 선언한 원천은 이 아래에, 그냥 문서는 밖에\n    home: ${JSON.stringify(f.made.home)},\n    // 제품 공간: 주인인 원천이 있어야 할 공간(check가 그 밖에 있는 원천을 알려요)\n    space: ${JSON.stringify(f.made.space.id)},` : ""}
+    dir: "intents",${f.made ? `\n    // 원천에서 ${PRODUCT}이 읽고 쓰는 문서를 모은 자리(.dna): 선언한 원천은 이 아래에, 그냥 문서는 밖에\n    home: ${JSON.stringify(f.made.home)},\n    // 제품 공간: 주인인 원천이 있어야 할 공간(check가 그 밖에 있는 원천을 알려요)\n    space: ${JSON.stringify(f.made.space.id)},` : ""}
     docs: [
 ${docs}${f.made ? `\n      // 이 저장소의 프로젝트 규칙(원천 데이터베이스, 의도마다 행): 메타 규칙을 이 저장소에 맞게 구체화해요\n      { topic: ${JSON.stringify(RULES_TOPIC)}, doc: ${JSON.stringify(f.made.rules)}, layer: "rule" },\n      // 이 제품이 무엇이어야 하나(원천 데이터베이스, 사실마다 행): 코드가 @intent로 구현하고 시험이 지켜요\n      { topic: ${JSON.stringify(SPEC_TOPIC)}, doc: ${JSON.stringify(f.made.spec)}, layer: "spec" },\n      // 이 제품·저장소의 맥락(원천 데이터베이스, 설명마다 행): 구조·자리·적용 조건\n      { topic: ${JSON.stringify(CONTEXT_TOPIC)}, doc: ${JSON.stringify(f.made.context)}, layer: "context" },` : ""}
     ],
     // @intent 표시를 찾는 코드 폴더(init이 흔한 이름 가운데 있는 것을 골랐고, 하나도 없으면 src)와 시험 파일 꼴
     code: { roots: ${JSON.stringify(f.codeRoots).replace(/,/g, ", ")}, test: "\\\\.test\\\\.(ts|tsx|js)$" },
   },${f.made ? `\n  worklog: {\n${f.made.calendar ? `    calendar: { name: ${JSON.stringify(f.made.calendar.name)}, id: ${JSON.stringify(f.made.calendar.id)} },\n` : "    // 할 일 줄은 두지 않아요. 한 일을 어디에 남기나(작업 문서, 원천에 그 도구가 없으면 PR 본문)는 지시 글의 '작업 기록' 절이 말해요\n    tasks: false,\n"}    docs: { name: ${JSON.stringify(f.made.worklog.name)}, id: ${JSON.stringify(f.made.worklog.id)} },\n  },` : ""}
-${f.made ? `${feedbackDecl(f.made.feedback)}${sessionDecl(f.made.memory, f.source.kind)}` : ""}${org.metrics ? "  metrics: {},\n" : "  // 재기(metrics)는 켜지 않았어요: 조직 값에 metrics(보낼 곳)가 없어요\n"}${!org.registry ? "  // CI(ci)는 켜지 않았어요: 조직 값에 registry(dna 꾸러미를 받는 곳)가 없어 CI가 dna를 받을 길이 없어요" : org.app ? `  ci: { provider: "github" },` : `  // 새 판 받기는 끄고 시작해요: 조직 값에 app(새 판 받기 GitHub App)이 없어요\n  ci: { provider: "github", update: false },`}
+${f.made ? `${feedbackDecl(f.made.feedback)}${sessionDecl(f.made.memory, f.source.kind)}` : ""}${org.metrics ? "  metrics: {},\n" : "  // 재기(metrics)는 켜지 않았어요: 조직 값에 metrics(보낼 곳)가 없어요\n"}${!org.registry ? `  // CI(ci)는 켜지 않았어요: 조직 값에 registry(${PRODUCT} 꾸러미를 받는 곳)가 없어 CI가 ${PRODUCT}을 받을 길이 없어요` : org.app ? `  ci: { provider: "github" },` : `  // 새 판 받기는 끄고 시작해요: 조직 값에 app(새 판 받기 GitHub App)이 없어요\n  ci: { provider: "github", update: false },`}
 });
 `;
 }
@@ -347,7 +348,7 @@ export async function makeHome(p: SourceAdmin, name: string, minted?: { space: {
   const given = minted?.space ?? resume.space ?? (!h.made && h.writable?.length === 1 ? h.writable[0] : undefined);
   const makeSpace = p.makeHome?.bind(p);
   if (!given && !h.made && !(h.can && makeSpace)) return { ok: false, error: `키가 제품 공간을 만들 수 없어요: ${st.view.guide.newKey} 그 키로 다시 init해요. 공용 키로는 공간 없이 개인 문서에 세워져요` };
-  if (!adds.some((id) => id === dna.places.proposals || id === dna.space)) return { ok: false, error: `키가 dna 제안함에 낼 수 없어요: 키 권한에서 DNA를 읽기·제안 쓰기로 둬요(전역 문서를 바꿀 것은 \`${DNA_CLI} propose\`로 내요). 고친 키로 다시 init해요` };
+  if (!adds.some((id) => id === dna.places.proposals || id === dna.space)) return { ok: false, error: `키가 ${PRODUCT} 제안함에 낼 수 없어요: 키 권한에서 DNA를 읽기·제안 쓰기로 둬요(전역 문서를 바꿀 것은 \`${DNA_CLI} propose\`로 내요). 고친 키로 다시 init해요` };
   let space: { id: string; name: string };
   if (given) space = given;
   else if (h.made) space = h.made;
@@ -358,7 +359,7 @@ export async function makeHome(p: SourceAdmin, name: string, minted?: { space: {
     resume.onSpace?.(space);
   }
   if (!resume.root) {
-    const root = await p.addTop(space.id, name, `${name} 저장소의 문서 자리예요. dna 몫(작업 기록·프로젝트 규칙)은 옆의 .dna 아래에 있어요.`);
+    const root = await p.addTop(space.id, name, `${name} 저장소의 문서 자리예요. ${PRODUCT} 몫(작업 기록·프로젝트 규칙)은 옆의 .dna 아래에 있어요.`);
     if (!root.ok) return root;
     resume.onMade?.("root", root.id);
   }

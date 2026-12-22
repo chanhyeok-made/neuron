@@ -6,6 +6,7 @@
  */
 import { type EventDraft, type LeakCause, type Shape, UNKNOWN_RULE } from "./event";
 import { DNA_CLI } from "../../contracts/cli";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 스크립트에 옮겨 실을 때 함께 싣는 이름(이 파일 이름으로 둔다) */
 const UNKNOWN = UNKNOWN_RULE;
@@ -56,7 +57,7 @@ export const FIX_OF: Record<LeakCause, string> = {
   missing: "원천에 행을 더해요(저장소 규칙은 그 저장소 원천, 전역 규칙은 `" + CLI + " propose`)",
   unfound: "자리를 고쳐요(실리는 때·경로를 바꾸거나 한 줄을 앞으로)",
   misread: "문장을 고치고 판을 올려요",
-  ignored: "검사로 옮겨요(훅·dna 검사·시험)",
+  ignored: `검사로 옮겨요(훅·${PRODUCT} 검사·시험)`,
 };
 
 /**

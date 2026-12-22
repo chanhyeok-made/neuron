@@ -32,7 +32,7 @@ describe("Codex 훅 디스패처", () => {
     const ok = (out: string) => ({ code: 0, out, err: "" });
     expect(JSON.parse(mergeHookOutputs("Stop", [ok(JSON.stringify({ decision: "block", reason: "가" })), { code: 2, out: "", err: "나" }, ok("맨 글")])!)).toEqual({ decision: "block", reason: "가\n\n나" });
     // 띄우지 못한 훅(127)은 조용히 지나가지 않고 알린다(막지는 않는다)
-    expect(JSON.parse(mergeHookOutputs("PreToolUse", [{ code: 127, out: "", err: "sh: 1: /r/.dna/agent.mjs: not found\n" }])!).hookSpecificOutput.additionalContext).toContain("dna 훅을 띄우지 못했어요(끝 코드 127: sh: 1: /r/.dna/agent.mjs: not found)");
+    expect(JSON.parse(mergeHookOutputs("PreToolUse", [{ code: 127, out: "", err: "sh: 1: /r/.dna/agent.mjs: not found\n" }])!).hookSpecificOutput.additionalContext).toContain("neuron 훅을 띄우지 못했어요(끝 코드 127: sh: 1: /r/.dna/agent.mjs: not found)");
     expect(JSON.parse(mergeHookOutputs("SessionStart", [ok("메모리"), ok(JSON.stringify({ hookSpecificOutput: { additionalContext: "안내" } }))])!)).toEqual({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: "메모리\n\n안내" } });
     expect(mergeHookOutputs("Stop", [ok("맨 글"), { code: 1, out: "", err: "실패" }])).toBeNull();
     // 저장소 여럿이 붙은 세션: 자리마다 같은 문단(작업 기록 안내, 같은 프로젝트의 메모리)은 한 번만, 자리마다 다른 문단은 그대로(차례도 그대로)

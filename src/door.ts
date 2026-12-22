@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { type DoorPick, pickDoor, type TableRead } from "./contracts/door";
 import { layerTablePaths } from "./framework-names";
+import { PRODUCT } from "./contracts/dna-package";
 
 /** 이 꾸러미의 뿌리(src의 위) */
 export const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -20,7 +21,7 @@ export function doorAt(root: string = PACKAGE_ROOT): DoorPick {
   const pick = pickDoor(reads);
   if (!pick.ok) return pick;
   const missing = [pick.door.entry, pick.door.config].filter((f) => !existsSync(join(root, f)));
-  return missing.length ? { ok: false, message: `dna 문을 고르지 못했어요: ${pick.from ?? "보기 문"}의 문 파일이 없어요(${missing.join(", ")})` } : pick;
+  return missing.length ? { ok: false, message: `${PRODUCT} 문을 고르지 못했어요: ${pick.from ?? "보기 문"}의 문 파일이 없어요(${missing.join(", ")})` } : pick;
 }
 
 /** 고른 문의 모듈 주소 */

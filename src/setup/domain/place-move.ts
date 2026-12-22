@@ -12,6 +12,7 @@ import { PLACE_DIR, PLACE_DIRS, PLACE_ENTRIES, PLACE_MARKERS, placeTwinsOf } fro
 import { escape, ownPathspecs } from "./declaration-move";
 import { PLACE_HOOKS_MARK } from "./device-dispatch";
 import type { FileEdit } from "./edit";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /**
  * 옛 길의 넘기기 글(순수): .mjs는 새 길을 import로 부른다(새 길 스크립트는 제 자리 import.meta.url에서 뿌리를 찾고 두 길의 깊이가 같아 그대로 돈다).
@@ -20,11 +21,11 @@ import type { FileEdit } from "./edit";
 export function forwarderText(from: string, to: string): string {
   const up = "../".repeat(from.split("/").length - 1);
   if (!from.endsWith(".mjs")) return `#!/bin/sh
-# dna가 만든 넘기기(손으로 고치지 않아요): 자리 폴더를 ${to.split("/")[0]}/로 옮겼어요. 이 길(${from})은 2026-12-31에 걷어요. 지금 길: ${to}
+# ${PRODUCT}이 만든 넘기기(손으로 고치지 않아요): 자리 폴더를 ${to.split("/")[0]}/로 옮겼어요. 이 길(${from})은 2026-12-31에 걷어요. 지금 길: ${to}
 exec "$(dirname "$0")/${up}${to}" "$@"
 `;
   return `#!/usr/bin/env node
-// dna가 만든 넘기기(손으로 고치지 않아요): 자리 폴더를 ${to.split("/")[0]}/로 옮겼어요. 이 길(${from})은 2026-12-31에 걷어요. 지금 길: ${to}. ${PLACE_HOOKS_MARK}(옛 판 기기 디스패처가 이 표시로 hooks 문을 안다)
+// ${PRODUCT}이 만든 넘기기(손으로 고치지 않아요): 자리 폴더를 ${to.split("/")[0]}/로 옮겼어요. 이 길(${from})은 2026-12-31에 걷어요. 지금 길: ${to}. ${PLACE_HOOKS_MARK}(옛 판 기기 디스패처가 이 표시로 hooks 문을 안다)
 import "${up}${to}";
 `;
 }

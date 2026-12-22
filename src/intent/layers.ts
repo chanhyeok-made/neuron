@@ -48,8 +48,8 @@ export function legacyRoleMoves(i: LayerDecl, isGlobal: (topic: string) => boole
   for (const [key, layer] of Object.entries(LEGACY_ROLES) as [keyof typeof LEGACY_ROLES, Layer][]) {
     for (const topic of i[key] ?? []) {
       const declared = i.docs.find((x) => x.topic === topic)?.layer;
-      if (isGlobal(topic) || declared) out.push(`intent.${key}의 "${topic}": 목록에서 빼요(${isGlobal(topic) ? "전역 원칙은 dna가 알아요" : `layer ${declared}로 이미 정했어요`})`);
-      else if (layer === "principle") out.push(`intent.${key}의 "${topic}": 목록에서 빼고, 그 제품만의 원칙이면 docs에 layer: "product-principle"로 적어요(전역 원칙은 dna가 정해요)`);
+      if (isGlobal(topic) || declared) out.push(`intent.${key}의 "${topic}": 목록에서 빼요(${isGlobal(topic) ? `전역 원칙은 neuron이 알아요` : `layer ${declared}로 이미 정했어요`})`);
+      else if (layer === "principle") out.push(`intent.${key}의 "${topic}": 목록에서 빼고, 그 제품만의 원칙이면 docs에 layer: "product-principle"로 적어요(전역 원칙은 neuron이 정해요)`);
       else out.push(`intent.${key}의 "${topic}": 목록에서 빼고 docs에 layer: "${layer}"로 적어요`);
     }
   }

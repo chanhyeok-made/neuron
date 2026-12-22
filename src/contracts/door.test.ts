@@ -12,12 +12,12 @@ describe("pickDoor", () => {
   it("층 표가 하나도 없으면 보기 문", () => {
     const p = pickDoor([]);
     expect(p).toEqual({ ok: true, from: null, door: EXAMPLE_DOOR });
-    expect(p.ok && doorLine(p)).toBe("dna 문: 보기 문(src/example/entry.ts, 층 표가 하나도 없어요)");
+    expect(p.ok && doorLine(p)).toBe("neuron 문: 보기 문(src/example/entry.ts, 층 표가 하나도 없어요)");
   });
   it("문을 둔 층 표 하나면 그 문(문이 없는 다른 층 표는 그대로 둔다)", () => {
     const p = pickDoor([A, { path: "src/b/frame.json", text: table() }]);
     expect(p).toEqual({ ok: true, from: "src/a/frame.json", door: { entry: "src/a/entry.ts", config: "src/a/index.ts" } });
-    expect(p.ok && doorLine(p)).toBe("dna 문: src/a/frame.json가 둔 문(src/a/entry.ts)");
+    expect(p.ok && doorLine(p)).toBe("neuron 문: src/a/frame.json가 둔 문(src/a/entry.ts)");
   });
   it.each([
     ["못 읽은 표", [A, { path: "src/b/frame.json", error: "EACCES" }], "src/b/frame.json: 읽지 못했어요(EACCES)"],

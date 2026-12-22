@@ -234,7 +234,7 @@ describe("만든 세션 스크립트", () => {
       p.stdout.on("data", (d) => { out += d; });
       p.on("close", () => done(out));
     });
-    expect(JSON.parse(await start({})).hookSpecificOutput.additionalContext).toContain("dna 판: 이 기기에 깔린 dna(0.74.0)가 기본 가지(origin/main)가 건 판(0.97.0)보다 낮아요");
+    expect(JSON.parse(await start({})).hookSpecificOutput.additionalContext).toContain("neuron 판: 이 기기에 깔린 neuron(0.74.0)가 기본 가지(origin/main)가 건 판(0.97.0)보다 낮아요");
     expect(await start({ CLAUDE_CODE_REMOTE: "true" })).not.toContain("dna 판");
     writeFileSync(join(here, `node_modules/${DNA_PACKAGE}/package.json`), JSON.stringify({ version: "0.97.0" }));
     expect(await start({})).not.toContain("dna 판");

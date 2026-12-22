@@ -7,6 +7,7 @@
 import { DECLARATION_FILES } from "../../contracts/declaration";
 import { FLOOR_FILE } from "../../floor/contract";
 import { declaredKeys } from "./declaration-keys";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** dna를 쓰지 않는 저장소의 검사 바닥 선언(이름의 정본은 검사 바닥 계약) */
 export const FLOOR_JSON = FLOOR_FILE;
@@ -56,6 +57,6 @@ export function renderRepos(v: ReposView): string {
   block("가를 수 없음(선언을 글로 따라가지 못했어요)", unknown.map((r) => `${at(r)} · ${r.floor.file}: ${r.floor.why}`));
   block("못 읽음(그 저장소를 볼 수 있는 gh 로그인이나 GH_TOKEN으로 다시 돌려요)", unread.map((r) => `${at(r)}: ${r.floor.error}`));
   if (v.noRepo.length) lines.push(`저장소 칸이 빈 프로젝트 ${v.noRepo.length}개(표에 들지 않아요): ${v.noRepo.join(", ")}`);
-  lines.push(`저장소 ${v.repos.length}개 가운데 검사 바닥 있음 ${has.length}, 없음 ${missing.length + bare.length}${unknown.length + unread.length ? `, 모름 ${unknown.length + unread.length}` : ""}. 들이는 법: dna 꾸러미의 docs/floor.md`);
+  lines.push(`저장소 ${v.repos.length}개 가운데 검사 바닥 있음 ${has.length}, 없음 ${missing.length + bare.length}${unknown.length + unread.length ? `, 모름 ${unknown.length + unread.length}` : ""}. 들이는 법: ${PRODUCT} 꾸러미의 docs/floor.md`);
   return lines.join("\n");
 }

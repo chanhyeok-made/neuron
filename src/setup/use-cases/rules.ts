@@ -13,6 +13,7 @@ import { intentsOfRows, renderIntents, type RowLike } from "../../intent/rows";
 import { changedReads, projectAsked, type GivenPart, readerGaps, readerKeyDocs, readTarget, type SeenDoc, sharedPartsOf } from "../domain/shared-rules";
 import type { Approvals, NoPhone, RulesPorts } from "../ports";
 import { DNA_CLI } from "../../contracts/cli-name";
+import { PRODUCT } from "../../contracts/dna-package";
 
 export type { RulesPorts } from "../ports";
 
@@ -41,7 +42,7 @@ export async function readerKeyDocsOf(p: Pick<RulesPorts, "projects">, selfId: s
   const self = all.projects.find((x) => x.id === selfId);
   if (!self) return { ok: false, error: `프로젝트 목록에 이 프로젝트(${selfId})가 없어요` };
   // 목록 칸 "받는 문서"(domain doc-grants): 틀린 칸이면 몸을 내지 않는다(빠진 채 받으면 키를 다시 받을 때 잃는다)
-  if (self.grantsError) return { ok: false, error: `${self.name}의 "받는 문서" 칸을 읽지 못했어요(${self.grantsError}): 목록 주인(dna)에게 고쳐 달라고 해요` };
+  if (self.grantsError) return { ok: false, error: `${self.name}의 "받는 문서" 칸을 읽지 못했어요(${self.grantsError}): 목록 주인(${PRODUCT})에게 고쳐 달라고 해요` };
   // 목록 칸 "받는 선반"(domain receives): 선반마다 그 .dna 읽기. 틀리면 몸을 내지 않는다
   const shelves = receivedHomes(self, all.projects, all.bundles ?? []);
   if (!shelves.ok) return shelves;

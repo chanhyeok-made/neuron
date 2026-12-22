@@ -1,4 +1,5 @@
 import type { ExecutionBinding } from "../domain/facts";
+import { PRODUCT } from "../../contracts/dna-package";
 /** dna 자신: 만든 구간을 손으로 고치지 않는다는 지시와, 묻지 않고 돌려도 되는 세우기 명령(도구 명령은 도구가 정한 허락을 따른다: tools 모듈) */
 import type { FileEdit } from "../domain/edit";
 import type { DnaModule } from "../domain/module";
@@ -31,20 +32,20 @@ export const dnaModule: DnaModule = {
   contribute: (c, f) => ({
     setup: {
       sections: [{
-        id: "dna", title: "기본 틀(dna)",
+        id: "dna", title: `기본 틀(${PRODUCT})`,
         // 저장소 없는 자리(bare)엔 선언·커밋·CI가 없다: 세우기(prepare)만 돌고 바꿀 것은 원천에서 고친다
         body: (c.bare ? [
           `이 자리(${c.project.name})는 저장소 없이 프로젝트 id로 세웠어요. 지시 글·훅은 세션을 열 때 원천에서 만들어요.`,
-          "- dna가 만든 파일은 손으로 고치지 않아요. 바꿀 것은 원천 문서에서 고치고 `" + DNA_CLI + " prepare`로 다시 세워요.",
+          `- ${PRODUCT}이 만든 파일은 손으로 고치지 않아요. 바꿀 것은 원천 문서에서 고치고 \`` + DNA_CLI + " prepare`로 다시 세워요.",
         ] : [
           `이 저장소(${c.project.name})의 기본 틀은 ${declarationIn(f.files ?? {}) ?? DECLARATION_FILE} 선언에서 만들어요.`,
-          "- `<!-- dna:… -->` 구간과 dna가 만든 파일은 손으로 고치지 않아요. 선언이나 원천 문서를 고치고 `" + DNA_CLI + " apply`.",
+          `- \`<!-- dna:… -->\` 구간과 ${PRODUCT}이 만든 파일은 손으로 고치지 않아요. 선언이나 원천 문서를 고치고 \`` + DNA_CLI + " apply`.",
           // CI를 선언하지 않은 저장소엔 같은 검사를 도는 CI가 없다(조정 대화 6480ba3499862d705631 차례 8의 48). 누가 PR을 합치나는 조직이 고른 일하는 법이라 조직 값(ways)이 싣는다(같은 대화 차례 11)
           "- 바뀔 것은 `" + DNA_CLI + " plan`, 어긋난 곳은 `" + DNA_CLI + " check`" + (c.ci ? "(CI도 같은 검사)" : "") + "로 봐요.",
           "- 옛 가지·임시 길을 남기면 그 자리 주석에 `@" + "until <YYYY-MM-DD> <걷을 것>`을 달아요(그날이 지나면 check가 막아요).",
         ]).concat(
           // 받은 사람이 이미 쓴 지시 글·대화의 분명한 지시와 dna가 실은 글이 다를 때의 차례: 없으면 모델이 조용히 한쪽을 고른다(조정 대화 721113aeecfe8627b4c3 차례 1, kos-neuron 머리말과 견줌)
-          "- dna가 실은 이 글과 사람이 쓴 지시 글이나 사람이 대화에서 분명히 한 지시가 다르면 사람 쪽을 따르고, 무엇이 다른지 사람에게 한 줄로 알려요. 그 때문에 dna 검사가 막으면 돌아가지 말고 선언이나 원천 문서를 고치자고 해요.",
+          `- ${PRODUCT}이 실은 이 글과 사람이 쓴 지시 글이나 사람이 대화에서 분명히 한 지시가 다르면 사람 쪽을 따르고, 무엇이 다른지 사람에게 한 줄로 알려요. 그 때문에 ${PRODUCT} 검사가 막으면 돌아가지 말고 선언이나 원천 문서를 고치자고 해요.`,
         ).join("\n"),
       }],
       allow: c.bare ? [`${DNA_CLI} prepare`, ...(c.intent ? [`${DNA_CLI} intent`] : [])] : [`${DNA_CLI} plan`, `${DNA_CLI} apply`, `${DNA_CLI} prepare`, `${DNA_CLI} check`, ...(c.intent ? [`${DNA_CLI} intent`] : [])],
@@ -57,7 +58,7 @@ export const dnaModule: DnaModule = {
     // dna 꾸러미를 받는 레지스트리(.npmrc의 dna 구간, 다른 줄은 그대로): 모든 저장소가 같은 모양
     edits: [
       // 레지스트리가 없는 조직은 .npmrc를 만들지 않고, 있던 dna 구간만 걷는다
-      { path: ".npmrc", by: "dna", what: "dna 꾸러미 레지스트리", ...(DNA_REGISTRY ? {} : { onlyIfExists: true as const }), next: withNpmrc },
+      { path: ".npmrc", by: "dna", what: `${PRODUCT} 꾸러미 레지스트리`, ...(DNA_REGISTRY ? {} : { onlyIfExists: true as const }), next: withNpmrc },
       ...pinEdits(f.bundled?.[OWN_MANIFEST] ?? null, !!c.bare, f.hookExecution),
       ...orgEdits(!!c.bare),
       // 빚은 검사가 엄격해진 날에서 계산하고 저장하지 않는다(domain/gate.ts): 예전 기준선 파일을 걷는다
@@ -84,7 +85,7 @@ function orgEdits(bare: boolean): FileEdit[] {
  */
 function pinEdits(manifest: string | null, bare: boolean, execution?: ExecutionBinding): FileEdit[] {
   if (manifest === null) return [];
-  const launcher = { path: LAUNCHER_FILE, by: "dna", what: "dna를 띄우는 실행기", executable: true, next: () => launcherScript() };
+  const launcher = { path: LAUNCHER_FILE, by: "dna", what: `${PRODUCT}을 띄우는 실행기`, executable: true, next: () => launcherScript() };
   // 훅이 부르는 사본: 같은 글을 세울 때마다 받은 꾸러미가 짓는다(커밋한 실행기는 가지마다 판이 달라 훅이 기대지 않는다)
   const forHooks = [
     { ...launcher, path: SESSION_LAUNCHER_FILE, what: "훅이 부르는 실행기 사본(세울 때)", next: () => launcherScript(SESSION_LAUNCHER_FILE, execution), at: "session" as const, serves: "guard" as const },

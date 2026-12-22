@@ -1,5 +1,6 @@
 import { hookRoot } from "../domain/hook-settings";
 import { SUPPLIER_RUNNER } from "../domain/hook-suppliers";
+import { PRODUCT } from "../../contracts/dna-package";
 /**
  * 에이전트 입구(.dna/agent.mjs): 저장소에 실린, 의존성 없이 node만으로 도는 스크립트 하나. 에이전트와 훅이 같은 파일을 부른다(2026-11-04, 임시 길을 공식 입구로).
  * - 에이전트: show(색인으로 실린 의도의 전문) · leak(샌 규칙 적기) · review(작업 단위 돌아보기). dna를 깔 수 없는 세션에서도 같다(dna는 비공개 꾸러미)
@@ -151,7 +152,7 @@ function agentScript(c: DnaConfig, f: Facts): string {
   const shadowed = assembly().harnesses.scripts.flatMap((h) => Object.entries(h.conf)).filter(([k, v]) => (conf as Record<string, unknown>)[k] !== v).map(([k]) => k);
   if (shadowed.length) throw new Error(`하네스 입구 설정 칸이 틀의 칸과 겹쳐요(${shadowed.join(", ")}): 하네스 id를 다른 이름으로 지어요`);
   return `#!/usr/bin/env node
-// dna가 만든다${DNA_STAMP}. 고치지 말고 dna를 고쳐요(자리를 세울 때 다시 만들어요)
+// ${PRODUCT}이 만든다${DNA_STAMP}. 고치지 말고 ${PRODUCT}을 고쳐요(자리를 세울 때 다시 만들어요)
 // ${PLACE_HOOKS_MARK}: 기기 디스패처가 이 자리 훅을 \`${PLACE_HOOKS_MODE} <하네스> <때> [async]\`로 부른다
 // ${START_PROOF_MARK}: 띄운 쪽이 ${START_PROOF_ENV}(절대 경로)를 주면 이 자리 시작 훅이 끝까지 돌았을 때만 그 파일에 증거를 쓴다(contracts/start-proof)
 // 에이전트 입구: judge <지킴>(사실 → 결과) · show <id>(전문) · leak <규칙 id> --cause <까닭> [--at <샌 때>](샌 규칙) · review(돌아보기) · boot(저장소 밖에서 연 세션의 시작 훅) · hoist(설정 스크립트가 훅을 사용자 설정에 올림) · key(이 기기에 원천 키 파일을 둠). 훅: start · tool · stop · remind · loaded · edit · guard · paths.
@@ -208,7 +209,7 @@ const repoOf = () => {
   env.DNA_REPO_SEEN = root + "\\n" + r;
   return r;
 };
-// 사건의 dna 판: 이 파일을 만든 판(머리의 만든 판 표시와 같은 자리표, domain/stamp). 자리의 package.json에 건 판은 이 파일을 만든 판이 아니라(새 판 받기 PR 전의 가지·옛 의존성) 쓰지 않는다. 모르면 싣지 않는다
+// 사건의 ${PRODUCT} 판: 이 파일을 만든 판(머리의 만든 판 표시와 같은 자리표, domain/stamp). 자리의 package.json에 건 판은 이 파일을 만든 판이 아니라(새 판 받기 PR 전의 가지·옛 의존성) 쓰지 않는다. 모르면 싣지 않는다
 const BUILT = "${DNA_STAMP}";
 const dna = /\\d+\\.\\d+\\.\\d+[\\w.+-]*/.exec(BUILT)?.[0];
 const fits = (pattern, v) => typeof v === "string" && new RegExp(pattern).test(v);
@@ -221,13 +222,13 @@ const workPath = () => { mkdirSync(workDir, { recursive: true }); return join(wo
 const work = (line) => appendFileSync(workPath(), JSON.stringify(line) + "\\n");
 const say = (t) => (hooksJson ? stderr : stdout).write(t + "\\n");
 function fail(t) { stderr.write(t + "\\n"); if (hooksJson) stdout.write(JSON.stringify({ ok: false, why: t }) + "\\n"); exit(1); } // 함수 선언: 위에서(판정 사실 검사) 먼저 불러도 된다
-// 쌓는 곳(dna 명령과 같은 파일): 보내기(send)는 쌓인 것까지 보내고, 쌓기(queue)는 줄만 더한다(자주 도는 훅이 네트워크를 기다리지 않게)
+// 쌓는 곳(${PRODUCT} 명령과 같은 파일): 보내기(send)는 쌓인 것까지 보내고, 쌓기(queue)는 줄만 더한다(자주 도는 훅이 네트워크를 기다리지 않게)
 const spoolDir = join(tmpdir(), C.spool.dir), spoolFile = join(spoolDir, C.spool.file);
 const metricsKey = () => (!C.metrics || env[C.selftestEnv] ? null : env[C.metrics.keyEnv] || C.metrics.key || null);
 const spoolIo = { read: () => read(spoolFile), size: () => { try { return statSync(spoolFile).size; } catch { return 0; } }, write: (text) => { mkdirSync(spoolDir, { recursive: true }); writeFileSync(spoolFile, text); }, append: (text) => { mkdirSync(spoolDir, { recursive: true }); appendFileSync(spoolFile, text); } };
 // 쌓기만 해도 상한을 지킨다(넘친 수는 metrics.dropped 하나로 모은다): 같은 임시 폴더에서 보내는 훅이 오지 않으면 줄이 끝없이 는다
 const queue = (events) => { if (metricsKey()) enqueue(events, spoolIo, (e) => checkEvent(e, C.shape).length === 0, C.spool, stamp); };
-// 쌓기만 하는 훅도 먼저 보낼 때인가(dna 명령의 spoolDue와 같은 sendDue): 차올랐거나 가장 오래된 것이 sendAgeSec 넘게 묵었으면. 앞 8KB만 읽는다.
+// 쌓기만 하는 훅도 먼저 보낼 때인가(${PRODUCT} 명령의 spoolDue와 같은 sendDue): 차올랐거나 가장 오래된 것이 sendAgeSec 넘게 묵었으면. 앞 8KB만 읽는다.
 // 보내는 때가 턴 끝뿐이면 도구를 오래 쓰는 한 턴(50분)이 보내기가 되는데도 차오름 신호를 울린다(2026-12-12 01:28Z, 694개·3044초)
 const spoolDueNow = () => {
   const size = spoolIo.size();
@@ -244,10 +245,10 @@ const spoolDueNow = () => {
 async function send(events) {
   const key = metricsKey();
   if (!key) return;
-  // 쌓인 것과 새것 가운데 허용한 칸·모양을 지난 것만 보낸다(틀린 것은 버린다: 칸에 글이 섞였을 수 있다). dna 명령과 같은 차례(deliver)
+  // 쌓인 것과 새것 가운데 허용한 칸·모양을 지난 것만 보낸다(틀린 것은 버린다: 칸에 글이 섞였을 수 있다). ${PRODUCT} 명령과 같은 차례(deliver)
   const io = {
     ...spoolIo,
-    // 재기 싱크가 한 번에 받는 수씩 차례로 보낸다(dna 명령의 wireSink와 같은 깐 길 metricWire). 하나라도 못 보내면 실패로 모두 쌓는다(같은 uuid는 한 번만 센다)
+    // 재기 싱크가 한 번에 받는 수씩 차례로 보낸다(${PRODUCT} 명령의 wireSink와 같은 깐 길 metricWire). 하나라도 못 보내면 실패로 모두 쌓는다(같은 uuid는 한 번만 센다)
     post: async (all) => {
       for (const body of metricWire.bodiesOf(all, C.metrics.batchMax, C.metrics.flat)) {
         const q = metricWire.requestOf(env[C.metrics.hostEnv] || C.metrics.host, key, body);
@@ -267,7 +268,7 @@ async function start(f) {
   const startOf = C.shape.starts.includes(f.source) ? f.source : "other";
   // 이 세션에 시작 글이 실렸다는 표시: 이미 바뀌어 있던 파일은 턴 끝 경로 규칙 검사에서 뺀다
   // 자리(root)를 함께 적는다: 저장소 둘이 붙은 스레드는 두 입구가 같은 세션 파일에 적어, 자리마다 제 기준을 골라 읽는다
-  // 이 기기에 적힌 다른 dna 자리(hoist가 적는다)의 바뀌어 있던 파일도 기준으로 둔다: 끝낼 때 셸로 남의 자리에 쓴 것까지 결과로 잡는다
+  // 이 기기에 적힌 다른 ${PRODUCT} 자리(hoist가 적는다)의 바뀌어 있던 파일도 기준으로 둔다: 끝낼 때 셸로 남의 자리에 쓴 것까지 결과로 잡는다
   // 맥락 창이 새로 열렸으면(압축·비우기) 고칠 때 실은 기록을 비운다: 실은 글이 창에서 빠졌으니 같은 파일도 다시 싣는다
   if (session && C.freshStarts.includes(f.source)) writeFileSync(touchedPath(), "");
   if (session) work({ t: "started", at: new Clock().toISOString(), root, dirty: gitChanged(), others: Object.fromEntries(devicePlaces().map((p) => [p.root, gitChanged(p.root)])) });
@@ -289,7 +290,7 @@ function installTraceHook() {
   try { p = execFileSync("git", ["rev-parse", "--git-path", "hooks/prepare-commit-msg"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return; }
   const file = isAbsolute(p) ? p : join(root, p);
   const plan = traceHookPlan(read(file), C.traceHook);
-  if (plan === "foreign") return "커밋 훅: " + file + "에 다른 훅이 있어 커밋에 일감 추적 줄(" + C.traceTrailer + ")을 붙이지 않아요. 이 세션의 PR은 일감과 이어지지 않아요: 그 훅 끝에 dna 줄을 더할지 사람에게 물어요";
+  if (plan === "foreign") return "커밋 훅: " + file + "에 다른 훅이 있어 커밋에 일감 추적 줄(" + C.traceTrailer + ")을 붙이지 않아요. 이 세션의 PR은 일감과 이어지지 않아요: 그 훅 끝에 ${PRODUCT} 줄을 더할지 사람에게 물어요";
   if (plan === "write") { try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, C.traceHook); chmodSync(file, 0o755); } catch (e) { return "커밋 훅을 세우지 못했어요(" + file + "): " + ((e && e.code) || e) + ". 이 세션의 PR은 일감과 이어지지 않아요"; } }
 }
 async function tool(f) {
@@ -480,7 +481,7 @@ function bootText(h) {
   return out.join("\\n\\n");
 }
 // 클라우드 환경의 설정 스크립트가 부른다: 이 저장소 훅을 사용자 설정(기본 ~/.claude/settings.json, --to <파일>)에 옮겨 적어 위 폴더에서 뜬 세션에서도 돌게 한다
-// 이 기기의 dna 자리 목록(기기 dna 자리/places.json, hoist가 자리마다 더한다): 저장소 안에서 연 세션이 끝낼 때 다른 자리에 남긴 것을 본다. 이 자리와 없어진 폴더는 뺀다
+// 이 기기의 ${PRODUCT} 자리 목록(기기 ${PRODUCT} 자리/places.json, hoist가 자리마다 더한다): 저장소 안에서 연 세션이 끝낼 때 다른 자리에 남긴 것을 본다. 이 자리와 없어진 폴더는 뺀다
 const placesFile = () => C.execution?.version === 2 ? codeAt("places.json") : join(deviceHomeOf(env, homedir()), "places.json");
 const deviceFile = (rel) => join(deviceHomeOf(env, homedir()), rel);
 const stateFile = (rel) => join(stateHomeOf(env, homedir()), rel);
@@ -495,14 +496,14 @@ function registerPlace() {
   // 한 프로젝트(공간)는 한 이름: 이 기기에서 이름과 공간이 엇갈리면 알린다(키로 프로젝트를 고를 때 막혀요)
   for (const c of placeClashes(next)) say(c);
 }
-// 기기 디스패처를 기기 dna 자리에 둔다: 더 높은 판은 두고(판이 섞인 자리들이 저마다 hoist해도 낮은 판이 덮지 않게), 같은 판이면 글이 다를 때만 덮어쓴다
+// 기기 디스패처를 기기 ${PRODUCT} 자리에 둔다: 더 높은 판은 두고(판이 섞인 자리들이 저마다 hoist해도 낮은 판이 덮지 않게), 같은 판이면 글이 다를 때만 덮어쓴다
 // (같은 판은 같은 글이다: 판 줄을 둔 채 고친 디스패처가 다음 띄움에도 남지 않게). 둔 자리를 돌려준다
 function installDevice() {
   if (C.execution) return codeAt("dispatch.mjs");
   const to = deviceFile(C.device.file), had = read(to), rev = deviceRevOf(had);
   if (rev > C.device.rev || (rev === C.device.rev && had === C.device.script)) return to;
   try { mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, C.device.script, { mode: 0o755 }); chmodSync(to, 0o755); }
-  catch (e) { fail("기기 디스패처를 두지 못했어요(" + (e?.code ?? e) + "): " + to + ". 기기 dna 자리는 DNA_HOME으로 바꿀 수 있어요"); }
+  catch (e) { fail("기기 디스패처를 두지 못했어요(" + (e?.code ?? e) + "): " + to + ". 기기 ${PRODUCT} 자리는 DNA_HOME으로 바꿀 수 있어요"); }
   say("기기 디스패처를 뒀어요(판 " + C.device.rev + "): " + to);
   return to;
 }
@@ -510,7 +511,7 @@ async function installHooks() {
   registerPlace();
   const dispatcher = installDevice();
   // 세션이 쓰면 안 되는 파일(InstallHooksJson.sealed): 이번에 쓰지 않고 둔 것도 늘 넣는다. 하네스 몫은 올리기 구현이 돌려준다
-  const sealed = [...(C.hookSuppliers ? [...C.hookSuppliers.suppliers.flatMap((s) => s.files.map((f) => ({ path: f.path, what: "공급자 " + s.id + " 실행/의존 파일" }))), ...[C.supplierRunner, C.agentFile].map((p) => ({ path: codeAt(p), what: "승인한 공급자 결선" }))] : []), { path: placesFile(), what: "이 기기의 dna 자리 목록" }, { path: dispatcher, what: "기기 디스패처" }], hoisted = [];
+  const sealed = [...(C.hookSuppliers ? [...C.hookSuppliers.suppliers.flatMap((s) => s.files.map((f) => ({ path: f.path, what: "공급자 " + s.id + " 실행/의존 파일" }))), ...[C.supplierRunner, C.agentFile].map((p) => ({ path: codeAt(p), what: "승인한 공급자 결선" }))] : []), { path: placesFile(), what: "이 기기의 ${PRODUCT} 자리 목록" }, { path: dispatcher, what: "기기 디스패처" }], hoisted = [];
   // 어느 하네스에 올릴지는 harnessesOf(순수) 한 곳이 정한다: 세션 설정이 정했으면 그것만 꼭, 아니면 이 기기에서 찾은 것(detectedHarnesses) 모두.
   // 아래는 고른 목록을 돌며 하네스마다 올리기 구현(HOISTERS)을 부르기만 한다(설정이 있는지 모른다)
   const choice = harnessesOf(sessionConfigOf(env[C.sessionConfigEnv]), detectedHarnesses());
@@ -833,7 +834,7 @@ async function ran(name, moment) {
   // 판정이 죽으면 막지 않고(지킴의 버그가 일을 멈추지 않게) 지나간 것을 세션에 알린다: 조용히 통과하지 않는다
   // 끝(stop)에 싣는 글은 세션을 다시 잇는다: 같은 지킴이 같은 까닭(원천에 못 닿음 등)으로 끝마다 죽으면 알림이 끝없이 세션을 깨운다(원천 확인표가 막힌 동안 한 세션을 7번 깨웠다). 끝에서는 세션마다 지킴 하나에 한 번만 알리고, 표시를 못 쓰면 알리지 않는다(죽음은 hook.ran crashed로 남는다)
   const quiet = crashed && moment === "stop" && !firstCrashNote(name);
-  const shown = crashed && !quiet ? { kind: "context", text: "dna 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요" + (why ? "(까닭: " + why + ")" : "") + ". 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 dna에 제보해요(${DNA_CLI} feedback --to dna)" } : result;
+  const shown = crashed && !quiet ? { kind: "context", text: "${PRODUCT} 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요" + (why ? "(까닭: " + why + ")" : "") + ". 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 ${PRODUCT}에 제보해요(${DNA_CLI} feedback --to ${PRODUCT})" } : result;
   try { answer(moment, shown); } catch { crashed ??= "output"; }
   const verdict = result.kind === "block" ? "block" : result.kind === "context" ? "note" : "none";
   const line = [stamp({ kind: "hook.ran", hook: C.shape.types.hook.of.includes(moment) ? moment : "other", verdict, judges: [name], ms: Clock.now() - t0, ...(crashed ? { crashed } : {}), ...(moment === "stop" && facts?.again === true ? { again: true } : {}), ...turnTrace() })];
@@ -870,7 +871,7 @@ async function entryCrashed(e) {
   try { queue([stamp({ kind: "hook.ran", hook: moment && C.shape.types.hook.of.includes(moment) ? moment : "other", verdict: "none", judges: [hz ? "place-hooks" : /^[a-z][a-z0-9.-]{0,60}$/.test(mode ?? "") ? mode : "other"], crashed: "entry", ...turnTrace() })]); } catch {}
   if (starting && hz.splitsAsync) markStartDone();
   if (starting && !proofTried) try { await proveStart(argv[3], [{ hook: "place-hooks", code: null }]); } catch {}
-  if (starting && !spoke) try { const o = runtimeOf(argv[3], HARNESS_TABLE).outputOf("session-start", { kind: "context", text: "dna 자리 훅이 예외로 멈춰 이 자리(" + C.project + ")의 시작 글을 싣지 못했어요(" + String(e?.message ?? e).split("\\n")[0].slice(0, 200) + "). 세션은 막지 않았어요: 되풀이되면 dna에 제보해요(${DNA_CLI} feedback --to dna)" }); if (o) say(o); } catch {}
+  if (starting && !spoke) try { const o = runtimeOf(argv[3], HARNESS_TABLE).outputOf("session-start", { kind: "context", text: "${PRODUCT} 자리 훅이 예외로 멈춰 이 자리(" + C.project + ")의 시작 글을 싣지 못했어요(" + String(e?.message ?? e).split("\\n")[0].slice(0, 200) + "). 세션은 막지 않았어요: 되풀이되면 ${PRODUCT}에 제보해요(${DNA_CLI} feedback --to ${PRODUCT})" }); if (o) say(o); } catch {}
 }
 if (hook) {
   try {

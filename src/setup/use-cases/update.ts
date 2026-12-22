@@ -13,6 +13,7 @@ import { MADE_FILE } from "../../contracts/made-files";
 import type { UpdatePorts } from "../ports";
 import { DNA_CLI } from "../../contracts/cli";
 import { PLACE_MARKERS, readPlaced } from "../../contracts/place";
+import { PRODUCT } from "../../contracts/dna-package";
 
 export type UpdateResult = {
   ok: boolean;
@@ -38,7 +39,7 @@ const fence = (s: string) => `\`\`\`\n${s}\n\`\`\``;
 export function clip(out: string, max: number): string {
   const s = out.trim() || "(출력 없음)";
   if (s.length <= max) return s;
-  const note = (n: number) => `… 가운데 ${n}줄을 줄였어요(PR 본문 상한). 전체는 이 워크플로 실행 기록의 "dna 새 판 받기" 단계에 있어요 …`;
+  const note = (n: number) => `… 가운데 ${n}줄을 줄였어요(PR 본문 상한). 전체는 이 워크플로 실행 기록의 "${PRODUCT} 새 판 받기" 단계에 있어요 …`;
   const half = Math.max(0, Math.floor((max - note(s.split("\n").length).length - 2) / 2));
   // 줄 가운데서 자르지 않게 앞은 마지막 줄바꿈까지, 끝은 첫 줄바꿈부터(한 줄이 너무 길면 글자로)
   const front = s.slice(0, half), back = s.slice(s.length - half);
@@ -90,7 +91,7 @@ export async function updateDna(p: UpdatePorts): Promise<UpdateResult> {
   const tags = await p.releases.tags();
   if (!tags.ok) return { ok: false, changed: false, title: tags.error, body: "", log: "" };
   const to = latestTag(tags.tags);
-  if (!to) return { ok: false, changed: false, title: "dna 판 태그를 찾지 못했어요", body: "", log: "" };
+  if (!to) return { ok: false, changed: false, title: `${PRODUCT} 판 태그를 찾지 못했어요`, body: "", log: "" };
   // 선언을 지금 이름으로: 새 판의 dna가 선언을 지금 이름으로 먼저 찾고, 가져오기 이름은 package.json에 더할 이름과 같다(installsOf)
   const move = moveDeclaration((f) => p.files.read(f));
   if (move.kind === "conflict") return failed({ ok: false, changed: false, to, title: "선언을 지금 이름으로 옮기지 못했어요" }, move.error);

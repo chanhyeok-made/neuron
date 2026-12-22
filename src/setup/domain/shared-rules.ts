@@ -7,6 +7,7 @@
  */
 import type { ProjectRecord } from "../../contracts/project";
 import type { PartId } from "../../contracts/source";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 남이 읽어도 되는 부분(규칙 쪽) */
 export const SHARED_PARTS: readonly PartId[] = ["rules", "principles", "context", "spec"];
@@ -43,7 +44,7 @@ export function changedReads(callerId: string | undefined, all: readonly Project
   { ok: true; reader: ProjectRecord; reads: string[]; changed: ProjectRecord[] } | { ok: false; error: string } {
   const reader = projectAsked(all, readerAsk);
   if (!reader) return { ok: false, error: `프로젝트 목록에 "${readerAsk}"가 없어요` };
-  if (callerId === reader.id) return { ok: false, error: `${reader.name} 자리에서는 제 "읽는 프로젝트" 칸을 고치지 못해요: 읽기를 스스로 넓히지 않게 목록 주인(dna)에게 부탁해요` };
+  if (callerId === reader.id) return { ok: false, error: `${reader.name} 자리에서는 제 "읽는 프로젝트" 칸을 고치지 못해요: 읽기를 스스로 넓히지 않게 목록 주인(${PRODUCT})에게 부탁해요` };
   if (!targets.length) return { ok: false, error: `${op === "grant" ? "더할" : "뺄"} 프로젝트를 하나 이상 적어요` };
   const found = targets.map((t) => [t, projectAsked(all, t)] as const);
   const unknown = found.filter(([, p]) => !p).map(([t]) => t);

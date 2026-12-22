@@ -5,6 +5,7 @@
  */
 
 import { CALL_OBSERVATION_ALLOWANCE_ENV, CALL_OBSERVATION_CALLER_FUNCTIONS, CALL_OBSERVATION_CONTEXT_ENV, CLAUDE_EVENTS, CLAUDE_HOOK_EVENTS, CROSS_PLACE_MODES, DISPATCH_TIMEOUT, factsOfClaudeShape, type HarnessRuntime, type HarnessScript, inputOfClaudeShape, outputOfClaudeShape, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
+import { PRODUCT } from "../../../frame";
 
 
 /** 세울 때 만드는 지시 파일: Claude Code가 CLAUDE.md와 함께 늘 싣는 개인 파일(0.391.0에 틀 session-files에서 이 구현으로 옮김) */
@@ -226,7 +227,7 @@ async function runClaude(d, event, bg, sessionDir) {
   }
   return [...outs, ...ends.filter(Boolean)];
 }
-// 옛 길(0.162.0까지 사용자 설정이 이 입구의 dispatch를 불렀다): 세션 자리의 dna 저장소를 찾아(안에서 떴으면 그 저장소, 위 폴더에서 떴으면 그 아래 저장소 모두) 각자 돌린다.
+// 옛 길(0.162.0까지 사용자 설정이 이 입구의 dispatch를 불렀다): 세션 자리의 ${PRODUCT} 저장소를 찾아(안에서 떴으면 그 저장소, 위 폴더에서 떴으면 그 아래 저장소 모두) 각자 돌린다.
 // 지금 사용자 설정은 기기 디스패처를 부르고, 기기 디스패처가 자리마다 hooks 문으로 부른다
 async function dispatch() {
   const event = argv[3] ?? "", bg = argv[4] === "async";
@@ -253,7 +254,7 @@ async function hoistClaude(dispatcher) {
     writeFileSync(to, JSON.stringify(deviceSettingsOf(user, dispatcher, "claude-code", C.claudeEvents.flatMap((event) => [{ event, bg: false }, { event, bg: true }]), ${DISPATCH_TIMEOUT}), null, 2) + "\\n");
   } catch (e) { return { ok: false, why: "사용자 설정에 쓰지 못했어요(" + (e?.code ?? e) + "): " + to }; }
   say("Claude 사용자 설정에 기기 디스패처를 달았어요: " + to + " → " + dispatcher);
-  return { ok: true, sealed: [{ path: to, what: "claude-code 사용자 설정(dna 훅 줄)" }] };
+  return { ok: true, sealed: [{ path: to, what: "claude-code 사용자 설정(${PRODUCT} 훅 줄)" }] };
 }
 // 하네스 표의 한 줄: 저장소 훅 파일(Claude 어댑터가 만든다), 그 훅 명령을 이 자리에서 돌릴 글로(옮겨 단 훅의 건너뛰기를 뗀다), 이 기기에 있나(사용자 설정은 늘 써 볼 수 있다), 올리기,
 // 따로 도는 훅(async)을 기다리는 훅과 다른 줄로 함께 띄우나(splitsAsync: 자리 입구가 시작 때 두 줄을 차례로 잇는다), 세션 시작 때의 이름(시작 훅 증거가 본다)

@@ -18,6 +18,7 @@ import { projectAsked } from "../domain/shared-rules";
 import type { SourceStore } from "../domain/source-schema";
 import { conditionsOf } from "../../intent/format";
 import { enablePart } from "./init";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 선반의 부분 사본 이름: 선반 행 id 앞 8자를 붙여 이 프로젝트의 사본과 겹치지 않게 한다 */
 export const shelfTopic = (shelf: string, topic: string) => `shelf-${shelf.slice(0, 8).toLowerCase()}-${topic}`;
@@ -35,7 +36,7 @@ export async function withShelves(projects: ProjectStore | null, storeOf: (home:
   if (self.kind === "shelf") return { config: c, problems: [], fatal: `${self.name}(${id})는 선반이에요: 선반은 세션을 열지 않아요. 받는 프로젝트의 자리에서 열어요` };
   const problems: string[] = [];
   if (self.kindError) problems.push(`${self.name}의 "종류" 칸: ${self.kindError}`);
-  if (self.receivesError) return { config: c, problems: [...problems, `${self.name}의 "받는 선반" 칸을 읽지 못했어요(${self.receivesError}): 선반 없이 세워요. 목록 주인(dna)에게 고쳐 달라고 해요`] };
+  if (self.receivesError) return { config: c, problems: [...problems, `${self.name}의 "받는 선반" 칸을 읽지 못했어요(${self.receivesError}): 선반 없이 세워요. 목록 주인(${PRODUCT})에게 고쳐 달라고 해요`] };
   // 이 세션의 줄: 자기 줄에 묶음 줄을 펼친다(자리 > 묶음, domain bundledLines). 묶음이 틀렸으면 칸이 틀린 것과 같이 선반·빼기 없이 세운다
   const b = bundledLines(self, all.bundles ?? [], number);
   if (!b.ok) return { config: c, problems: [...problems, `${b.error}: 선반·빼기 없이 세워요`] };

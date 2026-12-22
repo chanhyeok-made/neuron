@@ -37,7 +37,7 @@ function resolve(d: Readonly<Record<string, unknown>>): ReturnType<SourceKind["r
   const problems: string[] = [];
   for (const k of Object.keys(d)) if (!(FIELDS as readonly string[]).includes(k)) problems.push(`intent.source.${k}는 Notion 원천이 받지 않는 칸이에요(받는 칸: origin·keyEnv·originEnv)`);
   const origin = isText(d.origin) ? notionOriginOf(d.origin) : null;
-  if (!isText(d.origin)) problems.push("intent.source.origin은 dna가 쓸 Notion 쪽이에요(쪽 주소나 쪽 id, Notion 원천은 기본 자리가 없어요)");
+  if (!isText(d.origin)) problems.push(`intent.source.origin은 neuron이 쓸 Notion 쪽이에요(쪽 주소나 쪽 id, Notion 원천은 기본 자리가 없어요)`);
   else if (!origin) problems.push(`intent.source.origin(${d.origin})에서 Notion 쪽 id(32자)를 못 읽었어요: 쪽 주소(https://www.notion.so/…)나 쪽 id를 적어요`);
   for (const k of ["keyEnv", "originEnv"] as const) if (d[k] !== undefined && !isText(d[k])) problems.push(`intent.source.${k}는 비지 않은 글이에요`);
   if (problems.length || !origin) return { ok: false, problems };

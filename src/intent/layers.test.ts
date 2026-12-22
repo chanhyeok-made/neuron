@@ -56,8 +56,8 @@ describe("선언이 정한 층", () => {
       'intent.agentRules의 "rules": 목록에서 빼고 docs에 layer: "rule"로 적어요',
       'intent.contexts의 "ctx": 목록에서 빼요(layer context로 이미 정했어요)',
       'intent.principles의 "product": 목록에서 빼요(layer product-principle로 이미 정했어요)',
-      'intent.principles의 "core": 목록에서 빼요(전역 원칙은 dna가 알아요)',
-      'intent.principles의 "own": 목록에서 빼고, 그 제품만의 원칙이면 docs에 layer: "product-principle"로 적어요(전역 원칙은 dna가 정해요)',
+      'intent.principles의 "core": 목록에서 빼요(전역 원칙은 neuron이 알아요)',
+      'intent.principles의 "own": 목록에서 빼고, 그 제품만의 원칙이면 docs에 layer: "product-principle"로 적어요(전역 원칙은 neuron이 정해요)',
     ]);
     expect(legacyRoleMoves({ docs: [{ topic: "rules", layer: "rule" }] }, () => false)).toEqual([]);
   });

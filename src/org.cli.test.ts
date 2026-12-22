@@ -26,7 +26,7 @@ describe("문에서 조직 값 보기", () => {
     const r = run(cwd, { DNA_ORG: "acme.json" });
     expect(r.status).toBe(1);
     expect(r.stdout).toBe("");
-    expect(r.stderr).toContain("dna 조직 값(DNA_ORG(acme.json))이 틀렸어요:\n- people가 없거나 모양이 틀렸어요");
+    expect(r.stderr).toContain("neuron 조직 값(DNA_ORG(acme.json))이 틀렸어요:\n- people가 없거나 모양이 틀렸어요");
     expect(r.stderr).not.toMatch(/\n\s+at /);
   }, 60_000);
   it("틀린 .neuron/org.json도 같다", () => {
@@ -35,7 +35,7 @@ describe("문에서 조직 값 보기", () => {
     writeFileSync(join(cwd, ".dna", "org.json"), "{ 깨진");
     const r = run(cwd);
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain("dna 조직 값(.neuron/org.json)이 틀렸어요:\n- JSON으로 읽지 못했어요");
+    expect(r.stderr).toContain("neuron 조직 값(.neuron/org.json)이 틀렸어요:\n- JSON으로 읽지 못했어요");
   }, 60_000);
   it("맞는 값을 주면 명령이 돈다", () => {
     const cwd = dir();
@@ -48,7 +48,7 @@ describe("문에서 조직 값 보기", () => {
     const r = spawnSync(process.execPath, ["--import", TSX, CLI, "owner", "dna", "--json"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd, DNA_ORG: JSON.stringify({ ...raw, name: "acme" }) } });
     expect(r.status).not.toBe(0);
     expect(r.stdout).toBe("");
-    expect(r.stderr).toContain("dna 조직 값을 문이 고르기 전에 읽었어요");
+    expect(r.stderr).toContain("neuron 조직 값을 문이 고르기 전에 읽었어요");
   }, 60_000);
 });
 

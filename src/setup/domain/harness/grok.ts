@@ -18,6 +18,7 @@
  * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
  */
 import { DISPATCH_TIMEOUT, factsOfClaudeShape, HARNESS_ENV, type HarnessRuntime, type HarnessScript, type HookShape, inputOfClaudeShape, outputOfClaudeShape, PLACE_DIR, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
+import { PRODUCT } from "../../../frame";
 
 /** 맞춘 Grok 판: 훅 자리·때·입력 모양과 지시 파일 읽기는 이 판의 문서·실행 파일과 grok inspect로 맞췄다(2026-11-29) */
 export const GROK_MATCHED_VERSION = "1.0.92";
@@ -64,7 +65,7 @@ export function grokExcludeOf(had: string | null, links: readonly string[]): str
   const missing = links.map((l) => "/" + l).filter((l) => !lines.includes(l));
   if (!missing.length) return had ?? "";
   const base = (had ?? "").replace(/\n*$/, "");
-  return (base ? base + "\n" : "") + "# dna가 둔 Grok rules 링크(커밋하지 않아요)\n" + missing.join("\n") + "\n";
+  return (base ? base + "\n" : "") + `# neuron이 둔 Grok rules 링크(커밋하지 않아요)\n` + missing.join("\n") + "\n";
 }
 
 /** 입구 설정(C)에 더하는 것 */
@@ -91,7 +92,7 @@ async function hoistGrok(dispatcher) {
   const links = grokLinks();
   if (!links.ok) return links;
   say("Grok 훅에 기기 디스패처를 달았어요: " + to + " → " + dispatcher + " · 지시 글 링크: " + C.grok.links.map((l) => l.link).join("·"));
-  return { ok: true, sealed: [{ path: to, what: "Grok 훅(dna 훅 줄)" }, ...C.grok.links.map((l) => ({ path: join(root, l.link), what: "Grok rules 링크(dna 지시 글)" }))] };
+  return { ok: true, sealed: [{ path: to, what: "Grok 훅(${PRODUCT} 훅 줄)" }, ...C.grok.links.map((l) => ({ path: join(root, l.link), what: "Grok rules 링크(${PRODUCT} 지시 글)" }))] };
 }
 // 링크는 자리 파일을 가리키는 상대 링크다(자리 폴더가 옮겨져도 맞다). 사람이 둔 같은 이름의 진짜 파일은 덮지 않고 멈춘다
 function grokLinks() {

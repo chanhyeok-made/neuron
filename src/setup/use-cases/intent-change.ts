@@ -12,6 +12,7 @@ import type { SourceDoc } from "../domain/facts";
 import { docsOf, editableOf, GLOBAL_APPROVERS, isGlobalPrinciple } from "../modules/intent";
 import type { Approvals, DocSource, NoPhone, SourceStore, SourceWrites } from "../ports";
 import { type FieldDef, PART_SCHEMAS } from "../domain/source-schema";
+import { PRODUCT } from "../../contracts/dna-package";
 
 type I = NonNullable<DnaConfig["intent"]>;
 export type { IntentRelation };
@@ -19,7 +20,7 @@ export type IntentChangePorts = { docs: DocSource; writes: SourceWrites | null; 
 export type ChangeArgs = { why?: string; link?: string; approval?: string; by?: string; heard?: Heard };
 type Out = { ok: boolean; lines: string[] };
 
-export const NO_CHANGELOG = `바뀐 기록 데이터베이스가 없어요: \`${DNA_CLI} intent log init\`으로 .dna 아래에 만들어요(프로젝트 DB에 바뀐 기록으로 적혀 dna가 찾아요, 선언 없는 자리에서도 돼요)`;
+export const NO_CHANGELOG = `바뀐 기록 데이터베이스가 없어요: \`${DNA_CLI} intent log init\`으로 .dna 아래에 만들어요(프로젝트 DB에 바뀐 기록으로 적혀 ${PRODUCT}이 찾아요, 선언 없는 자리에서도 돼요)`;
 
 /** 원천 문서 하나의 의도(행 id·글 판까지). 모양이 틀린 행은 빼고 problems로 */
 function intentsOfDoc(doc: string, topic: string, d: SourceDoc): { intents: SourceIntent[]; problems: string[] } {

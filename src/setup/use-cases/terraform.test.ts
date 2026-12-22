@@ -234,7 +234,7 @@ describe("세우기", () => {
     const made = memory();
     await prepareProject(config, at("0.200.0")(ports(made, docs(1))), {});
     const agent = made.all[".neuron/agent.mjs"]!;
-    expect(agent).toContain("dna가 만든다 (dna 0.200.0).");
+    expect(agent).toContain("neuron이 만든다 (dna 0.200.0).");
     expect(dnaOf(agent)).toBe("0.200.0");
     const unknown = memory();
     await prepareProject(config, at(null)(ports(unknown, docs(1))), {});
@@ -368,7 +368,7 @@ describe("일부만 쓰기", () => {
     expect((await planProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, withApp)).needs.some((n) => n.say.includes("DNA_APP_KEY"))).toBe(false);
     // 지난번 새 판 PR이 머리 검사 모두 초록이면 그 머리 그대로 합치고, 이번 예약은 거기서 멈춘다. merge: false면 합치지 않는다
     expect(yml).toContain("--match-head-commit");
-    expect(yml.indexOf("초록인 새 판 PR 합치기")).toBeLessThan(yml.indexOf("dna 새 판 받기"));
+    expect(yml.indexOf("초록인 새 판 PR 합치기")).toBeLessThan(yml.indexOf("neuron 새 판 받기"));
     expect(yml.match(/if: env\.MERGED != '1'/g)).toHaveLength(2);
     // 새 판 PR의 다른 워크플로가 끝나면 깨어나 합치기만 해 본다(예약 4시간을 기다리지 않는다, 2026-11-03). 새 판 받기·PR 다시 밀기는 하지 않는다(검사가 끝없이 다시 돈다)
     expect(yml).toContain('workflow_run: { workflows: ["dna"], types: [completed], branches: [dna/update] }');

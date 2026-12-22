@@ -115,7 +115,7 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
     const plain = spawnSync(process.execPath, [BIN, "prepare"], { cwd: place, encoding: "utf8", env });
     const hook = spawnSync(process.execPath, [BIN, "prepare", "--hook"], { cwd: place, encoding: "utf8", env });
     const context = String(JSON.parse(hook.stdout || "{}").hookSpecificOutput?.additionalContext ?? "");
-    expect([plain.status, hook.status, context.includes("dna 시작 훅(prepare)"), context.includes("원천 키(keys.source)가 없어"), hook.stderr.includes("원천 키(keys.source)가 없어")]).toEqual([1, 0, true, true, true]);
+    expect([plain.status, hook.status, context.includes("neuron 시작 훅(prepare)"), context.includes("원천 키(keys.source)가 없어"), hook.stderr.includes("원천 키(keys.source)가 없어")]).toEqual([1, 0, true, true, true]);
   }, 120_000);
   // 정본이 neuron인 조직에서 확인표도 NEURON_KEY도 없으면 원천 키를 찾지 않고 neuron 길이 없다는 까닭으로 멈춘다(선언의 원천으로 돌아가지 않는다, 대화 e2d87d4b7d9755ca36b7 차례 152)
   // @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1

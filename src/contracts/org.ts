@@ -10,6 +10,7 @@
  * @intent principle:meta.one-source@3 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import { metricsOfGiven, waysOfGiven, type Org, ORG_DEFAULT_SLOT, ORG_SLOT, type OrgGiven, orgProblems } from "./org-shape";
+import { PRODUCT } from "./dna-package";
 
 export { DOOR_SLOT, ORG_CHANGE_ENV, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLOT, orgProblems, type Org, type OrgDoc, type OrgGiven } from "./org-shape";
 
@@ -17,13 +18,13 @@ export { DOOR_SLOT, ORG_CHANGE_ENV, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLO
 /** 들어오는 경계에서 한 번 본다: 모양이 틀리면 짐작하지 않고 멈춘다. from은 값이 온 곳(사람이 읽는 글) */
 export function orgOf(x: unknown, from = "입구가 준 기본값"): Org {
   const bad = orgProblems(x);
-  if (bad.length) throw new Error(`dna 조직 값(${from})이 틀렸어요: ${bad.join("; ")}`);
+  if (bad.length) throw new Error(`${PRODUCT} 조직 값(${from})이 틀렸어요: ${bad.join("; ")}`);
   return waysOfGiven(metricsOfGiven(x as Record<string, unknown>)) as Org;
 }
 
 const slots = globalThis as Record<symbol, unknown>;
 const packaged = slots[Symbol.for(ORG_DEFAULT_SLOT)];
-if (packaged === undefined) throw new Error("dna 조직 값을 문이 고르기 전에 읽었어요: 틀은 입구(src/frame.ts의 runCli)가 조직 값을 고른 뒤에 구현을 읽어요. 입구보다 먼저 구현(조립 지점·명령)을 가져오는 곳을 고쳐요");
+if (packaged === undefined) throw new Error(`${PRODUCT} 조직 값을 문이 고르기 전에 읽었어요: 틀은 입구(src/frame.ts의 runCli)가 조직 값을 고른 뒤에 구현을 읽어요. 입구보다 먼저 구현(조립 지점·명령)을 가져오는 곳을 고쳐요`);
 /** 입구가 준 기본값(값을 주지 않은 설치의 조직). 입구가 null을 주면 기본 조직이 없다(조직 값을 아직 안 줌: 틀만 받은 설치) */
 export const PACKAGE_ORG: Org | null = packaged === null ? null : orgOf(packaged);
 /** 문이 고른 값: 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json). 문이 이미 모양을 봤다. 주지 않았으면 비어 있다 */
@@ -34,7 +35,7 @@ const given = slots[Symbol.for(ORG_SLOT)] as OrgGiven | undefined;
  */
 export const ORG: Org = given ? orgOf(given.value, given.from) : PACKAGE_ORG ?? unsetStop();
 function unsetStop(): never {
-  throw new Error("dna 조직 값을 아직 주지 않았어요: 조직 값 파일을 DNA_ORG로 줘요(처음이면 home new로 dna 집을 세우고 그 답의 home을 넣어요, docs/README.md의 조직 값 절)");
+  throw new Error(`${PRODUCT} 조직 값을 아직 주지 않았어요: 조직 값 파일을 DNA_ORG로 줘요(처음이면 home new로 ${PRODUCT} 집을 세우고 그 답의 home을 넣어요, docs/README.md의 조직 값 절)`);
 }
 /** 준 값이 온 곳. 꾸러미 값이면 null: apply가 이것으로 .dna/org.json 사본을 만들지 가른다 */
 export const ORG_FROM: string | null = given ? given.from : null;

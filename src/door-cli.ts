@@ -6,6 +6,7 @@
 import { DOOR_PICKED_SLOT, doorLine } from "./contracts/door";
 import { doorAt, doorUrl } from "./door";
 import { type CliEntry, runCli } from "./frame";
+import { PRODUCT } from "./contracts/dna-package";
 
 const pick = doorAt();
 if (!pick.ok) {
@@ -14,7 +15,7 @@ if (!pick.ok) {
 }
 const entry = ((await import(doorUrl(pick.door.entry))) as { default?: CliEntry }).default;
 if (!entry || typeof entry.assembly !== "function") {
-  process.stderr.write(`dna 문을 열지 못했어요: ${pick.door.entry}가 기본 내보내기(export default)로 입구(org·assembly)를 내지 않아요\n`);
+  process.stderr.write(`${PRODUCT} 문을 열지 못했어요: ${pick.door.entry}가 기본 내보내기(export default)로 입구(org·assembly)를 내지 않아요\n`);
   process.exit(1);
 }
 (globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_PICKED_SLOT)] = doorLine(pick);

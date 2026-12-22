@@ -8,7 +8,7 @@
  */
 import type { HarnessTable } from "./contracts/harness";
 import type { HarnessProbe } from "./contracts/selftest";
-import { DNA_PACKAGE } from "./contracts/dna-package";
+import { DNA_PACKAGE, PRODUCT } from "./contracts/dna-package";
 import type { InstalledMetrics } from "./metrics/ports";
 import { type InstalledSources, type SetupSourceLookups, setupSourceLookups } from "./setup/adapters/sources";
 import type { AgentAdapter } from "./setup/domain/agent";
@@ -66,7 +66,7 @@ export function installAssembly(a: Assembly): void {
 /** 이 실행의 조립. 문이 두지 않았으면 멈춘다 */
 export function assembly(): Assembly {
   const a = slots[Symbol.for(ASSEMBLY_SLOT)];
-  if (!a) throw new Error("dna 조립이 없어요: 틀은 입구(src/frame.ts의 runCli)가 받은 조립으로만 돌아요. 명령은 문으로 부르고, 꾸러미를 가져다 쓰는 쪽은 runCli에 자기 조립을 줘요");
+  if (!a) throw new Error(`${PRODUCT} 조립이 없어요: 틀은 입구(src/frame.ts의 runCli)가 받은 조립으로만 돌아요. 명령은 문으로 부르고, 꾸러미를 가져다 쓰는 쪽은 runCli에 자기 조립을 줘요`);
   return a;
 }
 

@@ -4,6 +4,7 @@ import { ORG_ENV } from "./contracts/org-shape";
 import type { DocSourceConfig } from "./setup/domain/config";
 import { newDnaHome } from "./setup/use-cases/dna-home";
 import { homeSourceOf, sourceAdminFor, sourceStoreFor } from "./source-access";
+import { PRODUCT } from "./contracts/dna-package";
 
 /**
  * home new: 빈 곳에 dna 집(메타·전역 원칙·제안함·제보함·제품 표·프로젝트 목록)을 세운다(어느 폴더에서든, 파일을 쓰지 않는다). 원천 키(공간 만들기를 켠 키)로 세우고,
@@ -49,6 +50,6 @@ export async function runHomeNew(args: HomeNewArgs, from: HomeNewFrom): Promise<
   const r = await makeHome(name, decl, from);
   if (!r.ok) return stop(r.error);
   const home = r.home;
-  writeSync(1, `${json ? JSON.stringify({ ok: true, home }) : `dna 집 "${name}"을 세웠어요. 아래 home을 자기 조직 값 파일의 home에 넣고 ${ORG_ENV}로 그 파일을 줘요(칸과 뜻은 dna 꾸러미 docs/README.md의 조직 값 절, 메타·전역 원칙은 빈 데이터베이스예요):\n${JSON.stringify({ home }, null, 2)}`}\n`);
+  writeSync(1, `${json ? JSON.stringify({ ok: true, home }) : `${PRODUCT} 집 "${name}"을 세웠어요. 아래 home을 자기 조직 값 파일의 home에 넣고 ${ORG_ENV}로 그 파일을 줘요(칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절, 메타·전역 원칙은 빈 데이터베이스예요):\n${JSON.stringify({ home }, null, 2)}`}\n`);
   process.exit(0);
 }

@@ -21,9 +21,9 @@ describe("grok 읽기(순수)", () => {
   });
   it("exclude: 없는 줄만 끝에 붙이고(사람 줄은 그대로), 다 있으면 그대로", () => {
     const once = grokExcludeOf("# git\n*.swp", [".grok/rules/dna.md", ".grok/rules/dna-start.md"]);
-    expect(once).toBe("# git\n*.swp\n# dna가 둔 Grok rules 링크(커밋하지 않아요)\n/.grok/rules/dna.md\n/.grok/rules/dna-start.md\n");
+    expect(once).toBe("# git\n*.swp\n# neuron이 둔 Grok rules 링크(커밋하지 않아요)\n/.grok/rules/dna.md\n/.grok/rules/dna-start.md\n");
     expect(grokExcludeOf(once, [".grok/rules/dna.md", ".grok/rules/dna-start.md"])).toBe(once);
-    expect(grokExcludeOf(null, [".grok/rules/dna.md"])).toBe("# dna가 둔 Grok rules 링크(커밋하지 않아요)\n/.grok/rules/dna.md\n");
+    expect(grokExcludeOf(null, [".grok/rules/dna.md"])).toBe("# neuron이 둔 Grok rules 링크(커밋하지 않아요)\n/.grok/rules/dna.md\n");
   });
 });
 

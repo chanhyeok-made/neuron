@@ -116,12 +116,13 @@ import { requirementsText, toolsMissing } from "./setup/domain/requirement";
 import { environmentOf } from "./setup/use-cases/env";
 import { updateDna } from "./setup/use-cases/update";
 import { hasOwnKey } from "./contracts/own";
+import { FORMER_PRODUCT, PRODUCT } from "./contracts/dna-package";
 
 // 문(틀의 입구 runCli, src/frame.ts. 우리 꾸러미는 bin/neuron.mjs가 부른다)을 거치지 않은 실행은 멈춘다: 조직 값(DNA_ORG·.dna/org.json)은 문만 읽어서, 여기를 바로 부르면 꾸러미 조직으로 조용히 돈다
 // (2026-11-19 DNA_ORG를 주고 src/cli.ts를 바로 불러 조직 원천에 시험 프로젝트를 세움, 대화 76bf7680a066959c2b71)
 // @intent principle:meta.check-over-memory@2 principle:data.fail-loudly@1
 if (!(globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_SLOT)]) {
-  console.error(`dna 명령은 문으로 불러요: \`node bin/neuron.mjs <명령>\`(이식한 저장소는 \`${DNA_CLI}\`). src/cli.ts를 바로 부르면 조직 값(${ORG_ENV}·${ORG_FILE})을 읽지 않고 꾸러미 조직으로 돌아요.`);
+  console.error(`${PRODUCT} 명령은 문으로 불러요: \`node bin/neuron.mjs <명령>\`(이식한 저장소는 \`${DNA_CLI}\`). src/cli.ts를 바로 부르면 조직 값(${ORG_ENV}·${ORG_FILE})을 읽지 않고 꾸러미 조직으로 돌아요.`);
   process.exit(2);
 }
 // 클라우드 세션의 네트워크 시크릿은 세션 프록시(HTTPS_PROXY)를 거친 요청에만 붙는데 node의 fetch는 그 변수를 보지 않는다.
@@ -180,14 +181,14 @@ if (words[0] === "prepare" && has("hook")) {
   const said: string[] = [];
   const errorOf = console.error.bind(console);
   console.error = (...a: unknown[]) => { said.push(a.map(String).join(" ")); errorOf(...a); };
-  process.on("uncaughtException", (e) => { console.error(`dna 시작 훅이 멈췄어요: ${e instanceof Error ? e.message : String(e)}`); process.exit(1); });
+  process.on("uncaughtException", (e) => { console.error(`${PRODUCT} 시작 훅이 멈췄어요: ${e instanceof Error ? e.message : String(e)}`); process.exit(1); });
   process.on("exit", (code) => {
     if (code === 0) return;
     process.exitCode = 0;
     const why = said.map((l) => l.trim()).filter(Boolean).at(-1) ?? `끝 코드 ${code}`;
     const read = sessionConfigOf(process.env[SESSION_CONFIG_ENV]);
     const harness = harnessOf(process.env[HARNESS_ENV], read.kind === "ok" ? read.config.harness : undefined, harnessIds());
-    const text = `dna 시작 훅(prepare)이 지시 글을 다시 세우지 못하고 멈췄어요(세션은 막지 않아요, 지시 글은 지난번 세운 그대로예요): ${why}`;
+    const text = `${PRODUCT} 시작 훅(prepare)이 지시 글을 다시 세우지 못하고 멈췄어요(세션은 막지 않아요, 지시 글은 지난번 세운 그대로예요): ${why}`;
     try { writeSync(1, runtimeOf(harness, harnessTable()).outputOf("session-start", { kind: "context", text }) ?? ""); } catch {}
   });
 }
@@ -378,7 +379,7 @@ if (initing) {
   const own = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
   const pin = await pinDna(updatePortsFor(root), name, own.version);
   if (!pin.ok) { console.error(pin.error); process.exit(1); }
-  if (pin.pinned) console.log(`package.json에 dna를 걸었어요: ${pin.pinned}`);
+  if (pin.pinned) console.log(`package.json에 ${PRODUCT}을 걸었어요: ${pin.pinned}`);
   if (ignoreModules(ports.files).wrote) console.log(".gitignore에 node_modules/를 두었어요");
   // 원천 키가 있으면 집 원천에 작업 기록 묶음과 프로젝트 규칙 데이터베이스를 만들어 선언에 잇는다(없으면 전역 규칙만)
   // 설정 키(집 원천 종류가 정한 환경 변수)가 있으면 프로젝트 몫의 키와 공간을 먼저 만든다: 새 키는 이 실행의 원천 키가 되고, 이 기기의 키 파일에 둔다(값은 화면에 내지 않는다).
@@ -524,7 +525,7 @@ if (words[0] === "eval") {
 }
 // feedback set은 제 제보함만 고친다: dna 제보함 키는 넣기만이라 --to dna를 받으면 남의 행을 못 찾아 404로 끝났다(2026-11-15 review, 전화 대화 29f827bbbe881c6bd5e6 차례 11). 선언 없이도 같은 답이라 선언을 읽기 전에 막는다
 if (words[0] === "feedback" && words[1] === "set" && argv.includes("--to")) {
-  console.error("feedback set은 이 서비스의 제보함만 고쳐요(--to를 받지 않아요). dna 제보함에 낸 제보는 dna가 닫아요: 전화로 dna에 행 id와 고친 PR을 알려요");
+  console.error(`feedback set은 이 서비스의 제보함만 고쳐요(--to를 받지 않아요). ${PRODUCT} 제보함에 낸 제보는 ${PRODUCT}이 닫아요: 전화로 ${PRODUCT}에 행 id와 고친 PR을 알려요`);
   process.exit(1);
 }
 // owner: 주인 찾기(어느 폴더에서든). 꾸러미에 실린 주인 지도의 기계 사본(intents/products.json)만 읽어서, 선언·원천·키·전화망을 보지 않고 먼저 답한다.
@@ -562,13 +563,13 @@ if (words[0] === "project" && words[1] === "new") {
   }
   const setupKeyEnv = setupKeyEnvOf(HOME_SOURCE) ?? "";
   adoptFormerSetupKey(HOME_SOURCE, process.env);
-  if (!setupKeyEnv || !HOME_SOURCE.keyEnv) done({ ok: false, error: `${sourceLabelOf(HOME_SOURCE)}는 dna가 키를 만들지 않는 원천이에요: 새 프로젝트는 그 저장소에서 ${DNA_CLI} init으로 세워요(설정 키가 없어요)` });
+  if (!setupKeyEnv || !HOME_SOURCE.keyEnv) done({ ok: false, error: `${sourceLabelOf(HOME_SOURCE)}는 ${PRODUCT}이 키를 만들지 않는 원천이에요: 새 프로젝트는 그 저장소에서 ${DNA_CLI} init으로 세워요(설정 키가 없어요)` });
   const repoKeyEnv = HOME_SOURCE.keyEnv!;
   if (!name || !number) done({ ok: false, error: `쓰는 법: ${DNA_CLI} project new <이름> --number <번호(16자리)> [--json] (${setupKeyEnv}가 든 자리에서)` });
   const setupSource = { ...HOME_SOURCE, keyEnv: setupKeyEnv };
   const setup = sourceAdminFor(HOME_SOURCE, process.env, setupKeyEnv);
   const store = projectStoreFor(setupSource, process.env, setupKeyEnv);
-  if (!setup || !process.env[setupKeyEnv] || !store?.all || !store.add) done({ ok: false, error: `${setupKeyEnv}(설정 키)가 없어요: 새 프로젝트는 설정 키가 든 자리(dna 줄의 환경)에서 세워요` });
+  if (!setup || !process.env[setupKeyEnv] || !store?.all || !store.add) done({ ok: false, error: `${setupKeyEnv}(설정 키)가 없어요: 새 프로젝트는 설정 키가 든 자리(${PRODUCT} 줄의 환경)에서 세워요` });
   done(await newProject({
     projects: { all: store!.all!.bind(store), add: store!.add!.bind(store) },
     keys: {
@@ -596,7 +597,7 @@ if (words[0] === "skills") {
   }
   const cands = parseCandidates(existsSync(new URL("candidates.json", shelfRoot)) ? readFileSync(new URL("candidates.json", shelfRoot), "utf8") : null);
   const heads = Object.fromEntries(Object.keys(shelf.index.skills).map((n) => { const f = new URL(`${n}/${SKILL_FILE}`, shelfRoot); return [n, skillHead(existsSync(f) ? readFileSync(f, "utf8") : "")]; }));
-  writeSync(1, `${renderShelf(shelf.index, heads)}\n\n${cands.ok ? renderCandidates(cands.index) : cands.error}\n(받으려면 선언의 skills에 이름을 적어요. 선반에 더하거나 고칠 것, 후보를 쓰고 싶으면 dna에 부탁해요. 원본이 바뀐 것은 \`${DNA_CLI} skills upstream\`, 후보 정본은 ${CANDIDATES_INDEX})\n`);
+  writeSync(1, `${renderShelf(shelf.index, heads)}\n\n${cands.ok ? renderCandidates(cands.index) : cands.error}\n(받으려면 선언의 skills에 이름을 적어요. 선반에 더하거나 고칠 것, 후보를 쓰고 싶으면 ${PRODUCT}에 부탁해요. 원본이 바뀐 것은 \`${DNA_CLI} skills upstream\`, 후보 정본은 ${CANDIDATES_INDEX})\n`);
   process.exit(0);
 }
 /** 세션 설정이 준 프로젝트 id(원천의 프로젝트 목록 자리): 있으면 선언 없는 자리에서도 그 프로젝트로 세운다(설계 문서 119070d6 판 7) */
@@ -1074,7 +1075,7 @@ if (cmd === "prepare" && ownCode) {
   }
   if (r.problems.length) console.log(`소스로 짓다 막혔어요: ${r.problems.join("; ")}`);
   if (shown.length) console.log(`소스로 지을 글을 ${dir}에 두었어요(쓰지 않았어요). 지금 글과 견주려면 \`diff ${dir}/<파일> <파일>\`:\n${shown.sort().map((x) => `  ${x}`).join("\n")}`);
-  fail([`dna 자리의 코드(소스)로 돌아서 세울 때 만드는 파일(세션 입구·지시 글·훅)을 자리에 짓지 않았어요: 소스로 지은 입구는 commit을 몰라 세션 시작이 unknown을 내요. 자리는 받은 꾸러미로 짓는 \`${DNA_CLI} prepare\`가 세워요`]);
+  fail([`${PRODUCT} 자리의 코드(소스)로 돌아서 세울 때 만드는 파일(세션 입구·지시 글·훅)을 자리에 짓지 않았어요: 소스로 지은 입구는 commit을 몰라 세션 시작이 unknown을 내요. 자리는 받은 꾸러미로 짓는 \`${DNA_CLI} prepare\`가 세워요`]);
 }
 if (cmd === "prepare") {
   const hook = has("hook");
@@ -1230,7 +1231,7 @@ if (cmd === "render" && words[1] === "sync") {
   if (r.problems.length) fail(r.problems.map((p) => `선언 오류: ${p}`));
   unreadOrStop(r.unread);
   console.log(`${cmd === "apply" && r.changes.length ? "바꿨어요:\n" : ""}${renderChanges(r.changes)}${needs(r.needs)}`);
-  if (ownCode) console.log(`dna 자리의 코드로 돌아서 세울 때 만드는 파일(세션 입구·지시 글·훅)은 ${cmd === "plan" ? "보지" : "짓지"} 않았어요: 받은 꾸러미로 짓는 \`${DNA_CLI} prepare\`가 세워요`);
+  if (ownCode) console.log(`${PRODUCT} 자리의 코드로 돌아서 세울 때 만드는 파일(세션 입구·지시 글·훅)은 ${cmd === "plan" ? "보지" : "짓지"} 않았어요: 받은 꾸러미로 짓는 \`${DNA_CLI} prepare\`가 세워요`);
   // 예전에 커밋했던 세션 파일은 git에서 뺀다(파일은 그대로): .gitignore만으로는 빠지지 않는다
   if (cmd === "apply" && r.untrack?.length) {
     const u = await untrackSessionFiles(updatePortsFor(root).shell, r.untrack);
@@ -1467,7 +1468,7 @@ if (cmd === "render" && words[1] === "sync") {
   // 제품 공간은 키 몸(project-key)과 같은 판단: 선언, 없으면 .dna가 놓인 공간, 그것도 모르면 키가 가리키는 공간(domain productSpaceOf)
   const homeSpace = !i.space && i.home ? await docsNow!.space?.(i.home) : undefined;
   const space = productSpaceOf(i, { keySpaces: keySpace ? { [keyEnv]: keySpace } : {}, placed: homeSpace ? { [i.home!]: homeSpace } : {} });
-  if (!space) fail([`원천 키 ${i.source.keyEnv}${k!.name ? `(${k!.name})` : ""}가 가리키는 제품 공간을 몰라요(선언도, .dna가 놓인 공간도, 키가 만든 공간이나 쓰는 공간 하나도 없어요): 이 프로젝트 키가 맞는지 dna에 알려요`]);
+  if (!space) fail([`원천 키 ${i.source.keyEnv}${k!.name ? `(${k!.name})` : ""}가 가리키는 제품 공간을 몰라요(선언도, .dna가 놓인 공간도, 키가 만든 공간이나 쓰는 공간 하나도 없어요): 이 프로젝트 키가 맞는지 ${PRODUCT}에 알려요`]);
   const w = inheritedWork(config.worklog?.calendar?.id, worklogTasks(config), k!, dnaPlacesOf(config.intent?.source.kind));
   // 선언한 권한(이 자리 목록 행의 "받는 문서" 자리 줄, domain doc-grants): 모양 밖이지만 까닭·허락과 함께 남긴 것. 행을 못 읽으면 선언 없이 재고 그 까닭을 한 줄로 알린다
   const row = config.project.id ? await projectStoreFor(i.source, process.env)?.get(config.project.id) : undefined;
@@ -1549,7 +1550,7 @@ if (cmd === "render" && words[1] === "sync") {
   const why = opt("why");
   if (!why?.trim()) fail([`칸을 바꾸려면 까닭이 있어야 해요: --why "<까닭>" [--approval <대화 id>#<차례>] [--link <근거>] (바뀐 기록에 남아요)`]);
   const changelog = config.intent?.changelog;
-  if (!changelog) fail([`이 자리에 바뀐 기록(intent.changelog)이 없어 칸 바꿈을 남길 곳이 없어요: 목록 주인(dna) 자리에서 불러요`]);
+  if (!changelog) fail([`이 자리에 바뀐 기록(intent.changelog)이 없어 칸 바꿈을 남길 곳이 없어요: 목록 주인(${PRODUCT}) 자리에서 불러요`]);
   const logDocs = sourceDocsFor(config.intent!.source, process.env), logWrites = sourceWritesFor(config.intent!.source, process.env);
   if (!logDocs || !logWrites) fail([noKeySay(config.intent!.source, config.project.name)]);
   const by = [config.project.name, process.env[assembly().phone.env.number]].filter(Boolean).join(" ");
@@ -1803,7 +1804,7 @@ if (cmd === "render" && words[1] === "sync") {
   // 하네스를 이름으로 주면 그것만 본다(깔렸지만 쓰지 않는 하네스를 빼고). 모르는 이름은 짐작하지 않고 멈춘다
   const asked = words.slice(1);
   // 어느 문으로 도는지 맨 앞 한 줄(stderr: --json 답은 그대로). 문 고르기(src/door-cli.ts)를 거치지 않은 입구는 그렇다고 알린다
-  console.error(((globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_PICKED_SLOT)] as string | undefined) ?? "dna 문: 이 입구가 틀의 문(runCli)을 바로 불렀어요(층 표로 고르지 않음)");
+  console.error(((globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_PICKED_SLOT)] as string | undefined) ?? `${PRODUCT} 문: 이 입구가 틀의 문(runCli)을 바로 불렀어요(층 표로 고르지 않음)`);
   const unknown = asked.filter((a) => !harnessNamed(a));
   if (unknown.length) fail([`이 조립에 없는 하네스예요: ${unknown.join(", ")}(있는 것: ${harnessNames().join("|")})`]);
   const only = asked.map((a) => harnessNamed(a)!);
@@ -1961,7 +1962,7 @@ if (cmd === "render" && words[1] === "sync") {
   // dna 자신의 제보함이면 dna 제안함(propose로 들어온 것)도 같이 본다: 제보 확인에서 제안이 빠지지 않게(2026-11-06 한 소비 저장소 다섯)
   if (inbox === DNA_FEEDBACK_INBOX) {
     const p = await openProposals(proposalsFor(config.intent!.source, process.env));
-    if (p && !p.ok) console.error(`dna 제안함을 읽지 못했어요: ${p.error}`);
+    if (p && !p.ok) console.error(`${PRODUCT} 제안함을 읽지 못했어요: ${p.error}`);
     else if (p?.ok) for (const l of renderProposals(p.items)) console.log(l);
   }
   process.exit(0);
@@ -2007,8 +2008,10 @@ if (cmd === "render" && words[1] === "sync") {
   // 이 서비스의 제보 데이터베이스(feedback.inbox)에 행 하나, --to dna면 dna 제보함에(키는 넣기만): 보낸 곳은 이 저장소(저장소 없는 자리는 프로젝트 이름)
   if (!config.intent) fail(["선언에 intent(원천)가 없어요: 제보는 원천 키로 내요"]);
   const to = opt("to");
-  if (to !== undefined && to !== "dna") fail(["--to는 dna만 받아요(dna 자체의 문제를 dna 제보함에): 이 서비스의 제보는 --to 없이 내요"]);
-  const r = await sendFeedback(feedbackInboxFor(config.intent!.source, process.env), to === "dna" ? DNA_FEEDBACK_INBOX : config.feedback?.inbox, { title: sub, kind: opt("kind") as FeedbackKind | undefined, body: opt("notes"), link: opt("link"), from: opt("from") ?? repoOf(root, process.env) ?? config.project.name });
+  // @until 2026-12-31 옛 이름(FORMER_PRODUCT) --to 받기를 걷는다: 지시 글·도움말이 새 이름을 알린 뒤
+  const toSelf = to === PRODUCT || (FORMER_PRODUCT !== null && to === FORMER_PRODUCT);
+  if (to !== undefined && !toSelf) fail([`--to는 ${PRODUCT}만 받아요(${PRODUCT} 자체의 문제를 ${PRODUCT} 제보함에): 이 서비스의 제보는 --to 없이 내요`]);
+  const r = await sendFeedback(feedbackInboxFor(config.intent!.source, process.env), toSelf ? DNA_FEEDBACK_INBOX : config.feedback?.inbox, { title: sub, kind: opt("kind") as FeedbackKind | undefined, body: opt("notes"), link: opt("link"), from: opt("from") ?? repoOf(root, process.env) ?? config.project.name });
   if (!r.ok) fail([...r.problems, await keyNameSay(config.intent!.source, process.env, r.problems.join(" ")), proxiedHint(config.intent!.source, process.env)].filter(Boolean));
   else console.log(`제보를 냈어요(행 ${r.id})`);
   process.exit(0);

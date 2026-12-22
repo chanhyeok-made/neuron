@@ -5,6 +5,7 @@
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import type { BoxHome, ProposalBox, SourceConfig, SourceKind } from "../../contracts/source";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** SQL 원천 키(DB 토큰)가 든 환경 변수의 기본 이름 */
 export const SQL_KEY_ENV = "DNA_SQL_KEY";
@@ -26,7 +27,7 @@ function resolve(d: Readonly<Record<string, unknown>>): ReturnType<SourceKind["r
 
 /** 데이터로 받은 선언: SQL 원천의 주소는 dna가 아는 값이 없어 키가 갈 곳을 믿을 수 없다. 받지 않는다(저장소의 선언으로 쓴다) */
 const trustProblems = (s: Readonly<Record<string, unknown>>, at: string): string[] =>
-  [`${at}.origin(${String(s.origin)})은 데이터로 받은 선언에서 받지 않아요: SQL 원천의 주소는 dna가 아는 값이 없어 키(DB 토큰)가 갈 곳을 믿을 수 없어요(저장소의 선언으로 써요)`];
+  [`${at}.origin(${String(s.origin)})은 데이터로 받은 선언에서 받지 않아요: SQL 원천의 주소는 ${PRODUCT}이 아는 값이 없어 키(DB 토큰)가 갈 곳을 믿을 수 없어요(저장소의 선언으로 써요)`];
 
 /** 제안함은 늘 dna 집의 부분이다 */
 const box = (h: BoxHome): ProposalBox => ({ ref: h.proposals, keyRef: h.proposals, part: true });

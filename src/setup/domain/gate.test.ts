@@ -15,7 +15,7 @@ describe("검사 문(gate)", () => {
     expect(g.blocks).toBe(false);
     expect(g.findings.map((f) => [f.layer, f.level])).toEqual([["parts", "note"], ["context", "note"]]);
     // 가장 긴 앞말의 날(11-03)로 센다
-    expect(g.findings[1]!.say).toBe("새 검사(dna가 2026-11-03에 더한 검사라 2026-11-18부터 막고, 그 전까지는 알리기만 해요): 지시 글이 길어요");
+    expect(g.findings[1]!.say).toBe("새 검사(neuron이 2026-11-03에 더한 검사라 2026-11-18부터 막고, 그 전까지는 알리기만 해요): 지시 글이 길어요");
     expect(gate([big], "2026-11-17", table).blocks).toBe(false);
     expect(gate([big], "2026-11-18", table).blocks).toBe(true);
     // 적은 막는 날이 실제로 막기 시작하는 날이다

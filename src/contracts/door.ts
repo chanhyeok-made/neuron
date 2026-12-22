@@ -6,6 +6,7 @@
  * @intent principle:data.fail-loudly@1 principle:meta.layers@4 rule:dna.abstract-first@1 principle:meta.one-source@3
  */
 import { DNA_PACKAGE } from "./dna-package";
+import { PRODUCT } from "./dna-package";
 
 /** 층 표의 door 칸: 명령의 입구 모듈(기본 내보내기 CliEntry)과 선언 파일의 문 모듈(defineConfig) */
 export type DoorDecl = { readonly entry: string; readonly config: string };
@@ -42,7 +43,7 @@ export function pickDoor(reads: readonly TableRead[]): DoorPick {
     }
     doors.push({ from: r.path, door: { entry: d.entry, config: d.config } });
   }
-  const stop = (why: string): DoorPick => ({ ok: false, message: `dna 문을 고르지 못했어요: ${why}\n층 표(src/<층>/frame.json)가 있으면 보기 문으로 돌지 않아요. 그 층 표의 door 칸을 고치거나, 층을 빼려면 그 표를 지워요.` });
+  const stop = (why: string): DoorPick => ({ ok: false, message: `${PRODUCT} 문을 고르지 못했어요: ${why}\n층 표(src/<층>/frame.json)가 있으면 보기 문으로 돌지 않아요. 그 층 표의 door 칸을 고치거나, 층을 빼려면 그 표를 지워요.` });
   if (problems.length) return stop(problems.join("; "));
   if (!doors.length) return stop(`층 표(${reads.map((r) => r.path).join(", ")})가 있는데 문(door 칸)을 둔 표가 없어요`);
   if (doors.length > 1) return stop(`문(door 칸)을 둔 층 표가 둘 넘게 있어요(${doors.map((d) => d.from).join(", ")})`);
@@ -51,4 +52,4 @@ export function pickDoor(reads: readonly TableRead[]): DoorPick {
 
 /** 어느 문으로 도는지 한 줄 */
 export const doorLine = (p: Extract<DoorPick, { ok: true }>): string =>
-  p.from ? `dna 문: ${p.from}가 둔 문(${p.door.entry})` : `dna 문: 보기 문(${p.door.entry}, 층 표가 하나도 없어요)`;
+  p.from ? `${PRODUCT} 문: ${p.from}가 둔 문(${p.door.entry})` : `${PRODUCT} 문: 보기 문(${p.door.entry}, 층 표가 하나도 없어요)`;

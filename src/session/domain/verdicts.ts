@@ -7,6 +7,7 @@
  */
 
 import type { SessionConfigRead } from "../../contracts/session-config";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 프로젝트를 건네는 쪽. 차례가 곧 우선순위다: 사람이 명시한 것 → 에이전트에 할당한 것 → 환경이 선언한 것 → 세션 폴더 */
 export const INJECTORS = ["explicit", "config", "env", "folder"] as const;
@@ -172,7 +173,7 @@ export function placeVerdict(state: SessionState, path: string, places: readonly
   const place = placeOf(path, places);
   if (!place) return { kind: "outside" };
   // 주인을 모르는 자리(세우지 않은 dna 자리)는 내 자리로 짐작하지 않는다: 받은함을 모르니 그 프로젝트 세션이나 사람에게 맡긴다
-  if (!place.project) return { kind: "foreign", place, reason: `${place.root}는 아직 세우지 않은 dna 자리라 이 기기가 주인을 몰라요: 읽기만 해요. 바꿀 일은 그 프로젝트의 세션에 맡기거나 사람에게 알려요` };
+  if (!place.project) return { kind: "foreign", place, reason: `${place.root}는 아직 세우지 않은 neuron 자리라 이 기기가 주인을 몰라요: 읽기만 해요. 바꿀 일은 그 프로젝트의 세션에 맡기거나 사람에게 알려요` };
   const project = state.project ?? place.project;
   if (place.project !== project) return { kind: "foreign", place, reason: `${place.root}는 ${place.project}의 자리라 읽기만 해요. 이 세션은 ${project}의 일을 해요. 바꿀 일은 ${place.project} 받은함에 일 자체를 요청해요(무엇·왜·끝난 기준·이 일의 링크)` };
   const started = state.fixed ? null : startWorkVerdict(state, project);
@@ -190,7 +191,7 @@ export function endVerdict(state: SessionState, changed: readonly string[], plac
     if (p && p.project !== state.project) foreign.set(p.root, p);
   }
   if (!foreign.size) return { kind: "ok" };
-  return { kind: "block", reasons: [...foreign.values()].map((p) => (p.project ? `${p.root}(${p.project})에 바뀐 것이 남았어요: 되돌리고 ${p.project} 받은함에 요청해요` : `${p.root}(주인을 모르는 dna 자리)에 바뀐 것이 남았어요: 되돌리고 그 프로젝트의 세션에 맡기거나 사람에게 알려요`)) };
+  return { kind: "block", reasons: [...foreign.values()].map((p) => (p.project ? `${p.root}(${p.project})에 바뀐 것이 남았어요: 되돌리고 ${p.project} 받은함에 요청해요` : `${p.root}(주인을 모르는 neuron 자리)에 바뀐 것이 남았어요: 되돌리고 그 프로젝트의 세션에 맡기거나 사람에게 알려요`)) };
 }
 
 /** 훅 스크립트(의존성 없이 도는 .mjs)에 글로 옮겨 싣는 판정 함수들: 모두 스스로 완결된다(인자·내장·이 목록의 함수만 부른다) */

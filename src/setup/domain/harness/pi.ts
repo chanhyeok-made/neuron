@@ -20,6 +20,7 @@
  */
 import { DISPATCH_TIMEOUT, embedFunctions, factsOfClaudeShape, HARNESS_ENV, type HarnessRuntime, type HarnessScript, type HookShape, inputOfClaudeShape, outputOfClaudeShape, PLACE_DIR, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
 import { AGENTS_OVERRIDE } from "./codex";
+import { PRODUCT } from "../../../frame";
 
 /** 맞춘 pi 판: 이벤트 이름·모양과 확장 자리는 이 판의 소스·문서와 실제 실행으로 맞췄다(2026-11-17) */
 export const PI_MATCHED_VERSION = "1.5.2";
@@ -114,7 +115,7 @@ export function piTurnLogOf(lines: readonly string[]): TurnLog | null {
  * 입구 스크립트에 실려 가져온 이름을 쓰지 않고 글자로 적는다(deviceCommand와 같다): 같은 글인지는 시험(pi.test.ts)이 본다
  */
 export function piLoaderOf(body: string): string {
-  return `// dna가 만든 pi 확장 싣개(손으로 고치지 않아요, install-hooks가 덮어써요): 본문은 기기 dna 자리에 있어요\nexport { default } from ${JSON.stringify(body)};\n// # dna-hoist-dispatch\n`;
+  return `// neuron이 만든 pi 확장 싣개(손으로 고치지 않아요, install-hooks가 덮어써요): 본문은 기기 neuron 자리에 있어요\nexport { default } from ${JSON.stringify(body)};\n// # dna-hoist-dispatch\n`;
 }
 
 /** 확장 본문에서 바꿔 넣을 자리: install-hooks가 기기 디스패처와 node의 절대 경로로 바꾼다(pi가 bun으로 묶인 실행 파일이어도 디스패처는 node로 돈다) */
@@ -127,7 +128,7 @@ export const PI_NODE_SLOT = "__DNA_NODE__";
  * 실패는 그 때 안에 가둔다: 디스패처를 못 부르면 막지 않고 그 때의 글로 알린다(조용히 지나가지 않는다)
  */
 export function piExtensionScript(): string {
-  return `// dna가 만든 pi 확장(손으로 고치지 않아요, install-hooks가 판마다 덮어써요): pi 이벤트마다 dna 기기 디스패처를 불러 지킴을 돌려요
+  return `// neuron이 만든 pi 확장(손으로 고치지 않아요, install-hooks가 판마다 덮어써요): pi 이벤트마다 neuron 기기 디스패처를 불러 지킴을 돌려요
 import { spawn } from 'node:child_process';
 const P = globalThis['process'], later = globalThis['setTimeout'];
 const DISPATCHER = ${PI_DISPATCHER_SLOT};
@@ -157,9 +158,9 @@ function call(event, input, bg) {
 async function both(event, input) {
   call(event, input, true);
   const r = await call(event, input, false);
-  if (r.fail) return { context: "dna 훅을 부르지 못했어요(" + event + ": " + r.fail + "). 이 때의 지킴은 이번에 돌지 않았어요: node ${PLACE_DIR}/agent.mjs install-hooks로 다시 세우고, 그래도 안 되면 사람에게 알려요" };
+  if (r.fail) return { context: "${PRODUCT} 훅을 부르지 못했어요(" + event + ": " + r.fail + "). 이 때의 지킴은 이번에 돌지 않았어요: node ${PLACE_DIR}/agent.mjs install-hooks로 다시 세우고, 그래도 안 되면 사람에게 알려요" };
   // 까닭 없는 막음도 막음이다(빈 글이라 지나가지 않게)
-  if (r.block !== undefined && !r.block) return { ...r, block: "dna 훅이 막았어요(까닭을 적지 않았어요)" };
+  if (r.block !== undefined && !r.block) return { ...r, block: "${PRODUCT} 훅이 막았어요(까닭을 적지 않았어요)" };
   return r;
 }
 const base = (ctx) => {
@@ -220,7 +221,7 @@ export const PI_FUNCTIONS = [piToolKind, piTurnLogOf, piLoaderOf];
 
 /** 입구 스크립트 조각: 올리기(hoistPi), 이 자리 훅 돌리기(runPi), 하네스 표의 한 줄(PI). 입구의 공통 이름을 쓴다 */
 export const PI_RUNTIME = `
-// pi: 설정 폴더(PI_CODING_AGENT_DIR, 자리가 준다)의 extensions/dna.js에 싣개 한 줄을, 기기 dna 자리에 확장 본문을 둔다. 둘 다 판마다 덮어쓴다.
+// pi: 설정 폴더(PI_CODING_AGENT_DIR, 자리가 준다)의 extensions/dna.js에 싣개 한 줄을, 기기 ${PRODUCT} 자리에 확장 본문을 둔다. 둘 다 판마다 덮어쓴다.
 // 설정 폴더는 짐작하지 않는다(~/.pi/agent로 가지 않는다): 없으면 올리지 않고 까닭을 돌려준다(세션 설정이 pi를 정했으면 install-hooks가 분명히 멈춘다)
 async function hoistPi(dispatcher) {
   if (!repoHooksOf(C.pi.hooksFile)) return { ok: false, why: "이 저장소에 pi 훅이 없어요(" + C.pi.hooksFile + ")" };

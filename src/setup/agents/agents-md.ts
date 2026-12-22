@@ -8,6 +8,7 @@
  */
 import { CALL_OBSERVATION_ALLOWANCE_ENV, CALL_OBSERVATION_CALLER_FUNCTIONS, CALL_OBSERVATION_CONTEXT_ENV, hookRoot, type AgentAdapter, type AgentSetup, blockOf, DISPATCH_TIMEOUT, type DispatchTable, dropBlock, HOOK_ENDS_ENV, HOOK_ENDS_KEY, editJson, embedFunctions, HARNESS_ENV, HOOK_FILE, hookIdOf, HOOK_RUN_FUNCTIONS, type HookEntry, type HookShape, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, mergeHookOutputs, pickHooks, renderSections, retireInstructions, setBlock, settingsHooks, skillPlacement, splitManaged } from "../../frame";
 import { AGENTS_OVERRIDE, CODEX_HOOKS_FILE } from "../domain/harness/codex";
+import { PRODUCT } from "../../frame";
 
 export { AGENTS_OVERRIDE } from "../domain/harness/codex";
 
@@ -62,7 +63,7 @@ export const agentsMd: AgentAdapter = {
         return { ...j, hooks };
       }),
     }, {
-      path: HOOK_FILE, by: "agents-md", what: "Codex 훅 디스패처(dna 훅 표, 세울 때)", executable: true, at: "session" as const, serves: "guard" as const,
+      path: HOOK_FILE, by: "agents-md", what: `Codex 훅 디스패처(${PRODUCT} 훅 표, 세울 때)`, executable: true, at: "session" as const, serves: "guard" as const,
       next: () => dispatcherScript(codexSplit({}).table),
     }] : []),
     ];
@@ -79,7 +80,7 @@ const humanOf = (text: string | null | undefined): string | null => { const t = 
  */
 export function dispatcherScript(table: DispatchTable): string {
   return `#!/usr/bin/env node
-// dna가 만든 Codex 훅 디스패처(손으로 고치지 않아요): hooks.json의 고정 명령이 이것을 부르고, 이 안의 표가 판마다 바뀐다
+// ${PRODUCT}이 만든 Codex 훅 디스패처(손으로 고치지 않아요): hooks.json의 고정 명령이 이것을 부르고, 이 안의 표가 판마다 바뀐다
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -87,7 +88,7 @@ import { argv, env, stdout } from 'node:process';
 
 const Clock = globalThis['Date'];
 const TABLE = ${JSON.stringify(table)};
-// 이 훅을 부른 하네스를 dna에 밝힌다(하네스 계약). 끝들을 돌려 달라는 표시(자리 입구가 준다)는 안의 훅에 넘기지 않는다.
+// 이 훅을 부른 하네스를 ${PRODUCT}에 밝힌다(하네스 계약). 끝들을 돌려 달라는 표시(자리 입구가 준다)는 안의 훅에 넘기지 않는다.
 // 호출 관측 context·몫도 물려주지 않는다: 관측할 때만 자식마다 새로 준다(계약 2절)
 const ends = env[${JSON.stringify(HOOK_ENDS_ENV)}] === "1";
 const ENV = { ...env, ${JSON.stringify(HARNESS_ENV)}: "codex" };

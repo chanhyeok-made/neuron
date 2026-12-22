@@ -9,6 +9,7 @@ import { seedFields, type FieldDef, type FoundPart, type Grant, type PartId, typ
 import type { DocSource } from "../ports";
 import type { SeenDoc } from "../domain/shared-rules";
 import { DNA_CLI } from "../../contracts/cli-name";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 프로젝트 DB 설정: 프로젝트 DB(.dna) 자리 = 프로젝트 id */
 export type PartStoreSettings = { home: string };
@@ -46,7 +47,7 @@ export const HOME_FIELDS: readonly FieldDef[] = [
  */
 export const PLAIN_PARTS: ReadonlySet<PartId> = new Set(["worklog"]);
 const BODIES: Readonly<Record<PartId, (name: string) => string>> = {
-  rules: (n) => `${n} 저장소 자신의 프로젝트 규칙이에요. dna 메타 규칙을 이 저장소에 맞게 구체화해요. 의도 하나가 행 하나예요.`,
+  rules: (n) => `${n} 저장소 자신의 프로젝트 규칙이에요. ${PRODUCT} 메타 규칙을 이 저장소에 맞게 구체화해요. 의도 하나가 행 하나예요.`,
   principles: (n) => `${n}만의 판단이에요: 전역 원칙을 이 제품에 맞게 정한 것이고, 어느 제품에서나 참인 판단은 전역 원칙에 둬요. 의도 하나가 행 하나예요.`,
   spec: (n) => `제품 ${n}의 스펙이에요: 무엇이어야 하는지(개념·지켜야 할 사실·명령)를 적어요. 코드가 \`@intent\`로 구현하고 시험이 지켜요. 의도 하나가 행 하나예요.`,
   context: (n) => `${n}의 맥락이에요: 구조·데이터 설명. 의도 하나가 행 하나예요.`,

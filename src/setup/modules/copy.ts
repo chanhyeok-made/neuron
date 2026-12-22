@@ -6,6 +6,7 @@
  */
 import { COPY_LIST, copyDirs, copyFiles, copyListOf, copyProblems, listedCopies } from "../domain/copy";
 import type { DnaModule, Need } from "../domain/module";
+import { PRODUCT } from "../../contracts/dna-package";
 
 const dirOf = (d: string) => d.replace(/\/+$/, "");
 
@@ -24,7 +25,7 @@ export const copyModule: DnaModule = {
     const old = listedCopies(f.files?.[list] ?? null);
     const present = new Set(f.listed?.[dirOf(decl.dir)] ?? []);
     const taken = made.files.map((x) => x.path).filter((p) => present.has(p) && !old.includes(p));
-    if (taken.length) return { needs: [{ by: "copy", who: "agent", blocks: true, say: `사본: 쓸 자리에 dna가 쓰지 않은 파일이 있어요(${COPY_LIST}에 없어요): ${taken.join(", ")}. 덮지 않고 사본을 쓰지 않았어요: 그 파일을 옮기거나 지우거나, copy.dir을 빈 폴더로 둬요` }] };
+    if (taken.length) return { needs: [{ by: "copy", who: "agent", blocks: true, say: `사본: 쓸 자리에 ${PRODUCT}이 쓰지 않은 파일이 있어요(${COPY_LIST}에 없어요): ${taken.join(", ")}. 덮지 않고 사본을 쓰지 않았어요: 그 파일을 옮기거나 지우거나, copy.dir을 빈 폴더로 둬요` }] };
     const keep = new Set(made.files.map((x) => x.path));
     const stale = old.filter((p) => !keep.has(p));
     return {

@@ -15,6 +15,7 @@ import { LAUNCHER_FILE } from "../domain/pin";
 import { PLACE_ENTRIES, PLACE_MARKERS, placeFileOf } from "../../contracts/place";
 import { SESSION_DIR_ENV } from "../domain/session-files";
 import type { BootIo } from "../ports";
+import { PRODUCT } from "../../contracts/dna-package";
 
 const join = (...p: string[]) => p.join("/").replace(/\/+/g, "/");
 /** 자리 안의 파일(자리 기준 상대 경로): 자리 폴더 이름이 판마다 달라 새 이름부터 있는 것을 찾는다 */
@@ -40,9 +41,9 @@ export function cloudBoot(args: readonly string[], io: BootIo): number {
       if (!places.length && cfg.kind === "ok" && cfg.config.projectId) {
         const bare = cfg.config.place || dir;
         const r = io.prepareBare(bare);
-        if (r.status === 0) { places.push(bare); prepared.add(bare); } else problems.push(`${bare}: 이 dna로 prepare 실패(${r.error?.message ?? `끝난 코드 ${r.status}`})`);
+        if (r.status === 0) { places.push(bare); prepared.add(bare); } else problems.push(`${bare}: 이 ${PRODUCT}으로 prepare 실패(${r.error?.message ?? `끝난 코드 ${r.status}`})`);
       }
-      if (!places.length && !problems.length) problems.push(`세션 폴더(${dir})에서 dna 자리(${LAUNCHER_FILE})를 찾지 못했고 세션 설정(DNA_SESSION_CONFIG)에 projectId도 없어요`);
+      if (!places.length && !problems.length) problems.push(`세션 폴더(${dir})에서 ${PRODUCT} 자리(${LAUNCHER_FILE})를 찾지 못했고 세션 설정(DNA_SESSION_CONFIG)에 projectId도 없어요`);
       for (const place of places) {
         // 입구는 prepare가 세운 뒤에 찾는다(세운 판이 자리 폴더를 정한다)
         for (const step of [...(prepared.has(place) ? [] : ["prepare"]), INSTALL_HOOKS_MODE]) {
@@ -62,10 +63,10 @@ export function cloudBoot(args: readonly string[], io: BootIo): number {
     const r = io.handOff(self, args, io.input);
     // 한 자리라도 못 세웠으면 다른 자리가 세워졌어도 세션 시작 글에 그 까닭을 함께 싣는다(조용히 묻히지 않게, review F4)
     const partial = mine && problems.length > 0 && event === "SessionStart" && bg !== "async" && r.status === 0;
-    io.out(partial ? (mergeHookOutputs(event, [{ code: 0, out: r.stdout, err: "" }, { code: 0, out: `dna를 일부 자리에 세우지 못했어요(그 자리엔 dna 맥락·훅이 없어요): ${problems.join("; ")}. 그 자리에서 \`${DNA_CLI} prepare\`로 다시 세우고, 안 되면 사람에게 알려요`, err: "" }]) ?? "") : r.stdout);
+    io.out(partial ? (mergeHookOutputs(event, [{ code: 0, out: r.stdout, err: "" }, { code: 0, out: `${PRODUCT}을 일부 자리에 세우지 못했어요(그 자리엔 ${PRODUCT} 맥락·훅이 없어요): ${problems.join("; ")}. 그 자리에서 \`${DNA_CLI} prepare\`로 다시 세우고, 안 되면 사람에게 알려요`, err: "" }]) ?? "") : r.stdout);
     io.err(r.stderr);
     return r.status ?? 1;
   }
-  if (mine && event === "SessionStart" && bg !== "async") io.out(`dna를 세우지 못했어요(이 세션엔 dna 맥락·훅이 없어요): ${problems.join("; ") || "디스패처가 세워지지 않았어요"}. 사람에게 알려요\n`);
+  if (mine && event === "SessionStart" && bg !== "async") io.out(`${PRODUCT}을 세우지 못했어요(이 세션엔 ${PRODUCT} 맥락·훅이 없어요): ${problems.join("; ") || "디스패처가 세워지지 않았어요"}. 사람에게 알려요\n`);
   return 0;
 }

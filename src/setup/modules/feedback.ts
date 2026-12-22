@@ -6,6 +6,7 @@ import { isSourceRef } from "../../contracts/source";
 import { FEEDBACK_COMMAND } from "../../contracts/feedback";
 import { DNA_FEEDBACK_INBOX } from "../../contracts/org";
 import { PART_SCHEMAS } from "../domain/source-schema";
+import { PRODUCT } from "../../contracts/dna-package";
 export { FEEDBACK_COMMAND } from "../../contracts/feedback";
 import type { Facts } from "../domain/facts";
 import type { Need } from "../domain/module";
@@ -37,7 +38,7 @@ export const feedbackModule: DnaModule = {
     // 저장소 이름을 적는다: 프로젝트 스레드는 저장소 여럿의 지시 글을 함께 싣는데 "이 서비스"로만 적으면 다른 저장소의 제보함을 제 것으로 읽는다(2026-11-05 한 소비 저장소 세션이 dna 저장소 제보함을 읽음)
     const body = [
       `${c.project.name}에 들어온 제보(고객·에이전트)는 원천의 제보 데이터베이스(${c.feedback!.inbox})에 행 하나씩 쌓여요.`,
-      `- 일하다 이 서비스에서 걸린 것은 ${c.bare ? "이 자리 폴더" : "이 저장소 폴더"}에서 \`${FEEDBACK_COMMAND}\`로 내요.${inbox === DNA_FEEDBACK_INBOX ? "" : " dna 자체(지시 글·훅·dna 명령)에서 걸린 것은 `--to dna`를 붙여 이 조직 dna 집(dna를 세운 원천)의 제보함에 내요."} 제보 목록을 보거나 처리하거나 창구를 만들 때는 \`${DNA_CLI} feedback\`이 방법을 알려줘요.`,
+      `- 일하다 이 서비스에서 걸린 것은 ${c.bare ? "이 자리 폴더" : "이 저장소 폴더"}에서 \`${FEEDBACK_COMMAND}\`로 내요.${inbox === DNA_FEEDBACK_INBOX ? "" : ` ${PRODUCT} 자체(지시 글·훅·${PRODUCT} 명령)에서 걸린 것은 \`--to dna\`를 붙여 이 조직 ${PRODUCT} 집(${PRODUCT}을 세운 원천)의 제보함에 내요.`} 제보 목록을 보거나 처리하거나 창구를 만들 때는 \`${DNA_CLI} feedback\`이 방법을 알려줘요.`,
     ].join("\n");
     return { needs, setup: { sections: [{ id: "feedback", title: "제보", body }] } };
   },

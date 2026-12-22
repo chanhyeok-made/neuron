@@ -6,6 +6,7 @@
  */
 import type { BoxHome, InstalledSourceKind, InstalledSourceKinds, KeyProbe, ProposalBox, SourceConfig, SourceKind, SourceKinds, SourceWire } from "../../contracts/source";
 import { DNA_CLI } from "../../contracts/cli-name";
+import { PRODUCT } from "../../contracts/dna-package";
 
 export type SourceLookups = {
   /** 틀에 넘기는 종류 표(선언 읽기·조직 값·데이터로 받은 선언이 받는다) */
@@ -64,7 +65,7 @@ export function sourceLookups(installed: InstalledSourceKinds): SourceLookups {
     },
     proposalBoxOf: (kind, home) => {
       const box = sourceKindOf(kind).box;
-      if (!home.proposals?.trim()) throw new Error(`dna 집에 제안함 자리(home.proposals)가 없어요: 제안함을 짐작하지 않아요(\`${DNA_CLI} home new\`가 세운 집의 home 칸을 조직 값에 옮겨요)`);
+      if (!home.proposals?.trim()) throw new Error(`${PRODUCT} 집에 제안함 자리(home.proposals)가 없어요: 제안함을 짐작하지 않아요(\`${DNA_CLI} home new\`가 세운 집의 home 칸을 조직 값에 옮겨요)`);
       return box(home);
     },
     keyNameOf: (kind, project) => sourceKindOf(kind).key?.name(project) ?? null,

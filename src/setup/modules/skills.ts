@@ -7,6 +7,7 @@
 import { missingSkills, parseShelf, SHELF_DIR, SHELF_INDEX, SKILL_FILE, SKILL_NAME, type ShelfSkill } from "../../contracts/skills";
 import type { DnaModule, Need } from "../domain/module";
 import { DNA_CLI } from "../../contracts/cli-name";
+import { PRODUCT } from "../../contracts/dna-package";
 
 const dirOf = (name: string) => `${SHELF_DIR}/${name}`;
 
@@ -23,7 +24,7 @@ export const skillsModule: DnaModule = {
   contribute(c, f) {
     const shelf = parseShelf(f.bundled?.[SHELF_INDEX] ?? null);
     if (!shelf.ok) return { needs: [{ by: "skills", who: "agent", say: `스킬 선반: ${shelf.error}`, blocks: true }] };
-    const needs: Need[] = missingSkills(c.skills ?? [], shelf.index).map((n) => ({ by: "skills", who: "agent", blocks: true, say: `선언한 스킬 ${n}이 선반에 없어요: 이름을 \`${DNA_CLI} skills\`로 보거나, 선반에 더해 달라고 dna에 부탁해요` }));
+    const needs: Need[] = missingSkills(c.skills ?? [], shelf.index).map((n) => ({ by: "skills", who: "agent", blocks: true, say: `선언한 스킬 ${n}이 선반에 없어요: 이름을 \`${DNA_CLI} skills\`로 보거나, 선반에 더해 달라고 ${PRODUCT}에 부탁해요` }));
     const skills: ShelfSkill[] = [];
     for (const name of c.skills ?? []) {
       const e = shelf.index.skills[name];

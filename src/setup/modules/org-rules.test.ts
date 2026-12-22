@@ -78,7 +78,7 @@ describe("조직 규칙", () => {
     expect(r).toMatchObject({ ok: true, id: "new" });
     expect(r.held).toBeUndefined();
     expect(sent.length).toBe(1);
-    expect(proposalsReadGate(c.intent!)).toContain("주인(dna)만");
+    expect(proposalsReadGate(c.intent!)).toContain("주인(neuron)만");
     const sections = intentModule.contribute(c, { secrets: {}, docs: {}, docErrors: {}, bundled: { "intents/team-rules.md": snapshotOf("team-source", 1, body) }, files: {} } as never).setup!.sections;
     expect(sections!.find((x) => x.id === "intent")!.body).toContain("propose");
   });

@@ -115,6 +115,6 @@ describe("부분 집의 ikie 키", () => {
     expect(calendarPlaces).toMatchObject({ proposals: "dna-cal", proposalsPart: false });
     stub({ picked: [{ id: "work", name: "일", ...W }, { id: "dna-cal", name: "DNA", items: "none", docs: "read", propose: "write" }], spaces: [{ id: "sp", name: "새 집", ...W }], madeSpace: { id: "sp", name: "새 집" }, docs: [] });
     const h = await makeHome(ikieAdmin(httpIkieApi("https://ikie.test", "k")), "acme-app", undefined, true, { places, space: home.space });
-    expect(h).toMatchObject({ ok: false, error: expect.stringMatching(/키가 dna 제안함에 낼 수 없어요/) });
+    expect(h).toMatchObject({ ok: false, error: expect.stringMatching(/키가 neuron 제안함에 낼 수 없어요/) });
   });
 });

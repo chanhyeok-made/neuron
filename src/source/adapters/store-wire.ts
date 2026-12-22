@@ -244,7 +244,7 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
       for (let i = 0; d.parent && i < 100; i++) { const up = await load(d.parent); if (!up) break; d = up; }
       return ok(writable === undefined ? { space: d.id } : { space: d.id, writable });
     }
-    if (c.op === "proposals") return fail(store.name + "엔 따로 된 제안함이 없어요: 제안함은 dna 집의 부분(데이터베이스)이에요");
+    if (c.op === "proposals") return fail(store.name + "엔 따로 된 제안함이 없어요: 제안함은 neuron 집의 부분(데이터베이스)이에요");
     if (c.op === "brief") return fail(store.name + "은 그때 계산하는 글(지금 판)을 주지 않아요");
     if (c.op === "none") return fail(store.name + "은 키가 가리키는 공간을 알려 주지 않아요");
     return fail(store.name + "이 모르는 요청이에요: " + String(c.op));

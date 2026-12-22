@@ -13,6 +13,7 @@
 import { AGENT_NUMBER, RECEIVE_DEPTHS, type Bundle, type BundleUse, type ProjectRecord, type Receive, type ReceiveDepth, type RuleExclude } from "../../contracts/project";
 import type { KeyWant } from "../../contracts/source";
 import { conditionsOf } from "../../intent/format";
+import { PRODUCT } from "../../contracts/dna-package";
 
 const HEAD = /^([0-9A-Za-z][0-9A-Za-z-]{7,63}):([a-z]+)$/;
 /** 줄 칸 이름(목록에 적는 말) */
@@ -111,8 +112,8 @@ export function bundledLines(self: Pick<ProjectRecord, "name" | "receives" | "ex
   for (const u of self.bundles ?? []) {
     if (u.number && u.number !== number) continue;
     const b = bundles.find((x) => x.id === u.bundle);
-    if (!b) return { ok: false, error: `${self.name}가 받는 묶음 ${u.bundle}는 목록에 묶음으로 없어요: 목록 주인(dna)에게 그 줄을 빼 달라고 해요` };
-    if (b.error) return { ok: false, error: `${self.name}가 받는 묶음 ${b.name}(${b.id})의 칸이 틀렸어요(${b.error}): 목록 주인(dna)에게 고쳐 달라고 해요` };
+    if (!b) return { ok: false, error: `${self.name}가 받는 묶음 ${u.bundle}는 목록에 묶음으로 없어요: 목록 주인(${PRODUCT})에게 그 줄을 빼 달라고 해요` };
+    if (b.error) return { ok: false, error: `${self.name}가 받는 묶음 ${b.name}(${b.id})의 칸이 틀렸어요(${b.error}): 목록 주인(${PRODUCT})에게 고쳐 달라고 해요` };
     if (used.includes(b)) continue;
     used.push(b);
     receives.push(...b.receives.filter((r) => !own.has(r.shelf)));
@@ -168,7 +169,7 @@ export const receivesText = (rs: readonly Receive[]): string =>
  */
 export function changedReceives(callerId: string | undefined, target: Pick<ProjectRecord, "id" | "name" | "kind" | "receives" | "receivesError" | "excludes" | "bundles">, all: readonly ProjectRecord[], lines: readonly string[], bundles: readonly Bundle[] = []): { ok: true; receives: Receive[]; excludes: RuleExclude[]; bundles: BundleUse[]; same: boolean } | { ok: false; error: string } {
   const asBundle = bundles.find((b) => b.id === target.id);
-  if (callerId === target.id) return { ok: false, error: `${target.name} 자리에서는 제 "받는 선반" 칸을 고치지 못해요: 스스로 넓히지 않게 목록 주인(dna)에게 부탁해요` };
+  if (callerId === target.id) return { ok: false, error: `${target.name} 자리에서는 제 "받는 선반" 칸을 고치지 못해요: 스스로 넓히지 않게 목록 주인(${PRODUCT})에게 부탁해요` };
   if (target.kind === "shelf") return { ok: false, error: `${target.name}는 선반이에요: 선반은 받지 않고 주기만 해요` };
   if (target.receivesError) return { ok: false, error: `${target.name}의 "받는 선반" 칸이 지금 틀려 있어요(${target.receivesError}): 새 줄을 모두 다시 줘요` };
   const r = receivesOf(lines.join("\n"));
@@ -216,18 +217,18 @@ export const SHELF_WANT = "받는 선반";
  * 칸이 틀렸거나 줄의 선반이 목록에 없거나 선반이 아니면 몸을 내지 않는다(빠진 채 받으면 키를 다시 받을 때 잃는다)
  */
 export function receivedHomes(self: ProjectRecord, all: readonly ProjectRecord[], bundles: readonly Bundle[] = []): { ok: true; homes: string[] } | { ok: false; error: string } {
-  if (self.receivesError) return { ok: false, error: `${self.name}의 "받는 선반" 칸을 읽지 못했어요(${self.receivesError}): 목록 주인(dna)에게 고쳐 달라고 해요` };
+  if (self.receivesError) return { ok: false, error: `${self.name}의 "받는 선반" 칸을 읽지 못했어요(${self.receivesError}): 목록 주인(${PRODUCT})에게 고쳐 달라고 해요` };
   const homes: string[] = [];
   // 묶음의 선반도 받는 선반이다(번호와 상관없이 그 자리 키는 모두 읽는다, 자기 줄과 같이)
   const fromBundles: Receive[] = [];
   for (const u of self.bundles ?? []) {
     const b = bundles.find((x) => x.id === u.bundle);
-    if (!b || b.error) return { ok: false, error: `${self.name}의 "받는 선반" 묶음 줄 ${u.bundle}는 ${b ? `칸이 틀렸어요(${b.error})` : "목록에 묶음으로 없어요"}: 목록 주인(dna)에게 고쳐 달라고 해요` };
+    if (!b || b.error) return { ok: false, error: `${self.name}의 "받는 선반" 묶음 줄 ${u.bundle}는 ${b ? `칸이 틀렸어요(${b.error})` : "목록에 묶음으로 없어요"}: 목록 주인(${PRODUCT})에게 고쳐 달라고 해요` };
     fromBundles.push(...b.receives);
   }
   for (const id of [...new Set([...(self.receives ?? []), ...fromBundles].map((r) => r.shelf))]) {
     const s = all.find((p) => p.id === id);
-    if (!s || s.kind !== "shelf") return { ok: false, error: `${self.name}의 "받는 선반" 줄 ${id}는 목록에 ${s ? "선반이 아니에요" : "없어요"}: 목록 주인(dna)에게 그 줄을 빼 달라고 해요` };
+    if (!s || s.kind !== "shelf") return { ok: false, error: `${self.name}의 "받는 선반" 줄 ${id}는 목록에 ${s ? "선반이 아니에요" : "없어요"}: 목록 주인(${PRODUCT})에게 그 줄을 빼 달라고 해요` };
     homes.push(s.home);
   }
   return { ok: true, homes };
@@ -236,6 +237,6 @@ export function receivedHomes(self: ProjectRecord, all: readonly ProjectRecord[]
 /** 바라는 것에 받는 선반 읽기를 더한다(순수): 몸에 이미 있는 문서(받는 문서·dna 몫 자리)를 다시 주면 어느 동작이 맞는지 몰라 실패한다 */
 export function withShelfReads(wants: readonly KeyWant[], homes: readonly string[]): { ok: true; wants: KeyWant[] } | { ok: false; error: string } {
   const clash = homes.filter((h) => wants.some((w) => w.doc && w.ref === h));
-  if (clash.length) return { ok: false, error: `받는 선반의 .dna ${clash.join(", ")}는 키 몸에 이미 있어요("받는 문서"나 dna 몫 자리): 한쪽에서 빼요` };
+  if (clash.length) return { ok: false, error: `받는 선반의 .dna ${clash.join(", ")}는 키 몸에 이미 있어요("받는 문서"나 ${PRODUCT} 몫 자리): 한쪽에서 빼요` };
   return { ok: true, wants: [...wants, ...homes.map((h): KeyWant => ({ ref: h, name: SHELF_WANT, can: ["read"], doc: true }))] };
 }

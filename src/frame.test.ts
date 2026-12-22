@@ -72,7 +72,7 @@ describe("조직 값을 아직 안 줌(입구의 기본값 null)", () => {
     for (const args of [["init"], ["owner", "zzz"]]) {
       const { r } = runUnset(args);
       expect(r.status).toBe(1);
-      expect(r.stderr).toContain("dna 조직 값을 아직 주지 않았어요: 조직 값 파일을 DNA_ORG로 줘요");
+      expect(r.stderr).toContain("neuron 조직 값을 아직 주지 않았어요: 조직 값 파일을 DNA_ORG로 줘요");
       expect(r.stderr).toContain("home new <이름> --source");
     }
   }, 60_000);

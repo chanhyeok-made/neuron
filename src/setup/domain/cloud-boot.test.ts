@@ -124,7 +124,7 @@ describe("클라우드 세우기", () => {
     expect(spawnSync("sh", ["-c", cloudSetupText(gzip64)], { env }).status).toBe(0);
     const r = m.hook("SessionStart", false, env);
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain("dna를 세우지 못했어요");
+    expect(r.stdout).toContain("neuron을 세우지 못했어요");
     expect(r.stdout).toContain(new URL(ORG.registry!.url).host);
     expect(m.hook("Stop", false, env).stdout).toBe("");
     expect(readFileSync(m.log, "utf8").trim().split("\n")).toHaveLength(1);

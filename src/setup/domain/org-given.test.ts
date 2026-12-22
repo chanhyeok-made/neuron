@@ -37,7 +37,7 @@ describe("orgBoot", () => {
   });
   it("JSON이 아니면 멈춘다", () => {
     const r = orgBoot({}, none, () => "{ 깨진", raw);
-    expect(r.kind === "bad" && r.message).toMatch(/^dna 조직 값\(\.neuron\/org\.json\)이 틀렸어요:\n- JSON으로 읽지 못했어요/);
+    expect(r.kind === "bad" && r.message).toMatch(/^neuron 조직 값\(\.neuron\/org\.json\)이 틀렸어요:\n- JSON으로 읽지 못했어요/);
   });
   it("꾸러미 값과 섞지 않는다: 빠진 칸은 그 칸을 짚어 멈춘다", () => {
     const o = other();
@@ -68,7 +68,7 @@ describe("orgBoot", () => {
     it("사본 없이 선 자리(꾸러미 값의 조직)에 다른 DNA_ORG면 멈춘다", () => {
       const r = orgBoot({ DNA_ORG: acme }, none, none, raw, () => true);
       expect(r.kind).toBe("bad");
-      expect(r.kind === "bad" && r.message).toContain(`이 자리의 조직 값과 DNA_ORG가 달라요(다른 칸: name, registry).\n- 이 자리: ${raw.name}(dna 꾸러미 값)\n- 받은 값: acme(DNA_ORG(JSON 글))`);
+      expect(r.kind === "bad" && r.message).toContain(`이 자리의 조직 값과 DNA_ORG가 달라요(다른 칸: name, registry).\n- 이 자리: ${raw.name}(neuron 꾸러미 값)\n- 받은 값: acme(DNA_ORG(JSON 글))`);
       expect(r.kind === "bad" && r.message).toContain("DNA_ORG_CHANGE=1");
     });
     it("사본과 다른 DNA_ORG면 멈추고, 같으면 돈다(칸 차례는 따지지 않는다)", () => {
@@ -86,7 +86,7 @@ describe("orgBoot", () => {
       expect(orgBoot({ DNA_ORG: JSON.stringify(raw) }, none, none, raw, () => true).kind).toBe("given");
     });
     it("어느 조직으로 도는지 한 줄", () => {
-      expect(orgNote({ value: other() as never, from: ".neuron/org.json" })).toBe("dna 조직 값: acme(.neuron/org.json)");
+      expect(orgNote({ value: other() as never, from: ".neuron/org.json" })).toBe("neuron 조직 값: acme(.neuron/org.json)");
     });
   });
 });

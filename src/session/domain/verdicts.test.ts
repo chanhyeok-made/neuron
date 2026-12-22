@@ -228,6 +228,6 @@ describe("아는 자리(정적 0 뒤: 표시는 실행기, 주인은 기기 자�
       const v = placeVerdict(st, "/w/c/README.md", ps);
       expect([v.kind, v.kind === "foreign" && v.reason.includes("주인을 몰라요"), v.kind === "foreign" && v.reason.includes("받은함")]).toEqual(["foreign", true, false]);
     }
-    expect(endVerdict({ project: "a", loaded: [] }, ["/w/c/x"], ps)).toEqual({ kind: "block", reasons: [expect.stringContaining("주인을 모르는 dna 자리")] });
+    expect(endVerdict({ project: "a", loaded: [] }, ["/w/c/x"], ps)).toEqual({ kind: "block", reasons: [expect.stringContaining("주인을 모르는 neuron 자리")] });
   });
 });

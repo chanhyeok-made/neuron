@@ -10,9 +10,10 @@
  */
 import { type Org, ORG_CHANGE_ENV, ORG_ENV, ORG_FILE, type OrgGiven, orgProblems } from "../../contracts/org-shape";
 import { resolveSource, type SourceKinds } from "./source-config";
+import { PRODUCT } from "../../contracts/dna-package";
 
 /** 입구가 준 기본값이 온 곳(사람이 읽는 글) */
-export const PACKAGED_FROM = "입구가 준 조직 기본값(dna 꾸러미는 src/contracts/org.json)";
+export const PACKAGED_FROM = `입구가 준 조직 기본값(${PRODUCT} 꾸러미는 src/contracts/org.json)`;
 
 /**
  * 문이 읽은 결과: 준 값(given), 주지 않음(none, 꾸러미 값), 조직 값을 아직 안 줌(unset: 주지 않았고 입구의 기본값도 null, 틀만 받은 설치), 틀림(bad, 사람이 읽을 글).
@@ -31,7 +32,7 @@ export function orgValueProblems(x: unknown, kinds: SourceKinds): string[] {
 }
 
 const badOf = (from: string, problems: readonly string[]) =>
-  `dna 조직 값(${from})이 틀렸어요:\n${problems.map((p) => `- ${p}`).join("\n")}\n값의 칸과 뜻은 dna 꾸러미 docs/README.md의 조직 값 절에 있어요. 값을 주지 않으려면 ${ORG_ENV}를 비우고 ${ORG_FILE} 파일을 지워요.`;
+  `${PRODUCT} 조직 값(${from})이 틀렸어요:\n${problems.map((p) => `- ${p}`).join("\n")}\n값의 칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절에 있어요. 값을 주지 않으려면 ${ORG_ENV}를 비우고 ${ORG_FILE} 파일을 지워요.`;
 
 /** 같은 값인가(순수): 칸 차례와 상관없이 본다 */
 function canon(x: unknown): unknown {
@@ -49,7 +50,7 @@ export function orgSourceBad(value: unknown, from: string, kinds: SourceKinds): 
 }
 
 /** 문이 고른 값을 명령이 알리는 한 줄(순수): 꾸러미 값이 아닐 때 어느 조직으로 도는지 보이게 */
-export const orgNote = (g: OrgGiven) => `dna 조직 값: ${g.value.name}(${g.from})`;
+export const orgNote = (g: OrgGiven) => `${PRODUCT} 조직 값: ${g.value.name}(${g.from})`;
 
 /**
  * 준 조직 값을 고른다(순수). readPath(path)는 DNA_ORG가 가리킨 파일(지금 폴더 기준)의 글, readOrgFile()은 루트의 .dna/org.json 글(없으면 둘 다 null).
@@ -87,7 +88,7 @@ export function orgBoot(env: Readonly<Record<string, string | undefined>>, readP
   if (!r.ok) return r.boot;
   if (env[ORG_CHANGE_ENV] !== "1") {
     // 서 있는 조직: 사본(깨졌으면 비교할 것이 없어 다르다고 본다), 사본 없이 선 자리면 꾸러미 값
-    const now = copy !== null ? { from: ORG_FILE, value: ((): unknown => { try { return JSON.parse(copy); } catch { return null; } })() } : standing() && packaged !== null ? { from: "dna 꾸러미 값", value: packaged } : null;
+    const now = copy !== null ? { from: ORG_FILE, value: ((): unknown => { try { return JSON.parse(copy); } catch { return null; } })() } : standing() && packaged !== null ? { from: `${PRODUCT} 꾸러미 값`, value: packaged } : null;
     if (now && !same(now.value, r.value)) {
       const keys = orgProblems(now.value).length ? [] : differ(now.value as Org, r.value);
       const name = (now.value as { name?: unknown } | null)?.name;
