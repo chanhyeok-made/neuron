@@ -9,7 +9,7 @@
  * @intent principle:meta.lean-context@2 principle:code.same-check@1 principle:data.fail-loudly@1
  */
 import type { Receive, ReceiveDepth } from "../../contracts/project";
-import { foldedIds, liveMemory, memoryAddedAt, memoryLine, MEMORY_FIELDS, rowTag, type MemoryRow } from "../../contracts/memory";
+import { foldedIds, liveMemory, memoryAddedAt, memoryFreshness, memoryLine, MEMORY_FIELDS, rowTag, type MemoryRow } from "../../contracts/memory";
 import { conditionsOf, lineOf, parseIntents } from "../../intent/format";
 import { depthOf, receivesText } from "./receives";
 import { expandedTags, tagName, type Vocab } from "./vocab";
@@ -21,6 +21,11 @@ export type ShelfMemoryLoad = { depth: Exclude<ReceiveDepth, "none">; count: num
 const RETIRED = "안 씀";
 /** ref 깊이로 싣는 선반 메모리 줄의 상한(선반 하나, 글자 수) */
 export const REF_MAX = 1_500;
+/**
+ * full·line 깊이로 싣는 선반 메모리 줄의 상한(선반 하나, 글자 수): 선반 메모리는 받는 쪽 몰래 늘어나 지시 글 상한을 넘긴다(2026-12-22, 70줄).
+ * 최근 것부터 싣고 넘친 줄은 ref 줄로 내려 REF_MAX 아래에 싣는다(그것도 넘치면 세어 다 보는 명령)
+ */
+export const LINE_MAX = 3_000;
 /** ref 줄에 싣는 무엇(제목)의 앞머리 글자 수 */
 const REF_HEAD = 40;
 
@@ -68,6 +73,7 @@ export function shelfSection(x: {
   // 메모리: 쓰는 중이고 묶음에 접히지 않은 행(묶음은 한 줄로). 제목이 곧 한 줄이라 full·line이 같은 글이다
   const memory: ShelfMemoryLoad[] = [];
   const memLines: string[] = [];
+  const memFull: MemoryRow[] = [];
   const memRefs: MemoryRow[] = [];
   let memIndex = 0, refOver = 0;
   if (x.memory) {
@@ -83,9 +89,18 @@ export function shelfSection(x: {
       by.set(key, { depth: r.depth, count: (by.get(key)?.count ?? 0) + 1, ...(why ? { why } : {}) });
       if (r.depth === "index") memIndex++;
       else if (r.depth === "ref") memRefs.push(row);
-      else memLines.push(memoryLine(row, x.memory.rows));
+      else memFull.push(row);
     }
     memory.push(...by.values());
+    // full·line 메모리 줄: 최근 것부터 상한까지, 넘친 줄은 ref 줄로 내린다
+    const rows = x.memory.rows;
+    let lineChars = 0;
+    for (const row of [...memFull].sort((a, b) => memoryFreshness(b, rows).localeCompare(memoryFreshness(a, rows)))) {
+      const l = memoryLine(row, rows);
+      if (lineChars + l.length + 1 > LINE_MAX) { memRefs.push(row); continue; }
+      memLines.push(l);
+      lineChars += l.length + 1;
+    }
   }
   // ref 메모리 줄: 최근 것부터 상한까지(넘친 줄은 세어 다 보는 명령을 적는다)
   const refLines: string[] = [];

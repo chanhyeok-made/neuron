@@ -57,6 +57,16 @@ describe("선반 절(받는 줄의 깊이로 그리기)", () => {
     expect(shown).toBeLessThan(40);
     expect(r.body).toContain(`- ${40 - shown}줄 더: \`dna shelf show "운영 배움"\``);
   });
+  it("line 메모리 줄이 상한을 넘으면 최근 것부터 싣고 넘친 줄은 ref 줄로 내린다", () => {
+    const rows = Array.from({ length: 80 }, (_, k) => mem(`m${String(k).padStart(2, "0")}aaaaaaa`, `배움 ${k} `.padEnd(60, "가"), undefined, undefined, `2026-${k < 40 ? "11" : "12"}-${String(k % 28 + 1).padStart(2, "0")}`));
+    const r = shelfSection({ ...base, memory: { doc: "M", rows }, lines: [{ shelf: S, depth: "line" }] });
+    const full = r.body.split("\n").filter((l) => /^- 배움 \d+ .*\(2026-/.test(l));
+    expect(full.length).toBeGreaterThan(0);
+    expect(full.length).toBeLessThan(80);
+    expect(full[0]).toContain("(2026-12-");
+    expect(r.body).toContain("선반 배움(열 때가 맞으면");
+    expect(r.body.length).toBeLessThan(6_000);
+  });
   it("분류 표가 있으면 위 낱말 줄(태그=성능)이 아래 낱말(렌더링) 배움에 맞고, 같은 말 줄(태그=느림)도 이름으로 읽는다", () => {
     const { vocab } = vocabOf([
       { id: "w1", title: "성능", values: { [VOCAB_FIELDS.axis]: "관심", [VOCAB_FIELDS.same]: "느림" } },
