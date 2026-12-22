@@ -4,7 +4,7 @@
  * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { declaredDocsFor, noKeySay, portsFor, proposalsFor, sourceAdminFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourceBlocked, useSourcePrimary, type SourcePrimary } from "./app";
+import { declaredDocsFor, noKeySay, portsFor, projectStoreFor, proposalsFor, sourceAdminFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourceBlocked, useSourcePrimary, type SourcePrimary } from "./app";
 import { sources } from "./assembly";
 import type { SourceStore } from "./setup/domain/source-schema";
 
@@ -78,6 +78,18 @@ describe("정본 neuron을 정하면", () => {
     expect(sourceAdminFor(S, { DOCS_SETUP: "k" }, "DOCS_SETUP")).not.toBe(ADMIN);
     expect(sourceAdminFor(S, {}, "DOCS_SETUP")).toBeNull();
   });
+});
+
+it("init이 원천 키 칸(null)으로 프로젝트 목록에 행을 더하면 원천 키 없이 정본에 더한다", async () => {
+  stubFetch();
+  const log: string[] = [];
+  const p = primaryOf(log);
+  useSourcePrimary({ ...p, source: { ...p.source, async add(ref, row) { log.push(`add ${ref} ${row.title}`); return { ok: true, id: "n1" }; } } });
+  const store = projectStoreFor(S, {}, null)!;
+  expect(store.add).toBeTypeOf("function");
+  expect(await store.add!({ name: "co-test", home: "h1" })).toMatchObject({ ok: true, id: "n1" });
+  expect(log.some((l) => l.startsWith("add ") && l.endsWith(" co-test"))).toBe(true);
+  expect(fetched).toEqual([]);
 });
 
 it("정본을 정하지 않으면 원천 키가 없을 때 원천이 없다", () => {
