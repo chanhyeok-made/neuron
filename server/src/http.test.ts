@@ -129,6 +129,11 @@ describe("느린 부름 로그", () => {
       .toBe("neuron: 느림 GET /v1/items 200 1266ms 머리 1258ms 열쇠 3ms 읽기 241ms 압축 1010ms org=org-a");
   });
 
+  it("부른 쪽을 org 뒤에 적는다", () => {
+    expect(slowLine("POST", "/v1/store?op=read", 200, 1100, "org-a", true, 1100, [["저장", 1090]], { waiting: 0, busy: 1 }, "agent-a"))
+      .toBe("neuron: 느림 POST /v1/store?op=read 200 1100ms 머리 1100ms 저장 1090ms 풀 대기 0 씀 1 org=org-a by=agent-a");
+  });
+
   it("받을 때 풀이 붐볐으면 기다린 부름 수와 쓰는 연결 수를 단계 뒤에 적는다", () => {
     expect(slowLine("POST", "/v1/store", 200, 1500, "org-a", true, 1500, [["열쇠", 900]], { waiting: 7, busy: 10 }))
       .toBe("neuron: 느림 POST /v1/store 200 1500ms 머리 1500ms 열쇠 900ms 풀 대기 7 씀 10 org=org-a");

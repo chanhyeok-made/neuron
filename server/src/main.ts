@@ -49,7 +49,9 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     return;
   }
   if (cmd === "serve") {
-    const sql = openPostgres(url);
+    // 앱 풀은 연결 20개: 10개일 때 한 파드에 몰린 원천 읽기(1초에 30여 건)가 풀 차례를 기다려 1초를 넘었다(12-21 18:33Z·19:37Z, 느림 67건 중 39건이 대기>0·씀 10).
+    // DB 연결 상한(Postgres 기본 max_connections 100) 안에서 파드 둘이 겹쳐 떠도(배포 사이) 40+마이그레이션 1이다
+    const sql = openPostgres(url, { max: 20 });
     // 새 조직의 첫 받는 줄(NEURON_FIRST_RECEIPTS, JSON)은 배포 값: 모양이 틀리면 뜨지 않는다
     // Emer 조직(/org)은 전화망 발급자에 있다(조직 정본 걸음 4): 판정 때 주인을 읽는다
     const d = door(sql, { firstReceipts: firstReceiptsIn(process.env.NEURON_FIRST_RECEIPTS), emer: fetchOrgReader(process.env.NEURON_EMER_URL ?? PHONE_ISSUER),

@@ -260,8 +260,8 @@ export const SLOW_MS = 1000;
  * steps: 머리 전에 잰 단계(열쇠·읽기·압축)마다 든 때. 머리에서 단계 합을 빼면 단계 밖(차례 기다림·직렬화)에 든 때다:
  * 파드가 한창 돌 때 items·links가 함께 1초를 넘은 것(2026-12-17 10:01Z·16:23Z)을 로그만으로 가리지 못해서 단다
  */
-export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean, head?: number, steps: readonly (readonly [string, number])[] = [], pool?: PoolLoad) =>
-  `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${head === undefined ? "" : ` 머리 ${Math.round(head)}ms`}${steps.map(([n, t]) => ` ${n} ${Math.round(t)}ms`).join("")}${pool ? ` 풀 대기 ${pool.waiting} 씀 ${pool.busy}` : ""}${org ? ` org=${org}` : ""}`;
+export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean, head?: number, steps: readonly (readonly [string, number])[] = [], pool?: PoolLoad, by?: string) =>
+  `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${head === undefined ? "" : ` 머리 ${Math.round(head)}ms`}${steps.map(([n, t]) => ` ${n} ${Math.round(t)}ms`).join("")}${pool ? ` 풀 대기 ${pool.waiting} 씀 ${pool.busy}` : ""}${org ? ` org=${org}` : ""}${by ? ` by=${by}` : ""}`;
 
 /** 데우기: 항목 목록 글을 짓고 gzip까지 해 둔다(부르는 길과 같은 사본에). 새 파드는 이것을 마친 뒤에 /healthz가 준비됨을 낸다 */
 export async function warmItems(d: Door): Promise<number> {
@@ -280,12 +280,14 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
     const pool = load?.();
     let path = "?";
     let org: string | undefined;
+    // 느림 줄에 부른 쪽(번호·계정·문 열쇠)을 적는다: 풀을 다 쥔 몰림(12-21 18:33Z 1초에 30여 건)을 누가 일으켰나를 org만으로는 못 가렸다
+    let by: string | undefined;
     let head: number | undefined;
     const steps: [string, number][] = [];
     const step = async <T>(name: string, p: () => Promise<T>): Promise<T> => { const t = performance.now(); try { return await p(); } finally { steps.push([name, performance.now() - t]); } };
     const writeHead = res.writeHead;
     res.writeHead = function (this: ServerResponse, ...a: Parameters<ServerResponse["writeHead"]>) { head ??= performance.now() - t0; return writeHead.apply(this, a); } as ServerResponse["writeHead"];
-    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done, head, steps, pool)); };
+    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done, head, steps, pool, by)); };
     res.once("finish", end(true));
     res.once("close", () => { if (!res.writableFinished) end(false)(); });
     try {
@@ -313,6 +315,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         return send(res, 401, login ? { error: caller, login: LOGIN_PATH, ...found, ...(orgs.length ? { orgs } : {}) } : { error: caller });
       }
       org = caller.org;
+      by = caller.number ?? caller.who ?? (caller.door !== undefined ? `door:${caller.door}` : undefined);
       // 부르는 쪽 한도: 조직·계정·범위마다 센다(한 조직의 쏟는 부름이 다른 조직을 늦추지 않게)
       {
         const t = counted.take(`c:${caller.org}\u0000${caller.who ?? ""}\u0000${caller.scope ?? ""}`, rate.limits.caller.perMinute, Date.now());
