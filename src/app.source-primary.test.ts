@@ -4,7 +4,7 @@
  * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { declaredDocsFor, noKeySay, proposalsFor, sourceAdminFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourceBlocked, useSourcePrimary, type SourcePrimary } from "./app";
+import { declaredDocsFor, noKeySay, portsFor, proposalsFor, sourceAdminFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourceBlocked, useSourcePrimary, type SourcePrimary } from "./app";
 import { sources } from "./assembly";
 import type { SourceStore } from "./setup/domain/source-schema";
 
@@ -114,6 +114,14 @@ describe("정본 neuron에 닿을 길이 없으면(막힘)", () => {
     expect(sourceStoreFor(S, "home1", env)).toBeNull();
     expect(sourceAdminFor(S, env)).toBeNull();
     expect(noKeySay(S, "원천")).toBe("neuron 길 없음");
+    expect(fetched).toEqual([]);
+  });
+
+  it("문서 읽기는 선언의 키 칸이 없다고 하지 않고 막은 까닭으로 실패한다(옛 새 판 받기 워크플로가 NEURON_KEY를 넘기지 않던 때)", async () => {
+    stubFetch();
+    useSourceBlocked("neuron 길 없음: NEURON_KEY를 줘요");
+    const r = await portsFor("/tmp", {}).docs(S)!.read("d");
+    expect(r).toEqual({ ok: false, error: "neuron 길 없음: NEURON_KEY를 줘요", cause: "missing" });
     expect(fetched).toEqual([]);
   });
 });

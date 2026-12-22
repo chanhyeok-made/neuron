@@ -215,6 +215,10 @@ export function portsFor(root: string, env: Env, onRead?: (r: Awaited<ReturnType
     // dna 꾸러미 루트(src/app.ts의 한 겹 위)의 package.json, 그리고 조직이 싣는 꾸러미 사본(문이 받은 뿌리: 전역 사본 intents/·스킬 선반)을 키 없이 읽는다
     bundled: bundledFiles(),
     docs: (s) => {
+      // 정본 neuron 길이 없어 막힌 원천은 "원천 키(선언의 키 칸)가 없어요"가 아니라 막은 까닭(NEURON_KEY를 달라는 말)으로 실패한다:
+      // 옛 새 판 받기 워크플로가 NEURON_KEY를 넘기지 않아 이식한 저장소가 선언의 원천 키를 찾아 헤맸다(2026-12-22, 전화 대화 bd17d6a081aaf748a944)
+      const blockedWhy = sourceBlocked(s);
+      if (blockedWhy) return { read: async () => ({ ok: false as const, error: blockedWhy, cause: "missing" as const }) };
       const d = ledgeredDocs(observedDocs(sourceDocsFor(s, env), onRead), env[START_LEDGER_ENV]);
       // 키 없이 도는 원천(keyEnv 없음)은 붙일 키가 없다: 네트워크 시크릿을 보라는 말을 달지 않는다
       if (!d || !s.keyEnv || env[s.keyEnv]) return d;
