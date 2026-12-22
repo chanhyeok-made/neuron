@@ -158,12 +158,11 @@ export function emerCopy(sql: Sql, asOrg: AsOrg, reader?: OrgReader, onCopied?: 
       return out;
     },
     /**
-     * 조직을 Emer 조직에 잇는다(서비스 열쇠만). 잇기 전에 assertion(그 Emer 조직 구성원의 전화망 확인표)으로 조직을 읽어 사본과 맞대고,
+     * 조직을 Emer 조직에 잇는다(누가 잇나는 문이 mayLinkEmer로 먼저 정한다). 잇기 전에 assertion(그 Emer 조직 구성원의 전화망 확인표)으로 조직을 읽어 사본과 맞대고,
      * 번호 있는 지금 구성원 가운데 Emer 조직에 없는 이가 있으면 그 목록을 내고 잇지 않는다(이으면 그 줄·역할·열쇠가 걷히기 때문이다).
      * 모두 있으면 이으면서 같은 잠금 안에서 사본을 맞춘다
      */
     async link(c: Caller, emer: string, assertion?: string): Promise<{ ok: true } | { ok: false; blocked: true; reason: string; missing?: { who: string; number: string }[] }> {
-      if (c.who !== undefined || c.scope !== undefined) return { ok: false, blocked: true, reason: "Emer 조직 잇기는 조직의 서비스 열쇠로만 해요" };
       if (!EMER_ORG_ID.test(emer)) return { ok: false, blocked: true, reason: `Emer 조직 id 모양이 아니에요: ${emer}` };
       const [taken] = await sql.tx((s) => s.query<{ org: string | null }>("select neuron_org_of_emer($1) as org", [emer]));
       if (taken?.org && taken.org !== c.org) return { ok: false, blocked: true, reason: "그 Emer 조직은 다른 neuron 조직에 이어져 있어요" };

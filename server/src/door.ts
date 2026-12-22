@@ -26,7 +26,7 @@ import { type BundleCopy, type BundleOut, FILE_KIND, type FileSource, type First
 import type { Fill } from "./fill";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
-import { firstPath, type Me, orgActs, orgRole } from "./me";
+import { firstPath, mayLinkEmer, type Me, orgActs, orgRole } from "./me";
 import { planUse, plans, RENDER_DAYS } from "./plan";
 import { ORG_SCOPE, type Role } from "./policy";
 import { type Caller, DOOR_ONLY, ID, NUMBER, READ_ONLY, Refused, WHO } from "./shapes";
@@ -675,9 +675,15 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       if (await emer.gone(org_id)) return { ok: false, reason: GONE };
       return { ok: true, caller: { org: org_id, who, number: a.number, kind: a.kind, ...(a.conv ? { conv: a.conv } : {}), ...(a.peer ? { peer: a.peer } : {}), ...(a.scope === "read" ? { readOnly: true as const } : {}), ...(token ? { assertion: token } : {}) } };
     },
-    /** 이 조직을 Emer 조직에 잇는다(서비스 열쇠만, 조직 정본 걸음 4): 이으면 구성원 사본은 확인표가 맞추고 주인 판정은 Emer에서 그때 읽는다 */
-    linkEmerOrg(c: Caller, emerOrg: string, assertion?: string) {
-      return emer.link(c, emerOrg, assertion);
+    /**
+     * 이 조직을 Emer 조직에 잇는다(조직 정본 걸음 4): 이으면 구성원 사본은 확인표가 맞추고 주인 판정은 Emer에서 그때 읽는다.
+     * 누가 잇나는 mayLinkEmer 하나가 정한다(서비스 열쇠나 주인·admin 구성원). Emer 조직을 읽을 확인표를 따로 주지 않으면 부르는 쪽의 확인표로 읽는다
+     */
+    async linkEmerOrg(c: Caller, emerOrg: string, assertion?: string) {
+      const role = c.who === undefined ? null : await asOrg(c.org, (s) => roleOf(s, c.org, c.who!));
+      if (!mayLinkEmer({ scoped: c.scope !== undefined || c.door !== undefined, readOnly: c.readOnly === true, who: c.who ?? null, kind: c.kind ?? null, role }))
+        return { ok: false as const, blocked: true as const, reason: "Emer 조직 잇기는 조직의 서비스 열쇠나 주인·admin 구성원(읽기만 받은 확인표가 아닌)이 해요" };
+      return emer.link(c, emerOrg, assertion ?? c.assertion);
     },
     /** 사람 로그인의 userinfo orgs 줄과 사본이 GET /org/{id}에서 읽은 판을 맞댄다(이은 조직만) */
     compareLoginOrgs(claims: readonly OrgClaim[]) {

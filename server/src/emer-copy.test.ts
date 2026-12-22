@@ -54,6 +54,30 @@ it("잇기는 Emer 조직을 읽어 맞대고, Emer에 없는 번호 있는 구�
   expect((await d.me({ org: o2 })).org).toMatchObject({ emer: "e2" });
 });
 
+it("웹에서 만든 조직(서비스 열쇠 없음)은 주인·admin 구성원이 자기 확인표로 잇는다: edit·읽기만 받은 확인표·사람 세션(확인표 없음)은 못 한다", async () => {
+  const f = await d.foundOrg(N2, "웹에서 만든 조직");
+  if (!f.ok) throw new Error(f.reason);
+  const o2 = f.org;
+  expect(await d.putMember({ org: o2 }, "bot", "agent", [{ scope: "", role: "edit" }])).toMatchObject({ ok: true });
+  expect(await d.memberNumber({ org: o2 }, "bot", N3)).toEqual({ ok: true });
+  next2 = { ok: true, org: { id: "e2", name: "n", members_rev: 3, members: [{ number: N2, role: "owner", kind: "person" }, { number: N3, role: "admin", kind: "agent" }] } };
+  const bot = async (scope: "write" | "read") => {
+    const r = await d.callerOfAssertion({ number: N3, kind: "agent", scope }, undefined, TOK);
+    if (!r.ok) throw new Error(r.reason);
+    return r.caller;
+  };
+  expect(await d.linkEmerOrg(await bot("write"), "e2")).toMatchObject({ ok: false, blocked: true, reason: expect.stringContaining("주인·admin") });
+  expect(await d.putMember({ org: o2 }, "bot", "agent", [{ scope: "", role: "admin" }])).toMatchObject({ ok: true });
+  expect(await d.linkEmerOrg(await bot("read"), "e2")).toMatchObject({ ok: false, blocked: true });
+  // 로그인한 사람 주인은 Emer를 읽을 확인표가 없어 읽지 않고 잇지 않는다(까닭을 말한다)
+  expect(await d.linkEmerOrg({ org: o2, who: "owner", number: N2, kind: "person" }, "e2")).toMatchObject({ ok: false, blocked: true, reason: expect.stringContaining("확인표") });
+  expect(reads).toBe(0);
+  // admin 에이전트는 따로 주지 않아도 제 확인표로 Emer를 읽고 잇는다
+  expect(await d.linkEmerOrg(await bot("write"), "e2")).toEqual({ ok: true });
+  expect(reads).toBe(1);
+  expect((await d.me({ org: o2 })).org).toMatchObject({ emer: "e2" });
+});
+
 it("잇기 전에 Emer에 없는 구성원은 서비스 열쇠로 빼고 이을 수 있다: 번호 줄·역할·열쇠를 걷고, 이은 뒤에는 빼지 않는다", async () => {
   const f = await d.foundOrg(N2, "뺄 구성원이 있는 조직");
   if (!f.ok) throw new Error(f.reason);

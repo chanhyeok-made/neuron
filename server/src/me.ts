@@ -56,3 +56,14 @@ export function orgActs(f: ActsFacts): OrgActs {
   if (f.scoped) return { export: false, erase: false };
   return { export: f.who === null || f.role === "owner", erase: f.who !== null && f.kind === "person" && f.role === "owner" };
 }
+
+/**
+ * 조직을 Emer 조직에 이을 수 있나: 서비스 열쇠(계정 없음)나 조직 주인·admin 구성원. 범위 열쇠와 읽기만 받은 확인표는 못 한다.
+ * 웹에서 만든 조직은 서비스 열쇠 없이 시작하므로, 주인이 admin으로 들인 에이전트가 자기 확인표(그 Emer 조직 구성원임을 보인다)로 잇는다(2026-12-22 회사 조직, 대화 16cac9ff149e48c89325).
+ * 구성원을 다루는 일이라 초대(invitable)와 같은 높이(owner·admin)에 둔다
+ * @intent principle:code.server-judges@1 principle:code.same-check@1
+ */
+export function mayLinkEmer(f: ActsFacts & { readOnly: boolean }): boolean {
+  if (f.scoped || f.readOnly) return false;
+  return f.who === null || f.role === "owner" || f.role === "admin";
+}
