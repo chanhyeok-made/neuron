@@ -1,0 +1,38 @@
+/** @intent principle:meta.versioned@2 */
+import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { RENAMED_ENV, takeNewEnvNames } from "./env-names";
+import { TAKE_NEW_ENV } from "../setup/domain/script";
+
+describe("takeNewEnvNames", () => {
+  it("새 이름 값을 옛 이름으로 옮기고 새 이름은 지운다. 둘 다 있으면 옛 이름, 목록 밖은 그대로", () => {
+    const env: Record<string, string | undefined> = { NEURON_HOME: "/n", NEURON_ORG: "x", DNA_ORG: "y", NEURON_KEY: "k", NEURON_SESSION_CONFIG: "" };
+    takeNewEnvNames(env, ["DNA_HOME", "DNA_ORG", "DNA_SESSION_CONFIG"]);
+    expect(env).toEqual({ DNA_HOME: "/n", DNA_ORG: "y", NEURON_KEY: "k", DNA_SESSION_CONFIG: "" });
+  });
+
+  it("조직 값은 새 이름으로 받지 않는다: 자리가 뗀 DNA_ORG_CHANGE를 NEURON_ORG_CHANGE가 되살리지 않게(3단계에 자리와 함께)", () => {
+    const env: Record<string, string | undefined> = { NEURON_ORG: "/o.json", NEURON_ORG_CHANGE: "1" };
+    takeNewEnvNames(env, RENAMED_ENV);
+    expect(env).toEqual({ NEURON_ORG: "/o.json", NEURON_ORG_CHANGE: "1" });
+  });
+
+  it("만든 스크립트의 입구 조각은 스스로 돈다", () => {
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e", `${TAKE_NEW_ENV}\nconsole.log(JSON.stringify([process.env.DNA_HOME ?? null, process.env.NEURON_HOME ?? null]));`], {
+      env: { PATH: process.env.PATH, NEURON_HOME: "/n" }, encoding: "utf8",
+    });
+    expect(JSON.parse(out)).toEqual(["/n", null]);
+  });
+
+  // 새 환경 변수 이름(DNA_*)을 더하고 목록에 빠뜨리면 바깥이 새 이름으로 준 값을 조용히 못 읽는다
+  it("src의 환경 변수 이름 상수(…_ENV = \"DNA_…\")는 모두 목록에 있다(NPM 토큰·Actions 비밀·조직 값은 3단계에서 따로)", () => {
+    const apart = new Set(["DNA_NPM_TOKEN", "DNA_APP_ID", "DNA_APP_KEY", "DNA_ORG", "DNA_ORG_CHANGE"]);
+    const files = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : /\.ts$/.test(n) && !/\.test\.ts$/.test(n) ? [p] : []; });
+    const named = new Set<string>();
+    for (const f of files(join(__dirname, ".."))) for (const m of readFileSync(f, "utf8").matchAll(/(?:_ENV\s*=|binEnv:|Env:)\s*"(DNA_[A-Z0-9_]+)"|env(?:\.|\[")(DNA_[A-Z0-9_]+)/g)) named.add(m[1] ?? m[2]!);
+    const missing = [...named].filter((n) => !apart.has(n) && !(RENAMED_ENV as readonly string[]).includes(n));
+    expect(missing).toEqual([]);
+  });
+});

@@ -15,7 +15,7 @@ import type { ExecutionBinding, Facts } from "../domain/facts";
 import type { DnaModule, Need } from "../domain/module";
 import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
-import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, keyProbeFunctions, keyProbeRuntime, SESSION_CONFIG_NOW_RUNTIME, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
+import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, TAKE_NEW_ENV, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, keyProbeFunctions, keyProbeRuntime, SESSION_CONFIG_NOW_RUNTIME, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
 import { CLAUDE_EVENTS, HOOK_BUDGET_ENV, HOOK_DEADLINE_ENV, HOOK_IO_FUNCTIONS } from "../domain/hook-io";
 import { HARNESS_ENV, harnessOf } from "../../contracts/harness";
 import { notDatabase, shapeNeeds } from "../domain/source-shape";
@@ -165,6 +165,7 @@ export function sessionScript(c: DnaConfig, place?: string, execution?: Executio
 // dream [--max <n>]: 몰아서 돌아보기가 작업 흔적과 대조할 메모리 행 차례(읽기만) · confirm <행 id> "<근거>": 대조해 맞은 사실을 확인함으로 · forget <행 id>…: 끝난 사실을 새 줄 없이 대체됨으로(지우지 않는다)
 // show <행 id>: 사실은 본문, 묶음은 본문과 그 안 사실들 · migrate: 문서인 메모리를 데이터베이스로 옮기고 빠진 칸을 더한다(여러 번 돌려도 같다) · mirror: Claude 자기 메모리에 쓴 사실을 옮긴다
 const { argv, env, exit, stdout, stderr, execPath } = globalThis['process'];
+${TAKE_NEW_ENV}
 ${PROXY_RESPAWN}
 const Clock = globalThis['Date'];
 const C = ${JSON.stringify(conf)};

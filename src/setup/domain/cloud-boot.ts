@@ -16,7 +16,7 @@ import { CLAUDE_HOOK_EVENTS } from "./hook-io";
 import { LAUNCH_BEFORE, LAUNCH_PACKAGE, launchPackageOf, PIN_VERSION, readVersion, VERSION_ENV } from "./pin";
 import { registryArgs } from "./launcher";
 import { DNA_REGISTRY, NO_REGISTRY } from "./update";
-import { deviceHomeOf, embedFunctions, embedValues } from "./script";
+import { deviceHomeOf, embedFunctions, embedValues, TAKE_NEW_ENV } from "./script";
 import { PRODUCT } from "../../contracts/dna-package";
 
 /** 씨앗의 표시(판 표시가 없어 deviceRevOf가 0으로 읽는다: hoist가 늘 덮어쓴다) */
@@ -45,6 +45,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { argv, env, stdout, stderr } from 'node:process';
+${TAKE_NEW_ENV}
 ${embedValues({ DISPATCH_FILE: DEVICE_DISPATCH_FILE, EVENTS: CLAUDE_HOOK_EVENTS, LAUNCH_PACKAGE, LAUNCH_BEFORE, VERSION_ENV, PIN_VERSION, DNA_REGISTRY, NO_REGISTRY, BOOT_COMMAND, FAILED: BOOT_FAILED_FILE, MARK: CLOUD_BOOT_MARK, SEED_LOCK: SEED_LOCK_DIR, STALE_MS: SEED_LOCK_STALE_MS })}
 ${embedFunctions([deviceCommand, deviceSettingsOf, deviceHomeOf, claudeLinesOf, registryArgs, readVersion, launchPackageOf])}
 const home = deviceHomeOf(env, homedir()), self = join(home, DISPATCH_FILE), failed = join(home, FAILED);

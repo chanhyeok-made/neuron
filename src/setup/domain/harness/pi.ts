@@ -18,7 +18,7 @@
  * 부탁: 조정 2026-11-17 대화 1a9b51fefeb44fc835d8, 싣는 길은 lattice와 대화 4b5b9d2d905eca6dcca4(PI_CODING_AGENT_DIR만 읽고 자리를 짐작하지 않는다)
  * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
  */
-import { DISPATCH_TIMEOUT, embedFunctions, factsOfClaudeShape, HARNESS_ENV, type HarnessRuntime, type HarnessScript, type HookShape, inputOfClaudeShape, outputOfClaudeShape, PLACE_DIR, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
+import { DISPATCH_TIMEOUT, embedFunctions, TAKE_NEW_ENV, factsOfClaudeShape, HARNESS_ENV, type HarnessRuntime, type HarnessScript, type HookShape, inputOfClaudeShape, outputOfClaudeShape, PLACE_DIR, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
 import { AGENTS_OVERRIDE } from "./codex";
 import { PRODUCT } from "../../../frame";
 
@@ -131,6 +131,7 @@ export function piExtensionScript(): string {
   return `// neuron이 만든 pi 확장(손으로 고치지 않아요, install-hooks가 판마다 덮어써요): pi 이벤트마다 neuron 기기 디스패처를 불러 지킴을 돌려요
 import { spawn } from 'node:child_process';
 const P = globalThis['process'], later = globalThis['setTimeout'];
+${TAKE_NEW_ENV}
 const DISPATCHER = ${PI_DISPATCHER_SLOT};
 const NODE = ${PI_NODE_SLOT};
 const TIMEOUT_MS = ${DISPATCH_TIMEOUT * 1000};

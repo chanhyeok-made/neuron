@@ -10,7 +10,7 @@ import type { ExecutionBinding } from "./facts";
 import { PRODUCT } from "../../contracts/dna-package";
 import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PIN_VERSION, readVersion, SESSION_LAUNCHER_FILE, VERSION_ENV } from "./pin";
 import { DNA_REGISTRY, NO_REGISTRY } from "./update";
-import { embedFunctions, embedValues } from "./script";
+import { embedFunctions, embedValues, TAKE_NEW_ENV } from "./script";
 import { DNA_STAMP } from "./stamp";
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";
 
@@ -73,6 +73,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const { argv, env, execPath, exit, platform, stderr } = globalThis['process'];
+${TAKE_NEW_ENV}
 ${embedValues({ VERSION_ENV, PIN_VERSION, LAUNCH_PACKAGE, LAUNCH_BEFORE, INSTALLED_NAMES, PRODUCT, PACKAGE_DIR_ENV, BIN_FILES })}
 ${embedValues({ DNA_REGISTRY, NO_REGISTRY })}
 ${embedFunctions([readVersion, launchPackageOf, authFailed, registryArgs, npmUserConfig, isDnaPackageName, packageDirProblem, ...HOOK_RUN_FUNCTIONS])}

@@ -5,6 +5,7 @@ const sessionConfigOf = parseSessionConfig; // 생성 스크립트에는 함께 
  * @intent principle:code.one-implementation@1
  */
 import { HOOK_BUDGET_ENV, HOOK_DEADLINE_ENV } from "./hook-io";
+import { RENAMED_ENV, takeNewEnvNames } from "../../contracts/env-names";
 import type { HarnessRuntime } from "../../contracts/harness";
 import type { KeyProbe, SourceWire } from "../../contracts/source";
 
@@ -28,6 +29,14 @@ export function stateHomeOf(env: Readonly<Record<string, string | undefined>>, h
  * 환경 변수가 먼저다. 파일 이름은 키 이름(원천 종류가 프로젝트 이름으로 짓는다, 금고 이름과 같다)
  */
 export const deviceKeyFile = (keyName: string): string => `keys/${keyName}`;
+
+/**
+ * 만든 스크립트의 입구 조각: 새 이름(NEURON_*) 환경 변수를 안쪽 이름(DNA_*)으로 옮긴다(contracts/env-names 한 곳). import 줄 바로 뒤, env를 읽기 전에 둔다.
+ * 블록 안에 싣는다: 스크립트가 따로 옮겨 실은 함수·__name과 이름이 겹치지 않게
+ * @until 2027-03-31 3단계에서 contracts/env-names와 함께 걷는다
+ */
+export const TAKE_NEW_ENV = `// 새 이름(NEURON_*) 환경 변수를 안쪽 이름(DNA_*)으로 옮긴다(${"contracts/env-names"})
+{ const __name = (f) => f; ${String(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(RENAMED_ENV)}); }`;
 
 /**
  * 세션 프록시 다시 돌기: 네트워크 시크릿은 세션 프록시(HTTPS_PROXY)를 거친 요청에만 붙는다. node의 fetch는 그 변수를 보지 않아 프록시를 건너뛰므로(2026-11-02 401),

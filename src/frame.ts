@@ -25,6 +25,7 @@ import { setupSourceLookups } from "./setup/adapters/sources";
 import { type DnaConfig, type DnaDeclaration, declarationOf } from "./setup/domain/config";
 import { orgBoot, orgNote, orgSourceBad, PACKAGED_FROM } from "./setup/domain/org-given";
 import { PRODUCT } from "./contracts/dna-package";
+import { RENAMED_ENV, takeNewEnvNames } from "./contracts/env-names";
 
 // ── 입구·조립: 무엇을 끼웠는지(src/assembly.ts)와 그것을 두는 것
 export { installAssembly } from "./assembly";
@@ -70,7 +71,7 @@ export { HARNESS_ENV, HARNESS_ID, type Harness, type HarnessRuntime, type Harnes
 export { PLACE_DIR } from "./contracts/place";
 export { FORMER_PRODUCT, PRODUCT } from "./contracts/dna-package";
 export { readVersion, type HarnessProbe } from "./contracts/selftest";
-export { embedFunctions, type HarnessScript } from "./setup/domain/script";
+export { embedFunctions, TAKE_NEW_ENV, type HarnessScript } from "./setup/domain/script";
 export { HARNESS_MODULE_CONTRACT, type HarnessModule, type HarnessParts } from "./harness-module";
 export { hoistFree } from "./setup/domain/hook-settings";
 export type { AgentAdapter } from "./setup/domain/agent";
@@ -197,6 +198,7 @@ async function loadHarnessModules(pointers: readonly string[], root: string): Pr
 
 /** 명령의 입구: 문을 열고 이 실행의 인자(process.argv)로 명령 하나를 돌린다 */
 export async function runCli(entry: CliEntry): Promise<void> {
+  takeNewEnvNames(process.env, RENAMED_ENV); // 새 이름(NEURON_*) 환경 변수를 안쪽 이름으로, 조직 값(DNA_ORG)을 읽기 전에
   const { note, unset } = await openDoor(entry);
   // start: 처음 쓰는 사람의 한 명령(집·조직 값 파일·프로젝트). 자기 조직 값 파일을 쓰고 읽으니 문이 고른 조직 값과 상관없이 돈다(start.ts)
   if (process.argv[2] === "start") { const { runStart, startArgsOf } = await import("./start"); return runStart(startArgsOf(process.argv.slice(2))); }

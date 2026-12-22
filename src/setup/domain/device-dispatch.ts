@@ -10,7 +10,7 @@ import { blockOf, DISPATCH_TIMEOUT, mergeHookOutputs } from "./hook-dispatch";
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";
 import { hookSuppliersProblem } from "../../contracts/hook-suppliers";
 import { sessionConfigOf } from "../../contracts/session-config";
-import { embedFunctions, embedValues } from "./script";
+import { embedFunctions, embedValues, TAKE_NEW_ENV } from "./script";
 import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/dna-package";
 
@@ -26,7 +26,7 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 23;
+export const DEVICE_DISPATCH_REV = 24;
 
 
 /** 사용자 설정에 다는 명령 글(순수, 판과 상관없이 늘 같다): 절대 경로를 박아 훅이 다른 사용자로 돌아도 찾는다. 끝 표시는 저장소 훅이 비키는 표시(DISPATCH_MARK) */
@@ -97,6 +97,7 @@ export function deviceDispatcherScript(bound?: { place: string; entry: string })
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { argv, env, execPath, stdout } from 'node:process';
+${TAKE_NEW_ENV}
 ${embedValues({ SESSION_CONFIG_ENV: "DNA_SESSION_CONFIG", PLACE_ENTRIES })}
 ${embedFunctions([hookSuppliersProblem, sessionConfigOf, placesOf, placeFileOf, placeCall, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
 const [harness = "", event = "", bg = ""] = argv.slice(2);

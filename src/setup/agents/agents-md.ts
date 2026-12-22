@@ -6,7 +6,7 @@
  * 커밋한 AGENTS.md에 사람이 쓴 것을 앞에 두고 dna 구간을 붙인다. 커밋한 AGENTS.md는 사람이 쓴 것만 남긴다.
  * Codex엔 CLAUDE_PROJECT_DIR가 없어서 저장소 뿌리(git)로 들어가 그 변수를 두고 돈다. 다른 도구의 훅·권한은 사용자 설정이라 세우지 않는다
  */
-import { CALL_OBSERVATION_ALLOWANCE_ENV, CALL_OBSERVATION_CALLER_FUNCTIONS, CALL_OBSERVATION_CONTEXT_ENV, hookRoot, type AgentAdapter, type AgentSetup, blockOf, DISPATCH_TIMEOUT, type DispatchTable, dropBlock, HOOK_ENDS_ENV, HOOK_ENDS_KEY, editJson, embedFunctions, HARNESS_ENV, HOOK_FILE, hookIdOf, HOOK_RUN_FUNCTIONS, type HookEntry, type HookShape, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, mergeHookOutputs, pickHooks, renderSections, retireInstructions, setBlock, settingsHooks, skillPlacement, splitManaged } from "../../frame";
+import { CALL_OBSERVATION_ALLOWANCE_ENV, CALL_OBSERVATION_CALLER_FUNCTIONS, CALL_OBSERVATION_CONTEXT_ENV, hookRoot, type AgentAdapter, type AgentSetup, blockOf, DISPATCH_TIMEOUT, type DispatchTable, dropBlock, HOOK_ENDS_ENV, HOOK_ENDS_KEY, editJson, embedFunctions, TAKE_NEW_ENV, HARNESS_ENV, HOOK_FILE, hookIdOf, HOOK_RUN_FUNCTIONS, type HookEntry, type HookShape, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, mergeHookOutputs, pickHooks, renderSections, retireInstructions, setBlock, settingsHooks, skillPlacement, splitManaged } from "../../frame";
 import { AGENTS_OVERRIDE, CODEX_HOOKS_FILE } from "../domain/harness/codex";
 import { PRODUCT } from "../../frame";
 
@@ -85,6 +85,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { argv, env, stdout } from 'node:process';
+${TAKE_NEW_ENV}
 
 const Clock = globalThis['Date'];
 const TABLE = ${JSON.stringify(table)};

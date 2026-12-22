@@ -96,6 +96,7 @@
 
 - `HarnessProbe`, `readVersion` — 하네스 점검의 계약과 판 읽기예요.
 - `HarnessScript`, `embedFunctions` — 입구 스크립트의 계약이에요. 스스로 완결된 함수를 스크립트 글에 실어요.
+- `TAKE_NEW_ENV` — 입구 스크립트의 첫 조각이에요. 새 이름(`NEURON_*`) 환경 변수를 안쪽 이름(`DNA_*`)으로 옮겨요(3단계에서 걷어요).
 - `HARNESS_MODULE_CONTRACT`, `HarnessModule`, `HarnessParts` — 꾸러미를 다시 굽지 않고 조직 값 `harnesses`로 끼우는 바깥 하네스 모듈의 계약 판과 모양이에요. 모듈은 이 문을 `of(door)`로 받아요(계약 글의 "바깥 하네스 모듈").
 - `hoistFree` — 옮긴 훅 명령에서 건너뛰기 앞머리를 떼요. 하네스 표 한 줄의 `bare`가 이것이에요.
 - `HARNESS_ENV`, `ToolKind`, `TurnLog` — 하네스가 저를 밝히는 환경 변수, 도구 갈래, 차례 기록이에요.
