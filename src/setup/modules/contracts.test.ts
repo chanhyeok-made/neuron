@@ -12,7 +12,7 @@ import { contractsModule } from "./contracts";
 
 const TABLE = "16895883-1546-40a1-8f84-ffbab39fef1a";
 const rows = [
-  { id: "r-phone", title: "전화망", values: { 주인: "a1", "속한 프로젝트": "post-box" } },
+  { id: "r-phone", title: "전화망", values: { 주인: "a1", "속한 프로젝트": "post-box", "옛 이름": "우편함" } },
   { id: "r-orchard", title: "Orchard", values: { 주인: "a1", "속한 프로젝트": "post-box", "기대는 제품": "전화망" } },
   { id: "r-grav", title: "goalbook", values: { 주인: "g1", "속한 프로젝트": "goalbook", "기대는 제품": "전화망" } },
 ];
@@ -34,6 +34,11 @@ describe("계약 선언 모듈", () => {
     expect(blocked({ 없는제품: ["src/**"] })[0]).toContain("제품 표에 없어요");
     expect(blocked({ goalbook: ["src/**"] })[0]).toContain("속하지 않아요");
     expect(blocked({ 전화망: ["lib/**"] })[0]).toContain("맞는 파일이 없어요");
+  });
+  it("옛 이름으로 적은 선언은 그 행으로 찾는다(이름을 바꿔도 선언을 쓴 저장소가 깨지지 않는다)", () => {
+    const out = contractsModule.contribute(c({ 우편함: ["src/protocol/**"] }), facts(["src/protocol/a.ts"]));
+    expect(out.needs ?? []).toEqual([]);
+    expect(JSON.parse(out.edits![0]!.next(null)).contracts).toEqual([{ product: "r-phone", name: "우편함", paths: ["src/protocol/**"] }]);
   });
   it("자기가 만든 contracts.json만 맞는 글롭은 맞은 것으로 치지 않는다", () => {
     expect(contractsModule.contribute(c({ 전화망: [".dna/**"] }), facts([CONTRACTS_FILE])).needs!.some((n) => n.blocks)).toBe(true);

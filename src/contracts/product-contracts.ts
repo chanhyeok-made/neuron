@@ -72,7 +72,8 @@ export function contractsJsonOf(decl: Readonly<Record<string, ContractDecl>>, ta
   for (const [name, d] of Object.entries(decl)) {
     const paths = declPaths(d);
     const owns = declOwns(d);
-    const p = table.products.find((x) => x.name === name);
+    // 옛 이름(표의 「옛 이름」 칸)으로 적은 선언도 그 행이다: 제품 이름을 바꿔도 선언을 쓴 저장소의 check가 깨지지 않게(옛 이름의 뜻, src/directory/contract.ts)
+    const p = table.products.find((x) => x.name === name || (x.former ?? []).includes(name));
     if (!p) { problems.push(`계약의 제품 "${name}"이 제품 표에 없어요: 표의 이름을 그대로 적어요(표: \`${DNA_CLI} owner <말>\`로 찾기)`); continue; }
     if (!p.projects.includes(project)) problems.push(`제품 "${name}"은 이 프로젝트(${project})에 속하지 않아요(속한 프로젝트: ${p.projects.join(", ") || "없음"}): 이 저장소가 그 제품을 담으면 조정에게 표의 "속한 프로젝트"에 더해 달라고 부탁해요`);
     for (const g of paths) if (!hits(g)) problems.push(`제품 "${name}"의 계약 경로 \`${g}\`에 맞는 파일이 없어요: 옮겼으면 선언을 고쳐요`);
