@@ -148,6 +148,21 @@ export function waysOfGiven(x: Record<string, unknown>): Record<string, unknown>
   return { ...rest, ways: [old] };
 }
 
+/**
+ * 초안 조직 값: 집(home)을 아직 세우지 않은 조직의 값. home 칸이 없고, 집을 세울 neuron 조직(neuron.url·aud·org)이 있다.
+ * 문은 초안으로는 home new만 연다(그 조직의 neuron에 집을 세워 답의 home을 얻는다). 다른 칸은 조직 값과 같은 모양이다
+ */
+export type OrgDraft = Omit<Org, "home" | "neuron"> & { neuron: { url: string; aud: string; org: string } };
+/** 초안 조직 값인가: home 칸이 없고 neuron 칸이 있는 객체(모양은 orgDraftProblems가 본다) */
+export const isOrgDraft = (x: unknown): boolean => isObj(x) && x.home === undefined && x.neuron !== undefined;
+/** 초안 조직 값의 모양 검사(순수): home 말고는 조직 값과 같은 검사, neuron.org는 꼭 있어야 한다(없으면 어느 조직에 세울지 모른다) */
+export function orgDraftProblems(x: unknown): string[] {
+  if (!isOrgDraft(x)) return ["초안 조직 값은 home 칸이 없고 neuron 칸이 있어야 해요"];
+  const bad = orgProblems(x).filter((p) => !p.startsWith("home"));
+  if (!isText(((x as { neuron?: { org?: unknown } }).neuron ?? {}).org)) bad.push("neuron.org가 없어요: 집을 세울 neuron 조직 id(GET /v1/me의 org.id)를 줘요");
+  return bad;
+}
+
 /** 조직 값의 모양 검사(순수): 틀린 칸마다 한 줄. 비면 맞다 */
 export function orgProblems(x: unknown): string[] {
   if (!isObj(x)) return ["조직 값이 객체가 아니에요"];

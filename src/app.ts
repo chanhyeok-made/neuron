@@ -26,7 +26,7 @@ import { neuronSend } from "./source/adapters/neuron-wire";
 import { type StoreAt, storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
 import { partStore } from "./setup/adapters/part-store";
 import { storeAdmin, storePartWrites } from "./setup/adapters/store-setup";
-import { assertionBearer } from "./setup/adapters/neuron-assertion";
+import { neuronAccessOf, neuronPrimaryOf, neuronStoreAtOf } from "./neuron-access";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
 import { METRIC_SINK, wireSink } from "./metrics/adapters/wire-sink";
@@ -73,33 +73,13 @@ import { placesFailure } from "./setup/domain/trusted-places";
 export { placesFailure } from "./setup/domain/trusted-places";
 import type { PlacesFailure } from "./contracts/places";
 import type { PlacesPorts } from "./setup/domain/trusted-places";
+export { NEURON_ADMIN_GUIDE } from "./neuron-access";
 export { declaredDocsFor, declaredStoreFor, homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, type SourcePrimary, type SourceSnapshots, sourceWrapped, sourceBlocked, useSourceBlocked, useSourcePrimary, useSourceSnapshots } from "./source-access";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/**
- * neuron에 드는 길(걸음 2 새 그리기 나란히): 주소와 Bearer 길을 고른다. 고르는 것은 사람이 준 것 하나뿐이고 실패하면 다른 길로 돌아가지 않는다(rule:dna.key-no-fallback).
- * - 기본: 이 자리 번호의 전화망 확인표(받는 곳·열쇠 이름은 조립의 전화기 assembly().phone.env, 받는 쪽은 조직 값 neuron.aud). neuron이 번호를 구성원으로 읽어 기록이 자리마다 남는다
- * - keyEnv를 주면(--key-env): 그 환경 변수의 서비스 열쇠. 주소는 NEURON_SERVICE_URL이 있으면 그것(로컬 서버 시험), 없으면 조직 값 neuron.url
- * 없으면 무엇이 없는지 글로(짐작해 비우지 않는다)
- * @intent rule:dna.key-no-fallback@1 principle:code.side-by-side@1 principle:data.fail-loudly@1
- */
-export function neuronAccessFor(env: Env, scope: "read" | "write", keyEnv?: string): { url: string; bearer: NeuronBearer } | { error: string } {
-  const n = ORG.neuron;
-  if (keyEnv) {
-    const url = env.NEURON_SERVICE_URL ?? n?.url, key = env[keyEnv];
-    if (!url) return { error: "NEURON_SERVICE_URL도 조직 값 neuron.url도 없어요" };
-    if (!key) return { error: `${keyEnv}가 없어요` };
-    // 주소를 바꾼 시험 서버(NEURON_SERVICE_URL)에는 조직 값의 neuron 조직이 뜻이 없어 싣지 않는다
-    return { url, bearer: bearerOfOrg(async () => key, env.NEURON_SERVICE_URL ? undefined : n?.org) };
-  }
-  if (!n) return { error: "조직 값에 neuron(주소·aud)이 없어요: 조직 값에 neuron 칸을 줘요(docs/README.md)" };
-  const names = assembly().phone.env, url = env[names.assertionUrl], key = env[names.assertionKey];
-  // 확인표 없는 문(CI·사람 손)은 서비스 열쇠 NEURON_KEY로 든다(확인표가 있으면 늘 확인표: 실패해도 열쇠로 돌아가지 않는다)
-  if ((!url || !key) && env[NEURON_KEY_ENV]) return neuronAccessFor(env, scope, NEURON_KEY_ENV);
-  if (!url || !key) return { error: `${names.assertionUrl}·${names.assertionKey}도 ${NEURON_KEY_ENV}도 없어요: 자리는 전화망 확인표 열쇠를 세션에 줘요(자리 주인에게 neuron aud 허락을 부탁해요), CI·손은 neuron 읽기 열쇠를 ${NEURON_KEY_ENV}로 줘요` };
-  return { url: n.url, bearer: bearerOfOrg(assertionBearer({ url, key, aud: n.aud, scope }), n.org) };
-}
+/** neuron에 드는 길(조직 값의 neuron으로, 몸은 neuron-access: 초안 조직 값의 home new도 같은 길을 쓴다) */
+export const neuronAccessFor = (env: Env, scope: "read" | "write", keyEnv?: string) => neuronAccessOf(ORG.neuron, env, scope, keyEnv);
 
 /** neuron 원천(읽기만): 모으기·모듈이 지금 원천과 같은 코드로 돈다 */
 export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: string } {
@@ -111,11 +91,6 @@ export function neuronDocsFor(env: Env, keyEnv?: string): DocSource | { error: s
  * neuron 원천(읽기·쓰기, 설계 95cb1896 11-2 길 A′): 원천 포트를 문서 저장 길 위에(storeSource) 짓고, 요청은 neuron 서버의 원천 길(POST /v1/store)로 보낸다.
  * 쓰기 판정과 바뀐 기록은 서버가 항목 쓰기와 같은 함수로 한다. why는 바뀐 기록에 남는 까닭이다. Bearer는 부를 때마다 받는다(확인표는 기한 전에 새로)
  */
-/** neuron 자리 짓기의 안내: neuron은 원천 키가 없고 번호의 확인표(전화망 열쇠)로 닿는다 */
-export const NEURON_ADMIN_GUIDE = {
-  renew: "neuron은 원천 키가 없어 늘릴 키가 없어요: 확인표는 자리가 기한 전에 새로 받아요",
-  newKey: "neuron은 원천 키를 만들지 않아요: 이 번호의 확인표가 neuron 쓰기(aud)를 받았는지 자리 주인에게 확인해요.",
-} as const;
 
 /**
  * 쓰기 정본 neuron(걸음 8 쓰기 넘김, 대화 e2d87d4b7d9755ca36b7): 원천 포트의 읽기·쓰기와 프로젝트 DB의 부분 쓰기를 neuron 원천 길(POST /v1/store)로 보낸다. why는 바뀐 기록의 까닭이다.
@@ -123,35 +98,14 @@ export const NEURON_ADMIN_GUIDE = {
  * 지금 원천에 그림자를 두지 않는다: 지금 원천(문서 원천)은 새 행의 id를 스스로 정해 neuron이 정한 id를 받지 못한다(principle:data.fixed-ids). 앞의 나란히 쓰기는 2026-12-18 05:11Z 뒤 어긋남 0, 읽기는 2026-12-19 04:05Z 뒤 neuron만이었다(principle:code.side-by-side)
  * @intent rule:org.source-in-neuron@1 principle:data.fixed-ids@1 principle:code.side-by-side@1
  */
-export function neuronPrimaryFor(env: Env, why: string): { primary: SourcePrimary } | { error: string } {
-  const at = neuronStoreAtFor(env, why);
-  if ("error" in at) return at;
-  const number = env[assembly().phone.env.number];
-  return {
-    primary: {
-      source: storeSource(at),
-      store: (home, read) => partStore({ home }, storePartWrites(at), read),
-      // 자리 짓기도 같은 길(키 걷기 3-3): 원천 키를 만들지 않으니, 막히면 키 대신 이 번호의 확인표 허락을 고친다
-      admin: storeAdmin(at, NEURON_ADMIN_GUIDE),
-      origin: at.at.where,
-      // 사본 자리는 neuronSeatDocsFor와 같이 neuron 주소와 이 번호로 가른다: 같은 번호면 neuron이 보이는 것이 같다
-      scope: number ? `number:${number}` : env[assembly().phone.env.assertionKey] ?? (env[NEURON_KEY_ENV] ? `key:${sha256Hex(env[NEURON_KEY_ENV]!).slice(0, 16)}` : ""),
-    },
-  };
-}
+export const neuronPrimaryFor = (env: Env, why: string) => neuronPrimaryOf(ORG.neuron, env, why);
 
 export function neuronStoreSourceFor(env: Env, why?: string, keyEnv?: string): (Source & StoreKeyInfo) | { error: string } {
   const at = neuronStoreAtFor(env, why, keyEnv);
   return "error" in at ? at : storeSource(at);
 }
 
-/** neuron 원천 길에 닿는 곳(원천 포트·프로젝트 DB 부분 쓰기가 같이 쓴다): Bearer는 부를 때마다 받는다(확인표는 기한 전에 새로) */
-function neuronStoreAtFor(env: Env, why?: string, keyEnv?: string): StoreAt | { error: string } {
-  const a = neuronAccessFor(env, "write", keyEnv);
-  if ("error" in a) return a;
-  const send: StoreSend = async (at, call, waitMs) => neuronSend({ ...at, key: await a.bearer(), conf: { ...at.conf, ...(a.bearer.org ? { org: a.bearer.org } : {}) } }, call, waitMs);
-  return { send, at: { where: a.url, conf: why ? { why } : {} }, waitMs: 0, name: "neuron 원천" };
-}
+const neuronStoreAtFor = (env: Env, why?: string, keyEnv?: string) => neuronStoreAtOf(ORG.neuron, env, why, keyEnv);
 
 /**
  * 자리 prepare가 문서를 읽는 neuron(걸음 8 읽기 넘김): inner(재기 감싸개)를 neuron 읽기 바로 위에 두고, 그 위에 지금 원천과 같은 기기 사본 층을 씌운다

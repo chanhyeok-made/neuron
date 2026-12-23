@@ -123,12 +123,14 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   "directory/door": { may: ["directory/contract", "directory/domain"] },
   "directory/index": { may: ["directory/contract", "directory/domain", "directory/door"] },
   "directory/bin": { may: ["directory/door", "data:products.json"], nodeOk: true },
-  app: { may: ["assembly", "source-access", "source/adapters", "selftest/ports", "selftest/adapters", "testaudit/domain", "testaudit/ports", "testaudit/adapters", "evals/ports", "evals/adapters", "floor/ports", "floor/adapters", "feedback/ports", "feedback/adapters", "setup/adapters", "setup/domain", "setup/ports", "tools", "tools/*", "tools/*/adapters", "contracts", "metrics/ports", "metrics/adapters"] },
+  app: { may: ["assembly", "source-access", "neuron-access", "source/adapters", "selftest/ports", "selftest/adapters", "testaudit/domain", "testaudit/ports", "testaudit/adapters", "evals/ports", "evals/adapters", "floor/ports", "floor/adapters", "feedback/ports", "feedback/adapters", "setup/adapters", "setup/domain", "setup/ports", "tools", "tools/*", "tools/*/adapters", "contracts", "metrics/ports", "metrics/adapters"] },
   cli: { may: ["app", "assembly", "home-new", "selftest/domain", "selftest/use-cases", "testaudit/domain", "testaudit/use-cases", "evals/domain", "evals/use-cases", "floor/door", "publish/door", "feedback/use-cases", "setup/domain", "setup/use-cases", "contracts", "metrics/domain", "metrics/use-cases", "metrics/mcp", "directory/index"], nodeOk: true },
   // 조립의 계약(assembly): 끼울 자리마다 무엇을 끼웠는지의 모양과 그것을 두고 읽는 전역 자리 하나. 구현·우리 층을 이름으로 모른다
   assembly: { may: ["contracts", "metrics/ports", "setup/adapters", "setup/domain", "setup/ports"] },
   // 원천에 닿는 길(키·주소·어댑터·사본): 조직 값을 읽지 않는다(app이 다시 내보낸다)
   "source-access": { may: ["assembly", "contracts", "setup/adapters", "setup/domain", "setup/ports"] },
+  // neuron에 닿는 길(확인표·열쇠·정본): 조직 값 대신 neuron 칸을 받는다(app이 조직 값으로 감싸고, 초안 조직 값의 home new는 문이 초안의 칸으로 부른다)
+  "neuron-access": { may: ["assembly", "source-access", "source/adapters", "contracts", "setup/adapters", "setup/domain"] },
   // home new: 조직 값 없이도 도는 문(조직 값을 아직 안 준 문이 이것만 연다)
   "home-new": { may: ["source-access", "contracts", "setup/domain", "setup/use-cases"], nodeOk: true },
   start: { may: ["home-new", "contracts"], nodeOk: true },
@@ -136,7 +138,7 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   // 문이 내는 것은 끼울 자리의 계약과 구현이 꼭 써야 하는 받침이다(이름 목록은 docs/frame-door.md)
   // 바깥 하네스 모듈 계약(판정은 순수): 조립의 하네스 표 모양과 하네스 계약만 안다
   "harness-module": { may: ["assembly", "contracts", "setup/domain"] },
-  frame: { may: ["assembly", "harness-module", "home-new", "start", "contracts", "source/frame", "setup/adapters", "setup/domain", "setup/ports", "metrics/ports", "metrics/domain", "evals/frame", "intent", "cli", "directory/index"], nodeOk: true },
+  frame: { may: ["assembly", "harness-module", "home-new", "neuron-access", "start", "contracts", "source/frame", "setup/adapters", "setup/domain", "setup/ports", "metrics/ports", "metrics/domain", "evals/frame", "intent", "cli", "directory/index"], nodeOk: true },
   // 우리 층의 조립 지점(our): 깐 구현(원천·세우기 어댑터)을 골라 틀의 조립 모양(assembly)으로 잇고 틀의 문(frame)에 넘긴다. 틀의 어느 층도 구현을 이름으로 가져오지 않게 고르는 곳은 여기 한 곳이다(조립 하나 our/assembly가 표마다 our의 다른 파일을 모은다)
   // 명령의 문 고르기(door: 층 표를 읽어 고르기 contracts/door에 넘긴다, door-cli: 고른 입구로 틀의 문을 연다)와 선언의 입구(index, 꾸러미 "."): 층을 이름으로 모르고 고른 문은 늦게(import()) 가져온다
   door: { may: ["contracts", "framework-names"], nodeOk: true },

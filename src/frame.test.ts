@@ -6,14 +6,17 @@
  * 조정 전화 대화 db1ba94f22412fb1663d 차례 28의 끝난 기준, 대화 76bf7680a066959c2b71 차례 37의 끝난 기준 3
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:meta.layers@4 principle:data.fail-loudly@1
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FAKE_ASSEMBLY, FAKE_ORG } from "./__fixtures__/fake-assembly";
-import { FAKE_STORE_SOURCE } from "./__fixtures__/fake-store-kind";
+import { FAKE_STORE_SOURCE, fakeMemoryStore } from "./__fixtures__/fake-store-kind";
+import { storeAnswer } from "./source/adapters/store-wire";
 import { defineConfigWith } from "./frame";
 import { PLAIN_PARTS } from "./setup/adapters/part-store";
 import { sourceStoreContract } from "./setup/adapters/__fixtures__/store-contract";
@@ -101,6 +104,57 @@ describe("조직 값을 아직 안 줌(입구의 기본값 null)", () => {
     const given = { ...FAKE_ORG, home: { ...FAKE_ORG.home, source: { kind: "file", origin: mkdtempSync(join(tmpdir(), "dna-unset-given-")) } } };
     const r = runUnset(["owner", "zzz"], { DNA_ORG: JSON.stringify(given) }).r;
     expect(r.stdout + r.stderr).toContain(`조정(${FAKE_ORG.people.coordinator})`);
+  }, 60_000);
+});
+
+describe("초안 조직 값(home 없이 neuron 조직만, 대화 8fef9ce81b4713b6cd5b 차례 1)", () => {
+  const DRAFT = fileURLToPath(new URL("./__fixtures__/draft-entry.ts", import.meta.url));
+  // 가짜 neuron: 확인표(POST /assert)와 원천 길(POST /v1/store)을 메모리 저장 하나로 답하고, 부름마다 neuron-org 머리를 적는다
+  const orgs: (string | undefined)[] = [];
+  const neuron = createServer(async (req, res) => {
+    let raw = "";
+    for await (const ch of req) raw += ch;
+    const json = (x: unknown) => res.end(JSON.stringify(x));
+    if (req.url === "/assert") return json({ token: "t", exp: new Date(Date.now() + 600_000).toISOString() });
+    orgs.push(req.headers["neuron-org"] as string | undefined);
+    const a = await storeAnswer(fakeMemoryStore({ where: "mem:draft", conf: {} }, 0), (JSON.parse(raw) as { call: never }).call);
+    return json(a.error !== undefined ? { error: a.error } : { json: a.json });
+  });
+  const draftOf = (at: string, org: string | undefined = "o-test") => JSON.stringify({ name: "KOS", people: FAKE_ORG.people, neuron: { url: at, aud: "neuron", ...(org ? { org } : {}) } });
+  /** 조직 값을 주지 않는 입구로 돌린다(조직 값 계약을 가져오면 그 입구에서 멈춘다: 초안 길이 조직 값을 읽지 않는다는 증거) */
+  const runDraft = (args: string[], at: string, org?: string) => new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
+    const cwd = repo();
+    const p = spawn(process.execPath, ["--import", TSX, DRAFT, ...args], { cwd, env: { PATH: process.env.PATH ?? "", HOME: cwd, DNA_ORG: draftOf(at, org), FAKE_ASSERTION_URL: `${at}/assert`, FAKE_ASSERTION_KEY: "seat" } });
+    let stdout = "", stderr = "";
+    p.stdout.on("data", (d) => { stdout += d; });
+    p.stderr.on("data", (d) => { stderr += d; });
+    p.on("close", (status) => done({ status, stdout, stderr }));
+  });
+  let at = "";
+  beforeAll(async () => { await new Promise<void>((r) => neuron.listen(0, "127.0.0.1", r)); at = `http://127.0.0.1:${(neuron.address() as AddressInfo).port}`; });
+  afterAll(() => { neuron.close(); });
+
+  it("home new는 초안의 neuron 조직에 집을 세우고, 답의 home에 source를 싣지 않는다", async () => {
+    const r = await runDraft(["home", "new", "KOS", "--json"], at);
+    expect(r.stderr).toBe("");
+    const out = JSON.parse(r.stdout) as { ok: boolean; home: Record<string, unknown> & { principles: { topic: string }[] } };
+    expect(out.ok).toBe(true);
+    expect(out.home.principles.map((p) => p.topic)).toEqual(["principles"]);
+    expect(out.home.source).toBeUndefined();
+    expect(orgs.length).toBeGreaterThan(0);
+    expect(new Set(orgs)).toEqual(new Set(["o-test"]));
+  }, 60_000);
+
+  it("다른 명령·--source는 초안으로 돌지 않고, neuron.org가 없는 초안은 틀렸다고 멈춘다", async () => {
+    const other = await runDraft(["owner", "zzz"], at);
+    expect(other.status).toBe(1);
+    expect(other.stderr).toContain("집(home)이 없는 초안이라 home new만 돌아요");
+    const src = await runDraft(["home", "new", "KOS", "--source", "{}"], at);
+    expect(src.status).toBe(1);
+    expect(src.stderr).toContain("--source를 빼요");
+    const noOrg = await runDraft(["home", "new", "KOS"], at, "");
+    expect(noOrg.status).toBe(1);
+    expect(noOrg.stderr).toContain("neuron.org가 없어요");
   }, 60_000);
 });
 

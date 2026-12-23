@@ -74,6 +74,7 @@ node .neuron/agent.mjs boot
 - 꼭 있어야 하는 칸은 셋이에요: `name`(조직 이름), `people`(`approver` 허락하는 사람, `coordinator` 조정), `home`(`home new`의 답).
 - 나머지 칸(`registry`, `repo`, `app`, `ways`, `phone`, `metrics`, `standIn`, `harnesses`)은 쓸 때만 둬요. 칸의 모양은 `src/contracts/org-shape.ts`가 한 곳이에요. 틀리면 dna가 어디서 온 값의 어느 칸인지 짚어 멈춰요.
 - 조직 값을 아직 주지 않았으면 `home new`만 돌고, 다른 명령은 조직 값을 달라고 멈춰요.
+- 집을 neuron 조직에 세울 때는 `home` 칸을 칸째 뺀 초안(`name`·`people`·`neuron`의 `url`·`aud`·`org`)을 `DNA_ORG`로 줘요. 초안으로도 `home new`만 돌아요(자세한 것은 저장소 README의 "dna 집 세우기").
 
 ## 어느 문으로 도나
 

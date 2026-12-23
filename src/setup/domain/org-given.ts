@@ -8,7 +8,7 @@
  * 부탁: 조정 전화 대화 fe13082b699a76347238 차례 1(회사 구축 "나"). 사람 허락: 대화 46bb7a577d098631af8f 차례 1("설정에 따라 다 가능한 구조로")
  * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 principle:meta.one-source@3
  */
-import { type Org, ORG_CHANGE_ENV, ORG_ENV, ORG_FILE, type OrgGiven, orgProblems } from "../../contracts/org-shape";
+import { isOrgDraft, type Org, ORG_CHANGE_ENV, ORG_ENV, ORG_FILE, type OrgDraft, orgDraftProblems, type OrgGiven, orgProblems } from "../../contracts/org-shape";
 import { resolveSource, type SourceKinds } from "./source-config";
 import { PRODUCT } from "../../contracts/dna-package";
 
@@ -18,8 +18,9 @@ export const PACKAGED_FROM = `입구가 준 조직 기본값(${PRODUCT} 꾸러�
 /**
  * 문이 읽은 결과: 준 값(given), 주지 않음(none, 꾸러미 값), 조직 값을 아직 안 줌(unset: 주지 않았고 입구의 기본값도 null, 틀만 받은 설치), 틀림(bad, 사람이 읽을 글).
  * unset은 틀린 것이 아니라 분명한 상태다: 문은 그 상태에서 조직 값 없이 되는 일(home new)만 열고 나머지는 조직 값을 달라고 멈춘다(가짜 값으로 돌지 않는다)
+ * draft는 DNA_ORG로 준 초안 조직 값(home 없이 neuron 조직만): 문은 그 neuron 조직에 집을 세우는 home new만 연다(조직 값 자리에 두지 않는다: 빈 집 값으로 돌지 않게)
  */
-export type OrgBoot = { kind: "given"; given: OrgGiven } | { kind: "none" } | { kind: "unset" } | { kind: "bad"; message: string };
+export type OrgBoot = { kind: "given"; given: OrgGiven } | { kind: "draft"; draft: { value: OrgDraft; from: string } } | { kind: "none" } | { kind: "unset" } | { kind: "bad"; message: string };
 
 /** 조직 값 하나의 모양과 집 원천 선언을 본다(순수, 원천 종류 표는 문이 넘긴다): 틀린 칸마다 한 줄 */
 export function orgValueProblems(x: unknown, kinds: SourceKinds): string[] {
@@ -84,6 +85,15 @@ export function orgBoot(env: Readonly<Record<string, string | undefined>>, readP
   const from = inline ? `${ORG_ENV}(JSON 글)` : `${ORG_ENV}(${v})`;
   const text = inline ? v : readPath(v);
   if (text === null) return { kind: "bad", message: badOf(from, [`${ORG_ENV}가 가리키는 ${v} 파일이 없어요(지금 폴더 기준 경로나 절대 경로)`]) };
+  // 초안(home 없이 neuron 조직만): 집을 세우기 전의 값이라 서 있는 조직과 견주지 않는다(home new는 저장소에 쓰지 않는다)
+  const draft = ((): OrgBoot | null => {
+    let value: unknown;
+    try { value = JSON.parse(text); } catch { return null; }
+    if (!isOrgDraft(value)) return null;
+    const bad = orgDraftProblems(value);
+    return bad.length ? { kind: "bad", message: badOf(from, bad) } : { kind: "draft", draft: { value: value as OrgDraft, from } };
+  })();
+  if (draft) return draft;
   const r = parse(from, text);
   if (!r.ok) return r.boot;
   if (env[ORG_CHANGE_ENV] !== "1") {

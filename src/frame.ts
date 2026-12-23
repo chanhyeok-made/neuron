@@ -18,7 +18,7 @@ import { type Assembly, installAssembly } from "./assembly";
 import { type LoadedHarnessModule, withHarnessModules } from "./harness-module";
 import type { Org, ProductsJson } from "./contracts/frame";
 import { PRODUCTS_JSON, parseProductsJson } from "./directory";
-import { COPIES_SLOT, DOOR_SLOT, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLOT } from "./contracts/org-shape";
+import { COPIES_SLOT, DOOR_SLOT, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLOT, type OrgDraft } from "./contracts/org-shape";
 import { DOOR_PICKED_SLOT } from "./contracts/door";
 import { PLACE_MARKERS, readPlaced } from "./contracts/place";
 import { setupSourceLookups } from "./setup/adapters/sources";
@@ -143,7 +143,7 @@ export async function productsNow(read: (path: string) => string | null): Promis
  * 문을 연다: 조직 값 고르기(모양만, 틀리면 사람이 읽을 글로 멈춤) → 조직 값을 자리에 둠 → 조립 가져오기·두기 → 집 원천 선언을 조립의 종류 표로 보기 → 문 표.
  * 루트는 이 실행의 인자 --root(없으면 지금 폴더). 돌려주는 값은 준 조직 값이 있었는지(알림 글은 부르는 쪽이 고른다)
  */
-export async function openDoor(entry: CliEntry): Promise<{ note: string | null; unset: boolean }> {
+export async function openDoor(entry: CliEntry): Promise<{ note: string | null; unset: boolean; draft: OrgDraftGiven | null }> {
   const slots = globalThis as Record<symbol, unknown>;
   const at = process.argv.indexOf("--root");
   const root = resolve(at >= 0 && process.argv[at + 1] ? process.argv[at + 1]! : ".");
@@ -162,7 +162,7 @@ export async function openDoor(entry: CliEntry): Promise<{ note: string | null; 
   slots[Symbol.for(ORG_DEFAULT_SLOT)] = entry.org;
   if (boot.kind === "given") slots[Symbol.for(ORG_SLOT)] = boot.given;
   // 조직 값이 가리킨 바깥 하네스 모듈을 조립의 하네스 표 뒤에 붙인다(조직 값 harnesses, 계약 src/harness-module.ts). 없으면 조립 그대로
-  const pointers = ((boot.kind === "given" ? boot.given.value : entry.org) as { harnesses?: readonly string[] } | null)?.harnesses ?? [];
+  const pointers = ((boot.kind === "given" ? boot.given.value : boot.kind === "draft" ? boot.draft.value : entry.org) as { harnesses?: readonly string[] } | null)?.harnesses ?? [];
   const loaded = await loadHarnessModules(pointers, root);
   if (!loaded.ok) return stop(loaded.error);
   const joined = withHarnessModules(await entry.assembly(), loaded.mods, await import("./frame"));
@@ -171,12 +171,12 @@ export async function openDoor(entry: CliEntry): Promise<{ note: string | null; 
   installAssembly(a);
   // 집 원천 선언(home.source)은 이 조립이 아는 원천 종류 표로 본다
   const kinds = setupSourceLookups(a.sources).SOURCE_KINDS;
-  const bad = boot.kind === "given" ? orgSourceBad(boot.given.value, boot.given.from, kinds) : boot.kind === "unset" ? null : orgSourceBad(entry.org, PACKAGED_FROM, kinds);
+  const bad = boot.kind === "given" ? orgSourceBad(boot.given.value, boot.given.from, kinds) : boot.kind === "unset" || boot.kind === "draft" ? null : orgSourceBad(entry.org, PACKAGED_FROM, kinds);
   if (bad) return stop(bad);
   if (entry.copies) slots[Symbol.for(COPIES_SLOT)] = fileURLToPath(entry.copies);
   // 조직 값을 골랐다는 표: 명령(cli.ts)은 이 표 없이는 돌지 않는다(문을 건너뛴 실행이 기본 조직으로 조용히 돌지 않게)
   slots[Symbol.for(DOOR_SLOT)] = true;
-  return { note: boot.kind === "given" ? orgNote(boot.given) : null, unset: boot.kind === "unset" };
+  return { note: boot.kind === "given" ? orgNote(boot.given) : null, unset: boot.kind === "unset", draft: boot.kind === "draft" ? boot.draft : null };
 }
 
 /**
@@ -199,13 +199,39 @@ async function loadHarnessModules(pointers: readonly string[], root: string): Pr
 /** 명령의 입구: 문을 열고 이 실행의 인자(process.argv)로 명령 하나를 돌린다 */
 export async function runCli(entry: CliEntry): Promise<void> {
   takeNewEnvNames(process.env, RENAMED_ENV); // 새 이름(NEURON_*) 환경 변수를 안쪽 이름으로, 조직 값(DNA_ORG)을 읽기 전에
-  const { note, unset } = await openDoor(entry);
+  const { note, unset, draft } = await openDoor(entry);
   // start: 처음 쓰는 사람의 한 명령(집·조직 값 파일·프로젝트). 자기 조직 값 파일을 쓰고 읽으니 문이 고른 조직 값과 상관없이 돈다(start.ts)
   if (process.argv[2] === "start") { const { runStart, startArgsOf } = await import("./start"); return runStart(startArgsOf(process.argv.slice(2))); }
   if (unset) return runUnset();
+  if (draft) return runDraft(draft);
   // 기본값이 아닐 때 세우고 보는 명령은 어느 조직으로 도는지 한 줄 알린다(stderr: --json 답은 그대로)
   if (note && ["init", "plan", "apply", "check", "prepare", "update"].includes(process.argv[2] ?? "")) console.error(note);
   await import("./cli");
+}
+
+type OrgDraftGiven = { value: OrgDraft; from: string };
+
+/**
+ * 초안 조직 값(DNA_ORG에 home 없이 neuron 조직만): 그 neuron 조직에 집을 세우는 home new만 연다. 조직 값 자리에 두지 않아 조직 값을 읽는 모듈(cli.ts)은 돌지 않고,
+ * neuron 길은 초안의 neuron 칸으로 짓는다(neuron-access, 조직 값을 고른 명령과 같은 길). 집 원천은 표의 기본 종류에 정본 neuron이 덮인 것: 조직 값 파일의 home에 source를 두지 않는다
+ * 부탁: 조정 대화 8fef9ce81b4713b6cd5b 차례 1(회사 neuron 조직 o-72d02a5170ae의 home new가 초안으로 막힘)
+ * @intent principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
+ */
+async function runDraft(draft: OrgDraftGiven): Promise<void> {
+  const args = process.argv.slice(2);
+  const { DNA_CLI } = await import("./contracts/cli-name");
+  if (!(args[0] === "home" && args[1] === "new")) return stop(`${PRODUCT} 조직 값(${draft.from})은 집(home)이 없는 초안이라 home new만 돌아요: ${DNA_CLI} home new <이름> --json의 답 home을 그 값의 home 칸에 넣고 다시 불러요`);
+  const { homeNewArgsOf, runHomeNew, UNSET_TOPICS } = await import("./home-new");
+  const a = homeNewArgsOf(args);
+  if (a.source !== undefined) return stop(`초안 조직 값(${draft.from})의 home new는 그 neuron 조직(${draft.value.neuron.org})에 세워요: --source를 빼요`);
+  const { neuronPrimaryOf } = await import("./neuron-access");
+  const p = neuronPrimaryOf(draft.value.neuron, process.env, `${DNA_CLI} home new`);
+  if ("error" in p) return stop(`초안 조직 값(${draft.from})의 neuron 조직에 닿을 길이 없어요: ${p.error}`);
+  const { useSourcePrimary } = await import("./source-access");
+  useSourcePrimary(p.primary);
+  const { sources } = await import("./assembly");
+  const { sourceOf } = await import("./setup/domain/config");
+  return runHomeNew(a, { home: sourceOf({}, sources().SOURCE_KINDS), topics: UNSET_TOPICS });
 }
 
 /**
