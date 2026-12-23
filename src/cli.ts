@@ -561,6 +561,9 @@ if (words[0] === "project" && words[1] === "new") {
       sourceAt: (home) => sourceStoreFor(HOME_SOURCE, home, process.env)!,
     }, name!, number!));
   }
+  // init처럼 정본 neuron 길이 막혔으면 그 까닭으로 멈춘다: 옛 설정 키 길로 떨어져 "설정 키가 없어요"로 가리지 않는다(조정 전화 대화 9d9bbb3b7706350156b3)
+  const blocked = sourceBlocked(HOME_SOURCE);
+  if (blocked) done({ ok: false, error: blocked });
   const setupKeyEnv = setupKeyEnvOf(HOME_SOURCE) ?? "";
   adoptFormerSetupKey(HOME_SOURCE, process.env);
   if (!setupKeyEnv || !HOME_SOURCE.keyEnv) done({ ok: false, error: `${sourceLabelOf(HOME_SOURCE)}는 ${PRODUCT}이 키를 만들지 않는 원천이에요: 새 프로젝트는 그 저장소에서 ${DNA_CLI} init으로 세워요(설정 키가 없어요)` });
