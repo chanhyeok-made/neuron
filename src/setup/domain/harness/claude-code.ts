@@ -28,6 +28,20 @@ export function oldHoisted(userSettings: string, repo: string): boolean {
 }
 
 /**
+ * 훅 명령이 이 자리 입구의 판정 하나를 부르는 꼴인가(순수): 세우기가 만든 꼴(예산 변수 하나 + 자리 루트/입구 + 판정 이름, hook-settings의 command)만 알아보고 { file, mode }를,
+ * 다른 꼴(다른 변수가 붙음·셸 글·모르는 입구·모르는 판정)은 모두 null을 돌려준다. 루트는 "$CLAUDE_PROJECT_DIR"(dir로 푼다)나 홑따옴표 폴더(hookRoot)다.
+ * 모르는 꼴을 짐작하지 않는다: null이면 부르는 쪽이 지금처럼 셸로 띄운다(principle:data.fail-loudly). 훅 스크립트에 실리므로 내장만 쓴다
+ * @intent principle:meta.fix-at-source@1
+ */
+export function claudeInlineHookOf(command: string, dir: string, entries: readonly string[], modes: readonly string[]): { file: string; mode: string } | null {
+  const m = /^DNA_HOOK_BUDGET=\d+ (?:"\$CLAUDE_PROJECT_DIR"|'([^']*)')\/(\S+) ([a-z]+)$/.exec(command.trim());
+  if (!m) return null;
+  const [, quoted, rel, mode] = m;
+  if (!rel || !mode || !entries.includes(rel) || !modes.includes(mode)) return null;
+  return { file: (quoted ?? dir).replace(/\/+$/, "") + "/" + rel, mode };
+}
+
+/**
  * 디스패처가 이 저장소 훅 하나의 주인인가(순수, 주인 하나). Claude에서 저장소 훅이 도는 길은 넷이다: 디스패처, 옛 판(~0.107) hoist가 사용자 설정에 글 그대로 옮긴 훅,
  * v0.107의 옆 저장소 디스패처(others), 세션이 그 저장소 자리에서 떠 Claude가 직접 읽는 저장소 설정의 훅. 옛 길은 옛 판 코드라 고칠 수 없어서,
  * 디스패처가 다른 길이 이 훅을 돌리는지 보고 비킨다. 그래서 판이 섞여도, 설정 스크립트의 hoist 차례가 어떻든 한 번만 돈다(2026-11-06 결정: 중복은 덧대지 말고 구조로 막는다).
@@ -152,7 +166,7 @@ export function claudeTurnTextOf(lines: readonly string[], from = 0, tool = 1500
   return out.join("\n");
 }
 
-export const CLAUDE_CODE_FUNCTIONS = [oldHoisted, dispatcherOwns, claudeToolKind, claudeTurnLogOf, ...CALL_OBSERVATION_CALLER_FUNCTIONS];
+export const CLAUDE_CODE_FUNCTIONS = [oldHoisted, dispatcherOwns, claudeInlineHookOf, claudeToolKind, claudeTurnLogOf, ...CALL_OBSERVATION_CALLER_FUNCTIONS];
 
 /** 입구 스크립트 조각: 디스패처(dispatch)와 사용자 설정 올리기(hoistClaude), 하네스 표의 한 줄(CLAUDE_CODE). 입구의 공통 이름(read·at·root·say·fail·C 등)을 쓴다 */
 export const CLAUDE_CODE_RUNTIME = `
@@ -174,8 +188,10 @@ function runHookProcess(bin, args, opts, stdin, ms) {
 }
 // 이 자리 훅 돌리기: 자리 d의 Claude 설정 훅 표에서 이 이벤트·도구에 맞는 훅을 그 자리에서 돌려 결과들(outs)을 받은 차례대로 돌려준다. 기다리는 훅과 따로 도는 훅(async)은 따로 불린다.
 // 하네스처럼 한 때의 훅을 함께 돌리되, 자리 파일을 바꿀 수 있는 훅(먼저 혼자, hookWavesOf)이 끝난 뒤에 나머지를 함께 돌린다.
-// 표는 돌 때 읽으므로 판이 바뀐 훅도 빠지지 않는다(2026-11-06 제보 3451bbec·e57e12c0). sessionDir은 세션을 연 폴더(저장소 훅이 직접 도는지 가르는 데 쓴다)
-async function runClaude(d, event, bg, sessionDir) {
+// 표는 돌 때 읽으므로 판이 바뀐 훅도 빠지지 않는다(2026-11-06 제보 3451bbec·e57e12c0). sessionDir은 세션을 연 폴더(저장소 훅이 직접 도는지 가르는 데 쓴다).
+// inline(선택)은 부르는 입구가 이 프로세스에서 돌 수 있는 훅을 맡는 길이다(훅 명령 → (한도 ms) => 끝, 못 맡으면 null): 이 자리 훅에만 묻고, 맡은 훅은 자식을 띄우지 않는다.
+// 이 하네스 돌리기는 판정 이름을 모른다(무엇을 맡나는 입구가 정한다)
+async function runClaude(d, event, bg, sessionDir, inline) {
   const stdin = JSON.stringify(input), outs = [], outer = hookOuterOf(env, globalThis['performance'].timeOrigin);
   const user = read(join(env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "settings.json")) ?? "";
   // 세션 프로젝트가 정해졌으면 자리마다 그 자리 입구의 문(owned)을 지나게 돌린다: 저장소가 손으로 단 훅도 남의 자리에서 돌지 않는다(rule:dna.session-project).
@@ -204,12 +220,19 @@ async function runClaude(d, event, bg, sessionDir) {
   const ends = [];
   for (const wave of hookWavesOf(picked.map((h) => h.command))) {
     await Promise.all(wave.map(async (i) => {
-      const h = picked[i], hook = hookIdOf(h.command), via = gated && !here && !direct(h.command);
+      const h = picked[i], hook = hookIdOf(h.command), via = gated && !here && !direct(h.command), own = here && inline ? inline(h.command, d) : null;
       const [bin, args] = via ? [execPath, [entry, "owned", "sh", "-c", h.command]] : ["sh", ["-c", h.command]];
       // 끊을 때를 훅에 알린다(hookRunOf): 제 한도와 이 때의 바깥 기한(디스패처가 준 것) 가운데 먼저 오는 것. 훅은 그 앞에 바깥 기다리기를 멈추고 가진 것으로 끝까지 돈다.
       // 바깥 기한이 다 됐으면 돌리지 않고 그렇다고 싣는다(돌려도 바깥이 끊어 끝 코드 없이 사라진다)
       const run = hookRunOf(Number(h.timeout) || 60, outer, Clock.now());
       if (!run) { ends[i] = { code: null, out: hookSkippedOutput(event, hook), err: "", hook }; if (observer) await observer.skipped(); return; }
+      if (own) {
+        // 이 프로세스에서 맡은 훅: 관측자가 있으면 자식 하나처럼 begin·end를 낸다(예약 줄은 없다)
+        const at = () => hookRunOf(Number(h.timeout) || 60, outer, Clock.now()) ?? run;
+        const r = observer ? await observer.run(hook, async () => { const e = await own(at().ms); return { status: e.code, signal: null, errorCode: null, stdout: e.out, stderr: e.err, frames: [] }; }).then((e) => ({ code: e.status, out: e.stdout, err: e.stderr })) : await own(run.ms);
+        ends[i] = { code: r.code, out: String(r.out ?? ""), err: String(r.err ?? ""), hook };
+        return;
+      }
       if (observer) {
         // 관측하는 직접 자식은 문(owned)을 지나도 같은 자식이다: 문이 stderr·환경을 그대로 물려 예약 줄과 context가 닿는다.
         // begin을 낸 뒤 그때의 한도로 띄운다(관측 대기가 훅의 한도를 줄이지 않는다: 바깥 기한이 ΣH + W를 담는 것을 켤 때 봤다)
@@ -258,7 +281,7 @@ async function hoistClaude(dispatcher) {
 }
 // 하네스 표의 한 줄: 저장소 훅 파일(Claude 어댑터가 만든다), 그 훅 명령을 이 자리에서 돌릴 글로(옮겨 단 훅의 건너뛰기를 뗀다), 이 기기에 있나(사용자 설정은 늘 써 볼 수 있다), 올리기,
 // 따로 도는 훅(async)을 기다리는 훅과 다른 줄로 함께 띄우나(splitsAsync: 자리 입구가 시작 때 두 줄을 차례로 잇는다), 세션 시작 때의 이름(시작 훅 증거가 본다)
-const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/settings.local.json", bare: hoistFree, found: () => true, hoist: hoistClaude, splitsAsync: true, startEvent: CLAUDE_EVENTS["session-start"], stopEvent: CLAUDE_EVENTS.stop, run: (event, bg) => runClaude(root, event, bg, env.DNA_SESSION_DIR ?? env.CLAUDE_PROJECT_DIR ?? ""), turnLog: claudeTurnLogOf };
+const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/settings.local.json", bare: hoistFree, found: () => true, hoist: hoistClaude, splitsAsync: true, startEvent: CLAUDE_EVENTS["session-start"], stopEvent: CLAUDE_EVENTS.stop, run: (event, bg, inline) => runClaude(root, event, bg, env.DNA_SESSION_DIR ?? env.CLAUDE_PROJECT_DIR ?? "", inline), turnLog: claudeTurnLogOf };
 `;
 /**
  * Claude Code가 돌 때 쓰는 것(깐 하네스 표의 한 줄): 훅 입출력이 틀의 훅 글 모양(Claude 모양) 그대로라 그 번역을 쓴다.

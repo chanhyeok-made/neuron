@@ -837,19 +837,44 @@ function boot() {
 }
 // 훅 한 번(hook.ran): 지킴을 돌려 하네스 출력으로 쓰고, 때·판정 결과·걸린 시간·죽은 곳을 쌓는다(턴 끝은 바로 보내고, 다른 때는 다음 send가). 죽어도 하네스를 막지 않는다
 async function ran(name, moment) {
+  const r = await judged(name, moment, facts);
+  if (r.out) say(r.out);
+  // 턴 끝은 보내는 때: 판정마다 제 줄을 그 턴에 보낸다(쌓기만 하면 세션 마지막 턴 끝의 줄은 다음 훅이 없어 기기에 남는다). 자주 도는 다른 때는 쌓기만
+  if (moment === "stop") await send(r.line); else queue(r.line);
+}
+// 지킴 하나를 돌려 하네스 출력 글(out)과 잰 줄(line)을 돌려준다: 혼자 도는 입구(ran)와 자리 입구 안에서 도는 판정(inlineHook)이 같이 쓴다(principle:code.one-implementation)
+async function judged(name, moment, f) {
   const t0 = Clock.now();
-  let result = { kind: "none" }, crashed, why = "";
+  let result = { kind: "none" }, crashed, why = "", out = null;
   // 죽은 까닭의 첫 줄을 알림에 싣는다: 까닭 없이 "예외로 멈췄다"만 보이면 받은 세션이 무엇을 볼지 몰라 원인을 짐작으로 제보한다
-  try { result = await judge(name, facts); } catch (e) { crashed = "judge"; why = String(e?.message ?? e).split("\\n")[0].slice(0, 200); }
+  try { result = await judge(name, f); } catch (e) { crashed = "judge"; why = String(e?.message ?? e).split("\\n")[0].slice(0, 200); }
   // 판정이 죽으면 막지 않고(지킴의 버그가 일을 멈추지 않게) 지나간 것을 세션에 알린다: 조용히 통과하지 않는다
   // 끝(stop)에 싣는 글은 세션을 다시 잇는다: 같은 지킴이 같은 까닭(원천에 못 닿음 등)으로 끝마다 죽으면 알림이 끝없이 세션을 깨운다(원천 확인표가 막힌 동안 한 세션을 7번 깨웠다). 끝에서는 세션마다 지킴 하나에 한 번만 알리고, 표시를 못 쓰면 알리지 않는다(죽음은 hook.ran crashed로 남는다)
   const quiet = crashed && moment === "stop" && !firstCrashNote(name);
   const shown = crashed && !quiet ? { kind: "context", text: "${PRODUCT} 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요" + (why ? "(까닭: " + why + ")" : "") + ". 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 ${PRODUCT}에 제보해요(${DNA_CLI} feedback --to ${PRODUCT})" } : result;
-  try { answer(moment, shown); } catch { crashed ??= "output"; }
+  try { out = H.outputOf(moment, shown) || null; } catch { crashed ??= "output"; }
   const verdict = result.kind === "block" ? "block" : result.kind === "context" ? "note" : "none";
-  const line = [stamp({ kind: "hook.ran", hook: C.shape.types.hook.of.includes(moment) ? moment : "other", verdict, judges: [name], ms: Clock.now() - t0, ...(crashed ? { crashed } : {}), ...(moment === "stop" && facts?.again === true ? { again: true } : {}), ...turnTrace() })];
-  // 턴 끝은 보내는 때: 판정마다 제 줄을 그 턴에 보낸다(쌓기만 하면 세션 마지막 턴 끝의 줄은 다음 훅이 없어 기기에 남는다). 자주 도는 다른 때는 쌓기만
-  if (moment === "stop") await send(line); else queue(line);
+  const line = [stamp({ kind: "hook.ran", hook: C.shape.types.hook.of.includes(moment) ? moment : "other", verdict, judges: [name], ms: Clock.now() - t0, ...(crashed ? { crashed } : {}), ...(moment === "stop" && f?.again === true ? { again: true } : {}), ...turnTrace() })];
+  return { out, line };
+}
+// 자리 입구 안에서 도는 판정(훅 하나에 node 하나이던 것: 도구 한 번에 node 5~7개, 2026-12-23 자리 실측): 이 입구 파일을 부르는 이 자리 훅 가운데
+// 판정 이름이 JUDGES에 있는 것(guard 빼고)만 맡는다. 다른 입구·다른 꼴·남의 훅은 맡지 않는다(null → 지금처럼 띄운다). 같은 판정(judged)·같은 사실 번역(H.factsOf)·같은 잰 줄이다.
+// 한도가 지나면 끝 코드 없이(null) 끝낸다(띄운 자식을 끊은 것과 같은 끝): 판정은 이 프로세스가 끝날 때 함께 끝난다. 턴 끝의 잰 줄은 쌓아 두고 자리 입구가 한 번에 보낸다(inlineStopped)
+// guard는 맡지 않는다: 시험을 동기로 길게(한도 150초) 돌려 함께 도는 다른 판정의 기다림을 멈춘다(걸음 3에서 floor로 옮긴다)
+let inlineStopped = false;
+function inlineHook(command, dir) {
+  const own = claudeInlineHookOf(command, dir, C.placeEntries, Object.keys(JUDGES).filter((n) => n !== "guard"));
+  if (!own || resolve(own.file) !== resolve(argv[1] ?? "")) return null;
+  const moment = ownOf(MODE_MOMENTS, own.mode);
+  return (ms) => new Promise((done) => {
+    const timer = later(() => done({ code: null, out: "", err: "" }), ms);
+    judged(own.mode, moment, H.factsOf(moment, input, env)).then((r) => {
+      clearTimeout(timer);
+      queue(r.line);
+      if (moment === "stop") inlineStopped = true;
+      done({ code: 0, out: r.out ?? "", err: "" });
+    }, (e) => { clearTimeout(timer); done({ code: 1, out: "", err: String(e?.message ?? e) }); });
+  });
 }
 function firstCrashNote(name) {
   if (!session) return false;
@@ -895,7 +920,7 @@ if (hook) {
       // 저장소 이름은 띄우기 전에 한 번 물어 둔다: 사건을 찍는 자식 입구마다 git을 다시 띄우지 않고 물려받는다(멈춤 한 번에 git 15개)
       if (hz) repoOf();
       if (hz?.splitsAsync && bg && event === hz.startEvent) await awaitStartDone();
-      const outs = (await hz?.run(event, bg)) ?? [];
+      const outs = (await hz?.run(event, bg, inlineHook)) ?? [];
       if (starting && hz.splitsAsync) markStartDone();
       // 증거는 훅 글보다 먼저 쓴다: 하네스가 글을 받아 모델을 움직이기 전에 증거가 있어야 띄운 쪽이 첫 움직임 전에 볼 수 있다
       if (hz && !bg && event === hz.startEvent && startProofFor(argv[3], HARNESS_TABLE)) { const ms = Clock.now() - t0; proofTried = true; await proveStart(argv[3], outs); measureStart(outs, ms); } // 잰 때는 훅만(.open 기다림은 빼고)
@@ -904,6 +929,7 @@ if (hook) {
       if (hz && !bg && event === hz.stopEvent) await measureStop(outs, Clock.now() - t0);
       if (ledger) measureWaste(o, ledger);
       if (o) { spoke = true; say(o); }
+      if (inlineStopped) await send([]); // 이 프로세스에서 돈 끝 판정의 잰 줄을 그 턴에 보낸다(ran과 같다)
     }
     else if (mode === "owned") owned();
     else await ran(mode, ownOf(MODE_MOMENTS, mode));

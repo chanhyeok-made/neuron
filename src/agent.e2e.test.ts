@@ -340,6 +340,42 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(fire("Stop", false, {})).not.toContain("b 막음");
     rmSync(parent, { recursive: true, force: true });
    }, 30_000); // 훅 프로세스를 열다섯 번쯤 실제로 띄운다(main CI에서 4.0~4.9초라 기본 5초에 닿았다, PR #521)
+  it("자리 입구는 제 판정을 자식 node 없이 돈다: 도구 한 번·끝 한 번에 이 입구의 판정마다 node를 띄우지 않고, 기기의 다른 자리가 0곳이든 2000곳이든 띄우는 수가 같다(2026-12-23 자리 실측)", async () => {
+    // 훅 하나에 node 하나이던 것(도구 한 번에 node 5~7개, 2026-12-23 자리 실측): 이 입구 파일을 부르는 이 자리 판정은 자리 입구 프로세스 안에서 돈다(guard는 시험을 길게 돌려 띄운다)
+    const r = await repoOf("http://127.0.0.1:9", {}, { guards: false });
+    const parent = mkdtempSync(join(tmpdir(), "dna-inline-")), a = join(parent, "a"), home = join(parent, "home");
+    cpSync(r.root, a, { recursive: true });
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    // 셔뱅(#!/usr/bin/env node)으로 뜨는 node만 센다: 자리 입구·디스패처는 절대 경로 node로 뜨고, 훅 자식은 셸에서 PATH의 node로 뜬다
+    const bin = join(parent, "count-bin"), log = join(parent, "node.log"), real = process.execPath;
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "node"), `#!/bin/sh\necho "$@" >> "${log}"\nexec "${real}" "$@"\n`);
+    chmodSync(join(bin, "node"), 0o755);
+    const env = { PATH: bin + ":" + (process.env.PATH ?? ""), HOME: home, TMPDIR: r.tmp, DNA_CODEX_SYSTEM_DIR: join(parent, "etc-codex") };
+    expect(spawnSync(process.execPath, [join(a, AGENT_FILE), "hoist"], { env, encoding: "utf8" }).status).toBe(0);
+    const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
+    const cmd = (event: string, bg: boolean) => user.hooks[event].flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).find((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch") && !!h.async === bg).command;
+    const fire = (event: string, bg: boolean, input: object) => spawnSync("sh", ["-c", cmd(event, bg)], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a }, input: JSON.stringify({ session_id: "inline", cwd: a, ...input }), encoding: "utf8" }).stdout;
+    const spool = join(r.tmp, "dna-metrics", "spool.jsonl");
+    const judges = () => (existsSync(spool) ? readFileSync(spool, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []).filter((e) => e.kind === "hook.ran" && e.judges?.[0] !== "place-hooks").map((e) => e.judges[0]).sort();
+    const own = () => (existsSync(log) ? readFileSync(log, "utf8").split("\n") : []).filter((l) => / \S*agent\.mjs [a-z]+$/.test(" " + l) && !/ hooks /.test(" " + l));
+    const counts: number[] = [];
+    for (const n of [0, 50, 2000]) {
+      writeFileSync(join(home, ".dna", "places.json"), JSON.stringify([{ root: a, project: "demo" }, ...Array.from({ length: n }, (_, i) => ({ root: join(parent, "p" + i), project: i % 2 ? "demo" : "other" }))]));
+      writeFileSync(log, "");
+      rmSync(spool, { force: true });
+      fire("PostToolUse", true, { tool_name: "Bash", tool_input: { command: "ls" } });
+      fire("PostToolUse", false, { tool_name: "Edit", tool_input: { file_path: join(a, "x.ts") } });
+      fire("Stop", false, { stop_hook_active: false });
+      fire("Stop", true, { stop_hook_active: false });
+      // 판정은 다 돌았다(잰 줄이 판정마다 하나): 띄우지 않았을 뿐 빠진 판정이 없다
+      expect(judges(), "n=" + n).toEqual(["edit", "end", "learn", "paths", "said", "stop", "tool"]);
+      expect(own(), "n=" + n).toEqual([]);
+      counts.push(readFileSync(log, "utf8").split("\n").filter(Boolean).length);
+    }
+    expect(new Set(counts).size, JSON.stringify(counts)).toBe(1);
+    rmSync(parent, { recursive: true, force: true });
+  }, 60_000);
   it("위 폴더에서 뜬 세션: 세션 프로젝트가 정해지면 남의 자리 훅은 저장소가 손으로 단 것도 돌지 않고, 자리 검사 훅만 돈다(1.0 검증 매트릭스)", async () => {
     const one = await repoOf(null), two = await repoOf(null, {}, { project: { name: "other" } });
     const parent = mkdtempSync(join(tmpdir(), "dna-gate-"));
