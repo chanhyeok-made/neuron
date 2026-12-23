@@ -255,6 +255,8 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
   it("저장소 밖(위 폴더)에서 연 세션: boot가 그 저장소의 세션 시작 훅을 그대로 돌려 넣을 글을 낸다", async () => {
     const r = await repoOf(null);
     expect(r.fs.all["AGENTS.override.md"]).toContain("node .neuron/agent.mjs boot");
+    // 자리 입구는 Claude 훅 표를 알린다: 기기 디스패처가 고를 훅이 없는 줄에는 입구를 띄우지 않는다(domain/device-dispatch placeLineIdle)
+    expect(r.fs.all[".neuron/agent.mjs"]).toContain('// dna-place-hook-table {"claude-code":{"file":".claude/settings.local.json","always":["SessionStart","Stop"]}}\n');
     // 시작 훅 하나를 더한다: 훅 입력(표준 입력)과 저장소 자리(CLAUDE_PROJECT_DIR)를 받아 Claude 훅 모양으로 글을 낸다
     const settingsPath = join(r.root, ".claude", "settings.local.json");
     const settings = JSON.parse(readFileSync(settingsPath, "utf8"));

@@ -9,7 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { deviceHomeOf } from "./script";
-import { DEVICE_DISPATCH_REV, deviceDispatcherScript, deviceRevOf, placeCall, placesOf } from "./device-dispatch";
+import { DEVICE_DISPATCH_REV, deviceDispatcherScript, deviceRevOf, placeCall, placesOf, placeTableLine } from "./device-dispatch";
+import type { HarnessScript } from "./script";
 
 const places = new Set(["/w/a", "/w/b", "/x"]);
 const isPlace = (d: string) => places.has(d);
@@ -57,7 +58,8 @@ describe("기기 디스패처", () => {
     // 22: hooks 문을 모르는 옛 판(0.162.0까지) 자리 입구를 부르던 갈래를 걷었다(2026-12-08)
     // 23: 사람·에이전트에게 보이는 글귀의 제품 이름을 neuron으로(이름 neuron 4층 1단계, 2026-12-22)
     // 24: 새 이름(NEURON_*) 환경 변수를 안쪽 이름으로 옮긴다(이름 neuron 4층 2단계, 2026-12-22)
-    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74" } as Record<number, string>;
+    // 25: 자리 입구가 알린 훅 표에서 고를 훅이 없는 줄은 자리 입구를 띄우지 않는다(도구 호출마다 node 8개, 2026-12-23)
+    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322" } as Record<number, string>;
     expect(createHash("sha256").update(deviceDispatcherScript()).digest("hex").slice(0, 16), "글이 바뀌었으면 판을 올리고 여기 지문을 더해요").toBe(seen[DEVICE_DISPATCH_REV]);
   });
   it("자리를 차례로 부를 때 자리마다 새 한도를 주지 않고 이 줄의 기한 하나를 넘기며, 기한이 다 된 자리는 돌리지 않고 덧붙일 글로 알린다", () => {
@@ -95,6 +97,32 @@ describe("기기 디스패처", () => {
     entry("c", ".neuron");
     const r = spawnSync(process.execPath, [boot, "claude-code", "Stop"], { cwd: w, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: w }, input: "{}", encoding: "utf8" });
     expect(String(JSON.parse(r.stdout).hookSpecificOutput.additionalContext)).toBe("a.dna\n\nb.neuron\n\nc.neuron");
+    rmSync(w, { recursive: true, force: true });
+  });
+  it("자리 입구가 알린 훅 표에서 이 때·이 줄에 고를 훅이 없으면 자리 입구를 띄우지 않고, 표를 못 읽거나 늘 띄우는 때면 띄운다", () => {
+    const w = mkdtempSync(join(tmpdir(), "dna-dispatch-"));
+    const boot = join(w, "dispatch.mjs");
+    writeFileSync(boot, deviceDispatcherScript());
+    const mark = placeTableLine([{ harness: { id: "claude-code" }, hookTable: { file: ".claude/settings.local.json", always: ["Stop"] } } as unknown as HarnessScript]);
+    mkdirSync(join(w, ".neuron"), { recursive: true });
+    // 띄워지면 받은 때·줄을 글로 돌려준다
+    writeFileSync(join(w, ".neuron/agent.mjs"), `// dna-place-hooks\n${mark}process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: process.argv[4], additionalContext: "ran " + process.argv.slice(4).join(" ") } }));\n`);
+    const table = (t: unknown) => { mkdirSync(join(w, ".claude"), { recursive: true }); writeFileSync(join(w, ".claude/settings.local.json"), typeof t === "string" ? t : JSON.stringify(t)); };
+    table({ hooks: { PreToolUse: [{ matcher: "Edit|Write", hooks: [{ type: "command", command: "x" }] }], PostToolUse: [{ matcher: ".*", hooks: [{ type: "command", command: "x" }] }, { matcher: "Bash", hooks: [{ type: "command", command: "x", async: true }] }] } });
+    const run = (event: string, bg: boolean, tool: string) => {
+      const r = spawnSync(process.execPath, [boot, "claude-code", event, ...(bg ? ["async"] : [])], { cwd: w, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: w }, input: JSON.stringify({ tool_name: tool }), encoding: "utf8" });
+      return r.stdout.trim() ? String(JSON.parse(r.stdout).hookSpecificOutput.additionalContext) : "";
+    };
+    expect(run("PreToolUse", false, "Read")).toBe("");
+    expect(run("PreToolUse", true, "Edit")).toBe("");
+    expect(run("PreToolUse", false, "Edit")).toBe("ran PreToolUse");
+    expect(run("PostToolUse", false, "Read")).toBe("ran PostToolUse");
+    expect(run("PostToolUse", true, "Read")).toBe("");
+    expect(run("PostToolUse", true, "Bash")).toBe("ran PostToolUse async");
+    expect(run("UserPromptSubmit", false, "")).toBe("");
+    expect(run("Stop", true, "")).toBe("ran Stop async");
+    table("{ 못 읽는 표");
+    expect(run("PreToolUse", false, "Read")).toBe("ran PreToolUse");
     rmSync(w, { recursive: true, force: true });
   });
   it("기기 dna 자리는 deviceHomeOf 한 곳에서만 셈한다: 홈/.dna를 따로 짜 맞추는 곳이 생기면 DNA_HOME 격리가 그 자리에서 샌다", () => {

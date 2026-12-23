@@ -98,7 +98,13 @@ type Fn = (...args: never[]) => unknown;
  * 입구 설정(C)에 더하는 칸, 옮겨 싣는 순수 함수, 하네스 훅 표(HARNESS_HOOKS)에 제 줄을 더하는 글.
  * 입구는 깐 하네스 표(우리 층의 조립 지점)가 준 것만 싣고 하네스 이름을 모른다
  */
-export type HarnessScript = { readonly harness: HarnessRuntime; readonly conf: Readonly<Record<string, unknown>>; readonly functions: readonly Fn[]; readonly runtime: string };
+export type HarnessScript = { readonly harness: HarnessRuntime; readonly conf: Readonly<Record<string, unknown>>; readonly functions: readonly Fn[]; readonly runtime: string; readonly hookTable?: HookTableHint };
+/**
+ * 하네스가 자리 훅을 고르는 표(선택): 자리 폴더 아래 파일(file)이 Claude 훅 모양({hooks: {때: [{matcher, hooks: [{async}]}]}})이고, 그 하네스의 돌리기가
+ * 이 표에서 pickHooks로 고르고 async로 줄을 나눌 때만 둔다. 기기 디스패처는 이 표에서 고를 훅이 하나도 없는 줄이면 자리 입구(node)를 띄우지 않는다.
+ * always의 때(시작·끝: 훅이 없어도 입구가 증거·재기를 낸다)는 늘 띄운다
+ */
+export type HookTableHint = { readonly file: string; readonly always: readonly string[] };
 
 /** 깐 하네스 표(HARNESS_TABLE)의 번역 함수들: embedFunctions로 옮긴다(같은 함수를 여러 하네스가 써도 한 번만 실린다) */
 export function harnessTableFunctions(hs: readonly HarnessScript[]): readonly Fn[] {

@@ -6,11 +6,11 @@
  * 설계 문서 75cd28f9(2026-11-08 결정: 모두 설정으로 정하고, 의존 없이 격리된 환경에서 돈다)
  * @intent principle:code.ports-adapters@1 rule:dna.checks-guard@1
  */
-import { blockOf, DISPATCH_TIMEOUT, mergeHookOutputs } from "./hook-dispatch";
+import { blockOf, DISPATCH_TIMEOUT, mergeHookOutputs, pickHooks } from "./hook-dispatch";
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";
 import { hookSuppliersProblem } from "../../contracts/hook-suppliers";
 import { sessionConfigOf } from "../../contracts/session-config";
-import { embedFunctions, embedValues, TAKE_NEW_ENV } from "./script";
+import { embedFunctions, embedValues, TAKE_NEW_ENV, type HarnessScript } from "./script";
 import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/dna-package";
 
@@ -26,8 +26,43 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 24;
+export const DEVICE_DISPATCH_REV = 25;
 
+
+/** 자리 입구가 하네스마다 훅 표 파일을 알리는 표시(입구 글의 한 줄: `// dna-place-hook-table {"<하네스>":{"file":…,"always":[…]}}`) */
+export const PLACE_TABLE_MARK = "dna-place-hook-table";
+
+/** 자리 입구 첫머리에 싣는 훅 표 표시 줄(순수): 훅 표를 알린 하네스만 싣는다(HarnessScript.hookTable). 없으면 빈 글 */
+export function placeTableLine(scripts: readonly HarnessScript[]): string {
+  const t = Object.fromEntries(scripts.flatMap((h) => (h.hookTable ? [[h.harness.id, h.hookTable]] : [])));
+  return Object.keys(t).length ? `// ${PLACE_TABLE_MARK} ${JSON.stringify(t)}\n` : "";
+}
+
+/**
+ * 이 줄에 자리 입구를 띄울 까닭이 없나(순수, 스스로 완결: 디스패처에 옮겨 싣는다). 입구 글의 훅 표 표시가 이 하네스의 표를 알리고, 그 표를 읽어
+ * 이 때·이 줄(기다림/async)에 고를 훅이 하나도 없을 때만 true. 표시·표를 못 읽거나 모양이 다르거나 늘 띄우는 때(always)면 false(띄워 입구가 판정·기록한다).
+ * 도구 호출 한 번에 줄 넷(PreToolUse·PostToolUse × 기다림·async)마다 디스패처와 자리 입구 node가 하나씩 떠 8개였다(2026-12-23 잰 값, 전화 대화 1b23e7e50d840ca123e3).
+ * 고를 훅이 없는 줄에서 자리 입구는 아무것도 쌓지 않으니(돈 훅이 없으면 판정 재기도 없다) 건너도 결과가 같다
+ */
+export function placeLineIdle(entryText: string | null, harness: string, event: string, bg: boolean, input: unknown, readTable: (file: string) => string | null, pick: typeof pickHooks): boolean {
+  const m = /\/\/ dna-place-hook-table (\{.*\})\n/.exec(entryText ?? "");
+  if (!m?.[1]) return false;
+  let hint: { file?: unknown; always?: unknown } | undefined, table: { hooks?: Record<string, unknown> } | null;
+  try { hint = JSON.parse(m[1])[harness]; } catch { return false; }
+  if (!hint || typeof hint.file !== "string" || !Array.isArray(hint.always) || hint.always.includes(event)) return false;
+  const text = readTable(hint.file);
+  if (text === null) return false;
+  try { table = JSON.parse(text); } catch { return false; }
+  const groups = table && typeof table === "object" && table.hooks && typeof table.hooks === "object" ? table.hooks[event] : undefined;
+  if (groups === undefined) return true;
+  if (!Array.isArray(groups)) return false;
+  const rows: { matcher?: string; command: string }[] = [];
+  for (const g of groups as { matcher?: unknown; hooks?: unknown }[]) {
+    if (!g || typeof g !== "object" || !Array.isArray(g.hooks)) return false;
+    for (const h of g.hooks as { async?: unknown }[]) if (!!(h && h.async) === bg) rows.push(typeof g.matcher === "string" ? { matcher: g.matcher, command: "" } : { command: "" });
+  }
+  return pick({ [event]: rows }, event, input).length === 0;
+}
 
 /** 사용자 설정에 다는 명령 글(순수, 판과 상관없이 늘 같다): 절대 경로를 박아 훅이 다른 사용자로 돌아도 찾는다. 끝 표시는 저장소 훅이 비키는 표시(DISPATCH_MARK) */
 export function deviceCommand(path: string, harness: string, event: string, bg: boolean): string {
@@ -99,7 +134,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { argv, env, execPath, stdout } from 'node:process';
 ${TAKE_NEW_ENV}
 ${embedValues({ SESSION_CONFIG_ENV: "DNA_SESSION_CONFIG", PLACE_ENTRIES })}
-${embedFunctions([hookSuppliersProblem, sessionConfigOf, placesOf, placeFileOf, placeCall, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
+${embedFunctions([hookSuppliersProblem, sessionConfigOf, placesOf, placeFileOf, placeCall, pickHooks, placeLineIdle, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
 const [harness = "", event = "", bg = ""] = argv.slice(2);
 let raw = "";
 try { raw = readFileSync(0, "utf8"); } catch {}
@@ -119,8 +154,11 @@ const outs = [];
 const outer = hookOuterOf(env, globalThis['performance'].timeOrigin, ${DISPATCH_TIMEOUT});
 for (const place of (bound ? [bound.place] : placesOf(dir, cfg.kind === "ok" ? cfg.config.place : undefined, isPlace, children))) {
   const entry = bound ? bound.entry : entryOf(place);
-  const call = entry && placeCall(entry, read(entry), harness, event, bg === "async");
+  const entryText = entry ? read(entry) : null;
+  const call = entry && placeCall(entry, entryText, harness, event, bg === "async");
   if (!call) continue;
+  // 이 줄에 고를 훅이 없으면 자리 입구(node)를 띄우지 않는다(자리 입구가 알린 훅 표로 본다)
+  if (placeLineIdle(entryText, harness, event, bg === "async", input, (f) => read(place.replace(/\\/+$/, "") + "/" + f), pickHooks)) continue;
   const left = Math.round(outer - globalThis['Date'].now());
   if (left <= 0) { outs.push({ code: null, out: hookSkippedOutput(event, "자리 " + place), err: "" }); continue; }
   const r = spawnSync(execPath, call, { cwd: place, env: { ...env, CLAUDE_PROJECT_DIR: place, DNA_HARNESS: harness, DNA_SESSION_DIR: dir, DNA_HOOK_DEADLINE: String(Math.round(outer)) }, input: raw, encoding: "utf8", timeout: left, maxBuffer: 1 << 24 });

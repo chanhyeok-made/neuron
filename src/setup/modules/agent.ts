@@ -28,7 +28,7 @@ import { shellCommandOf, shq } from "../domain/shell";
 import { hoistFree, hoistSkipOf } from "../domain/hook-settings";
 import { blockOf, blockedHooks, hookIdOf, hookWavesOf, inputPrintOf, judgedOf, mergeHookOutputs, pickHooks, windowStartText } from "../domain/hook-dispatch";
 import { HOOK_SHADOW_FILE } from "../domain/hook-items";
-import { DEVICE_DISPATCH_FILE, DEVICE_DISPATCH_REV, deviceCommand, deviceDispatcherScript, deviceRevOf, deviceSettingsOf, PLACE_HOOKS_MARK, PLACE_HOOKS_MODE } from "../domain/device-dispatch";
+import { DEVICE_DISPATCH_FILE, DEVICE_DISPATCH_REV, deviceCommand, deviceDispatcherScript, deviceRevOf, deviceSettingsOf, PLACE_HOOKS_MARK, PLACE_HOOKS_MODE, placeTableLine } from "../domain/device-dispatch";
 import { CLAUDE_EVENTS } from "../domain/hook-settings";
 import type { Facts } from "../domain/facts";
 import type { DnaModule } from "../domain/module";
@@ -154,7 +154,7 @@ function agentScript(c: DnaConfig, f: Facts): string {
   return `#!/usr/bin/env node
 // ${PRODUCT}이 만든다${DNA_STAMP}. 고치지 말고 ${PRODUCT}을 고쳐요(자리를 세울 때 다시 만들어요)
 // ${PLACE_HOOKS_MARK}: 기기 디스패처가 이 자리 훅을 \`${PLACE_HOOKS_MODE} <하네스> <때> [async]\`로 부른다
-// ${START_PROOF_MARK}: 띄운 쪽이 ${START_PROOF_ENV}(절대 경로)를 주면 이 자리 시작 훅이 끝까지 돌았을 때만 그 파일에 증거를 쓴다(contracts/start-proof)
+${placeTableLine(assembly().harnesses.scripts)}// ${START_PROOF_MARK}: 띄운 쪽이 ${START_PROOF_ENV}(절대 경로)를 주면 이 자리 시작 훅이 끝까지 돌았을 때만 그 파일에 증거를 쓴다(contracts/start-proof)
 // 에이전트 입구: judge <지킴>(사실 → 결과) · show <id>(전문) · leak <규칙 id> --cause <까닭> [--at <샌 때>](샌 규칙) · review(돌아보기) · boot(저장소 밖에서 연 세션의 시작 훅) · hoist(설정 스크립트가 훅을 사용자 설정에 올림) · key(이 기기에 원천 키 파일을 둠). 훅: start · tool · stop · remind · loaded · edit · guard · paths.
 // 의존성 없이 돈다(새 세션엔 node_modules가 없다). 이름과 숫자만 남기고 코드·대화·명령 글은 남기지 않는다. 훅은 실패해도 조용히 끝낸다
 import { appendFileSync, chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
