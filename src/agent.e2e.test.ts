@@ -303,10 +303,20 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
       Stop: [{ hooks: [{ type: "command", command: `printf '{"decision":"block","reason":"b 막음"}'` }] }],
     } }));
     const user = () => JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
-    const dispatch = (event: string, bg: boolean) => user().hooks[event].flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).filter((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch") && !!h.async === bg);
-    for (const e of ["SessionStart", "PreToolUse", "PostToolUse", "Stop", "UserPromptSubmit", "InstructionsLoaded"]) for (const bg of [false, true]) expect(dispatch(e, bg), e).toHaveLength(1);
-    const fire = (event: string, bg: boolean, input: object, cwd = parent) => spawnSync("sh", ["-c", dispatch(event, bg)[0].command], { cwd, env: { ...env, CLAUDE_PROJECT_DIR: cwd }, input: JSON.stringify(input), encoding: "utf8" }).stdout.trim();
-    expect(JSON.parse(fire("SessionStart", false, { source: "startup" })).hookSpecificOutput.additionalContext).toContain(`${b} ${b}`);
+    const dispatch = (event: string, bg: boolean) => (user().hooks[event] ?? []).flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).filter((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch") && !!h.async === bg);
+    // 줄은 a가 hoist할 때 a의 훅 표만큼 달렸다(때마다 하나, 고를 훅이 없는 줄은 없다). 늘 띄우는 때(시작·끝)는 두 줄 다 모두 매치
+    const lineOf = (event: string, bg: boolean) => (user().hooks[event] ?? []).filter((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks.some((h) => h.command.includes("# dna-hoist-dispatch") && !!h.async === bg));
+    for (const e of ["SessionStart", "Stop"]) for (const bg of [false, true]) expect(lineOf(e, bg).map((g: { matcher?: string }) => g.matcher), e).toEqual(["*"]);
+    for (const e of ["PreToolUse", "PostToolUse", "UserPromptSubmit", "InstructionsLoaded"]) for (const bg of [false, true]) expect(dispatch(e, bg).length, e).toBeLessThanOrEqual(1);
+    const wrote = (bg: boolean) => (lineOf("PostToolUse", bg)[0]?.matcher ?? "").split("|").includes("Write");
+    expect(wrote(true), "b의 Write 훅은 a의 줄에 없다").toBe(false);
+    const fire = (event: string, bg: boolean, input: object, cwd = parent) => spawnSync("sh", ["-c", `node '${join(home, ".dna", "dispatch.mjs")}' claude-code ${event}${bg ? " async" : ""}`], { cwd, env: { ...env, CLAUDE_PROJECT_DIR: cwd }, input: JSON.stringify(input), encoding: "utf8" }).stdout.trim();
+    const started = JSON.parse(fire("SessionStart", false, { source: "startup" })).hookSpecificOutput.additionalContext;
+    expect(started).toContain(`${b} ${b}`);
+    // hoist하지 않은 b의 시작 훅이 제 표가 줄에 덮이지 않은 것을 보고 줄을 다시 달고 한 번 알린다(Claude는 다음 세션부터 읽는다)
+    expect(started).toContain("줄을 다시 달았어요");
+    expect(wrote(true), "다시 단 줄은 b의 Write 훅을 덮는다").toBe(true);
+    expect(JSON.parse(fire("SessionStart", false, { source: "startup" })).hookSpecificOutput.additionalContext, "덮였으면 다시 알리지 않는다").not.toContain("줄을 다시 달았어요");
     expect(JSON.parse(fire("PostToolUse", true, { tool_name: "Write" })).hookSpecificOutput.additionalContext).toContain(`${b} ${b}`);
     expect(fire("PostToolUse", true, { tool_name: "Bash" })).not.toContain(b);
     expect(JSON.parse(fire("Stop", false, {})).reason).toContain("b 막음");
@@ -356,6 +366,13 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const env = { PATH: bin + ":" + (process.env.PATH ?? ""), HOME: home, TMPDIR: r.tmp, DNA_CODEX_SYSTEM_DIR: join(parent, "etc-codex") };
     expect(spawnSync(process.execPath, [join(a, AGENT_FILE), "hoist"], { env, encoding: "utf8" }).status).toBe(0);
     const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
+    // 도구 한 번에 뜨는 디스패처 수 예산(설계 8c8464b4 걸음 6a): 줄의 matcher를 하네스처럼 맞춰 센다. matcher 없던 때는 어느 도구든 4개(Pre·Post × 기다림·async)
+    const lines = (tool: string) => ["PreToolUse", "PostToolUse"].flatMap((e) => (user.hooks[e] ?? []).filter((g: { matcher?: string; hooks: { command: string }[] }) => g.hooks.some((h) => h.command.includes("# dna-hoist-dispatch")) && (!g.matcher || g.matcher === "*" || new RegExp("^(?:" + g.matcher + ")$").test(tool))));
+    // 이 시험 저장소의 표: 고치기 전후(기다림)와 Bash 뒤(async)만 있다
+    expect(lines("Read"), "Read 한 번").toHaveLength(0);
+    expect(lines("mcp__phone__read"), "MCP 한 번").toHaveLength(0);
+    expect(lines("Bash"), "Bash 한 번").toHaveLength(1);
+    expect(lines("Edit"), "Edit 한 번").toHaveLength(2);
     const cmd = (event: string, bg: boolean) => user.hooks[event].flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).find((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch") && !!h.async === bg).command;
     const fire = (event: string, bg: boolean, input: object) => spawnSync("sh", ["-c", cmd(event, bg)], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a }, input: JSON.stringify({ session_id: "inline", cwd: a, ...input }), encoding: "utf8" }).stdout;
     const spool = join(r.tmp, "dna-metrics", "spool.jsonl");

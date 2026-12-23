@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { HOIST_MARK } from "./hoist";
-import { dispatcherOwns, oldHoisted } from "./harness/claude-code";
+import { claudeDeviceLinesOf, claudeUncovered, dispatcherOwns, oldHoisted } from "./harness/claude-code";
 import { deviceSettingsOf } from "./device-dispatch";
 import { inRepo, outOfRepo, codexSpotsOf, codexTrustProblem, codexTrustEditOf, parentAgentsOf, parentBlockOf } from "./harness/codex";
 import { HOIST_SKIP, hoistFree, hoistSkipOf, settingsHooks } from "./hook-settings";
@@ -38,6 +38,53 @@ describe("훅을 사용자 설정으로 올리기", () => {
     expect(deviceSettingsOf(s, D, "claude-code", lines, 300)).toEqual(s);
     // 저장소 훅은 이 표시를 보고 비킨다
     expect(HOIST_SKIP).toContain("# dna-hoist-dispatch");
+  });
+
+  it("Claude 기기 줄은 자리 훅 표와 이미 단 dna 줄의 matcher 합만 달고, 고를 훅이 없는 줄은 달지 않는다(도구 한 번에 디스패처 4개, 설계 8c8464b4 걸음 6a)", () => {
+    const c = (command: string, async?: boolean) => ({ type: "command", command, ...(async ? { async } : {}) });
+    const table = { hooks: {
+      SessionStart: [{ hooks: [c("s")] }],
+      PreToolUse: [{ matcher: "Bash|mcp__.*__(merge_pull_request)", hooks: [c("p")] }, { matcher: "Edit|Write", hooks: [c("e")] }],
+      PostToolUse: [{ matcher: ".*", hooks: [c("a")] }, { matcher: "Bash", hooks: [c("b", true)] }],
+      UserPromptSubmit: [{ hooks: [{ type: "prompt" }] }],
+    } };
+    const events = ["SessionStart", "PreToolUse", "PostToolUse", "Stop", "UserPromptSubmit"], always = ["SessionStart", "Stop"];
+    expect(claudeDeviceLinesOf(events, always, table, null)).toEqual([
+      { event: "SessionStart", bg: false, matcher: "*" },
+      { event: "SessionStart", bg: true, matcher: "*" },
+      { event: "PreToolUse", bg: false, matcher: "Bash|mcp__.*__(merge_pull_request)|Edit|Write" },
+      { event: "PostToolUse", bg: false, matcher: "*" },
+      { event: "PostToolUse", bg: true, matcher: "Bash" },
+      { event: "Stop", bg: false, matcher: "*" },
+      { event: "Stop", bg: true, matcher: "*" },
+    ]);
+    // 같은 사용자 설정을 쓰는 다른 자리가 단 줄은 합으로 남고, matcher 없는 옛 줄(판 27까지)은 합에 들지 않는다
+    const D = "node '/h/.dna/dispatch.mjs' claude-code";
+    const user = { hooks: {
+      PreToolUse: [{ matcher: "Read|Edit", hooks: [{ ...c(`${D} PreToolUse # dna-hoist-dispatch`) }] }, { hooks: [c(`${D} PreToolUse async # dna-hoist-dispatch`, true)] }],
+      PostToolUse: [{ matcher: "Grep", hooks: [c("mine")] }],
+    } };
+    const mine = claudeDeviceLinesOf(["PreToolUse", "PostToolUse"], always, { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [c("p")] }] } }, user);
+    expect(mine).toEqual([{ event: "PreToolUse", bg: false, matcher: "Read|Edit|Bash" }]);
+    // 사용자 설정에 달면 그 줄에 matcher가 붙고, 다시 계산해도 같은 줄이다
+    const s = deviceSettingsOf(user, "/h/.dna/dispatch.mjs", "claude-code", mine, 300);
+    expect(s.hooks!.PreToolUse).toEqual([{ matcher: "Read|Edit|Bash", hooks: [{ type: "command", command: `${D} PreToolUse # dna-hoist-dispatch`, timeout: 300 }] }]);
+    expect(s.hooks!.PostToolUse).toEqual([{ matcher: "Grep", hooks: [c("mine")] }]);
+    expect(claudeDeviceLinesOf(["PreToolUse", "PostToolUse"], always, { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [c("p")] }] } }, s)).toEqual(mine);
+  });
+
+  it("hoist하지 않은 자리의 훅 표가 기기 줄에 덮이지 않으면 다시 달 디스패처 경로를 준다(덮이면·옛 모두 매치 줄이면 null)", () => {
+    const D = "/h/it's/dispatch.mjs", cmd = (e: string, bg: boolean) => `node '/h/it'\\''s/dispatch.mjs' claude-code ${e}${bg ? " async" : ""} # dna-hoist-dispatch`;
+    const want = [{ event: "PostToolUse", bg: true, matcher: "Bash|Write" }];
+    const line = (matcher?: string) => ({ hooks: { PostToolUse: [{ ...(matcher === undefined ? {} : { matcher }), hooks: [{ type: "command", command: cmd("PostToolUse", true), async: true }] }] } });
+    expect(claudeUncovered(want, line("Bash"))).toBe(D);
+    expect(claudeUncovered(want, line("Bash|Write"))).toBeNull();
+    expect(claudeUncovered(want, line("*"))).toBeNull();
+    expect(claudeUncovered(want, line())).toBeNull();
+    // 기다림 줄은 async 줄을 덮지 않는다
+    expect(claudeUncovered(want, { hooks: { PostToolUse: [{ matcher: "*", hooks: [{ type: "command", command: cmd("PostToolUse", false) }] }] } })).toBe(D);
+    // dna 줄이 하나도 없으면 다시 달 길을 모른다(install-hooks 몫)
+    expect(claudeUncovered(want, { hooks: {} })).toBeNull();
   });
 
   it("Codex 훅 자리: 루트면 허락 없이 도는 시스템 층이 먼저, 아니면 사용자 층만(CODEX_HOME이 있으면 그 자리)", () => {

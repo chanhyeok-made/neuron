@@ -77,16 +77,16 @@ export type HookSettings = { hooks?: Record<string, Group[]>; [k: string]: unkno
 
 /**
  * 하네스 사용자 설정에 기기 디스패처를 단다(순수, 하네스 공통): 옛 dna 표시(# dna-hoist…)가 붙은 훅은 모두 지우고(자리마다 옮겨 단 옛 모양도),
- * 줄(lines)마다 기기 디스패처 부르기 하나를 둔다. 사람이 단 훅과 다른 칸은 그대로. 어느 때·기다리는지(bg)는 하네스 어댑터가 정한다.
+ * 줄(lines)마다 기기 디스패처 부르기 하나를 둔다. 사람이 단 훅과 다른 칸은 그대로. 어느 때·기다리는지(bg)·어느 도구에만 띄우는지(matcher, 없으면 모두)는 하네스 어댑터가 정한다.
  * 같은 줄을 다시 달아도 같은 글이 나온다. 훅 스크립트에 실리므로 바깥 이름은 deviceCommand(같이 실린다)뿐이다
  */
-export function deviceSettingsOf(user: HookSettings | null, dispatcher: string, harness: string, lines: readonly { event: string; bg: boolean }[], timeout: number): HookSettings {
+export function deviceSettingsOf(user: HookSettings | null, dispatcher: string, harness: string, lines: readonly { event: string; bg: boolean; matcher?: string }[], timeout: number): HookSettings {
   const hooks: Record<string, Group[]> = {};
   for (const [event, groups] of Object.entries(user?.hooks ?? {})) {
     const kept = (Array.isArray(groups) ? groups : []).map((g) => ({ ...g, hooks: (g.hooks ?? []).filter((h) => !(typeof h.command === "string" && h.command.includes("# dna-hoist"))) })).filter((g) => g.hooks.length);
     if (kept.length) hooks[event] = kept;
   }
-  for (const l of lines) hooks[l.event] = [...(hooks[l.event] ?? []), { hooks: [{ type: "command", command: deviceCommand(dispatcher, harness, l.event, l.bg), ...(l.bg ? { async: true } : {}), timeout }] }];
+  for (const l of lines) hooks[l.event] = [...(hooks[l.event] ?? []), { ...(typeof l.matcher === "string" ? { matcher: l.matcher } : {}), hooks: [{ type: "command", command: deviceCommand(dispatcher, harness, l.event, l.bg), ...(l.bg ? { async: true } : {}), timeout }] }];
   const out: HookSettings = { ...(user ?? {}) };
   if (Object.keys(hooks).length) out.hooks = hooks;
   else delete out.hooks;

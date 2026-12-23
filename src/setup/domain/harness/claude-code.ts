@@ -166,7 +166,57 @@ export function claudeTurnTextOf(lines: readonly string[], from = 0, tool = 1500
   return out.join("\n");
 }
 
-export const CLAUDE_CODE_FUNCTIONS = [oldHoisted, dispatcherOwns, claudeInlineHookOf, claudeToolKind, claudeTurnLogOf, ...CALL_OBSERVATION_CALLER_FUNCTIONS];
+/** 늘 띄우는 때(자리 입구가 훅이 없어도 판정·기록하는 때): 시작 훅 증거와 턴 끝 판정. 기기 줄은 이 때만 훅 표와 상관없이 모두 매치로 단다(placeLineIdle의 always와 같은 값) */
+export const CLAUDE_ALWAYS_EVENTS: readonly string[] = [CLAUDE_EVENTS["session-start"], CLAUDE_EVENTS.stop];
+
+/**
+ * Claude 사용자 설정에 달 기기 디스패처 줄(순수, 스스로 완결: 입구에 옮겨 싣는다): 때(event)·기다림/async(bg)마다 이 자리 훅 표(table, .claude/settings.local.json)와
+ * 사용자 설정(user)에 이미 있는 dna 줄의 matcher 합을 단다. 고를 훅이 없는 줄은 달지 않는다. 늘 띄우는 때(always)는 표와 상관없이 모두 매치("*")다.
+ * 합은 이미 단 줄 먼저 "|"로 잇고(자리마다 다시 달아도 글이 같게), 빈 matcher·"*"·".*"가 하나라도 있으면 "*"다. 사용자 설정의 dna 줄 가운데 matcher 없는 줄(DEVICE_DISPATCH_REV 27까지와 클라우드 씨앗이 단 것)은
+ * 합에서 뺀다: 넣으면 늘 모두 매치로 남는다. 옛 판 자리가 다시 달면 모두 매치로 돌아가는데, 그건 지금까지와 같은 값이라 잃는 훅은 없다.
+ * 까닭: 줄마다 matcher가 없어 도구 한 번에 디스패처 node가 4개(Pre·Post × 기다림·async) 떴다(2026-12-23 Mac 재기, 전화 대화 8eb4f61abf17de483aea 차례 27, 설계 8c8464b4 걸음 6a)
+ * @intent principle:meta.fix-at-source@1
+ */
+export function claudeDeviceLinesOf(events: readonly string[], always: readonly string[], table: unknown, user: unknown): { event: string; bg: boolean; matcher: string }[] {
+  type G = { matcher?: unknown; hooks?: unknown };
+  const groupsOf = (s: unknown, event: string): G[] => { const h = s && typeof s === "object" ? (s as { hooks?: unknown }).hooks : undefined; const g = h && typeof h === "object" ? (h as Record<string, unknown>)[event] : undefined; return Array.isArray(g) ? (g as G[]).filter((x) => x && typeof x === "object") : []; };
+  const cmds = (g: G) => (Array.isArray(g.hooks) ? (g.hooks as { type?: unknown; command?: unknown; async?: unknown }[]).filter((h) => h && typeof h.command === "string") : []);
+  const lines: { event: string; bg: boolean; matcher: string }[] = [];
+  for (const event of events) for (const bg of [false, true]) {
+    if (always.includes(event)) { lines.push({ event, bg, matcher: "*" }); continue; }
+    const ms: string[] = [];
+    for (const g of groupsOf(user, event)) if (typeof g.matcher === "string" && cmds(g).some((h) => String(h.command).includes("# dna-hoist-dispatch") && !!h.async === bg)) ms.push(g.matcher.trim());
+    for (const g of groupsOf(table, event)) if (cmds(g).some((h) => h.type === "command" && !!h.async === bg)) ms.push(typeof g.matcher === "string" ? g.matcher.trim() : "");
+    if (!ms.length) continue;
+    const matcher = ms.some((m) => m === "" || m === "*" || m === ".*") ? "*" : [...new Set(ms.flatMap((m) => m.split("|").length > 1 && !/[()[\]]/.test(m) ? m.split("|") : [m]))].join("|");
+    lines.push({ event, bg, matcher });
+  }
+  return lines;
+}
+
+/**
+ * 사용자 설정의 dna 줄이 바라는 줄(want, claudeDeviceLinesOf)을 다 덮나(순수, 스스로 완결): 줄마다 같은 때·기다림의 dna 줄이 모두 매치(matcher 없음·"*")거나 같은 matcher면 덮인다.
+ * 덮이지 않으면 바라는 줄로 다시 달 디스패처 경로(이미 단 dna 줄의 명령에서 읽는다)를, 덮이거나 경로를 못 읽으면 null을 돌려준다.
+ * 까닭: 설정 스크립트 뒤에 클론돼 hoist하지 않은 자리(2026-11-06 제보 3451bbec)는 다른 자리가 단 줄에 기댄다. matcher를 달면 그 자리의 도구 훅이 줄에서 빠질 수 있다
+ */
+export function claudeUncovered(want: readonly { event: string; bg: boolean; matcher: string }[], user: unknown): string | null {
+  const hooks = user && typeof user === "object" ? (user as { hooks?: unknown }).hooks : undefined;
+  const groups = (event: string): { matcher?: unknown; hooks?: unknown }[] => { const g = hooks && typeof hooks === "object" ? (hooks as Record<string, unknown>)[event] : undefined; return Array.isArray(g) ? g.filter((x) => x && typeof x === "object") : []; };
+  const dna = (g: { hooks?: unknown }) => (Array.isArray(g.hooks) ? (g.hooks as { command?: unknown; async?: unknown }[]) : []).filter((h) => h && typeof h.command === "string" && h.command.includes("# dna-hoist-dispatch"));
+  let path: string | null = null, covered = true;
+  for (const l of want) {
+    let ok = false;
+    for (const g of groups(l.event)) for (const h of dna(g)) {
+      if (!!h.async === l.bg && (typeof g.matcher !== "string" || g.matcher === "" || g.matcher === "*" || g.matcher === ".*" || g.matcher === l.matcher)) ok = true;
+    }
+    if (!ok) covered = false;
+  }
+  if (covered) return null;
+  for (const e of Object.keys(hooks && typeof hooks === "object" ? hooks : {})) for (const g of groups(e)) for (const h of dna(g)) { const m = /^node '((?:[^']|'\\'')*)' claude-code /.exec(String(h.command)); if (m?.[1] && path === null) path = m[1].split("'\\''").join("'"); }
+  return path;
+}
+
+export const CLAUDE_CODE_FUNCTIONS = [oldHoisted, claudeDeviceLinesOf, claudeUncovered, dispatcherOwns, claudeInlineHookOf, claudeToolKind, claudeTurnLogOf, ...CALL_OBSERVATION_CALLER_FUNCTIONS];
 
 /** 입구 스크립트 조각: 디스패처(dispatch)와 사용자 설정 올리기(hoistClaude), 하네스 표의 한 줄(CLAUDE_CODE). 입구의 공통 이름(read·at·root·say·fail·C 등)을 쓴다 */
 export const CLAUDE_CODE_RUNTIME = `
@@ -274,14 +324,28 @@ async function hoistClaude(dispatcher) {
   try { user = had === null ? null : JSON.parse(had); } catch { fail("사용자 설정을 읽지 못했어요(고치지 않았어요): " + to); }
   try {
     mkdirSync(dirname(to), { recursive: true });
-    writeFileSync(to, JSON.stringify(deviceSettingsOf(user, dispatcher, "claude-code", C.claudeEvents.flatMap((event) => [{ event, bg: false }, { event, bg: true }]), ${DISPATCH_TIMEOUT}), null, 2) + "\\n");
+    // 줄마다 matcher를 단다(claudeDeviceLinesOf): 이 자리 훅 표와 이 기기에 이미 단 줄의 합이라, 같은 설정을 쓰는 다른 자리의 훅도 빠지지 않는다
+    writeFileSync(to, JSON.stringify(deviceSettingsOf(user, dispatcher, "claude-code", claudeDeviceLinesOf(C.claudeEvents, ${JSON.stringify(CLAUDE_ALWAYS_EVENTS)}, repoHooksOf(CLAUDE_CODE.repoHooks), user), ${DISPATCH_TIMEOUT}), null, 2) + "\\n");
   } catch (e) { return { ok: false, why: "사용자 설정에 쓰지 못했어요(" + (e?.code ?? e) + "): " + to }; }
   say("Claude 사용자 설정에 기기 디스패처를 달았어요: " + to + " → " + dispatcher);
   return { ok: true, sealed: [{ path: to, what: "claude-code 사용자 설정(${PRODUCT} 훅 줄)" }] };
 }
+// 시작 때(기다리는 줄) 이 자리 훅 표가 기기 줄에 덮이나 본다(claudeUncovered): hoist하지 않은 자리(설정 스크립트 뒤에 클론됨)면 줄을 다시 달고 그렇다고 한 번 싣는다.
+// Claude는 세션을 열 때 훅 설정을 읽으니 다시 단 줄은 다음 세션부터 돈다. 쓰지 못하면(가둔 설정 폴더 등) 그렇다고만 싣는다
+function coverClaude() {
+  const to = join(env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "settings.json");
+  let user = null;
+  try { user = JSON.parse(read(to) ?? "null"); } catch { return []; }
+  const want = claudeDeviceLinesOf(C.claudeEvents, ${JSON.stringify(CLAUDE_ALWAYS_EVENTS)}, repoHooksOf(CLAUDE_CODE.repoHooks), user), path = claudeUncovered(want, user);
+  if (path === null) return [];
+  let note = "이 자리(" + root + ")의 도구 훅 일부가 Claude 사용자 설정의 ${PRODUCT} 줄에 없어 이 세션에는 돌지 않아요. ";
+  try { writeFileSync(to, JSON.stringify(deviceSettingsOf(user, path, "claude-code", want, ${DISPATCH_TIMEOUT}), null, 2) + "\\n"); note += "줄을 다시 달았어요(다음 세션부터 돌아요): " + to; }
+  catch (e) { note += "줄을 다시 달지 못했어요(" + (e?.code ?? e) + "): install-hooks를 한 번 돌려요"; }
+  return [{ code: 0, out: JSON.stringify({ hookSpecificOutput: { hookEventName: CLAUDE_EVENTS["session-start"], additionalContext: note } }), err: "", hook: "device-lines" }];
+}
 // 하네스 표의 한 줄: 저장소 훅 파일(Claude 어댑터가 만든다), 그 훅 명령을 이 자리에서 돌릴 글로(옮겨 단 훅의 건너뛰기를 뗀다), 이 기기에 있나(사용자 설정은 늘 써 볼 수 있다), 올리기,
 // 따로 도는 훅(async)을 기다리는 훅과 다른 줄로 함께 띄우나(splitsAsync: 자리 입구가 시작 때 두 줄을 차례로 잇는다), 세션 시작 때의 이름(시작 훅 증거가 본다)
-const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/settings.local.json", bare: hoistFree, found: () => true, hoist: hoistClaude, splitsAsync: true, startEvent: CLAUDE_EVENTS["session-start"], stopEvent: CLAUDE_EVENTS.stop, run: (event, bg, inline) => runClaude(root, event, bg, env.DNA_SESSION_DIR ?? env.CLAUDE_PROJECT_DIR ?? "", inline), turnLog: claudeTurnLogOf };
+const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/settings.local.json", bare: hoistFree, found: () => true, hoist: hoistClaude, splitsAsync: true, startEvent: CLAUDE_EVENTS["session-start"], stopEvent: CLAUDE_EVENTS.stop, run: async (event, bg, inline) => [...(event === CLAUDE_EVENTS["session-start"] && !bg ? coverClaude() : []), ...(await runClaude(root, event, bg, env.DNA_SESSION_DIR ?? env.CLAUDE_PROJECT_DIR ?? "", inline))], turnLog: claudeTurnLogOf };
 `;
 /**
  * Claude Code가 돌 때 쓰는 것(깐 하네스 표의 한 줄): 훅 입출력이 틀의 훅 글 모양(Claude 모양) 그대로라 그 번역을 쓴다.
@@ -289,7 +353,7 @@ const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/setting
  */
 export const CLAUDE_CODE_HARNESS: HarnessRuntime = { id: "claude-code", factsOf: factsOfClaudeShape, outputOf: outputOfClaudeShape, turnText: claudeTurnTextOf, startProof: true, sessionEnv: "CLAUDE_CODE_SESSION_ID", cloud: { env: "CLAUDE_CODE_REMOTE", value: "true" }, hookObservation: { versions: [1] } };
 /** 입구 스크립트에 싣는 몫(HarnessScript): 깐 하네스 표가 고른다 */
-export const CLAUDE_CODE_SCRIPT: HarnessScript = { harness: CLAUDE_CODE_HARNESS, conf: CLAUDE_CODE_CONF, functions: CLAUDE_CODE_FUNCTIONS, runtime: CLAUDE_CODE_RUNTIME, hookTable: { file: CLAUDE_SETTINGS_LOCAL, always: [CLAUDE_EVENTS["session-start"], CLAUDE_EVENTS.stop] } };
+export const CLAUDE_CODE_SCRIPT: HarnessScript = { harness: CLAUDE_CODE_HARNESS, conf: CLAUDE_CODE_CONF, functions: CLAUDE_CODE_FUNCTIONS, runtime: CLAUDE_CODE_RUNTIME, hookTable: { file: CLAUDE_SETTINGS_LOCAL, always: CLAUDE_ALWAYS_EVENTS } };
 
 /** 스스로 시험에 띄우고 읽는 법(contracts/selftest HarnessProbe) */
 export const CLAUDE_CODE_PROBE = {
