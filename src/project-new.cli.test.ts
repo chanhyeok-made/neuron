@@ -18,7 +18,7 @@ describe("project new", () => {
   it("정본이 neuron인 조직은 neuron 길이 없으면 설정 키 길로 떨어지지 않고 그 까닭으로 멈춘다", () => {
     const home = realpathSync(mkdtempSync(join(tmpdir(), "dna-project-new-")));
     made.push(home);
-    const r = spawnSync(process.execPath, [BIN, "project", "new", "scout", "--number", "9aab89b91ad7c06a"], { cwd: home, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna") } });
+    const r = spawnSync(process.execPath, [BIN, "project", "new", "example-app", "--number", "1111222233334444"], { cwd: home, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna") } });
     expect([r.status, r.stderr.includes("원천 정본은 neuron인데 이 문엔 neuron에 닿을 길이 없어요"), r.stderr.includes("설정 키")]).toEqual([1, true, false]);
   }, 60_000);
 });
