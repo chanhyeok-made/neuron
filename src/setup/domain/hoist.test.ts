@@ -73,6 +73,19 @@ describe("훅을 사용자 설정으로 올리기", () => {
     expect(claudeDeviceLinesOf(["PreToolUse", "PostToolUse"], always, { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [c("p")] }] } }, s)).toEqual(mine);
   });
 
+  it("괄호가 든 matcher도 맨 바깥 갈래로 나눠 합쳐, 다시 달아도 줄이 늘지 않고 덮임으로 읽힌다(2026-12-23 Mac 자리에서 hoist마다 한 벌씩 늘었음)", () => {
+    const c = (command: string, async?: boolean) => ({ type: "command", command, ...(async ? { async } : {}) });
+    const D = "node '/h/.dna/dispatch.mjs' claude-code PreToolUse # dna-hoist-dispatch";
+    const table = { hooks: { PreToolUse: [{ matcher: "Bash|mcp__.*__(merge|push)", hooks: [c("p")] }, { matcher: "Edit|[a-z]+\\|x", hooks: [c("e")] }] } };
+    // 앞 판이 늘려 놓은 줄(같은 갈래가 두 벌)
+    const grown = { hooks: { PreToolUse: [{ matcher: "Bash|mcp__.*__(merge|push)|Edit|[a-z]+\\|x|Bash|mcp__.*__(merge|push)|Edit|[a-z]+\\|x", hooks: [c(D)] }] } };
+    const want = [{ event: "PreToolUse", bg: false, matcher: "Bash|mcp__.*__(merge|push)|Edit|[a-z]+\\|x" }];
+    expect(claudeDeviceLinesOf(["PreToolUse"], [], table, grown)).toEqual(want);
+    expect(claudeUncovered(want, grown)).toBeNull();
+    expect(claudeUncovered(want, { hooks: { PreToolUse: [{ matcher: "Read|[a-z]+\\|x|Edit|mcp__.*__(merge|push)|Bash", hooks: [c(D)] }] } })).toBeNull();
+    expect(claudeUncovered(want, { hooks: { PreToolUse: [{ matcher: "Bash|Edit", hooks: [c(D)] }] } })).toBe("/h/.dna/dispatch.mjs");
+  });
+
   it("hoist하지 않은 자리의 훅 표가 기기 줄에 덮이지 않으면 다시 달 디스패처 경로를 준다(덮이면·옛 모두 매치 줄이면 null)", () => {
     const D = "/h/it's/dispatch.mjs", cmd = (e: string, bg: boolean) => `node '/h/it'\\''s/dispatch.mjs' claude-code ${e}${bg ? " async" : ""} # dna-hoist-dispatch`;
     const want = [{ event: "PostToolUse", bg: true, matcher: "Bash|Write" }];

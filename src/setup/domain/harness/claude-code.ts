@@ -172,7 +172,7 @@ export const CLAUDE_ALWAYS_EVENTS: readonly string[] = [CLAUDE_EVENTS["session-s
 /**
  * Claude 사용자 설정에 달 기기 디스패처 줄(순수, 스스로 완결: 입구에 옮겨 싣는다): 때(event)·기다림/async(bg)마다 이 자리 훅 표(table, .claude/settings.local.json)와
  * 사용자 설정(user)에 이미 있는 dna 줄의 matcher 합을 단다. 고를 훅이 없는 줄은 달지 않는다. 늘 띄우는 때(always)는 표와 상관없이 모두 매치("*")다.
- * 합은 이미 단 줄 먼저 "|"로 잇고(자리마다 다시 달아도 글이 같게), 빈 matcher·"*"·".*"가 하나라도 있으면 "*"다. 사용자 설정의 dna 줄 가운데 matcher 없는 줄(DEVICE_DISPATCH_REV 27까지와 클라우드 씨앗이 단 것)은
+ * 합은 맨 바깥 "|"로 나눈 갈래를 이미 단 줄 먼저 겹침 없이 잇고(자리마다 다시 달아도 글이 같고 늘지 않게), 빈 matcher·"*"·".*"가 하나라도 있으면 "*"다. 사용자 설정의 dna 줄 가운데 matcher 없는 줄(DEVICE_DISPATCH_REV 27까지와 클라우드 씨앗이 단 것)은
  * 합에서 뺀다: 넣으면 늘 모두 매치로 남는다. 옛 판 자리가 다시 달면 모두 매치로 돌아가는데, 그건 지금까지와 같은 값이라 잃는 훅은 없다.
  * 까닭: 줄마다 matcher가 없어 도구 한 번에 디스패처 node가 4개(Pre·Post × 기다림·async) 떴다(2026-12-23 Mac 재기, 전화 대화 8eb4f61abf17de483aea 차례 27, 설계 8c8464b4 걸음 6a)
  * @intent principle:meta.fix-at-source@1
@@ -181,6 +181,8 @@ export function claudeDeviceLinesOf(events: readonly string[], always: readonly 
   type G = { matcher?: unknown; hooks?: unknown };
   const groupsOf = (s: unknown, event: string): G[] => { const h = s && typeof s === "object" ? (s as { hooks?: unknown }).hooks : undefined; const g = h && typeof h === "object" ? (h as Record<string, unknown>)[event] : undefined; return Array.isArray(g) ? (g as G[]).filter((x) => x && typeof x === "object") : []; };
   const cmds = (g: G) => (Array.isArray(g.hooks) ? (g.hooks as { type?: unknown; command?: unknown; async?: unknown }[]).filter((h) => h && typeof h.command === "string") : []);
+  // matcher를 맨 바깥 "|"로 나눈다(괄호·대괄호 안과 \\ 뒤는 나누지 않는다): ^(?:a|b)$는 a와 b의 합이라 나눠 합쳐도 뜻이 같다
+  const alts = (m: string): string[] => { const out: string[] = []; let d = 0, cur = ""; for (let i = 0; i < m.length; i++) { const c = m[i]!; if (c === "\\") { cur += c + (m[i + 1] ?? ""); i++; continue; } if (c === "(" || c === "[") d++; else if ((c === ")" || c === "]") && d > 0) d--; if (c === "|" && d === 0) { out.push(cur); cur = ""; } else cur += c; } out.push(cur); return out.map((x) => x.trim()).filter((x) => x !== ""); };
   const lines: { event: string; bg: boolean; matcher: string }[] = [];
   for (const event of events) for (const bg of [false, true]) {
     if (always.includes(event)) { lines.push({ event, bg, matcher: "*" }); continue; }
@@ -188,14 +190,14 @@ export function claudeDeviceLinesOf(events: readonly string[], always: readonly 
     for (const g of groupsOf(user, event)) if (typeof g.matcher === "string" && cmds(g).some((h) => String(h.command).includes("# dna-hoist-dispatch") && !!h.async === bg)) ms.push(g.matcher.trim());
     for (const g of groupsOf(table, event)) if (cmds(g).some((h) => h.type === "command" && !!h.async === bg)) ms.push(typeof g.matcher === "string" ? g.matcher.trim() : "");
     if (!ms.length) continue;
-    const matcher = ms.some((m) => m === "" || m === "*" || m === ".*") ? "*" : [...new Set(ms.flatMap((m) => m.split("|").length > 1 && !/[()[\]]/.test(m) ? m.split("|") : [m]))].join("|");
+    const matcher = ms.some((m) => m === "" || m === "*" || m === ".*") ? "*" : [...new Set(ms.flatMap(alts))].join("|");
     lines.push({ event, bg, matcher });
   }
   return lines;
 }
 
 /**
- * 사용자 설정의 dna 줄이 바라는 줄(want, claudeDeviceLinesOf)을 다 덮나(순수, 스스로 완결): 줄마다 같은 때·기다림의 dna 줄이 모두 매치(matcher 없음·"*")거나 같은 matcher면 덮인다.
+ * 사용자 설정의 dna 줄이 바라는 줄(want, claudeDeviceLinesOf)을 다 덮나(순수, 스스로 완결): 줄마다 같은 때·기다림의 dna 줄이 모두 매치(matcher 없음·"*")거나 바라는 matcher의 갈래(맨 바깥 "|")를 모두 가지면 덮인다.
  * 덮이지 않으면 바라는 줄로 다시 달 디스패처 경로(이미 단 dna 줄의 명령에서 읽는다)를, 덮이거나 경로를 못 읽으면 null을 돌려준다.
  * 까닭: 설정 스크립트 뒤에 클론돼 hoist하지 않은 자리(2026-11-06 제보 3451bbec)는 다른 자리가 단 줄에 기댄다. matcher를 달면 그 자리의 도구 훅이 줄에서 빠질 수 있다
  */
@@ -203,11 +205,13 @@ export function claudeUncovered(want: readonly { event: string; bg: boolean; mat
   const hooks = user && typeof user === "object" ? (user as { hooks?: unknown }).hooks : undefined;
   const groups = (event: string): { matcher?: unknown; hooks?: unknown }[] => { const g = hooks && typeof hooks === "object" ? (hooks as Record<string, unknown>)[event] : undefined; return Array.isArray(g) ? g.filter((x) => x && typeof x === "object") : []; };
   const dna = (g: { hooks?: unknown }) => (Array.isArray(g.hooks) ? (g.hooks as { command?: unknown; async?: unknown }[]) : []).filter((h) => h && typeof h.command === "string" && h.command.includes("# dna-hoist-dispatch"));
+  // matcher를 맨 바깥 "|"로 나눈다(괄호·대괄호 안과 \\ 뒤는 나누지 않는다): ^(?:a|b)$는 a와 b의 합이라 나눠 합쳐도 뜻이 같다
+  const alts = (m: string): string[] => { const out: string[] = []; let d = 0, cur = ""; for (let i = 0; i < m.length; i++) { const c = m[i]!; if (c === "\\") { cur += c + (m[i + 1] ?? ""); i++; continue; } if (c === "(" || c === "[") d++; else if ((c === ")" || c === "]") && d > 0) d--; if (c === "|" && d === 0) { out.push(cur); cur = ""; } else cur += c; } out.push(cur); return out.map((x) => x.trim()).filter((x) => x !== ""); };
   let path: string | null = null, covered = true;
   for (const l of want) {
     let ok = false;
     for (const g of groups(l.event)) for (const h of dna(g)) {
-      if (!!h.async === l.bg && (typeof g.matcher !== "string" || g.matcher === "" || g.matcher === "*" || g.matcher === ".*" || g.matcher === l.matcher)) ok = true;
+      if (!!h.async === l.bg && (typeof g.matcher !== "string" || g.matcher === "" || g.matcher === "*" || g.matcher === ".*" || (have => alts(l.matcher).every((a) => have.has(a)))(new Set(alts(g.matcher))))) ok = true;
     }
     if (!ok) covered = false;
   }
