@@ -221,17 +221,24 @@ function parentOfItem(i: ItemOut): string | null {
 
 /** 항목 위의 문서 저장(엔진 storeAnswer가 본다): 읽을 때마다 항목을 저장 문서로 짓고, 쓸 때 되돌려 포트로 쓴다. 새 문서의 차례는 형제 가운데 가장 큰 것 다음이다 */
 export function neuronDocStore(port: ItemsPort, place: string): DocStore {
+  // 찾기는 모두 Map으로 한다: 배열을 훑으면 행·관계 줄 수의 곱이라, 3천 행 데이터베이스 하나를 읽는 데 질의 7번에 400ms가 들었다(운영 op=read 1초 넘음, 2026-12-23)
   const viewOf = async (items: readonly ItemOut[]): Promise<ItemsView> => {
     const links = await port.links(items.map((i) => i.id));
-    const targets = new Map<string, ItemOut | undefined>();
-    for (const l of links) if (!targets.has(l.to) && !items.some((i) => i.id === l.to)) targets.set(l.to, await port.item(l.to));
+    const byId = new Map<string, ItemOut>(), byStore = new Map<string, ItemOut>();
+    // 같은 id가 둘이면 앞의 것(옛 find와 같다)
+    const keep = (i: ItemOut) => { if (!byId.has(i.id)) byId.set(i.id, i); const s = storeIdOf(i); if (!byStore.has(s)) byStore.set(s, i); };
+    for (const i of items) keep(i);
+    const asked = new Set<string>();
+    for (const l of links) if (!byId.has(l.to) && !asked.has(l.to)) { asked.add(l.to); const t = await port.item(l.to); if (t) keep(t); }
     // 위 데이터베이스 머리도 본다: 만든 때를 칸 값에만 둔 항목은 머리의 created_time 칸 이름으로 찾는다(storeDocOfItem의 createdOf)
-    for (const p of new Set(items.map(parentOfItem))) if (p && !items.some((i) => storeIdOf(i) === p) && !targets.has(p)) targets.set(p, await port.byStoreId(p));
-    const all = [...items, ...[...targets.values()].filter((x): x is ItemOut => !!x)];
+    const inItems = new Set(items.map(storeIdOf));
+    for (const p of new Set(items.map(parentOfItem))) if (p && !inItems.has(p) && !asked.has(p)) { asked.add(p); const t = await port.byStoreId(p); if (t) keep(t); }
+    const from = new Map<string, LinkOut[]>();
+    for (const l of links) { const f = from.get(l.from); if (f) f.push(l); else from.set(l.from, [l]); }
     return {
-      byId: (id) => all.find((i) => i.id === id),
-      byStoreId: (id) => all.find((i) => storeIdOf(i) === id),
-      linksFrom: (id) => links.filter((l) => l.from === id),
+      byId: (id) => byId.get(id),
+      byStoreId: (id) => byStore.get(id),
+      linksFrom: (id) => from.get(id) ?? [],
       rowsOf: () => [],
     };
   };
