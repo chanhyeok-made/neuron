@@ -1847,12 +1847,14 @@ if (cmd === "render" && words[1] === "sync") {
     if (got.kind === "bad") fail([`원천 키${keyName ? `(${keyName})` : ""}가 가리키는 프로젝트를 몰라요: ${got.reason}`]);
     space = (got as { space: { id: string; name?: string } }).space;
   }
-  const here = spacedPlaceOf(config);
+  // 선언 없는 자리(projectId로 선 자리)는 intent.space를 적을 선언이 없다: 그 자리의 공간은 프로젝트 DB(.dna)에서 읽은 공간이다(project-key와 같은 순서). 없다고 막으면 고칠 길이 없는 exit 1이 난다(대화 16cac9ff149e48c89325 차례 33)
+  const declaredHere = spacedPlaceOf(config);
+  const here = bare && !declaredHere.space ? { ...declaredHere, space: space.id } : declaredHere;
   const places = executionSession.kind === "ok" && executionSession.config.hookExecution?.version === 2 ? capturedExecution?.places ?? executionPlaces(executionSession.config, { root, ...here }) : [{ root, ...here }, ...devicePlacesOf(readDevice).filter((p) => p.root !== root)];
   const named = sessionRead.kind === "ok" ? sessionRead.config.name : undefined;
   const out = {
     // 프로젝트 = 원천 공간: id가 정본, name은 원천에서 보이는 이름. 선언 이름(project.name)은 이 기기·저장소가 그 공간을 부르는 이름
-    project: { space, name: named ?? null },
+    project: { id: config.project.id ?? null, space, name: named ?? null },
     key: { from: primaryOn ? "neuron" : keyName ?? keyEnv ?? null },
     place: { root, name: config.project.name, names: config.project.names ?? [], space: here.space ?? null, matches: here.space === space.id },
     places: places.filter((p) => p.space === space.id).map((p) => ({ root: p.root, name: p.project })),
