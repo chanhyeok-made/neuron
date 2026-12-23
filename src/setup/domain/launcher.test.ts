@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { FORMER_LAUNCH_PACKAGE, LAUNCH_PACKAGE, LAUNCHER_FILE, PACKAGE_DIR_ENV, SESSION_LAUNCHER_FILE } from "./pin";
-import { authFailed, launcherScript } from "./launcher";
+import { authFailed, isDnaPackageName, launcherScript } from "./launcher";
 import { DNA_REGISTRY } from "./update";
 import { DNA_PACKAGE } from "../../contracts/dna-package";
 
@@ -305,5 +305,13 @@ describe("받기 토큰을 npm에 넘기는 사용자 설정(저장소 .npmrc가
       const file = /^uc (.+)$/m.exec(r.stdout)?.[1] ?? "";
       expect([r.status, file.includes("dna-npmrc-"), r.stdout.includes("read"), existsSync(file), existsSync(dirname(file))]).toEqual([code, true, true, false, false]);
     }
+  });
+});
+
+describe("받은 꾸러미 이름 알아보기", () => {
+  it("준 조직 값이 모르는 받는 이름(<범위>/<제품>-<접미>)도 받고, 제품 이름이 아닌 꾸러미는 막는다(2026-12-23 회사 Mac, 대화 16cac9ff149e48c89325 차례 25)", () => {
+    const of = (n: string) => isDnaPackageName(n, ["frame-own"], "neuron");
+    expect(["frame-own", "neuron", "@o/neuron", "@o/neuron-acme", "@o/neuron-", "@o/neuronx", "@o/other", "neuron-acme"].map(of))
+      .toEqual([true, true, true, true, false, false, false, false]);
   });
 });

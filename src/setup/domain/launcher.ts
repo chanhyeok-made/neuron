@@ -42,10 +42,14 @@ export function authFailed(npmStderr: string): boolean {
  * dna 꾸러미의 이름인가(순수): 조직 값에서 지은 이름(names)이거나, 범위가 무엇이든 제품 이름의 꾸러미(<범위>/<제품>·<제품>)다.
  * 레지스트리가 없는 조직은 범위를 몰라 공개 레지스트리에 낸 꾸러미(예: npmjs의 <범위>/<제품>)의 이름을 지을 수 없다: 제품 이름으로 알아본다
  * (2026-12-01 깨끗한 자리 시험: registry 없는 조직의 실행기가 npmjs에서 받은 꾸러미를 DNA_PACKAGE_DIR로 거절했다, 대화 90304c0d7ae949375c5f 차례 1)
+ * 제품 이름에 접미를 단 이름(<범위>/<제품>-<접미>, 조직 값을 실은 받는 이름 registry.launch의 모양)도 받는다: 준 조직 값(DNA_ORG)이 꾸러미의 조직 값을 통째로 갈면
+ * 그 꾸러미가 나간 받는 이름을 names가 모른다(2026-12-23 회사 Mac: 레지스트리 없는 초안 조직 값으로 받는 이름 꾸러미를 거절, 대화 16cac9ff149e48c89325 차례 25).
+ * 명령 입구가 없는 꾸러미(<제품>-frame 등)는 packageDirProblem의 입구 검사가 막는다
  */
 export function isDnaPackageName(name: unknown, names: readonly string[], product: string): boolean {
   const n = String(name);
-  return names.includes(n) || n === product || (/^@[^/]+\//.test(n) && n.slice(n.indexOf('/') + 1) === product);
+  const base = /^@[^/]+\//.test(n) ? n.slice(n.indexOf('/') + 1) : null;
+  return names.includes(n) || n === product || base === product || (base !== null && base.startsWith(product + '-') && base.length > product.length + 1);
 }
 
 /**
