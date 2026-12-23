@@ -4,6 +4,7 @@
  * 그리고 지시 글·훅이 부르는 명령이 모두 실제로 있는지(없는 명령을 부르라고 적지 않는지) 본다
  * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1 rule:dna.measure-events@1 rule:dna.nodes@1
  */
+import { FLOOR_COMMAND } from "./setup/modules/floor";
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -160,8 +161,8 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
       const mode = new RegExp(`${AGENT_FILE.replace(/\./g, "\\.")}"?\\s+(\\w+)`).exec(c)?.[1];
       if (mode) expect(HOOK_MODES as readonly string[]).toContain(mode);
     }
-    // 받은 요청 싣기(inbox)는 받은함(feedback)을 선언한 저장소에만, 문(owned)은 scope project 훅(작업 기록)이 있을 때만 붙는다
-    expect(commands.filter((c) => c.includes(AGENT_FILE)).length).toBe(HOOK_MODES.length - 2);
+    // 받은 요청 싣기(inbox)는 받은함(feedback)을 선언한 저장소에만, 문(owned)은 scope project 훅(작업 기록)이 있을 때만 붙고, guard는 예전 훅 표의 이름이라 새 표에 달지 않는다
+    expect(commands.filter((c) => c.includes(AGENT_FILE)).length).toBe(HOOK_MODES.length - 3);
     // 지시 글은 없는 dna 명령을 부르지 않는다(사람이 쓰는 문)
     const cli = readFileSync(join(import.meta.dirname, "cli.ts"), "utf8").split("\n")[2]!;
     const known = new Set([...cli.matchAll(/\b([a-z]+)\b/g)].map((m) => m[1]!));
@@ -999,40 +1000,39 @@ process.exit(2);
     expect(await r.run(["remind"], { session_id: "s5", prompt_id: "p1" })).toMatchObject({ code: 0, out: "" });
   });
 
-  it("턴 끝 검사: 고친 파일 옆 같은 이름 시험과 그 파일을 @guards로 지키는 시험만 한 번 돌리고, 깨지면 한 번 막는다", async () => {
+  it("닿는 시험 알리기: 고친 파일 옆 같은 이름 시험과 그 파일을 @guards로 지키는 시험, 올리기 전에 돌릴 명령을 맥락 창에 한 번 싣고, 시험은 돌리지 않는다", async () => {
     const r = await repoOf(null, {}, { guards: { run: "node fake-test.mjs" } });
-    const log = join(r.root, "ran.txt"), flag = join(r.root, "fail");
-    writeFileSync(join(r.root, "fake-test.mjs"), `import { appendFileSync, existsSync } from "node:fs"; appendFileSync(${JSON.stringify(log)}, process.argv.slice(2).join(" ") + "\\n"); if (existsSync(${JSON.stringify(flag)})) { console.log("FAIL 하나 깨짐"); process.exit(1); }`);
+    expect(r.fs.all[".claude/settings.local.json"]).not.toContain(`${AGENT_FILE} guard`);
+    const log = join(r.root, "ran.txt");
+    writeFileSync(join(r.root, "fake-test.mjs"), `import { appendFileSync } from "node:fs"; appendFileSync(${JSON.stringify(log)}, "ran\\n");`);
     writeFileSync(join(r.root, "src", "a.ts"), "export const a = 1;");
     writeFileSync(join(r.root, "src", "a.test.ts"), "");
     writeFileSync(join(r.root, "src", "read.test.ts"), "/** 글자로 읽는다 @guards dir:src/a.ts */");
     writeFileSync(join(r.root, "src", "other.test.ts"), "/** @guards docs */");
     spawnSync("git", ["init", "-q"], { cwd: r.root });
     spawnSync("git", ["add", "-A"], { cwd: r.root });
-    const edit = (file: string) => r.run(["edit"], { session_id: "s6", tool_name: "Edit", tool_input: { file_path: file } });
-    const guard = (more: object = {}) => r.run(["guard"], { session_id: "s6", ...more });
-    const ran = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
-    // 고치지 않은 턴은 돌리지 않는다
-    expect(await guard()).toMatchObject({ code: 0, out: "" });
-    expect(ran()).toEqual([]);
-    // 저장소 밖 파일은 적지 않고, 고친 파일 옆 시험과 그 파일을 지키는 시험만 붙여 돌린다(코드 파일 자체는 넘기지 않는다)
-    await edit(join(r.root, "src", "a.ts"));
-    await edit("/elsewhere/x.ts");
-    expect(await guard()).toMatchObject({ code: 0, out: "" });
-    expect(ran()).toEqual(["src/a.test.ts src/read.test.ts"]);
-    // 한 번 돌린 묶음은 다시 돌리지 않는다
-    await guard();
-    expect(ran()).toHaveLength(1);
-    // 깨지면 출력 끝을 실어 막는다. 막혀서 이어 가는 턴(stop_hook_active)도 그 뒤 고친 것은 다시 돌린다(고친 게 맞는지 본다),
-    // 새로 고친 것이 없으면 돌리지 않는다: 고리는 돌린 목록을 비우는 것이 막는다
-    writeFileSync(flag, "");
-    await edit("src/a.ts");
-    const blocked = await guard();
-    expect(JSON.parse(blocked.out)).toEqual({ decision: "block", reason: expect.stringContaining("FAIL 하나 깨짐") });
-    await edit("src/a.ts");
-    expect(JSON.parse((await guard({ stop_hook_active: true })).out).decision).toBe("block");
-    expect((await guard({ stop_hook_active: true })).out).toBe("");
-    expect(ran()).toHaveLength(3);
+    const said = async (file: string) => { const o = (await r.run(["edit"], { session_id: "s6", tool_name: "Edit", tool_input: { file_path: file } })).out; return o ? (JSON.parse(o).hookSpecificOutput.additionalContext as string) : ""; };
+    // 고친 파일 옆 시험과 그 파일을 지키는 시험만 고르고(코드 파일 자체·남을 지키는 시험은 넣지 않는다), 돌릴 명령에 붙인다
+    const a = await said(join(r.root, "src", "a.ts"));
+    expect(a).toContain("`src/a.ts`에 닿는 시험이 있어요: `src/a.test.ts`, `src/read.test.ts`");
+    expect(a).toContain("올리기 전에 `node fake-test.mjs 'src/a.test.ts' 'src/read.test.ts'`로 돌려요");
+    // 같은 시험 묶음은 다시 싣지 않고, 저장소 밖 파일은 보지 않는다
+    expect(await said("src/a.ts")).toBe("");
+    expect(await said("/elsewhere/x.ts")).toBe("");
+    // 다른 묶음(고친 시험 자신)은 싣는다
+    expect(await said("src/a.test.ts")).toContain("`src/a.test.ts`에 닿는 시험이 있어요: `src/a.test.ts`.");
+    // 예전 훅 표가 부르는 턴 끝 이름은 아무것도 하지 않는다. 시험은 한 번도 돌지 않았다
+    expect(await r.run(["guard"], { session_id: "s6" })).toMatchObject({ code: 0, out: "" });
+    expect(existsSync(log)).toBe(false);
+  });
+
+  it("닿는 시험 알리기: 검사 바닥을 선언한 저장소는 시험 명령 대신 검사 바닥 한 문을 알린다", async () => {
+    const r = await repoOf(null, {}, { floor: { checks: { tests: { run: "npx vitest run", paths: ["src/**"] } } } } as Partial<DnaConfig>);
+    writeFileSync(join(r.root, "src", "a.ts"), "export const a = 1;");
+    writeFileSync(join(r.root, "src", "a.test.ts"), "");
+    spawnSync("git", ["init", "-q"], { cwd: r.root });
+    const o = JSON.parse((await r.run(["edit"], { session_id: "s6b", tool_name: "Edit", tool_input: { file_path: "src/a.ts" } })).out).hookSpecificOutput.additionalContext as string;
+    expect(o).toContain(`올리기 전에 \`${FLOOR_COMMAND}\`로 돌려요`);
   });
 
   it("고칠 때 싣기: 코드 파일을 세션에서 처음 고치면 표시한 의도의 전문을, 표시가 없으면 세션에 한 번 표시를 달라고 싣는다", async () => {

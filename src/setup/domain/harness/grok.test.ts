@@ -35,7 +35,7 @@ describe("grok 어댑터", () => {
       { by: "m", judge: "one-project", event: "before-edit", run: ".dna/a.mjs place", needs: ["edits"] },
       { by: "m", judge: "memory", event: "after-edit", run: ".dna/m.mjs mirror", needs: ["edits", "memory"] },
       { by: "m", event: "instructions-loaded", run: ".dna/a.mjs loaded", needs: ["loaded"] },
-      { by: "m", judge: "turn-end", event: "stop", run: ".dna/a.mjs guard" },
+      { by: "m", judge: "path-rules", event: "stop", run: ".dna/a.mjs paths" },
     ],
   };
   it("지시 글은 자리 폴더에, 훅 표는 Grok이 줄 수 있는 사실만 바라는 훅을 Grok이 부르는 때에만, 셋 모두 커밋하지 않는다", () => {

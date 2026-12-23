@@ -4,7 +4,7 @@ import { PRODUCT } from "../../contracts/dna-package";
 /**
  * 에이전트 입구(.dna/agent.mjs): 저장소에 실린, 의존성 없이 node만으로 도는 스크립트 하나. 에이전트와 훅이 같은 파일을 부른다(2026-11-04, 임시 길을 공식 입구로).
  * - 에이전트: show(색인으로 실린 의도의 전문) · leak(샌 규칙 적기) · review(작업 단위 돌아보기). dna를 깔 수 없는 세션에서도 같다(dna는 비공개 꾸러미)
- * - 훅(Claude): edit(파일을 고친 뒤, 고친 경로만 기기에 적고, 코드 파일을 세션에서 처음 고치면 그 파일이 구현하는 의도의 전문을 싣는다) · guard(턴 끝, 고친 파일에 닿는 시험을 한 번 돌리고 깨지면 한 번 막는다) · start(세션을 열 때 노출, 세션 환경에 읽기 토큰이 있으면 비공개 dna를 받을 수 있게 dna 저장소 주소에만 건다) · tool(셸 명령 뒤, 본문을 연 때) · stop(턴 끝, 호출·도구·토큰) · loaded(규칙 글이 나중에 실린 때)
+ * - 훅(Claude): edit(파일을 고친 뒤, 코드 파일을 세션에서 처음 고치면 그 파일이 구현하는 의도의 전문을, 닿는 시험이 있으면 올리기 전에 돌릴 명령을 싣는다) · start(세션을 열 때 노출, 세션 환경에 읽기 토큰이 있으면 비공개 dna를 받을 수 있게 dna 저장소 주소에만 건다) · tool(셸 명령 뒤, 본문을 연 때) · stop(턴 끝, 호출·도구·토큰) · loaded(규칙 글이 나중에 실린 때)
  * 계산은 모두 순수 함수를 글로 옮겨 싣는다(`npx dna intent show|leak|review`와 같은 구현 하나). 이름과 숫자만 남기고 코드·대화·명령 글은 남기지 않는다(checkEvent).
  * 재기(metrics)를 켜지 않았으면 기기 기록만 남기고 보내지 않는다. 보내지 못한 이벤트는 기기에 쌓아 두었다가 다음에 함께 보낸다
  * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 rule:dna.nodes@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
@@ -21,7 +21,8 @@ import { COUNT_FIELDS, METRIC_SINK } from "../../metrics/domain/wire";
 import { WORK_DIR, WORK_FUNCTIONS, WORK_NAMES } from "../../metrics/domain/work";
 import { AGENT_ROOT_LINE, MODE_MOMENTS, AGENT_FILE, AGENT_MODES, BOOT_COMMAND, BOOT_ENV, CROSS_PLACE_MODES, PROJECT_ENV, REQUEST_COMMAND, SESSION_DIR, USE_COMMAND, DEVICE_KEY_COMMAND, HOIST_MODE, INSTALL_HOOKS_JSON_FLAG, INSTALL_HOOKS_MODE, HOOK_MODES, LEAK_COMMAND, OLD_AGENT_FILES, REVIEW_COMMAND, SHOW_COMMAND, } from "../domain/agent-cli";
 import { type DnaConfig, metricsOf } from "../domain/config";
-import { GUARD_FUNCTIONS, GUARD_TAIL, GUARD_TIMEOUT_SEC } from "../domain/guard";
+import { GUARD_FUNCTIONS } from "../domain/guard";
+import { FLOOR_COMMAND, floorDeclared } from "../domain/floor-door";
 import { globHits, globMatches, globRegex } from "../domain/glob";
 import { changedOfStatus, pathsOfRuleFile, unreadPathRules } from "../domain/glob";
 import { shellCommandOf, shq } from "../domain/shell";
@@ -141,7 +142,6 @@ function agentScript(c: DnaConfig, f: Facts): string {
     // 보낼 곳(재기 싱크 하나, metrics/domain/wire METRIC_SINK): 키·주소는 환경 변수(이름은 깐 보내는 길의 env)가 먼저. 수 묶음 칸(COUNT_FIELDS)은 싱크의 길이 필요하면 편다
     metrics: m ? { ...METRIC_SINK, keyEnv: assembly().metrics.wire.env.key, hostEnv: assembly().metrics.wire.env.host, queryKeyEnv: assembly().metrics.wire.env.queryKey, batchMax: assembly().metrics.wire.batchMax, flat: COUNT_FIELDS } : null,
     guards: guardsConf(c),
-    guardTail: GUARD_TAIL,
     code: { roots: c.intent!.code?.roots ?? [], exts: c.intent!.code?.exts ?? DEFAULT_CODE_EXTS },
     touchMax: TOUCH_MAX,
     freshStarts: FRESH_CONTEXT_STARTS,
@@ -316,9 +316,7 @@ async function stop() {
   const trace = turnId ?? uuid();
   await send([stamp({ kind: "turn.ended", trace, calls: t.calls, tools: t.tools, tokens: t.tokens, ...(Object.keys(t.context).length ? { context: t.context } : {}), ...(Object.keys(t.grew).length ? { grew: t.grew } : {}), ...(turnId ? { turn: turnId } : {}), ...(fits(C.shape.model, t.model) ? { model: t.model } : {}), ...(fits(C.shape.version, t.version) ? { agentVersion: t.version } : {}) }), ...turnDraftsOf(log, trace, C.shape).map((d) => stamp(d))]);
 }
-// 파일을 고친 뒤: 턴 끝 검사를 켰으면 고친 경로를 세션 기록 옆 파일에 한 줄씩(경로만) 적고(턴 끝에 닿는 시험을 한 번 돌리고 비운다),
-// 코드 파일을 이 세션에서 처음 고쳤으면 그 파일이 구현하는 의도의 전문을 싣는다(touch)
-const editsPath = () => workPath().replace(/\\.jsonl$/, ".edits");
+// 파일을 고친 뒤: 코드 파일을 이 세션에서 처음 고쳤으면 그 파일이 구현하는 의도의 전문을 싣고(touch), 그 파일에 닿는 시험이 있으면 올리기 전에 돌릴 명령을 한 번 싣는다(guardHint)
 // 고친(고칠) 파일들: 도구 입력 모양은 하네스 번역(hook-io)이 사실로 읽었다
 // 결과를 하네스 출력으로(고른 하네스의 번역). 지킴은 결과(HookResult)만 돌려준다
 const answer = (moment, result) => { const o = H.outputOf(moment, result); if (o) say(o); };
@@ -329,8 +327,7 @@ function editOne(f) {
   const r = relative(root, isAbsolute(f) ? f : join(root, f));
   if (!r || r.startsWith("..") || isAbsolute(r)) return;
   const rel = r.split(sep).join("/");
-  if (C.guards) appendFileSync(editsPath(), rel + "\\n");
-  return touch(rel);
+  return [touch(rel), guardHint(rel)].filter(Boolean);
 }
 // 고칠 때 싣기: 표시가 있으면 그 의도의 전문, 없으면 맥락 창에 한 번 표시를 달라는 한 줄. 같은 파일은 맥락 창에 한 번만(압축·비우기 뒤엔 다시, start가 비운다)
 const touchedPath = () => workPath().replace(/\\.jsonl$/, ".touched");
@@ -350,28 +347,31 @@ function touch(rel) {
 }
 // 끝 판정(guard·paths·end·said, session.mjs fold)은 stop_hook_active(again)로 건너뛰지 않는다: 같은 까닭으로 다시 막는 고리는 판정마다 남긴 표시(돌린 목록 비우기·leaked·end-blocked·nudged·asked)가 막는다.
 // 건너뛰면 남의 훅이 첫 끝을 막은 뒤 생긴 일을 아무도 보지 않는다(2026-11-17 그 훅의 주인과 합의)
-function guard(f) {
-  if (!C.guards) return;
-  const p = editsPath();
-  const edited = [...new Set((read(p) ?? "").split("\\n").filter(Boolean))];
-  if (!edited.length) return;
-  writeFileSync(p, "");
-  const run = guardRunOf(C.guards.run, read(at("package.json")));
-  if (!run) return;
+// 고친 파일에 닿는 시험(같은 이름 시험·@guards 시험)과 올리기 전에 돌릴 명령을 맥락 창에 한 번(같은 시험 묶음은 다시 싣지 않는다, start가 비운다). 시험은 돌리지 않는다(domain/guard)
+// @guards 시험 목록은 세션에 한 번 git grep으로 읽어 세션 기록 옆에 둔다(고칠 때마다 git을 띄우지 않는다)
+const guardListPath = () => workPath().replace(/\\.jsonl$/, ".guards");
+function guardTests() {
+  const kept = read(guardListPath());
+  if (kept !== null) { try { return JSON.parse(kept); } catch {} }
   let listed = "";
   try { listed = execFileSync("git", ["grep", "-l", "-e", "@guards", "--", "."], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch {}
   const tests = listed.split("\\n").filter((f) => /\\.(test|spec)\\.[cm]?[jt]sx?$/.test(f)).map((file) => ({ file, guards: guardsOf(read(at(file)) ?? "") }));
-  const targets = [...new Set([...siblingTestsOf(edited, (f) => read(at(f)) !== null), ...guardTestsFor(edited, tests)])].sort();
-  if (!targets.length) return;
-  const command = shellCommandOf(run, targets);
-  const t0 = Clock.now();
-  const r = spawnSync(command, { cwd: root, shell: true, encoding: "utf8", timeout: C.guards.timeoutSec * 1000, maxBuffer: 1 << 24 });
-  const outcome = r.error?.code === "ETIMEDOUT" || (r.status === null && r.signal) ? "timeout" : r.error ? "skipped" : r.status === 0 ? "success" : "failure";
-  queue([stamp({ kind: "guard.tested", outcome, tests: targets.length, ms: Clock.now() - t0, ...turnTrace() })]);
-  // 시간을 넘기거나 돌리지 못하면 막지 않는다(턴 끝을 붙잡지 않는다)
-  if (r.error || r.status === 0 || r.status === null) return;
-  return { kind: "block", reason: guardReasonOf(command, (r.stdout ?? "") + "\\n" + (r.stderr ?? ""), C.guardTail) };
+  try { writeFileSync(guardListPath(), JSON.stringify(tests)); } catch {}
+  return tests;
 }
+function guardHint(rel) {
+  if (!C.guards) return;
+  const run = C.guards.floor ? null : guardRunOf(C.guards.run, read(at("package.json")));
+  if (!C.guards.floor && !run) return;
+  const targets = [...new Set([...siblingTestsOf([rel], (f) => read(at(f)) !== null), ...guardTestsFor([rel], guardTests())])].sort();
+  if (!targets.length) return;
+  const mark = "#guards:" + targets.join(" ");
+  if ((read(touchedPath()) ?? "").split("\\n").includes(mark)) return;
+  appendFileSync(touchedPath(), mark + "\\n");
+  return { kind: "context", text: guardHintOf(rel, targets, C.guards.floor ?? shellCommandOf(run, targets)) };
+}
+// 예전 판의 훅 표가 턴 끝에 부르는 이름(턴 끝 시험은 걷었다): 아무것도 하지 않는다. @until 2027-01-31 guard 이름 걷기(새 판 받기가 훅 표를 다시 쓴 뒤)
+function guard() {}
 // 턴 끝: 이번 세션에 바뀐 파일(git, 셸로 고친 것까지)이 경로 규칙에 닿는데 그 규칙이 실리거나 열린 기록이 없으면 한 번 막고 열라고 알린다(규칙마다 세션에 한 번)
 // 이 자리의 세션 시작 기준(바뀌어 있던 파일): 자리를 적은 줄이 먼저, 예전 판이 적은 자리 없는 줄은 그다음
 function startedOf(lines) { const s = lines.filter((l) => l.t === "started" && Array.isArray(l.dirty)); return s.find((l) => l.root === root) ?? s.find((l) => !l.root); }
@@ -863,12 +863,11 @@ async function judged(name, moment, f) {
   return { out, line };
 }
 // 자리 입구 안에서 도는 판정(훅 하나에 node 하나이던 것: 도구 한 번에 node 5~7개, 2026-12-23 자리 실측): 이 입구 파일을 부르는 이 자리 훅 가운데
-// 판정 이름이 JUDGES에 있는 것(guard 빼고)만 맡는다. 다른 입구·다른 꼴·남의 훅은 맡지 않는다(null → 지금처럼 띄운다). 같은 판정(judged)·같은 사실 번역(H.factsOf)·같은 잰 줄이다.
+// 판정 이름이 JUDGES에 있는 것만 맡는다. 다른 입구·다른 꼴·남의 훅은 맡지 않는다(null → 지금처럼 띄운다). 같은 판정(judged)·같은 사실 번역(H.factsOf)·같은 잰 줄이다.
 // 한도가 지나면 끝 코드 없이(null) 끝낸다(띄운 자식을 끊은 것과 같은 끝): 판정은 이 프로세스가 끝날 때 함께 끝난다. 턴 끝의 잰 줄은 쌓아 두고 자리 입구가 한 번에 보낸다(inlineStopped)
-// guard는 맡지 않는다: 시험을 동기로 길게(한도 150초) 돌려 함께 도는 다른 판정의 기다림을 멈춘다(걸음 3에서 floor로 옮긴다)
 let inlineStopped = false;
 function inlineHook(command, dir) {
-  const own = claudeInlineHookOf(command, dir, C.placeEntries, Object.keys(JUDGES).filter((n) => n !== "guard"));
+  const own = claudeInlineHookOf(command, dir, C.placeEntries, Object.keys(JUDGES));
   if (!own || resolve(own.file) !== resolve(argv[1] ?? "")) return null;
   const moment = ownOf(MODE_MOMENTS, own.mode);
   return (ms) => new Promise((done) => {
@@ -961,8 +960,8 @@ exit(0);
 `;
 }
 
-/** 턴 끝 검사 설정(끄면 null): 훅 시간 한도와 같은 값을 쓴다 */
-const guardsConf = (c: DnaConfig) => (c.guards === false ? null : { run: c.guards?.run ?? null, timeoutSec: c.guards?.timeoutSec ?? GUARD_TIMEOUT_SEC });
+/** 닿는 시험 알리기 설정(끄면 null): 검사 바닥을 선언한 저장소는 그 한 문(같은 입력이면 다시 안 돎)을, 아니면 고른 시험을 붙인 시험 명령을 알린다 */
+const guardsConf = (c: DnaConfig) => (c.guards === false ? null : { run: c.guards?.run ?? null, floor: floorDeclared(c) ? FLOOR_COMMAND : null });
 
 /** 세션 프록시 다시 돌기는 보낼 곳이 있을 때만 */
 const C_PROXY = (on: boolean) => (on ? PROXY_RESPAWN : "");
@@ -1033,11 +1032,10 @@ function agentHooks(c: DnaConfig, org: Pick<Org, "phone"> = ORG): Hook[] {
     { by: "agent", event: "after-tool" as const, run: run("tool"), async: true, timeoutSec: 15, needs: ["shell"] as const },
     { by: "agent", event: "stop" as const, run: run("stop"), async: true, timeoutSec: 15 },
     { by: "agent", event: "instructions-loaded" as const, run: run("loaded"), async: true, timeoutSec: 5, needs: ["loaded"] as const },
-    // 고친 뒤: 고친 경로 적기(턴 끝 검사)와 고칠 때 의도 싣기. 실을 글을 돌려줘야 하니 기다린다
+    // 고친 뒤: 고칠 때 의도와 닿는 시험 싣기. 실을 글을 돌려줘야 하니 기다린다
     // 고치기 직전: 세션 프로젝트가 정해졌고 이 자리가 남의 것이면 막는다(rule:dna.session-project). 막아야 하니 기다린다
     { by: "agent", judge: "one-project" as const, event: "before-edit" as const, run: run("place"), timeoutSec: 5, needs: ["edits"] as const },
     { by: "agent", judge: "path-rules" as const, event: "after-edit" as const, run: run("edit"), timeoutSec: 5, needs: ["edits"] as const },
-    // 막아야 하니 기다린다. 시험 시간 한도보다 조금 길게
     // 안 읽고 고친 경로 규칙: 막아야 하니 기다린다(git 한 번이라 짧다)
     { by: "agent", judge: "path-rules" as const, event: "stop" as const, run: run("paths"), timeoutSec: 10 },
     // 끝낼 때 남의 자리에 바뀐 것이 남았나(rule:dna.session-project): 막아야 하니 기다린다(git 한 번)
@@ -1048,6 +1046,5 @@ function agentHooks(c: DnaConfig, org: Pick<Org, "phone"> = ORG): Hook[] {
     ...(org.phone ? [{ by: "agent", judge: "learn" as const, event: "stop" as const, run: run("learn"), timeoutSec: 10 }] : []),
     // 세션 열 때 받은 작업 요청: 주입된 프로젝트가 이 자리일 때만 원천을 한 번 읽는다. 실을 글이라 기다린다
     ...(c.feedback?.inbox ? [{ by: "agent", judge: "inbox" as const, event: "session-start" as const, run: run("inbox"), timeoutSec: 10 }] : []),
-    ...(guardsConf(c) ? [{ by: "agent", judge: "turn-end" as const, event: "stop" as const, run: run("guard"), timeoutSec: guardsConf(c)!.timeoutSec + 30 }] : []),
   ];
 }

@@ -9,7 +9,7 @@ import { PLACE_DIR } from "../../contracts/place";
 export const AGENT_FILE = `${PLACE_DIR}/agent.mjs`;
 /** 에이전트가 부르는 명령(모양 그대로 지시 글에 실린다) */
 export const AGENT_MODES = ["show", "leak", "review", "boot", "key", "use", "request"] as const;
-/** 훅이 부르는 명령 */
+/** 훅이 부르는 명령. guard는 예전 훅 표가 턴 끝에 부르는 이름이라 남긴다(아무것도 하지 않는다, @until 2027-01-31 guard 이름 걷기) */
 export const HOOK_MODES = ["start", "tool", "stop", "loaded", "edit", "guard", "paths", "place", "end", "inbox", "owned", "said", "learn"] as const;
 /** 훅 모드가 붙는 때(contracts/harness MOMENTS): 하네스 입력을 사실로 읽을 때 쓴다. owned는 세션 프로젝트 문(세션 시작의 작업 기록 안내를 감싼다) */
 export const MODE_MOMENTS = { start: "session-start", tool: "after-tool", stop: "stop", loaded: "instructions-loaded", edit: "after-edit", guard: "stop", paths: "stop", place: "before-edit", end: "stop", inbox: "session-start", owned: "session-start", said: "stop", learn: "stop" } as const satisfies Record<(typeof HOOK_MODES)[number], string>;

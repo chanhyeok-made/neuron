@@ -1,16 +1,12 @@
 /**
- * 턴 끝 검사(순수): 에이전트가 이 턴에 고친 파일에 닿는 시험만 골라 턴이 끝날 때 한 번 돌리고, 깨지면 한 번 막아 알린다.
+ * 고친 파일에 닿는 시험 알리기(순수): 에이전트가 파일을 고치면 그 파일에 닿는 시험과 올리기 전에 돌릴 명령을 맥락 창에 한 번 싣는다. 시험은 돌리지 않는다.
  * 닿는 시험은 셋이다: 고친 시험 파일, 고친 코드 옆의 같은 이름 시험(a.ts → a.test.ts), `@guards <경로>`로 지키는 곳을 적은 시험.
- * 가져오기 그래프로 넓히지 않는다(vitest related): 2026-11-05 한 소비 저장소에서 core 파일 하나에 시험 284개·164초가 걸려 시간 한도(120초)를 넘기고 아무것도 막지 못했다.
- * 가져오기로 멀리 닿는 시험은 CI가 본다. 턴 끝은 빨리 끝나는 가까운 시험만(같은 파일 하나에 16초).
- * "올리기 전에 검사를 돌린다"는 지시 글 한 줄은 기억에 기댄다: 턴 끝에서 바뀐 곳만 돌리면 잊어도 잡힌다(2026-11-05 리서치, Stop 훅에서 바뀐 파일만 모아 검사하는 도구들)
+ * 가져오기 그래프로 넓히지 않는다(vitest related): 2026-11-05 한 소비 저장소에서 core 파일 하나에 시험 284개·164초가 걸렸다.
+ * 예전엔 턴 끝에 이 시험을 돌리고 깨지면 막았다. 2026-12-09~23 재기(guard.tested)로 163번 돌아 막음 10번, 시간 넘김 22번(한 번 120초),
+ * 통과 131번(평균 13초)이라 턴 끝을 78분쯤 붙잡았고 막을 것은 검사 바닥(같은 입력이면 다시 안 돎)과 CI가 합치기 전에 막는다.
+ * 그래서 턴 끝에서 돌리기를 걷고 고칠 때 알리기만 둔다(설계 문서 8c8464b4 5절, 걸음 3)
  * @intent rule:dna.checks-guard@1
  */
-
-/** 기본 시간 한도(초): 넘으면 막지 않고 끝낸다(턴 끝을 오래 붙잡지 않는다) */
-export const GUARD_TIMEOUT_SEC = 120;
-/** 막을 때 싣는 출력의 끝 줄 수 */
-export const GUARD_TAIL = 40;
 
 /** 글에서 `@guards` 뒤의 경로들(`dir:` 머리는 걷는다, 주석 닫기·글롭은 뺀다) */
 export function guardsOf(text: string): string[] {
@@ -53,10 +49,11 @@ export function guardRunOf(declared: string | undefined, packageJson: string | n
   return null;
 }
 
-/** 막을 때 알리는 글: 돌린 명령, 출력 끝, 다음에 할 일 */
-export function guardReasonOf(command: string, output: string, tail: number): string {
-  const lines = output.split("\n").filter((l) => l.trim());
-  return `이 턴에 고친 파일에 닿는 시험이 깨졌어요(\`${command}\`). 고치고 끝내요. 일부러 바꾼 것이면 시험도 함께 고쳐요. 이 바뀐 묶음에서 한 번만 알려요.\n${lines.slice(-tail).join("\n")}`;
+/**
+ * 고칠 때 싣는 글: 고친 파일에 닿는 시험과 올리기 전에 돌릴 명령. 명령은 검사 바닥을 선언한 저장소면 그 한 문, 아니면 고른 시험을 붙인 시험 명령이다
+ */
+export function guardHintOf(rel: string, tests: readonly string[], command: string): string {
+  return `\`${rel}\`에 닿는 시험이 있어요: ${tests.map((t) => `\`${t}\``).join(", ")}. 턴 끝에 돌리지 않으니 올리기 전에 \`${command}\`로 돌려요(같은 시험 묶음은 맥락 창에 한 번 알려요)`;
 }
 
-export const GUARD_FUNCTIONS = [guardsOf, guardTestsFor, siblingTestsOf, guardRunOf, guardReasonOf] as const;
+export const GUARD_FUNCTIONS = [guardsOf, guardTestsFor, siblingTestsOf, guardRunOf, guardHintOf] as const;

@@ -1,8 +1,8 @@
-/** 턴 끝 검사: @guards 읽기, 닿는 시험 고르기, 돌릴 명령 */
+/** 닿는 시험 알리기: @guards 읽기, 닿는 시험 고르기, 알릴 명령 */
 import { describe, expect, it } from "vitest";
-import { guardReasonOf, guardRunOf, guardsOf, guardTestsFor, siblingTestsOf } from "./guard";
+import { guardHintOf, guardRunOf, guardsOf, guardTestsFor, siblingTestsOf } from "./guard";
 
-describe("턴 끝 검사", () => {
+describe("닿는 시험 알리기", () => {
   it("@guards 뒤 경로를 읽는다(dir: 머리·주석 닫기·글롭은 걷는다)", () => {
     expect(guardsOf("/**\n * @guards src\n */\n// 지키는 곳: @guards dir:apps/web/lib/ a/b.ts */\n// @guards apps/**/*.ts")).toEqual(["src", "apps/web/lib", "a/b.ts"]);
   });
@@ -22,9 +22,7 @@ describe("턴 끝 검사", () => {
     expect(guardRunOf(undefined, '{"devDependencies":{"jest":"^30"}}')).toBeNull();
     expect(guardRunOf(undefined, null)).toBeNull();
   });
-  it("막는 글엔 명령과 출력 끝만", () => {
-    const r = guardReasonOf("x", "a\n\nb\nc", 2);
-    expect(r).toContain("`x`");
-    expect(r.endsWith("b\nc")).toBe(true);
+  it("알리는 글엔 고친 파일·닿는 시험·올리기 전에 돌릴 명령", () => {
+    expect(guardHintOf("src/a.ts", ["src/a.test.ts", "t/b.test.ts"], "node x floor")).toBe("`src/a.ts`에 닿는 시험이 있어요: `src/a.test.ts`, `t/b.test.ts`. 턴 끝에 돌리지 않으니 올리기 전에 `node x floor`로 돌려요(같은 시험 묶음은 맥락 창에 한 번 알려요)");
   });
 });

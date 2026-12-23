@@ -25,7 +25,7 @@ export type JudgeMade = {
 /**
  * 판정 목록(한 곳). 모듈이 낸 훅은 이 id 가운데 하나를 judge로 단다. 세우기(실행기 준비) 훅처럼 판정이 아닌 훅은 judge가 없다
  */
-/** 하네스 입구(agent 모듈)가 켜져 있나: 남의 자리·경로 규칙·턴 끝 판정은 그 입구의 훅이다 */
+/** 하네스 입구(agent 모듈)가 켜져 있나: 남의 자리·경로 규칙 판정은 그 입구의 훅이다. 턴 끝 시험 판정(turn-end)은 걷었다: 고칠 때 닿는 시험을 알리기만 하고 막음은 검사 바닥과 CI가 한다(domain/guard) */
 const entry = (c: DnaConfig) => !!c.intent;
 
 export const JUDGES = {
@@ -38,7 +38,6 @@ export const JUDGES = {
   "doc-signals": { say: "작업 문서 신호(남이 늘린 작업 문서 알리기)", on: (c, m) => m.workTool && (!!c.worklog || !!c.intent?.home), moments: ["after-tool", "stop"] },
   "one-project": { say: "남의 자리 막기(rule:dna.session-project)", on: entry, moments: ["before-edit", "stop"] },
   "path-rules": { say: "경로 규칙 싣기와 안 읽고 고친 것 막기", on: (c, m) => entry(c) && m.pathRules > 0, moments: ["after-edit", "stop"] },
-  "turn-end": { say: "턴 끝 시험", on: (c) => entry(c) && c.guards !== false, moments: ["stop"] },
   // 사람 말 판정(contracts/said): 끝낼 때 이 대화의 판정 없는 사람 글 후보를 한 번 알린다. 전화로 띄운 세션(전화기의 환경 변수가 있는 세션)이 아니면 할 말이 없고, 전화망이 없는 조직엔 켜지 않는다
   said: { say: "사람 말 판정 없는 후보 알리기", on: (c, m) => entry(c) && m.phone, moments: ["stop"] },
   // 남길 배움 묻기(선반 배움, 설계 694c2a01 5절): 이 세션이 이 자리에 커밋했으면 끝낼 때 한 번 "다른 에이전트도 다시 겪을 배움"을 묻는다. 배움이 있었나는 딱 갈리지 않아 막는 검사는 두지 않고 한 번만 묻는다(principle:code.decisive-checks).

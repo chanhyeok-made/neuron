@@ -125,9 +125,8 @@ export default defineConfig({
 | `session.brief.path` | 그 길의 경로 |
 | `session.mirror` | 에이전트 자기 메모리에 쓴 사실을 프로젝트 메모리로 옮기나: `"project"`(비우면 이것)나 `"off"` |
 | `derive` | apply가 파일을 바꾼 뒤 저장소 뿌리에서 차례로 돌리는 명령들. 사본에서 저장소가 스스로 만드는 파일을 다시 만들어요 |
-| `guards` | 턴 끝 검사(기본 켬): 이 턴에 고친 파일에 닿는 시험만 돌리고, 깨지면 한 번 막아요. `false`면 꺼요 |
-| `guards.run` | 돌릴 명령(뒤에 고른 시험 파일을 붙여요). 비우면 vitest 저장소는 `npx vitest run`, 그 밖엔 돌리지 않아요 |
-| `guards.timeoutSec` | 넘으면 막지 않고 끝내요(기본 `GUARD_TIMEOUT_SEC`) |
+| `guards` | 닿는 시험 알리기(기본 켬): 파일을 고치면 그 파일에 닿는 시험과 올리기 전에 돌릴 명령을 한 번 실어요. 시험은 돌리지 않고, 막음은 `floor`와 CI가 해요. `false`면 꺼요 |
+| `guards.run` | 검사 바닥(`floor`)이 없을 때 알릴 명령(뒤에 고른 시험 파일을 붙여요). 비우면 vitest 저장소는 `npx vitest run`, 그 밖엔 알리지 않아요 |
 | `floor` | 검사 바닥: `dna floor` 한 문이 바뀐 경로로 골라 돌리는 검사들. 세는 검사는 기준 판보다 늘 때만 막아요(들이는 법 [docs/floor.md](floor.md)) |
 | `floor.checks` | 검사 id → 검사(`count` 세는 검사나 `run` 돌리는 검사 하나, `paths`(`!` 앞머리는 빼기)·`why`·`link`·`instead`, `with`(그 검사들이 골리면 같이)·`after`(그 검사들 뒤에, 막히면 돌지 않음), 돌리는 검사는 `needs`도: 돌기 전에 있어야 하는 경로 → 만드는 명령, 기준 판을 읽는 명령이면 `base: true`: 기준 판이 바뀌면 지난 통과를 쓰지 않고 다시 돌아요). 세는 검사는 `why`·`link`·`instead`가 비면 선언이 실패해요 |
 | `floor.always` | 바뀌면 모든 검사를 고르는 공용 파일(글롭). 선언 파일은 늘 들어가요 |

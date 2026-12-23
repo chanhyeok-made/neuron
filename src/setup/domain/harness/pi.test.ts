@@ -70,7 +70,7 @@ describe("pi 어댑터", () => {
       { by: "m", judge: "one-project", event: "before-edit", run: ".dna/a.mjs place", needs: ["edits"] },
       { by: "m", judge: "memory", event: "after-edit", run: ".dna/m.mjs mirror", needs: ["edits", "memory"] },
       { by: "m", event: "instructions-loaded", run: ".dna/a.mjs loaded", needs: ["loaded"] },
-      { by: "m", judge: "turn-end", event: "stop", run: ".dna/a.mjs guard" },
+      { by: "m", judge: "path-rules", event: "stop", run: ".dna/a.mjs paths" },
     ],
   };
   it("훅 표는 pi가 줄 수 있는 사실만 바라는 훅을, 확장이 부르는 때에만 둔다(메모리 옮기기·나중에 실린 글은 없다), 커밋하지 않는다", () => {

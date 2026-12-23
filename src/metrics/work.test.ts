@@ -93,7 +93,7 @@ describe("돌아보기", () => {
 });
 
 describe("세우기", () => {
-  it("의도를 켠 저장소면 선언 없이 켜지고, 어느 하네스에나 입구와 훅 아홉을 낸다(돌아보기는 일하는 세션에 싣지 않는다)(나중에 실린 글은 loaded, 고치기 직전 자리 판정은 place, 턴 끝 검사는 edit·paths·end·guard, 받은함이 있으면 inbox도)", () => {
+  it("의도를 켠 저장소면 선언 없이 켜지고, 어느 하네스에나 입구와 훅 아홉을 낸다(돌아보기는 일하는 세션에 싣지 않는다)(나중에 실린 글은 loaded, 고치기 직전 자리 판정은 place, 끝낼 때 판정은 paths·end·said·learn, 받은함이 있으면 inbox도)", () => {
     expect(agentModule.enabled({ project: { name: "x" } } as never)).toBe(false);
     expect(agentModule.enabled({ project: { name: "x" }, intent: {} } as never)).toBe(true);
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents" } } as never, {} as never);
@@ -102,9 +102,9 @@ describe("세우기", () => {
     expect(c.edits?.find((e) => e.path === AGENT_FILE)?.at).toBe("session");
     const hooks = settingsHooks({}, c.setup!.hooks!, CLAUDE_HOOKS);
     expect(hooks.InstructionsLoaded?.[0]).toMatchObject({ matcher: "path_glob_match|nested_traversal", hooks: [{ async: true }] });
-    expect(c.setup!.hooks!.map((h) => h.run)).toEqual(["start", "tool", "stop", "loaded", "place", "edit", "paths", "end", "said", "learn", "guard"].map((m) => `${AGENT_FILE} ${m}`));
-    // 막는 훅(고치기 직전 자리 판정, 턴 끝 검사)과 그 앞에 고친 경로를 적는 훅만 기다린다: 나머지는 세션을 늦추지 않게 async
-    expect(c.setup!.hooks!.filter((h) => !h.async).map((h) => h.run)).toEqual(["place", "edit", "paths", "end", "said", "learn", "guard"].map((m) => `${AGENT_FILE} ${m}`));
+    expect(c.setup!.hooks!.map((h) => h.run)).toEqual(["start", "tool", "stop", "loaded", "place", "edit", "paths", "end", "said", "learn"].map((m) => `${AGENT_FILE} ${m}`));
+    // 막는 훅(고치기 직전 자리 판정, 끝낼 때의 판정)과 실을 글을 돌려주는 고친 뒤 훅만 기다린다: 나머지는 세션을 늦추지 않게 async
+    expect(c.setup!.hooks!.filter((h) => !h.async).map((h) => h.run)).toEqual(["place", "edit", "paths", "end", "said", "learn"].map((m) => `${AGENT_FILE} ${m}`));
     expect(hooks.PostToolUse?.find((e) => e.matcher === CLAUDE_HOOKS.editTools)).toBeTruthy();
     expect(hooks.PreToolUse?.find((e) => e.matcher === CLAUDE_HOOKS.editTools)?.hooks[0]?.command).toContain(`${AGENT_FILE} place`);
     // 같은 공통 훅을 Codex 몫으로 만들면 편집 줄은 Codex 어댑터의 도구 이름(apply_patch)이고, Codex가 모르는 때(나중에 실린 글)는 달지 않는다

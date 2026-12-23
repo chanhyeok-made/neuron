@@ -4,13 +4,11 @@
  * @intent principle:meta.check-over-memory@2 principle:meta.lean-context@2
  */
 import { floorProblems } from "../../floor/contract";
-import { DNA_CLI } from "../../contracts/cli";
 import type { DnaModule } from "../domain/module";
-import type { DnaConfig } from "../domain/config";
 
-export const FLOOR_COMMAND = `${DNA_CLI} floor`;
-/** 선언에 검사 바닥이 있나(한 곳): 모듈을 켜는 것과 check가 없다고 알리는 것이 같은 판정을 쓴다 */
-export const floorDeclared = (c: DnaConfig): boolean => c.floor !== undefined;
+import { FLOOR_COMMAND, floorDeclared } from "../domain/floor-door";
+
+export { FLOOR_COMMAND, floorDeclared };
 
 export const floorModule: DnaModule = {
   id: "floor",

@@ -163,11 +163,15 @@ export type DnaConfig = {
    */
   derive?: readonly string[];
   /**
-   * 턴 끝 검사(Claude 훅, 기본 켬): 에이전트가 이 턴에 고친 파일에 닿는 시험만 턴 끝에 한 번 돌리고, 깨지면 한 번 막아 알린다(domain/guard.ts).
-   * run: 돌릴 명령(뒤에 고른 시험 파일을 붙인다: 고친 시험, 고친 코드 옆 같은 이름 시험, `@guards`로 지키는 시험). 없으면 vitest를 쓰는 저장소는 `npx vitest run`, 그 밖엔 돌리지 않는다.
-   * timeoutSec: 넘으면 막지 않고 끝낸다(기본 GUARD_TIMEOUT_SEC). false: 끈다(시험이 무거워 턴마다 돌리기 어려운 저장소)
+   * 닿는 시험 알리기(기본 켬): 에이전트가 파일을 고치면 그 파일에 닿는 시험(고친 시험, 고친 코드 옆 같은 이름 시험, `@guards`로 지키는 시험)과 올리기 전에 돌릴 명령을 맥락 창에 한 번 싣는다(domain/guard.ts).
+   * 시험은 돌리지 않는다: 막음은 검사 바닥(floor)과 CI가 한다. 명령은 검사 바닥을 선언했으면 그 한 문, 아니면 run(뒤에 고른 시험 파일을 붙인다). run이 없으면 vitest를 쓰는 저장소는 `npx vitest run`, 그 밖엔 알리지 않는다.
+   * false: 끈다
    */
-  guards?: false | { run?: string; timeoutSec?: number };
+  guards?: false | {
+    run?: string;
+    /** 턴 끝에 시험을 돌리던 때의 한도라 읽지 않는다(옛 선언을 깨지 않게 받기만 한다). @until 2027-01-31 timeoutSec 칸 걷기 */
+    timeoutSec?: number;
+  };
   /**
    * 검사 바닥(floor/contract.ts): 이 저장소가 검사로 삼는 원칙과 돌리는 검사. `dna floor` 한 문이 바뀐 경로로 골라 돌리고, 같은 입력으로 통과한 검사는 다시 돌지 않는다. CI는 `dna floor --ci`(PR에서 바뀐 곳만이면 `--changed`, 검사별 결과 JSON은 `--report <파일>`).
    * 세는 검사(count)는 기준 판(합치려는 가지와의 갈래)에서 같은 선언으로 센 수보다 늘 때만 막는다: 기준선은 저장하지 않아 올리는 길이 없다.

@@ -19,7 +19,7 @@ const setup: AgentSetup = {
     { by: "m", judge: "memory", event: "session-start", run: ".dna/m.mjs start" },
     { by: "m", judge: "one-project", event: "before-edit", run: ".dna/a.mjs place", needs: ["edits"] },
     { by: "m", judge: "memory", event: "after-edit", run: ".dna/m.mjs mirror", needs: ["edits", "memory"] },
-    { by: "m", judge: "turn-end", event: "stop", run: ".dna/a.mjs guard" },
+    { by: "m", judge: "path-rules", event: "stop", run: ".dna/a.mjs paths" },
   ],
   allow: ["node .dna/a.mjs show"],
   permissions: { allow: ["Bash(npm test)"], deny: [], ask: [] },

@@ -40,7 +40,7 @@ export const WHEN_FACTS = {
   intent: (c: DnaConfig) => !!c.intent,
   /** 의도 원천에 .dna 문서가 있음(intent.home) */
   "intent-home": (c: DnaConfig) => !!c.intent?.home,
-  /** 턴 끝 시험을 끄지 않음(guards !== false) */
+  /** 닿는 시험 알리기를 끄지 않음(guards !== false). 턴 끝 시험 판정을 걷은 뒤로 이 사실을 쓰는 판정은 없지만, 이름 목록은 neuron에 쓴 항목이 가리킬 수 있어 둔다 */
   guards: (c: DnaConfig) => c.guards !== false,
   /** 경로 규칙이 하나 이상(만든 설정) */
   "path-rules": (_c: DnaConfig, m: JudgeMade) => m.pathRules > 0,
@@ -150,15 +150,14 @@ const JUDGE_WHEN: Record<JudgeId, When> = {
   "doc-signals": { all: ["work-tool", { any: ["worklog", "intent-home"] }] },
   "one-project": "intent",
   "path-rules": { all: ["intent", "path-rules"] },
-  "turn-end": { all: ["intent", "guards"] },
   said: { all: ["intent", "phone"] },
   learn: { all: ["intent", "phone"] },
 };
 /**
- * 막음을 내는 판정의 때(`판정 때`, 나머지는 싣거나 알리기만). 지금 판정 코드가 막는 곳과 같다: 메모리 접기(session fold)·사람 말 알림(said)·남의 자리·안 읽고 고친 경로 규칙·턴 끝 시험,
+ * 막음을 내는 판정의 때(`판정 때`, 나머지는 싣거나 알리기만). 지금 판정 코드가 막는 곳과 같다: 메모리 접기(session fold)·사람 말 알림(said)·남의 자리·안 읽고 고친 경로 규칙,
  * 원천 도구의 끝 훅(worklog stop·docs-stop, 대화 6fb7923ad9a847cff322 차례 2의 mayBlock true). 6a 판은 판정 단위로 셋만 적어 끝 훅 넷이 빠졌다: 그림자 견줌(hook.judged)이 다름으로 센다
  */
-const JUDGE_BLOCKS: ReadonlySet<string> = new Set(["memory stop", "worklog stop", "doc-signals stop", "one-project before-edit", "one-project stop", "path-rules stop", "turn-end stop", "said stop", "learn stop"]);
+const JUDGE_BLOCKS: ReadonlySet<string> = new Set(["memory stop", "worklog stop", "doc-signals stop", "one-project before-edit", "one-project stop", "path-rules stop", "said stop", "learn stop"]);
 
 export const judgeItemId = (judge: JudgeId, moment: Moment) => `hook:judge.${judge}.${moment}`;
 export const JUDGE_ITEMS: readonly HookItem[] = (Object.keys(JUDGES) as JudgeId[]).flatMap((judge) =>
