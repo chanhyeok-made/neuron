@@ -30,17 +30,22 @@ ${HEAD}
 # Mac 전체 자리 잠금: 이 Mac의 러너들(저장소를 건너)과 Mac 세션이 무거운 명령을 자리 ${slots}개에 나눠 돌린다.
 # 쓰기: ${SLOT_FILE} [one|all] -- 명령...   one(기본): 빈 자리 하나를 잡는다. all: 모든 자리를 잡는다(전체 시험처럼 코어를 다 쓰는 명령).
 # 자리가 없으면 기다렸다가 받은 명령을 그대로 돌린다. 잠금은 명령이 끝나거나 죽으면 풀린다(flock)
-root="\${DNA_RUNNER_ROOT:-$HOME/.cache/dna-runner}"
+# 자리 파일은 사용자를 건너 하나다: 러너마다 격리 사용자(ghr*)라 HOME 아래에 두면 사용자마다 따로 잠겨 Mac 전체를 막지 못했다(2026-12-23 대화 3655d310675ae7fa5a3a)
+shared=/Users/Shared; [ -d "$shared" ] || shared=/tmp
+dir="\${DNA_RUNNER_SLOTS:-$shared/dna-runner-slots}"
 mode=one
 if [ "$1" = one ] || [ "$1" = all ]; then mode=$1; shift; fi
 [ "$1" = -- ] && shift
-mkdir -p "$root/slots"
+(umask 0; mkdir -p "$dir") 2>/dev/null
 # CI의 git은 Xcode git 기본값(credential.helper osxkeychain)을 읽지 않는다: 서비스 러너는 로그인 키체인에 닿지 못해 Mac에 창을 띄운다
 export GIT_CONFIG_NOSYSTEM=1
 exec perl -e '
-  use Fcntl ":flock"; $| = 1; $^F = 255;
+  use Fcntl qw(:flock O_RDONLY O_CREAT); $| = 1; $^F = 255;
   my ($dir, $n, $mode) = (shift, shift, shift);
-  my @f = map { open(my $h, ">>", "$dir/slot.$_") or die $!; $h } (0 .. $n - 1);
+  # 다른 사용자가 만든 자리 파일도 열리게 읽기로 열고(flock은 여는 꼴을 가리지 않는다), 없으면 누구나 여는 0666으로 만든다
+  my $um = umask 0;
+  my @f = map { sysopen(my $h, "$dir/slot.$_", O_RDONLY | O_CREAT, 0666) or die "$dir/slot.$_: $!"; $h } (0 .. $n - 1);
+  umask $um; # 받은 명령에는 원래 umask를 넘긴다
   my $said = 0;
   my $wait = sub { print "이 Mac의 다른 일이 자리를 비우기를 기다려요\\n" unless $said++ };
   if ($mode eq "one") {
@@ -49,7 +54,7 @@ exec perl -e '
     # 차례대로 잡아 all끼리 엇갈려 막히지 않는다(one은 기다리며 쥐고 있지 않는다)
     for my $h (@f) { next if flock($h, LOCK_EX | LOCK_NB); $wait->(); flock($h, LOCK_EX) or die $! }
   }
-  exec @ARGV or die $!' "$root/slots" ${slots} "$mode" "$@"
+  exec @ARGV or die $!' "$dir" ${slots} "$mode" "$@"
 `;
 
 const cacheScript = (ns: string, days: number) => `#!/bin/sh

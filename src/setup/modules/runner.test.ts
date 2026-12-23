@@ -1,6 +1,6 @@
 /** Mac 자체 러너: 막을 잡을 고르고(순수), 만든 잠금·캐시 스크립트가 실제로 돈다 */
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, statSync, mkdtempSync, readFileSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,7 +28,7 @@ describe("러너 검사", () => {
 describe("만든 스크립트", () => {
   const c = defineConfig({ project: { name: "demo" }, runner: { mac: { label: "mac", slots: 1, cacheDays: 3 } } });
   const dir = mkdtempSync(join(tmpdir(), "dna-runner-"));
-  const env = { ...process.env, DNA_RUNNER_ROOT: join(dir, "root"), GITHUB_OUTPUT: join(dir, "out") };
+  const env = { ...process.env, DNA_RUNNER_ROOT: join(dir, "root"), DNA_RUNNER_SLOTS: join(dir, "slots"), GITHUB_OUTPUT: join(dir, "out") };
   for (const e of runnerModule.contribute(c, {} as never).edits!) {
     const p = join(dir, e.path);
     mkdirSync(join(p, ".."), { recursive: true });
@@ -40,6 +40,12 @@ describe("만든 스크립트", () => {
   it("slot.sh는 자리를 잡고 받은 명령을 그대로 돌린다", () => {
     expect(sh(SLOT_FILE, "--", "echo", "돌았어요").trim()).toBe("돌았어요");
     expect(sh(SLOT_FILE, "all", "--", "echo", "다")).toContain("다");
+  });
+  it("slot.sh의 자리 파일은 HOME 밖 한 곳에 있고 다른 사용자도 연다(러너는 사용자마다 격리)", () => {
+    sh(SLOT_FILE, "--", "true");
+    expect(statSync(join(dir, "slots")).mode & 0o777).toBe(0o777);
+    expect(statSync(join(dir, "slots", "slot.0")).mode & 0o777).toBe(0o666);
+    expect(readFileSync(join(dir, SLOT_FILE), "utf8")).not.toMatch(/dir=.*HOME/);
   });
   it("job-clean.sh는 러너를 거치지 않고 launchd에 닿는 고아 나무(xcodebuild와 그 위 셸)만 죽이고 늘 0으로 끝난다", () => {
     const spawn = () => execFileSync("sh", ["-c", "sleep 60 >/dev/null 2>&1 & echo $!"], { encoding: "utf8" }).trim();
