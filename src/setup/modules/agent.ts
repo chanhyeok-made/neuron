@@ -49,7 +49,7 @@ import { DNA_CLI } from "../../contracts/cli";
 import { drawRuntime, neuronDrawConf } from "../domain/neuron-draw";
 import { NEURON_READ_MS } from "../domain/session-start";
 import { factsOfJson, FRESH_CONTEXT_STARTS, HARNESS_ENV, harnessOf, mergeResults, MOMENTS } from "../../contracts/harness";
-import { SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
+import { DEVICE_FOREIGN_CAP, SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
 import { START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, START_PROOF_FUNCTIONS, START_PROOF_MARK } from "../../contracts/start-proof";
 import { START_LEDGER_ENV, START_WASTE_FUNCTIONS } from "../../contracts/start-waste";
 import { SAID_FUNCTIONS, SAID_VALUES } from "../../contracts/said";
@@ -278,7 +278,8 @@ async function start(f) {
   if (session) { const st = loadState(), next = openedState(st, openedFolder(sessionConfigOf(env[C.sessionConfigEnv]), f.cwd), myPlaces()); if (next !== st) saveState(next); }
   // 세션 설정이 틀렸거나 세션 프로젝트를 고르지 못했으면 시작 글에 알린다(조용히 건너뛰지 않는다)
   const hooked = installTraceHook();
-  const told = [hooked, sessionConfigNotice(sessionConfigNow(allPlaces), C.sessionConfigEnv), sessionContext(loadState(), pickProject(injected(openedCwdOf(f)))).notice].filter(Boolean).map((text) => ({ kind: "context", text }));
+  const others = session ? otherPlaces() : null;
+  const told = [hooked, sessionConfigNotice(sessionConfigNow(allPlaces), C.sessionConfigEnv), others?.kind === "unknown" && others.skipped ? "이 세션은 다른 자리를 보지 않아요(끝낼 때 남의 자리에 남긴 것을 잡지 않아요): " + others.why + "." : undefined, sessionContext(loadState(), pickProject(injected(openedCwdOf(f)))).notice].filter(Boolean).map((text) => ({ kind: "context", text }));
   const lost = await send([stamp({ kind: "session.started", rules: x.rules, index: x.index, chars: x.chars, start: startOf, commit: C.commit, ...(relay.trace ? { trace: relay.trace, parent: relay.parent } : {}), ...(fits(C.shape.model, input.model) ? { model: input.model } : {}) })]);
   // 재기를 못 보내면 조용히 쌓지 않고 세션 시작에 한 번 알린다(2026-11-06: 클라우드 네트워크 정책이 막아 임시 폴더에만 쌓였다가 컨테이너와 사라졌다)
   if (lost) told.push({ kind: "context", text: "재기: " + C.metrics.host + "로 보내지 못했어요(" + lost.error + "). 못 보낸 " + lost.queued + "개는 이 기기 임시 폴더에만 있어요" + (lost.dropped ? "(상한 " + C.spool.maxBytes / 1e6 + "MB를 넘어 오래된 " + lost.dropped + "개는 버렸어요)" : "") + ". 클라우드 세션이면 사람에게 한 번 말해요: 이 환경의 허용 도메인에 " + C.metrics.host.replace(/^https?:\\/\\//, "").replace(/\\/.*$/, "") + "를 더해요." });
@@ -491,9 +492,13 @@ function devicePlaces() { if (C.execution?.version === 2) return C.execution.pla
 // 이 기기의 다른 자리 가운데 남의 것(프로젝트가 이 자리와 다르거나 주인을 모르는 것): 시작 기준과 끝 훑기는 여기만 본다.
 // 끝 훅은 제 세션(세션 프로젝트 = 이 자리 프로젝트)일 때만 다른 자리를 보고, 그때 막는 것은 프로젝트가 다른 자리뿐이다(endVerdict).
 // 그래서 제 프로젝트의 다른 자리(대화마다 생기는 일터 수백~수천 곳)에 git status를 돌려도 판정이 달라지지 않는다: 돌리지 않는다
-function foreignPlaces() { return devicePlaces().filter((p) => p.project !== C.project); }
+// 어느 남의 자리를 훑을지는 자리가 준 사실(세션 설정의 쓰기 가둠·자리 목록)로 가른다(otherPlacesOf, 닫힌 경우): 모르면 훑지 않고 시작 글에 한 번 알린다
+function otherPlaces() { const raw = devicePlaces().filter((p) => p.project !== C.project); return C.execution?.version === 2 ? { kind: "listed", places: raw } : otherPlacesOf(sessionConfigOf(env[C.sessionConfigEnv]), raw, ${DEVICE_FOREIGN_CAP}, (x) => { try { return realpathSync(x); } catch { return x; } }); }
+function foreignPlaces() { const o = otherPlaces(); return o.kind === "unknown" ? [] : o.places; }
 function registerPlace() {
   if (C.execution?.version === 2) return;
+  // 자리가 쓰기를 가뒀으면 기기 자리 목록에 쓰지 않는다: 다른 세션이 훑을 곳은 그 자리의 가둠이 말한다
+  { const r = sessionConfigOf(env[C.sessionConfigEnv]); if (r.kind === "ok" && r.config.confinement) return; }
   let had = [];
   try { const j = JSON.parse(read(placesFile()) ?? "[]"); if (Array.isArray(j)) had = j; } catch {}
   // 자리마다 선언이 가리키는 공간도 적는다: 키만 준 세션 설정이 이 기기의 다른 자리 이름을 공간으로 찾는다. 없어진 자리(치운 worktree)는 뺀다

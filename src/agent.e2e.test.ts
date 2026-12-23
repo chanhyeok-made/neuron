@@ -30,6 +30,7 @@ import { PLACE_MARKER } from "./contracts/place";
 import { HOOK_FILE } from "./setup/domain/hook-dispatch";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { ORG } from "./contracts/org";
+import { SESSION_CONFIG_ENV } from "./contracts/session-config";
 import { START_PROOF_ENV, START_PROOF_FORMAT, START_PROOF_MARK, startFailPath, startFailRead, START_OPEN_ENV, startProofFor, startProofRead } from "./contracts/start-proof";
 
 const PRINCIPLES = "원칙 글이에요.\n\n- **사실만 저장한다.** — 왜: 어긋난다. `principle:data.facts-only` · 판 2\n- **관계는 고정 id로.** — 왜: 끊긴다. `principle:data.fixed-ids` · 판 1";
@@ -1387,6 +1388,17 @@ process.exit(2);
         expect([blocked.decision, blocked.reason.includes(`${nb}(other)에 바뀐 것이 남았어요`)]).toEqual(["block", true]);
       }
       expect(spawned[1]).toBe(spawned[0]);
+      // 어느 남의 자리를 훑을지는 자리가 준 사실로 가른다: 쓰기 가둠(confinement)에 들지 않는 남의 자리는 훑지 않고, 든 곳은 전처럼 잡는다.
+      // 세션 설정이 가둠도 자리 목록도 말하지 않으면 훑지 않고 시작 글에 한 번 알린다(짐작해 기기 목록 전부를 훑지 않는다)
+      const conf = (c: object) => ({ ...counted, [SESSION_CONFIG_ENV]: JSON.stringify({ project: "demo", ...c }) });
+      for (const [sid, c, sees] of [["e6", { confinement: { version: 1, by: "os", write: [join(realpathSync(r.root), "src")] } }, false], ["e7", { confinement: { version: 1, by: "os", write: [realpathSync(r.tmp)] } }, true], ["e8", {}, false]] as const) {
+        writeFileSync(log, "");
+        const started = await r.run(["start"], { session_id: sid, source: "startup" }, conf(c));
+        expect(started.out.includes("이 세션은 다른 자리를 보지 않아요")).toBe(sid === "e8");
+        writeFileSync(join(nb, `z-${sid}.txt`), "셸로 남의 자리에 씀");
+        const out = (await r.run(["end"], { session_id: sid }, conf(c))).out;
+        expect([readFileSync(log, "utf8").split("\n").includes(realpathSync(nb)), out ? (JSON.parse(out) as { decision: string }).decision : null]).toEqual(sees ? [true, "block"] : [false, null]);
+      }
     } finally { server.close(); }
   });
 

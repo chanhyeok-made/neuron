@@ -1,7 +1,7 @@
 import { HARNESS_ID } from "./harness";
 import { describe, expect, it } from "vitest";
 import { approvalRef } from "../intent/changes";
-import { harnessesOf, KEY_NAMES, keySpaceFileName, keySpaceOfCache, configKeyOf, keyValueOf, placeClashes, unknownProjectName, projectOfId, keyOnlyRefused, sessionConfigNotice, sessionConfigOf, sourceKeyFor } from "./session-config";
+import { harnessesOf, otherPlacesOf, KEY_NAMES, keySpaceFileName, keySpaceOfCache, configKeyOf, keyValueOf, placeClashes, unknownProjectName, projectOfId, keyOnlyRefused, sessionConfigNotice, sessionConfigOf, sourceKeyFor } from "./session-config";
 
 describe("세션 설정 계약", () => {
   it("비었으면 none", () => {
@@ -181,5 +181,27 @@ describe("hookObservation(호출 관측 판 1 설정)", () => {
       { ...ok, tokenEnv: "1X" }, { ...ok, tokenEnv: "A-B" }, { ...ok, tokenEnv: "" },
       { ...ok, requestTimeoutMs: 0 }, { ...ok, totalWaitBudgetMs: 1.5 }, { ...ok, requestTimeoutMs: "500" }, { ...ok, requestTimeoutMs: 2001 },
     ]) expect(cfg(bad).kind).toBe("bad");
+  });
+});
+
+describe("confinement(자리가 준 쓰기 가둠)와 훑을 남의 자리", () => {
+  const ok = { version: 1, by: "os", write: ["/r/agent", "/private/tmp"] };
+  const cfg = (confinement: unknown) => sessionConfigOf(JSON.stringify({ projectId: "p1", confinement }));
+  it("판 1 세 칸을 그대로 받고, 모양이 틀리면 bad다", () => {
+    expect(cfg(ok)).toEqual({ kind: "ok", config: { projectId: "p1", confinement: ok } });
+    expect(cfg({ ...ok, write: [] }).kind).toBe("ok");
+    for (const bad of [null, [], { ...ok, version: 2 }, { ...ok, extra: 1 }, { ...ok, by: "OS" }, { ...ok, write: "/r" }, { ...ok, write: ["r/rel"] }, { ...ok, write: [1] }]) expect(cfg(bad).kind).toBe("bad");
+  });
+  // @intent principle:meta.layers@1
+  it("닫힌 경우: 가둠은 겹치는 자리만, 판 2는 목록, 설정 없음은 상한까지 기기 목록, 그 밖은 모름", () => {
+    const places = [{ root: "/r/agent/wt/a" }, { root: "/r" }, { root: "/other/x" }, { root: "/r/agent-2" }];
+    expect(otherPlacesOf(cfg(ok), places, 50)).toEqual({ kind: "confined", places: [{ root: "/r/agent/wt/a" }, { root: "/r" }] });
+    expect(otherPlacesOf(cfg({ ...ok, write: ["/r/agent/"] }), [{ root: "/r/agent" }, { root: "/r/agent-2/" }], 50)).toEqual({ kind: "confined", places: [{ root: "/r/agent" }] });
+    const v2 = sessionConfigOf(JSON.stringify({ projectId: "p1", place: "/w", harness: "claude-code", hookExecution: { version: 2, directory: "/c", stateDirectory: "/s", places: [] } }));
+    expect(otherPlacesOf(v2, places, 50)).toEqual({ kind: "listed", places });
+    expect(otherPlacesOf({ kind: "none" }, places, 50)).toEqual({ kind: "device", places });
+    expect(otherPlacesOf({ kind: "none" }, places, 3)).toEqual({ kind: "unknown", why: "이 기기의 남의 자리가 4곳으로 상한 3곳을 넘어요", skipped: 4 });
+    expect(otherPlacesOf(sessionConfigOf(JSON.stringify({ projectId: "p1" })), places, 50)).toMatchObject({ kind: "unknown", skipped: 4 });
+    expect(otherPlacesOf({ kind: "bad", reason: "x" }, [], 50)).toMatchObject({ kind: "unknown", skipped: 0 });
   });
 });

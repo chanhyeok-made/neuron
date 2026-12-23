@@ -67,6 +67,13 @@ export type SessionConfig = {
    * 뺄 수 있는 부분인가는 원천 계약의 WAIVABLE_PARTS 한 곳에서 판정한다(project-pack, 뺄 수 없으면 분명히 알린다). 프로젝트 DB 칸에 이미 적혔으면 원천이 이긴다
    */
   waive?: readonly SessionWaive[];
+  /**
+   * 자리가 OS로 이 세션 프로세스(와 자식)의 쓰기를 write 안으로 가둔다(진짜 절대 경로 목록, 자리가 준 사실). by는 기록용(가둔 장치 이름)이다.
+   * 있으면 dna는 다른 자리 가운데 write 안에 들거나 write와 겹치는 것만 훑고 기기 자리 목록에 쓰지 않는다. 없으면 가둠을 모른다(OtherPlaces).
+   * 가둠 밖에서 사람이 명령마다 허락해 돌린 쓰기는 이 사실에 들지 않는다: 그 기록은 자리의 허락 기록에 있다
+   * @intent principle:data.facts-only@1
+   */
+  confinement?: { version: 1; by: string; write: readonly string[] };
 };
 
 /** 뺄 부분 하나: part는 원천 부분 id(뺄 수 있나는 WAIVABLE_PARTS가 정한다), why는 까닭, approval은 허락 글 자리(<20자리 대화 id>#<차례>) */
@@ -148,10 +155,18 @@ export function sessionConfigOf(value: unknown): SessionConfigRead {
     const ms = (x: unknown) => typeof x === "number" && Number.isSafeInteger(x) && x > 0;
     if (!ms(h.requestTimeoutMs) || !ms(h.totalWaitBudgetMs) || (h.requestTimeoutMs as number) > (h.totalWaitBudgetMs as number)) return { kind: "bad", reason: "hookObservation의 requestTimeoutMs·totalWaitBudgetMs는 양의 정수(ms)이고 requestTimeoutMs가 totalWaitBudgetMs보다 크지 않아요" };
   }
-  const known = ["hookExecution", "hookSuppliers", "hookObservation", "projectId", "project", "harness", "place", "keys", "agentId", "tools", "when", "waive"];
+  if (o.confinement !== undefined) {
+    const c = o.confinement as Record<string, unknown> | null;
+    if (!c || typeof c !== "object" || Array.isArray(c) || c.version !== 1) return { kind: "bad", reason: "confinement는 판 1 객체예요" };
+    const odd = Object.keys(c).filter((k) => !["version", "by", "write"].includes(k));
+    if (odd.length) return { kind: "bad", reason: "confinement의 모르는 칸: " + odd.join(", ") };
+    if (typeof c.by !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(c.by)) return { kind: "bad", reason: "confinement.by는 가둔 장치 이름(소문자·숫자·-)이에요" };
+    if (!Array.isArray(c.write) || !c.write.every((w) => typeof w === "string" && w.startsWith("/") && !/[\x00-\x1f]/.test(w))) return { kind: "bad", reason: "confinement.write는 쓸 수 있는 곳의 절대 경로 목록이에요([]는 어디에도 못 씀)" };
+  }
+  const known = ["hookExecution", "hookSuppliers", "hookObservation", "projectId", "project", "harness", "place", "keys", "agentId", "tools", "when", "waive", "confinement"];
   const extra = Object.keys(o).filter((k) => !known.includes(k));
   if (extra.length) return { kind: "bad", reason: "모르는 칸: " + extra.join(", ") };
-  return { kind: "ok", config: { ...(o.hookExecution !== undefined ? { hookExecution: o.hookExecution as NonNullable<SessionConfig["hookExecution"]> } : {}), ...(o.hookSuppliers !== undefined ? { hookSuppliers: o.hookSuppliers as HookSuppliers } : {}), ...(o.hookObservation !== undefined ? { hookObservation: o.hookObservation as NonNullable<SessionConfig["hookObservation"]> } : {}), ...(typeof o.projectId === "string" ? { projectId: o.projectId.trim() } : {}), ...(typeof o.project === "string" ? { project: o.project.trim(), name: o.project.trim() } : {}), ...(o.harness ? { harness: o.harness as Harness } : {}), ...(o.place ? { place: String(o.place) } : {}), ...(keys ? { keys: keys as Record<string, string> } : {}), ...(o.agentId ? { agentId: o.agentId as string } : {}), ...(Array.isArray(o.tools) ? { tools: [...new Set(o.tools as string[])] } : {}), ...(Array.isArray(o.when) && o.when.length ? { when: [...new Set((o.when as string[]).map((w) => w.trim()))] } : {}), ...(Array.isArray(o.waive) ? { waive: (o.waive as SessionWaive[]).map((w) => ({ part: w.part, why: w.why.trim(), approval: w.approval.trim() })) } : {}) } };
+  return { kind: "ok", config: { ...(o.hookExecution !== undefined ? { hookExecution: o.hookExecution as NonNullable<SessionConfig["hookExecution"]> } : {}), ...(o.hookSuppliers !== undefined ? { hookSuppliers: o.hookSuppliers as HookSuppliers } : {}), ...(o.hookObservation !== undefined ? { hookObservation: o.hookObservation as NonNullable<SessionConfig["hookObservation"]> } : {}), ...(typeof o.projectId === "string" ? { projectId: o.projectId.trim() } : {}), ...(typeof o.project === "string" ? { project: o.project.trim(), name: o.project.trim() } : {}), ...(o.harness ? { harness: o.harness as Harness } : {}), ...(o.place ? { place: String(o.place) } : {}), ...(keys ? { keys: keys as Record<string, string> } : {}), ...(o.agentId ? { agentId: o.agentId as string } : {}), ...(Array.isArray(o.tools) ? { tools: [...new Set(o.tools as string[])] } : {}), ...(Array.isArray(o.when) && o.when.length ? { when: [...new Set((o.when as string[]).map((w) => w.trim()))] } : {}), ...(Array.isArray(o.waive) ? { waive: (o.waive as SessionWaive[]).map((w) => ({ part: w.part, why: w.why.trim(), approval: w.approval.trim() })) } : {}), ...(o.confinement !== undefined ? { confinement: { version: 1 as const, by: String((o.confinement as { by: string }).by), write: [...(o.confinement as { write: string[] }).write] } } : {}) } };
 }
 
 /** 읽지 못한 세션 설정을 세션 시작에 알릴 글(조용히 건너뛰지 않는다). 읽었거나 없으면 undefined */
@@ -276,6 +291,23 @@ export function keyOnlyRefused(read: SessionConfigRead): SessionConfigRead {
   return { kind: "bad", reason: "원천 키(keys.source)만 주고 projectId가 없어요: 키는 읽을 권한일 뿐 프로젝트를 고르지 않아요(키의 공간으로 고르던 옛 길은 2026-12-08에 걷었어요). 세션 설정에 projectId를 넣어요" };
 }
 
+/** 기기 자리 목록만 있을 때(세션 설정 없음) 남의 자리를 훑는 상한: 넘으면 훑지 않고 모름으로 알린다(비용이 자리 수에 비례하지 않게) */
+export const DEVICE_FOREIGN_CAP = 50;
+/**
+ * 끝 판정이 훑을 남의 자리(닫힌 경우, 순수): 자리가 가둠을 말하면(confined) 쓸 수 있는 곳과 겹치는 자리만, 준비 주인이 목록을 줬으면(listed, hookExecution 판 2) 그 목록,
+ * 세션 설정이 없으면(device: 자리 없는 로컬) 기기 목록을 상한까지, 그 밖(설정은 있는데 둘 다 말하지 않음, 설정을 못 읽음)은 모름: 훑지 않고 까닭과 건너뛴 자리 수를 준다(짐작해 훑지 않는다)
+ * @intent principle:meta.layers@1 principle:data.fail-loudly@1
+ */
+export type OtherPlaces<P> = { kind: "confined" | "listed" | "device"; places: P[] } | { kind: "unknown"; why: string; skipped: number };
+// realOf: 자리 뿌리의 진짜 경로(가둠의 write는 진짜 경로다, 심볼릭 링크를 푼 것). 어댑터가 파일 체계로 풀어 넘긴다
+export function otherPlacesOf<P extends { root: string }>(read: SessionConfigRead, places: readonly P[], cap: number, realOf: (path: string) => string = (x) => x): OtherPlaces<P> {
+  const trim = (x: string) => x.replace(/(.)\/+$/, "$1");
+  const within = (a: string, b: string) => { const x = trim(a), y = trim(b); return x === y || x.startsWith(y === "/" ? "/" : y + "/"); };
+  if (read.kind === "ok" && read.config.confinement) { const w = read.config.confinement.write; return { kind: "confined", places: places.filter((p) => { const at = realOf(p.root); return w.some((x) => within(at, x) || within(x, at)); }) }; }
+  if (read.kind === "ok" && read.config.hookExecution?.version === 2) return { kind: "listed", places: [...places] };
+  if (read.kind === "none") return places.length > cap ? { kind: "unknown", why: `이 기기의 남의 자리가 ${places.length}곳으로 상한 ${cap}곳을 넘어요`, skipped: places.length } : { kind: "device", places: [...places] };
+  return { kind: "unknown", why: read.kind === "bad" ? "세션 설정을 읽지 못했어요" : "세션 설정이 쓰기 가둠(confinement)도 자리 목록(hookExecution 판 2)도 말하지 않았어요", skipped: places.length };
+}
 /** 훅을 올릴 하네스: 목록과 꼭(strict: 못 올리면 실패)인지 */
 export type HarnessChoice = { harnesses: Harness[]; strict: boolean };
 
@@ -289,4 +321,4 @@ export function harnessesOf(read: SessionConfigRead, detected: readonly Harness[
 }
 
 /** 런타임 입구에 옮겨 싣는 함수 */
-export const SESSION_CONFIG_FUNCTIONS = [hookSuppliersProblem, sessionConfigOf, sessionConfigNotice, keyValueOf, sourceKeyFor, configKeyOf, harnessesOf, unknownProjectName, projectOfId, keyOnlyRefused, placeClashes] as const;
+export const SESSION_CONFIG_FUNCTIONS = [hookSuppliersProblem, sessionConfigOf, sessionConfigNotice, keyValueOf, sourceKeyFor, configKeyOf, harnessesOf, unknownProjectName, projectOfId, keyOnlyRefused, placeClashes, otherPlacesOf] as const;
