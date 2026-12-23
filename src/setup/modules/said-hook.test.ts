@@ -11,10 +11,11 @@ import { assembly } from "../../assembly";
 
 /** 이 실행의 조립이 정한 재기·전화기 환경 변수 이름 */
 const M = () => assembly().metrics.wire.env;
-const phoneEnv = (url: string) => ((n) => ({ [n.url]: url, [n.number]: "0000000000000b01", [n.key]: "k", [n.phone]: "p", [n.conv]: CONV }))(assembly().phone.env);
+/** 자리가 준 사람 말 파일(세션 설정 said). 끝 훅은 이 파일만 읽고 전화망을 부르지 않는다(가짜 서버는 재기 싱크만 받는다) */
+const saidEnv = (root: string, said: Record<string, unknown> | null = { version: 1, file: join(root, "said.jsonl"), owner: OWNER }) => ({ DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p1", ...(said ? { said } : {}) }) });
 
 /**
- * 만든 입구(.neuron/agent.mjs)의 끝 훅 said를 가짜 전화망에 붙여 그대로 돌린다(contracts/said)
+ * 만든 입구(.neuron/agent.mjs)의 끝 훅 said를 자리가 준 사람 말 파일로 그대로 돌린다(contracts/said)
  * @intent principle:meta.check-over-memory@2
  */
 const CONV = "feb30c2f60eed0ab2efa";
@@ -28,8 +29,6 @@ const sent: { url: string; auth?: string; body: { batch: Record<string, unknown>
 const server = createServer((req, res) => {
   calls.push(req.url ?? "");
   res.setHeader("content-type", "application/json");
-  if (req.url?.endsWith("/call/read")) return res.end(JSON.stringify({ conv: CONV, messages }));
-  if (req.url?.endsWith("/call/contacts")) return res.end(JSON.stringify({ owner: { number: OWNER } }));
   if (req.url?.endsWith("/v1/ingest.events") || req.url?.endsWith("/batch/")) {
     let body = "";
     req.on("data", (d) => (body += d));
@@ -41,7 +40,9 @@ const server = createServer((req, res) => {
 });
 afterAll(() => new Promise<void>((r) => server.close(() => r())));
 
-function run(root: string, env: Record<string, string>, stdin: string): Promise<{ code: number | null; out: string }> {
+/** 지금 messages를 자리가 덧붙인 꼴(줄마다 JSON 하나)로 사람 말 파일에 두고 끝 훅을 돌린다 */
+function run(root: string, env: Record<string, string | undefined>, stdin: string): Promise<{ code: number | null; out: string }> {
+  writeFileSync(join(root, "said.jsonl"), messages.map((m) => JSON.stringify({ conv: CONV, ...m }) + "\n").join(""));
   return new Promise((resolve) => {
     const p = spawn(process.execPath, [join(root, AGENT_FILE), "said"], { cwd: root, env: { PATH: process.env.PATH ?? "", ...env } });
     let out = "";
@@ -52,7 +53,7 @@ function run(root: string, env: Record<string, string>, stdin: string): Promise<
 }
 
 describe("끝 훅 said", () => {
-  it.each(["claude-code", "codex"])("%s: 처음 도는 기기는 옛 글을 알리지 않고 시작한 때만 둔다. 그 뒤 판정 없는 후보만 한 번 알리고(본문 없이), 판정 폴더가 지워져도 옛 글이 한꺼번에 올라오지 않는다. 전화 세션이 아니면 부르지도 않는다", async (harness) => {
+  it.each(["claude-code", "codex"])("%s: 처음 도는 기기는 옛 글을 알리지 않고 시작한 때만 둔다. 그 뒤 판정 없는 후보만 한 번 알리고(본문 없이), 판정 폴더가 지워져도 옛 글이 한꺼번에 올라오지 않는다. 세션 설정에 said가 없으면 돌지 않고, 칸은 있는데 파일이 없거나 줄이 틀리면 분명히 실패한다", async (harness) => {
     if (!server.listening) await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const root = mkdtempSync(join(tmpdir(), "dna-said-hook-"));
@@ -60,7 +61,7 @@ describe("끝 훅 said", () => {
     mkdirSync(join(root, ".neuron"), { recursive: true });
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] } } as never, {} as never);
     writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
-    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: harness, ...phoneEnv(url) };
+    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: harness, ...saidEnv(root) };
     const stop = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root });
 
     // 켜는 날: 옛 후보 40개가 있어도 알리지 않고 시작한 때만 둔다
@@ -91,10 +92,15 @@ describe("끝 훅 said", () => {
     rmSync(join(home, "said"), { recursive: true });
     expect((await run(root, env, stop)).out.trim()).toBe("");
 
-    const before = calls.length;
-    const noPhone = { ...env, [assembly().phone.env.conv]: undefined };
-    expect((await run(root, noPhone, stop)).out.trim()).toBe("");
-    expect(calls.length).toBe(before);
+    // 칸이 없으면 파일을 읽지 않는다(틀린 줄이 있어도 조용하다). 끝 훅은 전화망을 부르지 않는다
+    expect(calls).toEqual([]);
+    messages = [...messages, "깨진 줄" as unknown as Record<string, unknown>];
+    expect((await run(root, { ...env, ...saidEnv(root, null) }, stop)).out.trim()).toBe("");
+    // 칸이 있는데 줄이 틀리거나 파일이 없으면 짐작하지 않고 판정이 예외로 멈췄다고 알린다
+    expect((await run(root, env, stop)).out).toContain("모양이 틀렸어요");
+    // (끝에서 죽음 알림은 세션마다 한 번이라 다른 세션으로 본다)
+    messages = [];
+    expect((await run(root, { ...env, ...saidEnv(root, { version: 1, file: join(root, "none.jsonl"), owner: OWNER }) }, stop.replace("s1", "s2"))).out).toContain("파일(세션 설정 said.file)이 없어요");
   });
 
   it("알린 글마다 said.nudged 한 건을 재기 싱크로 보내고 PostHog로는 아무것도 보내지 않는다(본문 없이). 시작한 때 파일을 못 쓰면 조용히 넘어가지 않는다", async () => {
@@ -107,7 +113,7 @@ describe("끝 훅 said", () => {
     writeFileSync(join(home, "said", "since"), "2026-11-14T00:00:00.000Z\n");
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] }, metrics: {} } as never, {} as never);
     writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
-    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [M().key]: "tk", [M().host]: url, ...phoneEnv(url) };
+    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [M().key]: "tk", [M().host]: url, ...saidEnv(root) };
     const stop = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root });
     messages = [fresh(55, "항상 실측으로 판단해"), fresh(57, "앞으로 절대 그렇게 하지 마")];
     sent.length = 0;

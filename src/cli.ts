@@ -38,7 +38,7 @@ import { ciRanOf, commandOf, composedOf, preparedOf, renderComparedOf, sourceRea
 import { openProposals, propose, proposalsReadGate, renderProposal, renderProposals } from "./setup/use-cases/propose";
 import { type Heard, heardOf, heardNotes, openSaid, settleSaid, type SettleRequest } from "./setup/use-cases/said";
 import { runRoutine } from "./setup/use-cases/routine";
-import { SAID_DIR, SAID_SINCE_FILE, saidRefOf } from "./contracts/said";
+import { SAID_DIR, SAID_FILE_VERSIONS, SAID_SINCE_FILE, saidRefOf } from "./contracts/said";
 import { saidSettledOf } from "./metrics/domain/observe";
 import { changeIntent, initLog, intentLog, type IntentRelation, seedLog } from "./setup/use-cases/intent-change";
 import type { FeedbackKind } from "./contracts/feedback";
@@ -446,11 +446,14 @@ if (words[0] === "requires" && !has("tools")) {
   const startProof = startProofFor(named, harnessTable());
   // hookObservation: 이 판이 이 하네스에서 받는 호출 관측 판(HarnessRuntime.hookObservation, 없으면 빈 목록 = 미지원). 세션 생성기는 여기 든 판일 때만 세션 설정에 hookObservation을 준다
   const hookObservation = harnessTable()[named]?.hookObservation?.versions ?? [];
-  if (has("json")) console.log(JSON.stringify({ harness: named, ok, requires: seen, startProof, hookObservation }));
+  // said: 이 판이 받는 사람 말 파일 판(contracts/said, 하네스와 상관없음). 세션 생성기는 여기 든 판일 때만 세션 설정에 said를 준다
+  const said = [...SAID_FILE_VERSIONS];
+  if (has("json")) console.log(JSON.stringify({ harness: named, ok, requires: seen, startProof, hookObservation, said }));
   else {
     for (const x of seen) console.log(`${x.ok ? "🟢" : "🔴"} ${x.title}: ${x.seen}`);
     console.log(`${startProof ? "🟢" : "⚪"} 시작 훅 증거(${START_PROOF_ENV}): ${startProof ? "내요" : "이 하네스에서는 아직 내지 않아요"}`);
     console.log(`${hookObservation.length ? "🟢" : "⚪"} 호출 관측(hookObservation): ${hookObservation.length ? "판 " + hookObservation.join("·") : "이 하네스에서는 아직 받지 않아요"}`);
+    console.log(`🟢 사람 말 파일(said): 판 ${said.join("·")}`);
   }
   process.exit(ok ? 0 : 1);
 }

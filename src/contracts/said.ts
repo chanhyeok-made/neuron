@@ -101,6 +101,35 @@ export function saidMarkBody(seq: number, settle: Exclude<SaidSettle, "not-rule"
   return `${origin ? `대화 ${origin}` : "이 대화"} 차례 ${seq}의 말을 ${where}.`;
 }
 
+/**
+ * 사람 말 파일(세션 설정 said, 판 SAID_FILE_VERSIONS)의 글을 읽는다(순수): 세션을 띄운 자리가 이 세션이 든 대화의 글을 줄마다 JSON 하나로 덧붙인다(JSONL, 덧붙이기만).
+ * 줄 모양은 `{ conv, seq, from, at, kind, body, refs? }`이고, 사람 글만이 아니라 대화의 글 모두를 싣는다: 다른 시도가 남긴 판정 글(refs `said:<대화>#<차례>`)도 보아야 같은 글을 다시 알리지 않는다.
+ * 끝 훅이 전화망을 직접 읽지 않게 하려고 둔 길이다(전화망 사실은 그 주인인 자리가 준다, 2026-12-23 자리 주인과 정함).
+ * 모양이 틀린 줄은 짐작해 건너뛰지 않고 분명히 실패한다(그 줄이 판정 글이면 같은 글을 잘못 다시 알린다). 빈 줄은 건너뛴다.
+ * 줄은 줄바꿈으로 끝나야 다 쓴 줄이다: 끝에 줄바꿈 없이 남은 조각은 자리가 덧붙이는 중인 줄이라 이번엔 읽지 않는다(틀린 줄로 던지지 않고, 다음 끝에 다 쓴 줄로 읽는다)
+ * @intent principle:data.fail-loudly@1 principle:code.checked-at-boundary@1
+ */
+export function saidLinesOf(text: string): { kind: "ok"; messages: (SaidMessage & { conv: string })[] } | { kind: "bad"; reason: string } {
+  const messages: (SaidMessage & { conv: string })[] = [];
+  const lines = text.split("\n");
+  lines.pop(); // 마지막 줄바꿈 뒤: 다 쓴 파일이면 빈 글, 덧붙이는 중이면 아직 다 쓰지 않은 줄
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    if (!line) continue;
+    let o: Record<string, unknown> | null = null;
+    try { o = JSON.parse(line); } catch { return { kind: "bad", reason: `${i + 1}째 줄이 JSON이 아니에요` }; }
+    if (!o || typeof o !== "object" || Array.isArray(o)) return { kind: "bad", reason: `${i + 1}째 줄이 객체가 아니에요` };
+    if (typeof o.conv !== "string" || !/^[A-Za-z0-9]{20}$/.test(o.conv)) return { kind: "bad", reason: `${i + 1}째 줄의 conv는 대화 id(20자리)예요` };
+    if (!Number.isInteger(o.seq) || (o.seq as number) < 1) return { kind: "bad", reason: `${i + 1}째 줄의 seq는 1 이상의 정수예요` };
+    if (typeof o.from !== "string" || !o.from || typeof o.at !== "string" || typeof o.kind !== "string" || typeof o.body !== "string") return { kind: "bad", reason: `${i + 1}째 줄의 from·at·kind·body는 글이에요` };
+    if (o.refs !== undefined && (!Array.isArray(o.refs) || !o.refs.every((r) => typeof r === "string"))) return { kind: "bad", reason: `${i + 1}째 줄의 refs는 글 목록이에요` };
+    messages.push({ conv: o.conv, seq: o.seq as number, from: o.from, at: o.at, body: o.body, ...(o.refs ? { refs: o.refs as string[] } : {}) });
+  }
+  return { kind: "ok", messages };
+}
+/** 이 판이 받는 사람 말 파일의 판. 세션을 띄우는 쪽은 `requires --json`의 said로 읽고, 여기 든 판일 때만 세션 설정에 said를 준다 */
+export const SAID_FILE_VERSIONS = [1] as const;
+
 /** 끝 훅(.dna/agent.mjs)에 글로 옮겨 싣는 함수와 그 함수가 부르는 이름(값) */
-export const SAID_FUNCTIONS = [saidRefOf, saidCue, saidLocalOf, saidOpen, saidToNudge, saidNudgeText] as const;
+export const SAID_FUNCTIONS = [saidRefOf, saidCue, saidLocalOf, saidOpen, saidToNudge, saidNudgeText, saidLinesOf] as const;
 export const SAID_VALUES = { SAID_PREFIX, SAID_CUES, SAID_DIR, SAID_SINCE_FILE } as const;

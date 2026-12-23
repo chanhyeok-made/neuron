@@ -10,7 +10,6 @@ import { dnaApp } from "../../contracts/dna-app";
 import { ORG } from "../../contracts/org";
 import type { Requirement } from "../domain/requirement";
 import { DNA_CLI } from "../../contracts/cli";
-import { TRACE_ENV, traceOfCommitShell } from "../../contracts/trace";
 import { DNA_STAMP } from "../domain/stamp";
 import { RECHECK_FILE } from "../domain/recheck";
 import { MADE_FILE, madeJsonOf } from "../../contracts/made-files";
@@ -119,12 +118,7 @@ const ciRanStep = (job: "check" | "update", also = "", merged = false) => [
   `      - name: ${PRODUCT} 재기(일의 끝)`,
   `        if: always()${also ? ` && ${also}` : ""}`,
   "        continue-on-error: true",
-  // 일감 추적: PR 머리 커밋의 끝줄(세션의 커밋 훅이 붙였다)을 읽어 이 일의 끝을 그 일감 아래 잇는다. 얕게 받은 자리엔 그 커밋이 없을 수 있어 하나만 더 받는다
-  "        run: |",
-  "          sha=\"${{ github.event.pull_request.head.sha || github.sha }}\"",
-  "          git cat-file -e \"$sha\" 2>/dev/null || git fetch -q --depth=1 origin \"$sha\" 2>/dev/null || true",
-  `          t="$(${traceOfCommitShell('"$sha"')})"`,
-  `          ${TRACE_ENV}="\${t:-\$${TRACE_ENV}}" ${DNA_CLI} ci ${job} --outcome \${{ job.status }}${merged ? " ${{ env.MERGED == '1' && '--merged' || '' }}" : ""}`,
+  `        run: ${DNA_CLI} ci ${job} --outcome \${{ job.status }}${merged ? " ${{ env.MERGED == '1' && '--merged' || '' }}" : ""}`,
   ...tokenEnv,
 ];
 const secretEnv = (secrets: readonly string[]) => (secrets.length ? ["        env:", ...secrets.map((k) => `          ${k}: \${{ secrets.${k} }}`)] : []);

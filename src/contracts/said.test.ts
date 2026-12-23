@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAID_PREFIX, saidCue, saidLocalOf, saidMarkBody, saidNudgeText, saidOpen, saidRefOf, saidToNudge, type SaidMessage } from "./said";
+import { SAID_PREFIX, saidCue, saidLocalOf, saidMarkBody, saidNudgeText, saidLinesOf, saidOpen, saidRefOf, saidToNudge, type SaidMessage } from "./said";
 
 /**
  * 사람이 원칙·역할을 말하는 꼴의 보기 글 셋(지어낸 글: 역할을 묻는 말, 늘 지킬 것을 부탁하는 말, 다른 에이전트에게 맡기라는 말).
@@ -77,5 +77,27 @@ describe("모양", () => {
   });
   it("판정 글은 간 곳을 적는다", () => {
     expect(saidMarkBody(59, "intent", "rule:dna.said")).toBe("이 대화 차례 59의 말을 원천 의도 rule:dna.said에 넣었어요.");
+  });
+});
+
+describe("사람 말 파일(saidLinesOf)", () => {
+  const line = (o: object) => JSON.stringify({ conv: CONV, seq: 1, from: OWNER, at: "2026-12-23T00:00:00Z", kind: "say", body: "앞으로 늘 이렇게 해", ...o });
+  it("줄마다 글 하나로 읽고(빈 줄은 건너뜀) refs도 그대로 둔다", () => {
+    const text = [line({}), "", line({ seq: 2, from: AGENT, refs: [`${SAID_PREFIX}${CONV}#1`] }), ""].join("\n");
+    expect(saidLinesOf(text)).toEqual({ kind: "ok", messages: [
+      { conv: CONV, seq: 1, from: OWNER, at: "2026-12-23T00:00:00Z", body: "앞으로 늘 이렇게 해" },
+      { conv: CONV, seq: 2, from: AGENT, at: "2026-12-23T00:00:00Z", body: "앞으로 늘 이렇게 해", refs: [`${SAID_PREFIX}${CONV}#1`] },
+    ] });
+  });
+  it("모양이 틀린 줄은 건너뛰지 않고 몇째 줄인지 말하며 실패한다", () => {
+    for (const bad of ["{", "[]", line({ conv: "short" }), line({ seq: 0 }), line({ body: 1 }), line({ refs: "x" })]) {
+      const r = saidLinesOf(line({}) + "\n" + bad + "\n");
+      expect(r.kind).toBe("bad");
+      expect(r.kind === "bad" && r.reason).toMatch(/^2째 줄/);
+    }
+  });
+  it("끝에 줄바꿈 없이 남은 조각은 자리가 덧붙이는 중인 줄이라 읽지 않는다(틀린 줄로 던지지 않는다)", () => {
+    expect(saidLinesOf(line({}) + "\n" + line({ seq: 2 }).slice(0, 20))).toEqual({ kind: "ok", messages: [{ conv: CONV, seq: 1, from: OWNER, at: "2026-12-23T00:00:00Z", body: "앞으로 늘 이렇게 해" }] });
+    expect(saidLinesOf(line({}))).toEqual({ kind: "ok", messages: [] });
   });
 });

@@ -1485,23 +1485,3 @@ process.exit(2);
 
 });
 
-
-describe("커밋에 일감 추적 잇기", { timeout: 30_000 }, () => {
-  it("일감 추적을 받은 세션만 git 커밋 훅을 세우고, 남의 훅은 건드리지 않고 알린다", async () => {
-    const r = await repoOf(null);
-    spawnSync("git", ["init", "-q"], { cwd: r.root });
-    // Git이 지정한 훅 폴더를 따른다. 시험 훅은 저장소 메타데이터 밖의 임시 폴더에 둔다.
-    const hookDir = join(r.tmp, "git-hooks");
-    expect(spawnSync("git", ["config", "core.hooksPath", hookDir], { cwd: r.root }).status).toBe(0);
-    const hook = join(hookDir, "prepare-commit-msg");
-    const ctx = async (env: Record<string, string>) => { const o = await r.run(["start"], { session_id: "t1", hook_event_name: "SessionStart", source: "startup" }, env); return o.out ? (JSON.parse(o.out).hookSpecificOutput?.additionalContext ?? "") as string : ""; };
-    await ctx({});
-    expect(existsSync(hook)).toBe(false);
-    expect(await ctx({ DNA_TRACE: "job1:run7" })).not.toContain("커밋 훅");
-    expect(readFileSync(hook, "utf8")).toContain("# dna-trace-hook");
-    expect(statSync(hook).mode & 0o111).not.toBe(0);
-    writeFileSync(hook, "#!/bin/sh\nnpx lint-staged\n");
-    expect(await ctx({ DNA_TRACE: "job1:run7" })).toContain("다른 훅이 있어 커밋에 일감 추적 줄(Dna-Trace)을 붙이지 않아요");
-    expect(readFileSync(hook, "utf8")).toBe("#!/bin/sh\nnpx lint-staged\n");
-  });
-});

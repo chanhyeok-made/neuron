@@ -14,7 +14,6 @@ import { ignoreSessionFiles } from "../domain/session-files";
 import { DEFAULT_CODE_EXTS } from "../../intent/config";
 import { INTENT_GRAMMAR, INTENT_READERS } from "../../intent/format";
 import { AGENT_ID_ENV, checkEvent, METRIC_SCHEMA, relayOf, SHAPE, TRACE_ENV } from "../../metrics/domain/event";
-import { TRACE_TRAILER, traceHookPlan, traceHookText } from "../../contracts/trace";
 import { SIGNAL_FUNCTIONS } from "../../metrics/domain/signal";
 import { capped, deliver, enqueue, sendDue, SPOOL, unsentLines } from "../../metrics/domain/spool";
 import { COUNT_FIELDS, METRIC_SINK } from "../../metrics/domain/wire";
@@ -96,8 +95,6 @@ function agentScript(c: DnaConfig, f: Facts): string {
     commit: builtCommitOf(f.bundled?.["package.json"] ?? null),
     // 넘겨받는 추적·에이전트 id(세션 생성기가 넘긴다): 모든 이벤트에 에이전트 id, 세션 시작은 넘겨준 일 아래로 잇는다
     traceEnv: TRACE_ENV,
-    traceHook: traceHookText(),
-    traceTrailer: TRACE_TRAILER,
     agentIdEnv: AGENT_ID_ENV,
     workDir: WORK_DIR,
     selftestEnv: SELFTEST_ENV,
@@ -169,7 +166,7 @@ ${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();
 const C = ${JSON.stringify(conf)};
 ${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, NEURON_READ_MS, FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
-${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...(conf.draw ? sources().neuronRead.functions : []), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, traceHookPlan, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
+${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...(conf.draw ? sources().neuronRead.functions : []), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
@@ -277,24 +274,12 @@ async function start(f) {
   // 세션을 연 폴더를 상태에 적는다(처음 한 번): 뒤의 훅이 지금 폴더(cwd)가 아니라 연 폴더로 폴더 주입자를 읽는다
   if (session) { const st = loadState(), next = openedState(st, openedFolder(sessionConfigOf(env[C.sessionConfigEnv]), f.cwd), myPlaces()); if (next !== st) saveState(next); }
   // 세션 설정이 틀렸거나 세션 프로젝트를 고르지 못했으면 시작 글에 알린다(조용히 건너뛰지 않는다)
-  const hooked = installTraceHook();
   const others = session ? otherPlaces() : null;
-  const told = [hooked, sessionConfigNotice(sessionConfigNow(allPlaces), C.sessionConfigEnv), others?.kind === "unknown" && others.skipped ? "이 세션은 다른 자리를 보지 않아요(끝낼 때 남의 자리에 남긴 것을 잡지 않아요): " + others.why + "." : undefined, sessionContext(loadState(), pickProject(injected(openedCwdOf(f)))).notice].filter(Boolean).map((text) => ({ kind: "context", text }));
+  const told = [sessionConfigNotice(sessionConfigNow(allPlaces), C.sessionConfigEnv), others?.kind === "unknown" && others.skipped ? "이 세션은 다른 자리를 보지 않아요(끝낼 때 남의 자리에 남긴 것을 잡지 않아요): " + others.why + "." : undefined, sessionContext(loadState(), pickProject(injected(openedCwdOf(f)))).notice].filter(Boolean).map((text) => ({ kind: "context", text }));
   const lost = await send([stamp({ kind: "session.started", rules: x.rules, index: x.index, chars: x.chars, start: startOf, commit: C.commit, ...(relay.trace ? { trace: relay.trace, parent: relay.parent } : {}), ...(fits(C.shape.model, input.model) ? { model: input.model } : {}) })]);
   // 재기를 못 보내면 조용히 쌓지 않고 세션 시작에 한 번 알린다(2026-11-06: 클라우드 네트워크 정책이 막아 임시 폴더에만 쌓였다가 컨테이너와 사라졌다)
   if (lost) told.push({ kind: "context", text: "재기: " + C.metrics.host + "로 보내지 못했어요(" + lost.error + "). 못 보낸 " + lost.queued + "개는 이 기기 임시 폴더에만 있어요" + (lost.dropped ? "(상한 " + C.spool.maxBytes / 1e6 + "MB를 넘어 오래된 " + lost.dropped + "개는 버렸어요)" : "") + ". 클라우드 세션이면 사람에게 한 번 말해요: 이 환경의 허용 도메인에 " + C.metrics.host.replace(/^https?:\\/\\//, "").replace(/\\/.*$/, "") + "를 더해요." });
   return mergeResults(told);
-}
-// 커밋에 일감 추적을 잇는 git 훅(prepare-commit-msg): 세션이 일감 추적을 받았을 때만 세운다. 자리는 git이 정한다(worktree면 공용 폴더, core.hooksPath면 그곳).
-// 남의 훅이 있으면 건드리지 않고 그렇다고 알린다(조용히 끊기지 않게)
-function installTraceHook() {
-  if (!relay.trace) return;
-  let p;
-  try { p = execFileSync("git", ["rev-parse", "--git-path", "hooks/prepare-commit-msg"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return; }
-  const file = isAbsolute(p) ? p : join(root, p);
-  const plan = traceHookPlan(read(file), C.traceHook);
-  if (plan === "foreign") return "커밋 훅: " + file + "에 다른 훅이 있어 커밋에 일감 추적 줄(" + C.traceTrailer + ")을 붙이지 않아요. 이 세션의 PR은 일감과 이어지지 않아요: 그 훅 끝에 ${PRODUCT} 줄을 더할지 사람에게 물어요";
-  if (plan === "write") { try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, C.traceHook); chmodSync(file, 0o755); } catch (e) { return "커밋 훅을 세우지 못했어요(" + file + "): " + ((e && e.code) || e) + ". 이 세션의 PR은 일감과 이어지지 않아요"; } }
 }
 async function tool(f) {
   const ids = openedOf(f.shell);
@@ -653,31 +638,35 @@ async function end(f) {
   const origin = projectOriginNote(ctx.state.project, ctx.from, { config: C.sessionConfigEnv, env: C.projectEnv });
   return { kind: "block", reason: v.reasons.join("\\n") + (origin ? "\\n" + origin : "") + (mine || C.inbox ? "\\n요청: node " + entry + " request \\"<제목>\\" --what \\"<무엇>\\" --why \\"<왜>\\" --done \\"<끝난 기준>\\" --link <이 일의 주소>" : "") };
 }
-// 끝낼 때(Stop): 전화로 띄운 세션이면 이 대화(전화기의 대화 환경 변수)의 사람 글 가운데 판정이 없는 후보를 한 번 알린다(contracts/said). 한 글은 한 번만, 못 읽으면 조용히 넘어간다(끝내기를 막지 않는다)
-// 알린 차례는 이 기기의 판정 파일과 said.nudged(\`대화#차례\`만, 본문 없음)에 남는다
-async function said(f) {
-  const conv = env.${assembly().phone.env.conv}, url = env.${assembly().phone.env.url}, num = env.${assembly().phone.env.number}, key = env.${assembly().phone.env.key}, phone = env.${assembly().phone.env.phone};
-  if (!conv || !url || !num || !key || !phone || !/^[A-Za-z0-9]{20}$/.test(conv)) return;
-  const call = async (tool, body) => { const r = await http(url.replace(/\\/$/, "") + "/n/" + encodeURIComponent(num) + "/call/" + tool, { method: "POST", headers: { authorization: "Bearer " + key, "x-phone": phone, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(hookWait(6000)) }); return r.ok ? await r.json() : null; };
-  let got = null, contacts = null;
-  try { [got, contacts] = await Promise.all([call("read", { conv, after: 0 }), call("contacts", {})]); } catch { return; }
-  const owner = contacts && contacts.owner && contacts.owner.number;
-  if (typeof owner !== "string" || !got || !Array.isArray(got.messages)) return;
-  const messages = got.messages.filter((m) => m && typeof m.seq === "number").map((m) => ({ seq: m.seq, from: String(m.from ?? ""), body: String(m.body ?? ""), at: String(m.at ?? ""), refs: Array.isArray(m.refs) ? m.refs.filter((x) => typeof x === "string") : [] }));
+// 끝낼 때(Stop): 세션을 띄운 자리가 사람 말 파일(세션 설정 said)을 주었으면, 그 파일에 든 대화마다 사람 글 가운데 판정이 없는 후보를 한 번 알린다(contracts/said).
+// 전화망은 부르지 않는다: 대화의 글과 사람 번호는 그 주인인 자리가 준 사실이다. 칸이 없으면 돌리지 않고, 파일이 없거나 줄 모양이 틀리면 짐작하지 않고 던진다(hook.ran crashed로 남는다)
+// 한 글은 한 번만 알린다. 알린 차례는 이 기기의 판정 파일과 said.nudged(\`대화#차례\`만, 본문 없음)에 남는다
+function said(f) {
+  const cfg = sessionConfigOf(env[C.sessionConfigEnv]);
+  const d = cfg.kind === "ok" ? cfg.config.said : undefined;
+  if (!d) return;
+  const text = read(d.file);
+  if (text === null) throw new Error("사람 말 파일(세션 설정 said.file)이 없어요: " + d.file);
+  const lines = saidLinesOf(text);
+  if (lines.kind === "bad") throw new Error("사람 말 파일(" + d.file + ")의 모양이 틀렸어요: " + lines.reason);
   // 판2는 현재 대화의 모든 미처리 후보를 첫 Stop부터 본다. 시도 시작 전 글도 포함하며 로컬 알림/판정만 시도별이다.
   // 판1/기존 기기가 사람 말을 보기 시작한 때: 없으면(켜는 날, 판정 폴더가 지워진 뒤) 지금으로 두고 이번 끝에는 알리지 않는다(옛 글이 한꺼번에 올라오지 않게)
   const sinceFile = stateFile(SAID_DIR + "/" + SAID_SINCE_FILE);
   const since = C.execution?.version === 2 ? undefined : read(sinceFile)?.trim();
   // 쓰지 못하면 삼키지 않고 던진다: 삼키면 이 기기의 끝 훅이 매번 "처음"이라 영영 조용한데 잘 도는 것과 구별되지 않는다. 던지면 hook.ran crashed(judge)로 남고 세션에도 알린다(조정 차례 22)
   if (C.execution?.version !== 2 && (!since || Number.isNaN(Date.parse(since)))) { mkdirSync(dirname(sinceFile), { recursive: true }); writeFileSync(sinceFile, new Clock().toISOString() + "\\n"); return; }
-  const file = stateFile(SAID_DIR + "/" + conv + ".json");
-  const local = saidLocalOf(read(file));
-  const seqs = saidToNudge(saidOpen({ conv, owner, messages, local, cue: true, since }), local);
-  if (!seqs.length) return;
-  // 알린 표시가 다시 막지 않게 하는 고리 막기다. 표시를 못 쓰면 다시 부른 끝내기(again)에선 막지 않는다(표시 없이 막으면 끝없이 막는다)
-  try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify({ settled: local.settled, nudged: [...new Set([...local.nudged, ...seqs])] })); } catch { if (f.again) return; }
-  queue(seqs.map((s) => stamp({ kind: "said.nudged", said: conv + "#" + s })));
-  return { kind: "block", reason: saidNudgeText(conv, seqs, ${JSON.stringify(DNA_CLI)}) };
+  const reasons = [];
+  for (const conv of [...new Set(lines.messages.map((m) => m.conv))]) {
+    const file = stateFile(SAID_DIR + "/" + conv + ".json");
+    const local = saidLocalOf(read(file));
+    const seqs = saidToNudge(saidOpen({ conv, owner: d.owner, messages: lines.messages.filter((m) => m.conv === conv), local, cue: true, since }), local);
+    if (!seqs.length) continue;
+    // 알린 표시가 다시 막지 않게 하는 고리 막기다. 표시를 못 쓰면 다시 부른 끝내기(again)에선 막지 않는다(표시 없이 막으면 끝없이 막는다)
+    try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify({ settled: local.settled, nudged: [...new Set([...local.nudged, ...seqs])] })); } catch { if (f.again) continue; }
+    queue(seqs.map((s) => stamp({ kind: "said.nudged", said: conv + "#" + s })));
+    reasons.push(saidNudgeText(conv, seqs, ${JSON.stringify(DNA_CLI)}));
+  }
+  if (reasons.length) return { kind: "block", reason: reasons.join("\\n") };
 }
 // 끝낼 때(Stop): 이 세션이 시작한 뒤 이 자리에 커밋했으면 한 번 "남길 배움?"을 묻는다(선반 배움). 배움이 있었나는 딱 갈리지 않아 막아 세우지 않고 세션에 한 번만 묻는다.
 // 커밋은 이 갈래의 첫 부모 줄에서 시작 뒤 커밋 시각인 합치기 아닌 것만 센다(받은 main의 커밋은 합치기 너머라 세지 않는다). 시작 기준이 없거나 git을 못 읽으면 짐작하지 않고 넘어간다
@@ -1021,7 +1010,7 @@ export const agentModule: DnaModule = {
 
 /**
  * 이 모듈이 다는 훅(설정과 스스로 시험 칸이 같은 목록을 쓴다). 조직마다의 판정(docs/new-org.md "깔리는 훅"이 같은 판정을 사람 글로 싣는다):
- * - said(끝낼 때 판정 없는 사람 글)는 전화망의 대화를 읽는 훅이라 전화망이 없는 조직(org.phone 없음)에는 달지 않는다(돌아도 할 일이 없다)
+ * - said(끝낼 때 판정 없는 사람 글)는 전화로 띄운 세션의 대화 글(자리가 세션 설정 said로 준 파일)을 읽는 훅이라 전화망이 없는 조직(org.phone 없음)에는 달지 않는다(돌아도 할 일이 없다)
  * - inbox(세션 열 때 받은 작업 요청)는 전화가 아니라 그 조직 원천의 제보함(선언의 feedback.inbox)을 읽는다: 파일 원천에서도 돌아 제보함을 둔 선언에만 단다
  * (조정 대화 6480ba3499862d705631 차례 17의 59)
  */
@@ -1040,7 +1029,7 @@ function agentHooks(c: DnaConfig, org: Pick<Org, "phone"> = ORG): Hook[] {
     { by: "agent", judge: "path-rules" as const, event: "stop" as const, run: run("paths"), timeoutSec: 10 },
     // 끝낼 때 남의 자리에 바뀐 것이 남았나(rule:dna.session-project): 막아야 하니 기다린다(git 한 번)
     { by: "agent", judge: "one-project" as const, event: "stop" as const, run: run("end"), timeoutSec: 10 },
-    // 끝낼 때 이 대화의 판정 없는 사람 글 후보(contracts/said): 알려야 하니 기다린다(전화 읽기 둘, 6초 한도)
+    // 끝낼 때 사람 말 파일(세션 설정 said)의 판정 없는 사람 글 후보(contracts/said): 알려야 하니 기다린다(파일 하나 읽기)
     ...(org.phone ? [{ by: "agent", judge: "said" as const, event: "stop" as const, run: run("said"), timeoutSec: 15 }] : []),
     // 끝낼 때 남길 배움 묻기(커밋한 세션에 한 번): 물어야 하니 기다린다(git 한 번)
     ...(org.phone ? [{ by: "agent", judge: "learn" as const, event: "stop" as const, run: run("learn"), timeoutSec: 10 }] : []),

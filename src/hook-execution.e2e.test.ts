@@ -195,7 +195,8 @@ it("판 2의 새 A/B는 준비 전·후 미처리 후보를 첫 Stop부터 알�
   writeFileSync(join(shared, "said", conv + ".json"), JSON.stringify({ settled: [1, 4], nudged: [1, 4] }));
   for (const [id, env] of [["a", a], ["b", b]] as const) {
     env.DNA_HOME = shared;
-    env.DNA_SESSION_CONFIG = JSON.stringify({ ...JSON.parse(env.DNA_SESSION_CONFIG), hookExecution: { version: 2, directory: join(f.home, id + "-bundle"), stateDirectory: join(f.home, id + "-state"), places: [] } });
+    // 끝 훅은 전화망을 부르지 않고 자리가 준 사람 말 파일(세션 설정 said)만 읽는다. 아래 CLI(said 명령)는 시험 전화 서버를 읽는다
+    env.DNA_SESSION_CONFIG = JSON.stringify({ ...JSON.parse(env.DNA_SESSION_CONFIG), hookExecution: { version: 2, directory: join(f.home, id + "-bundle"), stateDirectory: join(f.home, id + "-state"), places: [] }, said: { version: 1, file: join(f.home, "said.jsonl"), owner: "human" } });
     const r = f.run(env, ["prepare"]); expect(r.status, r.stderr + r.stdout).toBe(0);
   }
   const messages = [
@@ -205,6 +206,7 @@ it("판 2의 새 A/B는 준비 전·후 미처리 후보를 첫 Stop부터 알�
     { seq: 4, from: "human", body: "앞으로 새 후보도 검사해야 해", at: new Date().toISOString() },
   ];
   const response = join(f.home, "phone.json"); writeFileSync(response, JSON.stringify({ messages, labels: { human: "시험 사람" } }));
+  writeFileSync(join(f.home, "said.jsonl"), messages.map((m) => JSON.stringify({ conv, kind: "say", ...m }) + "\n").join(""));
   const server = spawn(process.execPath, ["--input-type=module", "-e", `import {createServer} from 'node:http';import {readFileSync} from 'node:fs';createServer((q,r)=>{r.setHeader('content-type','application/json');r.end(q.url.endsWith('/contacts')?JSON.stringify({owner:{number:'human'}}):readFileSync(${JSON.stringify(response)}))}).listen(0,'127.0.0.1',function(){console.log(this.address().port)})`], { stdio: ["ignore", "pipe", "pipe"] });
   try {
     const port = await new Promise<string>((resolve, reject) => { server.stdout.once("data", (s) => resolve(s.toString().trim())); server.once("error", reject); });

@@ -26,7 +26,7 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 26;
+export const DEVICE_DISPATCH_REV = 27;
 
 
 /** 자리 입구가 하네스마다 훅 표 파일을 알리는 표시(입구 글의 한 줄: `// dna-place-hook-table {"<하네스>":{"file":…,"always":[…]}}`) */

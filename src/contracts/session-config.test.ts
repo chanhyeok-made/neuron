@@ -184,6 +184,15 @@ describe("hookObservation(호출 관측 판 1 설정)", () => {
   });
 });
 
+describe("said(자리가 준 사람 말 파일)", () => {
+  const ok = { version: 1, file: "/seat/said/a.jsonl", owner: "0000000000000b03" };
+  const cfg = (said: unknown) => sessionConfigOf(JSON.stringify({ projectId: "p1", said }));
+  it("판 1 세 칸을 그대로 받고, 모르는 판·칸이나 틀린 모양은 bad다", () => {
+    expect(cfg(ok)).toEqual({ kind: "ok", config: { projectId: "p1", said: ok } });
+    for (const bad of [null, [], { ...ok, version: 2 }, { ...ok, extra: 1 }, { ...ok, file: "rel/a.jsonl" }, { ...ok, owner: "" }, { ...ok, owner: "a b" }]) expect(cfg(bad).kind).toBe("bad");
+  });
+});
+
 describe("confinement(자리가 준 쓰기 가둠)와 훑을 남의 자리", () => {
   const ok = { version: 1, by: "os", write: ["/r/agent", "/private/tmp"] };
   const cfg = (confinement: unknown) => sessionConfigOf(JSON.stringify({ projectId: "p1", confinement }));

@@ -74,6 +74,12 @@ export type SessionConfig = {
    * @intent principle:data.facts-only@1
    */
   confinement?: { version: 1; by: string; write: readonly string[] };
+  /**
+   * 사람 말 파일(contracts/said saidLinesOf): 세션을 띄운 자리가 이 세션이 든 대화의 글을 덧붙이는 JSONL 파일(file, 일터 밖 자리가 쥔 곳의 절대 경로)과
+   * 그 대화의 사람 번호(owner, 대화 안에서 바뀌지 않아 한 번만). 받는 판은 `requires --json`의 said. 있으면 끝 훅이 이 파일만 읽고 전화망을 부르지 않는다. 없으면 끝 훅의 사람 말 알림을 돌리지 않는다
+   * @intent principle:data.facts-only@1
+   */
+  said?: { version: 1; file: string; owner: string };
 };
 
 /** 뺄 부분 하나: part는 원천 부분 id(뺄 수 있나는 WAIVABLE_PARTS가 정한다), why는 까닭, approval은 허락 글 자리(<20자리 대화 id>#<차례>) */
@@ -163,10 +169,18 @@ export function sessionConfigOf(value: unknown): SessionConfigRead {
     if (typeof c.by !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(c.by)) return { kind: "bad", reason: "confinement.by는 가둔 장치 이름(소문자·숫자·-)이에요" };
     if (!Array.isArray(c.write) || !c.write.every((w) => typeof w === "string" && w.startsWith("/") && !/[\x00-\x1f]/.test(w))) return { kind: "bad", reason: "confinement.write는 쓸 수 있는 곳의 절대 경로 목록이에요([]는 어디에도 못 씀)" };
   }
-  const known = ["hookExecution", "hookSuppliers", "hookObservation", "projectId", "project", "harness", "place", "keys", "agentId", "tools", "when", "waive", "confinement"];
+  if (o.said !== undefined) {
+    const d = o.said as Record<string, unknown> | null;
+    if (!d || typeof d !== "object" || Array.isArray(d) || d.version !== 1) return { kind: "bad", reason: "said는 판 1 객체예요" };
+    const odd = Object.keys(d).filter((k) => !["version", "file", "owner"].includes(k));
+    if (odd.length) return { kind: "bad", reason: "said의 모르는 칸: " + odd.join(", ") };
+    if (typeof d.file !== "string" || !d.file.startsWith("/") || /[\x00-\x1f]/.test(d.file)) return { kind: "bad", reason: "said.file은 사람 말 파일의 절대 경로예요" };
+    if (typeof d.owner !== "string" || !/^[A-Za-z0-9]{1,64}$/.test(d.owner)) return { kind: "bad", reason: "said.owner는 대화의 사람 번호예요" };
+  }
+  const known = ["hookExecution", "hookSuppliers", "hookObservation", "projectId", "project", "harness", "place", "keys", "agentId", "tools", "when", "waive", "confinement", "said"];
   const extra = Object.keys(o).filter((k) => !known.includes(k));
   if (extra.length) return { kind: "bad", reason: "모르는 칸: " + extra.join(", ") };
-  return { kind: "ok", config: { ...(o.hookExecution !== undefined ? { hookExecution: o.hookExecution as NonNullable<SessionConfig["hookExecution"]> } : {}), ...(o.hookSuppliers !== undefined ? { hookSuppliers: o.hookSuppliers as HookSuppliers } : {}), ...(o.hookObservation !== undefined ? { hookObservation: o.hookObservation as NonNullable<SessionConfig["hookObservation"]> } : {}), ...(typeof o.projectId === "string" ? { projectId: o.projectId.trim() } : {}), ...(typeof o.project === "string" ? { project: o.project.trim(), name: o.project.trim() } : {}), ...(o.harness ? { harness: o.harness as Harness } : {}), ...(o.place ? { place: String(o.place) } : {}), ...(keys ? { keys: keys as Record<string, string> } : {}), ...(o.agentId ? { agentId: o.agentId as string } : {}), ...(Array.isArray(o.tools) ? { tools: [...new Set(o.tools as string[])] } : {}), ...(Array.isArray(o.when) && o.when.length ? { when: [...new Set((o.when as string[]).map((w) => w.trim()))] } : {}), ...(Array.isArray(o.waive) ? { waive: (o.waive as SessionWaive[]).map((w) => ({ part: w.part, why: w.why.trim(), approval: w.approval.trim() })) } : {}), ...(o.confinement !== undefined ? { confinement: { version: 1 as const, by: String((o.confinement as { by: string }).by), write: [...(o.confinement as { write: string[] }).write] } } : {}) } };
+  return { kind: "ok", config: { ...(o.hookExecution !== undefined ? { hookExecution: o.hookExecution as NonNullable<SessionConfig["hookExecution"]> } : {}), ...(o.hookSuppliers !== undefined ? { hookSuppliers: o.hookSuppliers as HookSuppliers } : {}), ...(o.hookObservation !== undefined ? { hookObservation: o.hookObservation as NonNullable<SessionConfig["hookObservation"]> } : {}), ...(typeof o.projectId === "string" ? { projectId: o.projectId.trim() } : {}), ...(typeof o.project === "string" ? { project: o.project.trim(), name: o.project.trim() } : {}), ...(o.harness ? { harness: o.harness as Harness } : {}), ...(o.place ? { place: String(o.place) } : {}), ...(keys ? { keys: keys as Record<string, string> } : {}), ...(o.agentId ? { agentId: o.agentId as string } : {}), ...(Array.isArray(o.tools) ? { tools: [...new Set(o.tools as string[])] } : {}), ...(Array.isArray(o.when) && o.when.length ? { when: [...new Set((o.when as string[]).map((w) => w.trim()))] } : {}), ...(Array.isArray(o.waive) ? { waive: (o.waive as SessionWaive[]).map((w) => ({ part: w.part, why: w.why.trim(), approval: w.approval.trim() })) } : {}), ...(o.confinement !== undefined ? { confinement: { version: 1 as const, by: String((o.confinement as { by: string }).by), write: [...(o.confinement as { write: string[] }).write] } } : {}), ...(o.said !== undefined ? { said: { version: 1 as const, file: String((o.said as { file: string }).file), owner: String((o.said as { owner: string }).owner) } } : {}) } };
 }
 
 /** 읽지 못한 세션 설정을 세션 시작에 알릴 글(조용히 건너뛰지 않는다). 읽었거나 없으면 undefined */
