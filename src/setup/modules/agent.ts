@@ -270,9 +270,10 @@ async function start(f) {
   // 이 세션에 시작 글이 실렸다는 표시: 이미 바뀌어 있던 파일은 턴 끝 경로 규칙 검사에서 뺀다
   // 자리(root)를 함께 적는다: 저장소 둘이 붙은 스레드는 두 입구가 같은 세션 파일에 적어, 자리마다 제 기준을 골라 읽는다
   // 이 기기에 적힌 다른 ${PRODUCT} 자리(hoist가 적는다)의 바뀌어 있던 파일도 기준으로 둔다: 끝낼 때 셸로 남의 자리에 쓴 것까지 결과로 잡는다
+  // 기준(git status)은 남의 자리에만 둔다. 제 프로젝트의 다른 자리는 끝 판정이 막지 않으니 뿌리만 적는다(own): 자리 수만큼 git을 띄우지 않는다
   // 맥락 창이 새로 열렸으면(압축·비우기) 고칠 때 실은 기록을 비운다: 실은 글이 창에서 빠졌으니 같은 파일도 다시 싣는다
   if (session && C.freshStarts.includes(f.source)) writeFileSync(touchedPath(), "");
-  if (session) work({ t: "started", at: new Clock().toISOString(), root, dirty: gitChanged(), others: Object.fromEntries(devicePlaces().map((p) => [p.root, gitChanged(p.root)])) });
+  if (session) work({ t: "started", at: new Clock().toISOString(), root, dirty: gitChanged(), others: Object.fromEntries(foreignPlaces().map((p) => [p.root, gitChanged(p.root)])), own: devicePlaces().filter((p) => p.project === C.project).map((p) => p.root) });
   // 세션을 연 폴더를 상태에 적는다(처음 한 번): 뒤의 훅이 지금 폴더(cwd)가 아니라 연 폴더로 폴더 주입자를 읽는다
   if (session) { const st = loadState(), next = openedState(st, openedFolder(sessionConfigOf(env[C.sessionConfigEnv]), f.cwd), myPlaces()); if (next !== st) saveState(next); }
   // 세션 설정이 틀렸거나 세션 프로젝트를 고르지 못했으면 시작 글에 알린다(조용히 건너뛰지 않는다)
@@ -487,6 +488,10 @@ const placesFile = () => C.execution?.version === 2 ? codeAt("places.json") : jo
 const deviceFile = (rel) => join(deviceHomeOf(env, homedir()), rel);
 const stateFile = (rel) => join(stateHomeOf(env, homedir()), rel);
 function devicePlaces() { if (C.execution?.version === 2) return C.execution.places.filter((p) => p.root !== root); try { const j = JSON.parse(read(placesFile()) ?? "[]"); return Array.isArray(j) ? j.filter((p) => p && typeof p.root === "string" && typeof p.project === "string" && p.root !== root && ${JSON.stringify(PLACE_DIRS)}.some((d) => existsSync(join(p.root, d)))) : []; } catch { return []; } }
+// 이 기기의 다른 자리 가운데 남의 것(프로젝트가 이 자리와 다르거나 주인을 모르는 것): 시작 기준과 끝 훑기는 여기만 본다.
+// 끝 훅은 제 세션(세션 프로젝트 = 이 자리 프로젝트)일 때만 다른 자리를 보고, 그때 막는 것은 프로젝트가 다른 자리뿐이다(endVerdict).
+// 그래서 제 프로젝트의 다른 자리(대화마다 생기는 일터 수백~수천 곳)에 git status를 돌려도 판정이 달라지지 않는다: 돌리지 않는다
+function foreignPlaces() { return devicePlaces().filter((p) => p.project !== C.project); }
 function registerPlace() {
   if (C.execution?.version === 2) return;
   let had = [];
@@ -628,9 +633,13 @@ async function end(f) {
   if (!base || lines.some((l) => l.t === "end-blocked" && l.root === root)) return;
   // 남의 세션이면 이 자리에 바뀐 것을, 제 세션이면 이 기기의 다른 자리(시작 때 기준을 둔 곳)에 바뀐 것을 본다: 어느 길(편집 도구·셸)로 썼든 결과로 잡는다
   const mine = ctx.state.project === C.project;
-  const others = mine ? devicePlaces().filter((p) => Array.isArray(base.others?.[p.root])) : [];
-  const seen = mine ? await gitChangedWithin(others.map((p) => p.root), hookWait(10000)) : [];
-  const changed = mine ? others.flatMap((p, i) => (seen[i] ?? []).filter((f) => !base.others[p.root].includes(f)).map((f) => join(p.root, f))) : gitChanged().filter((f) => !base.dirty.includes(f)).map((f) => join(root, f));
+  // 훑는 곳은 남의 자리(foreignPlaces)뿐이다: 막는 판정(endVerdict)이 남의 자리에 남은 것만 막으니, 제 프로젝트의 다른 자리는 훑어도 결과가 같다.
+  // 판정에는 시작 때 있던 자리 전부(others: 기준을 둔 남의 자리 + 뿌리만 적어 둔 제 프로젝트 자리)를 넘긴다: 바뀐 길이 어느 자리 것인지(안쪽 자리 우선)는 전과 같이 가른다
+  const own = Array.isArray(base.own) ? base.own : [];
+  const others = mine ? devicePlaces().filter((p) => Array.isArray(base.others?.[p.root]) || own.includes(p.root)) : [];
+  const scanned = mine ? foreignPlaces().filter((p) => Array.isArray(base.others?.[p.root])) : [];
+  const seen = mine ? await gitChangedWithin(scanned.map((p) => p.root), hookWait(10000)) : [];
+  const changed = mine ? scanned.flatMap((p, i) => (seen[i] ?? []).filter((f) => !base.others[p.root].includes(f)).map((f) => join(p.root, f))) : gitChanged().filter((f) => !base.dirty.includes(f)).map((f) => join(root, f));
   if (mine && !changed.length) return;
   const v = endVerdict(ctx.state, changed, mine ? others : myPlaces());
   if (v.kind !== "block") return;

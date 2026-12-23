@@ -1325,6 +1325,32 @@ process.exit(2);
       expect(m?.decision).toBe("block");
       expect(m?.reason).toContain(`${nb}(other)에 바뀐 것이 남았어요`);
       expect(m?.reason).toContain(`요청: node ${join(nb, ".dna", "agent.mjs")} request`);
+      // 자리 수 예산: 제 프로젝트의 다른 자리(대화마다 생기는 일터)가 3곳이든 30곳이든 시작·끝 훅이 띄우는 git 수가 같다.
+      // 훑는 곳은 남의 자리뿐이다(2026-12-23 자리 실측: 제 프로젝트 자리 1,752곳에 세션이 뜨고 질 때마다 git status, 1분에 887번)
+      const log = join(r.tmp, "git-cwd.log"), countBin = join(r.tmp, "count-git-bin");
+      mkdirSync(countBin, { recursive: true });
+      writeFileSync(join(countBin, "git"), `#!/bin/sh\npwd -P >> "${log}"\nexec "${real}" "$@"\n`);
+      chmodSync(join(countBin, "git"), 0o755);
+      const counted = { ...mine, PATH: countBin + ":" + (process.env.PATH ?? "") };
+      const spawned: number[] = [];
+      for (const n of [3, 30]) {
+        const own = Array.from({ length: n }, (_, i) => join(r.tmp, `own-${n}-${i}`));
+        for (const d of own) { mkdirSync(join(d, ".dna"), { recursive: true }); writeFileSync(join(d, ".dna", "agent.mjs"), ""); spawnSync("git", ["init", "-q"], { cwd: d }); writeFileSync(join(d, "dirty.txt"), "제 프로젝트의 다른 일터에서 고치는 중"); }
+        writeFileSync(join(home, ".dna", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }, ...own.map((root) => ({ root, project: "demo" }))]));
+        writeFileSync(log, "");
+        await r.run(["start"], { session_id: `e5-${n}`, source: "startup" }, counted);
+        expect((await r.run(["end"], { session_id: `e5-${n}` }, counted)).out).toBe("");
+        const cwds = readFileSync(log, "utf8").split("\n").filter(Boolean), owns = new Set(own.map((d) => realpathSync(d)));
+        expect(cwds.filter((c) => owns.has(c))).toEqual([]);
+        // 남의 자리는 시작(기준)과 끝에 한 번씩 본다
+        expect(cwds.filter((c) => c === realpathSync(nb)).length).toBe(2);
+        spawned.push(cwds.length);
+        // 제 프로젝트 자리가 많아도 남의 자리에 새로 쓴 것은 전처럼 막는다
+        writeFileSync(join(nb, `y-${n}.txt`), "셸로 남의 자리에 씀");
+        const blocked = JSON.parse((await r.run(["end"], { session_id: `e5-${n}` }, counted)).out) as { decision: string; reason: string };
+        expect([blocked.decision, blocked.reason.includes(`${nb}(other)에 바뀐 것이 남았어요`)]).toEqual(["block", true]);
+      }
+      expect(spawned[1]).toBe(spawned[0]);
     } finally { server.close(); }
   });
 
