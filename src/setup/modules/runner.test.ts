@@ -1,6 +1,6 @@
 /** Mac 자체 러너: 막을 잡을 고르고(순수), 만든 잠금·캐시 스크립트가 실제로 돈다 */
-import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, statSync, mkdtempSync, readFileSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { chmodSync, existsSync, symlinkSync, statSync, mkdtempSync, readFileSync, utimesSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -41,12 +41,43 @@ describe("만든 스크립트", () => {
     expect(sh(SLOT_FILE, "--", "echo", "돌았어요").trim()).toBe("돌았어요");
     expect(sh(SLOT_FILE, "all", "--", "echo", "다")).toContain("다");
   });
-  it("slot.sh의 자리 파일은 HOME 밖 한 곳에 있고 다른 사용자도 연다(러너는 사용자마다 격리)", () => {
+  it("slot.sh의 자리 파일은 HOME 밖 한 곳에 있고, 다른 사용자는 읽기로 열어 잡을 뿐 바꾸지 못한다", () => {
     sh(SLOT_FILE, "--", "true");
-    expect(statSync(join(dir, "slots")).mode & 0o777).toBe(0o777);
-    expect(statSync(join(dir, "slots", "slot.0")).mode & 0o777).toBe(0o666);
+    expect(statSync(join(dir, "slots")).mode & 0o777).toBe(0o755);
+    expect(statSync(join(dir, "slots", "slot.0")).mode & 0o777).toBe(0o444);
     expect(readFileSync(join(dir, SLOT_FILE), "utf8")).not.toMatch(/dir=.*HOME/);
   });
+  it("slot.sh는 앞 판이 누구나 바꾸게 연 내 자리(0777·0666)를 닫고 쓴다", () => {
+    chmodSync(join(dir, "slots"), 0o777);
+    chmodSync(join(dir, "slots", "slot.0"), 0o666);
+    expect(sh(SLOT_FILE, "--", "echo", "닫고 돌았어요").trim()).toBe("닫고 돌았어요");
+    expect(statSync(join(dir, "slots")).mode & 0o777).toBe(0o755);
+    expect(statSync(join(dir, "slots", "slot.0")).mode & 0o777).toBe(0o444);
+  });
+  it("slot.sh는 링크로 바꿔친 자리를 쓰지 않고 분명히 실패한다", () => {
+    const real = join(dir, "real-slots");
+    mkdirSync(real, { recursive: true });
+    const link = join(dir, "linked-slots");
+    symlinkSync(real, link);
+    expect(() => execFileSync(join(dir, SLOT_FILE), ["--", "true"], { env: { ...env, DNA_RUNNER_SLOTS: link }, encoding: "utf8", stdio: "pipe" })).toThrow(/폴더가 아니에요/);
+    writeFileSync(join(real, "elsewhere"), "");
+    symlinkSync(join(real, "elsewhere"), join(real, "slot.0"));
+    expect(() => execFileSync(join(dir, SLOT_FILE), ["--", "true"], { env: { ...env, DNA_RUNNER_SLOTS: real }, encoding: "utf8", stdio: "pipe" })).toThrow(/slot\.0/);
+  });
+  it("slot.sh setup은 root로만 돈다", () => {
+    if (process.getuid?.() === 0) return;
+    expect(() => execFileSync(join(dir, SLOT_FILE), ["setup"], { env, encoding: "utf8", stdio: "pipe" })).toThrow(/root로/);
+  });
+  it("slot.sh는 자리가 차면 앞 일이 끝날 때까지 기다린다(자리 1개)", async () => {
+    const first = spawn(join(dir, SLOT_FILE), ["--", "sh", "-c", "echo 잡음; sleep 2"], { env });
+    await new Promise<void>((ok) => first.stdout.once("data", () => ok()));
+    const t = Date.now();
+    const second = sh(SLOT_FILE, "--", "echo", "다음");
+    expect(second).toContain("이 Mac의 다른 일이 자리를 비우기를 기다려요");
+    expect(second).toContain("다음");
+    expect(Date.now() - t).toBeGreaterThan(500);
+    await new Promise((ok) => first.once("exit", ok));
+  }, 20_000);
   it("job-clean.sh는 러너를 거치지 않고 launchd에 닿는 고아 나무(xcodebuild와 그 위 셸)만 죽이고 늘 0으로 끝난다", () => {
     const spawn = () => execFileSync("sh", ["-c", "sleep 60 >/dev/null 2>&1 & echo $!"], { encoding: "utf8" }).trim();
     const [direct, shell, under, live, unseen] = [spawn(), spawn(), spawn(), spawn(), spawn()];

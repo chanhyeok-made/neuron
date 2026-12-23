@@ -1,6 +1,6 @@
 /**
  * Mac 자체 러너: 잡이 끝나도 남는 Mac 하나를 여러 저장소의 러너가 나눠 쓴다. 저장소마다 다시 쓰지 않게 세 가지를 한 곳에서 낸다.
- * - .dna/runner/slot.sh: Mac 전체 자리 잠금. 무거운 명령(xcodebuild·시험)이 저장소를 건너 한꺼번에 몰리지 않는다(잠금은 명령이 끝나거나 죽으면 풀린다)
+ * - .dna/runner/slot.sh: Mac 전체 자리 잠금. 무거운 명령(xcodebuild·시험)이 저장소를 건너 한꺼번에 몰리지 않는다(잠금은 명령이 끝나거나 죽으면 풀린다). 자리는 root나 나만 바꿀 수 있어야 쓴다
  * - .dna/runner/cache.sh: Mac에 남는 캐시(GitHub 캐시처럼 받고 올리지 않고 APFS 복제 cp -c로 꺼낸다). 쓰지 않은 지 오래된 것은 지운다(쌓이기만 하던 캐시, 2026-10-31)
  * - .dna/runner/job-clean.sh: 러너 잡 훅. 취소된 잡이 남긴 이 사용자의 고아 나무(xcodebuild와 그 위 셸)·시뮬레이터를 잡 앞뒤로 걷는다
  * - check: GitHub macOS 러너를 쓰는 잡과 시간 한도 없는 자체 러너 잡을 막는다(기억보다 검사)
@@ -29,22 +29,59 @@ const slotScript = (slots: number) => `#!/bin/sh
 ${HEAD}
 # Mac 전체 자리 잠금: 이 Mac의 러너들(저장소를 건너)과 Mac 세션이 무거운 명령을 자리 ${slots}개에 나눠 돌린다.
 # 쓰기: ${SLOT_FILE} [one|all] -- 명령...   one(기본): 빈 자리 하나를 잡는다. all: 모든 자리를 잡는다(전체 시험처럼 코어를 다 쓰는 명령).
+#       sudo ${SLOT_FILE} setup [자리 수]   격리 사용자가 여럿인 Mac에서 관리자가 한 번: 자리 폴더와 파일을 root 것(0755·0444)으로 세운다.
 # 자리가 없으면 기다렸다가 받은 명령을 그대로 돌린다. 잠금은 명령이 끝나거나 죽으면 풀린다(flock)
 # 자리 파일은 사용자를 건너 하나다: 러너마다 격리 사용자(ghr*)라 HOME 아래에 두면 사용자마다 따로 잠겨 Mac 전체를 막지 못했다(2026-12-23 대화 3655d310675ae7fa5a3a)
+# 권한 경계: 잡는 쪽은 읽기로 열고 flock만 한다(flock은 여는 꼴을 가리지 않는다). 폴더·파일을 바꿀 수 있는 것은 root나 나뿐이어야 한다.
+#   병합 전 코드가 도는 다른 사용자가 바꿀 수 있는 자리(0777 폴더, 남의 것)는 쓰지 않고 분명히 실패한다(2026-12-23 대화 469d0bd637ae16dd18df)
 shared=/Users/Shared; [ -d "$shared" ] || shared=/tmp
 dir="\${DNA_RUNNER_SLOTS:-$shared/dna-runner-slots}"
 mode=one
-if [ "$1" = one ] || [ "$1" = all ]; then mode=$1; shift; fi
+if [ "$1" = one ] || [ "$1" = all ] || [ "$1" = setup ]; then mode=$1; shift; fi
 [ "$1" = -- ] && shift
-(umask 0; mkdir -p "$dir") 2>/dev/null
+n=${slots}
+if [ "$mode" = setup ]; then n="\${1:-${slots}}"; set --; fi
+[ "$mode" = setup ] || (umask 022; mkdir -p "$dir") 2>/dev/null
 # CI의 git은 Xcode git 기본값(credential.helper osxkeychain)을 읽지 않는다: 서비스 러너는 로그인 키체인에 닿지 못해 Mac에 창을 띄운다
 export GIT_CONFIG_NOSYSTEM=1
 exec perl -e '
-  use Fcntl qw(:flock O_RDONLY O_CREAT); $| = 1; $^F = 255;
-  my ($dir, $n, $mode) = (shift, shift, shift);
-  # 다른 사용자가 만든 자리 파일도 열리게 읽기로 열고(flock은 여는 꼴을 가리지 않는다), 없으면 누구나 여는 0666으로 만든다
-  my $um = umask 0;
-  my @f = map { sysopen(my $h, "$dir/slot.$_", O_RDONLY | O_CREAT, 0666) or die "$dir/slot.$_: $!"; $h } (0 .. $n - 1);
+  use Fcntl qw(:flock :mode O_RDONLY O_CREAT O_NOFOLLOW); $| = 1; $^F = 255;
+  my ($dir, $n, $mode, $self) = (shift, shift, shift, shift);
+  my $fix = "sudo $self setup";
+  die "자리 수가 1 이상의 정수가 아니에요: $n\\n" unless $n =~ /^[1-9][0-9]*$/;
+  if ($mode eq "setup") {
+    die "setup은 root로 돌려요: $fix\\n" unless $> == 0;
+    unlink $dir if -l $dir || (-e _ && !-d _);
+    -d $dir or mkdir $dir, 0755 or die "$dir: $!\\n";
+    # 폴더를 먼저 root 것으로 닫는다: 그 뒤로는 다른 사용자가 안의 이름을 바꾸거나 더하지 못한다
+    lstat $dir; die "$dir: 폴더가 아니에요\\n" if -l _ || !-d _;
+    chown 0, 0, $dir or die "$dir: $!\\n"; chmod 0755, $dir or die "$dir: $!\\n";
+    for my $i (0 .. $n - 1) {
+      my $f = "$dir/slot.$i"; my @s = lstat $f;
+      if (@s && (-l _ || !-f _ || $s[3] != 1)) { system("rm", "-rf", "--", $f) == 0 or die "$f: 지우지 못했어요\\n" }
+      sysopen(my $h, $f, O_RDONLY | O_CREAT | O_NOFOLLOW, 0444) or die "$f: $!\\n";
+      chown 0, 0, $h or die "$f: $!\\n"; chmod 0444, $h or die "$f: $!\\n";
+    }
+    print "자리 $n개를 root 것으로 세웠어요: $dir\\n"; exit 0;
+  }
+  # 나나 root만 바꿀 수 있는 자리인가: 내 것이 넓게 열려 있으면 내가 닫고, 남의 것이 넓으면 쓰지 않는다
+  my $guard = sub {
+    my ($what, @s) = @_;
+    die "$what: 자리 폴더·파일의 주인이 다른 사용자(uid $s[4])예요. 그 사용자가 바꿀 수 있어요: $fix\\n" unless $s[4] == 0 || $s[4] == $>;
+    return 1 unless $s[2] & 022;
+    die "$what: 다른 사용자가 바꿀 수 있어요(권한 " . sprintf("%04o", $s[2] & 07777) . "): $fix\\n" unless $s[4] == $>;
+    0;
+  };
+  my @d = lstat $dir or die "$dir: $!\\n";
+  die "$dir: 폴더가 아니에요(링크·파일): $fix\\n" if -l _ || !-d _;
+  $guard->($dir, @d) or chmod 0755, $dir or die "$dir: $!\\n";
+  my $um = umask 022;
+  my @f = map {
+    my $p = "$dir/slot.$_";
+    sysopen(my $h, $p, O_RDONLY | O_CREAT | O_NOFOLLOW, 0444) or die "$p: $! (없는 자리를 만들지 못하면: $fix)\\n";
+    my @s = stat $h; die "$p: 보통 파일이 아니에요: $fix\\n" unless -f _;
+    $guard->($p, @s) or chmod 0444, $h or die "$p: $!\\n";
+    $h } (0 .. $n - 1);
   umask $um; # 받은 명령에는 원래 umask를 넘긴다
   my $said = 0;
   my $wait = sub { print "이 Mac의 다른 일이 자리를 비우기를 기다려요\\n" unless $said++ };
@@ -54,7 +91,7 @@ exec perl -e '
     # 차례대로 잡아 all끼리 엇갈려 막히지 않는다(one은 기다리며 쥐고 있지 않는다)
     for my $h (@f) { next if flock($h, LOCK_EX | LOCK_NB); $wait->(); flock($h, LOCK_EX) or die $! }
   }
-  exec @ARGV or die $!' "$dir" ${slots} "$mode" "$@"
+  exec @ARGV or die $!' "$dir" "$n" "$mode" "$0" "$@"
 `;
 
 const cacheScript = (ns: string, days: number) => `#!/bin/sh
@@ -176,6 +213,7 @@ export const runnerModule: DnaModule = {
     const body = [
       `macOS가 필요한 잡은 GitHub macOS 러너(Linux의 10배) 대신 Mac 자체 러너에서 돌려요: \`runs-on: [self-hosted, ${m.label}]\`와 \`timeout-minutes\`. \`${DNA_CLI} check\`가 둘을 봐요.`,
       `- 무거운 명령(xcodebuild·시험)은 \`${SLOT_FILE} -- <명령>\`으로 감싸 Mac 전체 자리 ${slots}개를 나눠 써요(다른 저장소 러너와 함께).`,
+      `- 러너 사용자(ghr*)가 여럿인 Mac은 관리자가 한 번 \`sudo ${SLOT_FILE} setup\`으로 자리를 root 것(폴더 0755·파일 0444)으로 세워요: 러너는 읽기로 열어 잡기만 하고, 병합 전 코드가 도는 사용자는 자리를 바꾸지 못해요. 다른 사용자가 바꿀 수 있는 자리는 쓰지 않고 실패해요.`,
       `- 캐시는 \`${CACHE_FILE} restore|save <키> <경로>\`로 Mac에 둬요(APFS 복제). ${days}일 쓰지 않은 것은 지워져요.`,
       `- 러너마다 러너 폴더의 \`.env\`에 \`ACTIONS_RUNNER_HOOK_JOB_STARTED\`·\`ACTIONS_RUNNER_HOOK_JOB_COMPLETED\`로 \`${CLEAN_FILE}\`을(러너 사용자가 읽는 자리에 둔 사본) 걸어요: 취소된 잡이 남긴 xcodebuild·시뮬레이터를 다음 잡 앞에 걷어요.`,
       `- GitHub macOS 러너를 꼭 써야 하면 runs-on 줄에 \`# ${HOSTED_MAC_MARK} <까닭>\`을 적어요.`,
