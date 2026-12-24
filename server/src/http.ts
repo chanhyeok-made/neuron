@@ -281,6 +281,8 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
   const sharedCaller = sharedLookups();
   return createServer(async (req, res) => {
     const t0 = performance.now();
+    // 이 프로세스가 부름 동안 쓴 CPU: 걸린 때에 가까우면 그동안 CPU가 꽉 차 차례를 기다린 것이다(DB가 아니라)
+    const cpu0 = process.cpuUsage();
     // 받을 때의 풀 붐빔: 느린 부름이 DB 연결 차례를 기다렸나를 가린다(열쇠 단계가 저장보다 긴 느림이 한 파드에 몰렸다, 2026-12-20 10:34Z)
     const pool = load?.();
     let path = "?";
@@ -292,7 +294,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
     const step = async <T>(name: string, p: () => Promise<T>): Promise<T> => { const t = performance.now(); try { return await p(); } finally { steps.push([name, performance.now() - t]); } };
     const writeHead = res.writeHead;
     res.writeHead = function (this: ServerResponse, ...a: Parameters<ServerResponse["writeHead"]>) { head ??= performance.now() - t0; return writeHead.apply(this, a); } as ServerResponse["writeHead"];
-    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) log(slowLine(req.method, path, res.statusCode, ms, org, done, head, steps, pool, by)); };
+    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) { const u = process.cpuUsage(cpu0); log(slowLine(req.method, path, res.statusCode, ms, org, done, head, [...steps, ["CPU", (u.user + u.system) / 1000]], pool, by)); } };
     res.once("finish", end(true));
     res.once("close", () => { if (!res.writableFinished) end(false)(); });
     try {
@@ -606,8 +608,12 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (v!.why !== undefined && typeof v!.why !== "string") return send(res, 400, { error: "why는 글이에요" });
         // 느림 줄에 할 일(op)을 함께 적는다: 원천 정본을 neuron으로 옮긴 뒤(0.616.0) 이 길이 모든 원천 읽기·쓰기를 받아, 어느 할 일이 1초를 넘는지 길만으로는 못 가렸다
         const op = (call as { op: string }).op;
-        if (/^[A-Za-z]{1,32}$/.test(op)) path = `${url.pathname}?op=${op}`;
-        const a = await step("저장", () => d.store(caller, call as { op: string }, v!.why as string | undefined));
+        // 읽기는 읽은 문서(ref)도 적는다: 몰림 때 같은 문서를 여럿이 읽는지(답을 나눠 쓸 수 있나)를 가른다
+        const ref = (call as { ref?: unknown }).ref;
+        if (/^[A-Za-z]{1,32}$/.test(op)) path = `${url.pathname}?op=${op}${typeof ref === "string" && ID.test(ref) ? `&ref=${ref}` : ""}`;
+        const meter = { n: 0, ms: 0 };
+        const a = await step("저장", () => d.store(caller, call as { op: string }, v!.why as string | undefined, meter));
+        steps.push([`질의 ${meter.n}회`, meter.ms]);
         return send(res, 200, a.error !== undefined ? { error: a.error } : { json: a.json ?? null });
       }
       if (url.pathname === "/v1/index") {

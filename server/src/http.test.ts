@@ -119,7 +119,7 @@ describe("느린 부름 로그", () => {
     expect((await fetch(`${base}/v1/index?kind=x`, { headers: auth })).status).toBe(200);
     await new Promise((ok) => setTimeout(ok, 20));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^neuron: 느림 GET \/v1\/index\?kind=x 200 1\d{3}ms 머리 1\d{3}ms 열쇠 \d+ms org=org-a$/);
+    expect(lines[0]).toMatch(/^neuron: 느림 GET \/v1\/index\?kind=x 200 1\d{3}ms 머리 1\d{3}ms 열쇠 \d+ms CPU \d+ms org=org-a$/);
     s.close();
     await p.close();
   }, 30_000);

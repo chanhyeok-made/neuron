@@ -238,6 +238,16 @@ export const LIFECYCLE_PROPOSE_MAX = 20;
 export type OwnerRefused = { org: string; number: string | null; item: string; reason: string };
 export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader; onEmerCopied?: (c: Copied) => void; onOwnerRefused?: (r: OwnerRefused) => void };
 
+/**
+ * 질의 재기: 한 부름 안의 질의 수와 질의를 기다린 때(ms) 합. 느림 줄이 저장 단계의 때가 DB에 든 것인지 앱 계산에 든 것인지 가르게 단다
+ * (풀 대기 0인 op=read가 몰림 때 ~1초씩 걸렸는데 로그만으로 못 갈랐다, 2026-12-24)
+ */
+export type QueryMeter = { n: number; ms: number };
+const metered = (s: Sql, m: QueryMeter): Sql => ({
+  ...s,
+  query: async <T>(text: string, params?: readonly unknown[]) => { const t = performance.now(); try { return await s.query<T>(text, params); } finally { m.n++; m.ms += performance.now() - t; } },
+});
+
 export function door(sql: Sql, opts: DoorOpts = {}) {
   const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX, { of: itemsJsonChars, max: ITEMS_JSON_CACHE_CHARS });
   const pieces = itemPieces(async (org, ids) => asOrg(org, async (s) => ids
@@ -927,10 +937,11 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      * 읽기는 부르는 쪽이 볼 수 있는 항목만, 쓰기는 항목·관계 줄 쓰기 길과 같은 몸(putItemIn·putLinksIn: 같은 판정·같은 바뀐 기록)으로 잠금 하나 안에서 한다
      * @intent principle:code.one-implementation@1 principle:code.same-check@1 principle:data.no-loss@2
      */
-    async store(c: Caller, call: StoreCall, why = "source store"): Promise<WireAnswer> {
+    async store(c: Caller, call: StoreCall, why = "source store", meter?: QueryMeter): Promise<WireAnswer> {
       const engine = await storeEngine();
       const DOC_ITEM_KINDS = engine.docKinds;
-      return asOrg(c.org, async (s) => {
+      return asOrg(c.org, async (raw) => {
+        const s = meter ? metered(raw, meter) : raw;
         const see = sees(c);
         const cols = "id, kind, line, body, scope_id, rev";
         // 문 열쇠는 그 문서와 바로 아래 행만 본다(부모 사슬 한 칸)

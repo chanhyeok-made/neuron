@@ -42,7 +42,10 @@ it("의도 데이터베이스에 행을 더하고 고치면 의도 항목·관�
   expect(await d.links(c, "rule:s.two")).toEqual([{ from: "rule:s.two", name: "기대는 규칙", to: "rule:s.one", rev: null }]);
 
   expect((await d.store(c, { op: "append", row: rowId, text: "덧" })).error).toBeUndefined();
-  const read = await d.store(c, { op: "read", ref: DB, rows: true });
+  // 느림 줄이 저장 단계를 DB와 앱 계산으로 가르게, 넘긴 질의 재기에 이 부름의 질의 수를 센다
+  const meter = { n: 0, ms: 0 };
+  const read = await d.store(c, { op: "read", ref: DB, rows: true }, undefined, meter);
+  expect(meter.n).toBeGreaterThan(0);
   const rows = (read.json as { rows: { id: string; title: string; body: string; revision: number }[] }).rows;
   expect(rows.map((r) => [r.id, r.title, r.body, r.revision])).toEqual([["u1aaaaaaaaaaaaaaaa", "첫째", "", 1], [rowId, "둘째", "글\n\n덧", 2]]);
 
