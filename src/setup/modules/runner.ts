@@ -20,6 +20,8 @@ export const CACHE_FILE = `${RUNNER_DIR}/cache.sh`;
 export const CLEAN_FILE = `${RUNNER_DIR}/job-clean.sh`;
 export const DEFAULT_SLOTS = 2;
 export const DEFAULT_CACHE_DAYS = 7;
+/** slot.sh가 받은 명령에 주는 nice 값: 세션(0)보다 늦게 CPU를 받는다. DNA_RUNNER_NICE로 바꾼다(0이면 그대로) */
+export const NICE = 10;
 /** GitHub macOS 러너를 일부러 쓰는 잡: runs-on 줄이나 그 바로 위 줄에 이 표시와 까닭을 적는다 */
 export const HOSTED_MAC_MARK = "dna: hosted-mac";
 
@@ -30,7 +32,7 @@ ${HEAD}
 # Mac 전체 자리 잠금: 이 Mac의 러너들(저장소를 건너)과 Mac 세션이 무거운 명령을 자리 ${slots}개에 나눠 돌린다.
 # 쓰기: ${SLOT_FILE} [one|all] -- 명령...   one(기본): 빈 자리 하나를 잡는다. all: 모든 자리를 잡는다(전체 시험처럼 코어를 다 쓰는 명령).
 #       sudo ${SLOT_FILE} setup [자리 수]   격리 사용자가 여럿인 Mac에서 관리자가 한 번: 자리 폴더와 파일을 root 것(0755·0444)으로 세운다.
-# 자리가 없으면 기다렸다가 받은 명령을 그대로 돌린다. 잠금은 명령이 끝나거나 죽으면 풀린다(flock)
+# 자리가 없으면 기다렸다가 받은 명령을 낮은 우선순위(nice ${NICE}, DNA_RUNNER_NICE로 바꿈)로 돌린다. 잠금은 명령이 끝나거나 죽으면 풀린다(flock)
 # 자리 파일은 사용자를 건너 하나다: 러너마다 격리 사용자(ghr*)라 HOME 아래에 두면 사용자마다 따로 잠겨 Mac 전체를 막지 못했다(2026-12-23 대화 3655d310675ae7fa5a3a)
 # 권한 경계: 잡는 쪽은 읽기로 열고 flock만 한다(flock은 여는 꼴을 가리지 않는다). 폴더·파일을 바꿀 수 있는 것은 root나 나뿐이어야 한다.
 #   병합 전 코드가 도는 다른 사용자가 바꿀 수 있는 자리(0777 폴더, 남의 것)는 쓰지 않고 분명히 실패한다(2026-12-23 대화 469d0bd637ae16dd18df)
@@ -91,6 +93,11 @@ exec perl -e '
     # 차례대로 잡아 all끼리 엇갈려 막히지 않는다(one은 기다리며 쥐고 있지 않는다)
     for my $h (@f) { next if flock($h, LOCK_EX | LOCK_NB); $wait->(); flock($h, LOCK_EX) or die $! }
   }
+  # 받은 명령과 그 아래(xcodebuild가 여는 swift-frontend 여럿)를 낮은 우선순위로 돌린다: 자리는 같이 도는 명령 수만 막고
+  # 명령 하나가 여는 병렬 컴파일은 막지 못해, 바쁠 때 세션 몫을 눌렀다(2026-12-24 14Z, 대화 3655d310675ae7fa5a3a). 한가할 때는 그대로 빠르다
+  my $nice = $ENV{DNA_RUNNER_NICE} // ${NICE};
+  die "DNA_RUNNER_NICE가 0~20의 정수가 아니에요: $nice\n" unless $nice =~ /^([0-9]|1[0-9]|20)$/;
+  setpriority(0, 0, $nice) or die "우선순위를 낮추지 못했어요: $!\n" if $nice > getpriority(0, 0);
   exec @ARGV or die $!' "$dir" "$n" "$mode" "$0" "$@"
 `;
 

@@ -41,6 +41,10 @@ describe("만든 스크립트", () => {
     expect(sh(SLOT_FILE, "--", "echo", "돌았어요").trim()).toBe("돌았어요");
     expect(sh(SLOT_FILE, "all", "--", "echo", "다")).toContain("다");
   });
+  it("slot.sh는 받은 명령을 낮은 우선순위로 돌린다(세션 몫을 남긴다)", () => {
+    expect(sh(SLOT_FILE, "--", "perl", "-e", "print getpriority(0, 0)").trim()).toBe("10");
+    expect(execFileSync(join(dir, SLOT_FILE), ["--", "perl", "-e", "print getpriority(0, 0)"], { env: { ...env, DNA_RUNNER_NICE: "0" }, encoding: "utf8" }).trim()).toBe("0");
+  });
   it("slot.sh의 자리 파일은 HOME 밖 한 곳에 있고, 다른 사용자는 읽기로 열어 잡을 뿐 바꾸지 못한다", () => {
     sh(SLOT_FILE, "--", "true");
     expect(statSync(join(dir, "slots")).mode & 0o777).toBe(0o755);
