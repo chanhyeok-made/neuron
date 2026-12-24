@@ -201,6 +201,10 @@ function kindOfItem(i: ItemOut): HeadRows {
 export type ItemsPort = {
   item(id: string): Promise<ItemOut | undefined>;
   byStoreId(id: string): Promise<ItemOut | undefined>;
+  /** 여러 id를 한 번에(item 여럿과 같다, 없는 id는 빠진다): 관계가 가리킨 항목을 하나씩 읽으면 읽기 한 번에 질의가 95번 들었다(운영 op=read 1초 넘음, 2026-12-24) */
+  itemsOf(ids: readonly string[]): Promise<ItemOut[]>;
+  /** 여러 원천 id를 한 번에(byStoreId 여럿과 같다: 항목 id가 맞는 것이 먼저, 없는 id는 빠진다) */
+  byStoreIds(ids: readonly string[]): Promise<ItemOut[]>;
   /** 위 문서가 parent인 항목들(머리의 parent, 행의 doc, 의도의 row.doc, 메모리의 범위) */
   under(parent: string): Promise<ItemOut[]>;
   /** 문서인 항목 모두(엔진의 all) */
@@ -228,11 +232,13 @@ export function neuronDocStore(port: ItemsPort, place: string): DocStore {
     // 같은 id가 둘이면 앞의 것(옛 find와 같다)
     const keep = (i: ItemOut) => { if (!byId.has(i.id)) byId.set(i.id, i); const s = storeIdOf(i); if (!byStore.has(s)) byStore.set(s, i); };
     for (const i of items) keep(i);
-    const asked = new Set<string>();
-    for (const l of links) if (!byId.has(l.to) && !asked.has(l.to)) { asked.add(l.to); const t = await port.item(l.to); if (t) keep(t); }
+    // 가리킨 항목과 위 데이터베이스 머리는 모아서 한 번씩 읽는다(하나씩 읽으면 질의 수가 관계 수만큼 는다)
+    const targets = [...new Set(links.map((l) => l.to).filter((id) => !byId.has(id)))];
+    for (const t of targets.length ? await port.itemsOf(targets) : []) keep(t);
     // 위 데이터베이스 머리도 본다: 만든 때를 칸 값에만 둔 항목은 머리의 created_time 칸 이름으로 찾는다(storeDocOfItem의 createdOf)
-    const inItems = new Set(items.map(storeIdOf));
-    for (const p of new Set(items.map(parentOfItem))) if (p && !inItems.has(p) && !asked.has(p)) { asked.add(p); const t = await port.byStoreId(p); if (t) keep(t); }
+    const inItems = new Set(items.map(storeIdOf)), asked = new Set(targets);
+    const parents = [...new Set(items.map(parentOfItem))].filter((p): p is string => !!p && !inItems.has(p) && !asked.has(p));
+    for (const t of parents.length ? await port.byStoreIds(parents) : []) keep(t);
     const from = new Map<string, LinkOut[]>();
     for (const l of links) { const f = from.get(l.from); if (f) f.push(l); else from.set(l.from, [l]); }
     return {
@@ -253,6 +259,7 @@ export function neuronDocStore(port: ItemsPort, place: string): DocStore {
       const i = await port.byStoreId(id);
       return i ? ((await docsOf([i]))[0] ?? null) : null;
     },
+    loadMany: async (ids) => (ids.length ? docsOf(await port.byStoreIds(ids)) : []),
     kids: async (id) => docsOf(await port.under(id)),
     all: async () => docsOf(await port.docs()),
     save: async (d) => {

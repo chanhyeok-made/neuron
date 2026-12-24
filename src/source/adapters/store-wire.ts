@@ -28,6 +28,8 @@ export type DocStore = {
   readonly name: string;
   readonly place: string;
   load(id: string): StoreDoc | null | Promise<StoreDoc | null>;
+  /** 여러 문서를 한 번에(있는 것만, 차례는 모른다): 둘 수 있는 저장만. 없으면 엔진이 load를 하나씩 부른다 */
+  loadMany?(ids: readonly string[]): Promise<StoreDoc[]>;
   kids(id: string): StoreDoc[] | Promise<StoreDoc[]>;
   all(): StoreDoc[] | Promise<StoreDoc[]>;
   save(d: StoreDoc): void | Promise<void>;
@@ -61,6 +63,13 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
     const p = Promise.resolve(store.load(id));
     seen?.set(id, p);
     return p;
+  };
+  /** 아직 읽지 않은 문서들을 저장이 한 번에 읽게 한다(loadMany가 있을 때만): 그 뒤의 load는 담아 둔 것을 쓴다. 없는 문서는 null로 담는다 */
+  const preload = async (ids: readonly string[]) => {
+    const want = [...new Set(ids)].filter((id) => storeRefOk(id) && !seen?.has(id));
+    if (!seen || !store.loadMany || !want.length) return;
+    const got = new Map((await store.loadMany(want)).map((d) => [d.id, d] as const));
+    for (const id of want) seen.set(id, Promise.resolve(got.get(id) ?? null));
   };
   const kids = async (id: string) => await store.kids(id);
   // 행의 짧은 이름은 id 앞 8자다(세션 메모리의 bundle·--replaces): 앞 8자가 겹치지 않게 id는 무작위 uuid로 짓고, 만든 차례는 order에 따로 둔다
@@ -153,6 +162,10 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
         }
         return out;
       };
+      // 관계가 가리킨 행과 그 위 데이터베이스를 미리 모아 읽는다(행마다 하나씩 읽으면 저장 읽기가 관계 수만큼 는다)
+      const relations = d.fields.filter((f) => f.type === "relation").map((f) => f.name);
+      await preload(children.flatMap((r) => relations.flatMap((k) => (Array.isArray(r.values[k]) ? (r.values[k] as unknown[]).map(String) : []))));
+      await preload((await Promise.all([...seen?.values() ?? []])).map((t) => t?.parent).filter((x): x is string => !!x));
       const rows: unknown[] = [];
       for (const r of children) rows.push({ id: r.id, title: r.title, body: r.body, revision: r.revision, values: await named(r) });
       return ok({ ...base, fields, rows });

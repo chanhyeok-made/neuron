@@ -82,6 +82,8 @@ describe("엔진(storeAnswer)을 항목 위에서", () => {
       items, lines: links,
       item: async (id: string) => p.items.find((i) => i.id === id),
       byStoreId: async (id: string) => p.items.find((i) => sid(i) === id),
+      itemsOf: async (ids: readonly string[]) => p.items.filter((i) => ids.includes(i.id)),
+      byStoreIds: async (ids: readonly string[]) => p.items.filter((i) => ids.includes(sid(i))),
       under: async (parent: string) => p.items.filter((i) => parentOf(i) === parent),
       docs: async () => p.items,
       links: async (from: readonly string[]) => p.lines.filter((l) => from.includes(l.from)),
@@ -116,8 +118,29 @@ describe("엔진(storeAnswer)을 항목 위에서", () => {
     const counted: ItemsPort = { ...p, byStoreId: (id) => { byStoreId++; return p.byStoreId(id); }, under: (id) => { under++; return p.under(id); } };
     const ans = await storeAnswer(neuronDocStore(counted, "org"), { op: "read", ref: intents.id, rows: true });
     expect(ans.error).toBeUndefined();
-    // 데이터베이스 읽기(load) 한 번, 행 목록(kids)과 그 행들의 위 데이터베이스 머리 한 번씩: 둘째의 "기대는 규칙"이 가리킨 첫째와 그 위 데이터베이스는 이미 읽은 것이다
-    expect([byStoreId, under]).toEqual([2, 1]);
+    // 데이터베이스 읽기(load) 한 번과 행 목록(kids) 한 번(행들의 위 머리는 모아 읽기로 간다): 둘째의 "기대는 규칙"이 가리킨 첫째와 그 위 데이터베이스는 이미 읽은 것이다
+    expect([byStoreId, under]).toEqual([1, 1]);
+  });
+  it("읽기: 관계가 다른 데이터베이스의 행들을 가리켜도 저장 읽기 수가 관계 수에 따라 늘지 않는다(모아서 한 번에 읽는다)", async () => {
+    const targets = [1, 2, 3, 4, 5].map((n) => ({ id: `v${n}aaaaaaaaaaaaaa`, title: `남${n}`, body: "", revision: 1, values: { id: `rule:o.r${n}`, 종류: "규칙", 판: 1, "한 줄": `남 ${n}` } }));
+    const other: DbDoc = {
+      id: "d7aaaaaaaaaaaaaa", title: "다른 원칙", revision: 1, body: "", parent: null, fields: [field("id"), { ...field("종류", "select"), options: ["규칙"] }, field("판", "number"), field("한 줄")], rows: targets,
+    };
+    const pointing: DbDoc = {
+      ...intents,
+      rows: [1, 2, 3, 4].map((n) => ({ id: `w${n}aaaaaaaaaaaaaa`, title: `여기${n}`, body: "", revision: 1, values: { id: `rule:b.w${n}`, 종류: "규칙", 판: 1, "기대는 규칙": targets.slice(n - 1, n + 1).map((r) => ({ id: r.id, title: r.title, values: r.values })) } })),
+    };
+    const a = intentItemsOf(other, new Map()), b = intentItemsOf(pointing, new Map());
+    const p = memPort([docHead(other, "intent"), ...a.items, docHead(pointing, "intent"), ...b.items], flat(new Map([...a.links, ...b.links])));
+    const calls = { one: 0, many: 0 };
+    const counted: ItemsPort = { ...p, item: (id) => { calls.one++; return p.item(id); }, byStoreId: (id) => { calls.one++; return p.byStoreId(id); }, itemsOf: (ids) => { calls.many++; return p.itemsOf(ids); }, byStoreIds: (ids) => { calls.many++; return p.byStoreIds(ids); } };
+    const ans = await storeAnswer(neuronDocStore(counted, "org"), { op: "read", ref: pointing.id, rows: true });
+    expect(ans.error).toBeUndefined();
+    const rows = (ans.json as { rows: { values: Record<string, { id: string; title: string }[]> }[] }).rows;
+    expect(rows.map((r) => (r.values["기대는 규칙"] ?? []).map((x) => x.title))).toEqual([["남1", "남2"], ["남2", "남3"], ["남3", "남4"], ["남4", "남5"]]);
+    expect(rows).toEqual(docOfNeuron(pointing.id, p.items, p.lines)!.rows);
+    // 하나씩 읽기는 데이터베이스 하나(byStoreId)뿐, 모아 읽기는 관계 수와 상관없이 다섯 번: 행들의 관계 줄이 가리킨 항목·행들의 위 머리(kids), 가리킨 행들과 그 위 머리(preload), 그 위 데이터베이스 문서(preload)
+    expect(calls).toEqual({ one: 1, many: 5 });
   });
   it("읽기: 만든 때를 칸 값에만 둔 메모리 행(들인 행·remember)은 엔진이 읽어도 생성시각 칸이 그 값이다(빈 글로 덮지 않는다)", async () => {
     const book: ItemOut = { id: "m0aaaaaaaaaaaaaa", kind: "memory-book", line: "메모리", body: { intro: "", revision: 1, fields: [field("상태"), field("생성시각", "created_time")], rowKind: "memory" }, scope: "m0aaaaaaaaaaaaaa" };

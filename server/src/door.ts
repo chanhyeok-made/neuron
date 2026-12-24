@@ -959,6 +959,17 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           // 원천 id: 항목 id 그대로가 먼저, 아니면 의도 항목의 원천 행 id(몸의 row.id)
           byStoreId: async (id) => (await one(`select ${cols} from items where org_id = $1 and id = $2 and kind = any($3::text[])`, [c.org, id, DOC_ITEM_KINDS]))
             ?? one(`select ${cols} from items where org_id = $1 and body->'row'->>'id' = $2 and kind = any($3::text[])`, [c.org, id, INTENT_ITEM_KINDS]),
+          itemsOf: async (ids) => (ids.length ? out(await s.query<Row>(`select ${cols} from items where org_id = $1 and id = any($2::text[])`, [c.org, [...ids]])) : []),
+          byStoreIds: async (ids) => {
+            if (!ids.length) return [];
+            const rows = out(await s.query<Row>(
+              `select ${cols} from items where org_id = $1 and ((id = any($2::text[]) and kind = any($3::text[])) or (body->'row'->>'id' = any($2::text[]) and kind = any($4::text[])))`,
+              [c.org, [...ids], DOC_ITEM_KINDS, INTENT_ITEM_KINDS]));
+            // byStoreId와 같은 차례: 항목 id가 맞는 것이 먼저, 아니면 의도 항목의 원천 행 id
+            const byId = new Map(rows.filter((r) => DOC_ITEM_KINDS.includes(r.kind)).map((r) => [r.id, r] as const));
+            const byRow = new Map(rows.filter((r) => INTENT_ITEM_KINDS.includes(r.kind)).map((r) => [(r.body as { row?: { id?: string } } | null)?.row?.id, r] as const));
+            return ids.flatMap((id) => { const r = byId.get(id) ?? byRow.get(id); return r ? [r] : []; });
+          },
           under: async (parent) => out(await s.query<Row>(
             `select ${cols} from items where org_id = $1 and kind = any($3::text[])
              and (body->>'parent' = $2 or body->>'doc' = $2 or body->'row'->>'doc' = $2 or (kind = $4 and scope_id = $2))`, [c.org, parent, DOC_ITEM_KINDS, MEMORY_KIND])),
