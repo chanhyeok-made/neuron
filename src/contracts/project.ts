@@ -6,6 +6,10 @@
  */
 import type { PartRef, Result } from "./source";
 
+/** 프로젝트 목록의 칸 이름(dna 말): 행 제목이 이름, .dna가 부분 DB 자리, 저장소, 번호, 읽는 프로젝트(목록 안 관계), 받는 문서(글 칸, 한 줄에 `<문서 id>:<동작>`),
+ * 종류(글 칸, 비면 프로젝트·"선반"이면 선반), 받는 선반(글 칸, 줄마다 `<선반 행 id>:<깊이>…`, domain/receives) */
+export const PROJECT_LIST_FIELDS = { home: ".dna", repo: "저장소", number: "번호", reads: "읽는 프로젝트", grants: "받는 문서", kind: "종류", receives: "받는 선반" } as const;
+
 /** 프로젝트 id: 어댑터만 아는 목록 행의 자리. dna는 받아 두고 넘길 뿐이다 */
 export type ProjectId = string;
 

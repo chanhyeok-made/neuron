@@ -309,6 +309,14 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (!t.ok) return tooMany(res, t.retryAfter);
       }
       if (await serveLogin(d, login, url, req, res, log)) return;
+      // 조직 요약은 주소의 조직(neuron 조직 id나 이은 Emer 조직 id)을 고른 조직으로 삼는다: 그 뒤 판정은 neuron-org 머리와 같다(열쇠는 제 조직만, 번호는 든 조직만)
+      const sum = /^\/v1\/orgs\/([^/]+)\/summary$/.exec(url.pathname);
+      if (sum) {
+        const target = await d.orgOfId(decodeURIComponent(sum[1]!));
+        const picked = req.headers["neuron-org"];
+        if (typeof picked === "string" && picked !== target) return send(res, 400, { error: "neuron-org 머리와 주소의 조직이 달라요" });
+        req.headers["neuron-org"] = target;
+      }
       const caller = await step("열쇠", () => sharedCaller(req, () => callerOf(d, check, login, req)));
       // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버).
       // 로그인 세션의 번호가 어느 조직에도 없으면 새 조직을 만드는 길도 알린다
@@ -550,6 +558,10 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (typeof o.confirm !== "string") return send(res, 400, { error: "confirm에 지울 조직 id를 적어요" });
         const r = await d.eraseOrg(caller, o.confirm);
         return send(res, blockedCode(r), r);
+      }
+      if (sum) {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        return send(res, 200, await d.orgSummary(caller));
       }
       if (url.pathname === "/v1/me") {
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });

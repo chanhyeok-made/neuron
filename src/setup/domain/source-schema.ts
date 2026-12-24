@@ -4,6 +4,7 @@
  * @intent rule:dna.source-copy@1 principle:code.one-implementation@1
  */
 import { FEEDBACK_SCHEMA } from "../../contracts/feedback";
+import { PROJECT_LIST_FIELDS } from "../../contracts/project";
 import { COMMON_FIELDS } from "../../contracts/fields";
 import { MEMORY_SCHEMA } from "../../contracts/memory";
 import { VOCAB_SCHEMA } from "../../contracts/vocab";
@@ -87,9 +88,8 @@ export const PART_SCHEMAS: Readonly<Record<PartId, PartSchema>> = {
 };
 
 export type { ProjectId, ProjectRecord, ProjectStore, DocGrant, Receive, RuleExclude } from "../../contracts/project";
-/** 프로젝트 목록의 칸 이름(dna 말): 행 제목이 이름, .dna가 부분 DB 자리, 저장소, 번호, 읽는 프로젝트(목록 안 관계), 받는 문서(글 칸, 한 줄에 `<문서 id>:<동작>`),
- * 종류(글 칸, 비면 프로젝트·"선반"이면 선반), 받는 선반(글 칸, 줄마다 `<선반 행 id>:<깊이>…`, domain/receives) */
-export const PROJECT_LIST_FIELDS = { home: ".dna", repo: "저장소", number: "번호", reads: "읽는 프로젝트", grants: "받는 문서", kind: "종류", receives: "받는 선반" } as const;
+/** 프로젝트 목록의 칸 이름: 정본은 계약(contracts/project, 서버도 읽는다) */
+export { PROJECT_LIST_FIELDS };
 /** 프로젝트 목록이 처음부터 갖는 칸(dna 집을 세울 때, 목록 어댑터가 읽는 칸과 같다) */
 export const PROJECT_LIST_SCHEMA: readonly FieldDef[] = [
   { name: PROJECT_LIST_FIELDS.home, type: "text" },

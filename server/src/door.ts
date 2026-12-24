@@ -27,6 +27,7 @@ import type { Fill } from "./fill";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
 import { firstPath, mayLinkEmer, type Me, orgActs, orgRole } from "./me";
+import { type DbDoc, type DbRow, isInbox, isProjectList, type OrgSummary, orgSummary } from "./summary";
 import { planUse, plans, RENDER_DAYS } from "./plan";
 import { ORG_SCOPE, type Role } from "./policy";
 import { type Caller, DOOR_ONLY, ID, NUMBER, READ_ONLY, Refused, WHO } from "./shapes";
@@ -1246,6 +1247,47 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           "select m.who, m.kind, n.number from members m left join member_numbers n on n.org_id = m.org_id and n.who = m.who where m.org_id = $1 order by m.kind desc, m.who", [c.org]);
         const rs = await s.query<{ who: string; scope: string; role: Role }>("select who, scope, role from roles where org_id = $1", [c.org]);
         return ms.map((m) => ({ ...m, number: m.number ?? null, role: orgRole(rs.filter((r) => r.who === m.who)) }));
+      });
+    },
+    /**
+     * 주소의 조직 id → neuron 조직 id: Emer 조직 id(이은 조직)면 그 neuron 조직, 아니면 그대로(neuron 조직 id로 본다).
+     * 조직 요약 길이 전화망의 조직 id로도 불리게 한다. 들어올 수 있나는 이 뒤의 부르는 쪽 찾기가 판정한다
+     */
+    async orgOfId(id: string): Promise<string> {
+      const [r] = await sql.tx((s) => s.query<{ org: string | null }>("select neuron_org_of_emer($1) as org", [id]));
+      return r?.org ?? id;
+    },
+    /**
+     * 조직 요약(GET /v1/orgs/{조직}/summary): 부르는 쪽이 볼 수 있는 항목만 센다(번호 책 판정 sees 한 곳). 셈은 summary.ts의 순수 함수.
+     * 제안을 못 읽으면(열쇠에 계정이 없음 등) 그 칸에만 까닭을 두고 나머지는 그대로 준다
+     * @intent principle:code.contain-failure@1 principle:code.same-check@1
+     */
+    async orgSummary(c: Caller): Promise<OrgSummary> {
+      const see = sees(c);
+      const read = await asOrg(c.org, async (s) => {
+        const [o] = await s.query<{ name: string | null; emer_org: string | null; plan: string; at: string | Date }>("select name, emer_org, plan, now() as at from orgs where id = $1", [c.org]);
+        const ms = await s.query<{ kind: string; n: number | string }>("select kind, count(*) as n from members where org_id = $1 group by kind", [c.org]);
+        const items = (await s.query<{ id: string; kind: string; scope_id: string | null }>("select id, kind, scope_id from items where org_id = $1", [c.org])).filter((r) => see(r.id, r.scope_id));
+        const docs = (await s.query<{ id: string; line: string; scope_id: string | null; fields: unknown }>(
+          "select id, line, scope_id, body->'fields' as fields from items where org_id = $1 and kind = 'doc' and jsonb_typeof(body->'fields') = 'array'", [c.org]))
+          .filter((r) => see(r.id, r.scope_id))
+          .map((r): DbDoc => ({ id: r.id, title: r.line, fields: (r.fields as { name?: unknown }[]).flatMap((f) => (typeof f?.name === "string" ? [f.name] : [])) }))
+          .filter((d) => isInbox(d) || isProjectList(d));
+        const rows = docs.length ? (await s.query<{ id: string; line: string; scope_id: string | null; doc: string; values: unknown }>(
+          "select id, line, scope_id, body->>'doc' as doc, body->'values' as values from items where org_id = $1 and body->>'doc' = any($2::text[])", [c.org, docs.map((d) => d.id)]))
+          .filter((r) => see(r.id, r.scope_id))
+          .map((r): DbRow => ({ id: r.id, doc: r.doc, title: r.line, values: r.values && typeof r.values === "object" ? r.values as Record<string, unknown> : {} })) : [];
+        return { o, ms, items, docs, rows };
+      });
+      const proposals = await approvals.proposals(c).then(
+        (xs) => ({ waiting: xs.length, overdue: xs.filter((x) => x.turn.state === "waiting" && x.turn.overdue).length }),
+        (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+      const n = (k: string) => Number(read.ms.find((m) => m.kind === k)?.n ?? 0);
+      return orgSummary({
+        org: { id: c.org, name: read.o?.name ?? null, linked: read.o?.emer_org ?? null, plan: read.o?.plan ?? "" },
+        at: new Date(read.o?.at ?? Date.now()).toISOString(),
+        members: { people: n("person"), agents: n("agent") },
+        kinds: read.items.map((i) => i.kind), docs: read.docs, rows: read.rows, proposals,
       });
     },
     /** 번호가 든 조직들(이름과 함께): 여러 조직에 든 사람이 고를 때 화면에 그린다 */
