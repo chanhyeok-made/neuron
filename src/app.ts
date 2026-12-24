@@ -432,7 +432,7 @@ export function projectKeyBody(name: string, space: string, work: string | undef
  * 글이면 그 키 칸(설정 키), null이면 dna가 키를 만들지 않는 종류라 원천 키 그대로(키가 없으면 키 없이, setupKeyEnvOf가 null을 주는 종류).
  * 원천 정본이 neuron이면 null(원천 키 칸)은 그 정본으로 더한다: 정본은 원천 키가 없어 선언의 원천에서 키를 찾으면 add가 없다.
  * 새 조직이 neuron 위에서 init하면 목록에 행을 더하다 "add is not a function"으로 죽었다(2026-12-22 스테이징 시험 조직, 대화 16cac9ff149e48c89325)
- * @intent rule:org.source-in-neuron@2 principle:data.fail-loudly@1
+ * @intent rule:org.source-in-neuron@3 principle:data.fail-loudly@1
  */
 export function projectStoreFor(s: DocSourceConfig, env: Env, addKeyEnv?: string | null): ProjectStore | null {
   const read = sourceDocsFor(s, env);

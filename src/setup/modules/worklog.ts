@@ -48,8 +48,9 @@ function packOf(c: DnaConfig, t: WorklogTool, f: Facts): Record<string, string> 
  * 부모·공간 없이 만든 문서(개인 문서)는 key_scope로 막힌다. 2026-11-16 한 소비 저장소가 주간 재기 문서를 그렇게 만들다 막혔다(전화 대화 64336b31ba21a6f5ed2b)
  * @intent rule:dna.one-click@3
  */
-export function ownDocsLine(c: DnaConfig, f: Pick<Facts, "keySpaces">): string | null {
+export function ownDocsLine(c: DnaConfig, f: Pick<Facts, "keySpaces">, t?: WorklogTool): string | null {
   const space = productSpaceOf(c.intent, f);
+  if (t?.say.ownDocs) return t.say.ownDocs(space ?? null);
   return space ? `- 작업 문서 밖의 내 문서(재기·설계 글 등)는 제품 공간(${space})에 만들어요: create_doc에 spaceId(맨 위)나 그 공간 문서의 parentId를 줘요. 둘 다 없이 만들면 개인 문서라 원천 키가 막아요(key_scope).` : null;
 }
 
@@ -117,7 +118,7 @@ export const worklogModule: DnaModule = {
     const parsed = hooksJson === null ? { hooks: [], problems: [`${t.say.pack}의 hooks.json이 받은 것에도 저장소에도 없어 훅을 달지 않아요`] } : packHooks(t, hooksJson, tasks ? undefined : t.tasksOffEnv);
     for (const say of parsed.problems) needs.push({ by: "worklog", who: "agent", say });
     const hooks = parsed.hooks;
-    if (!tasks) return docsOnly(c, t, needs, edits, hooks, ownDocsLine(c, f));
+    if (!tasks) return docsOnly(c, t, needs, edits, hooks, ownDocsLine(c, f, t));
     // 저장소 없는 자리는 작업 캘린더를 고르는 사람 자리가 없다: 작업 문서(프로젝트 DB의 부분)만으로 쓴다
     if (!w.calendar && !c.bare) needs.push({ by: "worklog", who: "human", say: t.say.calendarHowTo });
     if (!w.docs && !c.bare) needs.push({ by: "worklog", who: "agent", say: t.say.docsHowTo });
@@ -126,7 +127,7 @@ export const worklogModule: DnaModule = {
       ...t.say.tasksBody,
       t.say.findPast,
       where && `- ${where}예요.`,
-      ownDocsLine(c, f),
+      ownDocsLine(c, f, t),
     ].filter(Boolean).join("\n");
     return { edits, needs, setup: { hooks, sections: [{ id: "worklog", title: t.say.tasksTitle, body }] } };
   },

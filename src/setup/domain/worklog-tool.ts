@@ -42,5 +42,7 @@ export type WorklogTool = {
     readonly docsFirst: (docs: string | null) => string;
     /** 일을 시작할 때 지난 작업 문서를 찾는 법 한 줄(두 절 모두에 실린다). 찾는 길이 없는 구현은 비운다 */
     readonly findPast?: string;
+    /** 작업 문서 밖의 내 문서를 둘 곳 한 줄(space: 아는 제품 공간). 없으면 작업 기록 모듈의 기본 줄(제품 공간에 create_doc) */
+    readonly ownDocs?: (space: string | null) => string | null;
   };
 };
