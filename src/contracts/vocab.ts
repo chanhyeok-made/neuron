@@ -25,3 +25,5 @@ export const VOCAB_SCHEMA: readonly { name: string; type: "select" | "text" | "r
 export const MISSED_WHY = { unwritten: "적지 않음", untagged: "태그 안 맞음", unopened: "실렸는데 안 엶" } as const;
 /** 놓침 기록 한 줄의 머리(배움 행 본문 끝에 덧붙인다: 덧붙이기만 하는 키로도 적힌다) */
 export const MISSED_HEAD = "놓침";
+/** 걷은 배움 행 본문 끝에 덧붙이는 줄의 머리(learn drop): `- 걷음 <날> <까닭>` */
+export const DROP_HEAD = "걷음";

@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to dna] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
+ * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to dna] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|drop|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
  * 인자를 읽고 → 조립 지점에서 포트를 받아 → 쓰임새를 부르고 → 글로 알리기만 한다
  */
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
@@ -80,7 +80,7 @@ import { DEFAULT_CONTEXT_BUDGET } from "./setup/domain/context";
 import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
 import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
-import { learnAdd, learnFind, learnMissed, learnParts, learnShelf, wordAdd } from "./setup/use-cases/learn";
+import { learnAdd, learnDrop, learnFind, learnMissed, learnParts, learnShelf, wordAdd } from "./setup/use-cases/learn";
 import { vocabOf, vocabText } from "./setup/domain/vocab";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
 import { bundlesText, excludesText, receivesText } from "./setup/domain/receives";
@@ -1675,9 +1675,9 @@ if (cmd === "render" && words[1] === "sync") {
   fail([`쓰는 법: ${DNA_CLI} shelf [new <이름> | remember <선반> "<줄>" [--when …] [--open …] | show <선반> [<행 id 앞자리>]]`]);
 } else if (cmd === "learn") {
   // 배움(선반 메모리 행 하나가 배움 하나, use-cases/learn): add는 분류 표로 태그를 판정해 덧붙이고, find는 태그(위 낱말 펼침)로 찾고, missed는 놓침 한 줄을 덧붙이고,
-  // words는 분류 표 보기, word add는 표에 낱말 더하기(표 주인). 선반은 --shelf, 안 주면 목록의 하나뿐인 선반
-  const usage = `쓰는 법: ${DNA_CLI} learn [add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | find <낱말,…> | missed <행 id 앞자리> --why <까닭> [--note <글>] | words | word add <낱말> --axis <영역|관심> [--parent <위>] [--means <뜻>] [--same <같은 말,…>]] [--shelf <선반>]`;
-  if (!sub || !["add", "find", "missed", "words", "word"].includes(sub) || (sub === "word" && arg !== "add")) fail([usage]);
+  // drop은 틀린 배움을 안 씀(대체됨)으로 걷고 까닭 한 줄을 남기고(쓰기 키, 막히면 선반 주인을 알린다), words는 분류 표 보기, word add는 표에 낱말 더하기(표 주인). 선반은 --shelf, 안 주면 목록의 하나뿐인 선반
+  const usage = `쓰는 법: ${DNA_CLI} learn [add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | find <낱말,…> | missed <행 id 앞자리> --why <까닭> [--note <글>] | drop <행 id 앞자리> --why <까닭> [--by <고친 행 id 앞자리>] | words | word add <낱말> --axis <영역|관심> [--parent <위>] [--means <뜻>] [--same <같은 말,…>]] [--shelf <선반>]`;
+  if (!sub || !["add", "find", "missed", "drop", "words", "word"].includes(sub) || (sub === "word" && arg !== "add")) fail([usage]);
   const src = config.intent?.source ?? HOME_SOURCE;
   const store = projectStoreFor(src, process.env, null);
   if (!store?.all) fail([noKeySay(src, config.project.name)]);
@@ -1733,6 +1733,12 @@ if (cmd === "render" && words[1] === "sync") {
   if (!arg) fail([usage]);
   const direct = sourceFor(src, process.env);
   if (!direct) fail([noKeySay(src, config.project.name)]);
+  if (sub === "drop") {
+    const r = await learnDrop({ rows: memRows, set: (row, values) => at!.set(row, values), append: (row, text) => direct!.source.append(row, text) }, arg!, { ...(opt("why") ? { why: opt("why")! } : {}), ...(opt("by") ? { by: opt("by")! } : {}), owner: `(\`${DNA_CLI} owner "${shelf.name}"\`)` }, today);
+    if (!r.ok) fail([r.error, NO_FALLBACK]);
+    console.log(`선반 ${shelf.name}에서 배움 ${(r as Extract<typeof r, { ok: true }>).id.slice(0, 8)}을 걷었어요(대체됨, 행은 남아요): ${(r as Extract<typeof r, { ok: true }>).line}`);
+    process.exit(0);
+  }
   const r = await learnMissed({ rows: memRows, append: (row, text) => direct!.source.append(row, text) }, arg!, opt("why"), opt("note"), today);
   if (!r.ok) fail([r.error, NO_FALLBACK]);
   console.log(`배움 ${(r as Extract<typeof r, { ok: true }>).id.slice(0, 8)}에 덧붙였어요: ${(r as Extract<typeof r, { ok: true }>).line}`);

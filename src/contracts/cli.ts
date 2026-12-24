@@ -76,9 +76,9 @@ export const CLI_COMMANDS = {
   receive: { options: [], flags: ["clear", "bundle"] },
   // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"] [--open "<열 때>"] | shelf show <선반> [<행 id 앞자리>]: 선반 보기·세우기·메모리 한 줄·메모리 보기(use-cases/shelves)
   shelf: { options: ["when", "open"], flags: [] },
-  // learn add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | learn find <낱말,…> | learn missed <행 id 앞자리> --why <적지 않음|태그 안 맞음|실렸는데 안 엶> [--note <글>]
+  // learn add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | learn find <낱말,…> | learn missed <행 id 앞자리> --why <적지 않음|태그 안 맞음|실렸는데 안 엶> [--note <글>] | learn drop <행 id 앞자리> --why <까닭> [--by <고친 행>]
   // | learn words | learn word add <낱말> --axis <영역|관심> [--parent <위 낱말>] [--means <뜻>] [--same <같은 말,…>]: 선반 배움과 분류 표(use-cases/learn). 선반이 여럿이면 --shelf <선반>
-  learn: { options: ["open", "tags", "basis", "shelf", "why", "note", "axis", "parent", "means", "same"], flags: ["guess"] },
+  learn: { options: ["open", "tags", "basis", "shelf", "why", "note", "axis", "parent", "means", "same", "by"], flags: ["guess"] },
   rules: { options: [], flags: ["json", "shared"] },
   // declared --json: 선언 파일을 풀어 JSON 한 줄로(가둔 채 돌려 밖의 명령에 --declared로 준다)
   declared: { options: [], flags: ["json"] },

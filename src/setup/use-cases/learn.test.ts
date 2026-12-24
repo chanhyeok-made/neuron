@@ -4,7 +4,7 @@ import { MEMORY_FIELDS } from "../../contracts/memory";
 import { VOCAB_FIELDS } from "../../contracts/vocab";
 import type { SourceStore } from "../../contracts/source";
 import { vocabOf } from "../domain/vocab";
-import { learnAdd, learnFind, learnMissed, wordAdd } from "./learn";
+import { learnAdd, learnDrop, learnFind, learnMissed, wordAdd } from "./learn";
 
 type Row = { id: string; title: string; values: Record<string, unknown> };
 const word = (id: string, title: string, axis: string, parent?: string, same?: string): Row => ({ id, title, values: { [VOCAB_FIELDS.axis]: axis, ...(parent ? { [VOCAB_FIELDS.parent]: [parent] } : {}), ...(same ? { [VOCAB_FIELDS.same]: same } : {}) } });
@@ -65,6 +65,25 @@ describe("learn missed", () => {
     expect(appended).toEqual(["abc1|- 놓침 2026-12-20 태그 안 맞음: ios로 찾음"]);
     expect((await learnMissed(p, "ab", "적지 않음", undefined, "2026-12-20")).ok).toBe(false);
     expect((await learnMissed(p, "abc", "몰라서", undefined, "2026-12-20")).ok).toBe(false);
+  });
+});
+
+describe("learn drop", () => {
+  const live = (id: string) => ({ id, title: id, values: { [MEMORY_FIELDS.state]: "쓰는 중" } });
+  it("행을 지우지 않고 대체됨으로 두고 까닭 한 줄(고친 배움)을 덧붙이며, 이미 걷은 행·모르는 앞자리·까닭 없음은 받지 않는다", async () => {
+    const calls: string[] = [];
+    const p = { rows: [live("abc1"), live("abd2"), { id: "old3", title: "old", values: { [MEMORY_FIELDS.state]: "대체됨" } }], set: async (r: string, v: Record<string, unknown>) => { calls.push(`set ${r} ${JSON.stringify(v)}`); return { ok: true as const }; }, append: async (r: string, t: string) => { calls.push(`append ${r} ${t}`); return { ok: true as const }; } };
+    expect(await learnDrop(p, "abc", { why: "리뷰로 틀림", by: "abd", owner: "neuron" }, "2026-12-24")).toEqual({ ok: true, id: "abc1", line: "- 걷음 2026-12-24 리뷰로 틀림 (고친 배움 abd2)" });
+    expect(calls).toEqual(['set abc1 {"상태":"대체됨"}', "append abc1 - 걷음 2026-12-24 리뷰로 틀림 (고친 배움 abd2)"]);
+    for (const [pre, x] of [["ab", { why: "w" }], ["old", { why: "w" }], ["abc", {}], ["abc", { why: "w", by: "old" }], ["abc", { why: "w", by: "abc" }]] as const) expect((await learnDrop(p, pre, { ...x, owner: "neuron" }, "2026-12-24")).ok).toBe(false);
+    expect(calls.length).toBe(2);
+  });
+  it("쓰기 키가 없어 상태를 못 고치면 덧붙이지 않고 선반 주인을 알린다", async () => {
+    const appended: string[] = [];
+    const r = await learnDrop({ rows: [live("abc1")], set: async () => ({ ok: false as const, error: "forbidden" }), append: async (_r: string, t: string) => { appended.push(t); return { ok: true as const }; } }, "abc", { why: "w", owner: "neuron" }, "2026-12-24");
+    expect(r.ok).toBe(false);
+    expect((r as { error: string }).error).toContain("선반 주인 neuron");
+    expect(appended).toEqual([]);
   });
 });
 

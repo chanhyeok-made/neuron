@@ -1,12 +1,12 @@
 /**
  * 배움(쓰임새, dna learn): 선반 메모리 행 하나가 배움 하나다. add는 무엇·열 때·태그·근거를 받아 분류 표로 태그를 판정하고 덧붙이며(고치지 않는다),
- * find는 태그(위 낱말이면 아래 낱말까지)로 배움을 찾고, missed는 놓친 배움 행 끝에 놓침 한 줄을 덧붙이고, word add는 표에 낱말을 더한다(표 주인).
+ * find는 태그(위 낱말이면 아래 낱말까지)로 배움을 찾고, missed는 놓친 배움 행 끝에 놓침 한 줄을 덧붙이고, drop은 틀린 배움을 안 씀(대체됨)으로 걷고, word add는 표에 낱말을 더한다(표 주인).
  * 태그 판정·펼침은 domain/vocab 한 곳이라 쓰기와 싣기·찾기가 같은 판정을 쓴다.
  * 설계 문서 694c2a01 1·2·5절
  * @intent principle:code.same-check@1 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
 import { liveMemory, memoryAddedAt, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX, type MemoryRow } from "../../contracts/memory";
-import { MISSED_HEAD, MISSED_WHY, VOCAB_AXES, VOCAB_FIELDS } from "../../contracts/vocab";
+import { DROP_HEAD, MISSED_HEAD, MISSED_WHY, VOCAB_AXES, VOCAB_FIELDS } from "../../contracts/vocab";
 import { DNA_CLI } from "../../contracts/cli-name";
 import type { FoundPart, Result, SourceStore } from "../../contracts/source";
 import { conditionsOf } from "../../intent/format";
@@ -142,4 +142,39 @@ export async function wordAdd(store: SourceStore, at: { vocab?: string }, make: 
   if (up && up.axis !== w.axis) return { ok: false, error: `위 낱말 ${up.name}의 축은 ${up.axis ?? "없음"}이에요: 같은 축만 위로 둬요` };
   const r = await store.add(ref, { title: name, values: { [VOCAB_FIELDS.axis]: w.axis, ...(w.means?.trim() ? { [VOCAB_FIELDS.means]: w.means.trim() } : {}), ...(same.length ? { [VOCAB_FIELDS.same]: same.join(", ") } : {}), ...(up ? { [VOCAB_FIELDS.parent]: [up.id] } : {}) } });
   return r.ok ? { ok: true, id: r.id, made } : r;
+}
+
+/**
+ * 배움 걷기(learn drop): 틀렸거나 잘못 넣은 배움 행을 지우지 않고 상태를 대체됨으로 두고(싣기·찾기·보기에서 빠진다), 본문 끝에 `- 걷음 <날> <까닭>` 한 줄을 남긴다(principle:data.no-loss).
+ * 고친 배움이 있으면 by(행 id 앞자리)로 가리킨다. 앞자리가 둘 이상에 맞거나 없으면 짐작하지 않고, 이미 걷은 행은 다시 걷지 않는다.
+ * 상태 고치기는 쓰기 키가 있어야 한다: 덧붙이기만 하는 키면 막히고, 누구에게 부탁할지(owner)를 알린다
+ */
+export async function learnDrop(
+  p: { rows: readonly MemoryRow[]; set(row: string, values: Record<string, unknown>): Promise<Result<object>>; append(row: string, text: string): Promise<Result<object>> },
+  prefix: string, x: { why?: string; by?: string; owner: string }, today: string,
+): Promise<Result<{ id: string; line: string }>> {
+  const why = x.why?.trim();
+  if (!why) return { ok: false, error: "--why <까닭>을 줘요(왜 걷는지가 행에 남아요)" };
+  const one = (pre: string, what: string): Result<{ row: MemoryRow }> => {
+    const hit = p.rows.filter((r) => r.id.startsWith(pre));
+    return hit.length === 1 ? { ok: true, row: hit[0]! } : { ok: false, error: hit.length ? `${pre}로 시작하는 ${what}이 ${hit.length}개예요: 더 길게 줘요` : `선반 메모리에 ${pre}로 시작하는 ${what}이 없어요` };
+  };
+  const h = one(prefix, "배움");
+  if (!h.ok) return h;
+  const row = h.row;
+  if (row.values[MEMORY_FIELDS.state] === MEMORY_STATES.replaced) return { ok: false, error: `배움 ${row.id.slice(0, 8)}은 이미 걷었어요(대체됨)` };
+  let by = "";
+  if (x.by) {
+    const b = one(x.by, "고친 배움");
+    if (!b.ok) return b;
+    if (b.row.id === row.id) return { ok: false, error: "--by에 걷는 배움 자신을 줬어요" };
+    if (b.row.values[MEMORY_FIELDS.state] === MEMORY_STATES.replaced) return { ok: false, error: `--by의 배움 ${b.row.id.slice(0, 8)}도 걷은 것이에요` };
+    by = ` (고친 배움 ${b.row.id.slice(0, 8)})`;
+  }
+  const line = `- ${DROP_HEAD} ${today} ${why}${by}`;
+  const s = await p.set(row.id, { [MEMORY_FIELDS.state]: MEMORY_STATES.replaced });
+  if (!s.ok) return { ok: false, error: `배움 ${row.id.slice(0, 8)}을 걷지 못했어요(이 키로는 선반 행을 고치지 못해요: ${s.error}). 선반 주인 ${x.owner}에게 행 id와 까닭으로 부탁해요` };
+  const a = await p.append(row.id, line);
+  if (!a.ok) return { ok: false, error: `배움 ${row.id.slice(0, 8)}은 걷었는데 까닭 줄을 덧붙이지 못했어요: ${a.error}` };
+  return { ok: true, id: row.id, line };
 }
