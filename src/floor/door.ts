@@ -11,12 +11,12 @@ import { type FloorPorts, floorPortsAt } from "./adapters";
 import { planFloor, runFloor } from "./use-cases/floor";
 
 export { FLOOR_FILE } from "./contract";
-export const FLOOR_USAGE = "dna-floor [--all] [--ci [--changed]] [--only <검사 id,…> | --except <검사 id,…>] [--report <파일>] [--plan]: 저장소 뿌리의 floor.json대로 검사를 돌려요. --all은 모든 검사를 고르고, --ci는 통과 기록 없이 모든 검사를 돌리고(--changed를 함께 주면 바뀐 경로로 골라요), --only·--except는 검사를 여러 일(job)에 나눌 때 이 판이 맡을 검사를 정하고(맡은 검사의 앞 검사 after도 맡아요), --report는 검사별 결과를 그 파일에 JSON으로 써요. --plan은 돌리지 않고 같은 인자로 고를 검사를 JSON 한 줄로 내요(run이 비면 돌 것 없음, 통과 기록·needs는 보지 않아요)";
+export const FLOOR_USAGE = "dna-floor [--all] [--again] [--ci [--changed]] [--only <검사 id,…> | --except <검사 id,…>] [--report <파일>] [--plan]: 저장소 뿌리의 floor.json대로 검사를 돌려요. --all은 모든 검사를 고르고, --again은 같은 입력으로 지난번에 막힌 검사도 다시 돌리고(없으면 지난 실패를 바로 보여요), --ci는 통과 기록 없이 모든 검사를 돌리고(--changed를 함께 주면 바뀐 경로로 골라요), --only·--except는 검사를 여러 일(job)에 나눌 때 이 판이 맡을 검사를 정하고(맡은 검사의 앞 검사 after도 맡아요), --report는 검사별 결과를 그 파일에 JSON으로 써요. --plan은 돌리지 않고 같은 인자로 고를 검사를 JSON 한 줄로 내요(run이 비면 돌 것 없음, 통과 기록·needs는 보지 않아요)";
 
 export type DoorIo = { out(text: string): void; err(line: string): void };
 
 /** 문이 받은 낱말의 뜻. report는 부른 폴더에서 본 경로. only·except는 받은 값 그대로(쉼표로 나누는 것은 scopeOfArgs) */
-export type FloorArgs = { ci: boolean; all: boolean; changed: boolean; plan?: boolean; report?: string; only?: readonly string[]; except?: readonly string[] };
+export type FloorArgs = { ci: boolean; all: boolean; changed: boolean; again?: boolean; plan?: boolean; report?: string; only?: readonly string[]; except?: readonly string[] };
 
 /** --only·--except의 값(여러 번·쉼표로 줄 수 있다)을 검사 id 목록으로 */
 const idsOf = (vs: readonly string[]): string[] => vs.flatMap((v) => v.split(",")).map((x) => x.trim());
@@ -54,6 +54,7 @@ export function floorArgs(argv: readonly string[]): FloorArgs | { error: string 
     if (w === "--ci") a.ci = true;
     else if (w === "--all") a.all = true;
     else if (w === "--changed") a.changed = true;
+    else if (w === "--again") a.again = true;
     else if (w === "--plan") a.plan = true;
     else if (w === "--report") { a.report = argv[i + 1] ?? ""; i++; }
     else if (w === "--only" || w === "--except") { const k = w === "--only" ? "only" : "except"; a[k] = [...(a[k] ?? []), argv[i + 1] ?? ""]; i++; }
@@ -72,7 +73,7 @@ export async function floorAt(decl: FloorDecl | undefined, ports: FloorPorts, a:
     o.io.out(JSON.stringify(p.plan));
     return 0;
   }
-  const run = await runFloor(decl, ports, { ci: a.ci, all: a.all, changed: a.changed, scope: scopeOfArgs(a), always: o.always, say: o.io.err });
+  const run = await runFloor(decl, ports, { ci: a.ci, all: a.all, changed: a.changed, again: a.again, scope: scopeOfArgs(a), always: o.always, say: o.io.err });
   o.io.out(run.text);
   if (a.report !== undefined && run.report) {
     const file = resolve(o.cwd, a.report);

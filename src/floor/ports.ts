@@ -28,10 +28,20 @@ export interface FloorRunner {
   run(command: string): Promise<{ code: number; tail: string; ms: number }>;
 }
 
-/** 통과 기록(버려도 되는 캐시): 검사 id → 지난 통과의 입력 지문 */
+/**
+ * 검사 하나의 기억: 지난번에 돈 입력의 지문(key)과, 그 입력에서 명령이 막혔으면 그 결과(fail). fail이 없으면 통과다.
+ * 막힌 결과도 남겨, 고침 없이 다시 부르면 다시 돌지 않고 지난 실패를 보인다(대화 7f19288439d52b76b4f6 차례 1)
+ */
+export type FloorMemo = { key: string; fail?: { code: number; tail: string; ms: number } };
+
+/** 통과 기록(버려도 되는 캐시): 검사 id → 기억 */
 export interface FloorPasses {
-  read(): Readonly<Record<string, string>>;
-  write(passes: Readonly<Record<string, string>>): void;
+  read(): Readonly<Record<string, FloorMemo>>;
+  /**
+   * 검사 하나의 기억을 그 검사가 끝나는 대로 적는다(null이면 지운다). 판이 끊겨도(시간 초과) 끝난 검사는 남고,
+   * 적을 때 지금 기록을 다시 읽어 다른 검사의 기억은 그대로 둔다(같은 일터에서 같이 도는 판끼리 덮지 않게)
+   */
+  put(id: string, memo: FloorMemo | null): void;
   /** 입력 글의 지문 */
   hash(input: string): string;
 }

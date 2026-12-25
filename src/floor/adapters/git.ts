@@ -9,9 +9,9 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import type { FloorPasses, FloorRepo, FloorTree } from "../ports";
+import type { FloorMemo, FloorPasses, FloorRepo, FloorTree } from "../ports";
 
 const BIG = 256 * 1024 * 1024;
 const git = (root: string, args: readonly string[], input?: string): string => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: BIG, stdio: ["pipe", "pipe", "pipe"], ...(input !== undefined ? { input } : {}) });
@@ -102,12 +102,25 @@ export function gitFloorRepo(root: string, env: Readonly<Record<string, string |
 export function gitFloorPasses(root: string): FloorPasses {
   const rel = tryGit(root, ["rev-parse", "--git-path", "dna-floor-passes.json"]);
   const file = rel ? (isAbsolute(rel) ? rel : join(root, rel)) : join(root, ".git", "dna-floor-passes.json");
+  const read = (): Record<string, FloorMemo> => {
+    if (!existsSync(file)) return {};
+    try {
+      const j = JSON.parse(readFileSync(file, "utf8")) as { v?: number; passes?: Record<string, string>; checks?: Record<string, FloorMemo> };
+      // 판 1(통과 지문만)도 읽는다: 새 판을 받은 일터가 지난 통과를 잃지 않게
+      if (j.v === 1 && j.passes) return Object.fromEntries(Object.entries(j.passes).map(([id, key]) => [id, { key }]));
+      return j.v === 2 && j.checks ? j.checks : {};
+    } catch { return {}; }
+  };
   return {
-    read() {
-      if (!existsSync(file)) return {};
-      try { const j = JSON.parse(readFileSync(file, "utf8")) as { v?: number; passes?: Record<string, string> }; return j.v === 1 && j.passes ? j.passes : {}; } catch { return {}; }
+    read,
+    put(id, memo) {
+      const checks = read();
+      if (memo) checks[id] = memo; else delete checks[id];
+      // 다른 데 써서 옮긴다: 끊겨도 반쯤 쓴 파일이 남지 않게
+      const tmp = `${file}.${process.pid}.tmp`;
+      writeFileSync(tmp, `${JSON.stringify({ v: 2, checks }, null, 2)}\n`);
+      renameSync(tmp, file);
     },
-    write(passes) { writeFileSync(file, `${JSON.stringify({ v: 1, passes }, null, 2)}\n`); },
     hash: (input) => createHash("sha256").update(input).digest("hex"),
   };
 }

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { FloorCheck, FloorDecl } from "../contract";
-import type { FloorPasses, FloorRepo, FloorTree } from "../ports";
+import type { FloorMemo, FloorPasses, FloorRepo, FloorTree } from "../ports";
 import { planFloor, runFloor } from "./floor";
 
 const tree = (files: Record<string, string>): FloorTree => ({ files: () => Object.keys(files), read: (ps) => new Map(ps.filter((p) => p in files).map((p) => [p, files[p]!])) });
@@ -12,8 +12,8 @@ const skip = (n: string) => ["  it", `.skip("${n}", () => {});`].join("");
 const SKIP: FloorCheck = { count: { files: ["src/**/*.test.ts"], pattern: "^\\s*it\\.skip\\(" }, why: "왜", link: "https://example.com/r", instead: "대신" };
 const decl: FloorDecl = { checks: { skip: SKIP, tsc: { run: "tsc", paths: ["src/**"] }, ios: { run: "swift test", paths: ["ios/**"] } } };
 
-function place(work: Record<string, string>, base: Record<string, string>, changed: string[], o: { present?: readonly string[]; code?: number; head?: string } = {}) {
-  let saved: Record<string, string> = {};
+function place(work: Record<string, string>, base: Record<string, string>, changed: string[], o: { present?: readonly string[]; code?: number; head?: string; fails?: readonly string[] } = {}) {
+  const saved: Record<string, FloorMemo> = {};
   const ran: string[] = [];
   const repo: FloorRepo = {
     head: () => o.head ?? "h1",
@@ -21,8 +21,10 @@ function place(work: Record<string, string>, base: Record<string, string>, chang
     base: () => ({ sha: "b1", how: "갈래", tree: tree(base) }),
     changed: () => changed,
   };
-  const passes: FloorPasses = { read: () => saved, write: (p) => { saved = { ...p }; }, hash: (s) => s };
-  return { ports: { repo, passes, runner: { run: async (c: string) => { ran.push(c); return { code: o.code ?? 0, tail: o.code ? "sh: tsc: command not found" : "", ms: 1 }; } } }, ran, saved: () => saved };
+  const passes: FloorPasses = { read: () => ({ ...saved }), put: (id, m) => { if (m) saved[id] = m; else delete saved[id]; }, hash: (s) => s };
+  // 명령마다 끝 코드: fails에 든 명령은 1, 나머지는 code(기본 0)
+  const codeOf = (c: string) => ((o.fails ?? []).includes(c) ? 1 : o.code ?? 0);
+  return { ports: { repo, passes, runner: { run: async (c: string) => { ran.push(c); const code = codeOf(c); return { code, tail: code ? "sh: tsc: command not found" : "", ms: 1 }; } } }, ran, saved: () => saved, work };
 }
 
 describe("검사 바닥 한 문", () => {
@@ -140,9 +142,34 @@ describe("검사 바닥 한 문", () => {
     expect(bad.ok).toBe(false);
     expect(bad.text).toContain("why·link·instead를 꼭 적어요");
   });
+  it("통과 기록은 검사마다 끝나는 대로 적는다: 판이 중간에 끊겨도 앞서 통과한 검사는 다음 판에서 다시 돌지 않는다", async () => {
+    const p = place({ "src/a.ts": "x", "ios/A.swift": "x" }, {}, ["src/a.ts", "ios/A.swift"]);
+    const cut = { ...p.ports, runner: { run: async (c: string) => { if (c === "swift test") throw new Error("끊김"); return p.ports.runner.run(c); } } };
+    await expect(runFloor(decl, cut)).rejects.toThrow("끊김");
+    expect(p.ran).toEqual(["tsc"]);
+    const again = await runFloor(decl, p.ports);
+    expect(again.results.map((r) => [r.id, r.kind])).toEqual([["skip", "untouched"], ["tsc", "cached"], ["ios", "run"]]);
+    expect(p.ran).toEqual(["tsc", "swift test"]);
+  });
+  it("같은 입력으로 막힌 명령은 고침 없이 다시 부르면 돌지 않고 지난 실패를 보인다. --again이거나 입력이 바뀌면 다시 돈다", async () => {
+    const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"], { fails: ["tsc"] });
+    expect((await runFloor(decl, p.ports)).ok).toBe(false);
+    expect(p.ran).toEqual(["tsc"]);
+    const same = await runFloor(decl, p.ports);
+    expect(p.ran).toEqual(["tsc"]);
+    expect(same.ok).toBe(false);
+    expect(same.text).toContain("🔴 tsc: 같은 입력으로 지난번에 `tsc`가 1로 끝나 다시 돌지 않았어요");
+    expect(same.text).toContain("    sh: tsc: command not found");
+    expect(same.report?.checks.tsc).toEqual({ result: "fail", kind: "run", code: 1, ms: 1 });
+    await runFloor(decl, p.ports, { again: true });
+    expect(p.ran).toEqual(["tsc", "tsc"]);
+    p.work["src/a.ts"] = "고침";
+    await runFloor(decl, p.ports);
+    expect(p.ran).toEqual(["tsc", "tsc", "tsc"]);
+  });
   it("통과 기록을 못 적어도 막지 않고, 다음에 다시 돈다고 적는다", async () => {
     const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
-    const r = await runFloor(decl, { ...p.ports, passes: { ...p.ports.passes, write: () => { throw new Error("EPERM"); } } });
+    const r = await runFloor(decl, { ...p.ports, passes: { ...p.ports.passes, put: () => { throw new Error("EPERM"); } } });
     expect(r.ok).toBe(true);
     expect(r.text).toContain("통과 기록을 적지 못했어요(다음에 같은 입력도 다시 돌아요): EPERM");
   });

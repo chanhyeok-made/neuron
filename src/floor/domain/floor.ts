@@ -107,7 +107,7 @@ export type CheckResult =
   | { id: string; kind: "skipped"; after: readonly string[] }
   | { id: string; kind: "elsewhere" }
   | { id: string; kind: "count"; verdict: CountVerdict; hits: readonly Hit[] }
-  | { id: string; kind: "run"; ok: boolean; code: number; tail: string; ms: number }
+  | { id: string; kind: "run"; ok: boolean; code: number; tail: string; ms: number; remembered?: true }
   | { id: string; kind: "unready"; missing: readonly { path: string; by: string }[]; code?: number; tail?: string };
 
 /** 셸이 명령을 찾지 못하거나(127) 돌리지 못했을 때(126)의 끝 코드: 검사가 어긋남을 찾은 것이 아니라 일터가 준비되지 않은 것이다 */
@@ -147,7 +147,7 @@ export function renderFloor(checks: Readonly<Record<string, FloorCheck>>, result
       continue;
     }
     if (r.kind === "run") {
-      out.push(r.ok ? `🟢 ${r.id}: 통과(${Math.round(r.ms / 100) / 10}초)` : `🔴 ${r.id}: \`${c.run}\`가 ${r.code}로 끝났어요`);
+      out.push(r.ok ? `🟢 ${r.id}: 통과(${Math.round(r.ms / 100) / 10}초)` : r.remembered ? `🔴 ${r.id}: 같은 입력으로 지난번에 \`${c.run}\`가 ${r.code}로 끝나 다시 돌지 않았어요(지난 결과예요. 고친 뒤 부르면 다시 돌고, 고침 없이 다시 돌리려면 --again)` : `🔴 ${r.id}: \`${c.run}\`가 ${r.code}로 끝났어요`);
       if (!r.ok) { out.push(...why(c)); if (r.tail.trim()) out.push("  출력 끝:", ...r.tail.trimEnd().split("\n").map((l) => `    ${l}`)); }
       continue;
     }
