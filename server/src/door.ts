@@ -242,10 +242,20 @@ export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgRead
  * 질의 재기: 한 부름 안의 질의 수와 질의를 기다린 때(ms) 합. 느림 줄이 저장 단계의 때가 DB에 든 것인지 앱 계산에 든 것인지 가르게 단다
  * (풀 대기 0인 op=read가 몰림 때 ~1초씩 걸렸는데 로그만으로 못 갈랐다, 2026-12-24)
  */
-export type QueryMeter = { n: number; ms: number };
+export type QueryMeter = { n: number; ms: number; top?: { ms: number; rows: number; what: string } };
+/** 질의 글의 이름표: where 뒤 첫 조건 40자(값 없이 자리표만이라 로그에 남겨도 된다). 가장 느린 질의가 어느 찾기인지 가른다(질의 합만으로는 DB가 느린지 앱이 느린지 못 갈랐다, 2026-12-25) */
+export const queryWhat = (text: string): string => (/\bwhere\b\s+(?:org_id\s*=\s*\$1\s+and\s+)?([\s\S]*)/i.exec(text)?.[1] ?? text).replace(/\s+/g, " ").trim().slice(0, 40);
 const metered = (s: Sql, m: QueryMeter): Sql => ({
   ...s,
-  query: async <T>(text: string, params?: readonly unknown[]) => { const t = performance.now(); try { return await s.query<T>(text, params); } finally { m.n++; m.ms += performance.now() - t; } },
+  query: async <T>(text: string, params?: readonly unknown[]) => {
+    const t = performance.now();
+    let rows = 0;
+    try { const r = await s.query<T>(text, params); rows = r.length; return r; } finally {
+      const ms = performance.now() - t;
+      m.n++; m.ms += ms;
+      if (!m.top || ms > m.top.ms) m.top = { ms, rows, what: queryWhat(text) };
+    }
+  },
 });
 
 export function door(sql: Sql, opts: DoorOpts = {}) {

@@ -10,7 +10,7 @@ import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
 import type { PoolLoad } from "./ports";
 import { gzipParts } from "./gzip-parts";
-import { type Door, ID, type ItemsJson, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, Refused } from "./door";
+import { type Door, ID, type ItemsJson, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, type QueryMeter, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
 import { type Caller, DOOR_ONLY, READ_ONLY, WHO } from "./shapes";
 import { addressOf, counter, type RateLimits, rateLimits } from "./rate";
@@ -611,9 +611,10 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         // 읽기는 읽은 문서(ref)도 적는다: 몰림 때 같은 문서를 여럿이 읽는지(답을 나눠 쓸 수 있나)를 가른다
         const ref = (call as { ref?: unknown }).ref;
         if (/^[A-Za-z]{1,32}$/.test(op)) path = `${url.pathname}?op=${op}${typeof ref === "string" && ID.test(ref) ? `&ref=${ref}` : ""}`;
-        const meter = { n: 0, ms: 0 };
+        const meter: QueryMeter = { n: 0, ms: 0 };
         const a = await step("저장", () => d.store(caller, call as { op: string }, v!.why as string | undefined, meter));
         steps.push([`질의 ${meter.n}회`, meter.ms]);
+        if (meter.top) steps.push([`가장 느린 질의(${meter.top.rows}줄 ${meter.top.what})`, meter.top.ms]);
         return send(res, 200, a.error !== undefined ? { error: a.error } : { json: a.json ?? null });
       }
       if (url.pathname === "/v1/index") {

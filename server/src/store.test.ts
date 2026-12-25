@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { neuronAnswerOf, neuronSend } from "../../src/source/adapters/neuron-wire";
 import { storeSource } from "../../src/source/adapters/store-source";
 import { ENGINES } from "../scenarios/engines";
-import { door, type OwnerRefused } from "./door";
+import { door, type OwnerRefused, type QueryMeter, queryWhat } from "./door";
 import { httpServer } from "./http";
 import { migrate } from "./migrate";
 
@@ -43,9 +43,10 @@ it("의도 데이터베이스에 행을 더하고 고치면 의도 항목·관�
 
   expect((await d.store(c, { op: "append", row: rowId, text: "덧" })).error).toBeUndefined();
   // 느림 줄이 저장 단계를 DB와 앱 계산으로 가르게, 넘긴 질의 재기에 이 부름의 질의 수를 센다
-  const meter = { n: 0, ms: 0 };
+  const meter: QueryMeter = { n: 0, ms: 0 };
   const read = await d.store(c, { op: "read", ref: DB, rows: true }, undefined, meter);
   expect(meter.n).toBeGreaterThan(0);
+  expect(meter.top?.what).toBeTruthy();
   const rows = (read.json as { rows: { id: string; title: string; body: string; revision: number }[] }).rows;
   expect(rows.map((r) => [r.id, r.title, r.body, r.revision])).toEqual([["u1aaaaaaaaaaaaaaaa", "첫째", "", 1], [rowId, "둘째", "글\n\n덧", 2]]);
 
@@ -184,4 +185,9 @@ it("문 열쇠는 원천 요청 길에서 그 문서와 바로 아래 행만 읽
   expect((await d.getItem(c, OTHER))).toMatchObject({ ok: true, item: { line: "남의 것" } });
   // 다른 길은 부르지 못한다
   expect((await fetch(`${base}/v1/items`, { headers: { authorization: `Bearer ${raw}` } })).status).toBe(403);
+});
+
+it("가장 느린 질의의 이름표는 조직 조건 뒤 찾는 조건 40자예요(값 없이 자리표만)", () => {
+  expect(queryWhat("select id from items where org_id = $1 and body->'row'->>'id' = $2 and kind = any($3::text[])")).toBe("body->'row'->>'id' = $2 and kind = any($");
+  expect(queryWhat("select set_config('neuron.org', $1, true)")).toBe("select set_config('neuron.org', $1, true");
 });
