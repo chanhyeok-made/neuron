@@ -9,7 +9,7 @@
 import { blockOf, DISPATCH_TIMEOUT, mergeHookOutputs, pickHooks } from "./hook-dispatch";
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";
 import { hookSuppliersProblem } from "../../contracts/hook-suppliers";
-import { sessionConfigOf } from "../../contracts/session-config";
+import { KEEP_PLACE_MARK, KEEP_PLACE_MARK_LINES, keepPlaceReadyOf, sessionConfigOf } from "../../contracts/session-config";
 import { embedFunctions, embedValues, HOOK_RAW_GLOBAL, TAKE_NEW_ENV, type HarnessScript } from "./script";
 import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/dna-package";
@@ -26,7 +26,7 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 30;
+export const DEVICE_DISPATCH_REV = 31;
 
 
 /** 자리 입구가 같은 프로세스에서 불려도 된다는 표시(입구 글에 든다, 0.663.0부터). 없으면 옛 판 자리로 보고 node를 띄워 부른다 */
@@ -135,6 +135,16 @@ export function placeCall(entry: string, entryText: string | null, harness: stri
   return [entry, "hooks", harness, event, ...(bg ? ["async"] : [])];
 }
 
+/**
+ * keepPlace 세션에서 이 자리 입구의 이 때를 부르지 않고 건너뛰나(순수, 스스로 완결: 디스패처에 옮겨 싣는다). 입구가 keepPlace를 끝까지 지킨다는 표시(dna-keep-place)가 없고
+ * 이 때가 시작 훅(SessionStart, 하네스 다섯 모두 이 이름)일 때만 true: 표시 없는 옛 입구의 시작 훅은 keepPlace를 몰라 prepare로 일터의 산출물을 다시 쓴다.
+ * 다른 때(지킴 훅 PreToolUse·끝 훅 등)는 그대로 부른다: 그 때 입구가 쓰는 곳은 임시 폴더뿐이고, git status가 .git 색인을 고쳐 쓰는 것은 부를 때 GIT_OPTIONAL_LOCKS=0으로 막는다.
+ * ready는 계약의 판정(contracts/session-config keepPlaceReadyOf)이다(전화 대화 7005a23f83fbdd1f6637 차례 17)
+ */
+export function placeKeepHeld(entryText: string | null, keep: boolean, event: string, ready: (t: string | null) => "yes" | "unknown"): boolean {
+  return keep && event === "SessionStart" && ready(entryText) !== "yes";
+}
+
 /** 기기 디스패처 스크립트(의존성 없이 돈다). 판 표시 줄이 첫머리 둘째 줄이다(deviceRevOf가 읽는다) */
 export function deviceDispatcherScript(bound?: { place: string; entry: string }): string {
   return `#!/usr/bin/env node
@@ -146,8 +156,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { argv, env, execPath, stdout } from 'node:process';
 ${TAKE_NEW_ENV}
-${embedValues({ SESSION_CONFIG_ENV: "DNA_SESSION_CONFIG", PLACE_ENTRIES, HOOK_RAW_GLOBAL })}
-${embedFunctions([hookSuppliersProblem, sessionConfigOf, placesOf, placeFileOf, placeCall, placeInline, pickHooks, placeLineIdle, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
+${embedValues({ SESSION_CONFIG_ENV: "DNA_SESSION_CONFIG", PLACE_ENTRIES, HOOK_RAW_GLOBAL, KEEP_PLACE_MARK, KEEP_PLACE_MARK_LINES })}
+${embedFunctions([hookSuppliersProblem, sessionConfigOf, keepPlaceReadyOf, placeKeepHeld, placesOf, placeFileOf, placeCall, placeInline, pickHooks, placeLineIdle, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
 const [harness = "", event = "", bg = ""] = argv.slice(2);
 let raw = "";
 try { raw = readFileSync(0, "utf8"); } catch {}
@@ -165,17 +175,20 @@ const outs = [];
 // 이 줄의 기한: 하네스는 이 줄을 ${DISPATCH_TIMEOUT}초에 끊는다(사용자 설정에 단 한도, 하네스 공통 한 값). 자리들을 차례로 부르니 자리마다 새 한도를 주지 않고
 // 이 줄의 기한을 넘긴다: 자리 입구는 그 안에서 훅마다 제 한도와 이 기한 가운데 먼저 오는 것까지 돌린다(hookRunOf). 자리가 둘이면 Stop 한도 합(자리마다 240초)이 줄 한도를 넘었다
 const outer = hookOuterOf(env, globalThis['performance'].timeOrigin, ${DISPATCH_TIMEOUT});
+// 자리가 일터에 아무것도 쓰지 말라고 했나(keepPlace): 표시 없는 옛 입구의 시작 훅은 건너뛰고, 부르는 입구의 git은 선택 잠금(색인 새로 쓰기)을 끈다
+const keep = cfg.kind === "ok" && cfg.config.keepPlace === true;
 const places = bound ? [bound.place] : placesOf(dir, cfg.kind === "ok" ? cfg.config.place : undefined, isPlace, children);
 for (const place of places) {
   const entry = bound ? bound.entry : entryOf(place);
   const entryText = entry ? read(entry) : null;
   const call = entry && placeCall(entry, entryText, harness, event, bg === "async");
   if (!call) continue;
+  if (placeKeepHeld(entryText, keep, event, keepPlaceReadyOf)) continue;
   // 이 줄에 고를 훅이 없으면 자리 입구(node)를 띄우지 않는다(자리 입구가 알린 훅 표로 본다)
   if (placeLineIdle(entryText, harness, event, bg === "async", input, (f) => read(place.replace(/\\/+$/, "") + "/" + f), pickHooks)) continue;
   const left = Math.round(outer - globalThis['Date'].now());
   if (left <= 0) { outs.push({ code: null, out: hookSkippedOutput(event, "자리 " + place), err: "" }); continue; }
-  const placeEnv = { CLAUDE_PROJECT_DIR: place, DNA_HARNESS: harness, DNA_SESSION_DIR: dir, DNA_HOOK_DEADLINE: String(Math.round(outer)) };
+  const placeEnv = { CLAUDE_PROJECT_DIR: place, DNA_HARNESS: harness, DNA_SESSION_DIR: dir, DNA_HOOK_DEADLINE: String(Math.round(outer)), ...(keep ? { GIT_OPTIONAL_LOCKS: "0" } : {}) };
   // 자리가 하나이고 입구가 같은 프로세스에서 돌 수 있으면 node를 더 띄우지 않는다: 입구가 제 결과를 내고 프로세스를 끝낸다(placeInline)
   if (placeInline(entryText, places.length)) {
     Object.assign(env, placeEnv);

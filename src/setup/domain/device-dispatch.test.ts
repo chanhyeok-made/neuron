@@ -4,12 +4,12 @@
  */
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { deviceHomeOf } from "./script";
-import { DEVICE_DISPATCH_REV, deviceDispatcherScript, deviceRevOf, placeCall, placesOf, placeTableLine } from "./device-dispatch";
+import { DEVICE_DISPATCH_REV, deviceDispatcherScript, deviceRevOf, placeCall, placeKeepHeld, placesOf, placeTableLine } from "./device-dispatch";
 import type { HarnessScript } from "./script";
 
 const places = new Set(["/w/a", "/w/b", "/x"]);
@@ -64,7 +64,8 @@ describe("기기 디스패처", () => {
     // 28: 자리가 하나이고 입구가 알리면(dna-place-inline) 자리 입구를 띄우지 않고 같은 프로세스에서 돌린다(디스패처 하나에 node 2개, 2026-12-25)
     // 29: 세션 설정 읽기가 keepInstructions 칸(일터의 지시 글을 그대로 둠)을 안다(기기 디스패처의 동작은 같다, 2026-12-25)
     // 30: 세션 설정 읽기가 keepPlace 칸(일터 아래에 아무것도 쓰지 않음)을 안다(기기 디스패처의 동작은 같다, 2026-12-26)
-    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678" } as Record<number, string>;
+    // 31: keepPlace 세션이면 표시(dna-keep-place) 없는 입구의 시작 훅을 부르지 않고, 부르는 입구의 git 선택 잠금을 끈다(2026-12-26)
+    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678", 31: "b79c55f2ae7fa399" } as Record<number, string>;
     expect(createHash("sha256").update(deviceDispatcherScript()).digest("hex").slice(0, 16), "글이 바뀌었으면 판을 올리고 여기 지문을 더해요").toBe(seen[DEVICE_DISPATCH_REV]);
   });
   it("자리를 차례로 부를 때 자리마다 새 한도를 주지 않고 이 줄의 기한 하나를 넘기며, 기한이 다 된 자리는 돌리지 않고 덧붙일 글로 알린다", () => {
@@ -129,6 +130,52 @@ describe("기기 디스패처", () => {
     table("{ 못 읽는 표");
     expect(run("PreToolUse", false, "Read")).toBe("ran PreToolUse");
     rmSync(w, { recursive: true, force: true });
+  });
+  // 표시 없는 옛 입구는 keepPlace를 몰라 시작 훅(prepare)이 일터의 산출물을 다시 쓰고, git status가 .git 색인을 고쳐 쓴다(전화 대화 7005a23f83fbdd1f6637 차례 17)
+  it("keepPlace 세션이면 표시 없는 입구의 시작 훅을 부르지 않고 다른 때(지킴 훅)는 부르며, 일터 아래(.git 포함)가 그대로다: 표시 있는 입구·keepPlace 없음은 지금처럼 부른다", () => {
+    const w = mkdtempSync(join(tmpdir(), "dna-dispatch-keep-"));
+    const boot = join(w, "dispatch.mjs");
+    writeFileSync(boot, deviceDispatcherScript());
+    const repo = join(w, "repo");
+    mkdirSync(join(repo, ".neuron"), { recursive: true });
+    const git = (...a: string[]) => expect(spawnSync("git", a, { cwd: repo, env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).status).toBe(0);
+    git("init", "-q");
+    writeFileSync(join(repo, "a.txt"), "a\n");
+    git("add", "a.txt");
+    // 커밋 뒤 git이 뒤에서 띄우는 자동 정리(maintenance.lock·objects)가 앞뒤 견줌 사이에 쓰지 않게 끈다
+    git("-c", "gc.auto=0", "-c", "maintenance.auto=false", "commit", "-qm", "a");
+    // 옛 입구 흉내: 시작 훅은 일터에 산출물을 쓰고, 모든 때에 git status를 돌린다(색인 시각이 어긋나면 git이 색인을 새로 쓴다)
+    const entry = (mark: boolean) => writeFileSync(join(repo, ".neuron/agent.mjs"), `// dna-place-hooks\n${mark ? "// dna-keep-place: 지킴\n" : ""}import { execFileSync } from "node:child_process";\nimport { writeFileSync } from "node:fs";\nconst ev = process.argv[4];\nexecFileSync("git", ["status", "--porcelain"], { cwd: process.env.CLAUDE_PROJECT_DIR });\nif (ev === "SessionStart" && !(${mark} && JSON.parse(process.env.DNA_SESSION_CONFIG ?? "{}").keepPlace)) writeFileSync(process.env.CLAUDE_PROJECT_DIR + "/start.md", "다시 씀");\nprocess.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: ev, additionalContext: "ran " + ev } }));\n`);
+    const run = (harness: string, event: string, keep: boolean) => {
+      const r = spawnSync(process.execPath, [boot, harness, event], { cwd: repo, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: repo, DNA_HOME: w, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", ...(keep ? { keepPlace: true } : {}) }) }, input: JSON.stringify({ cwd: repo, tool_name: "Bash", hook_event_name: event }), encoding: "utf8" });
+      return r.stdout.trim() ? String(JSON.parse(r.stdout).hookSpecificOutput.additionalContext) : "";
+    };
+    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [join(d, e.name), ...walk(join(d, e.name))] : [join(d, e.name)]));
+    const snap = () => Object.fromEntries([repo, ...walk(repo)].sort().map((f) => { const st = lstatSync(f); return [f, [st.isFile() ? readFileSync(f, "utf8") : "", st.mtimeMs, st.ctimeMs, st.ino, st.mode, st.size]]; }));
+    // 색인에 적힌 시각과 파일 시각을 어긋나게 둔다: 선택 잠금이 켜져 있으면 git status가 색인을 새로 쓴다
+    const stale = () => { const t = new Date(Date.now() - 60_000); utimesSync(join(repo, "a.txt"), t, t); };
+    try {
+      entry(false);
+      stale();
+      const before = snap();
+      expect(["grok", "claude-code"].map((h) => run(h, "SessionStart", true))).toEqual(["", ""]);
+      expect(run("claude-code", "PreToolUse", true)).toBe("ran PreToolUse");
+      expect(snap()).toEqual(before);
+      // keepPlace가 없으면 지금처럼 부른다
+      expect(run("grok", "SessionStart", false)).toBe("ran SessionStart");
+      expect(readFileSync(join(repo, "start.md"), "utf8")).toBe("다시 씀");
+      rmSync(join(repo, "start.md"));
+      // 표시 있는 입구는 keepPlace 세션에서도 시작 훅을 부른다(입구가 스스로 지킨다)
+      entry(true);
+      stale();
+      const marked = snap();
+      expect(run("grok", "SessionStart", true)).toBe("ran SessionStart");
+      expect(snap()).toEqual(marked);
+    } finally { rmSync(w, { recursive: true, force: true }); }
+  });
+  it("keepPlace 건너뛰기 판정: keepPlace 세션의 시작 훅이고 입구 표시가 yes가 아닐 때만", () => {
+    const ready = (t: string | null) => (t?.includes("// dna-keep-place:") ? "yes" as const : "unknown" as const);
+    expect([placeKeepHeld("// dna-place-hooks", true, "SessionStart", ready), placeKeepHeld(null, true, "SessionStart", ready), placeKeepHeld("// dna-place-hooks", true, "PreToolUse", ready), placeKeepHeld("// dna-place-hooks", false, "SessionStart", ready), placeKeepHeld("// dna-keep-place: x", true, "SessionStart", ready)]).toEqual([true, true, false, false, false]);
   });
   it("기기 dna 자리는 deviceHomeOf 한 곳에서만 셈한다: 홈/.dna를 따로 짜 맞추는 곳이 생기면 DNA_HOME 격리가 그 자리에서 샌다", () => {
     const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") ? [join(d, e.name)] : []));
