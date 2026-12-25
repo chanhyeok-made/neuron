@@ -73,7 +73,10 @@ describe("맡는 길(owns)", () => {
       { product: "r-phone", name: "전화망", paths: ["src/protocol/**"], owns: ["src/**", "test/contract/**"] },
       { product: "r-orchard", name: "Orchard", paths: [], owns: ["listen/**", "test/**", "!test/contract/**"] },
     ]);
-    expect(out.setup!.sections![0]!.body).toContain("맡는 길이에요");
+    // 늘 싣는 글엔 길 목록 없이 제품 이름과 정본 파일만(길이 늘어도 글이 늘지 않게)
+    const body = out.setup!.sections![0]!.body;
+    expect(body).toContain("맡는 길이 있는 제품: 전화망, Orchard. 어느 길이 누구 것인지는 `.neuron/contracts.json`의 owns에 있어요");
+    expect(body).not.toContain("listen/**");
   });
   it("한 파일이 두 제품의 맡는 길에 들면 막는다", () => {
     const { out, j } = json({ 전화망: { owns: ["src/**", "test/contract/**"] }, Orchard: { owns: ["listen/**", "test/**"] } });

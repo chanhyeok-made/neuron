@@ -31,12 +31,13 @@ export const contractsModule: DnaModule = {
     const r = contractsJsonOf(c.contracts, table.json, c.project.name, files, hands);
     if (!r.ok) return { needs: r.problems.map((say) => ({ by: "contracts", who: "agent" as const, say, blocks: true as const })) };
     const lines = r.json.contracts.filter((x) => x.paths.length).map((x) => `- ${x.name}: ${x.paths.map((p) => `\`${p}\``).join(", ")}`);
-    // 맡는 길(owns): 바꾸면 그 제품의 주인이 본다. 계약 줄과 섞지 않고 따로 적는다
-    const owned = r.json.contracts.filter((x) => x.owns?.length).map((x) => `- ${x.name}: ${x.owns!.map((p) => `\`${p}\``).join(", ")}`);
+    // 맡는 길(owns): 바꾸면 그 제품의 주인이 본다. 길 목록은 꾸러미·제품마다 늘어 늘 싣는 글의 상한을 밀므로(제안 4dff3f2f), 늘 싣는 글엔 제품 이름과 정본 파일만 가리킨다
+    // @intent principle:meta.lean-context@2 principle:meta.one-source@3
+    const owned = r.json.contracts.filter((x) => x.owns?.length).map((x) => x.name);
     return {
       edits: [{ path: CONTRACTS_FILE, by: "contracts", what: `계약 선언 ${r.json.contracts.length}개(제품 표 판 ${table.json.revision}의 행 id로)`, next: () => renderJson(r.json) }],
       // 늘 싣는 글이라 짧게: 어느 경로가 누구의 계약인지와, 그 제품에 기대는 쪽을 찾는 길만
-      setup: { sections: [{ id: "contracts", title: "계약 경로", body: `이 경로는 그 제품의 계약이에요. 바꾸는 PR은 합치기 전에 그 제품에 기대는 쪽의 주인에게 보여 줘요(\`${DNA_CLI} owner <제품>\`의 "기대는 쪽").\n${lines.join("\n")}${owned.length ? `\n\n맡는 길이에요. 남의 맡는 길을 바꾸는 PR은 합치기 전에 그 제품의 주인에게 보여 줘요("!"는 빼기).\n${owned.join("\n")}` : ""}` }] },
+      setup: { sections: [{ id: "contracts", title: "계약 경로", body: `이 경로는 그 제품의 계약이에요. 바꾸는 PR은 합치기 전에 그 제품에 기대는 쪽의 주인에게 보여 줘요(\`${DNA_CLI} owner <제품>\`의 "기대는 쪽").\n${lines.join("\n")}${owned.length ? `\n\n맡는 길이 있는 제품: ${owned.join(", ")}. 어느 길이 누구 것인지는 \`${CONTRACTS_FILE}\`의 owns에 있어요("!"는 빼기): 남의 맡는 길을 바꾸는 PR은 합치기 전에 그 제품의 주인에게 보여 줘요.` : ""}` }] },
     };
   },
 };
