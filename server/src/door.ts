@@ -258,6 +258,19 @@ const metered = (s: Sql, m: QueryMeter): Sql => ({
   },
 });
 
+const STORE_COLS = "id, kind, line, body, scope_id, rev";
+/**
+ * 원천 읽기(op=read)가 몸의 길로 찾는 질의. 몸의 길은 저장 생성 칸(022)으로 찾는다: 앱 역할은 행 보안 아래라
+ * jsonb 함수(->>) 조건은 색인 조건이 못 되고 조직 항목을 모두 훑는다(운영 DB 로그 1줄 찾기 200~250ms, 2026-12-25).
+ * 시험(floor.test)이 앱 역할로 이 질의의 계획을 본다
+ */
+export const STORE_READ_SQL = {
+  byRowId: `select ${STORE_COLS} from items where org_id = $1 and body_row_id = $2 and kind = any($3::text[])`,
+  byStoreIds: `select ${STORE_COLS} from items where org_id = $1 and ((id = any($2::text[]) and kind = any($3::text[])) or (body_row_id = any($2::text[]) and kind = any($4::text[])))`,
+  under: `select ${STORE_COLS} from items where org_id = $1 and kind = any($3::text[])
+             and (body_parent = $2 or body_doc = $2 or body_row_doc = $2 or (kind = $4 and scope_id = $2))`,
+} as const;
+
 export function door(sql: Sql, opts: DoorOpts = {}) {
   const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX, { of: itemsJsonChars, max: ITEMS_JSON_CACHE_CHARS });
   const pieces = itemPieces(async (org, ids) => asOrg(org, async (s) => ids
@@ -953,7 +966,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return asOrg(c.org, async (raw) => {
         const s = meter ? metered(raw, meter) : raw;
         const see = sees(c);
-        const cols = "id, kind, line, body, scope_id, rev";
+        const cols = STORE_COLS;
         // 문 열쇠는 그 문서와 바로 아래 행만 본다(부모 사슬 한 칸)
         const door = c.door;
         const inDoor = (r: { id: string; kind: string; body: unknown; scope_id: string | null }) => door === undefined || r.id === door || parentOfRow(r.kind, r.body, r.scope_id) === door;
@@ -968,12 +981,12 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           item: (id) => one(`select ${cols} from items where org_id = $1 and id = $2`, [c.org, id]),
           // 원천 id: 항목 id 그대로가 먼저, 아니면 의도 항목의 원천 행 id(몸의 row.id)
           byStoreId: async (id) => (await one(`select ${cols} from items where org_id = $1 and id = $2 and kind = any($3::text[])`, [c.org, id, DOC_ITEM_KINDS]))
-            ?? one(`select ${cols} from items where org_id = $1 and body->'row'->>'id' = $2 and kind = any($3::text[])`, [c.org, id, INTENT_ITEM_KINDS]),
+            ?? one(STORE_READ_SQL.byRowId, [c.org, id, INTENT_ITEM_KINDS]),
           itemsOf: async (ids) => (ids.length ? out(await s.query<Row>(`select ${cols} from items where org_id = $1 and id = any($2::text[])`, [c.org, [...ids]])) : []),
           byStoreIds: async (ids) => {
             if (!ids.length) return [];
             const rows = out(await s.query<Row>(
-              `select ${cols} from items where org_id = $1 and ((id = any($2::text[]) and kind = any($3::text[])) or (body->'row'->>'id' = any($2::text[]) and kind = any($4::text[])))`,
+              STORE_READ_SQL.byStoreIds,
               [c.org, [...ids], DOC_ITEM_KINDS, INTENT_ITEM_KINDS]));
             // byStoreId와 같은 차례: 항목 id가 맞는 것이 먼저, 아니면 의도 항목의 원천 행 id
             const byId = new Map(rows.filter((r) => DOC_ITEM_KINDS.includes(r.kind)).map((r) => [r.id, r] as const));
@@ -981,8 +994,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
             return ids.flatMap((id) => { const r = byId.get(id) ?? byRow.get(id); return r ? [r] : []; });
           },
           under: async (parent) => out(await s.query<Row>(
-            `select ${cols} from items where org_id = $1 and kind = any($3::text[])
-             and (body->>'parent' = $2 or body->>'doc' = $2 or body->'row'->>'doc' = $2 or (kind = $4 and scope_id = $2))`, [c.org, parent, DOC_ITEM_KINDS, MEMORY_KIND])),
+            STORE_READ_SQL.under, [c.org, parent, DOC_ITEM_KINDS, MEMORY_KIND])),
           docs: async () => out(await s.query<Row>(`select ${cols} from items where org_id = $1 and kind = any($2::text[])`, [c.org, DOC_ITEM_KINDS])),
           links: async (from) => {
             if (!from.length) return [];
@@ -1306,7 +1318,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           .map((r): DbDoc => ({ id: r.id, title: r.line, fields: (r.fields as { name?: unknown }[]).flatMap((f) => (typeof f?.name === "string" ? [f.name] : [])) }))
           .filter((d) => isInbox(d) || isProjectList(d));
         const rows = docs.length ? (await s.query<{ id: string; line: string; scope_id: string | null; doc: string; values: unknown }>(
-          "select id, line, scope_id, body->>'doc' as doc, body->'values' as values from items where org_id = $1 and body->>'doc' = any($2::text[])", [c.org, docs.map((d) => d.id)]))
+          "select id, line, scope_id, body->>'doc' as doc, body->'values' as values from items where org_id = $1 and body_doc = any($2::text[])", [c.org, docs.map((d) => d.id)]))
           .filter((r) => see(r.id, r.scope_id))
           .map((r): DbRow => ({ id: r.id, doc: r.doc, title: r.line, values: r.values && typeof r.values === "object" ? r.values as Record<string, unknown> : {} })) : [];
         return { o, ms, items, docs, rows };

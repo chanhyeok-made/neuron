@@ -1,6 +1,6 @@
 /** 바닥의 DB 막음: 행 보안이 조직 하나만 보게 하고, 모든 표가 그 아래에 있다 @intent principle:meta.check-over-memory@1 */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { door } from "./door";
+import { door, STORE_READ_SQL } from "./door";
 import { migrate } from "./migrate";
 import type { Sql } from "./ports";
 import { ENGINES } from "../scenarios/engines";
@@ -11,7 +11,7 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
     const p = await engine.open();
     owner = p.owner;
     close = p.close;
-    expect(await migrate(owner)).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql", "004_member_numbers.sql", "005_link_order.sql", "006_org_name.sql", "007_invites.sql", "008_render_days.sql", "009_lifecycle_sweep.sql", "010_erase_org.sql", "011_bundles.sql", "012_bundle_receipts.sql", "013_render_fills.sql", "014_emer_org.sql", "015_proposal_maker.sql", "016_item_orgs.sql", "017_item_orgs_read.sql", "018_orgs_owner_read.sql", "019_item_changes_by_number.sql", "020_door_keys.sql", "021_item_body_paths.sql"]);
+    expect(await migrate(owner)).toEqual(["001_floor.sql", "002_links.sql", "003_policies.sql", "004_member_numbers.sql", "005_link_order.sql", "006_org_name.sql", "007_invites.sql", "008_render_days.sql", "009_lifecycle_sweep.sql", "010_erase_org.sql", "011_bundles.sql", "012_bundle_receipts.sql", "013_render_fills.sql", "014_emer_org.sql", "015_proposal_maker.sql", "016_item_orgs.sql", "017_item_orgs_read.sql", "018_orgs_owner_read.sql", "019_item_changes_by_number.sql", "020_door_keys.sql", "021_item_body_paths.sql", "022_item_body_columns.sql"]);
     // 여러 번 돌려도 같다
     expect(await migrate(owner)).toEqual([]);
     // 표마다 조직 id와 행 보안(주인도 따름)을 슈퍼유저일 때 읽어 둔다
@@ -80,6 +80,32 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
     });
     it("바뀐 기록은 덧붙이기만 한다(앱 역할은 고치거나 지우지 못한다)", async () => {
       await expect(app.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); await s.query("delete from item_changes"); })).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  // 행 보안 아래에서는 jsonb 함수(->>) 조건이 색인 조건이 못 되어 조직 항목을 모두 훑었다(021 색인이 운영에서 안 쓰임, 2026-12-25)
+  // 운영과 같은 진짜 Postgres에서만 본다: PGlite는 앱을 연 뒤 세션 역할이 앱이라 통계(analyze)를 못 모아 계획이 판정을 못 가른다
+  describe.skipIf(engine.name === "pglite")("바닥: 원천 읽기는 앱 역할로도 색인으로 찾는다", () => {
+    // 계획이 색인을 고를 만큼 행을 채우고 통계를 모은다(빈 표면 어느 길이든 싸서 판정이 안 갈린다)
+    beforeAll(async () => {
+      await app.tx(async (s) => {
+        await s.query("select set_config('neuron.org', 'org-a', true)");
+        await s.query(`insert into items(org_id, id, kind, line, body) select 'org-a', 'plan:' || g, case when g % 3 = 0 then 'doc' else 'rule' end, '',
+          jsonb_build_object('row', jsonb_build_object('id', 'r' || g, 'doc', 'x' || (g % 400)), 'parent', 'p' || (g % 300), 'doc', 'q' || (g % 500)) from generate_series(1, 5000) g`);
+      });
+      await owner.exec("analyze items");
+    });
+    const planOf = (text: string, params: unknown[]) => app.tx(async (s) => {
+      await s.query("select set_config('neuron.org', 'org-a', true)");
+      return (await s.query<{ "QUERY PLAN": string }>(`explain ${text}`, params)).map((r) => r["QUERY PLAN"]).join("\n");
+    });
+    it.each([
+      ["byRowId", ["org-a", "r1", ["rule"]]],
+      ["byStoreIds", ["org-a", ["r1", "d1"], ["doc"], ["rule"]]],
+      ["under", ["org-a", "d1", ["doc"], "memory"]],
+    ] as const)("%s: 몸의 길이 거름이 아니라 색인 조건이다", async (name, params) => {
+      const plan = await planOf(STORE_READ_SQL[name], [...params]);
+      expect(plan).toMatch(/Index Cond: .*body_(row_id|parent|doc|row_doc)/);
     });
   });
 });
