@@ -721,6 +721,25 @@ describe("세우기(prepare): 지시 글은 커밋하지 않고 세울 때 원�
     await prepareProject(config, ports(fs, docs(2)), {});
     expect((await prepareProject(config, ports(fs, docs(2)), {})).changes).toEqual([]);
   });
+  it("봉인된 지시 글(자리가 세운 세션의 시작 훅): 지시 글은 쓰지도 걷지도 않고, 없으면 지을 글을 시작 글로만, 원천이 바뀌었으면 held로 알린다(전화 대화 0c15825ed44c7c5593cc 차례 1)", async () => {
+    const fs = memory();
+    await applyProject(config, ports(fs, docs(1)));
+    const placed = fs.all[CLAUDE_LOCAL]!;
+    // 원천이 판 2로 바뀌었다: 지시 글은 그대로 두고 알리기만, 다른 맥락(의도 사본)은 전처럼 세운다
+    const changed = await prepareProject(config, ports(fs, docs(2)), { harness: "claude-code", sealedInstructions: true });
+    expect([fs.all[CLAUDE_LOCAL], changed.held, changed.late]).toEqual([placed, [CLAUDE_LOCAL], undefined]);
+    expect(changed.changes.map((c) => c.path)).not.toContain(CLAUDE_LOCAL);
+    expect(changed.changes.map((c) => c.path)).toContain("intents/principles.md");
+    // 준비가 못 세워 없으면 쓰지 않고 지을 글을 시작 글로 싣는다
+    delete fs.all[CLAUDE_LOCAL];
+    const missing = await prepareProject(config, ports(fs, docs(2)), { harness: "claude-code", sealedInstructions: true });
+    expect([fs.all[CLAUDE_LOCAL], missing.held, missing.late?.map((c) => c.path)]).toEqual([undefined, undefined, [CLAUDE_LOCAL]]);
+    expect(missing.late?.[0]?.text).toContain("사실만 저장한다");
+    // 세션 프로젝트가 아닌 자리도 봉인된 지시 글은 걷지 않는다
+    fs.all[CLAUDE_LOCAL] = placed;
+    const other = await prepareProject(config, ports(fs, docs(2)), { project: "다른 프로젝트", harness: "claude-code", sealedInstructions: true });
+    expect([fs.all[CLAUDE_LOCAL], other.changes.map((c) => c.path).includes(CLAUDE_LOCAL)]).toEqual([placed, false]);
+  });
   it("세션 폴더가 자리 위면(저장소 여럿) 칸을 세션 폴더에 두고 부르며, 시작 글엔 펼친 글을 싣고, 세션 프로젝트가 아닌 자리는 세션 폴더의 칸을 걷지 않는다", async () => {
     const fs = memory();
     await applyProject(config, ports(fs, docs(1)));

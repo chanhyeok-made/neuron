@@ -92,7 +92,7 @@ async function hoistGrok(dispatcher) {
   const links = grokLinks();
   if (!links.ok) return links;
   say("Grok 훅에 기기 디스패처를 달았어요: " + to + " → " + dispatcher + " · 지시 글 링크: " + C.grok.links.map((l) => l.link).join("·"));
-  return { ok: true, sealed: [{ path: to, what: "Grok 훅(${PRODUCT} 훅 줄)" }, ...C.grok.links.map((l) => ({ path: join(root, l.link), what: "Grok rules 링크(${PRODUCT} 지시 글)" }))] };
+  return { ok: true, sealed: [{ path: to, what: "Grok 훅(${PRODUCT} 훅 줄)" }, ...C.grok.links.map((l) => ({ path: join(root, l.link), what: "Grok rules 링크(${PRODUCT} 지시 글)" })), { path: join(root, ${JSON.stringify(GROK_RULES_FILE)}), what: "Grok 지시 글(준비가 세움, 세션 안에서 다시 쓰지 않음)" }] };
 }
 // 링크는 자리 파일을 가리키는 상대 링크다(자리 폴더가 옮겨져도 맞다). 사람이 둔 같은 이름의 진짜 파일은 덮지 않고 멈춘다
 function grokLinks() {

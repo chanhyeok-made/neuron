@@ -51,7 +51,8 @@ export type InstallHooksJson =
       /** 요청한 판·정규화 경로·묶음 지문. 실행 환경은 전부 확인하고 sealed를 보호한다. */
       hookExecution?: { version: 1 | 2; directory: string; fingerprint: string; stateDirectory?: string };
       /**
-       * 세션이 쓰면 안 되는 파일(절대 경로, 심볼릭 링크는 풀지 않는다): install-hooks만 쓰고 세션 안 dna 명령은 쓰지 않는다.
+       * 세션이 쓰면 안 되는 파일(절대 경로, 심볼릭 링크는 풀지 않는다): 준비(prepare·install-hooks)만 쓰고 세션 안 dna 명령(시작 훅 포함)은 쓰지 않는다.
+       * 하네스마다 준비가 세우는 지시 글(CLAUDE.local.md·AGENTS.override.md 등, 사람이 커밋한 CLAUDE.md·AGENTS.md는 빼고)도 넣는다: 쓰기 가둠이나 불변 실행 묶음이 있는 세션의 시작 훅은 그 글을 다시 쓰지 않는다.
        * 이번에 쓰지 않고 둔 파일(같은 판이라 그대로 둔 디스패처 등)도 늘 넣는다. 공급자 모드의 생성 결선도 포함한다.
        * Codex config.toml은 자동 포함하지 않는다. 설치·신뢰 확인 뒤 실행 환경이 추가 보호할 수 있다(docs/hook-suppliers.md).
        */

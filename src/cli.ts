@@ -1044,7 +1044,9 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
       if (say) console.error(`훅 항목 처음 켜기 허락을 부탁하지 못했어요(다음 세션이 다시 해요): ${say}`);
     }
   }
-  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
+  // 자리가 세운 세션(쓰기 가둠·불변 실행 묶음)은 지시 글을 가두기 밖의 준비가 세우고 install-hooks --json이 봉인한다: 시작 훅은 지시 글을 다시 쓰지 않는다(전화 대화 0c15825ed44c7c5593cc 차례 1)
+  const sealedInstructions = has("hook") && read.kind === "ok" && !!(read.config.confinement || read.config.hookExecution);
+  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), sealedInstructions, hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
   let r: Awaited<ReturnType<typeof prepareProject>>;
   try {
     r = await prepareProject(config, { ...ports, files, ...(neuron ? { docs: (src: DocSourceConfig) => neuronPath(ports.docs(src), neuron) } : {}) }, session, tools());
@@ -1096,6 +1098,8 @@ if (cmd === "prepare") {
     // 넘긴 자리가 지금 원천으로 돌아갔거나 칸 값을 모르면(조정 답, 대화 63f5be317c5ed412f6fe 차례 90): 조용히 지금 길로 그리지 않는다
     r.skipped ? "" : drawSay(draw),
     r.partial ? `원천을 잠깐 못 읽어(네트워크) 지난번 세운 지시 글로 열렸어요. 원천의 지금 판이 아닐 수 있어요: ${r.partial.join("; ")}` : "",
+    // 봉인된 지시 글: 세션을 띄운 뒤 원천이 바뀌었다. 세션 안에서는 쓰지 않고 다음 준비가 받는다
+    r.held?.length ? `세션을 띄운 뒤 원천이 바뀌었어요: 지시 글(${r.held.join("·")})은 자리가 세워 세션 안에서 다시 쓰지 않아요. 다음 세션에서 받아요` : "",
     // 빠진 필수 부분: 저장소 없는 자리는 check를 돌지 않아 여기가 그 자리 세션이 아는 유일한 곳이다(전화 대화 de10ef847f9621bea87d)
     !r.skipped && fromSource.missing.length ? missingSay(fromSource.missing) : "",
   ].filter(Boolean);

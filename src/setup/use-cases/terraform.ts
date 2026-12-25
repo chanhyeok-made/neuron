@@ -169,6 +169,8 @@ export type PrepareResult = {
   cause?: ReadCause;
   /** 세운 맥락(3층 묶음)과 세션 하네스가 읽는 지시 글의 글자 수 */
   context?: { bundle: ContextBundle; chars: number };
+  /** 봉인된 지시 글(sealedInstructions) 가운데 원천과 달라졌지만 세션 안이라 다시 쓰지 않은 것: 다음 준비가 세운다 */
+  held?: string[];
 };
 
 /**
@@ -212,7 +214,11 @@ export async function sessionFileText(c: DnaConfig, p: Ports, path: string, harn
 /** 세우기 전에 원천 문서에 기대지 않는 바깥 받기를 미리 띄운다(prepare와 같은 모듈·같은 몫, facts warmFacts) */
 export const warmPrepare = (c: DnaConfig, p: Ports): void => warmFacts(c, p, MODULES, "session");
 
-export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"] }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
+/**
+ * sealedInstructions: 세운 지시 글을 자리(가두기 밖의 준비)가 세우고 세션 안에서는 쓰기를 막는다(install-hooks --json의 sealed, 전화 대화 0c15825ed44c7c5593cc 차례 1).
+ * 그러면 시작 훅은 지시 글을 쓰지도 걷지도 않는다: 없으면 지을 글을 시작 글(late)로만 싣고, 달라졌으면 held로 알린다(다음 준비가 받는다)
+ */
+export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
   if (session.bad) return { problems: [session.bad], changes: [] };
   const problems = problemsOf(c, tools);
   if (problems.length) return { problems, changes: [] };
@@ -221,7 +227,8 @@ export async function prepareProject(c: DnaConfig, p: Ports, session: { project?
   if (session.project && session.project !== c.project.name) {
     // 맥락(지시 글·경로 규칙·의도 사본)만 걷는다. 지킴 장치(입구·훅)는 둔다: 이 자리 입구가 남의 세션의 고치기를 막는다(걷으면 자리가 지킴 없이 열린다, 2026-11-09 Mac Codex 시험)
     // 세션 폴더에 둔 칸(자리 밖)은 걷지 않는다: 세션 프로젝트의 자리도 같은 글이면 같은 파일을 부른다
-    const paths = [...new Set(compose(c, facts).edits.filter((e) => e.at === "session" && e.serves === "context" && !outsidePlace(e.path)).map((e) => e.path))].filter((path) => p.files.read(path) !== null);
+    const sealed = new Set(session.sealedInstructions ? instructionFilesOf(c, undefined, facts.harness) : []);
+    const paths = [...new Set(compose(c, facts).edits.filter((e) => e.at === "session" && e.serves === "context" && !outsidePlace(e.path) && !sealed.has(e.path)).map((e) => e.path))].filter((path) => p.files.read(path) !== null);
     for (const path of paths) p.files.remove(path);
     return { problems: [], changes: paths.map((path) => ({ path, by: ["prepare"], what: ["세션 프로젝트가 아닌 자리의 맥락 걷기"], kind: "delete" as const, drift: "warn" as const, executable: false, text: "" })), skipped: `이 세션의 프로젝트는 ${session.project}예요(이 자리는 ${c.project.name})` };
   }
@@ -262,17 +269,23 @@ export async function prepareProject(c: DnaConfig, p: Ports, session: { project?
   // 못 읽은 문서 자신의 사본은 모듈이 고치기를 내지 않아 여기서 보이지 않는다(전과 같이 남는다, 작업 문서 64f8ef4b 11-21). 세션 폴더에 둔 칸(자리 밖)은 남의 자리도 부르니 둔다
   const kept = rebuild ? new Set(compose(c, facts, modules).edits.filter(inScope("session")).map((e) => e.path)) : sessionPaths;
   const stale = [...sessionPaths].filter((path) => !kept.has(path) && !outsidePlace(path) && p.files.read(path) !== null).map((path) => ({ path, by: ["prepare"], what: ["원천을 못 읽어 뺀 몫의 지난 글 걷기"], kind: "delete" as const, drift: "warn" as const, executable: false, text: "" }));
-  const changes = (!rebuild && failed.length ? planned.filter((ch) => ch.kind === "create" && !instructions.includes(ch.path)) : [...planned, ...stale]).filter((ch) => !(session.hookExecution || session.contextOnly) || contexts.has(ch.path));
+  const all = (!rebuild && failed.length ? planned.filter((ch) => ch.kind === "create" && !instructions.includes(ch.path)) : [...planned, ...stale]).filter((ch) => !(session.hookExecution || session.contextOnly) || contexts.has(ch.path));
+  // 봉인된 지시 글은 쓰지 않는다(쓰면 가두기가 EPERM으로 막는다). 처음 짓는 것은 시작 글로만 싣게 글을 쥐고, 고치거나 걷을 것은 held로 알린다
+  const sealedOut = session.sealedInstructions ? all.filter((ch) => instructions.includes(ch.path)) : [];
+  const changes = all.filter((ch) => !sealedOut.includes(ch));
+  const unwritten = new Map(sealedOut.filter((ch) => ch.kind === "create").map((ch) => [ch.path, ch.text]));
+  const held = sealedOut.filter((ch) => ch.kind !== "create").map((ch) => ch.path);
   for (const ch of changes) if (ch.kind === "delete") p.files.remove(ch.path); else p.files.write(ch.path, ch.text, { executable: ch.executable });
   const reads = new Set(session.harness ? instructionFilesFor(c, session.harness) : []);
   // 하네스는 세션을 열 때 지시 파일을 읽는다: 이번에 처음 세운 것은 못 읽었다. 저장소 위에서 뜬 세션(unread, boot가 밝힌다)은 이 자리 지시 파일을 하나도 읽지 않았으니
   // 바뀌었든 아니든 지금 글을 모두 싣는다(Codex 클라우드는 캐시에 남은 옛 지시 파일을 두고 이 길로 지금 판을 받는다, 2026-11-08)
-  const created = new Set(changes.filter((ch) => ch.kind === "create").map((ch) => ch.path));
+  const created = new Set([...changes.filter((ch) => ch.kind === "create").map((ch) => ch.path), ...unwritten.keys()]);
   // 지시 파일이 부르는 파일(세션 폴더의 칸)까지 펼친다: 시작 글은 하네스가 @줄을 풀지 않고, 잰 크기도 실리는 글 전체다
-  const loaded = (path: string) => loadedFrom(path, p.files.read).map((x) => x.text).join("\n\n");
-  const late = [...reads].filter((path) => session.unread || created.has(path)).flatMap((path) => (p.files.read(path) === null ? [] : [{ path, text: loaded(path) }]));
-  const chars = [...(reads.size ? reads : instructions)].reduce((n, path) => n + (p.files.read(path) === null ? 0 : loaded(path).length), 0);
-  return { problems: why ? [why] : [], changes, ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), context: { bundle: plan.context, chars } };
+  const readNow = (path: string) => unwritten.get(path) ?? p.files.read(path);
+  const loaded = (path: string) => loadedFrom(path, readNow).map((x) => x.text).join("\n\n");
+  const late = [...reads].filter((path) => session.unread || created.has(path)).flatMap((path) => (readNow(path) === null ? [] : [{ path, text: loaded(path) }]));
+  const chars = [...(reads.size ? reads : instructions)].reduce((n, path) => n + (readNow(path) === null ? 0 : loaded(path).length), 0);
+  return { problems: why ? [why] : [], changes, ...(held.length ? { held } : {}), ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), context: { bundle: plan.context, chars } };
 }
 
 /** 이 선언의 하네스가 읽는 지시 글 가운데 자리에 생긴 것(init 끝 말이 만들지 않은 파일을 읽으라 하지 않게) */

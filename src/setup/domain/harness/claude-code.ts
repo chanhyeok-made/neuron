@@ -332,7 +332,7 @@ async function hoistClaude(dispatcher) {
     writeFileSync(to, JSON.stringify(deviceSettingsOf(user, dispatcher, "claude-code", claudeDeviceLinesOf(C.claudeEvents, ${JSON.stringify(CLAUDE_ALWAYS_EVENTS)}, repoHooksOf(CLAUDE_CODE.repoHooks), user), ${DISPATCH_TIMEOUT}), null, 2) + "\\n");
   } catch (e) { return { ok: false, why: "사용자 설정에 쓰지 못했어요(" + (e?.code ?? e) + "): " + to }; }
   say("Claude 사용자 설정에 기기 디스패처를 달았어요: " + to + " → " + dispatcher);
-  return { ok: true, sealed: [{ path: to, what: "claude-code 사용자 설정(${PRODUCT} 훅 줄)" }] };
+  return { ok: true, sealed: [{ path: to, what: "claude-code 사용자 설정(${PRODUCT} 훅 줄)" }, { path: join(root, ${JSON.stringify(CLAUDE_LOCAL)}), what: "claude-code 지시 글(준비가 세움, 세션 안에서 다시 쓰지 않음)" }] };
 }
 // 시작 때(기다리는 줄) 이 자리 훅 표가 기기 줄에 덮이나 본다(claudeUncovered): hoist하지 않은 자리(설정 스크립트 뒤에 클론됨)면 줄을 다시 달고 그렇다고 한 번 싣는다.
 // Claude는 세션을 열 때 훅 설정을 읽으니 다시 단 줄은 다음 세션부터 돈다. 쓰지 못하면(가둔 설정 폴더 등) 그렇다고만 싣는다

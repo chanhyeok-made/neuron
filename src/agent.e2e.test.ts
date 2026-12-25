@@ -739,7 +739,8 @@ process.exit(2);
     expect(asJson.code, asJson.err).toBe(0);
     const j = JSON.parse(asJson.out.trim());
     expect([asJson.out.trim().split("\n").length, j.ok, j.harnesses]).toEqual([1, true, ["claude-code"]]);
-    expect(j.sealed.map((x: { path: string }) => x.path).sort()).toEqual([join(iso, "claude", "settings.json"), join(iso, "dna", "dispatch.mjs"), join(iso, "dna", "places.json")].sort());
+    // 준비가 세우는 지시 글(CLAUDE.local.md)도 싣는다: 세션 안 시작 훅은 그 글을 다시 쓰지 않는다(전화 대화 0c15825ed44c7c5593cc 차례 1)
+    expect(j.sealed.map((x: { path: string }) => x.path).sort()).toEqual([join(iso, "claude", "settings.json"), join(iso, "dna", "dispatch.mjs"), join(iso, "dna", "places.json"), join(r.root, "CLAUDE.local.md")].sort());
     expect(asJson.err).toContain("기기 디스패처");
     // 같은 판인데 글이 다른 디스패처(판 줄을 둔 채 고친 것)는 다음 install-hooks가 덮어쓴다. 더 높은 판은 그대로 둔다
     const dispatchAt = join(iso, "dna", "dispatch.mjs"), real = readFileSync(dispatchAt, "utf8");

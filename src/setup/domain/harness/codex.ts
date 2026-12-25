@@ -204,7 +204,7 @@ async function hoistCodex(dispatcher) {
     say("Codex 훅에 기기 디스패처를 달았어요: " + to + " → " + dispatcher + " (" + trust.info + ")");
     parentAgents();
     // config.toml은 자동 포함하지 않는다. 설치·신뢰 확인 뒤 실행 환경의 추가 보호는 가능하다(docs/hook-suppliers.md).
-    return { ok: true, sealed: [{ path: to, what: "codex 훅(${PRODUCT} 훅 줄)" }, ...(C.hookSuppliers ? [C.codexHooksFile, C.codexDispatcher].map((p) => ({ path: codeAt(p), what: "승인한 공급자 Codex 결선" })) : [])] };
+    return { ok: true, sealed: [{ path: to, what: "codex 훅(${PRODUCT} 훅 줄)" }, { path: join(root, ${JSON.stringify(AGENTS_OVERRIDE)}), what: "codex 지시 글(준비가 세움, 세션 안에서 다시 쓰지 않음)" }, ...(C.hookSuppliers ? [C.codexHooksFile, C.codexDispatcher].map((p) => ({ path: codeAt(p), what: "승인한 공급자 Codex 결선" })) : [])] };
   }
   return { ok: false, why: "Codex 훅 자리 어디에도 쓰지 못했어요" };
 }

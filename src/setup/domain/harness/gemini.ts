@@ -95,7 +95,7 @@ async function hoistGemini(dispatcher) {
     writeFileSync(to, JSON.stringify(next, null, 2) + "\\n");
   } catch (e) { return { ok: false, why: "Gemini 설정에 쓰지 못했어요(" + (e?.code ?? e) + "): " + to }; }
   say("Gemini 설정에 기기 디스패처를 달았어요: " + to + " → " + dispatcher + " · 지시 글: " + C.gemini.rulesFile);
-  return { ok: true, sealed: [{ path: to, what: "Gemini 사용자 설정(${PRODUCT} 훅 줄·지시 글 이름)" }] };
+  return { ok: true, sealed: [{ path: to, what: "Gemini 사용자 설정(${PRODUCT} 훅 줄·지시 글 이름)" }, { path: join(root, C.gemini.rulesFile), what: "Gemini 지시 글(준비가 세움, 세션 안에서 다시 쓰지 않음)" }] };
 }
 // 이 자리 훅 돌리기: Gemini 때를 Claude 모양 때로 옮겨 이 자리 gemini 훅 표(gemini 어댑터가 세운다)에서 맞는 훅을 이 자리에서 돌린다(훅에는 옮긴 때 이름으로 넘긴다).
 // Gemini는 기다리는 줄만 부르니 비동기 훅은 여기서 떼어 돌린다. 표를 못 읽으면 끝까지 돌지 못한 한 줄로 센다(시작 훅 증거가 거저 나오지 않게, contracts/start-proof).

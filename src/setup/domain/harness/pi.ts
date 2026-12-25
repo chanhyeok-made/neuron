@@ -236,7 +236,7 @@ async function hoistPi(dispatcher) {
     writeFileSync(loader, piLoaderOf(body));
   } catch (e) { return { ok: false, why: "pi 확장을 두지 못했어요(" + (e?.code ?? e) + "): " + loader }; }
   say("pi 확장을 달았어요: " + loader + " → " + body + " → " + dispatcher);
-  return { ok: true, sealed: [{ path: loader, what: "pi 확장 싣개" }, { path: body, what: "pi 확장 본문" }] };
+  return { ok: true, sealed: [{ path: loader, what: "pi 확장 싣개" }, { path: body, what: "pi 확장 본문" }, { path: join(root, ${JSON.stringify(AGENTS_OVERRIDE)}), what: "pi 지시 글(준비가 세움, 세션 안에서 다시 쓰지 않음)" }] };
 }
 // 이 자리 훅 돌리기: 이 자리 pi 훅 표(.dna/pi-hooks.json, pi 어댑터가 세운다)에서 이 이벤트·도구에 맞는 훅을 이 자리에서 돌린다. 비동기 훅은 확장이 떼어 부른 쪽(bg)에서만.
 // 표를 못 읽으면 끝까지 돌지 못한 한 줄로 센다(시작 훅 증거가 거저 나오지 않게, contracts/start-proof)
