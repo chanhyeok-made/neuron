@@ -45,6 +45,11 @@ export type StartProof = {
   session?: string;
   /** 끝까지 돈 기다리는 시작 훅 수(0 이상: 훅이 없는 자리는 0) */
   hooks: number;
+  /**
+   * 자리의 시작 훅을 부르지 않고 기기 디스패처가 낸 증거면 그 까닭(없으면 자리 입구가 시작 훅을 돌리고 낸 증거). "keep-place": 세션 설정이 keepPlace인데
+   * 자리 입구가 keepPlace를 끝까지 지킨다는 표시가 없어 시작 훅을 건너뛰었다(hooks는 0). 디스패처는 그대로 돌아 지킴 훅은 남는다(heldStartProofOf)
+   */
+  held?: "keep-place";
 };
 
 /** 훅 하나의 끝: 끝 코드(null은 시간 한도·신호로 끊김) */
@@ -71,6 +76,15 @@ export function startProofPath(value: string | undefined): string | null {
 export function startProofOf(p: { at: string; place: string; harness: string; source?: unknown; session?: unknown; hooks: number }): string {
   const proof = { format: 1, at: p.at, place: p.place, harness: p.harness, ...(typeof p.source === "string" && p.source ? { source: p.source } : {}), ...(typeof p.session === "string" && p.session ? { session: p.session } : {}), hooks: p.hooks }; // format은 START_PROOF_FORMAT와 같다(시험이 본다)
   return JSON.stringify(proof) + "\n";
+}
+
+/**
+ * 시작 훅을 건너뛴 증거 글(순수, 스스로 완결: 기기 디스패처에 옮겨 싣는다). keepPlace 세션에서 표시 없는 옛 입구의 시작 훅은 일터를 다시 써서 부르지 않는데,
+ * 띄운 쪽은 requires의 약속대로 증거를 기다려 열쇠를 막는다. 그래서 디스패처가 "훅은 달렸고 시작 훅은 keepPlace로 건너뛰었다"를 hooks 0과 held로 밝혀 쓴다.
+ * 디스패처가 이 호출 안에서 쓰니 차례(모델의 첫 응답 전)는 자리 입구가 쓴 증거와 같다. 부탁: 2026-12-25 전화 대화 7005a23f83fbdd1f6637 차례 25
+ */
+export function heldStartProofOf(p: { at: string; place: string; harness: string }): string {
+  return JSON.stringify({ format: 1, at: p.at, place: p.place, harness: p.harness, hooks: 0, held: "keep-place" }) + "\n"; // format은 START_PROOF_FORMAT와 같다(시험이 본다)
 }
 
 /** 증거 글 → 증거(순수, 띄운 쪽·시험이 읽는다). 모양이 틀리면 null(짐작하지 않는다) */

@@ -13,6 +13,7 @@ import { KEEP_PLACE_MARK, KEEP_PLACE_MARK_LINES, keepPlaceReadyOf, sessionConfig
 import { embedFunctions, embedValues, HOOK_RAW_GLOBAL, TAKE_NEW_ENV, type HarnessScript } from "./script";
 import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/dna-package";
+import { heldStartProofOf, START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, startProofPath } from "../../contracts/start-proof";
 
 /** 기기 dna 자리를 바꾸는 환경 변수(없으면 홈/.dna) */
 export const DEVICE_HOME_ENV = "DNA_HOME";
@@ -26,7 +27,7 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 31;
+export const DEVICE_DISPATCH_REV = 32;
 
 
 /** 자리 입구가 같은 프로세스에서 불려도 된다는 표시(입구 글에 든다, 0.663.0부터). 없으면 옛 판 자리로 보고 node를 띄워 부른다 */
@@ -152,12 +153,13 @@ export function deviceDispatcherScript(bound?: { place: string; entry: string })
 // ${PRODUCT}이 기기에 둔 훅 디스패처(손으로 고치지 않아요, install-hooks가 낮은 판이나 같은 판의 다른 글을 덮어써요): 하네스 사용자 설정의 ${PRODUCT} 훅이 부른다.
 // 세션 자리에서 ${PRODUCT} 자리를 찾아 자리마다 그 자리 입구를 그 자리 판으로 부르고 결과를 합친다. 저장소 파일은 자리 찾기 말고는 읽지 않는다
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { argv, env, execPath, stdout } from 'node:process';
 ${TAKE_NEW_ENV}
-${embedValues({ SESSION_CONFIG_ENV: "DNA_SESSION_CONFIG", PLACE_ENTRIES, HOOK_RAW_GLOBAL, KEEP_PLACE_MARK, KEEP_PLACE_MARK_LINES })}
-${embedFunctions([hookSuppliersProblem, sessionConfigOf, keepPlaceReadyOf, placeKeepHeld, placesOf, placeFileOf, placeCall, placeInline, pickHooks, placeLineIdle, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
+${embedValues({ SESSION_CONFIG_ENV: "DNA_SESSION_CONFIG", PLACE_ENTRIES, HOOK_RAW_GLOBAL, KEEP_PLACE_MARK, KEEP_PLACE_MARK_LINES, START_PROOF_ENV, START_OPEN_ENV, START_OPEN_WAIT_MS })}
+${embedFunctions([hookSuppliersProblem, sessionConfigOf, keepPlaceReadyOf, placeKeepHeld, startProofPath, heldStartProofOf, placesOf, placeFileOf, placeCall, placeInline, pickHooks, placeLineIdle, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
 const [harness = "", event = "", bg = ""] = argv.slice(2);
 let raw = "";
 try { raw = readFileSync(0, "utf8"); } catch {}
@@ -177,13 +179,33 @@ const outs = [];
 const outer = hookOuterOf(env, globalThis['performance'].timeOrigin, ${DISPATCH_TIMEOUT});
 // 자리가 일터에 아무것도 쓰지 말라고 했나(keepPlace): 표시 없는 옛 입구의 시작 훅은 건너뛰고, 부르는 입구의 git은 선택 잠금(색인 새로 쓰기)을 끈다
 const keep = cfg.kind === "ok" && cfg.config.keepPlace === true;
+// 시작 훅을 건너뛴 자리의 증거(contracts/start-proof heldStartProofOf): 띄운 쪽이 증거 자리를 주었으면 입구 대신 쓰고, 답 자리를 주었으면 열쇠가 열릴 때까지 상한까지 기다린다.
+// 증거 자리는 일터 밖(띄운 쪽 자리)이다. 쓰다 실패해도 세션을 막지 않는다(입구의 proveStart와 같은 차례)
+const proveHeld = async (place) => {
+  const p = startProofPath(env[START_PROOF_ENV]);
+  if (!p) return;
+  let proved = false;
+  try {
+    let root = place;
+    try { root = realpathSync(place); } catch {}
+    mkdirSync(dirname(p), { recursive: true });
+    const tmp = p + "." + globalThis['process'].pid + "." + globalThis['Date'].now() + ".tmp";
+    writeFileSync(tmp, heldStartProofOf({ at: new globalThis['Date']().toISOString(), place: root, harness }));
+    renameSync(tmp, p);
+    proved = true;
+  } catch {}
+  const open = startProofPath(env[START_OPEN_ENV]);
+  if (!proved || !open) return;
+  const until = globalThis['Date'].now() + START_OPEN_WAIT_MS;
+  while (!existsSync(open) && globalThis['Date'].now() < until) await new Promise((r) => globalThis['setTimeout'](r, 50));
+};
 const places = bound ? [bound.place] : placesOf(dir, cfg.kind === "ok" ? cfg.config.place : undefined, isPlace, children);
 for (const place of places) {
   const entry = bound ? bound.entry : entryOf(place);
   const entryText = entry ? read(entry) : null;
   const call = entry && placeCall(entry, entryText, harness, event, bg === "async");
   if (!call) continue;
-  if (placeKeepHeld(entryText, keep, event, keepPlaceReadyOf)) continue;
+  if (placeKeepHeld(entryText, keep, event, keepPlaceReadyOf)) { await proveHeld(place); continue; }
   // 이 줄에 고를 훅이 없으면 자리 입구(node)를 띄우지 않는다(자리 입구가 알린 훅 표로 본다)
   if (placeLineIdle(entryText, harness, event, bg === "async", input, (f) => read(place.replace(/\\/+$/, "") + "/" + f), pickHooks)) continue;
   const left = Math.round(outer - globalThis['Date'].now());

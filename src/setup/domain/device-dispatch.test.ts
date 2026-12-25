@@ -3,12 +3,13 @@
  * @guards src/setup/domain/device-dispatch.ts
  */
 import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
-import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { deviceHomeOf } from "./script";
+import { startProofRead } from "../../contracts/start-proof";
 import { DEVICE_DISPATCH_REV, deviceDispatcherScript, deviceRevOf, placeCall, placeKeepHeld, placesOf, placeTableLine } from "./device-dispatch";
 import type { HarnessScript } from "./script";
 
@@ -65,7 +66,8 @@ describe("기기 디스패처", () => {
     // 29: 세션 설정 읽기가 keepInstructions 칸(일터의 지시 글을 그대로 둠)을 안다(기기 디스패처의 동작은 같다, 2026-12-25)
     // 30: 세션 설정 읽기가 keepPlace 칸(일터 아래에 아무것도 쓰지 않음)을 안다(기기 디스패처의 동작은 같다, 2026-12-26)
     // 31: keepPlace 세션이면 표시(dna-keep-place) 없는 입구의 시작 훅을 부르지 않고, 부르는 입구의 git 선택 잠금을 끈다(2026-12-26)
-    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678", 31: "b79c55f2ae7fa399" } as Record<number, string>;
+    // 32: 그렇게 건너뛴 시작 훅의 증거(hooks 0, held keep-place)를 디스패처가 띄운 쪽 증거 자리에 쓰고 열쇠 답을 기다린다(2026-12-26)
+    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678", 31: "b79c55f2ae7fa399", 32: "aa0d90f913b2b4d5" } as Record<number, string>;
     expect(createHash("sha256").update(deviceDispatcherScript()).digest("hex").slice(0, 16), "글이 바뀌었으면 판을 올리고 여기 지문을 더해요").toBe(seen[DEVICE_DISPATCH_REV]);
   });
   it("자리를 차례로 부를 때 자리마다 새 한도를 주지 않고 이 줄의 기한 하나를 넘기며, 기한이 다 된 자리는 돌리지 않고 덧붙일 글로 알린다", () => {
@@ -171,6 +173,40 @@ describe("기기 디스패처", () => {
       const marked = snap();
       expect(run("grok", "SessionStart", true)).toBe("ran SessionStart");
       expect(snap()).toEqual(marked);
+    } finally { rmSync(w, { recursive: true, force: true }); }
+  });
+  it("keepPlace로 시작 훅을 건너뛴 자리도 띄운 쪽이 준 자리에 시작 증거(hooks 0, held keep-place)를 쓰고, 열쇠 답(_OPEN)이 생길 때까지 끝나지 않으며, 일터는 그대로다", async () => {
+    const w = mkdtempSync(join(tmpdir(), "dna-dispatch-held-"));
+    const boot = join(w, "dispatch.mjs");
+    writeFileSync(boot, deviceDispatcherScript());
+    const repo = join(w, "repo");
+    mkdirSync(join(repo, ".neuron"), { recursive: true });
+    // 표시 없는 옛 입구: 시작 훅이 불리면 일터에 쓰고 제 증거를 쓴다(불리지 않아야 한다)
+    writeFileSync(join(repo, ".neuron/agent.mjs"), `// dna-place-hooks\nimport { writeFileSync } from "node:fs";\nwriteFileSync(process.env.CLAUDE_PROJECT_DIR + "/start.md", "다시 씀");\nwriteFileSync(process.env.DNA_START_PROOF, "entry");\n`);
+    const proofDir = join(w, "attempt");
+    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [join(d, e.name), ...walk(join(d, e.name))] : [join(d, e.name)]));
+    const snap = () => Object.fromEntries([repo, ...walk(repo)].sort().map((f) => { const st = lstatSync(f); return [f, [st.mtimeMs, st.ctimeMs, st.ino, st.mode, st.size]]; }));
+    const start = (harness: string, n: number) => {
+      const proof = join(proofDir, `${n}.proof`), open = join(proofDir, `${n}.open`);
+      const child = spawn(process.execPath, [boot, harness, "SessionStart"], { cwd: repo, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: repo, DNA_HOME: w, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", keepPlace: true }), DNA_START_PROOF: proof, DNA_START_PROOF_OPEN: open }, stdio: ["pipe", "ignore", "ignore"] });
+      child.stdin.end(JSON.stringify({ cwd: repo, hook_event_name: "SessionStart", source: "startup" }));
+      const done = new Promise<number | null>((r) => child.on("exit", (c) => r(c)));
+      return { proof, open, done, exited: () => child.exitCode !== null };
+    };
+    const until = async (f: () => boolean) => { for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 25)); };
+    try {
+      const before = snap();
+      for (const [n, h] of ["grok", "claude-code"].entries()) {
+        const s = start(h, n);
+        await until(() => existsSync(s.proof));
+        expect(startProofRead(readFileSync(s.proof, "utf8"))).toMatchObject({ harness: h, hooks: 0, held: "keep-place" });
+        // 열쇠 답이 아직 없으니 끝나지 않는다(하네스가 모델을 부르기 전에 열쇠가 열린다)
+        await new Promise((r) => setTimeout(r, 300));
+        expect(s.exited()).toBe(false);
+        writeFileSync(s.open, "");
+        expect(await s.done).toBe(0);
+      }
+      expect(snap()).toEqual(before);
     } finally { rmSync(w, { recursive: true, force: true }); }
   });
   it("keepPlace 건너뛰기 판정: keepPlace 세션의 시작 훅이고 입구 표시가 yes가 아닐 때만", () => {
