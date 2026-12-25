@@ -369,7 +369,7 @@ function guard() {}
 // 이 자리의 세션 시작 기준(바뀌어 있던 파일): 자리를 적은 줄이 먼저, 예전 판이 적은 자리 없는 줄은 그다음
 function startedOf(lines) { const s = lines.filter((l) => l.t === "started" && Array.isArray(l.dirty)); return s.find((l) => l.root === root) ?? s.find((l) => !l.root); }
 const workLines = () => (read(workPath()) ?? "").split("\\n").flatMap((l) => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } });
-function gitChanged(dir = root) { try { return changedOfStatus(execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })); } catch { return []; } }
+function gitChanged(dir = root) { try { return changedOfStatus(execFileSync("git", ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })); } catch { return []; } }
 // 기한 안에서 여러 자리를 함께 본다(끝 훅): 차례로 동기로 돌면 자리가 많을 때(예: 61곳에 4초) 훅 한도를 넘어 끊긴다(2026-12-01 자리 실측: 10초 한도에 ETIMEDOUT).
 // ms 안에 답하지 않은 자리는 null(모른다: 짐작하지 않고 그 자리는 넘어간다)
 function gitChangedWithin(dirs, ms) {
@@ -378,7 +378,7 @@ function gitChangedWithin(dirs, ms) {
     const finish = (v) => { if (over) return; over = true; clearTimeout(t); done(v); };
     // 기한에 끊고 바로 넘어간다: 자식의 자손이 출력을 쥐고 있어도 닫힘을 기다리지 않는다
     const t = later(() => { try { p.kill("SIGKILL"); } catch {} finish(null); }, ms);
-    const p = spawn("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: dir, stdio: ["ignore", "pipe", "ignore"] });
+    const p = spawn("git", ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], { cwd: dir, stdio: ["ignore", "pipe", "ignore"] });
     p.stdout.setEncoding("utf8").on("data", (d) => (out += d));
     p.on("error", () => finish(null));
     p.on("close", (code) => finish(code === 0 ? changedOfStatus(out) : null));

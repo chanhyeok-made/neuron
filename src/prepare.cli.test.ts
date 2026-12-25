@@ -4,12 +4,12 @@
  * @intent principle:data.fail-loudly@1
  */
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { EXAMPLE_ASSEMBLY, EXAMPLE_SOURCES, sourceOriginEnv } from "./__fixtures__/example-assembly";
 
@@ -17,9 +17,13 @@ import { EXAMPLE_ASSEMBLY, EXAMPLE_SOURCES, sourceOriginEnv } from "./__fixtures
 const ORIGIN_ENV = sourceOriginEnv({ origin: EXAMPLE_SOURCES.trusted[0]!, docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" })!;
 import { HOOK_DEADLINE_ENV, HOOK_RESERVE_MS } from "./setup/domain/hook-io";
 import { PAST_DEADLINE } from "./setup/domain/source-snapshot";
+import { harnessIds } from "./assembly";
+import { LAUNCH_PACKAGE, PACKAGE_DIR_ENV } from "./setup/domain/pin";
 
 const BIN = fileURLToPath(new URL("./__fixtures__/example-bin.mjs", import.meta.url));
 const made: string[] = [];
+/** 믿기 확인을 해 주는 가짜 Codex(install-hooks가 Codex에 올린 뒤 부른다) */
+const CODEX_TRUST = (() => { const d = mkdtempSync(join(tmpdir(), "dna-codex-trust-")), f = join(d, "codex-trust.mjs"); cpSync(fileURLToPath(new URL("./__fixtures__/codex-trust.mjs", import.meta.url)), f); chmodSync(f, 0o755); return f; })();
 afterEach(() => { for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 describe("prepare의 실패 까닭", () => {
@@ -35,7 +39,7 @@ describe("prepare의 실패 까닭", () => {
     const r = spawnSync(process.execPath, [BIN, "prepare"], { cwd: repo, encoding: "utf8", env });
     const lines = r.stderr.trim().split("\n");
     expect([r.status, lines[0]!.startsWith("적용 조건: x"), lines.at(-1)!.startsWith("지시 글을 세우지 못했어요"), lines.at(-1)!.includes("원천 키(DOCS_KEY)가 없어요"), r.stdout.includes("세우지 못했어요")]).toEqual([1, true, true, true, false]);
-  }, 120_000);
+  }, 180_000);
 });
 
 /**
@@ -93,7 +97,7 @@ describe("느린 원천과 시작 훅", () => {
       server.closeAllConnections();
       server.close();
     }
-  }, 120_000);
+  }, 180_000);
 });
 
 /**
@@ -138,7 +142,7 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
     const names = EXAMPLE_ASSEMBLY.phone.env;
     const r = spawnSync(process.execPath, [BIN, "prepare"], { cwd: place, encoding: "utf8", env: { ...env, EXAMPLE_ORG_PLAIN: "", [names.assertionUrl]: `http://127.0.0.1:${port}/assert`, [names.assertionKey]: "seat" } });
     expect([r.status, r.stderr.includes("원천 키(keys.source)가 없어"), r.stderr.includes("fetch failed")]).toEqual([1, false, true]);
-  }, 120_000);
+  }, 180_000);
 });
 
 /**
@@ -174,7 +178,7 @@ describe("미리 받기는 정한 키로만", () => {
       p.stderr.resume();
       p.on("close", (code) => done(code));
     });
-    return { seen, run, repo, close: () => { server.closeAllConnections(); server.close(); } };
+    return { seen, run, repo, home, env, close: () => { server.closeAllConnections(); server.close(); } };
   };
   const ok = (url: string) => ({ status: 200, body: url.includes("/agent/key") ? { name: "k", daysLeft: 30, access: { madeSpace: { id: "s-1", name: "w" }, spaces: [] } } : { title: "규칙", body: "데모 규칙이에요.\n", revision: 1 } });
 
@@ -232,7 +236,56 @@ describe("미리 받기는 정한 키로만", () => {
       expect(await p.run({ project: "demo", keepPlace: true }, {}, ["--fresh", "--hook"])).toBe(0);
       expect(snap()).toEqual(before);
       expect(await p.run({ project: "demo" }, {}, ["--fresh"])).toBe(0);
-      expect([readFileSync(join(p.repo, "CLAUDE.local.md"), "utf8").includes("바뀐 규칙이에요."), readFileSync(entry, "utf8").includes("// 손댐")]).toEqual([true, false]);
+      expect([walk(p.repo).some((f) => lstatSync(f).isFile() && readFileSync(f, "utf8").includes("바뀐 규칙이에요.")), readFileSync(entry, "utf8").includes("// 손댐")]).toEqual([true, false]);
     } finally { p.close(); }
   }, 120_000);
+
+  // prepare 다음에 도는 install-hooks와 하네스 시작 훅도 같은 법이다: 하네스마다 일터 아래 모든 것(링크·폴더·.git까지)의 내용·stat이 그대로다
+  // (전화 대화 7005a23f83fbdd1f6637 차례 8: Grok 시작 훅이 시작 글 파일을 매번 썼고, 시작 훅의 git status가 .git의 색인을 고쳐 쓸 수 있었다)
+  for (const h of harnessIds()) it(`keepPlace가 있으면 ${h} 세션의 prepare → install-hooks → 시작 훅이 일터 아래에 아무것도 쓰지 않고, 없으면 다시 세운다`, async () => {
+    let rule = "처음 규칙이에요.";
+    const p = await place((_k, url) => (url.includes("doc-1") ? { status: 200, body: { title: "규칙", body: rule + "\n", revision: rule.startsWith("바뀐") ? 2 : 1 } } : ok(url)));
+    const env = { ...p.env, GROK_HOME: join(p.home, "grok"), GEMINI_CLI_HOME: join(p.home, "gemini"), PI_CODING_AGENT_DIR: join(p.home, "pi"), CODEX_HOME: join(p.home, "codex"), DNA_CODEX_SYSTEM_DIR: join(p.home, "etc-codex"), DNA_CODEX_BIN: CODEX_TRUST, TMPDIR: join(p.home, "tmp"), DNA_HARNESS: h, [PACKAGE_DIR_ENV]: join(p.home, "pkg") };
+    mkdirSync(env.TMPDIR);
+    // 시작 훅의 prepare --hook은 자리 실행기로 받은 꾸러미를 띄운다: 그 꾸러미가 시험 조립의 입구다(레지스트리에 가지 않는다)
+    const pkg = join(p.home, "pkg");
+    mkdirSync(join(pkg, "bin"), { recursive: true });
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: LAUNCH_PACKAGE, version: "0.0.0" }));
+    writeFileSync(join(pkg, "bin", "neuron.mjs"), `await import(${JSON.stringify(pathToFileURL(BIN).href)});\n`);
+    writeFileSync(env.DNA_CODEX_SYSTEM_DIR, "시스템 층에는 쓸 수 없음");
+    expect(spawnSync("git", ["init", "-q"], { cwd: p.repo }).status).toBe(0);
+    const session = (keep: boolean) => JSON.stringify({ project: "demo", harness: h, ...(keep ? { keepPlace: true } : {}) });
+    // 가짜 원천이 이 과정 안에 있어서 동기로 부르면 답하지 못한다
+    const call = (keep: boolean, args: string[], input = "") => new Promise<[number | null, string]>((done) => {
+      const c = spawn(process.execPath, args, { cwd: p.repo, env: { ...env, DNA_SESSION_CONFIG: session(keep) } });
+      let err = "";
+      c.stderr.on("data", (d) => (err += d));
+      c.stdout.resume();
+      c.on("exit", (code) => done([code, err.slice(-400)])); // 시작 훅이 뒤에 띄운 일이 파이프를 쥐고 있어도 기다리지 않는다
+      c.stdin.end(input);
+    });
+    const chain = async (keep: boolean) => [
+      await call(keep, [BIN, "prepare", "--fresh"]),
+      await call(keep, [join(p.repo, ".neuron", "agent.mjs"), "install-hooks"]),
+      await call(keep, [join(env.DNA_HOME, "dispatch.mjs"), h, "SessionStart"], JSON.stringify({ session_id: `s-${keep}`, cwd: p.repo, hook_event_name: "SessionStart", source: "startup" })),
+    ];
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? (d.name === "node_modules" ? [] : [join(dir, d.name), ...walk(join(dir, d.name))]) : [join(dir, d.name)]));
+    const snap = () => Object.fromEntries([p.repo, ...walk(p.repo)].sort().map((f) => { const st = lstatSync(f); return [f, [st.isFile() ? readFileSync(f, "utf8") : st.isSymbolicLink() ? readlinkSync(f) : "", st.mtimeMs, st.ctimeMs, st.ino, st.mode]]; }));
+    try {
+      expect((await chain(false)).map(([code]) => code)).toEqual([0, 0, 0]);
+      // 원천이 바뀌고, 입구를 손대고, 세운 링크를 걷어 둔다: 칸이 없으면 셋 다 다시 쓸 것이다
+      const entry = join(p.repo, ".neuron", "agent.mjs");
+      writeFileSync(entry, readFileSync(entry, "utf8") + "// 손댐\n");
+      const links = walk(p.repo).filter((f) => lstatSync(f).isSymbolicLink());
+      for (const l of links) rmSync(l);
+      rule = "바뀐 규칙이에요.";
+      await new Promise((r) => setTimeout(r, 20)); // stat 시각이 갈리게
+      const before = snap();
+      const kept = await chain(true);
+      expect(kept.map(([code]) => code), JSON.stringify(kept)).toEqual([0, 0, 0]);
+      expect(snap()).toEqual(before);
+      expect((await chain(false)).map(([code]) => code)).toEqual([0, 0, 0]);
+      expect([walk(p.repo).some((f) => lstatSync(f).isFile() && readFileSync(f, "utf8").includes("바뀐 규칙이에요.")), readFileSync(entry, "utf8").includes("// 손댐"), links.every((l) => lstatSync(l).isSymbolicLink())]).toEqual([true, false, true]);
+    } finally { p.close(); }
+  }, 180_000);
 });

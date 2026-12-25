@@ -89,20 +89,25 @@ async function hoistGrok(dispatcher) {
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, JSON.stringify(deviceSettingsOf(user, dispatcher, "grok", C.grok.events.map((event) => ({ event, bg: false })), C.grok.timeout), null, 2) + "\\n");
   } catch (e) { return { ok: false, why: "Grok 훅 자리에 쓰지 못했어요(" + (e?.code ?? e) + "): " + to }; }
-  const links = grokLinks();
+  const links = grokLinks(grokKeepPlace());
   if (!links.ok) return links;
   say("Grok 훅에 기기 디스패처를 달았어요: " + to + " → " + dispatcher + " · 지시 글 링크: " + C.grok.links.map((l) => l.link).join("·"));
+  if (links.held.length) say("세션 설정이 일터에 쓰지 말라고 해서(keepPlace) " + links.held.join("·") + "을 이 세션에서 두지 않았어요. 다음 세션에서 받아요");
   return { ok: true, sealed: [{ path: to, what: "Grok 훅(${PRODUCT} 훅 줄)" }, ...C.grok.links.map((l) => ({ path: join(root, l.link), what: "Grok rules 링크(${PRODUCT} 지시 글)" })), { path: join(root, ${JSON.stringify(GROK_RULES_FILE)}), what: "Grok 지시 글(준비가 세움, 세션 안에서 다시 쓰지 않음)" }] };
 }
-// 링크는 자리 파일을 가리키는 상대 링크다(자리 폴더가 옮겨져도 맞다). 사람이 둔 같은 이름의 진짜 파일은 덮지 않고 멈춘다
-function grokLinks() {
+// 세션 설정이 일터 아래에 아무것도 쓰지 말라고 했나(keepPlace, contracts/session-config): 자리의 run_outside 허락이 일터 지문(ignore된 파일의 stat까지)에 묶여 있다
+function grokKeepPlace() { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" && r.config.keepPlace === true; }
+// 링크는 자리 파일을 가리키는 상대 링크다(자리 폴더가 옮겨져도 맞다). 사람이 둔 같은 이름의 진짜 파일은 덮지 않고 멈춘다.
+// keep(keepPlace)이면 판정은 그대로 하고 쓰기만 뺀다: 바꿀 것(exclude 줄·링크)은 held로 돌려준다(exclude가 일터 밖이어도 같은 법으로 둔다)
+function grokLinks(keep) {
+  const held = [];
   let exclude;
   try { exclude = resolve(root, execFileSync("git", ["rev-parse", "--git-path", "info/exclude"], { cwd: root, encoding: "utf8" }).trim()); }
   catch (e) { return { ok: false, why: "이 저장소의 git exclude 자리를 찾지 못했어요(" + (e?.code ?? e) + "): Grok rules 링크를 커밋에서 뺄 수 없어 두지 않았어요" }; }
   try {
     mkdirSync(dirname(exclude), { recursive: true });
     const had = read(exclude), next = grokExcludeOf(had, C.grok.links.map((l) => l.link));
-    if (next !== (had ?? "")) writeFileSync(exclude, next);
+    if (next !== (had ?? "")) { if (keep) held.push(exclude); else writeFileSync(exclude, next); }
   } catch (e) { return { ok: false, why: "git exclude에 쓰지 못했어요(" + (e?.code ?? e) + "): " + exclude }; }
   for (const l of C.grok.links) {
     const link = join(root, l.link), target = relative(dirname(link), join(root, l.to));
@@ -111,12 +116,13 @@ function grokLinks() {
     if (had && !had.isSymbolicLink()) return { ok: false, why: "같은 이름의 파일이 있어 Grok rules 링크를 두지 않았어요(지우지 않았어요): " + link };
     try {
       if (had && readlinkSync(link) === target) continue;
+      if (keep) { held.push(l.link); continue; }
       if (had) rmSync(link);
       mkdirSync(dirname(link), { recursive: true });
       symlinkSync(target, link);
     } catch (e) { return { ok: false, why: "Grok rules 링크를 두지 못했어요(" + (e?.code ?? e) + "): " + link }; }
   }
-  return { ok: true };
+  return { ok: true, held };
 }
 // 이 자리 훅 돌리기: 이 자리 grok 훅 표(.dna/grok-hooks.json, grok 어댑터가 세운다)에서 이 이벤트·도구에 맞는 훅을 이 자리에서 돌린다.
 // Grok은 기다리는 줄만 부르니(bg 없음) 비동기 훅은 여기서 떼어 돌린다. 표를 못 읽으면 끝까지 돌지 못한 한 줄로 센다(시작 훅 증거가 거저 나오지 않게, contracts/start-proof).
@@ -144,8 +150,10 @@ function runGrok(event, bg) {
   if (event === "SessionStart" && !bg) grokStart(outs);
   return outs;
 }
-// 시작 글 파일 쓰기: 훅들의 글을 합친 것(mergeHookOutputs)의 덧붙일 글. 못 쓰면 막지 않고 stderr로 알린다(시작 훅 증거·다른 훅 글은 그대로)
+// 시작 글 파일 쓰기: 훅들의 글을 합친 것(mergeHookOutputs)의 덧붙일 글. 못 쓰면 막지 않고 stderr로 알린다(시작 훅 증거·다른 훅 글은 그대로).
+// 세션 설정이 일터에 쓰지 말라고 했으면(keepPlace) 쓰지 않고 그렇다고 알린다: 이 세션의 Grok은 지난 시작 글 파일을 그대로 읽는다
 function grokStart(outs) {
+  if (grokKeepPlace()) { stderr.write("세션 설정이 일터에 쓰지 말라고 해서(keepPlace) Grok 시작 글 파일을 이 세션에서 다시 쓰지 않았어요: " + at(C.grok.startFile) + "\\n"); return; }
   let text = "";
   try { const o = JSON.parse(mergeHookOutputs("SessionStart", outs) ?? "null"); text = o?.hookSpecificOutput?.additionalContext ?? o?.systemMessage ?? ""; } catch {}
   try { mkdirSync(dirname(at(C.grok.startFile)), { recursive: true }); writeFileSync(at(C.grok.startFile), text ? text + "\\n" : ""); }
