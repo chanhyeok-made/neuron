@@ -201,11 +201,17 @@ const copyFiles = () => { try { return readdirSync(at(C.intentDir)).filter((n) =
 const copies = () => copyFiles().map((p) => read(at(p)) ?? "");
 const origin = () => { try { return execFileSync("git", ["remote", "get-url", "origin"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch { return null; } };
 // 저장소 이름은 사건을 찍을 때만 git에 묻고, 한 번 물은 값은 같은 자리의 자식 입구에 물린다(훅 한 번에 git이 입구마다 뜨던 것, 2026-12-20)
+// 세션이 있으면 세션마다 자리별로 한 번만 묻는다: 기기 임시 폴더의 세션 파일에 적어 두고 다음 훅이 읽는다(훅마다 git remote가 뜨던 것, 설계 8c8464b4 걸음 5 결과)
+const repoSeenPath = () => (session ? join(tmpdir(), C.sessionDir, "repo-" + sessionStateName(session)) : null);
 const repoOf = () => {
   if (env.GITHUB_REPOSITORY) return env.GITHUB_REPOSITORY;
   const [place, seen] = (env.DNA_REPO_SEEN ?? "").split("\\n");
   if (place === root && seen) return seen;
-  const r = repoOfUrl(origin()) || "unknown";
+  const p = repoSeenPath();
+  let known = {};
+  try { const j = p ? JSON.parse(read(p) ?? "null") : null; if (j && typeof j === "object" && !Array.isArray(j)) known = j; } catch {}
+  const r = typeof known[root] === "string" && known[root] ? known[root] : repoOfUrl(origin()) || "unknown";
+  if (p && known[root] !== r) { try { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, JSON.stringify({ ...known, [root]: r })); } catch {} }
   env.DNA_REPO_SEEN = root + "\\n" + r;
   return r;
 };

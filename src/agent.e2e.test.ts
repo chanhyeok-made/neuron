@@ -363,6 +363,10 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     mkdirSync(bin, { recursive: true });
     writeFileSync(join(bin, "node"), `#!/bin/sh\necho "$@" >> "${log}"\nexec "${real}" "$@"\n`);
     chmodSync(join(bin, "node"), 0o755);
+    // git remote는 세션마다 자리별로 한 번만 뜬다(설계 8c8464b4 걸음 5 결과: 모든 때에 한 번씩 떴다): 같은 세션의 훅 열둘을 지나도 한 번
+    const gitLog = join(parent, "git.log"), realGit = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+    writeFileSync(join(bin, "git"), `#!/bin/sh\necho "$@" >> "${gitLog}"\nexec "${realGit}" "$@"\n`);
+    chmodSync(join(bin, "git"), 0o755);
     // 모든 node(절대 경로로 뜬 것까지)는 --require로 센다: 디스패처가 자리 입구를 따로 띄우면 "agent.mjs hooks" 줄이 남는다(설계 8c8464b4 걸음 6c, 디스패처 하나에 node 2개였다)
     const every = join(parent, "every.log"), counter = join(parent, "count.cjs");
     writeFileSync(counter, `require("fs").appendFileSync(${JSON.stringify(every)}, process.argv.slice(1).join(" ") + "\\n");\n`);
@@ -401,6 +405,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
       counts.push(readFileSync(log, "utf8").split("\n").filter(Boolean).length);
     }
     expect(new Set(counts).size, JSON.stringify(counts)).toBe(1);
+    expect(readFileSync(gitLog, "utf8").split("\n").filter((l) => l.startsWith("remote ")), "git remote").toHaveLength(1);
     // 세션 프록시가 있으면 입구가 스스로 한 번 다시 뜬다(PROXY_RESPAWN): 같은 프로세스에서 불렸어도 넘겨받은 훅 입력을 그 자식에게 넘겨 판정이 그대로 돈다
     rmSync(spool, { force: true });
     spawnSync("sh", ["-c", cmd("PostToolUse", false)], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, HTTPS_PROXY: "http://127.0.0.1:9" }, input: JSON.stringify({ session_id: "proxy", cwd: a, tool_name: "Edit", tool_input: { file_path: join(a, "x.ts") } }), encoding: "utf8" });
