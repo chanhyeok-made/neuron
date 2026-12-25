@@ -19,6 +19,9 @@
 
 - `readCallObservation`: 원본 HTTP 본문 Uint8Array를 엄격 UTF-8·중복 키·v1 envelope 검사 후 정규화하고 SHA256을 계산한다. 성공은 `{ok:true,event,canonicalJson,canonicalPayloadSha256}`, 실패는 `{ok:false,reason}`이다. JSON body parser 전에 부른다. 인증·scope·수신 시각·보존 정책은 구현 소유자의 몫이다. event는 읽기 전용으로 취급하고 저장/멱등 비교에는 반환한 canonicalJson/해시를 쓴다.
 - `CallObservationRead`, `CallObservationEvent`, `CallObservationProblem`: 위 입력 문의 결과·검증한 사건·오류 종류. `invalid-utf8`, `invalid-json`, `duplicate-key`, `invalid-envelope`는 원문/키/비밀을 포함하지 않는다. hookId/event/signal/errorCode 식별자는 비지 않은 ASCII 영숫자·밑줄·점·하이픈이며 phase별 필수 칸 외에는 거절한다.
+- `keepPlaceReadyAt`: 자리 폴더(placeDir)의 입구를 `PLACE_ENTRIES` 차례로 골라 읽기만 하고, keepPlace로 띄워도 시작 훅까지 일터 아래에 아무것도 쓰지 않는 입구면 `"yes"`, 입구가 없거나 표시가 없으면(0.668.0 이하) `"unknown"`이다. unknown이면 자리는 keepPlace를 보내지 않는다.
+- `keepPlaceReadyOf`, `KEEP_PLACE_MARK`: 위 판정의 순수 부분(입구 글 또는 null → `"yes"`|`"unknown"`)과 표시 이름. 표시는 입구 첫머리 20줄 안의 `// dna-keep-place:` 줄이다.
+- `PLACE_ENTRIES`: 자리 입구 후보(새 것 먼저: `.neuron/agent.mjs`, `.dna/agent.mjs`). 기기 디스패처와 같은 차례다.
 
 한 줄에 이름 하나 이상과 뜻 한 줄이 있어요. 검사는 이 절의 `- ` 줄 맨 앞에 백틱으로 적은 이름만 세요.
 

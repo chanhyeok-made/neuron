@@ -19,6 +19,7 @@ import { HOOK_DEADLINE_ENV, HOOK_RESERVE_MS } from "./setup/domain/hook-io";
 import { PAST_DEADLINE } from "./setup/domain/source-snapshot";
 import { harnessIds } from "./assembly";
 import { LAUNCH_PACKAGE, PACKAGE_DIR_ENV } from "./setup/domain/pin";
+import { KEEP_PLACE_MARK, keepPlaceReadyOf } from "./contracts/session-config";
 
 const BIN = fileURLToPath(new URL("./__fixtures__/example-bin.mjs", import.meta.url));
 const made: string[] = [];
@@ -245,8 +246,7 @@ describe("미리 받기는 정한 키로만", () => {
   for (const h of harnessIds()) it(`keepPlace가 있으면 ${h} 세션의 prepare → install-hooks → 시작 훅이 일터 아래에 아무것도 쓰지 않고, 없으면 다시 세운다`, async () => {
     let rule = "처음 규칙이에요.";
     const p = await place((_k, url) => (url.includes("doc-1") ? { status: 200, body: { title: "규칙", body: rule + "\n", revision: rule.startsWith("바뀐") ? 2 : 1 } } : ok(url)));
-    const env = { ...p.env, GROK_HOME: join(p.home, "grok"), GEMINI_CLI_HOME: join(p.home, "gemini"), PI_CODING_AGENT_DIR: join(p.home, "pi"), CODEX_HOME: join(p.home, "codex"), DNA_CODEX_SYSTEM_DIR: join(p.home, "etc-codex"), DNA_CODEX_BIN: CODEX_TRUST, TMPDIR: join(p.home, "tmp"), DNA_HARNESS: h, [PACKAGE_DIR_ENV]: join(p.home, "pkg") };
-    mkdirSync(env.TMPDIR);
+    const env = { ...p.env, GROK_HOME: join(p.home, "grok"), GEMINI_CLI_HOME: join(p.home, "gemini"), PI_CODING_AGENT_DIR: join(p.home, "pi"), CODEX_HOME: join(p.home, "codex"), DNA_CODEX_SYSTEM_DIR: join(p.home, "etc-codex"), DNA_CODEX_BIN: CODEX_TRUST, TMPDIR: realpathSync(mkdtempSync(join(tmpdir(), "dna-keep-tmp-"))), DNA_HARNESS: h, [PACKAGE_DIR_ENV]: join(p.home, "pkg") };
     // 시작 훅의 prepare --hook은 자리 실행기로 받은 꾸러미를 띄운다: 그 꾸러미가 시험 조립의 입구다(레지스트리에 가지 않는다)
     const pkg = join(p.home, "pkg");
     mkdirSync(join(pkg, "bin"), { recursive: true });
@@ -279,6 +279,9 @@ describe("미리 받기는 정한 키로만", () => {
       const links = walk(p.repo).filter((f) => lstatSync(f).isSymbolicLink());
       for (const l of links) rmSync(l);
       rule = "바뀐 규칙이에요.";
+      // 띄우는 쪽은 일터 입구를 읽기만 해서 가른다: 이 판 입구는 yes, 표시가 없는 앞 판 입구·입구 없음은 모름(전화 대화 7005a23f83fbdd1f6637 차례 11)
+      const text = readFileSync(entry, "utf8");
+      expect([keepPlaceReadyOf(text), keepPlaceReadyOf(text.split("\n").filter((l) => !l.includes(KEEP_PLACE_MARK)).join("\n")), keepPlaceReadyOf(null)]).toEqual(["yes", "unknown", "unknown"]);
       await new Promise((r) => setTimeout(r, 20)); // stat 시각이 갈리게
       const before = snap();
       const kept = await chain(true);
@@ -286,6 +289,10 @@ describe("미리 받기는 정한 키로만", () => {
       expect(snap()).toEqual(before);
       expect((await chain(false)).map(([code]) => code)).toEqual([0, 0, 0]);
       expect([walk(p.repo).some((f) => lstatSync(f).isFile() && readFileSync(f, "utf8").includes("바뀐 규칙이에요.")), readFileSync(entry, "utf8").includes("// 손댐"), links.every((l) => lstatSync(l).isSymbolicLink())]).toEqual([true, false, true]);
-    } finally { p.close(); }
+    } finally {
+      p.close();
+      // 시작 훅이 뒤에 띄운 일은 시험이 끝난 뒤에도 TMPDIR에 쓸 수 있다: 그 폴더는 시험 폴더 밖에 두고 지우기는 할 수 있을 때만 한다
+      try { rmSync(env.TMPDIR, { recursive: true, force: true }); } catch { /* 늦게 쓰는 중이면 OS의 tmp 정리에 맡긴다 */ }
+    }
   }, 180_000);
 });

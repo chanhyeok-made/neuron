@@ -94,6 +94,20 @@ export type SessionConfig = {
   keepPlace?: true;
 };
 
+/**
+ * 자리 입구가 keepPlace를 끝까지 지킨다는 표시(입구 글 첫머리 줄 `// dna-keep-place: …`, 0.669.0부터): 이 표시가 있는 입구는 keepPlace 세션에서
+ * install-hooks와 하네스 훅(SessionStart 등)이 일터 아래에 아무것도 쓰지 않는다. keepPlace는 입구도 그대로 두므로 일터에 앞 판 입구가 남을 수 있다:
+ * 띄우는 쪽은 띄우기 전에 일터 입구(contracts/place의 PLACE_ENTRIES 가운데 있는 첫 것)를 읽기만 해서 가르고, 표시가 없으면(옛 판·입구 없음) 모름이라 keepPlace를 싣지 않는다
+ * (전화 대화 7005a23f83fbdd1f6637 차례 11)
+ */
+export const KEEP_PLACE_MARK = "dna-keep-place";
+/** 표시를 찾는 첫머리 줄 수 */
+export const KEEP_PLACE_MARK_LINES = 20;
+/** 이 일터 입구 글로 keepPlace가 시작 훅까지 일터를 그대로 두나(순수): 표시가 있으면 yes, 없으면(글 없음 포함) unknown */
+export function keepPlaceReadyOf(entryText: string | null): "yes" | "unknown" {
+  return entryText !== null && entryText.split("\n", KEEP_PLACE_MARK_LINES).some((l) => l.startsWith(`// ${KEEP_PLACE_MARK}:`)) ? "yes" : "unknown";
+}
+
 /** 뺄 부분 하나: part는 원천 부분 id(뺄 수 있나는 WAIVABLE_PARTS가 정한다), why는 까닭, approval은 허락 글 자리(<20자리 대화 id>#<차례>) */
 export type SessionWaive = { part: string; why: string; approval: string };
 

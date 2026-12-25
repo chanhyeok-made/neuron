@@ -49,7 +49,7 @@ import { DNA_CLI } from "../../contracts/cli";
 import { drawRuntime, neuronDrawConf } from "../domain/neuron-draw";
 import { NEURON_READ_MS } from "../domain/session-start";
 import { factsOfJson, FRESH_CONTEXT_STARTS, HARNESS_ENV, harnessOf, mergeResults, MOMENTS } from "../../contracts/harness";
-import { DEVICE_FOREIGN_CAP, SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
+import { DEVICE_FOREIGN_CAP, KEEP_PLACE_MARK, SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
 import { START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, START_PROOF_FUNCTIONS, START_PROOF_MARK } from "../../contracts/start-proof";
 import { START_LEDGER_ENV, START_WASTE_FUNCTIONS } from "../../contracts/start-waste";
 import { SAID_FUNCTIONS, SAID_VALUES } from "../../contracts/said";
@@ -152,6 +152,7 @@ function agentScript(c: DnaConfig, f: Facts): string {
 // ${PRODUCT}이 만든다${DNA_STAMP}. 고치지 말고 ${PRODUCT}을 고쳐요(자리를 세울 때 다시 만들어요)
 // ${PLACE_HOOKS_MARK}: 기기 디스패처가 이 자리 훅을 \`${PLACE_HOOKS_MODE} <하네스> <때> [async]\`로 부른다
 // ${PLACE_INLINE_MARK}: 기기 디스패처가 이 입구를 같은 프로세스에서 불러도 된다(argv·환경·cwd를 맞추고 훅 입력은 전역 ${HOOK_RAW_GLOBAL}으로 넘긴다)
+// ${KEEP_PLACE_MARK}: 세션 설정에 keepPlace가 있으면 이 입구(install-hooks·하네스 훅)는 일터 아래에 아무것도 쓰지 않는다(contracts/session-config)
 ${placeTableLine(assembly().harnesses.scripts)}// ${START_PROOF_MARK}: 띄운 쪽이 ${START_PROOF_ENV}(절대 경로)를 주면 이 자리 시작 훅이 끝까지 돌았을 때만 그 파일에 증거를 쓴다(contracts/start-proof)
 // 에이전트 입구: judge <지킴>(사실 → 결과) · show <id>(전문) · leak <규칙 id> --cause <까닭> [--at <샌 때>](샌 규칙) · review(돌아보기) · boot(저장소 밖에서 연 세션의 시작 훅) · hoist(설정 스크립트가 훅을 사용자 설정에 올림) · key(이 기기에 원천 키 파일을 둠). 훅: start · tool · stop · remind · loaded · edit · guard · paths.
 // 의존성 없이 돈다(새 세션엔 node_modules가 없다). 이름과 숫자만 남기고 코드·대화·명령 글은 남기지 않는다. 훅은 실패해도 조용히 끝낸다
