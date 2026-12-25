@@ -214,4 +214,25 @@ describe("미리 받기는 정한 키로만", () => {
       expect(readFileSync(file, "utf8")).toContain("바뀐 규칙이에요.");
     } finally { p.close(); }
   }, 120_000);
+
+  // 자리가 일터에 아무것도 쓰지 말라고 하면(keepPlace) 지시 글뿐 아니라 입구 같은 다른 산출물도 내용·stat(mtime·ctime·inode)을 그대로 둔다:
+  // run_outside 허락이 일터 지문(ignore된 파일의 stat까지)에 묶여 있다(전화 대화 7005a23f83fbdd1f6637 차례 1)
+  it("keepPlace가 있으면 원천이 바뀌고 산출물을 손대 두어도 일터 아래 모든 파일의 내용·stat이 그대로이고, 없으면 다시 쓴다", async () => {
+    let rule = "처음 규칙이에요.";
+    const p = await place((_k, url) => (url.includes("doc-1") ? { status: 200, body: { title: "규칙", body: rule + "\n", revision: rule.startsWith("바뀐") ? 2 : 1 } } : ok(url)));
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? (d.name === "node_modules" ? [] : walk(join(dir, d.name))) : [join(dir, d.name)]));
+    const snap = () => Object.fromEntries(walk(p.repo).sort().map((f) => { const st = statSync(f); return [f, [readFileSync(f, "utf8"), st.mtimeMs, st.ctimeMs, st.ino, st.mode]]; }));
+    try {
+      expect(await p.run({ project: "demo" }, {}, ["--fresh"])).toBe(0);
+      const entry = walk(p.repo).find((f) => f.endsWith("/agent.mjs"))!;
+      writeFileSync(entry, readFileSync(entry, "utf8") + "// 손댐\n");
+      rule = "바뀐 규칙이에요.";
+      const before = snap();
+      expect(await p.run({ project: "demo", keepPlace: true }, {}, ["--fresh"])).toBe(0);
+      expect(await p.run({ project: "demo", keepPlace: true }, {}, ["--fresh", "--hook"])).toBe(0);
+      expect(snap()).toEqual(before);
+      expect(await p.run({ project: "demo" }, {}, ["--fresh"])).toBe(0);
+      expect([readFileSync(join(p.repo, "CLAUDE.local.md"), "utf8").includes("바뀐 규칙이에요."), readFileSync(entry, "utf8").includes("// 손댐")]).toEqual([true, false]);
+    } finally { p.close(); }
+  }, 120_000);
 });

@@ -86,6 +86,12 @@ export type SessionConfig = {
    * (전화 대화 0c15825ed44c7c5593cc 차례 6)
    */
   keepInstructions?: true;
+  /**
+   * 일터(자리 폴더) 아래에 이 준비가 아무것도 쓰지 않는다: 지시 글뿐 아니라 입구(.neuron/agent.mjs)·훅·사본 등 준비가 세우는 모든 파일을 고치지도·새로 만들지도·같은 글로 다시 쓰지도·걷지도 않는다(내용·stat 모두).
+   * 판정(env·쓸 곳·봉인·조직 값)은 칸이 없을 때와 같이 다 하고, 달라진 것은 held로 알려 다음 준비가 받는다. 일터 밖(세션 폴더 칸 등)은 지금처럼 쓴다.
+   * 자리가 일터 지문에 묶인 허락(run_outside)을 쓰려고 앞 일터를 그대로 이어 받는 세션에 준다. keepInstructions를 품는다(전화 대화 7005a23f83fbdd1f6637 차례 1)
+   */
+  keepPlace?: true;
 };
 
 /** 뺄 부분 하나: part는 원천 부분 id(뺄 수 있나는 WAIVABLE_PARTS가 정한다), why는 까닭, approval은 허락 글 자리(<20자리 대화 id>#<차례>) */
@@ -184,10 +190,11 @@ export function sessionConfigOf(value: unknown): SessionConfigRead {
     if (typeof d.owner !== "string" || !/^[A-Za-z0-9]{1,64}$/.test(d.owner)) return { kind: "bad", reason: "said.owner는 대화의 사람 번호예요" };
   }
   if (o.keepInstructions !== undefined && o.keepInstructions !== true) return { kind: "bad", reason: "keepInstructions는 true만 받아요(새로 쓰려면 칸을 빼요)" };
-  const known = ["hookExecution", "hookSuppliers", "hookObservation", "projectId", "project", "harness", "place", "keys", "agentId", "tools", "when", "waive", "confinement", "said", "keepInstructions"];
+  if (o.keepPlace !== undefined && o.keepPlace !== true) return { kind: "bad", reason: "keepPlace는 true만 받아요(일터에 쓰려면 칸을 빼요)" };
+  const known = ["hookExecution", "hookSuppliers", "hookObservation", "projectId", "project", "harness", "place", "keys", "agentId", "tools", "when", "waive", "confinement", "said", "keepInstructions", "keepPlace"];
   const extra = Object.keys(o).filter((k) => !known.includes(k));
   if (extra.length) return { kind: "bad", reason: "모르는 칸: " + extra.join(", ") };
-  return { kind: "ok", config: { ...(o.hookExecution !== undefined ? { hookExecution: o.hookExecution as NonNullable<SessionConfig["hookExecution"]> } : {}), ...(o.hookSuppliers !== undefined ? { hookSuppliers: o.hookSuppliers as HookSuppliers } : {}), ...(o.hookObservation !== undefined ? { hookObservation: o.hookObservation as NonNullable<SessionConfig["hookObservation"]> } : {}), ...(typeof o.projectId === "string" ? { projectId: o.projectId.trim() } : {}), ...(typeof o.project === "string" ? { project: o.project.trim(), name: o.project.trim() } : {}), ...(o.harness ? { harness: o.harness as Harness } : {}), ...(o.place ? { place: String(o.place) } : {}), ...(keys ? { keys: keys as Record<string, string> } : {}), ...(o.agentId ? { agentId: o.agentId as string } : {}), ...(Array.isArray(o.tools) ? { tools: [...new Set(o.tools as string[])] } : {}), ...(Array.isArray(o.when) && o.when.length ? { when: [...new Set((o.when as string[]).map((w) => w.trim()))] } : {}), ...(Array.isArray(o.waive) ? { waive: (o.waive as SessionWaive[]).map((w) => ({ part: w.part, why: w.why.trim(), approval: w.approval.trim() })) } : {}), ...(o.confinement !== undefined ? { confinement: { version: 1 as const, by: String((o.confinement as { by: string }).by), write: [...(o.confinement as { write: string[] }).write] } } : {}), ...(o.said !== undefined ? { said: { version: 1 as const, file: String((o.said as { file: string }).file), owner: String((o.said as { owner: string }).owner) } } : {}), ...(o.keepInstructions === true ? { keepInstructions: true as const } : {}) } };
+  return { kind: "ok", config: { ...(o.hookExecution !== undefined ? { hookExecution: o.hookExecution as NonNullable<SessionConfig["hookExecution"]> } : {}), ...(o.hookSuppliers !== undefined ? { hookSuppliers: o.hookSuppliers as HookSuppliers } : {}), ...(o.hookObservation !== undefined ? { hookObservation: o.hookObservation as NonNullable<SessionConfig["hookObservation"]> } : {}), ...(typeof o.projectId === "string" ? { projectId: o.projectId.trim() } : {}), ...(typeof o.project === "string" ? { project: o.project.trim(), name: o.project.trim() } : {}), ...(o.harness ? { harness: o.harness as Harness } : {}), ...(o.place ? { place: String(o.place) } : {}), ...(keys ? { keys: keys as Record<string, string> } : {}), ...(o.agentId ? { agentId: o.agentId as string } : {}), ...(Array.isArray(o.tools) ? { tools: [...new Set(o.tools as string[])] } : {}), ...(Array.isArray(o.when) && o.when.length ? { when: [...new Set((o.when as string[]).map((w) => w.trim()))] } : {}), ...(Array.isArray(o.waive) ? { waive: (o.waive as SessionWaive[]).map((w) => ({ part: w.part, why: w.why.trim(), approval: w.approval.trim() })) } : {}), ...(o.confinement !== undefined ? { confinement: { version: 1 as const, by: String((o.confinement as { by: string }).by), write: [...(o.confinement as { write: string[] }).write] } } : {}), ...(o.said !== undefined ? { said: { version: 1 as const, file: String((o.said as { file: string }).file), owner: String((o.said as { owner: string }).owner) } } : {}), ...(o.keepInstructions === true ? { keepInstructions: true as const } : {}), ...(o.keepPlace === true ? { keepPlace: true as const } : {}) } };
 }
 
 /** 읽지 못한 세션 설정을 세션 시작에 알릴 글(조용히 건너뛰지 않는다). 읽었거나 없으면 undefined */

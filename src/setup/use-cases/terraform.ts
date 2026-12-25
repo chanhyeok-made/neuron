@@ -217,8 +217,9 @@ export const warmPrepare = (c: DnaConfig, p: Ports): void => warmFacts(c, p, MOD
 /**
  * sealedInstructions: 세운 지시 글을 자리(가두기 밖의 준비)가 세우고 세션 안에서는 쓰기를 막는다(install-hooks --json의 sealed, 전화 대화 0c15825ed44c7c5593cc 차례 1).
  * 그러면 시작 훅은 지시 글을 쓰지도 걷지도 않는다: 없으면 지을 글을 시작 글(late)로만 싣고, 달라졌으면 held로 알린다(다음 준비가 받는다)
+ * keepPlace: 지시 글만이 아니라 일터 아래의 모든 파일을 같은 법으로 둔다(판정은 그대로 하고 쓰기만 뺀다, 전화 대화 7005a23f83fbdd1f6637 차례 1)
  */
-export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
+export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean; keepPlace?: boolean }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
   if (session.bad) return { problems: [session.bad], changes: [] };
   const problems = problemsOf(c, tools);
   if (problems.length) return { problems, changes: [] };
@@ -229,6 +230,8 @@ export async function prepareProject(c: DnaConfig, p: Ports, session: { project?
     // 세션 폴더에 둔 칸(자리 밖)은 걷지 않는다: 세션 프로젝트의 자리도 같은 글이면 같은 파일을 부른다
     const sealed = new Set(session.sealedInstructions ? instructionFilesOf(c, undefined, facts.harness) : []);
     const paths = [...new Set(compose(c, facts).edits.filter((e) => e.at === "session" && e.serves === "context" && !outsidePlace(e.path) && !sealed.has(e.path)).map((e) => e.path))].filter((path) => p.files.read(path) !== null);
+    // keepPlace: 걷지 않고 걷을 것을 held로만 알린다
+    if (session.keepPlace) return { problems: [], changes: [], ...(paths.length ? { held: paths } : {}), skipped: `이 세션의 프로젝트는 ${session.project}예요(이 자리는 ${c.project.name})` };
     for (const path of paths) p.files.remove(path);
     return { problems: [], changes: paths.map((path) => ({ path, by: ["prepare"], what: ["세션 프로젝트가 아닌 자리의 맥락 걷기"], kind: "delete" as const, drift: "warn" as const, executable: false, text: "" })), skipped: `이 세션의 프로젝트는 ${session.project}예요(이 자리는 ${c.project.name})` };
   }
@@ -271,7 +274,8 @@ export async function prepareProject(c: DnaConfig, p: Ports, session: { project?
   const stale = [...sessionPaths].filter((path) => !kept.has(path) && !outsidePlace(path) && p.files.read(path) !== null).map((path) => ({ path, by: ["prepare"], what: ["원천을 못 읽어 뺀 몫의 지난 글 걷기"], kind: "delete" as const, drift: "warn" as const, executable: false, text: "" }));
   const all = (!rebuild && failed.length ? planned.filter((ch) => ch.kind === "create" && !instructions.includes(ch.path)) : [...planned, ...stale]).filter((ch) => !(session.hookExecution || session.contextOnly) || contexts.has(ch.path));
   // 봉인된 지시 글은 쓰지 않는다(쓰면 가두기가 EPERM으로 막는다). 처음 짓는 것은 시작 글로만 싣게 글을 쥐고, 고치거나 걷을 것은 held로 알린다
-  const sealedOut = session.sealedInstructions ? all.filter((ch) => instructions.includes(ch.path)) : [];
+  // keepPlace면 일터 아래의 모든 바꿈을 같은 법으로 둔다(일터 밖, 세션 폴더의 칸은 쓴다)
+  const sealedOut = session.keepPlace ? all.filter((ch) => !outsidePlace(ch.path)) : session.sealedInstructions ? all.filter((ch) => instructions.includes(ch.path)) : [];
   const changes = all.filter((ch) => !sealedOut.includes(ch));
   const unwritten = new Map(sealedOut.filter((ch) => ch.kind === "create").map((ch) => [ch.path, ch.text]));
   const held = sealedOut.filter((ch) => ch.kind !== "create").map((ch) => ch.path);

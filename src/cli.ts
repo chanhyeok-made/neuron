@@ -1047,7 +1047,9 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   // 자리가 세운 세션(쓰기 가둠·불변 실행 묶음)은 지시 글을 가두기 밖의 준비가 세우고 install-hooks --json이 봉인한다: 시작 훅은 지시 글을 다시 쓰지 않는다(전화 대화 0c15825ed44c7c5593cc 차례 1)
   // 자리가 일터를 그대로 이어 받으라고 한 세션(keepInstructions)은 가두기 밖의 준비도 지시 글을 그대로 둔다(전화 대화 0c15825ed44c7c5593cc 차례 6)
   const sealedInstructions = read.kind === "ok" && (read.config.keepInstructions === true || (has("hook") && !!(read.config.confinement || read.config.hookExecution)));
-  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), sealedInstructions, hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
+  // 자리가 일터에 아무것도 쓰지 말라고 한 세션(keepPlace): 판정은 다 하고 일터 아래 쓰기만 뺀다(전화 대화 7005a23f83fbdd1f6637 차례 1)
+  const keepPlace = read.kind === "ok" && read.config.keepPlace === true;
+  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), sealedInstructions: sealedInstructions || keepPlace, keepPlace, hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
   let r: Awaited<ReturnType<typeof prepareProject>>;
   try {
     r = await prepareProject(config, { ...ports, files, ...(neuron ? { docs: (src: DocSourceConfig) => neuronPath(ports.docs(src), neuron) } : {}) }, session, tools());
@@ -1100,7 +1102,7 @@ if (cmd === "prepare") {
     r.skipped ? "" : drawSay(draw),
     r.partial ? `원천을 잠깐 못 읽어(네트워크) 지난번 세운 지시 글로 열렸어요. 원천의 지금 판이 아닐 수 있어요: ${r.partial.join("; ")}` : "",
     // 봉인된 지시 글: 세션을 띄운 뒤 원천이 바뀌었다. 세션 안에서는 쓰지 않고 다음 준비가 받는다
-    r.held?.length ? `원천이 바뀌었지만 지시 글(${r.held.join("·")})은 이 세션에서 다시 쓰지 않아요(자리가 세운 세션이거나 일터를 그대로 이어 받는 세션). 다음 세션에서 받아요` : "",
+    r.held?.length ? `원천이 바뀌었지만 ${sessionRead.kind === "ok" && sessionRead.config.keepPlace ? "일터 파일" : "지시 글"}(${r.held.join("·")})은 이 세션에서 다시 쓰지 않아요(자리가 세운 세션이거나 일터를 그대로 이어 받는 세션). 다음 세션에서 받아요` : "",
     // 빠진 필수 부분: 저장소 없는 자리는 check를 돌지 않아 여기가 그 자리 세션이 아는 유일한 곳이다(전화 대화 de10ef847f9621bea87d)
     !r.skipped && fromSource.missing.length ? missingSay(fromSource.missing) : "",
   ].filter(Boolean);
