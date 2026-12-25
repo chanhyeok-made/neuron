@@ -268,6 +268,19 @@ export const SLOW_MS = 1000;
 export const slowLine = (method: string | undefined, path: string, status: number, ms: number, org: string | undefined, done: boolean, head?: number, steps: readonly (readonly [string, number])[] = [], pool?: PoolLoad, by?: string) =>
   `neuron: 느림 ${method ?? "?"} ${path} ${done ? status : "끊김"} ${Math.round(ms)}ms${head === undefined ? "" : ` 머리 ${Math.round(head)}ms`}${steps.map(([n, t]) => ` ${n} ${Math.round(t)}ms`).join("")}${pool ? ` 풀 대기 ${pool.waiting} 씀 ${pool.busy}` : ""}${org ? ` org=${org}` : ""}${by ? ` by=${by}` : ""}`;
 
+/**
+ * 이벤트 루프 막힘: every ms마다 깨는 타이머가 늦게 깬 만큼을 모두 더한다. 부름 동안 늘어난 양이 걸린 때에 가까우면 그 부름은 앱 계산(한 스레드)을 기다린 것이고, 작으면 DB·망을 기다린 것이다.
+ * 몰림 때 1줄 기본 키 찾기가 183~347ms로 잡혔는데 CPU 상한·노드 포화는 없었다(2026-12-25 infra, 이 둘을 로그로 가르려고 단다)
+ */
+export function loopLag(every = 10, now: () => number = () => performance.now()) {
+  let last = now();
+  let total = 0;
+  const tick = () => { const t = now(); total += Math.max(0, t - last - every); last = t; };
+  return { tick, total: () => total };
+}
+const lag = loopLag();
+setInterval(lag.tick, 10).unref();
+
 /** 데우기: 항목 목록 글을 짓고 gzip까지 해 둔다(부르는 길과 같은 사본에). 새 파드는 이것을 마친 뒤에 /healthz가 준비됨을 낸다 */
 export async function warmItems(d: Door): Promise<number> {
   const all = await d.warmItems();
@@ -283,6 +296,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
     const t0 = performance.now();
     // 이 프로세스가 부름 동안 쓴 CPU: 걸린 때에 가까우면 그동안 CPU가 꽉 차 차례를 기다린 것이다(DB가 아니라)
     const cpu0 = process.cpuUsage();
+    const lag0 = lag.total();
     // 받을 때의 풀 붐빔: 느린 부름이 DB 연결 차례를 기다렸나를 가린다(열쇠 단계가 저장보다 긴 느림이 한 파드에 몰렸다, 2026-12-20 10:34Z)
     const pool = load?.();
     let path = "?";
@@ -294,7 +308,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
     const step = async <T>(name: string, p: () => Promise<T>): Promise<T> => { const t = performance.now(); try { return await p(); } finally { steps.push([name, performance.now() - t]); } };
     const writeHead = res.writeHead;
     res.writeHead = function (this: ServerResponse, ...a: Parameters<ServerResponse["writeHead"]>) { head ??= performance.now() - t0; return writeHead.apply(this, a); } as ServerResponse["writeHead"];
-    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) { const u = process.cpuUsage(cpu0); log(slowLine(req.method, path, res.statusCode, ms, org, done, head, [...steps, ["CPU", (u.user + u.system) / 1000]], pool, by)); } };
+    const end = (done: boolean) => () => { const ms = performance.now() - t0; if (ms >= SLOW_MS) { const u = process.cpuUsage(cpu0); log(slowLine(req.method, path, res.statusCode, ms, org, done, head, [...steps, ["CPU", (u.user + u.system) / 1000], ["루프 막힘", lag.total() - lag0]], pool, by)); } };
     res.once("finish", end(true));
     res.once("close", () => { if (!res.writableFinished) end(false)(); });
     try {

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
 import type { AssertionCheck } from "./assertion";
 import { door } from "./door";
-import { httpServer, sharedLookups, slowLine } from "./http";
+import { httpServer, loopLag, sharedLookups, slowLine } from "./http";
 import type { IncomingMessage } from "node:http";
 import { migrate } from "./migrate";
 
@@ -119,7 +119,7 @@ describe("느린 부름 로그", () => {
     expect((await fetch(`${base}/v1/index?kind=x`, { headers: auth })).status).toBe(200);
     await new Promise((ok) => setTimeout(ok, 20));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^neuron: 느림 GET \/v1\/index\?kind=x 200 1\d{3}ms 머리 1\d{3}ms 열쇠 \d+ms CPU \d+ms org=org-a$/);
+    expect(lines[0]).toMatch(/^neuron: 느림 GET \/v1\/index\?kind=x 200 1\d{3}ms 머리 1\d{3}ms 열쇠 \d+ms CPU \d+ms 루프 막힘 \d+ms org=org-a$/);
     s.close();
     await p.close();
   }, 30_000);
@@ -127,6 +127,18 @@ describe("느린 부름 로그", () => {
   it("단계마다 든 때를 머리 뒤에 차례대로 적는다", () => {
     expect(slowLine("GET", "/v1/items", 200, 1266.4, "org-a", true, 1258.2, [["열쇠", 3.2], ["읽기", 240.6], ["압축", 1010]]))
       .toBe("neuron: 느림 GET /v1/items 200 1266ms 머리 1258ms 열쇠 3ms 읽기 241ms 압축 1010ms org=org-a");
+  });
+
+  it("루프 막힘은 타이머가 제때보다 늦게 깬 만큼만 더한다", () => {
+    let t = 0;
+    const l = loopLag(10, () => t);
+    t = 10; l.tick();
+    t = 20; l.tick();
+    expect(l.total()).toBe(0);
+    t = 320; l.tick();
+    t = 330; l.tick();
+    t = 345; l.tick();
+    expect(l.total()).toBe(295);
   });
 
   it("부른 쪽을 org 뒤에 적는다", () => {
