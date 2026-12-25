@@ -61,8 +61,8 @@ async function fakeServer() {
   const anthropic = (req: Record<string, unknown>, res: ServerResponse) => {
     const model = String(req.model ?? "m");
     const msgs = (req.messages ?? []) as { content: unknown }[];
-    const last = msgs[msgs.length - 1]?.content;
-    const answered = Array.isArray(last) && last.some((b) => (b as { type?: string }).type === "tool_result");
+    // 도구 결과를 이미 받았나는 대화 전체에서 본다: Claude Code 2.1.358부터 Stop 훅 글이 도구 결과 뒤에 따로 붙어(role system) 마지막 글만 보면 Read를 끝없이 다시 시켰다
+    const answered = msgs.some((m) => Array.isArray(m.content) && m.content.some((b) => (b as { type?: string }).type === "tool_result"));
     const start: [string, object] = ["message_start", { type: "message_start", message: { id: "msg_1", type: "message", role: "assistant", model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } }];
     if (action && req.tools && !answered) {
       const a = action;
