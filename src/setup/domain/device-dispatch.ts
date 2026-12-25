@@ -10,7 +10,7 @@ import { blockOf, DISPATCH_TIMEOUT, mergeHookOutputs, pickHooks } from "./hook-d
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";
 import { hookSuppliersProblem } from "../../contracts/hook-suppliers";
 import { sessionConfigOf } from "../../contracts/session-config";
-import { embedFunctions, embedValues, TAKE_NEW_ENV, type HarnessScript } from "./script";
+import { embedFunctions, embedValues, HOOK_RAW_GLOBAL, TAKE_NEW_ENV, type HarnessScript } from "./script";
 import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/dna-package";
 
@@ -26,8 +26,20 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 27;
+export const DEVICE_DISPATCH_REV = 28;
 
+
+/** 자리 입구가 같은 프로세스에서 불려도 된다는 표시(입구 글에 든다, 0.663.0부터). 없으면 옛 판 자리로 보고 node를 띄워 부른다 */
+export const PLACE_INLINE_MARK = "dna-place-inline";
+
+/**
+ * 자리 입구를 따로 띄우지 않고 이 프로세스에서 돌려도 되나(순수, 스스로 완결: 디스패처에 옮겨 싣는다). 부를 자리가 하나이고 그 입구가 표시(dna-place-inline)를 알릴 때만:
+ * 입구는 끝에 프로세스를 끝내고(exit) 제 결과를 직접 내므로, 결과를 합칠 자리가 둘 이상이면(위 폴더에서 뜬 세션) 띄운다.
+ * 디스패처마다 자리 입구 node가 하나 더 떠 디스패처 하나에 node 2개였다(2026-12-24 Mac 자리 재기, 설계 8c8464b4 걸음 5 결과)
+ */
+export function placeInline(entryText: string | null, places: number): boolean {
+  return places === 1 && entryText !== null && entryText.includes("// dna-place-inline:");
+}
 
 /** 자리 입구가 하네스마다 훅 표 파일을 알리는 표시(입구 글의 한 줄: `// dna-place-hook-table {"<하네스>":{"file":…,"always":[…]}}`) */
 export const PLACE_TABLE_MARK = "dna-place-hook-table";
@@ -131,10 +143,11 @@ export function deviceDispatcherScript(bound?: { place: string; entry: string })
 // 세션 자리에서 ${PRODUCT} 자리를 찾아 자리마다 그 자리 입구를 그 자리 판으로 부르고 결과를 합친다. 저장소 파일은 자리 찾기 말고는 읽지 않는다
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { argv, env, execPath, stdout } from 'node:process';
 ${TAKE_NEW_ENV}
-${embedValues({ SESSION_CONFIG_ENV: "DNA_SESSION_CONFIG", PLACE_ENTRIES })}
-${embedFunctions([hookSuppliersProblem, sessionConfigOf, placesOf, placeFileOf, placeCall, pickHooks, placeLineIdle, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
+${embedValues({ SESSION_CONFIG_ENV: "DNA_SESSION_CONFIG", PLACE_ENTRIES, HOOK_RAW_GLOBAL })}
+${embedFunctions([hookSuppliersProblem, sessionConfigOf, placesOf, placeFileOf, placeCall, placeInline, pickHooks, placeLineIdle, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
 const [harness = "", event = "", bg = ""] = argv.slice(2);
 let raw = "";
 try { raw = readFileSync(0, "utf8"); } catch {}
@@ -152,7 +165,8 @@ const outs = [];
 // 이 줄의 기한: 하네스는 이 줄을 ${DISPATCH_TIMEOUT}초에 끊는다(사용자 설정에 단 한도, 하네스 공통 한 값). 자리들을 차례로 부르니 자리마다 새 한도를 주지 않고
 // 이 줄의 기한을 넘긴다: 자리 입구는 그 안에서 훅마다 제 한도와 이 기한 가운데 먼저 오는 것까지 돌린다(hookRunOf). 자리가 둘이면 Stop 한도 합(자리마다 240초)이 줄 한도를 넘었다
 const outer = hookOuterOf(env, globalThis['performance'].timeOrigin, ${DISPATCH_TIMEOUT});
-for (const place of (bound ? [bound.place] : placesOf(dir, cfg.kind === "ok" ? cfg.config.place : undefined, isPlace, children))) {
+const places = bound ? [bound.place] : placesOf(dir, cfg.kind === "ok" ? cfg.config.place : undefined, isPlace, children);
+for (const place of places) {
   const entry = bound ? bound.entry : entryOf(place);
   const entryText = entry ? read(entry) : null;
   const call = entry && placeCall(entry, entryText, harness, event, bg === "async");
@@ -161,7 +175,17 @@ for (const place of (bound ? [bound.place] : placesOf(dir, cfg.kind === "ok" ? c
   if (placeLineIdle(entryText, harness, event, bg === "async", input, (f) => read(place.replace(/\\/+$/, "") + "/" + f), pickHooks)) continue;
   const left = Math.round(outer - globalThis['Date'].now());
   if (left <= 0) { outs.push({ code: null, out: hookSkippedOutput(event, "자리 " + place), err: "" }); continue; }
-  const r = spawnSync(execPath, call, { cwd: place, env: { ...env, CLAUDE_PROJECT_DIR: place, DNA_HARNESS: harness, DNA_SESSION_DIR: dir, DNA_HOOK_DEADLINE: String(Math.round(outer)) }, input: raw, encoding: "utf8", timeout: left, maxBuffer: 1 << 24 });
+  const placeEnv = { CLAUDE_PROJECT_DIR: place, DNA_HARNESS: harness, DNA_SESSION_DIR: dir, DNA_HOOK_DEADLINE: String(Math.round(outer)) };
+  // 자리가 하나이고 입구가 같은 프로세스에서 돌 수 있으면 node를 더 띄우지 않는다: 입구가 제 결과를 내고 프로세스를 끝낸다(placeInline)
+  if (placeInline(entryText, places.length)) {
+    Object.assign(env, placeEnv);
+    globalThis['process'].argv = [execPath, entry, ...call.slice(1)];
+    globalThis[HOOK_RAW_GLOBAL] = raw;
+    globalThis['process'].chdir(place);
+    await import(pathToFileURL(entry).href);
+    globalThis['process'].exit(0);
+  }
+  const r = spawnSync(execPath, call, { cwd: place, env: { ...env, ...placeEnv }, input: raw, encoding: "utf8", timeout: left, maxBuffer: 1 << 24 });
   outs.push({ code: r.status, out: String(r.stdout ?? ""), err: String(r.stderr ?? "") });
 }
 const o = mergeHookOutputs(event, outs);

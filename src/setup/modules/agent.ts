@@ -28,14 +28,14 @@ import { shellCommandOf, shq } from "../domain/shell";
 import { hoistFree, hoistSkipOf } from "../domain/hook-settings";
 import { blockOf, blockedHooks, hookIdOf, hookWavesOf, inputPrintOf, judgedOf, mergeHookOutputs, pickHooks, windowStartText } from "../domain/hook-dispatch";
 import { HOOK_SHADOW_FILE } from "../domain/hook-items";
-import { DEVICE_DISPATCH_FILE, DEVICE_DISPATCH_REV, deviceCommand, deviceDispatcherScript, deviceRevOf, deviceSettingsOf, PLACE_HOOKS_MARK, PLACE_HOOKS_MODE, placeTableLine } from "../domain/device-dispatch";
+import { DEVICE_DISPATCH_FILE, DEVICE_DISPATCH_REV, deviceCommand, deviceDispatcherScript, deviceRevOf, deviceSettingsOf, PLACE_HOOKS_MARK, PLACE_HOOKS_MODE, PLACE_INLINE_MARK, placeTableLine } from "../domain/device-dispatch";
 import { CLAUDE_EVENTS } from "../domain/hook-settings";
 import type { Facts } from "../domain/facts";
 import type { DnaModule } from "../domain/module";
 import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
 import { SELFTEST_ENV } from "../../contracts/selftest";
-import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, TAKE_NEW_ENV, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
+import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, TAKE_NEW_ENV, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, HOOK_RAW_GLOBAL, wireFunctions, wireRuntime } from "../domain/script";
 import { builtCommitOf, LAUNCHER_FILE } from "../domain/pin";
 import { DNA_STAMP } from "../domain/stamp";
 import { ownOf } from "../../contracts/own";
@@ -151,6 +151,7 @@ function agentScript(c: DnaConfig, f: Facts): string {
   return `#!/usr/bin/env node
 // ${PRODUCT}이 만든다${DNA_STAMP}. 고치지 말고 ${PRODUCT}을 고쳐요(자리를 세울 때 다시 만들어요)
 // ${PLACE_HOOKS_MARK}: 기기 디스패처가 이 자리 훅을 \`${PLACE_HOOKS_MODE} <하네스> <때> [async]\`로 부른다
+// ${PLACE_INLINE_MARK}: 기기 디스패처가 이 입구를 같은 프로세스에서 불러도 된다(argv·환경·cwd를 맞추고 훅 입력은 전역 ${HOOK_RAW_GLOBAL}으로 넘긴다)
 ${placeTableLine(assembly().harnesses.scripts)}// ${START_PROOF_MARK}: 띄운 쪽이 ${START_PROOF_ENV}(절대 경로)를 주면 이 자리 시작 훅이 끝까지 돌았을 때만 그 파일에 증거를 쓴다(contracts/start-proof)
 // 에이전트 입구: judge <지킴>(사실 → 결과) · show <id>(전문) · leak <규칙 id> --cause <까닭> [--at <샌 때>](샌 규칙) · review(돌아보기) · boot(저장소 밖에서 연 세션의 시작 훅) · hoist(설정 스크립트가 훅을 사용자 설정에 올림) · key(이 기기에 원천 키 파일을 둠). 훅: start · tool · stop · remind · loaded · edit · guard · paths.
 // 의존성 없이 돈다(새 세션엔 node_modules가 없다). 이름과 숫자만 남기고 코드·대화·명령 글은 남기지 않는다. 훅은 실패해도 조용히 끝낸다
@@ -183,7 +184,8 @@ const hook = HOOKS.includes(mode) || mode === "remind" || mode === "dispatch" ||
 const judging = mode === "judge";
 let input = {};
 // 훅과 판정 명령만 표준 입력을 읽는다: 에이전트가 부르는 명령은 입력을 기다리지 않는다
-if (hook || judging) try { input = JSON.parse(readFileSync(0, "utf8")); } catch {}
+// 기기 디스패처가 같은 프로세스에서 부르면(${PLACE_INLINE_MARK}) 표준 입력은 이미 읽혀 있어 넘긴 글을 읽는다
+if (hook || judging) try { const handed = globalThis[${JSON.stringify(HOOK_RAW_GLOBAL)}]; input = JSON.parse(typeof handed === "string" ? handed : readFileSync(0, "utf8")); } catch {}
 // 사실(contracts/harness HookFacts): 훅은 하네스 입력을 그 하네스의 번역으로 읽고, 판정 명령은 받은 사실을 그대로 쓴다. 지킴은 사실만 읽는다
 // 이 훅을 부른 하네스(계약 harnessOf)와 그 번역 하나(runtimeOf): 아래는 번역이 어느 모양인지 모른다
 const harness = harnessOf(env[C.harnessEnv], (() => { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" ? r.config.harness : undefined; })(), Object.keys(HARNESS_TABLE));

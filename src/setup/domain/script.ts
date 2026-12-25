@@ -38,6 +38,9 @@ export const deviceKeyFile = (keyName: string): string => `keys/${keyName}`;
 export const TAKE_NEW_ENV = `// 새 이름(NEURON_*) 환경 변수를 안쪽 이름(DNA_*)으로 옮긴다(${"contracts/env-names"})
 { const __name = (f) => f; ${String(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(RENAMED_ENV)}); }`;
 
+/** 기기 디스패처가 자리 입구를 같은 프로세스에서 돌릴 때 훅 입력(표준 입력 글)을 넘기는 전역 이름: 입구는 이것이 있으면 표준 입력 대신 읽는다 */
+export const HOOK_RAW_GLOBAL = "__dnaHookRaw";
+
 /**
  * 세션 프록시 다시 돌기: 네트워크 시크릿은 세션 프록시(HTTPS_PROXY)를 거친 요청에만 붙는다. node의 fetch는 그 변수를 보지 않아 프록시를 건너뛰므로(2026-11-02 401),
  * 보게 해서 한 번 다시 돈다(NODE_USE_ENV_PROXY: Node 22.21·24.5부터, 모르는 판은 무시하고 그대로 돈다). 앞에 `const { argv, env, exit, execPath } = globalThis['process'];`가 있어야 한다
@@ -46,7 +49,8 @@ export const PROXY_RESPAWN = `// 네트워크 시크릿은 세션 프록시(HTTP
 // 보게 해서 한 번 다시 돈다(NODE_USE_ENV_PROXY: Node 22.21·24.5부터, 모르는 판은 무시하고 그대로 돈다)
 if ((env.HTTPS_PROXY || env.https_proxy) && !env.NODE_USE_ENV_PROXY) {
   const { spawnSync } = await import("node:child_process");
-  const r = spawnSync(execPath, argv.slice(1), { env: { ...env, NODE_USE_ENV_PROXY: "1", NODE_NO_WARNINGS: "1" }, stdio: "inherit" });
+  const handed = globalThis[${JSON.stringify(HOOK_RAW_GLOBAL)}]; // 기기 디스패처가 같은 프로세스에서 넘긴 훅 입력(표준 입력은 이미 읽혔다)
+  const r = spawnSync(execPath, argv.slice(1), { env: { ...env, NODE_USE_ENV_PROXY: "1", NODE_NO_WARNINGS: "1" }, ...(typeof handed === "string" ? { stdio: ["pipe", "inherit", "inherit"], input: handed } : { stdio: "inherit" }) });
   exit(r.status ?? 1);
 }`;
 

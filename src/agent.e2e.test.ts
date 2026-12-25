@@ -363,6 +363,9 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     mkdirSync(bin, { recursive: true });
     writeFileSync(join(bin, "node"), `#!/bin/sh\necho "$@" >> "${log}"\nexec "${real}" "$@"\n`);
     chmodSync(join(bin, "node"), 0o755);
+    // 모든 node(절대 경로로 뜬 것까지)는 --require로 센다: 디스패처가 자리 입구를 따로 띄우면 "agent.mjs hooks" 줄이 남는다(설계 8c8464b4 걸음 6c, 디스패처 하나에 node 2개였다)
+    const every = join(parent, "every.log"), counter = join(parent, "count.cjs");
+    writeFileSync(counter, `require("fs").appendFileSync(${JSON.stringify(every)}, process.argv.slice(1).join(" ") + "\\n");\n`);
     const env = { PATH: bin + ":" + (process.env.PATH ?? ""), HOME: home, TMPDIR: r.tmp, DNA_CODEX_SYSTEM_DIR: join(parent, "etc-codex") };
     expect(spawnSync(process.execPath, [join(a, AGENT_FILE), "hoist"], { env, encoding: "utf8" }).status).toBe(0);
     const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
@@ -374,7 +377,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(lines("Bash"), "Bash 한 번").toHaveLength(1);
     expect(lines("Edit"), "Edit 한 번").toHaveLength(2);
     const cmd = (event: string, bg: boolean) => user.hooks[event].flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).find((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch") && !!h.async === bg).command;
-    const fire = (event: string, bg: boolean, input: object) => spawnSync("sh", ["-c", cmd(event, bg)], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a }, input: JSON.stringify({ session_id: "inline", cwd: a, ...input }), encoding: "utf8" }).stdout;
+    const fire = (event: string, bg: boolean, input: object) => spawnSync("sh", ["-c", cmd(event, bg)], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, NODE_OPTIONS: `--require ${counter}` }, input: JSON.stringify({ session_id: "inline", cwd: a, ...input }), encoding: "utf8" }).stdout;
     const spool = join(r.tmp, "dna-metrics", "spool.jsonl");
     const judges = () => (existsSync(spool) ? readFileSync(spool, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []).filter((e) => e.kind === "hook.ran" && e.judges?.[0] !== "place-hooks").map((e) => e.judges[0]).sort();
     const own = () => (existsSync(log) ? readFileSync(log, "utf8").split("\n") : []).filter((l) => / \S*agent\.mjs [a-z]+$/.test(" " + l) && !/ hooks /.test(" " + l));
@@ -382,6 +385,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     for (const n of [0, 50, 2000]) {
       writeFileSync(join(home, ".dna", "places.json"), JSON.stringify([{ root: a, project: "demo" }, ...Array.from({ length: n }, (_, i) => ({ root: join(parent, "p" + i), project: i % 2 ? "demo" : "other" }))]));
       writeFileSync(log, "");
+      writeFileSync(every, "");
       rmSync(spool, { force: true });
       fire("PostToolUse", true, { tool_name: "Bash", tool_input: { command: "ls" } });
       fire("PostToolUse", false, { tool_name: "Edit", tool_input: { file_path: join(a, "x.ts") } });
@@ -390,9 +394,17 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
       // 판정은 다 돌았다(잰 줄이 판정마다 하나): 띄우지 않았을 뿐 빠진 판정이 없다
       expect(judges(), "n=" + n).toEqual(["edit", "end", "learn", "paths", "said", "stop", "tool"]);
       expect(own(), "n=" + n).toEqual([]);
+      // 자리가 하나면 디스패처가 자리 입구를 같은 프로세스에서 돌린다: 띄운 줄 넷에 디스패처 node 넷, 자리 입구 node 0
+      const all = readFileSync(every, "utf8").split("\n").filter(Boolean);
+      expect(all.filter((l) => /dispatch\.mjs claude-code /.test(l)), "n=" + n).toHaveLength(4);
+      expect(all.filter((l) => /agent\.mjs hooks /.test(l)), "n=" + n).toEqual([]);
       counts.push(readFileSync(log, "utf8").split("\n").filter(Boolean).length);
     }
     expect(new Set(counts).size, JSON.stringify(counts)).toBe(1);
+    // 세션 프록시가 있으면 입구가 스스로 한 번 다시 뜬다(PROXY_RESPAWN): 같은 프로세스에서 불렸어도 넘겨받은 훅 입력을 그 자식에게 넘겨 판정이 그대로 돈다
+    rmSync(spool, { force: true });
+    spawnSync("sh", ["-c", cmd("PostToolUse", false)], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, HTTPS_PROXY: "http://127.0.0.1:9" }, input: JSON.stringify({ session_id: "proxy", cwd: a, tool_name: "Edit", tool_input: { file_path: join(a, "x.ts") } }), encoding: "utf8" });
+    expect(judges(), "프록시").toEqual(["edit"]);
     rmSync(parent, { recursive: true, force: true });
   }, 60_000);
   it("위 폴더에서 뜬 세션: 세션 프로젝트가 정해지면 남의 자리 훅은 저장소가 손으로 단 것도 돌지 않고, 자리 검사 훅만 돈다(1.0 검증 매트릭스)", async () => {
