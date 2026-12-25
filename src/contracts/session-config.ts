@@ -80,6 +80,12 @@ export type SessionConfig = {
    * @intent principle:data.facts-only@1
    */
   said?: { version: 1; file: string; owner: string };
+  /**
+   * 일터에 이미 있는 지시 글(하네스마다 준비가 세우는 글, install-hooks --json의 sealed에 든 것)을 이 세션의 준비가 그대로 둔다(내용·stat 모두, 없던 것도 만들지 않는다).
+   * 원천이 바뀌었어도 쓰지 않고 다음 세션의 준비가 받는다. 자리가 앞 세션의 일터를 그대로 이어 받아야 하는 세션(예: 그 일터에 받은 허락을 쓰려고 잇는 세션)에 준다. 없으면 지금처럼 새로 쓴다
+   * (전화 대화 0c15825ed44c7c5593cc 차례 6)
+   */
+  keepInstructions?: true;
 };
 
 /** 뺄 부분 하나: part는 원천 부분 id(뺄 수 있나는 WAIVABLE_PARTS가 정한다), why는 까닭, approval은 허락 글 자리(<20자리 대화 id>#<차례>) */
@@ -177,10 +183,11 @@ export function sessionConfigOf(value: unknown): SessionConfigRead {
     if (typeof d.file !== "string" || !d.file.startsWith("/") || /[\x00-\x1f]/.test(d.file)) return { kind: "bad", reason: "said.file은 사람 말 파일의 절대 경로예요" };
     if (typeof d.owner !== "string" || !/^[A-Za-z0-9]{1,64}$/.test(d.owner)) return { kind: "bad", reason: "said.owner는 대화의 사람 번호예요" };
   }
-  const known = ["hookExecution", "hookSuppliers", "hookObservation", "projectId", "project", "harness", "place", "keys", "agentId", "tools", "when", "waive", "confinement", "said"];
+  if (o.keepInstructions !== undefined && o.keepInstructions !== true) return { kind: "bad", reason: "keepInstructions는 true만 받아요(새로 쓰려면 칸을 빼요)" };
+  const known = ["hookExecution", "hookSuppliers", "hookObservation", "projectId", "project", "harness", "place", "keys", "agentId", "tools", "when", "waive", "confinement", "said", "keepInstructions"];
   const extra = Object.keys(o).filter((k) => !known.includes(k));
   if (extra.length) return { kind: "bad", reason: "모르는 칸: " + extra.join(", ") };
-  return { kind: "ok", config: { ...(o.hookExecution !== undefined ? { hookExecution: o.hookExecution as NonNullable<SessionConfig["hookExecution"]> } : {}), ...(o.hookSuppliers !== undefined ? { hookSuppliers: o.hookSuppliers as HookSuppliers } : {}), ...(o.hookObservation !== undefined ? { hookObservation: o.hookObservation as NonNullable<SessionConfig["hookObservation"]> } : {}), ...(typeof o.projectId === "string" ? { projectId: o.projectId.trim() } : {}), ...(typeof o.project === "string" ? { project: o.project.trim(), name: o.project.trim() } : {}), ...(o.harness ? { harness: o.harness as Harness } : {}), ...(o.place ? { place: String(o.place) } : {}), ...(keys ? { keys: keys as Record<string, string> } : {}), ...(o.agentId ? { agentId: o.agentId as string } : {}), ...(Array.isArray(o.tools) ? { tools: [...new Set(o.tools as string[])] } : {}), ...(Array.isArray(o.when) && o.when.length ? { when: [...new Set((o.when as string[]).map((w) => w.trim()))] } : {}), ...(Array.isArray(o.waive) ? { waive: (o.waive as SessionWaive[]).map((w) => ({ part: w.part, why: w.why.trim(), approval: w.approval.trim() })) } : {}), ...(o.confinement !== undefined ? { confinement: { version: 1 as const, by: String((o.confinement as { by: string }).by), write: [...(o.confinement as { write: string[] }).write] } } : {}), ...(o.said !== undefined ? { said: { version: 1 as const, file: String((o.said as { file: string }).file), owner: String((o.said as { owner: string }).owner) } } : {}) } };
+  return { kind: "ok", config: { ...(o.hookExecution !== undefined ? { hookExecution: o.hookExecution as NonNullable<SessionConfig["hookExecution"]> } : {}), ...(o.hookSuppliers !== undefined ? { hookSuppliers: o.hookSuppliers as HookSuppliers } : {}), ...(o.hookObservation !== undefined ? { hookObservation: o.hookObservation as NonNullable<SessionConfig["hookObservation"]> } : {}), ...(typeof o.projectId === "string" ? { projectId: o.projectId.trim() } : {}), ...(typeof o.project === "string" ? { project: o.project.trim(), name: o.project.trim() } : {}), ...(o.harness ? { harness: o.harness as Harness } : {}), ...(o.place ? { place: String(o.place) } : {}), ...(keys ? { keys: keys as Record<string, string> } : {}), ...(o.agentId ? { agentId: o.agentId as string } : {}), ...(Array.isArray(o.tools) ? { tools: [...new Set(o.tools as string[])] } : {}), ...(Array.isArray(o.when) && o.when.length ? { when: [...new Set((o.when as string[]).map((w) => w.trim()))] } : {}), ...(Array.isArray(o.waive) ? { waive: (o.waive as SessionWaive[]).map((w) => ({ part: w.part, why: w.why.trim(), approval: w.approval.trim() })) } : {}), ...(o.confinement !== undefined ? { confinement: { version: 1 as const, by: String((o.confinement as { by: string }).by), write: [...(o.confinement as { write: string[] }).write] } } : {}), ...(o.said !== undefined ? { said: { version: 1 as const, file: String((o.said as { file: string }).file), owner: String((o.said as { owner: string }).owner) } } : {}), ...(o.keepInstructions === true ? { keepInstructions: true as const } : {}) } };
 }
 
 /** 읽지 못한 세션 설정을 세션 시작에 알릴 글(조용히 건너뛰지 않는다). 읽었거나 없으면 undefined */

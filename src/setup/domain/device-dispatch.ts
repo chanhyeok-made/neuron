@@ -26,7 +26,7 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 28;
+export const DEVICE_DISPATCH_REV = 29;
 
 
 /** 자리 입구가 같은 프로세스에서 불려도 된다는 표시(입구 글에 든다, 0.663.0부터). 없으면 옛 판 자리로 보고 node를 띄워 부른다 */

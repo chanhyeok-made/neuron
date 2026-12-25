@@ -4,7 +4,7 @@
  * @intent principle:data.fail-loudly@1
  */
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -174,7 +174,7 @@ describe("미리 받기는 정한 키로만", () => {
       p.stderr.resume();
       p.on("close", (code) => done(code));
     });
-    return { seen, run, close: () => { server.closeAllConnections(); server.close(); } };
+    return { seen, run, repo, close: () => { server.closeAllConnections(); server.close(); } };
   };
   const ok = (url: string) => ({ status: 200, body: url.includes("/agent/key") ? { name: "k", daysLeft: 30, access: { madeSpace: { id: "s-1", name: "w" }, spaces: [] } } : { title: "규칙", body: "데모 규칙이에요.\n", revision: 1 } });
 
@@ -195,6 +195,23 @@ describe("미리 받기는 정한 키로만", () => {
       // 시작 훅도 같은 길이다(멈춰도 세션을 막지 않아 0으로 끝난다)
       const hook = await p.run({ projectId: "p-1", keys: { source: "SESSION_KEY" } }, { SESSION_KEY: "sess" }, ["--hook"]);
       expect([rejected, empty, hook, p.seen.some((s) => s.key === "sess"), p.seen.filter((s) => s.key !== "sess")]).toEqual([1, 1, 0, true, []]);
+    } finally { p.close(); }
+  }, 120_000);
+
+  // 자리가 일터를 그대로 이어 받으라고 하면(keepInstructions) 원천이 바뀌어도 지시 글의 내용·stat을 그대로 둔다(전화 대화 0c15825ed44c7c5593cc 차례 6)
+  it("keepInstructions가 있으면 원천이 바뀌어도 지시 글을 그대로 두고, 없으면 새로 쓴다", async () => {
+    let rule = "처음 규칙이에요.";
+    const p = await place((_k, url) => (url.includes("doc-1") ? { status: 200, body: { title: "규칙", body: rule + "\n", revision: rule.startsWith("바뀐") ? 2 : 1 } } : ok(url)));
+    try {
+      const file = join(p.repo, "CLAUDE.local.md");
+      expect(await p.run({ project: "demo" }, {}, ["--fresh"])).toBe(0);
+      const first = readFileSync(file, "utf8");
+      const firstStat = statSync(file).mtimeMs;
+      rule = "바뀐 규칙이에요.";
+      expect(await p.run({ project: "demo", keepInstructions: true }, {}, ["--fresh"])).toBe(0);
+      expect([readFileSync(file, "utf8"), statSync(file).mtimeMs]).toEqual([first, firstStat]);
+      expect(await p.run({ project: "demo" }, {}, ["--fresh"])).toBe(0);
+      expect(readFileSync(file, "utf8")).toContain("바뀐 규칙이에요.");
     } finally { p.close(); }
   }, 120_000);
 });

@@ -214,3 +214,11 @@ describe("confinement(자리가 준 쓰기 가둠)와 훑을 남의 자리", () 
     expect(otherPlacesOf({ kind: "bad", reason: "x" }, [], 50)).toMatchObject({ kind: "unknown", skipped: 0 });
   });
 });
+
+describe("keepInstructions(일터의 지시 글을 그대로 둠)", () => {
+  const cfg = (keepInstructions: unknown) => sessionConfigOf(JSON.stringify({ projectId: "p1", keepInstructions }));
+  it("true만 받고, 다른 값은 bad다", () => {
+    expect(cfg(true)).toEqual({ kind: "ok", config: { projectId: "p1", keepInstructions: true } });
+    for (const bad of [false, 1, "yes", null, {}]) expect(cfg(bad).kind).toBe("bad");
+  });
+});
