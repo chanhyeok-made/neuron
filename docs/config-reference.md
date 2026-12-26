@@ -97,7 +97,7 @@ export default defineConfig({
 | `ci.provider` | CI 종류(지금은 `"github"`) |
 | `ci.node` | CI의 Node 판 |
 | `ci.check` | `false`면 check 워크플로를 만들지 않아요(저장소가 제 CI에서 `check`를 돌릴 때) |
-| `ci.update` | 새 판 받기 예약 일. 비우면 켬(하루 두 번), `false`면 꺼요 |
+| `ci.update` | 새 판 받기 예약 일. 비우면 켬(하루 한 번), `false`면 꺼요 |
 | `ci.update.cron` | 새 판 받기의 예약(cron 글) |
 | `ci.update.merge` | `false`면 새 판 PR을 열기만 하고 합치기는 사람이 해요(기본은 검사가 모두 초록이면 스스로 합쳐요) |
 | `runner` | 자체 러너 |

@@ -83,6 +83,16 @@ export function releaseStep(o: { version: string; tagAt: string | null; sha: str
   return { kind: "bump", from: o.version, version: nextFree(v, o.taken) };
 }
 
+/**
+ * main에 들어온 커밋이 합친 PR에서 이미 시험한 것인가(순수): 트리가 PR 머리와 같고, 그 머리에서 names의 검사마다 하나 이상 있고 모두 초록일 때만 참이다.
+ * 같은 이름의 검사가 여러 워크플로에 있으면 모두 본다. 모르는 것(PR 없음·검사 없음·도는 중)은 거짓이라 main에서 다시 돌린다
+ * @intent principle:data.fail-loudly@1
+ */
+export function provenByPull(o: { tree: string; headTree: string | null; names: readonly string[]; checks: readonly { name: string; conclusion: string | null }[] }): boolean {
+  if (!o.tree || o.tree !== o.headTree || !o.names.length) return false;
+  return o.names.every((n) => { const of = o.checks.filter((c) => c.name === n); return of.length > 0 && of.every((c) => c.conclusion === "success"); });
+}
+
 /** 작은 판(가운데 자리)을 하나씩 올려 태그가 아직 없는 첫 판(PR이 판을 올리는 꼴과 같다) */
 function nextFree(v: Version, taken: (version: string) => boolean): string {
   for (let minor = v[1] + 1; ; minor++) {

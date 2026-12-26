@@ -4,6 +4,9 @@
  * - `npx tsx src/version-gate.ts open-pulls`: main에 들어온 때. 열린 PR(main으로 가는 것)마다 머리의 판을 새 main의 판과 견주어
  *   "판 겹침" 커밋 상태를 단다. 먼저 돌아 초록이던 PR도 다른 PR이 같은 판으로 먼저 합쳐지면 이것이 빨강으로 바꾼다(시각 말고 main에 들어온 일이 깨운다).
  *   GITHUB_TOKEN(statuses: write, pull-requests: read, contents: read)·GITHUB_REPOSITORY·GITHUB_API_URL을 쓴다.
+ *   WAKE_ON_MAIN("가지=워크플로 파일", 빈칸으로 여럿)이 있으면 그 가지의 PR이 열려 있을 때 그 워크플로를 main에서 깨운다(actions: write).
+ * - `npx tsx src/version-gate.ts proven <검사 이름…>`: main push. 이 커밋의 트리를 합친 PR이 이미 그 검사들로 통과했나(판정은 provenByPull).
+ *   GITHUB_OUTPUT의 proven(true·false)로 준다. 못 읽으면 실패하지 않고 false다: main에서 다시 돌리는 것이 안전한 쪽이다(checks: read)
  * - `npx tsx src/version-gate.ts release`: main push의 release 일. 판정은 versions.ts의 releaseStep이 한다.
  *   태그가 없으면 이 커밋에 단다. 판이 겹쳤는데 이 커밋이 main 머리이면 다음 빈 판으로 올린 커밋을 판 올림 가지(BUMP_BRANCH)에 밀고 PR을 연다:
  *   main에 바로 밀지 않는다(필수 검사가 걸린 main은 검사 없는 커밋의 밀기를 거절한다, 2026-11-21 대화 a9c6305751aff843a49e).
@@ -16,7 +19,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
-import { BUMP_BRANCH, CLASH_CONTEXT, clashStatus, releaseStep, versionClash } from "./versions";
+import { BUMP_BRANCH, CLASH_CONTEXT, clashStatus, provenByPull, releaseStep, versionClash } from "./versions";
 
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const versionOf = (json: string): string => String((JSON.parse(json) as { version?: unknown }).version ?? "");
@@ -99,20 +102,40 @@ async function bumpPr(sha: string, from: string, to: string): Promise<string | n
   return null;
 }
 
+/** 이 저장소의 GitHub API(GITHUB_TOKEN) */
+const repoCall = (path: string, init: RequestInit = {}, accept = "application/vnd.github+json") =>
+  fetch(`${process.env.GITHUB_API_URL ?? "https://api.github.com"}/repos/${process.env.GITHUB_REPOSITORY}${path}`, { ...init, headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept, "x-github-api-version": "2022-11-28", ...(init.body ? { "content-type": "application/json" } : {}) }, signal: AbortSignal.timeout(15_000) });
+
+async function proven(names: string[]): Promise<string | null> {
+  const sha = process.env.GITHUB_SHA;
+  const read = async <T>(path: string): Promise<T> => {
+    const r = await repoCall(path);
+    if (!r.ok) throw new Error(`${path} ${r.status}`);
+    return (await r.json()) as T;
+  };
+  const treeOf = async (c: string) => (await read<{ commit: { tree: { sha: string } } }>(`/commits/${c}`)).commit.tree.sha;
+  let ok = false;
+  try {
+    const pull = (await read<{ merged_at: string | null; merge_commit_sha: string | null; head: { sha: string } }[]>(`/commits/${sha}/pulls`)).find((p) => p.merged_at && p.merge_commit_sha === sha);
+    if (pull) {
+      const [tree, headTree, runs] = await Promise.all([treeOf(sha!), treeOf(pull.head.sha), Promise.all(names.map((n) => read<{ check_runs: { name: string; conclusion: string | null }[] }>(`/commits/${pull.head.sha}/check-runs?per_page=100&check_name=${encodeURIComponent(n)}`)))]);
+      ok = provenByPull({ tree, headTree, names, checks: runs.flatMap((r) => r.check_runs) });
+    }
+    console.log(ok ? `PR 머리 ${pull!.head.sha.slice(0, 7)}에서 같은 트리로 ${names.join("·")}가 초록이었어요: 다시 돌리지 않아요` : "합친 PR에서 같은 트리로 본 검사가 없어요: main에서 돌려요");
+  } catch (e) { console.log(`::notice::합친 PR의 검사를 읽지 못해 main에서 돌려요(${(e as Error).message})`); }
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `proven=${ok}\n`);
+  return null;
+}
+
 async function openPulls(): Promise<string | null> {
   const token = process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
-  const api = process.env.GITHUB_API_URL ?? "https://api.github.com";
   if (!token || !repo) return "GITHUB_TOKEN·GITHUB_REPOSITORY가 없어 열린 PR을 보지 못했어요";
   const run = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}` : undefined;
-  const call = async (path: string, init: RequestInit = {}, accept = "application/vnd.github+json") => {
-    const r = await fetch(`${api}/repos/${repo}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, accept, "x-github-api-version": "2022-11-28", ...(init.body ? { "content-type": "application/json" } : {}) }, signal: AbortSignal.timeout(15_000) });
-    return r;
-  };
   const main = versionOf(readFileSync("package.json", "utf8"));
-  const pulls: { number: number; head: { sha: string } }[] = [];
+  const pulls: { number: number; head: { sha: string; ref: string; repo: { full_name: string } | null } }[] = [];
   for (let page = 1; ; page++) {
-    const r = await call(`/pulls?state=open&base=main&per_page=100&page=${page}`);
+    const r = await repoCall(`/pulls?state=open&base=main&per_page=100&page=${page}`);
     if (!r.ok) return `열린 PR 목록을 받지 못했어요(${r.status} ${await r.text()})`;
     const got = (await r.json()) as typeof pulls;
     pulls.push(...got);
@@ -120,18 +143,24 @@ async function openPulls(): Promise<string | null> {
   }
   const failed: string[] = [];
   for (const p of pulls) {
-    const raw = await call(`/contents/package.json?ref=${p.head.sha}`, {}, "application/vnd.github.raw+json");
+    const raw = await repoCall(`/contents/package.json?ref=${p.head.sha}`, {}, "application/vnd.github.raw+json");
     let head: string | null = null;
     if (raw.ok) { try { head = versionOf(await raw.text()) || null; } catch { head = null; } }
     const s = clashStatus(head, main);
-    const r = await call(`/statuses/${p.head.sha}`, { method: "POST", body: JSON.stringify({ state: s.state, context: CLASH_CONTEXT, description: s.description, ...(run ? { target_url: run } : {}) }) });
+    const r = await repoCall(`/statuses/${p.head.sha}`, { method: "POST", body: JSON.stringify({ state: s.state, context: CLASH_CONTEXT, description: s.description, ...(run ? { target_url: run } : {}) }) });
     if (!r.ok) failed.push(`#${p.number} 상태를 달지 못했어요(${r.status})`);
     console.log(`#${p.number} ${s.state}: ${s.description}`);
+  }
+  for (const [ref, flow] of (process.env.WAKE_ON_MAIN ?? "").split(/\s+/).filter(Boolean).map((x) => x.split("="))) {
+    if (!pulls.some((p) => p.head.ref === ref && p.head.repo?.full_name === repo)) continue;
+    const r = await repoCall(`/actions/workflows/${flow}/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main" }) });
+    if (r.ok) console.log(`${ref} PR이 열려 있어 ${flow}을 깨웠어요`);
+    else failed.push(`${flow}을 깨우지 못했어요(${r.status})`);
   }
   console.log(`열린 PR ${pulls.length}개를 main 판 ${main}과 견줬어요`);
   return failed.length ? failed.join("; ") : null;
 }
 
 const mode = process.argv[2];
-const problem = mode === "pr" ? pr() : mode === "open-pulls" ? await openPulls() : mode === "release" ? await release() : `모드는 pr·open-pulls·release예요(받은 것: ${mode ?? "없음"})`;
+const problem = mode === "pr" ? pr() : mode === "open-pulls" ? await openPulls() : mode === "proven" ? await proven(process.argv.slice(3)) : mode === "release" ? await release() : `모드는 pr·open-pulls·proven·release예요(받은 것: ${mode ?? "없음"})`;
 if (problem) { console.error(`::error::${problem}`); process.exit(1); }

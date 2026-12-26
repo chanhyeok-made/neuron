@@ -1,6 +1,6 @@
 /**
  * CI 출력(순수): 켠 모듈이 모은 결과(check에서 읽는 비밀)를 GitHub Actions로 옮긴다. 어느 모듈이 켜졌는지 모른다.
- * dna.yml: PR·main마다 dna check(check: false면 만들지 않는다: 저장소가 제 CI에서 dna check를 돌릴 때). dna-update.yml: 이 저장소가 스스로 만든 파일을 최신 판에 맞춰(pull) 자기 저장소에 PR을 연다. dna는 누가 자기를 쓰는지 모른다
+ * dna.yml: PR마다 dna check(check: false면 만들지 않는다: 저장소가 제 CI에서 dna check를 돌릴 때). dna-update.yml: 이 저장소가 스스로 만든 파일을 최신 판에 맞춰(pull) 자기 저장소에 PR을 연다. dna는 누가 자기를 쓰는지 모른다
  */
 import { type DnaConfig, PASSED_ENV } from "../domain/config";
 import type { FileEdit } from "../domain/edit";
@@ -21,17 +21,13 @@ export const CI_FILE = ".github/workflows/dna.yml";
 export const UPDATE_FILE = ".github/workflows/dna-update.yml";
 
 /**
- * 하루 두 번(UTC 0:17·12:17) 예약: 새 판은 판 내기가 바로 깨우고(RELEASE_EVENT), 예약은 그 깨우기를 놓쳤을 때 받는 그물이다
- * (2026-11-05 묶어 받기 결정을 2026-11-09에 바꿈: 시험이 묶음을 기다리면 안 된다). CI·세션은 늘 최신 판이라 이것은 커밋한 만든 파일만 맞춘다
+ * 하루 한 번(UTC 19:17, 한국 새벽). CI·세션은 늘 최신 판이라 이것은 커밋한 만든 파일만 맞춘다: 급하면 손으로(workflow_dispatch) 돌린다.
+ * 판마다 바로 깨우던 것(repository_dispatch dna-release, 2026-11-09)은 하루 14판쯤에 저장소마다 새 판 받기와 그 PR의 CI 전체를 다시 돌려 2026-12-26에 걷었다
+ * (사람 결정: 꼭 필요한 것 빼고는 없앰, 대화 da204c3a4929c3943fa4 차례 3)
+ * @intent principle:meta.trigger-over-timer@1
  */
-export const UPDATE_CRON = "17 */12 * * *";
+export const UPDATE_CRON = "17 19 * * *";
 export const UPDATE_BRANCH = "dna/update";
-/**
- * 새 판이 나가면 dna 쪽 판 내기가 dna App이 설치된 저장소마다 이 이벤트(repository_dispatch)로 새 판 받기를 바로 깨운다.
- * 테스트가 예약(하루 두 번)을 기다리지 않게(2026-11-09 결정: 판을 내면 바로 깨운다). 예약은 깨우기를 놓쳤을 때의 그물로 남긴다.
- * dna는 저장소 이름을 모른다: 판 내는 쪽은 App 설치 목록만 보고, 받는 쪽은 이 이벤트 이름만 안다
- */
-export const RELEASE_EVENT = "dna-release";
 /** dna가 만드는 새 판 받기 워크플로의 이름(자기 실행에는 깨어나지 않는다) */
 export const UPDATE_NAME = "dna update";
 /** dna가 만드는 check 워크플로의 이름 */
@@ -123,33 +119,6 @@ const ciRanStep = (job: "check" | "update", also = "", merged = false) => [
 ];
 const secretEnv = (secrets: readonly string[]) => (secrets.length ? ["        env:", ...secrets.map((k) => `          ${k}: \${{ secrets.${k} }}`)] : []);
 
-/**
- * 새 판 받기는 dna GitHub App의 이 저장소 토큰으로 PR을 연다. 비밀(DNA_APP_ID·DNA_APP_KEY)이 있어도 App이 이 저장소에 설치돼 있지 않으면
- * 새 판 받기는 예약 때마다 실패하고 판 내기의 깨우기도 이 저장소를 건너뛴다(2026-11-09 새 저장소 원클릭 시험: PR 검사는 초록인데 새 판이 오지 않았다).
- * 그래서 dna.yml이 같은 길(App 토큰 받기)로 설치를 확인한다. 비밀이 없으면 건너뛴다(없는 비밀은 새 판 받기의 check가 할 일로 알린다).
- * 확인은 PR 검사가 아니라 main에 밀 때만, App 환경(dna-app, 기본 가지만)에서 한다: PR 가지의 일은 App 열쇠에 닿지 않는다(2026-11-14 대화 e0bde31f4249057fceb7)
- */
-const appInstalledJob = () => [
-  "  # dna App 설치 확인: main에 밀 때만, App 비밀이 있는 환경에서(PR 가지의 일은 App 열쇠를 받지 않는다)",
-  "  app:",
-  "    if: github.event_name == 'push'",
-  runsOn("trusted"),
-  "    timeout-minutes: 5",
-  `    environment: ${dnaApp().environment}`,
-  "    env:",
-  "      DNA_APP_ID: ${{ secrets.DNA_APP_ID }}",
-  "    steps:",
-  "      - name: dna App 설치 확인",
-  "        id: app",
-  "        if: env.DNA_APP_ID != ''",
-  "        continue-on-error: true",
-  `        uses: ${ACTIONS.appToken}`,
-  "        with:",
-  "          app-id: ${{ secrets.DNA_APP_ID }}",
-  "          private-key: ${{ secrets.DNA_APP_KEY }}",
-  "      - if: steps.app.outcome == 'failure'",
-  "        run: 'echo \"::error::dna GitHub App으로 이 저장소의 토큰을 받지 못했어요: App이 이 저장소에 설치돼 있는지(GitHub 설정 › Applications › dna › Repository access), DNA_APP_KEY가 맞는지 봐요. 이대로면 새 판 받기가 실패해요\" && exit 1'",
-];
 /** App이 없는 조직은 새 판 받기를 켤 수 없어 여기 닿지 않는다(문의 검사, setup/modules/org orgGaps). 닿으면 dnaApp()이 멈춘다 */
 const appSecretsAt = () => `환경 ${dnaApp().environment}(기본 가지만)의 비밀 DNA_APP_ID·DNA_APP_KEY`;
 
@@ -177,11 +146,12 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
   const check = [
     HEAD,
     `name: ${CHECK_NAME}`,
-    "on: { pull_request: {}, push: { branches: [main] } }",
-    "# 같은 PR에 새로 푸시하면 앞선 검사는 끝까지 볼 필요가 없다(main 푸시는 끝까지 돈다)",
+    // main push에는 돌지 않는다: 합치기 전 PR에서 본 것을 다시 재는 일이라 분만 들었다(2026-12-26). App이 설치 안 된 것은 새 판 받기가 빨강으로 알린다(App 토큰을 못 받으면 그 일이 실패한다)
+    "on: { pull_request: {} }",
+    "# 같은 PR에 새로 푸시하면 앞선 검사는 끝까지 볼 필요가 없다",
     "concurrency:",
-    "  group: dna-${{ github.event.pull_request.number || github.sha }}",
-    "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+    "  group: dna-${{ github.event.pull_request.number }}",
+    "  cancel-in-progress: true",
     "jobs:",
     "  check:",
     runsOn("pr"),
@@ -195,7 +165,6 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
     `      - run: ${DNA_CLI} check`,
     ...secretEnv([...new Set([TOKEN, ...secrets])]),
     ...ciRanStep("check"),
-    ...(ci.update !== false ? appInstalledJob() : []),
     "",
   ].join("\n");
   const edits: FileEdit[] = ci.check === false ? [] : [{ path: CI_FILE, by: "ci", what: "check 단계", next: () => check }];
@@ -222,8 +191,8 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
       `# 그래서 ${appSecretsAt()}(dna GitHub App)의 이 저장소 토큰으로 밀고 PR을 연다. 비밀이 없으면 GITHUB_TOKEN으로 바꾸지 않고 실패한다(2026-11-09 ${ORG.people.approver}: 설정값은 앞단에서 걸린다)`,
       "# App 열쇠는 기본 가지에서 도는 이 일만 받는다: 저장소 비밀이면 PR 가지의 워크플로가 열쇠로 봇인 척 밀 수 있다(2026-11-14)",
       `name: ${UPDATE_NAME}`,
-      `# 새 판이 나가면 ${PRODUCT} 판 내기가 바로 깨운다(repository_dispatch ${RELEASE_EVENT}, 2026-11-09 ${ORG.people.approver}). 예약은 깨우기를 놓쳤을 때의 그물, 손으로도 돌린다`,
-      `on: { schedule: [{ cron: "${ci.update?.cron ?? UPDATE_CRON}" }], workflow_dispatch: {}, repository_dispatch: { types: [${RELEASE_EVENT}] }${onRun} }`,
+      "# 하루 한 번 돈다(판마다 깨우지 않는다: CI·세션은 늘 최신 판이다). 바로 받으려면 손으로 돌린다",
+      `on: { schedule: [{ cron: "${ci.update?.cron ?? UPDATE_CRON}" }], workflow_dispatch: {}${onRun} }`,
       // 검사 읽기(checks·statuses)는 이 워크플로의 GITHUB_TOKEN으로 한다: dna App에는 그 권한이 없어 gh pr checks가 조용히 비고, 새 판 PR이 한 번도 스스로 합쳐지지 않았다(2026-11-03)
       // gh pr checks는 검사를 낸 워크플로 실행까지 읽어서 actions: read도 있어야 한다: 없으면 "Resource not accessible by integration"으로 멈춰 새 판을 아예 못 받았다(2026-11-03 다섯 저장소 v0.39에 멈춤)
       "permissions: { contents: write, pull-requests: write, checks: read, statuses: read, actions: read }",
@@ -277,9 +246,6 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
             `          echo "기다리는 검사($try/2): $(GH_TOKEN="$READ_TOKEN" gh pr checks ${UPDATE_BRANCH} -R "$GITHUB_REPOSITORY" --json name,bucket -q '[.[] | select(.bucket=="pending") | .name] | join(", ")' 2>/dev/null)"`,
             "          [ \"$try\" = 2 ] || sleep \"${DNA_MERGE_WAIT:-20}\"",
             "          done",
-            "          # 검사가 아직 돌면 새 판이 나와 깨워도(repository_dispatch) PR을 다시 밀지 않는다: 밀면 그 저장소의 CI가 처음부터 다시 돌고, 판이 잦은 날엔 끝나기 전에 또 밀려 합쳐지지 않았다(2026-11-16, 하루 21판 × 9곳).",
-            "          # 그 검사가 끝나면 깨움이 합치고, 더 새 판은 다음 새 판·예약 때 받는다(예약·손으로 돌린 것은 늘 민다: 멈춘 검사가 새 판을 막지 않게). 세션은 시작 훅이 늘 최신 판으로 세운다",
-            "          case \" $buckets \" in *\" pending \"*) echo PENDING=1 >> \"$GITHUB_ENV\";; esac",
             "          case \" $buckets \" in \"  \"|*\" fail \"*|*\" pending \"*|*\" cancel \"*) echo \"새 판 PR 검사: ${buckets:-없음}. 합치지 않아요\"; exit 0;; esac",
             "          # 합치기 요청이 실패로 돌아와도 GitHub이 그 머리를 이미 합쳤을 수 있다(2026-12-16 dna #833: \"Merge already in progress\"인데 합쳐짐). 실패면 다시 읽어 그 머리가 합쳐졌는지 본다",
             `          if gh pr merge ${UPDATE_BRANCH} -R "$GITHUB_REPOSITORY" --squash --match-head-commit "$pr" || gh pr merge ${UPDATE_BRANCH} -R "$GITHUB_REPOSITORY" --merge --match-head-commit "$pr" || [ -n "$(gh pr view ${UPDATE_BRANCH} -R "$GITHUB_REPOSITORY" --json state,headRefOid -q "select(.state==\\"MERGED\\" and .headRefOid==\\"$pr\\") | .headRefOid" 2>/dev/null)" ]; then echo MERGED=1 >> "$GITHUB_ENV"; else echo "합치지 못했어요(충돌·보호 규칙): PR을 다시 세워요"; fi`,
@@ -296,7 +262,6 @@ export function githubCi(ci: NonNullable<DnaConfig["ci"]>, secrets: readonly str
       "          GH_TOKEN: ${{ steps.app.outputs.token }}",
       "        run: |",
       "          [ \"$(cat \"$RUNNER_TEMP/dna/changed\")\" = true ] || { cat \"$RUNNER_TEMP/dna/title\"; exit 0; }",
-      ...(merge ? [`          [ "\${{ github.event_name }}:\${PENDING:-}" != "repository_dispatch:1" ] || { echo "새 판 PR의 검사가 아직 돌아서 다시 밀지 않아요: 끝나면 합치고, 이 판은 다음 새 판·예약 때 받아요"; exit 0; }`] : []),
       "          git config user.name \"github-actions[bot]\"",
       "          git config user.email \"41898282+github-actions[bot]@users.noreply.github.com\"",
       `          git checkout -B ${UPDATE_BRANCH}`,

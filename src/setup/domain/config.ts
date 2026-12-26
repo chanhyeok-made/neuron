@@ -111,7 +111,7 @@ export type DnaConfig = {
   permissions?: { doc: string };
   /**
    * CI에 dna check를 건다. 켠 모듈이 읽는 비밀을 단계의 환경으로 넘긴다.
-   * update: 이 저장소가 스스로 dna 새 판을 확인해(pull) PR을 여는 예약 일. 기본 켬(하루 두 번), false면 끈다(판 태그로 걸지 않은 저장소)
+   * update: 이 저장소가 스스로 dna 새 판을 확인해(pull) PR을 여는 예약 일. 기본 켬(하루 한 번), false면 끈다(판 태그로 걸지 않은 저장소)
    */
   ci?: {
     provider: "github";

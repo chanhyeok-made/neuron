@@ -116,3 +116,49 @@ describe("release 일의 판 내기(version-gate release)", () => {
     expect(w.git(w.origin, "branch", "--list", BUMP_BRANCH)).toBe("");
   }, 60_000);
 });
+
+/** 가짜 GitHub API로 모드 하나를 돌린다: routes는 "METHOD 경로(물음 앞)" → 답(없으면 404) */
+async function gate(args: string[], routes: Record<string, unknown>, env: Record<string, string> = {}) {
+  const asked: string[] = [];
+  const api = createServer((req, res) => {
+    const key = `${req.method} ${req.url!.split("?")[0]!.replace("/repos/o/r", "")}`;
+    const name = new URL(req.url!, "http://x").searchParams.get("check_name");
+    asked.push(key);
+    const hit = routes[name ? `${key} ${name}` : key];
+    res.statusCode = hit === undefined ? 404 : 200;
+    res.end(JSON.stringify(hit ?? {}));
+  });
+  await new Promise<void>((ok) => api.listen(0, "127.0.0.1", ok));
+  const dir = mkdtempSync(join(tmpdir(), "dna-gate-"));
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "0.2.0" }));
+  writeFileSync(join(dir, "out"), "");
+  try {
+    await promisify(execFile)(TSX, [GATE, ...args], { cwd: dir, env: { ...process.env, GITHUB_TOKEN: "t", GITHUB_REPOSITORY: "o/r", GITHUB_SHA: "m1", GITHUB_OUTPUT: join(dir, "out"), GITHUB_API_URL: `http://127.0.0.1:${(api.address() as AddressInfo).port}`, ...env }, encoding: "utf8" });
+  } finally { api.close(); }
+  return { asked, output: readFileSync(join(dir, "out"), "utf8").trim() };
+}
+
+describe("main push에서 다시 돌릴까(version-gate proven)", () => {
+  const green = { check_runs: [{ name: "check", conclusion: "success" }] };
+  const routes = {
+    "GET /commits/m1/pulls": [{ merged_at: "2026-12-26T00:00:00Z", merge_commit_sha: "m1", head: { sha: "h1" } }],
+    "GET /commits/m1": { commit: { tree: { sha: "t" } } },
+    "GET /commits/h1": { commit: { tree: { sha: "t" } } },
+    "GET /commits/h1/check-runs check": green,
+    "GET /commits/h1/check-runs public": { check_runs: [{ name: "public", conclusion: "success" }] },
+  };
+  it("합친 PR의 머리가 같은 트리로 초록이면 true, 바로 민 커밋이거나 읽지 못하면 실패하지 않고 false다", async () => {
+    expect((await gate(["proven", "check", "public"], routes)).output).toBe("proven=true");
+    expect((await gate(["proven", "check", "public"], { ...routes, "GET /commits/m1/pulls": [] })).output).toBe("proven=false");
+    expect((await gate(["proven", "check", "public"], { ...routes, "GET /commits/h1/check-runs public": undefined })).output).toBe("proven=false");
+  }, 60_000);
+});
+
+describe("main이 움직이면 열린 PR의 워크플로를 깨운다(version-gate open-pulls)", () => {
+  const pulls = (ref: string) => ({ "GET /pulls": [{ number: 1, head: { sha: "h1", ref, repo: { full_name: "o/r" } } }], "GET /contents/package.json": { version: "0.3.0" }, "POST /statuses/h1": {}, "POST /actions/workflows/copy.yml/dispatches": {} });
+  it("그 가지의 PR이 열려 있을 때만 깨운다", async () => {
+    const wake = "POST /actions/workflows/copy.yml/dispatches";
+    expect((await gate(["open-pulls"], pulls("x/copy"), { WAKE_ON_MAIN: "x/copy=copy.yml" })).asked).toContain(wake);
+    expect((await gate(["open-pulls"], pulls("other"), { WAKE_ON_MAIN: "x/copy=copy.yml" })).asked).not.toContain(wake);
+  }, 60_000);
+});

@@ -3,7 +3,7 @@
  * @intent principle:meta.check-over-memory@2 principle:code.same-check@1
  */
 import { describe, expect, it } from "vitest";
-import { clashStatus, compareVersions, parseVersion, releaseStep, versionClash } from "./versions";
+import { clashStatus, compareVersions, parseVersion, provenByPull, releaseStep, versionClash } from "./versions";
 
 describe("판 겹침", () => {
   it("판은 x.y.z만 읽는다", () => {
@@ -41,6 +41,20 @@ describe("판 겹침", () => {
     expect(clashStatus("0.365.0", "0.364.0")).toEqual({ state: "success", description: "판 0.365.0이 main의 판 0.364.0보다 커요" });
     expect(clashStatus(null, "0.364.0").state).toBe("failure");
     expect(clashStatus("0.364.0", "0.364.0").description.length).toBeLessThanOrEqual(140);
+  });
+});
+
+describe("합친 PR에서 이미 시험한 트리인가(provenByPull)", () => {
+  const ok = (name: string) => ({ name, conclusion: "success" });
+  const names = ["check", "public"];
+  it("트리가 같고 이름마다 모두 초록일 때만 참이다", () => {
+    expect(provenByPull({ tree: "t", headTree: "t", names, checks: [ok("check"), ok("check"), ok("public")] })).toBe(true);
+    expect(provenByPull({ tree: "t", headTree: "u", names, checks: [ok("check"), ok("public")] })).toBe(false);
+    expect(provenByPull({ tree: "t", headTree: null, names, checks: [ok("check"), ok("public")] })).toBe(false);
+  });
+  it("검사가 없거나 하나라도 초록이 아니면(도는 중·건너뜀·빨강) 다시 돌린다", () => {
+    expect(provenByPull({ tree: "t", headTree: "t", names, checks: [ok("check")] })).toBe(false);
+    for (const conclusion of [null, "skipped", "failure"]) expect(provenByPull({ tree: "t", headTree: "t", names, checks: [ok("check"), { name: "check", conclusion }, ok("public")] })).toBe(false);
   });
 });
 

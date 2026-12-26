@@ -323,7 +323,7 @@ describe("일부만 쓰기", () => {
     const fs = memory();
     const r = await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, inCi(ports(fs, docs(1))));
     const yml = fs.all[".github/workflows/dna-update.yml"]!;
-    expect(yml).toContain('cron: "17 */12 * * *"');
+    expect(yml).toContain('cron: "17 19 * * *"');
     expect(yml).toContain('node .neuron/neuron.mjs update --out "$RUNNER_TEMP/dna"');
     expect(yml).toContain("NEURON_KEY: ${{ secrets.NEURON_KEY }}");
     expect(yml).toContain("persist-credentials: false");
@@ -350,17 +350,13 @@ describe("일부만 쓰기", () => {
     expect(r.needs.find((n) => n.say.includes("DNA_APP_KEY"))?.blocks).toBe(true);
     // PR 검사 일은 App 비밀을 받지 않는다(환경 dna-app에만 있다). 넘겨받았다고 밝히지 않으니 check가 App이 없다고 하지 않는다(2026-11-03 이식한 저장소의 헛 사람 할 일)
     const check = fs.all[".github/workflows/dna.yml"]!;
-    const checkJob = check.slice(check.indexOf("  check:"), check.indexOf("  app:"));
+    const checkJob = check.slice(check.indexOf("  check:"));
     expect(checkJob).not.toContain("DNA_APP");
     expect(checkJob).not.toContain("create-github-app-token");
-    // 비밀이 있어도 App이 이 저장소에 설치되지 않으면 새 판이 오지 않았다(2026-11-09 새 저장소 원클릭): main에 밀 때 같은 길(App 토큰 받기)로 설치를 확인한다. PR 가지의 일은 열쇠에 닿지 않는다
-    const appJob = check.slice(check.indexOf("  app:"));
-    expect(appJob).toContain("    if: github.event_name == 'push'\n");
-    expect(appJob).toContain("    environment: dna-app\n");
-    expect(appJob).toContain("dna App 설치 확인");
-    expect(appJob.indexOf("dna App 설치 확인")).toBeLessThan(appJob.indexOf("create-github-app-token"));
-    expect(appJob).toContain("if: steps.app.outcome == 'failure'");
-    expect(jobsReadingAppKeyOutsideEnvironment(check)).toEqual([]);
+    // 합치기 전 PR에서만 돈다: main push의 다시 재기와 App 설치 확인 일은 분만 들어 걷었다(2026-12-26). App이 설치 안 된 저장소는 새 판 받기가 App 토큰을 못 받아 빨강이다
+    expect(check).toContain("on: { pull_request: {} }\n");
+    expect(check).not.toContain("push");
+    expect(check).not.toContain("environment:");
     // 비밀은 넘겨받았다고 밝힌 일에서만 판단한다: check 일은 넘겨받는 비밀 이름을 적고, 밝히지 않은 곳(세션·직접 만든 CI)은 없다고 하지 않는다(2026-11-06 이식한 저장소 CI의 거짓 "DNA_APP_ID를 넣어요")
     expect(checkJob).toContain('DNA_SECRETS: "DNA_NPM_TOKEN,NEURON_KEY"');
     expect((await planProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(memory(), docs(1)))).needs.some((n) => n.say.includes("DNA_APP_KEY"))).toBe(false);
@@ -372,9 +368,9 @@ describe("일부만 쓰기", () => {
     expect(yml.match(/if: env\.MERGED != '1'/g)).toHaveLength(2);
     // 새 판 PR의 다른 워크플로가 끝나면 깨어나 합치기만 해 본다(예약 4시간을 기다리지 않는다, 2026-11-03). 새 판 받기·PR 다시 밀기는 하지 않는다(검사가 끝없이 다시 돈다)
     expect(yml).toContain('workflow_run: { workflows: ["dna"], types: [completed], branches: [dna/update] }');
-    // 새 판이 나가면 판 내기가 repository_dispatch(dna-release)로 바로 깨운다(2026-11-09). 예약은 놓쳤을 때의 그물. 이 길은 새 판 받기까지 한다
-    expect(yml).toContain("repository_dispatch: { types: [dna-release] }");
-    expect(yml).toContain('schedule: [{ cron: "17 */12 * * *" }]');
+    // 판마다 깨우지 않고 하루 한 번 받는다(2026-12-26 Actions 분). 급하면 손으로
+    expect(yml).not.toContain("repository_dispatch");
+    expect(yml).toContain('schedule: [{ cron: "17 19 * * *" }], workflow_dispatch: {}');
     expect(yml.match(/if: env\.MERGED != '1' && github\.event_name != 'workflow_run' && github\.event_name != 'status' && github\.event_name != 'check_suite'/g)).toHaveLength(2);
     // 마지막 단계는 일의 끝을 재고 이 기계에 쌓인 재기를 보낸다(CI 기계는 사라진다). 실패해도 일은 그대로, 꾸러미가 없는 workflow_run에선 돌지 않는다
     expect(yml).toContain("node .neuron/neuron.mjs ci update --outcome ${{ job.status }} ${{ env.MERGED == '1' && '--merged' || '' }}");
@@ -392,12 +388,12 @@ describe("일부만 쓰기", () => {
     const step = mergeStep(yml);
     const run = (checks: string | null) => runStep(step, checks);
     expect(run(null)).toMatchObject({ code: 0, merged: false });
-    expect(run("pass skipping")).toMatchObject({ code: 0, merged: true, pending: false, readWith: "read-token" });
+    expect(run("pass skipping")).toMatchObject({ code: 0, merged: true, readWith: "read-token" });
     expect(run("pass pending")).toMatchObject({ code: 0, merged: false });
     // 깨어났을 때 기다리는 중이던 검사가 곧 끝나면 그 실행에서 합친다(2026-11-04), 빨강이면 기다리지 않는다.
     // 다시 보기는 한 번만, 1분 안에서(분은 일마다 올림이라 1분씩 네 번 기다리면 깨움마다 분이 들었다, 2026-11-16): 더 늦게 끝나는 검사는 그 검사의 깨움이 합친다
     expect(runStep(step, ["pass pending", "pass"])).toMatchObject({ code: 0, merged: true });
-    expect(runStep(step, ["pass pending", "pass pending", "pass"])).toMatchObject({ code: 0, merged: false, pending: true });
+    expect(runStep(step, ["pass pending", "pass pending", "pass"])).toMatchObject({ code: 0, merged: false });
     expect(step).toContain('sleep "${DNA_MERGE_WAIT:-20}"');
     expect(runStep(step, ["fail pass", "pass"])).toMatchObject({ code: 0, merged: false });
     expect(run("")).toMatchObject({ code: 0, merged: false });
@@ -419,7 +415,6 @@ describe("일부만 쓰기", () => {
     await applyProject({ project: { name: "lite" }, ci: { provider: "github", update: false } }, ports(off, null));
     expect(off.all[".github/workflows/dna-update.yml"]).toBeUndefined();
     expect(off.all[MADE_FILE]).toBeUndefined();
-    expect(off.all[".github/workflows/dna.yml"]).not.toContain("dna App 설치 확인");
   }, 20_000); // 세우기 세 번과 합치기 단계를 진짜 bash로 여러 번 돌린다: 혼자서 4초 남짓이라 다른 시험과 함께 돌면 기본 5초를 넘는다(2026-11-29 검사 바닥)
   it("check: false면 dna.yml을 만들지 않고(저장소가 제 CI에서 dna check) 새 판 받기만 둔다", async () => {
     const fs = memory();
@@ -506,7 +501,7 @@ describe("일부만 쓰기", () => {
       expect(f).toContain("cache: npm");
       expect(f).toMatch(/^ *concurrency:/m);
     }
-    expect(check).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
+    expect(check).toContain("cancel-in-progress: true");
     expect(update).toContain("cancel-in-progress: false");
   });
   it("CI 비용: Linux 일의 러너는 저장소 변수가 고르고(없으면 GitHub 러너), App 열쇠를 쥔 일은 따로 고른다", async () => {
@@ -516,7 +511,6 @@ describe("일부만 쓰기", () => {
     const runsOn = (f: string) => f.split("\n").filter((l) => /^    runs-on:/.test(l));
     expect(runsOn(fs.all[".github/workflows/dna.yml"]!)).toEqual([
       "    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}",
-      "    runs-on: ${{ vars.LINUX_RUNNER_TRUSTED || 'ubuntu-latest' }}",
     ]);
     expect(runsOn(fs.all[".github/workflows/dna-update.yml"]!)).toEqual(["    runs-on: ${{ vars.LINUX_RUNNER_TRUSTED || 'ubuntu-latest' }}"]);
   });
@@ -628,15 +622,6 @@ describe("주인인 원천을 고칠 수 있나(owns)", () => {
     expect((await checkProject({ ...config, context: { maxListed: 150, why: "전역 원칙이 늘어 몫이 찼다" } }, ports(fs, docs(1)))).problems).toEqual([]);
     expect((await checkProject({ ...config, context: { maxListed: 0 } }, ports(fs, docs(1)))).problems).toEqual([expect.stringContaining("0보다 큰 정수")]);
   }, 20_000); // 합치기 단계를 진짜 bash로 여러 번 돌린다(가짜 gh): 다른 시험과 함께 돌면 기본 5초를 넘는다
-  it("새 판이 나와 깨웠는데(repository_dispatch) 새 판 PR의 검사가 아직 돌면 다시 밀지 않는다: 밀면 그 저장소 CI가 처음부터 다시 돈다(2026-11-16 하루 21판 × 9곳). 예약·손으로 돌린 것은 늘 민다", async () => {
-    const fs = memory();
-    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, inCi(ports(fs, docs(1))));
-    const yml = fs.all[".github/workflows/dna-update.yml"]!;
-    const push = (event: string, pending: boolean) => runPush(stepRun(yml, "PR 열기").replace("${{ github.event_name }}", event), pending);
-    expect(push("repository_dispatch", true)).toEqual({ code: 0, pushed: false });
-    expect(push("repository_dispatch", false)).toEqual({ code: 0, pushed: true });
-    expect(push("schedule", true)).toEqual({ code: 0, pushed: true });
-  }, 20_000); // 실제 bash·Git 프로세스 세 번의 완료를 기다린다. 기본 5초는 병렬 실행에서 부족하다.
   it("훅 묶음을 받지 못하면 저장소에 깔린 hooks.json으로 훅을 단다", async () => {
     const fs = memory({ [`${PACK}/${TOOL.hooksFile}`]: PACK_HOOKS });
     const offline: Ports = { ...ports(fs, docs(1)), remote: { get: async () => null } };
@@ -657,7 +642,7 @@ function stepRun(yml: string, name: string): string {
   return body.join("\n");
 }
 /** 그 단계를 가짜 gh로 돌린다: checks가 null이면 gh pr checks가 실패한다 */
-function runStep(step: string, checks: string | null | string[]): { code: number; merged: boolean; pending: boolean; readWith?: string } {
+function runStep(step: string, checks: string | null | string[]): { code: number; merged: boolean; readWith?: string } {
   const dir = mkdtempSync(join(tmpdir(), "dna-merge-"));
   try {
     const gh = `#!/bin/bash
@@ -669,23 +654,10 @@ esac
 `;
     writeFileSync(join(dir, "gh"), gh, { mode: 0o755 });
     const r = spawnSync("bash", ["-e", "-c", step], { env: { PATH: `${dir}:${process.env.PATH}`, GH_TOKEN: "app-token", READ_TOKEN: "read-token", GITHUB_REPOSITORY: "o/r", GITHUB_ENV: join(dir, "env"), DNA_MERGE_WAIT: "0" }, encoding: "utf8" });
-    return { code: r.status ?? 1, merged: existsSync(join(dir, "merged")), pending: existsSync(join(dir, "env")) && readFileSync(join(dir, "env"), "utf8").includes("PENDING=1"), ...(existsSync(join(dir, "read")) ? { readWith: readFileSync(join(dir, "read"), "utf8").trim() } : {}) };
+    return { code: r.status ?? 1, merged: existsSync(join(dir, "merged")), ...(existsSync(join(dir, "read")) ? { readWith: readFileSync(join(dir, "read"), "utf8").trim() } : {}) };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-/** "PR 열기" 단계를 가짜 git·gh로 돌린다: 바뀐 것이 있고, 앞 단계가 검사 기다림(PENDING)을 남겼는지 */
-function runPush(step: string, pending: boolean): { code: number; pushed: boolean } {
-  const dir = mkdtempSync(join(tmpdir(), "dna-push-"));
-  try {
-    mkdirSync(join(dir, "dna"));
-    writeFileSync(join(dir, "dna", "changed"), "true");
-    writeFileSync(join(dir, "dna", "title"), "새 판");
-    writeFileSync(join(dir, "git"), `#!/bin/bash\n[ "$1" = push ] && touch "${dir}/pushed"\nexit 0\n`, { mode: 0o755 });
-    writeFileSync(join(dir, "gh"), "#!/bin/bash\necho OPEN\n", { mode: 0o755 });
-    const r = spawnSync("bash", ["-e", "-c", step], { env: { PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, GH_TOKEN: "t", GITHUB_REPOSITORY: "o/r", ...(pending ? { PENDING: "1" } : {}) }, encoding: "utf8" });
-    return { code: r.status ?? 1, pushed: existsSync(join(dir, "pushed")) };
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-}
 
 describe("세우기(prepare): 지시 글은 커밋하지 않고 세울 때 원천에서", () => {
   const committed = (all: Record<string, string>) => Object.fromEntries(Object.entries(all).filter(([p]) => ![CLAUDE_LOCAL, AGENTS_OVERRIDE].includes(p) && !p.startsWith("intents/")));
