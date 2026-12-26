@@ -616,6 +616,38 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(readFileSync(seen, "utf8").trim()).toBe("새 판");
   });
 
+  it("시작의 두 줄(Claude): 먼저 도는 세우기가 입구를 바꾸면, 자리 입구 안에서 돌던 start도 새 입구로 돌아 session.started가 새 커밋을 낸다", async () => {
+    // 2026-12-26: 앞 준비가 원천을 못 읽어 시작 훅의 세우기가 입구를 새로 썼는데, start는 이미 떠 있던 옛 입구 안에서 돌았다(전화 대화 a2c107e91c4ec2486388 차례 19)
+    const ph = await fakeSink();
+    const r = await repoOf(ph.host);
+    const home = join(r.tmp, "home");
+    mkdirSync(join(home, ".claude"), { recursive: true });
+    expect((await r.run(["hoist"], null, { HOME: home, DNA_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") })).code).toBe(0);
+    const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
+    const lines = user.hooks.SessionStart.flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).filter((h: { command: string }) => h.command.includes("# dna-hoist-dispatch"));
+    const settingsPath = join(r.root, ".claude", "settings.local.json");
+    const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+    const own = settings.hooks.SessionStart.flatMap((g: { hooks: { command: string }[] }) => g.hooks).filter((h: { command: string }) => / start$/.test(h.command));
+    expect(own).toHaveLength(1);
+    const entry = join(r.root, AGENT_FILE), next = join(r.tmp, "next.mjs"), sha = "a".repeat(40);
+    const old = readFileSync(entry, "utf8");
+    expect(old.split('"commit":"unknown"')).toHaveLength(2);
+    writeFileSync(next, old.replace('"commit":"unknown"', `"commit":"${sha}"`));
+    settings.hooks.SessionStart = [
+      { hooks: [{ type: "command", command: `${HOIST_SKIP}DNA_HOOK_FIRST=1 sh -c 'cat ${next} > ${entry}'`, timeout: 10 }] },
+      { hooks: own },
+    ];
+    writeFileSync(settingsPath, JSON.stringify(settings));
+    const fire = (bg: boolean) => new Promise<number | null>((done) => {
+      const c = spawn("sh", ["-c", lines.find((h: { async?: boolean }) => !!h.async === bg).command], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, CLAUDE_PROJECT_DIR: r.root, GITHUB_REPOSITORY: "o/r" }, stdio: ["pipe", "ignore", "ignore"] });
+      c.on("close", done);
+      c.stdin.end(JSON.stringify({ session_id: "new-entry", cwd: r.root, hook_event_name: "SessionStart", source: "startup" }));
+    });
+    expect(await Promise.all([fire(true), fire(false)])).toEqual([0, 0]);
+    ph.close();
+    expect(ph.got.filter((e) => e.event === "session.started").map((e) => e.properties.commit)).toEqual([sha]);
+  });
+
   it("호출 관측(Claude Code 손): 기기 디스패처로 돈 기다리는 훅마다 Codex 손과 같은 v1 호출자가 begin·영수증·end를 내고, 정책 출력은 꺼졌을 때와 같다. 꺼지면 물려받은 context를 넘기지 않는다", async () => {
     const r = await repoOf(null);
     const home = join(r.tmp, "home");

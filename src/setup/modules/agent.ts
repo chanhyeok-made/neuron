@@ -864,9 +864,12 @@ async function judged(name, moment, f) {
 // 판정 이름이 JUDGES에 있는 것만 맡는다. 다른 입구·다른 꼴·남의 훅은 맡지 않는다(null → 지금처럼 띄운다). 같은 판정(judged)·같은 사실 번역(H.factsOf)·같은 잰 줄이다.
 // 한도가 지나면 끝 코드 없이(null) 끝낸다(띄운 자식을 끊은 것과 같은 끝): 판정은 이 프로세스가 끝날 때 함께 끝난다. 턴 끝의 잰 줄은 쌓아 두고 자리 입구가 한 번에 보낸다(inlineStopped)
 let inlineStopped = false;
+// 도는 사이 세우기가 입구 파일을 바꿨으면 맡지 않는다(띄운 자식이 새 입구를 읽는다): 이 프로세스는 옛 판이라, 시작 줄이 여기서 돌면 session.started가 옛 커밋으로 나간다
+const entryStamp = () => { try { const s = statSync(argv[1]); return s.ino + ":" + s.mtimeMs + ":" + s.size; } catch { return null; } };
+const bornEntry = entryStamp();
 function inlineHook(command, dir) {
   const own = claudeInlineHookOf(command, dir, C.placeEntries, Object.keys(JUDGES));
-  if (!own || resolve(own.file) !== resolve(argv[1] ?? "")) return null;
+  if (!own || resolve(own.file) !== resolve(argv[1] ?? "") || entryStamp() !== bornEntry) return null;
   const moment = ownOf(MODE_MOMENTS, own.mode);
   return (ms) => new Promise((done) => {
     const timer = later(() => done({ code: null, out: "", err: "" }), ms);
