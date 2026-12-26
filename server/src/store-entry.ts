@@ -5,13 +5,14 @@
  */
 import type { WireAnswer } from "../../src/contracts/source";
 import type { ItemsPort } from "../../src/setup/adapters/neuron-store";
+import type * as Rows from "../../src/setup/domain/neuron-rows";
 import type { StoreCall } from "../../src/source/adapters/store-wire";
 
-export type StoreEngine = { docKinds: readonly string[]; answer(port: ItemsPort, place: string, call: StoreCall): Promise<WireAnswer> };
+export type StoreEngine = { docKinds: readonly string[]; rows: Pick<typeof Rows, "isRowOf" | "memoryTargets" | "asTarget">; answer(port: ItemsPort, place: string, call: StoreCall): Promise<WireAnswer> };
 
 export async function storeEngine(): Promise<StoreEngine> {
   const { neuronDocStore } = await import("../../src/setup/adapters/neuron-store");
   const { storeAnswer } = await import("../../src/source/adapters/store-wire");
-  const { DOC_ITEM_KINDS } = await import("../../src/setup/domain/neuron-rows");
-  return { docKinds: DOC_ITEM_KINDS, answer: (port, place, call) => storeAnswer(neuronDocStore(port, place), call) };
+  const { DOC_ITEM_KINDS, isRowOf, memoryTargets, asTarget } = await import("../../src/setup/domain/neuron-rows");
+  return { docKinds: DOC_ITEM_KINDS, rows: { isRowOf, memoryTargets, asTarget }, answer: (port, place, call) => storeAnswer(neuronDocStore(port, place), call) };
 }

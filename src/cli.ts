@@ -94,7 +94,6 @@ import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTar
 import { runDerive } from "./setup/use-cases/derive";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
 import { neuronPath, renderDiff } from "./setup/use-cases/render-diff";
-import { afterStartEnv } from "./contracts/start-waste";
 import { approveHooks } from "./setup/use-cases/hook-approve";
 import { drawSay, type DrawTrace, neuronTraced, neuronWithin } from "./setup/use-cases/draw-switch";
 import { NOTICE_MS, noticeHookApprovals } from "./setup/use-cases/hook-notice";
@@ -1069,8 +1068,6 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   if (trace && r.context) runTrace.event(composedOf(r.context.bundle, r.context.chars));
   return { r, harness, unread, draw };
 }
-/** 시작 훅 뒤에 나란히 견주기를 띄우나: 이 자리를 세웠고(건너뜀·실패 아님) 선언에 원천이 있고 neuron 쓰기 길(전화망 확인표)이 있을 때만 */
-const compareInBackground = (r: { problems: readonly string[]; skipped?: string }) => !r.skipped && !r.problems.length && !!config.intent && !("error" in neuronAccessFor(process.env, "write"));
 // dna 자리가 제 코드로 돈 prepare는 자리에 쓰지 않는다: 지을 글은 자리 밖 임시 폴더에 미리 보기로 두고, 세우지 않았다고 실패한다(시작 훅이면 그 까닭이 시작 글에 실린다).
 // 자리는 받은 꾸러미로 짓는 실행기(`dna prepare`)가 세운다(2026-11-21 PR 일터에서 소스 prepare로 견준 지시 글의 입구가 commit unknown을 냈다, 대화 954825ce2c0e625807ed)
 if (cmd === "prepare" && ownCode) {
@@ -1124,11 +1121,6 @@ if (cmd === "prepare") {
   const fresh = r.late ?? [];
   const text = [...say.filter((line) => !r.skipped || !line.startsWith("세우지 않았어요")), ...fresh.map((c) => `이 세션은 ${unread ? `저장소 위에서 떠서 지시 글(${c.path})을 읽지 못했어요. 지금 글을` : `지시 글(${c.path})이 세워지기 전에 열려서`} 여기 실어요:\n\n${c.text}`)].join("\n\n");
   if (text) process.stdout.write(runtimeOf(harness, harnessTable()).outputOf("session-start", { kind: "context", text }) ?? "");
-  // 걸음 2 나란히: 세운 자리가 neuron에 들 수 있으면(이 자리 전화망 확인표) 들이고 견주기를 뒤에서 띄운다. 기다리지 않고 결과는 재기 render.compared로만 남는다
-  if (compareInBackground(r)) {
-    const { spawn } = await import("node:child_process");
-    try { spawn(process.execPath, [...process.execArgv, process.argv[1]!, "render", "compare", "--hook"], { cwd: root, env: afterStartEnv(process.env), detached: true, stdio: "ignore" }).unref(); } catch { /* 뒤 일이 못 떠도 세션은 연다 */ }
-  }
   process.exit(0);
 }
 // install-hooks: 훅 놓기(자리 목록·기기 디스패처·하네스마다 훅 올리기)를 꾸러미 코드로 한다. prepare가 세울 입구 글과 같은 글을 일터 밖 임시 파일에 써서 돌린다:
@@ -1222,7 +1214,8 @@ if (cmd === "render" && words[1] === "sync") {
   if (!r.ok) fail(r.problems);
   else console.log(`훅 항목 ${ids.length}개의 처음 켜기 승인을 썼어요: ${r.wrote.join(", ")}. 견주려면 \`${DNA_CLI} render diff\``);
 } else if (cmd === "render" && words[1] === "compare") {
-  // 걸음 2 나란히(뒤에서): 들이고(sync) 견준(diff) 수를 재기 render.compared로 남긴다. 시작 훅(prepare --hook)이 세션을 막지 않게 따로 띄운다(--hook).
+  // 걸음 2 나란히: 들이고(sync) 견준(diff) 수를 재기 render.compared로 남긴다. 시작 훅이 뒤에서 띄우던 것은 걷었다: 정본이 neuron이 된 뒤(0.641.0)로는
+  // neuron을 neuron과 견줘 늘 같았고, 시작마다 조직 항목 목록을 세 번 더 받아 바깥 전송의 큰 몫이었다(2026-12-26, 전화 대화 0f024e86a9ba5cb03b59). 훅 항목 들이기는 배포 일(frame-sync)이 한다
   // 길이 없거나 못 읽으면 견주지 않고 그 수만 남긴다(다른 권한으로 돌아가지 않는다, rule:dna.key-no-fallback)
   if (!config.intent) fail([`선언에 intent가 없어 들일 원천이 없어요`]);
   const store = neuronStoreFor(process.env, opt("key-env")), neuron = neuronDocsFor(process.env, opt("key-env"));
@@ -1232,7 +1225,7 @@ if (cmd === "render" && words[1] === "sync") {
   if (!source) fail([noKeySay(config.intent!.source, config.project.name)]);
   const s = await renderSync(config, source!, store as Exclude<typeof store, { error: string }>, (p) => ports.bundled?.read(p) ?? null, primaryOn ? source! : undefined, (h) => sourceStoreFor(config.intent!.source, h, process.env));
   const d = s.ok ? await renderDiff(config, ports, neuron as Exclude<typeof neuron, { error: string }>, tools()) : null;
-  const e = renderComparedOf(s, d, has("hook"));
+  const e = renderComparedOf(s, d);
   runTrace.event(e);
   console.log(has("json") ? JSON.stringify(e) : `견줬어요(${e.outcome}): 그린 파일 ${e.files ?? 0}개 중 같음 ${e.same ?? 0}, 다름 ${e.differ ?? 0}, 지금만 ${e.onlyNow ?? 0}, neuron만 ${e.onlyNeuron ?? 0}, 훅이 다른 판정 ${e.judgeDiffer ?? 0}/${e.judged ?? 0}, 못 읽은 문서 ${e.missed ?? 0}. 자세히는 \`${DNA_CLI} render diff\``);
   if (e.outcome !== "success") process.exitCode = 1;

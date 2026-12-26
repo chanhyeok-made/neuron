@@ -69,9 +69,9 @@ export const CLI_COMMANDS = {
   // source rows <문서 id>…: 원천 데이터베이스 문서의 칸과 행을 JSON으로(neuron 나란히 보기, 걸음 1b)
   source: { options: [], flags: [] },
   // render diff [--key-env <열쇠 환경 변수>] [--json]: 같은 선언·같은 compose를 지금 원천과 neuron 원천으로 돌려 그린 파일마다 견준다(걸음 2 새 그리기 나란히)
-  // render compare [--hook] [--key-env <열쇠 환경 변수>] [--json]: sync 뒤 diff를 돌려 수만 재기 render.compared로 남긴다(시작 훅이 뒤에서 띄울 때 --hook)
+  // render compare [--key-env <열쇠 환경 변수>] [--json]: sync 뒤 diff를 돌려 수만 재기 render.compared로 남긴다
   // render diff --server: neuron 길을 자리에서 그리지 않고 neuron 서버 그리기(POST /v1/renders)로 받아 견준다(걸음 2 ②)
-  render: { options: ["key-env", "approval"], flags: ["json", "hook", "server"] },
+  render: { options: ["key-env", "approval"], flags: ["json", "server"] },
   // receive [--bundle] <프로젝트|묶음> ["<선반 행 id>:<깊이>[; 번호=…][; 태그=…][; 왜=…]"… ["빼기:<조직 규칙 id>[; 번호=…]; 왜=…"]… ["묶음:<묶음 행 id>[; 번호=…]"]… | --clear]: 목록 칸 "받는 선반"(받는 선반과 깊이, 뺀 조직 규칙, 받는 묶음, domain/receives) 보기·바꾸기. --bundle은 묶음 행(없으면 만든다)
   receive: { options: [], flags: ["clear", "bundle"] },
   // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"] [--open "<열 때>"] | shelf show <선반> [<행 id 앞자리>]: 선반 보기·세우기·메모리 한 줄·메모리 보기(use-cases/shelves)

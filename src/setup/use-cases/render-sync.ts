@@ -5,9 +5,8 @@
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
  */
 import type { DnaConfig } from "../domain/config";
-import { HOOK_KIND, JUDGE_ITEMS } from "../domain/hook-items";
-import { NOTICE_ITEMS } from "../domain/hook-notice";
-import { JUDGES } from "../domain/judges";
+import { HOOK_KIND } from "../domain/hook-items";
+import { newHookItems, PACKAGE_HOOK_ITEMS } from "../domain/hook-rows";
 import type { HeadRows, ItemOut, RowsDoc } from "../domain/neuron-rows";
 import { canon, DOC_ITEM_KINDS, DOC_KIND, type DocHeadBody, MEMORY_BOOK_KIND } from "../domain/neuron-rows";
 import { linksByFrom, memoryImports, type SyncPart, syncPlan } from "../domain/neuron-sync";
@@ -167,12 +166,8 @@ export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronS
   for (const it of parents) await store.putItem(it, `${WHY}: 잃은 위 문서 되찾기`);
   // 걸음 6a·6d: 판정 8개와 승인 바람 알리기의 훅 항목(우리 층 데이터, 꾸러미 판이 정본)을 들인다. 같은 글이면 쓰지 않아 여러 자리가 들여도 쓰기 0
   const hooks = { written: 0, same: 0 };
-  for (const { id, ...body } of [...JUDGE_ITEMS, ...NOTICE_ITEMS]) {
-    const it: ItemOut = { id, kind: HOOK_KIND, line: `${body.judge ? JUDGES[body.judge as keyof typeof JUDGES].say : "승인 바람 알리기"} · ${body.moment}`, body };
-    const b = before.get(id);
-    if (b && b.kind === it.kind && b.line === it.line && canon(b.body) === canon(it.body)) { hooks.same++; continue; }
-    await store.putItem(it, WHY);
-    hooks.written++;
-  }
+  const news = newHookItems([...before.values()]);
+  for (const it of news) { await store.putItem(it, WHY); hooks.written++; }
+  hooks.same = PACKAGE_HOOK_ITEMS.length - news.length;
   return { ok: true, parts: parts.length, same: plan.same, ...n, memory, hooks, ...(parents.length ? { parents: parents.length } : {}) };
 }

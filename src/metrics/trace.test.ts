@@ -298,8 +298,8 @@ describe("층이 한 일 → 초안", () => {
   });
   it("새 그리기 나란히: 다름 0이면 success, 다름이 있으면 failure, 못 읽었으면 견주지 않고 skipped(못 읽은 수)", () => {
     const diff = { ok: true as const, files: 12, same: 11, differ: [{}], onlyNow: [], onlyNeuron: ["x"], judges: 8, judgeDiffer: [{}, {}] };
-    const d = renderComparedOf({ ok: true }, diff, true);
-    expect(d).toEqual({ kind: "render.compared", source: "cli", outcome: "failure", files: 12, same: 11, differ: 1, onlyNow: 0, onlyNeuron: 1, judged: 8, judgeDiffer: 2, hook: "session-start" });
+    const d = renderComparedOf({ ok: true }, diff);
+    expect(d).toEqual({ kind: "render.compared", source: "cli", outcome: "failure", files: 12, same: 11, differ: 1, onlyNow: 0, onlyNeuron: 1, judged: 8, judgeDiffer: 2 });
     expect(eventProblems(d)).toEqual([]);
     expect(renderComparedOf({ ok: true }, { ...diff, same: 12, differ: [], onlyNeuron: [], judgeDiffer: [] }).outcome).toBe("success");
     expect(renderComparedOf({ ok: false, unread: [1, 2] }, null)).toEqual({ kind: "render.compared", source: "cli", outcome: "skipped", missed: 2 });

@@ -124,6 +124,24 @@ export function intentValues(i: ItemOut): Record<string, string | number> {
   const b = i.body as { version: number; attrs?: Record<string, string>; row: IntentRow };
   return { id: i.id, 종류: INTENT_KINDS[i.kind as IntentKind], 판: b.version, ...b.attrs, ...b.row.values };
 }
+/**
+ * 이 항목이 문서 ref의 행인가(머리의 행 종류로): 되읽기와, 문서 하나분만 주는 서버 길(GET /v1/docs)이 같은 함수로 고른다
+ * @intent principle:code.one-implementation@1
+ */
+export function isRowOf(ref: string, rowKind: HeadRows | undefined, i: Pick<ItemOut, "kind" | "body" | "scope">): boolean {
+  if (!rowKind) return false;
+  if (rowKind === "intent") return isIntentKind(i.kind) && (i.body as { row?: IntentRow }).row?.doc === ref;
+  if (rowKind === "memory") return i.kind === MEMORY_ITEM_KIND && i.scope === ref;
+  if (rowKind === "doc") return (i.kind === DOC_KIND || i.kind === MEMORY_BOOK_KIND) && (i.body as DocHeadBody).parent === ref;
+  return i.kind === rowKind && (i.body as Partial<RowBody>).doc === ref;
+}
+/** 메모리 행의 관계 칸이 가리킨 id들(메모리의 관계는 관계 줄이 아니라 몸의 id 목록에 있다) */
+export const memoryTargets = (i: ItemOut): string[] => Object.values((i.body as { values?: Record<string, unknown> }).values ?? {}).flatMap((v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []));
+/** 가리켜지기만 한 항목에서 되읽기가 쓰는 것(relOf: 제목·값·원천 행 자리)만: 글(text·body)은 뺀다 */
+export function asTarget(i: ItemOut): ItemOut {
+  const { text: _t, body: _b, ...body } = i.body;
+  return { ...i, body };
+}
 type Rel = Extract<DocValue, readonly unknown[]>[number];
 /** 가리킨 항목 → 관계 값 하나: 원천 행 id(의도 항목은 몸의 row.id)·제목·값. neuron에 없으면 못 읽은 행으로 둔다(짐작해 채우지 않는다) */
 function relOf(to: string, byId: ReadonlyMap<string, ItemOut>): Rel {
@@ -138,7 +156,7 @@ const addRel = (values: Record<string, DocValue>, name: string, one: Rel) => {
 /** 의도 항목 → 의도 데이터베이스의 행(원천 행 id·차례로) */
 export function intentRowsFromNeuron(ref: string, items: readonly ItemOut[], links: readonly LinkOut[]): DocRow[] {
   const byId = new Map(items.map((i) => [i.id, i]));
-  const mine = items.filter((i) => isIntentKind(i.kind) && (i.body as { row?: IntentRow }).row?.doc === ref);
+  const mine = items.filter((i) => isRowOf(ref, "intent", i));
   const rowOf = (i: ItemOut) => (i.body as { row: IntentRow }).row;
   return mine.sort((a, b) => rowOf(a).order - rowOf(b).order).map((i) => {
     const values: Record<string, DocValue> = intentValues(i);
@@ -155,7 +173,7 @@ export function memoryRowsFromNeuron(ref: string, fields: readonly DocField[], i
   const byId = new Map(items.map((i) => [i.id, i]));
   const relations = new Set(fields.filter((f) => f.type === "relation").map((f) => f.name));
   type MemBody = { values: Record<string, unknown>; order: number; body?: string; revision?: number };
-  const mine = items.filter((i) => i.kind === MEMORY_ITEM_KIND && i.scope === ref);
+  const mine = items.filter((i) => isRowOf(ref, "memory", i));
   return mine.sort((a, b) => (a.body as MemBody).order - (b.body as MemBody).order).map((i) => {
     const b = i.body as MemBody;
     const values: Record<string, DocValue> = {};
@@ -169,7 +187,7 @@ export function memoryRowsFromNeuron(ref: string, fields: readonly DocField[], i
 
 /** 아래 문서 머리 → 행(.dna처럼 행이 곧 아래 문서): 위 문서가 ref인 머리를 행 차례로, 칸 값은 그 문서의 row */
 export function headRowsFromNeuron(ref: string, items: readonly ItemOut[]): DocRow[] {
-  const heads = items.filter((i) => (i.kind === DOC_KIND || i.kind === MEMORY_BOOK_KIND) && (i.body as DocHeadBody).parent === ref);
+  const heads = items.filter((i) => isRowOf(ref, "doc", i));
   const at = (i: ItemOut) => (i.body as DocHeadBody).order ?? Number.MAX_SAFE_INTEGER;
   return heads.sort((a, b) => at(a) - at(b)).map((i) => {
     const h = i.body as DocHeadBody & { intro?: string };
@@ -247,7 +265,7 @@ function rowsOf(ref: string, h: DocHeadBody, items: readonly ItemOut[], links: r
   if (h.rowKind === "memory") return memoryRowsFromNeuron(ref, h.fields ?? [], items);
   if (h.rowKind === "doc") return headRowsFromNeuron(ref, items);
   if (!h.rowKind) return [];
-  const mine = items.filter((i) => (i.body as Partial<RowBody>).doc === ref && i.kind === h.rowKind);
+  const mine = items.filter((i) => isRowOf(ref, h.rowKind, i));
   const ids = new Set(mine.map((i) => i.id));
   return rowsFromNeuron(mine, links.filter((l) => ids.has(l.from)), h.rowKind, items);
 }

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { newHookItems, PACKAGE_HOOK_ITEMS } from "../../src/setup/domain/hook-rows";
 import { fileItemId, frameCurrent, inFrame, planSync } from "./frame-sync";
 
 const item = (path: string, text: string, kind = "file", rev = 1) => ({ id: fileItemId(path)!, kind, line: path, body: { path, text }, rev });
@@ -34,4 +35,11 @@ test("틀 묶음은 최신 판의 id·rev가 지금과 같을 때만 그대로 �
   expect(frameCurrent([{ id: "a", rev: 1 }, { id: "b", rev: 1 }], ["a", "b"], revs)).toBe(false);
   expect(frameCurrent([{ id: "a", rev: 2 }], ["a", "b"], revs)).toBe(false);
   expect(frameCurrent(null, ["a"], revs)).toBe(false);
+});
+
+test("훅 항목: 없는 것·글이 다른 것만 쓰고, 같은 것은 쓰지 않는다", () => {
+  expect(newHookItems([]).length).toBe(PACKAGE_HOOK_ITEMS.length);
+  expect(newHookItems(PACKAGE_HOOK_ITEMS)).toEqual([]);
+  const [first, ...rest] = PACKAGE_HOOK_ITEMS;
+  expect(newHookItems([{ ...first!, line: "옛 글" }, ...rest]).map((i) => i.id)).toEqual([first!.id]);
 });

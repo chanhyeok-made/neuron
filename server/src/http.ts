@@ -1,5 +1,7 @@
 /** HTTP 문(스스로 띄운 서버·우리 서비스 꼴): 열쇠로 부르는 쪽을 찾고 문(door)만 부른다. 판단은 문과 DB에 있다 @intent principle:code.one-api@1 principle:code.checked-at-boundary@1 */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { gzip } from "node:zlib";
+import { DOCS_MAX, DOCS_PATH } from "../../src/contracts/docs-path";
 import type { MemoryRow } from "../../src/contracts/memory";
 import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../src/contracts/render";
 import type { RenderFiles } from "./bundle";
@@ -16,7 +18,18 @@ import { type Caller, DOOR_ONLY, READ_ONLY, WHO } from "./shapes";
 import { addressOf, counter, type RateLimits, rateLimits } from "./rate";
 import { serveWeb } from "./web";
 
-const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
+/** 이보다 짧은 답은 압축하지 않는다(글자 수): 줄어드는 양보다 품이 크다 */
+const GZIP_MIN = 1024;
+/** JSON 답. 받는 쪽이 gzip을 받고 답이 길면 압축한다(압축은 스레드 풀에서): 관계 줄·원천 읽기 답이 압축 없이 나가 몇 배를 내보냈다(2026-12-26, 전화 대화 0f024e86a9ba5cb03b59) */
+const send = (res: ServerResponse, code: number, body: unknown): void => {
+  const text = JSON.stringify(body), plain = () => { res.writeHead(code, { "content-type": "application/json", vary: "accept-encoding" }); res.end(text); };
+  if (text.length < GZIP_MIN || !acceptsGzip(res.req)) return plain();
+  gzip(text, (e, z) => {
+    if (e) return plain();
+    res.writeHead(code, { "content-type": "application/json", "content-encoding": "gzip", vary: "accept-encoding" });
+    res.end(z);
+  });
+};
 /** 본문 상한: 넘으면 읽기를 멈추고 413(공개 문 뒤에서 메모리를 지킨다) */
 export const MAX_BODY = 1 << 20;
 class Bad extends Error { constructor(readonly code: number, msg: string) { super(msg); } }
@@ -599,6 +612,13 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       if (url.pathname === "/v1/tick") {
         if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });
         return send(res, 200, { ok: true, events: await d.tick(caller) });
+      }
+      // 문서 몇 개분만: 자리의 시작 훅이 문서 몇 개를 읽으려고 항목 목록을 통째로 받지 않게
+      if (url.pathname === DOCS_PATH) {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        const refs = url.searchParams.getAll("ref"), heads = url.searchParams.getAll("head");
+        if (refs.length + heads.length > DOCS_MAX) return send(res, 400, { error: `한 번에 문서 ${DOCS_MAX}개까지예요` });
+        return send(res, 200, await step("읽기", () => d.docs(caller, refs, heads)));
       }
       const lk = /^\/v1\/links(?:\/([^/]+))?$/.exec(url.pathname);
       if (lk) {

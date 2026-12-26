@@ -13,7 +13,7 @@ import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./ap
 import { lockItemWrites } from "./item-lock";
 import type { Written } from "./watch";
 import type { WireAnswer } from "../../src/contracts/source";
-import type { ItemOut } from "../../src/setup/domain/neuron-rows";
+import type { DocHeadBody, ItemOut } from "../../src/setup/domain/neuron-rows";
 import type { ItemsPort } from "../../src/setup/adapters/neuron-store";
 import type { StoreCall } from "../../src/source/adapters/store-wire";
 import { INTENT_KINDS } from "../../src/intent/vocabulary";
@@ -1036,6 +1036,36 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       });
       if (written.size) opts.onWritten?.({ org: c.org, docs: [...written] });
       return answer;
+    },
+    /**
+     * 문서 몇 개분만(GET /v1/docs): refs는 머리·행·그 행에서 나가는 관계 줄·가리킨 항목(글은 뺀다), heads는 머리만. 받는 쪽이 되읽는 데(docOfNeuron) 드는 것 그대로다.
+     * 모르거나 볼 수 없는 문서는 머리가 빠진 채로 온다(되읽는 쪽이 문서 없음으로 실패한다). 행 고르기는 되읽기와 같은 함수(isRowOf)
+     * @intent principle:meta.lean-context@1 principle:code.one-implementation@1 principle:code.same-check@1
+     */
+    async docs(c: Caller, refs: readonly string[], heads: readonly string[]): Promise<{ items: ItemOut[]; links: LinkLine[] }> {
+      const { docKinds, rows: { isRowOf, memoryTargets, asTarget } } = await storeEngine();
+      const see = sees(c);
+      return asOrg(c.org, async (s) => {
+        const out = (rows: readonly Row[]): ItemOut[] => rows.filter((r) => see(r.id, r.scope_id)).map((r) => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id }));
+        const byIds = async (ids: readonly string[]) => (ids.length ? out(await s.query<Row>(`select ${STORE_COLS} from items where org_id = $1 and id = any($2::text[]) and kind = any($3::text[])`, [c.org, ids, docKinds])) : []);
+        const items = new Map((await byIds([...new Set([...refs, ...heads])])).map((i) => [i.id, i]));
+        const linked: string[] = [], targets = new Set<string>();
+        for (const ref of new Set(refs)) {
+          const kind = (items.get(ref)?.body as DocHeadBody | undefined)?.rowKind;
+          if (!kind) continue;
+          for (const r of out(await s.query<Row>(STORE_READ_SQL.under, [c.org, ref, docKinds, MEMORY_KIND])).filter((i) => isRowOf(ref, kind, i))) {
+            items.set(r.id, r);
+            if (kind === "memory") for (const t of memoryTargets(r)) targets.add(t);
+            else if (kind !== "doc") linked.push(r.id);
+          }
+        }
+        const rows = linked.length ? await s.query<{ from_id: string; name: string; to_id: string; to_rev: number | null }>(`select from_id, name, to_id, to_rev from links where org_id = $1 and from_id = any($2::text[]) order by from_id, ${LINK_RANK}`, [c.org, linked]) : [];
+        const at = await scopesOf(s, c.org, rows.map((r) => r.to_id));
+        const links = rows.filter((r) => see(r.to_id, at.get(r.to_id) ?? null)).map((r) => ({ from: r.from_id, name: r.name, to: r.to_id, rev: r.to_rev }));
+        for (const l of links) targets.add(l.to);
+        for (const t of await byIds([...targets].filter((id) => !items.has(id)))) items.set(t.id, asTarget(t));
+        return { items: [...items.values()], links };
+      });
     },
     /** 관계 줄(from을 주면 그 항목에서 나가는 것만), 이 조직 안에서만 */
     async links(c: Caller, from?: string): Promise<LinkLine[]> {

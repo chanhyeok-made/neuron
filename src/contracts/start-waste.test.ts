@@ -3,7 +3,7 @@
  * @intent principle:meta.measure@3 principle:code.decisive-checks@1
  */
 import { describe, expect, it } from "vitest";
-import { afterStartEnv, START_LEDGER_ENV, startWasteOf } from "./start-waste";
+import { startWasteOf } from "./start-waste";
 
 const MEM = "afafe092";
 const line = (x: object) => JSON.stringify(x);
@@ -39,11 +39,5 @@ describe("startWasteOf", () => {
   it("읽지 못한 줄·숫자가 아닌 칸·음수·소수는 버린다(숫자 칸만 센다)", () => {
     const ledger = ["{", "[1]", "null", line({ superseded: "3" }), line({ superseded: -1 }), line({ index: 1.5 }), line({ superseded: 2 })].join("\n");
     expect(startWasteOf("", ledger, MEM)).toMatchObject({ superseded_rows: 2, index_chars: 0, memory_reads: 0 });
-  });
-});
-
-describe("afterStartEnv", () => {
-  it("시작 훅이 떼어 띄우는 뒤 일에는 기록 파일 자리를 넘기지 않고 나머지는 그대로 넘긴다(2026-12-19 render compare --hook의 메모리 읽기가 느린 시작에 섞였다)", () => {
-    expect(afterStartEnv({ [START_LEDGER_ENV]: "/tmp/start-ledger-1.jsonl", HOME: "/home/a" })).toEqual({ HOME: "/home/a" });
   });
 });

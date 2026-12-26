@@ -5,6 +5,7 @@
  *   NEURON_FRAME_SYNC_KEY=… npx tsx server/scripts/frame-sync.ts [--dry] [--key-env NEURON_FRAME_SYNC_KEY]
  *   (주소 NEURON_SERVICE_URL은 꼭 줘요: 이 스크립트는 공개 트리에도 있어 조직 값을 고르지 않는다. 우리 CI는 조직 값 neuron.url에서 넣는다)
  *
+ * - 꾸러미가 정본인 훅 항목(판정·승인 바람)도 여기서 맞춘다: 자리마다 시작 때 들이던 것을 main 한 곳으로 옮겼다(2026-12-26, 전화 대화 0f024e86a9ba5cb03b59).
  * - 여러 번 돌려도 같다: 글·경로가 같은 항목은 쓰지 않고, 틀 묶음은 최신 판의 (id, rev)가 지금과 다를 때만 낸다.
  * - main에서 지워진 파일의 항목은 지우지 않고 종류를 file-retired로 바꿔 남긴다(그리기 파일에서 빠지고, 글은 잃지 않는다. 다시 생기면 file로 돌아온다).
  * - 틀 묶음에 넣지 않는 것(FRAME_LEAVES_OUT)은 조정 결정 그대로다(대화 63f5be317c5ed412f6fe 차례 311: 우리 조직·제품 값이 든 파일과 remotion 스킬).
@@ -14,6 +15,9 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { COPIES_DIRS } from "../../src/contracts/org-shape";
+import { HOOK_KIND } from "../../src/setup/domain/hook-items";
+import { newHookItems } from "../../src/setup/domain/hook-rows";
+import type { ItemOut } from "../../src/setup/domain/neuron-rows";
 import { FILE_KIND } from "../src/bundle";
 import { ID } from "../src/shapes";
 
@@ -89,7 +93,10 @@ async function main(args: string[]): Promise<number> {
   const plan = planSync(repoFiles(), items);
   console.log(`항목: 같음 ${plan.same}, 쓸 것 ${plan.puts.length}, 걷을 것(file-retired) ${plan.retires.length}, 틀 묶음 ${plan.frame.length}개`);
   for (const p of [...plan.puts, ...plan.retires]) console.log(`- ${p.kind === RETIRED_KIND ? "걷음" : "씀"} ${p.line}`);
+  const hooks = newHookItems(((await call("GET", `/v1/items?kind=${HOOK_KIND}`)) as { items: ItemOut[] }).items);
+  for (const h of hooks) console.log(`- 훅 항목 씀 ${h.id}`);
   if (dry) return 0;
+  for (const h of hooks) await call("PUT", `/v1/items/${encodeURIComponent(h.id)}`, { kind: h.kind, line: h.line, body: h.body, why: `꾸러미 훅 항목 맞추기(main ${commit})` });
   const revs = new Map(items.map((i) => [i.id, i.rev]));
   for (const p of [...plan.puts, ...plan.retires]) {
     const got = (await call("PUT", `/v1/items/${encodeURIComponent(p.id)}`, { kind: p.kind, line: p.line, body: p.body, why: `틀 묶음 맞추기(main ${commit})` })) as { item: { rev: number } };

@@ -84,8 +84,16 @@ describe("neuron 고유 모양 되읽기", () => {
 
 describe("neuronSource", () => {
   const served = asNeuron(projects);
+  const asked: string[] = [];
   const get = (fail = false) => async (path: string) => {
+    asked.push(path);
     if (fail) throw new Error("닿지 못함");
+    if (path.startsWith("/v1/docs?")) return { items: served.items, links: served.links };
+    throw new Error(`모르는 길 ${path}`);
+  };
+  // 문서 길을 모르는 옛 서버
+  const old = async (path: string) => {
+    if (path.startsWith("/v1/docs?")) throw new Error(`neuron GET ${path} 404: {"error":"없는 길이에요"}`);
     if (path === "/v1/links") return { links: served.links };
     // 되읽기는 문서 종류만 묻는다(파일 항목까지 모두 받지 않는다)
     expect(path).toBe(`/v1/items?${DOC_ITEM_KINDS.map((k) => `kind=${k}`).join("&")}`);
@@ -96,6 +104,28 @@ describe("neuronSource", () => {
     expect(await s.read("d4")).toMatchObject({ ok: true, revision: 7, rows: projects.rows });
     expect(await s.read("d9")).toEqual({ ok: false, error: "neuron에 d9 문서가 없어요(들이지 않은 문서)" });
     expect(await neuronSource(get(true)).read("d4")).toEqual({ ok: false, error: "닿지 못함", cause: "network" });
+  });
+  it("함께 온 읽기는 요청 하나로 묶고(머리만 볼 것은 head로), 같은 문서는 다시 묻지 않으며, 머리만 읽으면 행이 비어 온다", async () => {
+    asked.length = 0;
+    const s = neuronSource(get());
+    const [a, h] = await Promise.all([s.read("d4"), s.read("d4", { rows: false }), s.read("d9"), s.read("d4")]);
+    expect(asked).toEqual(["/v1/docs?ref=d4&ref=d9&head=d4"]);
+    expect(a).toMatchObject({ ok: true, rows: projects.rows });
+    expect(h).toMatchObject({ ok: true, revision: 7, fields: projects.fields, rows: [] });
+    await s.read("d4");
+    expect(asked).toHaveLength(1);
+    await s.read("d4", { fresh: true });
+    expect(asked[1]).toBe("/v1/docs?ref=d4");
+  });
+  it("닿지 못한 읽기는 두지 않아 다음 읽기가 다시 묻는다", async () => {
+    let down = true;
+    const s = neuronSource((path) => get(down)(path));
+    expect((await s.read("d4")).ok).toBe(false);
+    down = false;
+    expect((await s.read("d4")).ok).toBe(true);
+  });
+  it("문서 길을 모르는 옛 서버(404)에서는 모두 받던 길로 읽는다", async () => {
+    expect(await neuronSource(old).read("d4")).toMatchObject({ ok: true, revision: 7, rows: projects.rows });
   });
   it("쓰기는 분명히 실패한다(나란히 도는 동안 정본은 지금 원천)", async () => {
     expect((await neuronSource(get()).add("d4", { title: "x" })).ok).toBe(false);
