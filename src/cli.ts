@@ -79,7 +79,7 @@ import { loadsReport } from "./setup/domain/context-bundle";
 import { DEFAULT_CONTEXT_BUDGET } from "./setup/domain/context";
 import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
-import { adoptLoose, BARE_INTENT, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
+import { adoptLoose, BARE_INTENT, bareDeclaration, trackedCodeRoots, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
 import { learnAdd, learnDrop, learnFind, learnMissed, learnParts, learnShelf, wordAdd } from "./setup/use-cases/learn";
 import { vocabOf, vocabText } from "./setup/domain/vocab";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
@@ -793,7 +793,7 @@ if (given) stableDocs.add(given.home);
 // 틀린 floor.json은 세우기를 막지 않고 그 몫만 뺀다(돌리면 floor 문이 막는다)
 if (repoFloor?.problems.length) console.error(`${FLOOR_FILE}이 틀려 검사 바닥 없이 세워요: ${repoFloor.problems.join("; ")}`);
 const bareFloor = repoFloor?.problems.length ? undefined : repoFloor?.decl;
-const owned = fileDeclared ? (given ? ownedBy(fileDeclared, given) : { config: fileDeclared, problems: [] }) : { config: bareDeclaration(given!, HOME_SOURCE, undefined, bareFloor), problems: [] };
+const owned = fileDeclared ? (given ? ownedBy(fileDeclared, given) : { config: fileDeclared, problems: [] }) : { config: bareDeclaration(given!, HOME_SOURCE, undefined, bareFloor, await trackedCodeRoots(updatePortsFor(root).shell)), problems: [] };
 for (const p of owned.problems) console.error(`프로젝트 목록: ${p}`);
 let declared: DnaConfig = owned.config;
 // 세션 설정: 프로젝트 id를 줬으면 그 id를 가리키는 자리로 고르고, 키만 줬으면 받지 않는다(훅과 같은 판단). 이 자리와 이 기기의 다른 자리 이름을 본다

@@ -5,7 +5,7 @@ import type { DnaConfig } from "../domain/config";
 import { PART_SCHEMAS } from "../domain/source-schema";
 import { bundlesOfRows, sourceProjects, projectsOfRows } from "../adapters/source-projects";
 import type { DocSource } from "../ports";
-import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./project";
+import { adoptLoose, bareDeclaration, trackedCodeRoots, fillParts, ownedBy, withProjectId, withSourceProject } from "./project";
 
 const config = {
   project: { name: "demo" },
@@ -171,6 +171,14 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     const granted = await withSourceProject(s, bareDeclaration({ id: "P1", name: "demo", home: "H1", grants }, source));
     expect(granted.config.project.grants).toEqual(grants);
     expect(bareDeclaration({ id: "P1", name: "demo", home: "H1", grants, grantsError: "틀림" }, source).project.grants).toBeUndefined();
+  });
+  it("선언 없는 자리의 코드 뿌리: 추적하는 코드가 있는 맨 위 폴더만, 저장소가 아니면 빈 목록", async () => {
+    const out = ["entry/main.ts", "src/a/b.tsx", "src/c.ts", "test/x.test.ts", "docs/a.md", ".claude/hooks/h.js", "vite.config.ts", ""].join("\0");
+    const roots = await trackedCodeRoots({ run: async () => ({ ok: true, out }) });
+    expect(roots).toEqual(["entry", "src", "test"]);
+    expect(await trackedCodeRoots({ run: async () => ({ ok: false, out: "fatal: not a git repository" }) })).toEqual([]);
+    const source = { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" };
+    expect(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, {}, undefined, roots).intent!.code.roots).toEqual(["entry", "src", "test"]);
   });
   it("선언에 프로젝트 id를 잇는다: 목록에서 이 .dna를 가리키는 행. 이름이 어긋나면 알린다(목록이 정본)", async () => {
     const declared = { ...config, intent: { ...config.intent!, home: "H1" } } as DnaConfig;
