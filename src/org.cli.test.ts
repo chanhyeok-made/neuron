@@ -4,7 +4,7 @@
  * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 principle:meta.check-over-memory@2
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,5 +60,20 @@ describe("문에서 memory --book", () => {
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).not.toContain("--book이 없어요");
     expect(r.stdout).toContain("자리는 전화망 확인표 열쇠를 세션에 줘요");
+  }, 60_000);
+});
+
+// 소비 저장소에 심긴 예약 워크플로는 update --out을 부르고 changed가 true일 때만 PR을 연다
+describe("문에서 update --out", () => {
+  it("새 판 PR을 열지 말라고 답하고(changed=false) 저장소를 바꾸지 않는다", () => {
+    const cwd = dir(), out = join(dir(), "dna");
+    const pkg = '{ "devDependencies": { "@acme/neuron": "0.3.3" } }';
+    writeFileSync(join(cwd, "package.json"), pkg);
+    writeFileSync(join(cwd, "neuron.config.mts"), 'export default { project: { name: "p" } };\n');
+    const r = spawnSync(process.execPath, [BIN, "update", "--out", out], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd, DNA_ORG: JSON.stringify({ ...raw, name: "acme" }) } });
+    expect(r.status, r.stderr).toBe(0);
+    expect(readFileSync(join(out, "changed"), "utf8")).toBe("false");
+    expect(readFileSync(join(out, "title"), "utf8")).toContain("새 판 PR은 더 열지 않아요");
+    expect(readFileSync(join(cwd, "package.json"), "utf8")).toBe(pkg);
   }, 60_000);
 });

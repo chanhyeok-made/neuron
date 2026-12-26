@@ -113,7 +113,7 @@ import { putSecrets, secretsIncomplete, secretsLine } from "./setup/use-cases/se
 import { cloudEnvText, deviceEnvText } from "./setup/domain/places";
 import { requirementsText, toolsMissing } from "./setup/domain/requirement";
 import { environmentOf } from "./setup/use-cases/env";
-import { updateDna } from "./setup/use-cases/update";
+import { UPDATE_PRS_STOPPED, updateDna } from "./setup/use-cases/update";
 import { hasOwnKey } from "./contracts/own";
 import { FORMER_PRODUCT, PRODUCT } from "./contracts/dna-package";
 
@@ -1314,7 +1314,7 @@ if (cmd === "render" && words[1] === "sync") {
   unreadOrStop(r.unread);
   // 막는 파일마다 다른 줄을 함께 낸다: 다른 자리(CI)에서만 다를 때 로그만으로 뿌리를 가린다
   if (r.errors.length) console.error(`선언·원천과 달라요(\`${DNA_CLI} apply\`):\n${r.errors.map((c) => [renderChanges([c]), ...changedLines(c).map((l) => `    ${l}`)].join("\n")).join("\n")}`);
-  if (r.warnings.length) console.log(`새 판·원천이 바꿀 것(apply, 또는 맞추기 PR이 받아요):\n${renderChanges(r.warnings)}`);
+  if (r.warnings.length) console.log(`새 판·원천이 바꿀 것(막지 않아요. 맞추려면 apply):\n${renderChanges(r.warnings)}`);
   // 지적 목록 한 덩이(무게·층 차례): 검사 문(gate)을 지난 것 그대로
   for (const f of gather([r.findings]).findings) (f.level === "error" ? console.error : console.log)(findingLine(f));
   console.log(`${r.ok ? "맞아요" : "어긋났어요"}${r.reports.map((x) => ` · ${x.summary}`).join("")}`);
@@ -1338,9 +1338,9 @@ if (cmd === "render" && words[1] === "sync") {
   // 다 쓴 뒤에 끝낸다: 파이프로 읽으면 process.exit가 64KB 넘는 글을 자른다(2026-11-09 의도 글이 실린 graph --json이 잘린 일)
   process.stdout.write(`${JSON.stringify(snapshot, null, has("json") ? 0 : 2)}\n`, () => process.exit(0));
 } else if (cmd === "update") {
-  // 새 판 받기: 깔고 새 dna로 apply·check. --out이면 PR 제목(title)·본문(body.md)을 그 폴더에 쓴다(예약 워크플로가 읽는다)
-  const r = await updateDna(updatePortsFor(root));
+  // 새 판 받기: 깔고 새 dna로 apply·check. --out은 예약 워크플로의 부름이다: 아무것도 바꾸지 않고, PR을 열지 말라는 답(changed=false)을 그 폴더에 쓴다
   const out = opt("out");
+  const r = out ? UPDATE_PRS_STOPPED : await updateDna(updatePortsFor(root));
   if (out) { mkdirSync(out, { recursive: true }); writeFileSync(join(out, "title"), r.title); writeFileSync(join(out, "body.md"), r.body); writeFileSync(join(out, "changed"), String(r.changed)); }
   (r.ok ? console.log : console.error)([r.title, r.log].filter(Boolean).join("\n\n"));
   process.exit(r.ok ? 0 : 1);

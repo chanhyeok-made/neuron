@@ -87,6 +87,16 @@ async function oldUses(p: UpdatePorts, argsOf: (made: readonly string[]) => stri
   return lineOf(counted, counted ? undefined : r.out.trim().split("\n").slice(-1)[0]);
 }
 
+/**
+ * 저장소에 심긴 예약 워크플로(update --out)의 답: 새 판 PR을 열지 않는다. 그 워크플로는 changed가 true일 때만 PR을 여니, 최신 판의 이 답 하나로 모든 저장소에서 멈춘다.
+ * CI·세션은 늘 최신 판으로 돌고 옛 판이 만든 파일은 알리기만 하니(terraform의 byOlder), 만든 파일을 판마다 맞추는 PR은 그 저장소의 CI만 태웠다
+ * (사람 결정 2026-12-26: 지금 모두 멈춘다, 대화 541f668c652b1c260997 차례 3). 만든 파일을 맞출 일이 있으면 손으로 update(--out 없이)를 돌려 그 저장소가 스스로 올린다
+ */
+export const UPDATE_PRS_STOPPED: UpdateResult = {
+  ok: true, changed: false, body: "", log: "",
+  title: `새 판 PR은 더 열지 않아요. 만든 파일을 맞출 일이 있으면 ${DNA_CLI} update를 손으로 돌려요`,
+};
+
 export async function updateDna(p: UpdatePorts): Promise<UpdateResult> {
   const tags = await p.releases.tags();
   if (!tags.ok) return { ok: false, changed: false, title: tags.error, body: "", log: "" };
