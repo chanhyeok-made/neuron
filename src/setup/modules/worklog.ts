@@ -183,5 +183,5 @@ function signals(c: DnaConfig, t: WorklogTool, f: Facts): Contribution {
 
 /** 받은 묶음을 dna 자리에 까는 고침(세울 때 받는다, 커밋하지 않는다: 정적 0) */
 function packEdits(c: DnaConfig, t: WorklogTool, pack: Record<string, string> | null, what: string): Contribution["edits"] {
-  return [...(pack ? packFiles(c, t).map((name) => ({ path: `${t.packDir}/${name}`, by: "worklog", what, drift: "warn" as const, executable: name.endsWith(".sh"), at: "session" as const, serves: "guard" as const, next: () => pack[name] ?? "" })) : []), ignoreSessionFiles("worklog", [`${t.packDir}/`])];
+  return [...(pack ? packFiles(c, t).map((name) => ({ path: `${t.packDir}/${name}`, by: "worklog", what, drift: "warn" as const, executable: name.endsWith(".sh"), at: "session" as const, serves: "guard" as const, next: () => ownOf(t.ownFiles ?? {}, name) ?? pack[name] ?? "" })) : []), ignoreSessionFiles("worklog", [`${t.packDir}/`])];
 }

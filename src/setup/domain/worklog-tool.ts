@@ -17,6 +17,8 @@ export type WorklogTool = {
   readonly startFile: string;
   /** 할 일 줄을 쓰지 않을 때 더 받는 파일 */
   readonly docsPackFiles: readonly string[];
+  /** 묶음의 파일 가운데 이 구현이 자기 글로 대신 까는 것(파일 이름 → 내용): 훅이 읽는 글 파일만. 묶음의 코드는 대신하지 않는다 */
+  readonly ownFiles?: Readonly<Record<string, string>>;
   /** 묶음의 명령이 가리키는 그 구현의 설치 자리: 이 앞부분을 packDir로 바꾼다. 맞지 않는 명령은 달지 않는다 */
   readonly packHome: RegExp;
   /** 작업 문서 신호 훅의 명령(작업 기록 부분이 없어도 다는 것) */
