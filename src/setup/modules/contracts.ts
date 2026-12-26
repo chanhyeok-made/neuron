@@ -5,10 +5,8 @@
  * @intent concept:product@2 principle:meta.one-source@3 principle:code.decisive-checks@1
  */
 import { DNA_CLI } from "../../contracts/cli";
-import { DNA_APP } from "../../contracts/dna-app";
-import { CONTRACTS_FILE, contractsDeclProblems, contractsJsonOf, type PusherDecl, pushersDeclProblems, renderJson, SELF_PUSHER } from "../../contracts/product-contracts";
+import { CONTRACTS_FILE, contractsDeclProblems, contractsJsonOf, handsOf, pushersDeclProblems, renderJson } from "../../contracts/product-contracts";
 import { parseProductsJson, PRODUCTS_JSON } from "../../directory";
-import type { DnaConfig } from "../domain/config";
 import type { DnaModule } from "../domain/module";
 
 export const contractsModule: DnaModule = {
@@ -16,19 +14,16 @@ export const contractsModule: DnaModule = {
   enabled: (c) => !!c.contracts || c.pushers !== undefined,
   problems: (c) => [
     ...(c.contracts ? contractsDeclProblems(c.contracts) : ["pushers는 contracts와 함께 써요: 계약 선언이 없으면 문지기가 막을 것이 없어요"]),
-    ...pushersDeclProblems(c.pushers, selfUpdates(c) ? DNA_APP?.actor ?? null : null),
+    ...pushersDeclProblems(c.pushers),
   ],
-  // 지금 선언 글: 새 판 받기 손의 줄을 만들 사실이 모자랄 때 그 줄을 그대로 둔다(조립, ci/github.ts madeEdits)
-  wants: () => ({ bundled: [PRODUCTS_JSON], dirs: ["."], files: [CONTRACTS_FILE] }),
+  wants: () => ({ bundled: [PRODUCTS_JSON], dirs: ["."] }),
   contribute(c, f) {
     // 손만 적고 계약이 없으면 problems가 막는다: 만들 파일이 없다
     if (!c.contracts) return {};
     const table = parseProductsJson(f.bundled?.[PRODUCTS_JSON] ?? null);
     if (!table.ok) return { needs: [{ by: "contracts", who: "agent", say: table.error, blocks: true }] };
     const files = (f.listed?.["."] ?? []).filter((p) => p !== CONTRACTS_FILE);
-    // 새 판 받기 손(dna-update)의 줄은 조립이 만든 파일 목록으로 싣는다(ci/github.ts madeEdits): 선언의 그 줄은 길을 좁힐 뿐이라 여기서 빼고 넘긴다
-    const hands = Object.fromEntries(Object.entries(c.pushers ?? {}).filter(([name]) => !(selfUpdates(c) && name === SELF_PUSHER))) as Record<string, PusherDecl>;
-    const r = contractsJsonOf(c.contracts, table.json, c.project.name, files, hands);
+    const r = contractsJsonOf(c.contracts, table.json, c.project.name, files, handsOf(c.pushers));
     if (!r.ok) return { needs: r.problems.map((say) => ({ by: "contracts", who: "agent" as const, say, blocks: true as const })) };
     const lines = r.json.contracts.filter((x) => x.paths.length).map((x) => `- ${x.name}: ${x.paths.map((p) => `\`${p}\``).join(", ")}`);
     // 맡는 길(owns): 바꾸면 그 제품의 주인이 본다. 길 목록은 꾸러미·제품마다 늘어 늘 싣는 글의 상한을 밀므로(제안 4dff3f2f), 늘 싣는 글엔 제품 이름과 정본 파일만 가리킨다
@@ -41,6 +36,3 @@ export const contractsModule: DnaModule = {
     };
   },
 };
-
-/** dna 새 판 받기(dna-update)가 이 저장소에 PR을 미나: 그 손의 줄은 dna가 싣는다 */
-const selfUpdates = (c: DnaConfig): boolean => c.ci?.provider === "github" && c.ci.update !== false;

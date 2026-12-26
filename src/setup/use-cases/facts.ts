@@ -6,7 +6,7 @@ import { agentDirsOf, agentFilesOf, requirementsOf } from "../compose";
 import type { Facts, ReadCause, SourceDoc } from "../domain/facts";
 import type { DnaModule } from "../domain/module";
 import type { Ports, ReadFailure } from "../ports";
-import { workflowNameOf } from "../domain/workflow";
+import { plantedWorkflows } from "../domain/planted";
 import { keySpaceOf } from "../domain/key-shape";
 import type { KeyView, Result } from "../domain/source-schema";
 import { readPlaced } from "../../contracts/place";
@@ -92,13 +92,11 @@ export async function gatherFacts(c: DnaConfig, p: Ports, modules: readonly DnaM
   const listed = Object.fromEntries([...new Set([...wants.flatMap((w) => w.dirs ?? []), ...agentDirsOf(c)])].map((d) => [d, p.files.list(d)]));
   const { bundled, bundledListed } = bundledFacts(wants, p.bundled);
   const remote = Object.fromEntries(remoteEntries);
-  // CI 비밀(dna를 받는 토큰·새 판 받기 App)도 본다: 있으면 "비밀을 넣어요" 할 일을 띄우지 않는다
+  // CI 비밀(꾸러미를 받는 토큰)도 본다: 있으면 "비밀을 넣어요" 할 일을 띄우지 않는다
   const ciSecrets = c.ci?.provider === "github" ? requirementsAt(requirementsOf(c, modules), "ci").flatMap((r) => (r.kind === "secret" ? [r.env] : [])) : [];
   // 저장소 비밀은 그것을 넘겨받았다고 밝힌 CI 일(passed)에서만 판단한다. 세션·로컬과 넘겨받지 않은 일(직접 만든 CI 등)에서는 보이지 않을 뿐이라 "있다"로 둔다
   // (2026-11-05 세션 check에 거짓 `DNA_NPM_TOKEN을 넣어요`, 2026-11-06 한 소비 저장소 CI의 check에 거짓 `DNA_APP_ID를 넣어요`). 모듈이 이 환경에 바라는 비밀은 늘 본다
   const local = new Set(wants.flatMap((w) => w.secrets ?? []));
   const secrets = Object.fromEntries([...new Set([...local, ...ciSecrets])].map((k) => [k, local.has(k) || p.passed?.includes(k) ? p.secrets(k) : true]));
-  // 다른 워크플로 이름: 새 판 받기가 그 실행이 끝날 때 깨어나게 한다(새 판 받기 자신은 CI가 뺀다)
-  const workflows = c.ci?.provider === "github" ? p.files.list(".github/workflows").filter((f) => /\.ya?ml$/.test(f)).flatMap((f) => { const t = p.files.read(f); return t === null ? [] : [workflowNameOf(f, t)]; }).sort() : undefined;
-  return { docs, docErrors, ...(Object.keys(docCauses).length ? { docCauses } : {}), ...(spare.length ? { spare } : {}), files, listed, bundled, ...(Object.keys(bundledListed).length ? { bundledListed } : {}), remote, secrets, tools, keys, writable, ...(Object.keys(spaces).length ? { spaces } : {}), ...(Object.keys(placed).length ? { placed } : {}), ...(Object.keys(keySpace).length ? { keySpaces: keySpace } : {}), ...(Object.keys(keyViews).length ? { keyViews } : {}), ...(Object.keys(keyErrors).length ? { keyErrors } : {}), ...(workflows ? { workflows } : {}), packageJson: p.files.read("package.json") !== null };
+  return { docs, docErrors, ...(Object.keys(docCauses).length ? { docCauses } : {}), ...(spare.length ? { spare } : {}), files, listed, bundled, ...(Object.keys(bundledListed).length ? { bundledListed } : {}), remote, secrets, tools, keys, writable, ...(Object.keys(spaces).length ? { spaces } : {}), ...(Object.keys(placed).length ? { placed } : {}), ...(Object.keys(keySpace).length ? { keySpaces: keySpace } : {}), ...(Object.keys(keyViews).length ? { keyViews } : {}), ...(Object.keys(keyErrors).length ? { keyErrors } : {}), plantedWorkflows: plantedWorkflows((f) => p.files.read(f)), packageJson: p.files.read("package.json") !== null };
 }

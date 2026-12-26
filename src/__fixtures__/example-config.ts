@@ -30,7 +30,7 @@ export const EXAMPLE_CONFIG: DnaConfig = {
   feedback: { inbox: id(11) },
   routines: { retro: { conv: "0000000000000000a001", at: "10:47+09:00", method: id(12) } },
   metrics: {},
-  ci: { provider: "github", update: false },
+  ci: { provider: "github", check: true },
   products: { table: id(13) },
   contracts: { example: ["src/contracts/harness.ts"] },
   floor: { checks: { typecheck: { run: "npx --no-install tsc", needs: { node_modules: "npm ci" }, paths: ["src/**"] } } },

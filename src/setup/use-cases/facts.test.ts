@@ -74,15 +74,11 @@ describe("gatherFacts", () => {
   it("저장소 비밀은 넘겨받았다고 밝힌 CI 일에서만 판단하고(밖에서는 있다로), 이 환경에 바라는 비밀은 그대로 본다", async () => {
     const mod = { id: "x", enabled: () => true, wants: () => ({ secrets: ["K"] }), contribute: () => ({}) } as unknown as DnaModule;
     const base = { files: { read: () => null, list: () => [] }, docs: () => null, remote: { get: async () => null }, secrets: () => false };
-    const c = { ci: { provider: "github" } } as DnaConfig;
+    const c = { ci: { provider: "github", check: true } } as DnaConfig;
     const local = await gatherFacts(c, base as unknown as Ports, [mod], []);
-    expect(local.secrets).toEqual({ K: false, DNA_NPM_TOKEN: true, DNA_APP_ID: true, DNA_APP_KEY: true });
-    const ci = await gatherFacts(c, { ...base, passed: ["DNA_NPM_TOKEN", "DNA_APP_ID"] } as unknown as Ports, [mod], []);
-    // App 키는 CI 일이 넘기지 않아(id로 본다) 늘 있다로 둔다
-    expect(ci.secrets).toEqual({ K: false, DNA_NPM_TOKEN: false, DNA_APP_ID: false, DNA_APP_KEY: true });
-    // 직접 만든 CI(DNA_APP_ID를 넘기지 않는 일)에서는 그 비밀을 판단하지 않는다
-    const own = await gatherFacts(c, { ...base, passed: ["DNA_NPM_TOKEN"] } as unknown as Ports, [mod], []);
-    expect(own.secrets).toEqual({ K: false, DNA_NPM_TOKEN: false, DNA_APP_ID: true, DNA_APP_KEY: true });
+    expect(local.secrets).toEqual({ K: false, DNA_NPM_TOKEN: true });
+    const ci = await gatherFacts(c, { ...base, passed: ["DNA_NPM_TOKEN"] } as unknown as Ports, [mod], []);
+    expect(ci.secrets).toEqual({ K: false, DNA_NPM_TOKEN: false });
   });
 });
 

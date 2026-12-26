@@ -63,21 +63,20 @@ describe("조직 조각", () => {
 });
 
 describe("조직 값이 비운 칸(핵심만)", () => {
-  const app = { name: "a", id: "1", actor: 2, keyVault: "k", environment: "e" };
   const metrics = { host: "https://t.example", key: "k" };
   const registry = { scope: "@a", url: "https://npm.a.example", downloadHost: "dl.a.example", tokenEnv: "A_TOKEN", readVault: "a-read" };
   it("비운 칸에 기대는 기능을 켠 선언만 까닭과 고칠 곳을 알리며 멈춘다", () => {
     const on = { project: { name: "x" }, metrics: {}, ci: { provider: "github" } } as DnaConfig;
-    expect(orgGaps(on, { registry })).toEqual([expect.stringMatching(/metrics.*보낼 곳.*빼거나/), expect.stringMatching(/ci\.update.*app.*update: false/)]);
-    expect(orgGaps(on, { app, metrics, registry })).toEqual([]);
+    expect(orgGaps(on, { registry })).toEqual([expect.stringMatching(/metrics.*보낼 곳.*빼거나/)]);
+    expect(orgGaps(on, { metrics, registry })).toEqual([]);
   });
-  it("레지스트리가 없는 조직은 CI를 켤 수 없다: CI는 dna를 레지스트리에서 받는다", () => {
-    expect(orgGaps({ project: { name: "x" }, ci: { provider: "github", update: false } } as DnaConfig, {})).toEqual([expect.stringMatching(/ci\(CI\).*registry.*빼거나/)]);
+  it("레지스트리가 없는 조직은 CI 검사를 켤 수 없다: CI는 dna를 레지스트리에서 받는다", () => {
+    expect(orgGaps({ project: { name: "x" }, ci: { provider: "github", check: true } } as DnaConfig, {})).toEqual([expect.stringMatching(/ci\.check.*registry.*빼거나/)]);
   });
-  it("켜지 않은 기능은 묻지 않는다(재기 없음, 새 판 받기 끔, CI 없음)", () => {
-    for (const c of [{ project: { name: "x" } }, { project: { name: "x" }, ci: { provider: "github", update: false } }] as DnaConfig[]) expect(orgGaps(c, { registry })).toEqual([]);
+  it("켜지 않은 기능은 묻지 않는다(재기 없음, CI 검사 안 켬, CI 없음)", () => {
+    for (const c of [{ project: { name: "x" } }, { project: { name: "x" }, ci: { provider: "github" } }] as DnaConfig[]) expect(orgGaps(c, { registry })).toEqual([]);
   });
-  it("문의 검사(모듈 problems)가 이 실행의 조직 값으로 본다: 꾸러미 조직 값은 app·metrics가 있어 켠 선언이 지난다", () => {
+  it("문의 검사(모듈 problems)가 이 실행의 조직 값으로 본다: 꾸러미 조직 값은 metrics가 있어 켠 선언이 지난다", () => {
     expect(orgModule.problems!({ project: { name: "x" }, metrics: {}, ci: { provider: "github" } } as DnaConfig, [])).toEqual([]);
   });
 });

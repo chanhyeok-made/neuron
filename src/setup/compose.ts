@@ -4,7 +4,7 @@ import { supplierContribution } from "./domain/hook-suppliers";
  * 고른 에이전트 어댑터(지시·훅·권한), 켠 CI(check 단계). 무엇을 빼도 나머지는 그대로 돈다
  */
 import { assembly } from "../assembly";
-import { ciRequirements, githubCi, madeEdits, repoSecretsOf } from "./ci/github";
+import { ciRequirements, githubCi, repoSecretsOf } from "./ci/github";
 import type { AgentAdapter } from "./domain/agent";
 import type { AgentId } from "./domain/config";
 import type { DnaConfig } from "./domain/config";
@@ -33,18 +33,13 @@ export function compose(c: DnaConfig, facts: Facts, modules: readonly DnaModule[
   const agentNeeds = picked.flatMap((id) => agents[id]!.needs?.(setup, f.listed ?? {}) ?? []);
   // check(CI)가 읽는 비밀: 켠 모듈이 CI 장소에 바란 비밀
   const checkSecrets = [...new Set(requirementsAt(modules.filter((m) => m.enabled(c)).flatMap((m) => m.requires?.(c) ?? []), "ci").flatMap((r) => (r.kind === "secret" ? [r.env] : [])))];
-  const ci = c.ci?.provider === "github" ? githubCi(c.ci, checkSecrets, (k) => !!f.secrets[k], f.workflows ?? [], f.packageJson !== false) : { edits: [], needs: [] };
-  const secrets = c.ci?.provider === "github" ? repoSecretsOf(c.ci, checkSecrets) : [];
+  const ci = githubCi(c.ci, checkSecrets, (k) => !!f.secrets[k], f.plantedWorkflows ?? [], f.packageJson !== false);
+  const secrets = repoSecretsOf(c.ci, checkSecrets);
   // 훅 그림자 표(걸음 6b): 모든 모듈의 훅을 아는 곳이 여기 하나라 다 모은 뒤 짓는다(판정이 켜지는 만든 설정은 render-diff와 같은 값)
   const shadow = hookShadowEdits(c, setup.hooks, judgeMadeOf(c, setup), facts.toolHookItems ? { items: facts.toolHookItems, pack: worklogPackOf(c) } : undefined);
   const edits = [...parts.flatMap((p) => p.edits ?? []), ...agentEdits, ...shadow, ...ci.edits];
-  // 새 판 받기를 켠 저장소의 만든 파일 목록: 모든 고치기를 아는 곳이 여기 하나라 다 모은 뒤 CI에 넘긴다.
-  // 원천 글을 잠깐 못 읽었으면(네트워크, 옛 글로 견딘다) 그 글에서 나오는 고치기가 빠져 목록이 틀린다: 그때는 지난 목록(과 계약 선언의 새 판 받기 손)을 그대로 둔다(꾸러미 사본이 대신하는 spare는 빼고)
-  const partial = Object.keys(f.docErrors).some((id) => !f.spare?.includes(id));
-  const made = c.ci?.provider === "github" ? madeEdits(c.ci, edits, { intent: !!c.intent, packageJson: f.packageJson !== false, partial, files: f.files, pushers: c.pushers }) : { edits: [], needs: [] };
-  // 자리 폴더 옮기기: 모든 고치기(만든 파일 목록까지)를 안 뒤에 옛 폴더 쌍둥이를 걷는다
-  const all = [...edits, ...made.edits];
-  return { setup, edits: [...all, ...placeMoves(all)], needs: [...parts.flatMap((p) => p.needs ?? []), ...agentNeeds, ...ci.needs, ...made.needs], secrets };
+  // 자리 폴더 옮기기: 모든 고치기를 안 뒤에 옛 폴더 쌍둥이를 걷는다
+  return { setup, edits: [...edits, ...placeMoves(edits)], needs: [...parts.flatMap((p) => p.needs ?? []), ...agentNeeds, ...ci.needs], secrets };
 }
 
 /**
@@ -78,5 +73,5 @@ export const agentDirsOf = (c: DnaConfig, agents: Readonly<Record<string, AgentA
 
 /** 이 선언이 장소마다 바라는 것: 켠 모듈과 켠 CI가 낸 것을 하나로(같은 비밀은 장소를 합친다). `dna env`·secrets·check가 이 목록 하나를 읽는다 */
 export function requirementsOf(c: DnaConfig, modules: readonly DnaModule[] = MODULES): Requirement[] {
-  return mergeRequirements([...modules.filter((m) => m.enabled(c)).flatMap((m) => m.requires?.(c) ?? []), ...(c.ci?.provider === "github" ? ciRequirements(c.ci) : [])]);
+  return mergeRequirements([...modules.filter((m) => m.enabled(c)).flatMap((m) => m.requires?.(c) ?? []), ...ciRequirements(c.ci)]);
 }

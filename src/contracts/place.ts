@@ -33,10 +33,9 @@ export function placeFileOf(root: string, candidates: readonly string[], exists:
 
 /**
  * 자리 폴더 안 길의 다른 자리 폴더 쌍둥이(순수): 자리 폴더만 바꾸고 그 아래 길은 그대로, 자리 표시(`<폴더>/<제품>.mjs`)만 그 폴더의 이름으로.
- * 자리 폴더 밖의 길은 쌍둥이가 없다. 새 판 받기가 자리 폴더를 옮길 때(이름 neuron 3층 3b) 옮기는 PR이 바꾸는 길이 옮기기 앞 판의 손의 줄에 이미 들게,
- * dna가 만드는 파일 목록(made-files)에 쌍둥이를 함께 싣는다: 문지기는 선언을 PR의 base 것으로 판정한다(대화 fa5e90938bb76b06e043 차례 2)
+ * 자리 폴더 밖의 길은 쌍둥이가 없다. 만든 파일을 걷을 때 옛 폴더의 것도 함께 걷는다
  */
-// @until 2026-12-31 옛 자리 폴더가 PLACE_DIRS에서 빠지면 쌍둥이가 저절로 없어진다: 그때 이 함수와 부르는 곳(made-files, product-contracts)을 걷는다
+// @until 2026-12-31 옛 자리 폴더가 PLACE_DIRS에서 빠지면 쌍둥이가 저절로 없어진다: 그때 이 함수와 부르는 곳(setup/ci/github)을 걷는다
 export function placeTwinsOf(path: string): string[] {
   const from = PLACE_DIRS.find((d) => path.startsWith(`${d}/`));
   if (!from) return [];

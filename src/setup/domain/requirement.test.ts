@@ -20,25 +20,23 @@ describe("기능이 장소에 바라는 것", () => {
     expect(m).toEqual([{ feature: "a", kind: "secret", env: "K", places: ["cloud", "ci"] }, { feature: "b", kind: "host", host: "h", places: ["cloud"] }]);
   });
 
-  it("보기 선언: CI 저장소 비밀은 requires에서 나온다(꾸러미 토큰과, 조직에 neuron이 있으니 선언의 원천 키 대신 NEURON_KEY. 새 판 받기는 dna 자신이라 끔)", () => {
+  it("보기 선언: CI 저장소 비밀은 requires에서 나온다(꾸러미 토큰과, 조직에 neuron이 있으니 선언의 원천 키 대신 NEURON_KEY)", () => {
     const rs = requirementsOf(config);
     expect(ci(rs)).toEqual(["DNA_NPM_TOKEN", "NEURON_KEY"]);
     expect([...repoSecretsOf(config.ci!, ["NEURON_KEY"])].sort()).toEqual(ci(rs));
   });
 
-  it("켜지 않은 기능은 아무것도 바라지 않는다(새 판 받기를 끄면 App 비밀도 없다, CI가 없으면 CI 장소가 없다)", () => {
+  it("켜지 않은 기능은 아무것도 바라지 않는다(check를 켜지 않으면 CI 장소가 없다)", () => {
     const base = { project: { name: "x" } } as unknown as DnaConfig;
     expect(ci(requirementsOf(base))).toEqual([]);
-    expect(ci(requirementsOf({ ...base, ci: { provider: "github", update: false } } as DnaConfig))).toEqual(["DNA_NPM_TOKEN"]);
-    expect(requirementsOf({ ...base, ci: { provider: "github", check: false, update: false } } as DnaConfig).some((r) => r.places.includes("ci"))).toBe(false);
+    expect(ci(requirementsOf({ ...base, ci: { provider: "github", check: true } } as DnaConfig))).toEqual(["DNA_NPM_TOKEN"]);
+    expect(requirementsOf({ ...base, ci: { provider: "github" } } as DnaConfig).some((r) => r.places.includes("ci"))).toBe(false);
     expect(requirementsOf(base).map((r) => r.feature)).toEqual(["꾸러미 받기", "꾸러미 받기"]);
   });
 
   it("글은 기능마다 어느 장소에 무엇이 필요한지 적는다(금고 이름만, 값은 없다)", () => {
-    const t = requirementsText(requirementsOf({ ...config, ci: { provider: "github" } }));
+    const t = requirementsText(requirementsOf({ ...config, ci: { provider: "github", check: true } }));
     expect(t).toContain(`  꾸러미 받기\n    클라우드 환경·기기·CI: 비밀 DNA_NPM_TOKEN = {{vault:dna-npm-read}} → ${new URL(ORG.registry!.url).host}`);
-    expect(t).toContain("  새 판 받기(dna GitHub App)\n    CI: 비밀 DNA_APP_ID");
-    expect(t).toContain("비밀 DNA_APP_KEY = {{vault:dna-app-key}}");
     expect(t).toContain("세션 프로젝트 주입");
   });
 

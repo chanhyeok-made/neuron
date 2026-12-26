@@ -134,8 +134,8 @@ export function nameOf(pkg: string | null, origin: string | undefined, dir: stri
 export const CODE_ROOTS = ["src", "lib", "app", "packages", "apps"] as const;
 export const codeRootsOf = (exists: (dir: string) => boolean) => { const r = CODE_ROOTS.filter(exists); return r.length ? r : ["src"]; };
 
-/** org: 조직 값이 비운 칸(app·재기 싱크·레지스트리)에 기대는 기능은 켜지 않는다(재기, 새 판 받기, CI). 켜면 문이 멈춘다(setup/modules/org orgGaps) */
-export function initConfig(f: InitFacts, org: Pick<Org, "app" | "metrics" | "registry"> = ORG): string {
+/** org: 조직 값이 재기 싱크를 비웠으면 재기를 켜지 않는다. 켜면 문이 멈춘다(setup/modules/org orgGaps) */
+export function initConfig(f: InitFacts, org: Pick<Org, "metrics"> = ORG): string {
   const docs = PRINCIPLE_DOCS.map((g) => `      { topic: ${JSON.stringify(g.topic)}, doc: ${JSON.stringify(g.doc)} },`).join("\n");
   return `/**
  * 이 저장소의 기본 틀 선언: \`${DNA_CLI} plan\`으로 볼 것을, \`${DNA_CLI} apply\`로 세워요(dna init이 썼어요).
@@ -155,8 +155,7 @@ ${docs}${f.made ? `\n      // 이 저장소의 프로젝트 규칙(원천 데이
     // @intent 표시를 찾는 코드 폴더(init이 흔한 이름 가운데 있는 것을 골랐고, 하나도 없으면 src)와 시험 파일 꼴
     code: { roots: ${JSON.stringify(f.codeRoots).replace(/,/g, ", ")}, test: "\\\\.test\\\\.(ts|tsx|js)$" },
   },${f.made ? `\n  worklog: {\n${f.made.calendar ? `    calendar: { name: ${JSON.stringify(f.made.calendar.name)}, id: ${JSON.stringify(f.made.calendar.id)} },\n` : "    // 할 일 줄은 두지 않아요. 한 일을 어디에 남기나(작업 문서, 원천에 그 도구가 없으면 PR 본문)는 지시 글의 '작업 기록' 절이 말해요\n    tasks: false,\n"}    docs: { name: ${JSON.stringify(f.made.worklog.name)}, id: ${JSON.stringify(f.made.worklog.id)} },\n  },` : ""}
-${f.made ? `${feedbackDecl(f.made.feedback)}${sessionDecl(f.made.memory, f.source.kind)}` : ""}${org.metrics ? "  metrics: {},\n" : "  // 재기(metrics)는 켜지 않았어요: 조직 값에 metrics(보낼 곳)가 없어요\n"}${!org.registry ? `  // CI(ci)는 켜지 않았어요: 조직 값에 registry(${PRODUCT} 꾸러미를 받는 곳)가 없어 CI가 ${PRODUCT}을 받을 길이 없어요` : org.app ? `  ci: { provider: "github" },` : `  // 새 판 받기는 끄고 시작해요: 조직 값에 app(새 판 받기 GitHub App)이 없어요\n  ci: { provider: "github", update: false },`}
-});
+${f.made ? `${feedbackDecl(f.made.feedback)}${sessionDecl(f.made.memory, f.source.kind)}` : ""}${org.metrics ? "  metrics: {},\n" : "  // 재기(metrics)는 켜지 않았어요: 조직 값에 metrics(보낼 곳)가 없어요\n"}});
 `;
 }
 

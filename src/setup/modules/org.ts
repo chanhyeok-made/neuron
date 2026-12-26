@@ -20,17 +20,16 @@ import type { DnaModule } from "../domain/module";
 import { PRODUCT } from "../../contracts/dna-package";
 
 /**
- * 선언이 켠 기능 가운데 조직 값이 비운 칸(app·재기 싱크)에 기대는 것(순수): 틀린 곳마다 한 줄. 비면 맞다.
+ * 선언이 켠 기능 가운데 조직 값이 비운 칸(재기 싱크·레지스트리)에 기대는 것(순수): 틀린 곳마다 한 줄. 비면 맞다.
  * 핵심만 쓰는 조직은 app·phone·재기 싱크를 지어내지 않고 비운다(contracts/org-shape). 그 칸을 읽는 기능을 켠 선언은 문에서 까닭과 고칠 곳을 알리며 멈춘다:
  * 지어낸 값이나 남의 조직 값으로 조용히 돌지 않게(principle:data.fail-loudly). phone은 선언이 켜는 기능이 없어 여기 없다(dna 저장소의 받는 번호 올리기만 읽는다).
  * @intent principle:data.fail-loudly@1
  */
-export function orgGaps(c: DnaConfig, org: Pick<Org, "app" | "metrics" | "registry"> = ORG): string[] {
+export function orgGaps(c: DnaConfig, org: Pick<Org, "metrics" | "registry"> = ORG): string[] {
   const out: string[] = [];
   // CI는 dna 꾸러미를 레지스트리에서 받는다(받은 꾸러미 폴더가 없다): 레지스트리가 없는 조직의 CI는 dna를 받지 못해 빨갛다
-  if (c.ci && !org.registry) out.push(`선언에 ci(CI)가 있는데 조직 값에 registry(${PRODUCT} 꾸러미를 받는 곳)가 없어요: CI는 ${PRODUCT}을 레지스트리에서 받아요. 선언에서 ci를 빼거나 조직 값에 registry를 줘요`);
+  if (c.ci?.check && !org.registry) out.push(`선언이 ci.check(CI의 검사)를 켰는데 조직 값에 registry(${PRODUCT} 꾸러미를 받는 곳)가 없어요: CI는 ${PRODUCT}을 레지스트리에서 받아요. 선언에서 ci.check를 빼거나 조직 값에 registry를 줘요`);
   if (c.metrics && !org.metrics) out.push("선언에 metrics(재기)가 있는데 조직 값에 metrics(보낼 곳)가 없어요: 선언에서 metrics를 빼거나 조직 값에 metrics를 줘요");
-  if (c.ci?.provider === "github" && c.ci.update !== false && !org.app) out.push("선언의 CI가 새 판 받기(ci.update)를 켰는데 조직 값에 app(새 판 받기 GitHub App)이 없어요: ci에 `update: false`를 두거나 조직 값에 app을 줘요");
   return out;
 }
 

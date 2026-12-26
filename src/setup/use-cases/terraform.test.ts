@@ -1,9 +1,5 @@
 /** plan·apply·check를 메모리 포트로: 원천을 읽은 때와 못 읽은 때, 다시 돌린 때 */
 import { describe, expect, it } from "vitest";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { defineConfig } from "../../__fixtures__/example-assembly";
 import { worklogToolOf } from "../../__fixtures__/example-assembly";
 /** 기본 원천 종류의 작업 기록 구현(계약 값만 읽는다): 묶음 파일·깔리는 자리·훅 스크립트 */
@@ -23,9 +19,6 @@ import { type DrawTrace, neuronTraced } from "./draw-switch";
 import { neuronPath } from "./render-diff";
 import { SHARED_DIR } from "../domain/session-files";
 import { runsBare } from "../../contracts/cli";
-import { globRegex } from "../domain/glob";
-import { MADE_FILE } from "../../contracts/made-files";
-import { jobsReadingAppKeyOutsideEnvironment } from "../ci/app-environment";
 import { onlyHarnesses } from "../../__fixtures__/harness-subset";
 
 // 이 시험이 끼운 하네스(우리 조립의 Claude Code·Codex)가 만드는 지시 파일: 이 파일의 다른 경로처럼 글로 적는다(구현의 이름을 가져오지 않는다)
@@ -40,7 +33,7 @@ const config = defineConfig({
   intent: { source: { origin: "https://docs.example", docPath: "/docs/{id}", header: "x-key", keyEnv: "KEY" }, dir: "intents", docs: [{ topic: "principles", doc: "d1" }], code: { roots: ["src"], test: "\\.test\\.ts$" }, principles: ["principles"] },
   agents: ["claude", "agents-md"],
   worklog: { calendar: { name: "Work", id: "c1" }, tasks: true },
-  ci: { provider: "github" },
+  ci: { provider: "github", check: true },
 });
 
 function memory(files: Record<string, string> = {}): Files & { all: Record<string, string> } {
@@ -49,15 +42,13 @@ function memory(files: Record<string, string> = {}): Files & { all: Record<strin
 const docs = (revision: number): DocSource => ({ read: async () => ({ ok: true, body: PRINCIPLES, revision }) });
 const PACK_HOOKS = JSON.stringify({ SessionStart: [{ hooks: [{ type: "command", command: `${PACK_HOME}${HOOK_SH} session-start`, timeout: 30 }] }], PostToolUse: [{ matcher: "TodoWrite", hooks: [{ type: "command", command: `${PACK_HOME}${HOOK_SH} post-tool`, async: true, timeout: 15 }] }, { hooks: [{ type: "command", command: `${PACK_HOME}${HOOK_SH} docs`, timeout: 10 }] }], Stop: [{ hooks: [{ type: "command", command: `${PACK_HOME}${HOOK_SH} stop`, timeout: 30 }] }, { hooks: [{ type: "command", command: `${PACK_HOME}${HOOK_SH} docs-stop`, timeout: 10 }] }] });
 const pack = Object.fromEntries(HOOK_PACK_FILES.map((f) => [f, f.endsWith("hooks.json") ? PACK_HOOKS : `// ${f}`]));
-/** CI 일처럼: dna가 만든 워크플로가 넘겨받았다고 밝힌 비밀(DNA_SECRETS)이 있어 check가 저장소 비밀을 판단한다 */
-const inCi = (p: Ports): Ports => ({ ...p, passed: ["DNA_APP_ID", "DNA_NPM_TOKEN", "KEY"] });
 const ports = (files: Files, d: DocSource | null): Ports => ({ files, docs: () => d, remote: { get: async (u) => pack[u.split("/").pop()!] ?? null }, secrets: (n) => n === "KEY" && !!d });
 
 describe("세우기", () => {
   it("빈 저장소에 사본·지시·훅·훅 묶음·CI를 세우고, 두 번째는 바꿀 것이 없다", async () => {
     const fs = memory();
     const r = await applyProject(config, ports(fs, docs(1)));
-    expect(r.changes.map((c) => c.path).sort()).toEqual([".claude/settings.local.json", ".codex/hooks.json", ".github/workflows/dna-update.yml", ".github/workflows/dna.yml", ".neuron/agent.mjs", ".neuron/hook-shadow.json", ".neuron/made.json", ".neuron/hook.mjs", ".npmrc", ...HOOK_PACK_FILES.map((f) => `${PACK}/${f}`), ".gitignore", AGENTS_OVERRIDE, CLAUDE_LOCAL, "intents/meta.md", "intents/principles.md"].sort());
+    expect(r.changes.map((c) => c.path).sort()).toEqual([".claude/settings.local.json", ".codex/hooks.json", ".github/workflows/dna.yml", ".neuron/agent.mjs", ".neuron/hook-shadow.json", ".neuron/hook.mjs", ".npmrc", ...HOOK_PACK_FILES.map((f) => `${PACK}/${f}`), ".gitignore", AGENTS_OVERRIDE, CLAUDE_LOCAL, "intents/meta.md", "intents/principles.md"].sort());
     expect(fs.all["intents/principles.md"]).toBe(snapshotOf("d1", 1, PRINCIPLES));
     expect(fs.all[AGENTS_OVERRIDE]).toContain("사실만 저장한다");
     expect(fs.all[AGENTS_OVERRIDE]).not.toContain("함께 보기");
@@ -79,21 +70,18 @@ describe("세우기", () => {
     await applyProject(config, ports(fs, docs(1)));
     // 옛 판이 세운 모양: 새 폴더의 것을 옛 폴더에
     for (const p of Object.keys(fs.all).filter((p) => p.startsWith(".neuron/"))) { fs.all[p.replace(/^\.neuron\//, ".dna/")] = fs.all[p]!; delete fs.all[p]; }
-    const made = fs.all[".dna/made.json"];
     const r = await applyProject(config, ports(fs, docs(1)));
-    expect(r.changes.filter((c) => /^\.(dna|neuron)\//.test(c.path)).map((c) => `${c.kind} ${c.path}`).sort()).toEqual(["create .neuron/agent.mjs", "create .neuron/hook-shadow.json", "create .neuron/hook.mjs", "create .neuron/made.json", "delete .dna/made.json", "update .dna/agent.mjs", ...HOOK_PACK_FILES.map((f) => `create ${PACK}/${f}`)].sort());
+    expect(r.changes.filter((c) => /^\.(dna|neuron)\//.test(c.path)).map((c) => `${c.kind} ${c.path}`).sort()).toEqual(["create .neuron/agent.mjs", "create .neuron/hook-shadow.json", "create .neuron/hook.mjs", "update .dna/agent.mjs", ...HOOK_PACK_FILES.map((f) => `create ${PACK}/${f}`)].sort());
     // 세션 파일(커밋하지 않는다)의 옛 것은 그대로 둔다: 도는 세션이 옛 길을 부를 수 있다
     expect(fs.all[".dna/hook.mjs"]).toBeDefined();
     expect(fs.all[".dna/agent.mjs"]).toContain('import "../.neuron/agent.mjs";');
-    expect(fs.all[".dna/made.json"]).toBeUndefined();
-    expect(fs.all[".neuron/made.json"]).toBe(made);
     expect((await planProject(config, ports(fs, docs(1)))).changes).toEqual([]);
     expect((await checkProject(config, ports(fs, docs(1)))).ok).toBe(true);
   });
   it("scope commit(dna 자리가 제 코드로 돌 때 문이 준다)이면 커밋하는 파일만 짓고, 세울 때 만드는 파일(입구·지시 글·훅)은 두거나 없으면 그대로 없다(입구가 commit unknown을 내지 않게, 2026-11-18 전화 대화 9d20dcd1c54b4bf7e913 차례 13)", async () => {
     const fs = memory({ ".neuron/agent.mjs": "// 받은 꾸러미가 지은 입구" });
     const r = await applyProject(config, ports(fs, docs(1)), [], undefined, "commit");
-    expect(r.changes.map((c) => c.path).sort()).toEqual([".github/workflows/dna-update.yml", ".github/workflows/dna.yml", ".gitignore", ".neuron/made.json", ".npmrc"]);
+    expect(r.changes.map((c) => c.path).sort()).toEqual([".github/workflows/dna.yml", ".gitignore", ".npmrc"]);
     expect(fs.all[".neuron/agent.mjs"]).toBe("// 받은 꾸러미가 지은 입구");
     expect(fs.all[CLAUDE_LOCAL]).toBeUndefined();
     expect((await planProject(config, ports(fs, docs(1)), [], "commit")).changes).toEqual([]);
@@ -311,139 +299,60 @@ describe("일부만 쓰기", () => {
   });
   it("CI는 켠 모듈이 읽는 비밀만 넘긴다", async () => {
     const without = memory();
-    await applyProject({ project: { name: "lite" }, ci: { provider: "github" } }, ports(without, null));
+    await applyProject({ project: { name: "lite" }, ci: { provider: "github", check: true } }, ports(without, null));
     expect(without.all[".github/workflows/dna.yml"]).not.toContain("KEY:");
     const withIntent = memory();
-    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(withIntent, docs(1)));
+    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github", check: true } }, ports(withIntent, docs(1)));
     // 조직에 neuron이 있으면 CI는 원천을 neuron에서 NEURON_KEY로 읽고, 선언의 원천 키는 넘기지 않는다
     expect(withIntent.all[".github/workflows/dna.yml"]).toContain("NEURON_KEY: ${{ secrets.NEURON_KEY }}");
     expect(withIntent.all[".github/workflows/dna.yml"]).not.toContain("secrets.KEY }}");
   });
-  it("새 판 받기(pull): 저장소가 스스로 dna update를 돌려 자기 저장소에 PR을 연다. update: false면 만들지 않는다", async () => {
+  it("CI는 심지 않는다: 켜지 않으면 워크플로도 바라는 비밀도 없다", async () => {
+    // @intent principle:meta.layers@1
     const fs = memory();
-    const r = await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, inCi(ports(fs, docs(1))));
-    const yml = fs.all[".github/workflows/dna-update.yml"]!;
-    expect(yml).toContain('cron: "17 19 * * *"');
-    expect(yml).toContain('node .neuron/neuron.mjs update --out "$RUNNER_TEMP/dna"');
-    expect(yml).toContain("NEURON_KEY: ${{ secrets.NEURON_KEY }}");
-    expect(yml).toContain("persist-credentials: false");
-    // 합치기만 해 보는 실행(workflow_run)은 묶음을 따로 둬 기다리던 새 판 받기를 취소하지 않는다(2026-11-09 v0.216.1 놓침)
-    // 묶음은 일(job)에 둔다: 워크플로에 두면 일의 if로 건너뛸 커밋 상태 깨움도 묶음에 들어 기다리던 합치기 실행을 밀어낸다(2026-11-12)
-    expect(yml).toContain(`    concurrency:\n      group: "dna-update-\${{ (github.event_name != 'workflow_run' && github.event_name != 'status' && github.event_name != 'check_suite') && 'pull' || 'merge' }}"\n      cancel-in-progress: false\n`);
-    expect(yml).not.toMatch(/^concurrency:/m);
-    // 커밋 상태(status, 예: 리뷰 App)는 워크플로가 아니라 workflow_run으로 못 깬다: 초록으로 적히면 합치기만 해 본다(2026-11-12). 새 판 가지에 든 커밋의 초록만
-    expect(yml).toContain(", status: {}, check_suite: { types: [completed] } }");
-    // App이 낸 검사 묶음(check_suite)도 끝나면 깨운다: 검사마다 깨우니 합치기는 오래 기다리지 않는다(2026-11-16 Actions 분). 새 판 가지의 묶음만
-    // 워크플로·검사 묶음 깨움은 통과(초록·건너뜀·중립)로 끝났을 때만 일을 띄운다: 빨강·취소면 합치기 단계도 합치지 않는다(2026-11-16 marketing 깨움 절반이 취소)
-    expect(yml).toContain("    if: (github.event_name != 'status' || (github.event.state == 'success' && contains(github.event.branches.*.name, 'dna/update'))) && (github.event_name != 'check_suite' || (github.event.check_suite.head_branch == 'dna/update' && contains(fromJSON('[\"success\",\"skipped\",\"neutral\"]'), github.event.check_suite.conclusion))) && (github.event_name != 'workflow_run' || contains(fromJSON('[\"success\",\"skipped\",\"neutral\"]'), github.event.workflow_run.conclusion))");
-    // App 토큰으로만 밀고 PR을 연다(GITHUB_TOKEN PR에는 CI가 돌지 않아 스스로 못 합친다): App 비밀이 없으면 GITHUB_TOKEN으로 바꾸지 않고 실패하고, check가 막는다(2026-11-09)
-    expect(yml).not.toContain("if: env.DNA_APP_ID != ''");
-    expect(yml).not.toContain("|| github.token");
-    expect(yml).toContain("::error::환경 dna-app(기본 가지만)의 비밀 DNA_APP_ID·DNA_APP_KEY(dna GitHub App)가 없어요");
-    // App 열쇠는 기본 가지에서 도는 일만 받는다(환경 dna-app): 저장소 비밀이면 PR 가지의 워크플로가 열쇠로 봇인 척 밀 수 있다(2026-11-14)
-    expect(yml).toContain("    environment: dna-app\n");
-    expect(jobsReadingAppKeyOutsideEnvironment(yml)).toEqual([]);
-    expect(yml).toContain("uses: actions/create-github-app-token@");
-    expect(yml).toContain("GH_TOKEN: ${{ steps.app.outputs.token }}");
-    expect(yml.indexOf("dna App 비밀 확인")).toBeLessThan(yml.indexOf("create-github-app-token"));
-    expect(yml.indexOf("create-github-app-token")).toBeLessThan(yml.indexOf("PR 열기"));
-    expect(r.needs.find((n) => n.say.includes("DNA_APP_KEY"))?.blocks).toBe(true);
-    // PR 검사 일은 App 비밀을 받지 않는다(환경 dna-app에만 있다). 넘겨받았다고 밝히지 않으니 check가 App이 없다고 하지 않는다(2026-11-03 이식한 저장소의 헛 사람 할 일)
-    const check = fs.all[".github/workflows/dna.yml"]!;
-    const checkJob = check.slice(check.indexOf("  check:"));
-    expect(checkJob).not.toContain("DNA_APP");
-    expect(checkJob).not.toContain("create-github-app-token");
-    // 합치기 전 PR에서만 돈다: main push의 다시 재기와 App 설치 확인 일은 분만 들어 걷었다(2026-12-26). App이 설치 안 된 저장소는 새 판 받기가 App 토큰을 못 받아 빨강이다
-    expect(check).toContain("on: { pull_request: {} }\n");
-    expect(check).not.toContain("push");
-    expect(check).not.toContain("environment:");
-    // 비밀은 넘겨받았다고 밝힌 일에서만 판단한다: check 일은 넘겨받는 비밀 이름을 적고, 밝히지 않은 곳(세션·직접 만든 CI)은 없다고 하지 않는다(2026-11-06 이식한 저장소 CI의 거짓 "DNA_APP_ID를 넣어요")
-    expect(checkJob).toContain('DNA_SECRETS: "DNA_NPM_TOKEN,NEURON_KEY"');
-    expect((await planProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(memory(), docs(1)))).needs.some((n) => n.say.includes("DNA_APP_KEY"))).toBe(false);
-    const withApp = { ...ports(fs, docs(1)), secrets: (n: string) => n === "NEURON_KEY" || n === "DNA_APP_ID" };
-    expect((await planProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, withApp)).needs.some((n) => n.say.includes("DNA_APP_KEY"))).toBe(false);
-    // 지난번 새 판 PR이 머리 검사 모두 초록이면 그 머리 그대로 합치고, 이번 예약은 거기서 멈춘다. merge: false면 합치지 않는다
-    expect(yml).toContain("--match-head-commit");
-    expect(yml.indexOf("초록인 새 판 PR 합치기")).toBeLessThan(yml.indexOf("neuron 새 판 받기"));
-    expect(yml.match(/if: env\.MERGED != '1'/g)).toHaveLength(2);
-    // 새 판 PR의 다른 워크플로가 끝나면 깨어나 합치기만 해 본다(예약 4시간을 기다리지 않는다, 2026-11-03). 새 판 받기·PR 다시 밀기는 하지 않는다(검사가 끝없이 다시 돈다)
-    expect(yml).toContain('workflow_run: { workflows: ["dna"], types: [completed], branches: [dna/update] }');
-    // 판마다 깨우지 않고 하루 한 번 받는다(2026-12-26 Actions 분). 급하면 손으로
-    expect(yml).not.toContain("repository_dispatch");
-    expect(yml).toContain('schedule: [{ cron: "17 19 * * *" }], workflow_dispatch: {}');
-    expect(yml.match(/if: env\.MERGED != '1' && github\.event_name != 'workflow_run' && github\.event_name != 'status' && github\.event_name != 'check_suite'/g)).toHaveLength(2);
-    // 마지막 단계는 일의 끝을 재고 이 기계에 쌓인 재기를 보낸다(CI 기계는 사라진다). 실패해도 일은 그대로, 꾸러미가 없는 workflow_run에선 돌지 않는다
-    expect(yml).toContain("node .neuron/neuron.mjs ci update --outcome ${{ job.status }} ${{ env.MERGED == '1' && '--merged' || '' }}");
-    expect(yml).toContain("if: always() && github.event_name != 'workflow_run' && github.event_name != 'status' && github.event_name != 'check_suite'\n        continue-on-error: true");
-    expect(check).toContain("node .neuron/neuron.mjs ci check --outcome ${{ job.status }}");
-    expect(check.indexOf("node .neuron/neuron.mjs check")).toBeLessThan(check.indexOf("ci check"));
-    expect(mergeStep(yml)).not.toContain("workflow_run");
-    // 처음 apply로 dna.yml이 생겨도 다음 check는 같은 글이다(만든 check 워크플로 이름은 파일이 없어도 넣는다)
-    expect((await checkProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(fs, docs(1)))).changes.map((c) => c.path)).not.toContain(".github/workflows/dna-update.yml");
-    // 검사는 GITHUB_TOKEN(checks·statuses·actions 읽기)으로 읽는다(2026-11-03: App 토큰으로 읽어 늘 비었고, actions 읽기가 없어 gh pr checks가 멈췄다).
-    // 못 읽으면 합치지 않고 새 판 받기는 이어 한 뒤 마지막 단계에서 실패한다(멈춘 채 새 판을 못 받던 일)
-    expect(yml).toContain("checks: read, statuses: read, actions: read");
-    expect(yml.indexOf("검사를 못 읽었으면 실패")).toBeGreaterThan(yml.indexOf("PR 열기"));
-    expect(yml).toContain("if: env.READ_FAILED == '1'");
-    const step = mergeStep(yml);
-    const run = (checks: string | null) => runStep(step, checks);
-    expect(run(null)).toMatchObject({ code: 0, merged: false });
-    expect(run("pass skipping")).toMatchObject({ code: 0, merged: true, readWith: "read-token" });
-    expect(run("pass pending")).toMatchObject({ code: 0, merged: false });
-    // 깨어났을 때 기다리는 중이던 검사가 곧 끝나면 그 실행에서 합친다(2026-11-04), 빨강이면 기다리지 않는다.
-    // 다시 보기는 한 번만, 1분 안에서(분은 일마다 올림이라 1분씩 네 번 기다리면 깨움마다 분이 들었다, 2026-11-16): 더 늦게 끝나는 검사는 그 검사의 깨움이 합친다
-    expect(runStep(step, ["pass pending", "pass"])).toMatchObject({ code: 0, merged: true });
-    expect(runStep(step, ["pass pending", "pass pending", "pass"])).toMatchObject({ code: 0, merged: false });
-    expect(step).toContain('sleep "${DNA_MERGE_WAIT:-20}"');
-    expect(runStep(step, ["fail pass", "pass"])).toMatchObject({ code: 0, merged: false });
-    expect(run("")).toMatchObject({ code: 0, merged: false });
-    // dna가 만드는 파일 목록(.neuron/made.json): apply가 쓴 파일(세울 때 만드는 것 포함)은 모두 목록의 경로에 맞는다. 바깥은 새 판 PR이 목록 안만 바꿨나를 경로로 가른다(2026-11-12)
-    // 세울 때 만드는 세션 자리는 untracked(git에서 빼기만 dna 몫)로 따로 둔다: 그 자리에 더한 파일은 dna check가 보지 않아 dna 몫으로 통과시키면 안 된다(2026-11-12 물음)
-    const made = JSON.parse(fs.all[MADE_FILE]!) as { format: number; paths: string[]; untracked: string[] };
-    expect(made.format).toBe(1);
-    const hit = (globs: readonly string[]) => (f: string) => globs.some((g) => /[*?{]/.test(g) ? globRegex(g).test(f) : f === g || f.startsWith(`${g}/`));
-    expect(Object.keys(fs.all).filter((f) => !hit([...made.paths, ...made.untracked])(f))).toEqual([]);
-    expect(made.paths).toEqual(expect.arrayContaining([MADE_FILE, ".github/workflows/dna-update.yml", ".gitignore", ".neuron/recheck.json"]));
-    expect(made.untracked).toContain(".neuron/hook.mjs");
-    expect(made.paths.filter(hit(made.untracked))).toEqual([]);
-    expect(hit([...made.paths, ...made.untracked])("src/app.ts")).toBe(false);
-    const manual = memory();
-    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github", update: { merge: false } } }, ports(manual, docs(1)));
-    expect(manual.all[".github/workflows/dna-update.yml"]).not.toContain("gh pr merge");
-    expect(manual.all[".github/workflows/dna-update.yml"]).not.toContain("status: {}");
-    const off = memory();
-    await applyProject({ project: { name: "lite" }, ci: { provider: "github", update: false } }, ports(off, null));
-    expect(off.all[".github/workflows/dna-update.yml"]).toBeUndefined();
-    expect(off.all[MADE_FILE]).toBeUndefined();
-  }, 20_000); // 세우기 세 번과 합치기 단계를 진짜 bash로 여러 번 돌린다: 혼자서 4초 남짓이라 다른 시험과 함께 돌면 기본 5초를 넘는다(2026-11-29 검사 바닥)
-  it("check: false면 dna.yml을 만들지 않고(저장소가 제 CI에서 dna check) 새 판 받기만 둔다", async () => {
-    const fs = memory();
-    const r = await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github", check: false } }, inCi(ports(fs, docs(1))));
-    expect(fs.all[".github/workflows/dna.yml"]).toBeUndefined();
-    expect(fs.all[".github/workflows/dna-update.yml"]).toContain("dna update");
-    expect(r.needs.some((n) => n.say.includes("DNA_NPM_TOKEN"))).toBe(true);
-    const none = memory();
-    const r2 = await applyProject({ project: { name: "lite" }, ci: { provider: "github", check: false, update: false } }, ports(none, null));
-    expect(Object.keys(none.all).filter((f) => f.startsWith(".github/"))).toEqual([]);
-    expect(r2.needs.some((n) => n.by === "ci")).toBe(false);
+    const r = await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(fs, docs(1)));
+    expect(Object.keys(fs.all).filter((f) => f.startsWith(".github/"))).toEqual([]);
+    expect(r.needs.some((n) => n.by === "ci")).toBe(false);
+  });
+  it("예전 판이 심은 워크플로 둘과 만든 파일 목록은 apply가 걷고, 저장소가 쓴 같은 이름의 워크플로는 두고, check를 켠 저장소는 dna.yml만 남긴다", async () => {
+    const head = "# neuron이 만든다 (dna 0.500.0). 고치지 말고 선언(neuron.config.ts)을 고쳐 `node .neuron/neuron.mjs apply`\n";
+    const old = () => ({ ".github/workflows/dna.yml": `${head}name: dna\n`, ".github/workflows/dna-update.yml": `${head}name: dna update\n`, ".neuron/made.json": "{}\n", ".dna/made.json": "{}\n" });
+    const left = (fs: ReturnType<typeof memory>) => Object.keys(fs.all).filter((f) => f.startsWith(".github/") || f.endsWith("made.json"));
+    const lite = { project: { name: "lite" }, ci: { provider: "github" } } as const;
+    const fs = memory(old());
+    const r = await applyProject(lite, ports(fs, null));
+    expect(left(fs)).toEqual([]);
+    // 오지 않는 검사를 필수로 둔 채 걷으면 모든 PR이 막힌다: 먼저 뺄 것을 알린다(막지는 않는다)
+    expect(r.needs.filter((n) => n.say.includes("필수 검사")).map((n) => !!n.blocks)).toEqual([false]);
+    expect((await planProject(lite, ports(fs, null))).changes).toEqual([]);
+    // 선언에 ci 칸이 아예 없어도 심은 것은 걷는다
+    const bare = memory(old());
+    await applyProject({ project: { name: "lite" } }, ports(bare, null));
+    expect(left(bare)).toEqual([]);
+    const own = memory({ ".github/workflows/dna.yml": "name: dna\non: { pull_request: {} }\n" });
+    await applyProject(lite, ports(own, null));
+    expect(own.all[".github/workflows/dna.yml"]).toBe("name: dna\non: { pull_request: {} }\n");
+    const on = memory(old());
+    await applyProject({ project: { name: "lite" }, ci: { provider: "github", check: true } }, ports(on, null));
+    expect(left(on)).toEqual([".github/workflows/dna.yml"]);
   });
   it("CI 파일의 ${{ }}는 흐름 모양 { } 안에 두지 않는다(YAML이 깨져 GitHub이 워크플로를 읽지 못한다)", async () => {
     const fs = memory();
-    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(fs, docs(1)));
+    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github", check: true } }, ports(fs, docs(1)));
     const yml = fs.all[".github/workflows/dna.yml"]!;
-    for (const f of [yml, fs.all[".github/workflows/dna-update.yml"]!]) expect(f.split("\n").filter((l) => /\{[^}]*\$\{\{/.test(l))).toEqual([]);
+    for (const f of [yml]) expect(f.split("\n").filter((l) => /\{[^}]*\$\{\{/.test(l))).toEqual([]);
     // 따옴표 없는 한 줄 값에 ": "가 있으면 YAML이 그것을 키로 읽어 워크플로가 깨진다(2026-11-09 0.213.0 App 설치 확인 단계)
-    for (const f of [yml, fs.all[".github/workflows/dna-update.yml"]!]) expect(f.split("\n").filter((l) => /^\s*(- )?[\w-]+: [^'"|>{\[#].*: /.test(l) && !/^\s*#/.test(l))).toEqual([]);
-    for (const f of [yml, fs.all[".github/workflows/dna-update.yml"]!]) expect(f).toContain("DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}");
+    for (const f of [yml]) expect(f.split("\n").filter((l) => /^\s*(- )?[\w-]+: [^'"|>{\[#].*: /.test(l) && !/^\s*#/.test(l))).toEqual([]);
+    for (const f of [yml]) expect(f).toContain("DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}");
     // dna는 레지스트리에서만 받는다: GitHub 저장소 토큰 길은 없다(v0.51.0)
-    for (const f of [yml, fs.all[".github/workflows/dna-update.yml"]!]) expect(f).not.toContain("DNA_GIT_TOKEN");
+    for (const f of [yml]) expect(f).not.toContain("DNA_GIT_TOKEN");
     // 검사 일은 checkout의 GITHUB_TOKEN을 남기지 않는다
     expect(yml).toContain("persist-credentials: false");
   });
   it("CI는 액션을 커밋 해시로 고정하고, 레지스트리 토큰은 일 전체가 아니라 그 토큰을 쓰는 단계에만 준다(의존성 설치 스크립트가 읽지 못하게)", async () => {
     const fs = memory({ "package.json": "{}" });
-    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(fs, docs(1)));
-    for (const f of [fs.all[".github/workflows/dna.yml"]!, fs.all[".github/workflows/dna-update.yml"]!]) {
+    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github", check: true } }, ports(fs, docs(1)));
+    for (const f of [fs.all[".github/workflows/dna.yml"]!]) {
       const lines = f.split("\n");
       // 액션은 40자 커밋 해시로만
       for (const l of lines.filter((x) => /^\s+(- )?uses: /.test(x))) expect(l).toMatch(/uses: [\w./-]+@[0-9a-f]{40}( #|$)/);
@@ -478,41 +387,37 @@ describe("일부만 쓰기", () => {
     fs.all[".github/workflows/ci.yml"] = "on: pull_request\njobs:\n  ios:\n    runs-on: [self-hosted, mac-ci]\n    timeout-minutes: 20\n";
     expect((await checkProject(c, ports(fs, null))).ok).toBe(true);
   });
-  it("package.json이 없는 자리(Node가 아닌 저장소): CI가 npm ci 없이 실행기만으로 검사하고 새 판을 받는다(도식 8b)", async () => {
+  it("package.json이 없는 자리(Node가 아닌 저장소): CI가 npm ci 없이 실행기만으로 검사한다(도식 8b)", async () => {
     const fs = memory();
-    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(fs, docs(1)));
-    for (const f of [fs.all[".github/workflows/dna.yml"]!, fs.all[".github/workflows/dna-update.yml"]!]) {
+    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github", check: true } }, ports(fs, docs(1)));
+    for (const f of [fs.all[".github/workflows/dna.yml"]!]) {
       expect(f).not.toContain("npm ci");
       expect(f).not.toContain("npm rebuild");
       expect(f).not.toContain("cache: npm");
       expect(f).toMatch(/with: \{ node-version: \d+ \}/);
     }
     expect(fs.all[".github/workflows/dna.yml"]).toContain("run: node .neuron/neuron.mjs check");
-    expect(fs.all[".github/workflows/dna-update.yml"]).toContain("run: node .neuron/neuron.mjs update");
   });
   it("CI 비용: 모든 잡에 시간 한도, npm 캐시, PR에 새로 푸시하면 앞선 dna 검사를 멈춘다", async () => {
     const fs = memory({ "package.json": "{}" });
-    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(fs, docs(1)));
+    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github", check: true } }, ports(fs, docs(1)));
     const check = fs.all[".github/workflows/dna.yml"]!;
-    const update = fs.all[".github/workflows/dna-update.yml"]!;
-    for (const f of [check, update]) {
+    for (const f of [check]) {
       const jobs = f.split("\n").filter((l) => /^  \w[\w-]*:$/.test(l)).length;
       expect(f.split("\n").filter((l) => /^    timeout-minutes: \d+$/.test(l))).toHaveLength(jobs);
       expect(f).toContain("cache: npm");
       expect(f).toMatch(/^ *concurrency:/m);
     }
     expect(check).toContain("cancel-in-progress: true");
-    expect(update).toContain("cancel-in-progress: false");
   });
-  it("CI 비용: Linux 일의 러너는 저장소 변수가 고르고(없으면 GitHub 러너), App 열쇠를 쥔 일은 따로 고른다", async () => {
+  it("CI 비용: Linux 일의 러너는 저장소 변수가 고르고(없으면 GitHub 러너)", async () => {
     // @intent principle:code.ports-adapters@1
     const fs = memory({ "package.json": "{}" });
-    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github" } }, ports(fs, docs(1)));
+    await applyProject({ project: { name: "lite" }, intent: config.intent, ci: { provider: "github", check: true } }, ports(fs, docs(1)));
     const runsOn = (f: string) => f.split("\n").filter((l) => /^    runs-on:/.test(l));
     expect(runsOn(fs.all[".github/workflows/dna.yml"]!)).toEqual([
       "    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}",
     ]);
-    expect(runsOn(fs.all[".github/workflows/dna-update.yml"]!)).toEqual(["    runs-on: ${{ vars.LINUX_RUNNER_TRUSTED || 'ubuntu-latest' }}"]);
   });
   it("프로젝트 규칙(agentRules)은 원칙과 다른 칸으로 지시에 싣고, 원칙과 겹치게 적으면 막는다", async () => {
     const rules = "이 저장소의 규칙이에요.\n\n## 규칙\n\n### 원천에서 고친다\n`rule:dna.fix-at-source` · 판 1\n\n고친다.";
@@ -629,35 +534,6 @@ describe("주인인 원천을 고칠 수 있나(owns)", () => {
     expect(Object.keys(JSON.parse(fs.all[".claude/settings.local.json"]!).hooks).sort()).toEqual(["InstructionsLoaded", "PostToolUse", "PreToolUse", "SessionStart", "Stop"]);
   });
 });
-
-/** 만든 dna-update.yml에서 "초록인 새 판 PR 합치기" 단계의 run 글 */
-const mergeStep = (yml: string): string => stepRun(yml, "초록인 새 판 PR 합치기");
-/** 만든 워크플로에서 이름이 name인 단계의 run 글 */
-function stepRun(yml: string, name: string): string {
-  const lines = yml.split("\n");
-  const at = lines.findIndex((l) => l.includes(`name: ${name}`));
-  const start = lines.findIndex((l, i) => i > at && l.trim() === "run: |");
-  const body: string[] = [];
-  for (const l of lines.slice(start + 1)) { if (!l.startsWith("          ")) break; body.push(l.slice(10)); }
-  return body.join("\n");
-}
-/** 그 단계를 가짜 gh로 돌린다: checks가 null이면 gh pr checks가 실패한다 */
-function runStep(step: string, checks: string | null | string[]): { code: number; merged: boolean; readWith?: string } {
-  const dir = mkdtempSync(join(tmpdir(), "dna-merge-"));
-  try {
-    const gh = `#!/bin/bash
-case "$1 $2" in
-  "pr view") echo abc123;;
-  "pr checks") echo "$GH_TOKEN" > "${dir}/read"; ${checks === null ? 'echo "HTTP 403: Resource not accessible by integration" >&2; exit 1' : Array.isArray(checks) ? `n=$(cat "${dir}/n" 2>/dev/null || echo 0); case "$*" in *name,bucket*) ;; *) echo $((n+1)) > "${dir}/n";; esac; set -- ${checks.map((c) => `"${c}"`).join(" ")}; shift $((n < $# - 1 ? n : $# - 1)); echo "$1"` : `echo "${checks}"`};;
-  "pr merge") touch "${dir}/merged";;
-esac
-`;
-    writeFileSync(join(dir, "gh"), gh, { mode: 0o755 });
-    const r = spawnSync("bash", ["-e", "-c", step], { env: { PATH: `${dir}:${process.env.PATH}`, GH_TOKEN: "app-token", READ_TOKEN: "read-token", GITHUB_REPOSITORY: "o/r", GITHUB_ENV: join(dir, "env"), DNA_MERGE_WAIT: "0" }, encoding: "utf8" });
-    return { code: r.status ?? 1, merged: existsSync(join(dir, "merged")), ...(existsSync(join(dir, "read")) ? { readWith: readFileSync(join(dir, "read"), "utf8").trim() } : {}) };
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-}
-
 
 describe("세우기(prepare): 지시 글은 커밋하지 않고 세울 때 원천에서", () => {
   const committed = (all: Record<string, string>) => Object.fromEntries(Object.entries(all).filter(([p]) => ![CLAUDE_LOCAL, AGENTS_OVERRIDE].includes(p) && !p.startsWith("intents/")));

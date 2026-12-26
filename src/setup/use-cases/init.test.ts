@@ -87,20 +87,17 @@ describe("dna init", () => {
     expect(check.ok).toBe(true);
     expect(check.errors).toEqual([]);
   });
-  it("핵심만 쓰는 조직(app·metrics 비움)의 처음 선언은 그 칸에 기대는 기능을 켜지 않아 문의 검사를 지난다", async () => {
-    const t = initConfig({ name: "x", source: HOME_SOURCE, codeRoots: ["src"] }, { registry: ORG.registry });
+  it("핵심만 쓰는 조직(metrics 비움)의 처음 선언은 그 칸에 기대는 기능을 켜지 않아 문의 검사를 지난다", async () => {
+    const t = initConfig({ name: "x", source: HOME_SOURCE, codeRoots: ["src"] }, {});
     const config = await load(t);
     expect(config.metrics).toBeUndefined();
-    expect(config.ci).toEqual({ provider: "github", update: false });
+    // CI는 어느 조직의 처음 선언도 켜지 않는다: 저장소에 워크플로를 심지 않는다
+    expect(config.ci).toBeUndefined();
     expect(orgGaps(config, { registry: ORG.registry })).toEqual([]);
-    // 레지스트리도 없으면 CI를 켜지 않는다: CI가 dna를 받을 길이 없다(조정 대화 6480ba3499862d705631 차례 1의 16)
-    const bare = await load(initConfig({ name: "x", source: HOME_SOURCE, codeRoots: ["src"] }, {}));
-    expect(bare.ci).toBeUndefined();
-    expect(orgGaps(bare, {})).toEqual([]);
     // 조직 값이 다 있으면 그대로 켠다
     const full = await load(initConfig({ name: "x", source: HOME_SOURCE, codeRoots: ["src"] }));
     expect(full.metrics).toEqual({});
-    expect(full.ci).toEqual({ provider: "github" });
+    expect(full.ci).toBeUndefined();
   });
   it("처음 선언의 전역 문서 id는 dna가 주인인 전역 문서와 같다", () => {
     const t = initConfig({ name: "x", source: HOME_SOURCE, codeRoots: ["src"] });

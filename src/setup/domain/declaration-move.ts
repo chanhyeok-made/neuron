@@ -61,7 +61,7 @@ export function moveDeclaration(read: (path: string) => string | null): Declarat
 
 /**
  * 손으로 쓴 옛 이름 쓰임을 찾는 git grep 인자(ERE): 가져오는 꼴(from·import·require·mock)이나 의존성 칸 이름으로 쓴 따옴표 안 옛 별칭·옛 제품 꾸러미 이름(속 경로·-core 같은 꼬리 포함), node_modules 아래 옛 이름 자리, 옛 선언 파일 이름, 확장자 없이 옛 선언을 가져오는 길.
- * dna가 고치는 것(자리 폴더 .neuron/·.dna/, 뿌리 package.json·package-lock.json, 선언, made: dna가 만든 파일 목록 .dna/made.json의 paths)은 빼고 센다. 옛 이름이 없으면(겹쳐 내기를 걷은 뒤) null
+ * dna가 고치는 것(자리 폴더 .neuron/·.dna/, 뿌리 package.json·package-lock.json, 선언, made: 예전 판이 남긴 만든 파일 목록 made.json의 paths)은 빼고 센다. 옛 이름이 없으면(겹쳐 내기를 걷은 뒤) null
  */
 export function oldUsesArgs(made: readonly string[] = []): string[] | null {
   if (!FORMER_PRODUCT) return null;

@@ -102,11 +102,11 @@ describe("dna secrets", () => {
   it("넣기가 실패하면 멈추고 알린다", async () => {
     expect(await putSecrets(gh([], true).shell, "o/r", ["X"], { X: "v" })).toMatchObject({ ok: false });
   });
-  it("넣을 이름은 선언에서 나온다: check가 바라는 비밀 + dna를 받는 토큰 + 새 판 받기의 App", () => {
+  it("넣을 이름은 선언에서 나온다: check가 바라는 비밀 + dna를 받는 토큰(CI의 check를 켠 저장소만)", () => {
     const facts = { docs: {}, docErrors: {}, files: {}, remote: {}, secrets: {}, tools: {} } as unknown as Facts;
     const c = (ci: DnaConfig["ci"]): DnaConfig => ({ project: { name: "x" }, ...(ci ? { ci } : {}), metrics: {} }) as DnaConfig;
-    expect(compose(c({ provider: "github" }), facts).secrets).toEqual(["DNA_NPM_TOKEN", "DNA_APP_ID", "DNA_APP_KEY"]);
-    expect(compose(c({ provider: "github", update: false }), facts).secrets).toEqual(["DNA_NPM_TOKEN"]);
+    expect(compose(c({ provider: "github", check: true }), facts).secrets).toEqual(["DNA_NPM_TOKEN"]);
+    expect(compose(c({ provider: "github" }), facts).secrets).toEqual([]);
     expect(compose(c(undefined), facts).secrets).toEqual([]);
   });
 });

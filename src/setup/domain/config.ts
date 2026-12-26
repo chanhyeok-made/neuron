@@ -96,9 +96,8 @@ export type DnaConfig = {
   contracts?: Readonly<Record<string, readonly string[] | { readonly paths?: readonly string[]; readonly owns?: readonly string[] }>>;
   /**
    * 미리 허락한 손: 손 이름 → { actor: 미는 GitHub 주체의 id(수), paths: 그 손이 바꿔도 되는 글롭(owns와 같은 문법) }. contracts와 함께 .dna/contracts.json의 pushers로 나가고,
-   * 문지기는 그 손이 그 길만 바꾼 PR에 주인 표시를 기다리지 않는다(모양은 contracts/product-contracts.ts). dna 새 판 받기(dna-update)의 줄은 dna가 스스로 싣는다(길은 .dna/made.json 전체).
-   * 그 길을 좁히려면 "dna-update": { paths }만 적는다(actor 없이, made 목록 안의 글롭만, "!"는 빼기).
-   * 예: { "release-bot": { actor: 123456, paths: ["CHANGELOG.md"] }, "dna-update": { paths: ["package.json", "package-lock.json"] } }
+   * 문지기는 그 손이 그 길만 바꾼 PR에 주인 표시를 기다리지 않는다(모양은 contracts/product-contracts.ts).
+   * 예: { "release-bot": { actor: 123456, paths: ["CHANGELOG.md"] } }
    */
   pushers?: PushersDecl;
   /** 금고 역할: 이 일터의 에이전트가 비밀 값을 써야 할 때 켠다(`dna requires --tools`가 vault 역할을 낸다). names는 쓸 금고 이름들: 열쇠는 이 이름만 열고, 어떻게 받아 꽂을지는 세션 생성기가 한다. 비밀 원본은 금고 한 곳(rule:dna.secrets-vault) */
@@ -110,15 +109,14 @@ export type DnaConfig = {
    */
   permissions?: { doc: string };
   /**
-   * CI에 dna check를 건다. 켠 모듈이 읽는 비밀을 단계의 환경으로 넘긴다.
-   * update: 이 저장소가 스스로 dna 새 판을 확인해(pull) PR을 여는 예약 일. 기본 켬(하루 한 번), false면 끈다(판 태그로 걸지 않은 저장소)
+   * CI에 dna check를 건다. 켠 모듈이 읽는 비밀을 단계의 환경으로 넘긴다. 기본은 저장소에 워크플로를 심지 않는다(ci/github.ts)
    */
   ci?: {
     provider: "github";
     node?: number;
-    /** false: dna.yml을 만들지 않는다. 저장소가 제 CI에서 `dna check`를 돌릴 때(러너·비용을 저장소가 고른다) */
-    check?: false;
-    /** merge: false면 새 판 PR을 열기만 하고 합치기는 사람이 한다(기본은 CI가 모두 초록이면 다음 예약 때 스스로 합친다) */
+    /** true: PR마다 check를 돌리는 dna.yml을 만든다. 없거나 false면 만들지 않고, 예전 판이 심은 것은 걷는다 */
+    check?: boolean;
+    /** 옛 칸(새 판 받기): 읽지 않는다. 선언에 남은 줄이 형 검사에서 막히지 않게 받기만 한다. @until 2027-01-31 이 칸 */
     update?: false | { cron?: string; merge?: boolean };
   };
   /**

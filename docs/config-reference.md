@@ -83,7 +83,7 @@ export default defineConfig({
 | `products` | 제품 표(제품마다 주인이 하나인 표)를 켜요 |
 | `products.table` | 제품 표 데이터베이스의 id(`products init`이 만들어요). 표는 꾸러미 사본으로 퍼지고 주인이 하나인지 check가 봐요 |
 | `contracts` | 제품 이름 → 그 제품의 계약 경로 글롭들, 또는 `{ paths, owns }`(`owns`는 그 제품이 맡는 길, `!`는 빼기). apply가 `.neuron/contracts.json`을 만들어요. 표에 없는 이름, 맞는 파일이 없는 글롭, 두 제품의 `owns`에 든 파일은 check가 막아요 |
-| `pushers` | 미리 허락한 손: 이름 → `{ actor, paths }`. 그 손이 그 길만 바꾼 PR은 주인 표시를 기다리지 않아요. 새 판 받기 손은 dna가 스스로 싣고, 길만 좁히려면 `{ paths }`만 적어요 |
+| `pushers` | 미리 허락한 손: 이름 → `{ actor, paths }`. 그 손이 그 길만 바꾼 PR은 주인 표시를 기다리지 않아요 |
 | `vault` | 이 일터의 에이전트가 비밀 값을 써야 할 때 켜요 |
 | `vault.names` | 쓸 금고 항목 이름들. 열쇠는 이 이름만 열어요 |
 | `permissions` | 에이전트가 묻지 않고 하는 일·하지 않는 일을 원천에서 받아요. 선언하면 dna가 하네스의 권한 목록 전체의 주인이 돼요 |
@@ -96,10 +96,7 @@ export default defineConfig({
 | `ci` | CI에 `check`를 걸고, 켠 기능이 읽는 비밀을 단계의 환경으로 넘겨요 |
 | `ci.provider` | CI 종류(지금은 `"github"`) |
 | `ci.node` | CI의 Node 판 |
-| `ci.check` | `false`면 check 워크플로를 만들지 않아요(저장소가 제 CI에서 `check`를 돌릴 때) |
-| `ci.update` | 새 판 받기 예약 일. 비우면 켬(하루 한 번), `false`면 꺼요 |
-| `ci.update.cron` | 새 판 받기의 예약(cron 글) |
-| `ci.update.merge` | `false`면 새 판 PR을 열기만 하고 합치기는 사람이 해요(기본은 검사가 모두 초록이면 스스로 합쳐요) |
+| `ci.check` | `true`일 때만 PR마다 `check`를 돌리는 워크플로(`dna.yml`)를 심어요. 비우면 심지 않고, 예전 판이 심은 것은 걷어요. 검사 바닥이 있으면 그 검사 하나로 넣는 쪽이 싸요([floor.md](floor.md)) |
 | `runner` | 자체 러너 |
 | `runner.mac` | 여러 저장소가 나눠 쓰는 Mac 한 대 |
 | `runner.mac.label` | 이 저장소에 등록한 러너 라벨(`runs-on: [self-hosted, <label>]`) |

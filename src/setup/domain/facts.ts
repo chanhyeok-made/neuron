@@ -58,8 +58,8 @@ export type Facts = {
   keyViews?: Readonly<Record<string, KeyView>>;
   /** 원천이 키 자신을 답했는데 어댑터가 읽지 못한 까닭(키 비밀 이름마다, 모르는 권한 값 등): 짐작하지 않고 check가 막는다 */
   keyErrors?: Readonly<Record<string, string>>;
-  /** 이 저장소의 다른 GitHub 워크플로 이름(새 판 받기가 그 실행이 끝날 때 깨어나 초록인 새 판 PR을 합친다). GitHub CI를 켜지 않았으면 없다 */
-  workflows?: readonly string[];
+  /** 예전 판이 이 저장소에 심은 워크플로의 길(domain/planted): 켜지 않은 것은 걷는다 */
+  plantedWorkflows?: readonly string[];
   /** 자리에 package.json이 있나(Node 자리). 없으면 CI가 npm ci 없이 실행기만으로 돈다(도식 8b). 모르면 있는 것으로 본다 */
   packageJson?: boolean;
 };
