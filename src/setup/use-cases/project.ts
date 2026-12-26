@@ -13,6 +13,7 @@ import type { FoundPart, PartId, SourceStore } from "../domain/source-schema";
 import { enablePart } from "./init";
 import { PRINCIPLE_DOCS } from "../modules/intent";
 import { type Org, ORG } from "../../contracts/org";
+import { PLACE_DIR } from "../../contracts/place";
 
 export type AdoptResult = { claimed: string[]; unknown: string[]; failed: { ref: string; error: string }[] };
 
@@ -75,20 +76,20 @@ export async function fillParts(source: SourceStore, declared: DnaConfig, waive:
   return { ok: true, added, say: `빠진 필수 부분을 만들었어요: ${added.map((a) => `${a.part}(${a.ref})`).join(", ")}. 이 자리 지시 글에 바로 실으려면 \`${DNA_CLI} prepare --fresh\`` };
 }
 
-/** 선언이 없는 자리의 기본 사본 폴더와 코드 모양(init이 쓰는 값과 같다) */
-const BARE_INTENT = { dir: "intents", code: { roots: [] as string[], test: "\\.test\\.(ts|tsx|js)$" } };
+/** 선언이 없는 자리의 사본 폴더와 코드 모양. 사본은 자리 폴더 안에 둔다: 저장소 뿌리에 세운 파일이 저장소의 같은 이름 폴더와 섞이지 않게 */
+const BARE_INTENT = { dir: `${PLACE_DIR}/intents`, code: { roots: [] as string[], test: "\\.test\\.(ts|tsx|js)$" } };
 
 /**
  * 선언 없는 자리의 선언(순수): 프로젝트 목록의 행 하나와 원천 읽는 곳만으로 프로젝트 층을 세운다. 부분(의도 문서·메모리·제보함·허락)은 withSourceProject가 프로젝트 DB에서 채운다.
- * 코드 층(코드 뿌리·CI·derive)은 없다: 저장소에 맞는 사실이라 선언이 있는 자리에서만 말한다.
+ * 코드 층(코드 뿌리·CI·derive)은 없다: 저장소에 맞는 사실이라 선언이 있는 자리에서만 말한다. 검사 바닥만은 저장소의 floor.json(floor)이 있으면 싣는다
  * 재기는 init이 쓰는 선언과 같게 조직 값에 보낼 곳(metrics)이 있으면 켠다: 끄면 이 자리의 시작 훅·세우기가 재기에 하나도 닿지 않아
  * 자리 넘기기(걸음 4·8)의 수를 못 잰다(2026-12-11 저장소 없는 자리 13곳이 11-01부터 session.started 0, 대화 63f5be317c5ed412f6fe 차례 151)
  */
-export function bareDeclaration(project: ProjectRecord, source: DocSourceConfig, org: Pick<Org, "metrics"> = ORG): DnaConfig {
+export function bareDeclaration(project: ProjectRecord, source: DocSourceConfig, org: Pick<Org, "metrics"> = ORG, floor?: DnaConfig["floor"]): DnaConfig {
   // 전역 원칙은 init이 쓰는 선언과 같은 목록(PRINCIPLE_DOCS)에서 싣는다(메타는 늘 실린다)
   // 받는 문서 칸이 틀리면 싣지 않는다(project-docs·project-key check가 그 칸을 틀렸다고 알린다)
   const grants = !project.grantsError && project.grants?.length ? { grants: project.grants } : {};
-  return { project: { name: project.name, id: project.id, ...grants }, bare: true, intent: { source, home: project.home, docs: [...PRINCIPLE_DOCS], ...BARE_INTENT }, ...(org.metrics ? { metrics: {} } : {}) } as DnaConfig;
+  return { project: { name: project.name, id: project.id, ...grants }, bare: true, intent: { source, home: project.home, docs: [...PRINCIPLE_DOCS], ...BARE_INTENT }, ...(org.metrics ? { metrics: {} } : {}), ...(floor ? { floor } : {}) } as DnaConfig;
 }
 
 /**

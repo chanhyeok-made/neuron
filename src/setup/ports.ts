@@ -92,6 +92,12 @@ export interface Shell {
   run(cmd: string, args: readonly string[], input?: string): Promise<{ ok: boolean; out: string; code?: number }>;
 }
 
+/** 자리 밖 절대 경로의 글(git의 info/exclude는 작업 트리에선 일터 밖이다). 링크는 따라가지 않고 실패한다 */
+export interface OutsideText {
+  read(path: string): string | null;
+  write(path: string, text: string): void;
+}
+
 /**
  * 다른 저장소의 기본 가지 파일 읽기(dna repos, 읽기만): 저장소를 볼 수 있나와 파일 글. 파일이 없으면 null, 저장소를 못 보면(권한·없는 저장소) 실패.
  * 둘을 가르는 것은 어댑터 몫이다: GitHub은 못 보는 비공개 저장소도 없는 파일과 같은 404로 답해서, 저장소를 먼저 본다

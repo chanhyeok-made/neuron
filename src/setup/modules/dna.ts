@@ -35,7 +35,7 @@ export const dnaModule: DnaModule = {
         id: "dna", title: `기본 틀(${PRODUCT})`,
         // 저장소 없는 자리(bare)엔 선언·커밋·CI가 없다: 세우기(prepare)만 돌고 바꿀 것은 원천에서 고친다
         body: (c.bare ? [
-          `이 자리(${c.project.name})는 저장소 없이 프로젝트 id로 세웠어요. 지시 글·훅은 세션을 열 때 원천에서 만들어요.`,
+          `이 자리(${c.project.name})는 선언 파일 없이 프로젝트 id로 세웠어요. 지시 글·훅은 세션을 열 때 원천에서 만들고 저장소에는 커밋하지 않아요.`,
           `- ${PRODUCT}이 만든 파일은 손으로 고치지 않아요. 바꿀 것은 원천 문서에서 고치고 \`` + DNA_CLI + " prepare`로 다시 세워요.",
         ] : [
           `이 저장소(${c.project.name})의 기본 틀은 ${declarationIn(f.files ?? {}) ?? DECLARATION_FILE} 선언에서 만들어요.`,

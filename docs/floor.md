@@ -39,7 +39,7 @@ dna를 쓰지 않는 저장소는 꾸러미를 받을 곳을 `.npmrc`에 손으�
 
 ## 선언
 
-dna를 쓰면 선언 파일의 `floor` 칸에 적어요. 칸 설명은 [선언 레퍼런스](config-reference.md)에 있어요. dna를 쓰지 않으면 같은 모양을 `floor.json`에 JSON으로 적어요(`{ "checks": { … } }`).
+dna를 쓰면 선언 파일의 `floor` 칸에 적어요. 칸 설명은 [선언 레퍼런스](config-reference.md)에 있어요. dna를 쓰지 않으면 같은 모양을 `floor.json`에 JSON으로 적어요(`{ "checks": { … } }`). 선언 파일 없이 프로젝트 id로 세운 자리도 이 파일을 읽어요: 지시 글에 검사 한 줄이 실리고 `neuron floor`가 이것을 돌려요.
 
 ```ts
 floor: {

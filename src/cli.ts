@@ -16,9 +16,9 @@ import { homedir, tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { initTrailsAt, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, adoptFormerSetupKey, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, declaredDocsFor, declaredStoreFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
+import { outsideText, initTrailsAt, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, adoptFormerSetupKey, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, declaredDocsFor, declaredStoreFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
 import { AUDIT_DEFAULTS, renderAudit } from "./testaudit/domain/audit";
-import { checkFloorArgs, floorAt } from "./floor/door";
+import { checkFloorArgs, FLOOR_FILE, floorAt, floorOfText } from "./floor/door";
 import { publishAt, publishSay } from "./publish/door";
 import { auditTests } from "./testaudit/use-cases/audit";
 import { EVAL_DEFAULTS, type EvalSuite, renderReport as renderEval, suiteProblems } from "./evals/domain/eval";
@@ -92,6 +92,7 @@ import { initUndoneSay, undoable } from "./setup/use-cases/init-undo";
 import { INIT_TRAIL_DIR, initOnSource } from "./setup/use-cases/init-source";
 import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTargetsOf, fixFields, newConfigFile, codeRootsOf, ignoreModules, dnaPlacesOf, repoKeyGaps, makeHome, mintRepoKey, nameOf, repoKeyName, REPO_KEY_DAYS, DNA_SHARED_DOCS, SETUP_KEY_NAME, setupKeyWork, PIN_TOUCHES, initsWithSetupKey, pinDna, withFeedback, withProducts, withSession, withDocPart, type DocPart, writeInitConfig } from "./setup/use-cases/init";
 import { runDerive } from "./setup/use-cases/derive";
+import { excludeSessionFiles } from "./setup/use-cases/exclude";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
 import { neuronPath, renderDiff } from "./setup/use-cases/render-diff";
 import { approveHooks } from "./setup/use-cases/hook-approve";
@@ -714,6 +715,11 @@ if (words[0] === "declared") {
 // 원천 선언을 그 종류의 설정으로 푼다(경계에서 한 번, source-config): 모르는 종류·틀린 칸은 짐작하지 않고 여기서 멈춘다
 const fileDeclared: DnaConfig | undefined = (() => { try { return rawDeclared && declarationOf(rawDeclared); } catch (e) { return stopEarly([`${configName}: ${(e as Error).message}`]); } })();
 if (fileDeclared?.intent?.home) stableDocs.add(fileDeclared.intent.home);
+/** 선언 파일이 없는 저장소의 검사 바닥(뿌리의 floor.json, 없으면 없음). 읽는 길은 자리 안으로 묶인 포트다 */
+const repoFloor = ((): ReturnType<typeof floorOfText> | undefined => {
+  if (fileDeclared) return undefined;
+  try { const t = ports.files.read(FLOOR_FILE); return t === null ? undefined : floorOfText(t); } catch (e) { return { problems: [(e as Error).message] }; }
+})();
 // floor [--all] [--again] [--ci [--changed]] [--only|--except <검사 id,…>] [--report <파일>] [--plan]: 검사 바닥 한 문(--plan은 돌리지 않고 고를 검사를 JSON으로). 선언 파일이 바뀌면 모든 검사를 고른다(검사의 뜻이 바뀌었을 수 있다). 선언의 floor 칸만 읽고 원천·키·전화망을 보지 않는다(CI·턴 끝·사람이 같은 문을 부른다). 막거나 선언이 틀리면 1로 끝난다(src/floor)
 if (words[0] === "floor") {
   try {
@@ -724,8 +730,9 @@ if (words[0] === "floor") {
     const bad = checkFloorArgs(a);
     if (bad) { console.error(bad); process.exit(1); }
     const ports = floorPortsAt(root, process.env);
-    const always = existsSync(configPath) ? [relative(realpathSync(ports.root), realpathSync(configPath))] : [];
-    process.exit(await floorAt(fileDeclared?.floor, ports, a, { always, cwd: process.cwd(), io: { out: (t) => writeSync(1, `${t}\n`), err: (l) => console.error(l) } }));
+    const always = existsSync(configPath) ? [relative(realpathSync(ports.root), realpathSync(configPath))] : repoFloor ? [FLOOR_FILE] : [];
+    if (repoFloor && !repoFloor.decl) { console.error(repoFloor.problems.join("\n")); process.exit(1); }
+    process.exit(await floorAt(fileDeclared ? fileDeclared.floor : repoFloor?.decl, ports, a, { always, cwd: process.cwd(), io: { out: (t) => writeSync(1, `${t}\n`), err: (l) => console.error(l) } }));
   } catch (e) {
     console.error(`검사 바닥을 돌리지 못했어요: ${e instanceof Error ? e.message : String(e)}`);
     process.exit(1);
@@ -781,7 +788,10 @@ const givenEnv = givenId && !capturedExecution ? givenKeyEnv(givenId) : undefine
 if (givenEnv) warm(fileDeclared, givenEnv);
 const given = givenId && !capturedExecution ? await givenProject(givenId, givenEnv!) : undefined;
 if (given) stableDocs.add(given.home);
-const owned = fileDeclared ? (given ? ownedBy(fileDeclared, given) : { config: fileDeclared, problems: [] }) : { config: bareDeclaration(given!, HOME_SOURCE), problems: [] };
+// 틀린 floor.json은 세우기를 막지 않고 그 몫만 뺀다(돌리면 floor 문이 막는다)
+if (repoFloor?.problems.length) console.error(`${FLOOR_FILE}이 틀려 검사 바닥 없이 세워요: ${repoFloor.problems.join("; ")}`);
+const bareFloor = repoFloor?.problems.length ? undefined : repoFloor?.decl;
+const owned = fileDeclared ? (given ? ownedBy(fileDeclared, given) : { config: fileDeclared, problems: [] }) : { config: bareDeclaration(given!, HOME_SOURCE, undefined, bareFloor), problems: [] };
 for (const p of owned.problems) console.error(`프로젝트 목록: ${p}`);
 let declared: DnaConfig = owned.config;
 // 세션 설정: 프로젝트 id를 줬으면 그 id를 가리키는 자리로 고르고, 키만 줬으면 받지 않는다(훅과 같은 판단). 이 자리와 이 기기의 다른 자리 이름을 본다
@@ -1088,6 +1098,8 @@ if (cmd === "prepare" && ownCode) {
 if (cmd === "prepare") {
   const hook = has("hook");
   const { r, harness, unread, draw } = await prepareHere();
+  // 선언 없는 자리가 저장소 안이면 세운 파일을 그 저장소의 exclude에 적는다(저장소에 아무것도 심지 않는다). 못 적어도 세운 자리는 그대로 쓴다. 일터에 쓰지 말라는 세션(keepPlace)은 건드리지 않는다
+  const hidden = r.exclude && !(sessionRead.kind === "ok" && sessionRead.config.keepPlace) ? await excludeSessionFiles(updatePortsFor(root).shell, outsideText, r.exclude) : undefined;
   const failed = r.problems.length ? `지시 글을 세우지 못했어요(\`${DNA_CLI} prepare\`로 다시 세워요): ${r.problems.join("; ")}` : "";
   const say = [
     r.skipped ? `세우지 않았어요: ${r.skipped}${r.changes.length ? `. 남은 세션 파일을 걷었어요(${r.changes.map((c) => c.path).join(", ")})` : ""}` : "",
@@ -1097,6 +1109,7 @@ if (cmd === "prepare") {
     r.skipped ? "" : servedSay([...servedReads].map(([id, at]) => ({ id, at })), Date.now()),
     // 넘긴 자리가 지금 원천으로 돌아갔거나 칸 값을 모르면(조정 답, 대화 63f5be317c5ed412f6fe 차례 90): 조용히 지금 길로 그리지 않는다
     r.skipped ? "" : drawSay(draw),
+    hidden && !hidden.ok ? `세운 파일을 git에서 가리지 못했어요(커밋에 넣지 않게 봐요): ${hidden.error}` : "",
     r.partial ? `원천을 잠깐 못 읽어(네트워크) 지난번 세운 지시 글로 열렸어요. 원천의 지금 판이 아닐 수 있어요: ${r.partial.join("; ")}` : "",
     // 봉인된 지시 글: 세션을 띄운 뒤 원천이 바뀌었다. 세션 안에서는 쓰지 않고 다음 준비가 받는다
     r.held?.length ? `원천이 바뀌었지만 ${sessionRead.kind === "ok" && sessionRead.config.keepPlace ? "일터 파일" : "지시 글"}(${r.held.join("·")})은 이 세션에서 다시 쓰지 않아요(자리가 세운 세션이거나 일터를 그대로 이어 받는 세션). 다음 세션에서 받아요` : "",

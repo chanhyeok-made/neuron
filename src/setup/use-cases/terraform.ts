@@ -25,7 +25,7 @@ import { nextRechecks, RECHECK_FILE, readRechecks, renderRechecks, type RecheckS
 import type { ProjectParts } from "../domain/source-schema";
 import { type CheckSeen, type Report, runChecks } from "./verify";
 import { type ContextBundle, emptyBundle } from "../domain/context-bundle";
-import { PLACE_MARKER, placeTwinsOf, readPlaced } from "../../contracts/place";
+import { PLACE_DIR, PLACE_MARKER, placeTwinsOf, readPlaced } from "../../contracts/place";
 
 export type PlanResult = { problems: string[]; /** 원천을 읽지 못해 아무것도 하지 않았다(키 없음·막힘, unreadable): 문이 실패시킨다 */ unread?: string[]; changes: Change[]; needs: Need[]; /** CI가 읽는 저장소 비밀 이름(dna secrets) */ secrets?: string[]; /** 커밋하지 않는 세션 자리(.gitignore에 둔 것): 예전에 커밋했으면 문이 git에서 뺀다 */ untrack?: string[] };
 
@@ -171,6 +171,8 @@ export type PrepareResult = {
   context?: { bundle: ContextBundle; chars: number };
   /** 봉인된 지시 글(sealedInstructions) 가운데 원천과 달라졌지만 세션 안이라 다시 쓰지 않은 것: 다음 준비가 세운다 */
   held?: string[];
+  /** 선언 없는 자리(bare)가 세우는 파일의 자리: 커밋할 .gitignore가 없어 문이 git의 exclude에 적는다(use-cases/exclude) */
+  exclude?: string[];
 };
 
 /**
@@ -289,7 +291,7 @@ export async function prepareProject(c: DnaConfig, p: Ports, session: { project?
   const loaded = (path: string) => loadedFrom(path, readNow).map((x) => x.text).join("\n\n");
   const late = [...reads].filter((path) => session.unread || created.has(path)).flatMap((path) => (readNow(path) === null ? [] : [{ path, text: loaded(path) }]));
   const chars = [...(reads.size ? reads : instructions)].reduce((n, path) => n + (readNow(path) === null ? 0 : loaded(path).length), 0);
-  return { problems: why ? [why] : [], changes, ...(held.length ? { held } : {}), ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), context: { bundle: plan.context, chars } };
+  return { problems: why ? [why] : [], changes, ...(held.length ? { held } : {}), ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), ...(c.bare ? { exclude: [...new Set([`${PLACE_DIR}/`, ...plan.untrack])] } : {}), context: { bundle: plan.context, chars } };
 }
 
 /** 이 선언의 하네스가 읽는 지시 글 가운데 자리에 생긴 것(init 끝 말이 만들지 않은 파일을 읽으라 하지 않게) */

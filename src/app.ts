@@ -205,6 +205,7 @@ function observedDocs(d: DocSource | null, onRead?: (r: Awaited<ReturnType<DocSo
 /** 자리가 준 키 받는 곳(조립이 정한 환경 변수의 명령). 없으면 null: init은 이 기기의 키 파일에 둔다 */
 export const keySinkFor = (env: Env): KeySink | null => ((v) => (v ? commandKeySink(v) : null))(env[assembly().keySink.env]);
 export const updatePortsFor = (root: string): UpdatePorts => ({ files: nodeFiles(root), releases: registryReleases(root), shell: processShell(root) });
+export { outsideText } from "./setup/adapters/outside-text";
 /** 다른 저장소의 기본 가지 파일(dna repos): 부른 쪽의 gh 로그인으로 읽는다 */
 export const repoFilesFor = (root: string): RepoFiles => ghRepoFiles(processShell(root));
 

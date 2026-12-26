@@ -234,7 +234,7 @@ describe("세우기", () => {
     await prepareProject({ ...config, bare: true }, at(ports(bare, docs(1))), {});
     expect(bare.all[".neuron/neuron.mjs"]).toContain("(dna 0.200.0)");
     // 선언·CI가 없는 자리라 plan·apply·check를 말하지 않는다
-    expect(bare.all[CLAUDE_LOCAL]).toContain("저장소 없이 프로젝트 id로 세웠어요");
+    expect(bare.all[CLAUDE_LOCAL]).toContain("선언 파일 없이 프로젝트 id로 세웠어요");
     expect(bare.all[CLAUDE_LOCAL]).not.toContain("dna.config.ts");
     // 지시 글이 부르는 dna 명령은 모두 선언 없는 자리에서 돈다(2026-11-10: feedback·intent check를 말하는데 prepare·env만 돌았다)
     const told = memory();

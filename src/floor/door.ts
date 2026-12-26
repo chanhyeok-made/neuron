@@ -6,7 +6,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { FLOOR_FILE, type FloorDecl, type FloorScope } from "./contract";
+import { floorProblems, FLOOR_FILE, type FloorDecl, type FloorScope } from "./contract";
 import { type FloorPorts, floorPortsAt } from "./adapters";
 import { planFloor, runFloor } from "./use-cases/floor";
 
@@ -82,6 +82,13 @@ export async function floorAt(decl: FloorDecl | undefined, ports: FloorPorts, a:
   return run.ok ? 0 : 1;
 }
 
+/** floor.json 글 → 선언과 틀린 까닭(한 곳). JSON이 아니면 선언이 없고 까닭만: 파일의 글은 까닭에 싣지 않는다 */
+export const floorOfText = (text: string): { decl?: FloorDecl; problems: readonly string[] } => {
+  let decl: unknown;
+  try { decl = JSON.parse(text); } catch { return { problems: [`${FLOOR_FILE}이 JSON이 아니에요`] }; }
+  return { decl: decl as FloorDecl, problems: floorProblems(decl) };
+};
+
 /** 문 하나를 돌리고 끝 코드를 돌려준다(0 통과, 1 막힘·선언 틀림·못 돎) */
 export async function floorDoor(argv: readonly string[], cwd: string, env: Readonly<Record<string, string | undefined>>, io: DoorIo): Promise<number> {
   if (argv.includes("--help") || argv.includes("-h")) { io.out(FLOOR_USAGE); return 0; }
@@ -91,10 +98,10 @@ export async function floorDoor(argv: readonly string[], cwd: string, env: Reado
     const ports = floorPortsAt(cwd, env);
     const file = join(ports.root, FLOOR_FILE);
     if (!existsSync(file)) { io.err(`${FLOOR_FILE}이 없어요(${ports.root}): 저장소 뿌리에 { "checks": { "<검사 id>": … } }를 적어요`); return 1; }
-    let decl: unknown;
-    try { decl = JSON.parse(readFileSync(file, "utf8")); } catch (e) { io.err(`${FLOOR_FILE}이 JSON이 아니에요: ${(e as Error).message}`); return 1; }
+    const read = floorOfText(readFileSync(file, "utf8"));
+    if (!read.decl) { io.err(read.problems.join("\n")); return 1; }
     // 모양은 runFloor가 floorProblems로 한 번 본다(틀리면 돌지 않고 칸마다 까닭을 낸다)
-    return await floorAt(decl as FloorDecl, ports, a, { always: [FLOOR_FILE], cwd, io });
+    return await floorAt(read.decl, ports, a, { always: [FLOOR_FILE], cwd, io });
   } catch (e) {
     io.err(`검사 바닥을 돌리지 못했어요: ${e instanceof Error ? e.message : String(e)}`);
     return 1;
