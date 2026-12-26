@@ -8,6 +8,7 @@
  *   셋 가운데 일부만 있으면 설정이 틀린 것이라 띄우지 않는다
  *   승인 단계의 기한은 시각이 와야 일어나는 일이라 30초마다 쓸기(sweep)가 기한 지난 제안이 있는 조직만 다시 판정한다
  *   메모리 수명도 시각으로 지나서 한 시간마다 수명 쓸기(lifecycleSweep)가 제안을 켠 조직에만 버리기 제안을 낸다(걸음 7b)
+ *   NEURON_WATCHES·NEURON_WATCH_TOKEN이 있으면 지켜보는 문서가 바뀔 때 정한 주소를 부른다(쓰기 깨움, watch.ts). 없으면 부르지 않는다
  * - issue-key <조직> <열쇠 id>: 앱 역할 주소로 조직을 (없으면) 만들고 NEURON_KEY의 원문을 열쇠로 등록한다(해시만 저장, 화면엔 조직/열쇠 id만).
  *   원문은 금고가 만들어 {{vault:…}}로 넘긴다: 원문이 운영자 화면·기록에 남지 않게(파드 안에서 부른다. 가입 길이 생기기 전까지)
  * - serve는 그리기(POST /v1/renders, server/src/render.ts)도 단다: 이 꾸러미의 입구·조직 값으로 그린다
@@ -23,6 +24,7 @@ import { openPostgres } from "./postgres";
 import { openRenderer } from "./render";
 import { firstReceiptsIn } from "./bundle";
 import { proxyHops, rateLimits } from "./rate";
+import { fetchPost, watchesIn, writeWatch } from "./watch";
 
 /** HTTP 연결 유휴 한도(ms): 앞의 문(ALB) 유휴 한도 300초(swdid-infra platform/door/class.yaml idle_timeout)보다 길게(아래 serve 주석) */
 const KEEP_ALIVE_MS = 310_000;
@@ -54,7 +56,9 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     const sql = openPostgres(url, { max: 20 });
     // 새 조직의 첫 받는 줄(NEURON_FIRST_RECEIPTS, JSON)은 배포 값: 모양이 틀리면 뜨지 않는다
     // Emer 조직(/org)은 전화망 발급자에 있다(조직 정본 걸음 4): 판정 때 주인을 읽는다
-    const d = door(sql, { firstReceipts: firstReceiptsIn(process.env.NEURON_FIRST_RECEIPTS), emer: fetchOrgReader(process.env.NEURON_EMER_URL ?? PHONE_ISSUER),
+    // 쓰기 깨움: 부름마다 한 줄(event write_watch): `ship logs neuron --query 'event:=write_watch'`
+    const watch = writeWatch(watchesIn(process.env.NEURON_WATCHES, process.env.NEURON_WATCH_TOKEN), fetchPost(process.env.NEURON_WATCH_TOKEN ?? ""), console.log);
+    const d = door(sql, { onWritten: watch.wrote, firstReceipts: firstReceiptsIn(process.env.NEURON_FIRST_RECEIPTS), emer: fetchOrgReader(process.env.NEURON_EMER_URL ?? PHONE_ISSUER),
       // 사본 맞춤마다 한 줄(event emer_copy): 새 번호가 손 없이 첫 부르기에 구성원이 된 것을 `ship logs neuron --query 'event:=emer_copy'`로 본다
       onEmerCopied: (c) => console.log(JSON.stringify({ event: "emer_copy", ...c })),
       // 주인 표시로 막은 쓰기마다 한 줄(event owner_refused): `ship logs neuron --query 'event:=owner_refused'`로 하루 거절을 센다
@@ -82,7 +86,7 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     const sweep = setInterval(() => { d.sweep().catch((e: unknown) => console.error(`neuron: 기한 쓸기 실패: ${e instanceof Error ? e.message : String(e)}`)); }, 30_000);
     // 수명 쓸기: 기한은 시각이 와야 지나는 일이라 시각으로 깨운다. 같은 기한에 두 번 내지 않아 몇 번 돌아도 같다
     const life = setInterval(() => { d.lifecycleSweep().catch((e: unknown) => console.error(`neuron: 수명 쓸기 실패: ${e instanceof Error ? e.message : String(e)}`)); }, 3_600_000);
-    process.once("SIGTERM", () => { clearInterval(sweep); clearInterval(life); server.close(() => { void sql.close().then(() => process.exit(0)); }); });
+    process.once("SIGTERM", () => { clearInterval(sweep); clearInterval(life); server.close(() => { void watch.flush().then(() => sql.close()).then(() => process.exit(0)); }); });
     return;
   }
   if (cmd === "issue-key") {

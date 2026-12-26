@@ -11,6 +11,7 @@ import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } f
 import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, OPEN_ADD, OPEN_MARK, OWNER_MARK, type OwnerAt, ownerRefusal, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { lockItemWrites } from "./item-lock";
+import type { Written } from "./watch";
 import type { WireAnswer } from "../../src/contracts/source";
 import type { ItemOut } from "../../src/setup/domain/neuron-rows";
 import type { ItemsPort } from "../../src/setup/adapters/neuron-store";
@@ -234,9 +235,10 @@ export const LIFECYCLE_PROPOSE_MAX = 20;
 
 /** 문의 배포 값: 새 조직의 첫 받는 줄(코드에 조직 이름을 두지 않고 배포 값 한 곳에) */
 /** emer: Emer 조직 읽기(포트). 없으면 Emer에 이은 조직의 주인 판정은 막힌다 */
+/** onWritten: 항목 쓰기(putItem·store)가 확정된 뒤 한 번, 바뀐 항목과 그 부모 문서의 id(쓰기 깨움 watch.ts) */
 /** onOwnerRefused: 주인 표시로 쓰기를 막을 때마다(쓸 수 있나 묻기는 빼고) 한 번. 남의 자리에 쓰다 막히는 곳을 세려고 둔다 */
 export type OwnerRefused = { org: string; number: string | null; item: string; reason: string };
-export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader; onEmerCopied?: (c: Copied) => void; onOwnerRefused?: (r: OwnerRefused) => void };
+export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader; onEmerCopied?: (c: Copied) => void; onOwnerRefused?: (r: OwnerRefused) => void; onWritten?: (w: Written) => void };
 
 /**
  * 질의 재기: 한 부름 안의 질의 수와 질의를 기다린 때(ms) 합. 느림 줄이 저장 단계의 때가 DB에 든 것인지 앱 계산에 든 것인지 가르게 단다
@@ -292,6 +294,11 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     if (kind === MEMORY_KIND || kind === CONTEXT_KIND) return scope ?? null;
     const p = (INTENT_ITEM_KINDS.includes(kind) ? b.row?.doc : undefined) ?? b.doc ?? b.parent;
     return typeof p === "string" ? p : null;
+  };
+  /** 쓰기 하나가 닿은 문서: 그 항목과 부모 문서 */
+  const docsOf = (it: { id: string; kind: string; body: unknown; scope?: string | null }): string[] => {
+    const up = parentOfRow(it.kind, it.body, it.scope ?? null);
+    return up === null ? [it.id] : [it.id, up];
   };
   const markOf = (body: unknown, k: string): unknown => (body && typeof body === "object" ? (body as Record<string, unknown>)[k] : undefined);
   /** 부모 사슬을 위로 걸어 가장 가까운 주인 번호(없으면 null). 돌거나 너무 깊으면 멈춘다 */
@@ -729,11 +736,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       if (!ID.test(it.id)) throw new Error(`항목 id 모양이 아니에요: ${it.id}`);
       const deniedNew = itemAccess(c, it.id, it.scope ?? c.scope ?? null);
       if (deniedNew) throw new Refused(deniedNew);
-      return asOrg(c.org, async (s) => {
+      const put = await asOrg(c.org, async (s) => {
         // 판정에 쓸 행(before)을 읽기 전에 잡는다: 다른 쓰기가 그 사이에 행을 만들거나 옮겨도 판정이 본 행이 곧 쓰는 행이다
         await lockItemWrites(s, c.org);
         return putItemIn(s, c, it, why);
       });
+      opts.onWritten?.({ org: c.org, docs: docsOf(put) });
+      return put;
     },
     async getItem(c: Caller, id: string): Promise<Got> {
       const [r] = await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, id]));
@@ -963,7 +972,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     async store(c: Caller, call: StoreCall, why = "source store", meter?: QueryMeter): Promise<WireAnswer> {
       const engine = await storeEngine();
       const DOC_ITEM_KINDS = engine.docKinds;
-      return asOrg(c.org, async (raw) => {
+      const written = new Set<string>();
+      const answer = await asOrg(c.org, async (raw) => {
         const s = meter ? metered(raw, meter) : raw;
         const see = sees(c);
         const cols = STORE_COLS;
@@ -1007,6 +1017,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
             if (c.readOnly) throw new Refused(READ_ONLY);
             if (door !== undefined && (await doorRefusal(it, links))) throw new Refused(DOOR_ONLY);
             await putItemIn(s, c, { id: it.id, kind: it.kind, line: it.line, body: it.body, ...(it.scope ? { scope: it.scope } : {}) }, why);
+            for (const id of docsOf(it)) written.add(id);
             if (!links) return;
             const r = await putLinksIn(s, c, it.id, links.map((l) => ({ ...l, rev: null })), why, true);
             if (!r.ok) throw new Refused(`${it.id}의 관계 줄이 볼 수 없는 항목을 가리켜요`);
@@ -1023,6 +1034,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         };
         return engine.answer(port, `조직 ${c.org}`, call);
       });
+      if (written.size) opts.onWritten?.({ org: c.org, docs: [...written] });
+      return answer;
     },
     /** 관계 줄(from을 주면 그 항목에서 나가는 것만), 이 조직 안에서만 */
     async links(c: Caller, from?: string): Promise<LinkLine[]> {

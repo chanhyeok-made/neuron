@@ -7,15 +7,16 @@ import { ENGINES } from "../scenarios/engines";
 import { door, type OwnerRefused, type QueryMeter, queryWhat } from "./door";
 import { httpServer } from "./http";
 import { migrate } from "./migrate";
+import type { Written } from "./watch";
 
 const engine = ENGINES.find((e) => e.name === "pglite")!;
-const refusedLog: OwnerRefused[] = [];
+const refusedLog: OwnerRefused[] = [], writtenLog: Written[] = [];
 let d: ReturnType<typeof door>, close: () => Promise<void>, base = "", key = "", stop = () => {}, owner: Awaited<ReturnType<typeof engine.open>>["owner"];
 beforeAll(async () => {
   const p = await engine.open();
   owner = p.owner;
   await migrate(p.owner);
-  d = door(await p.app(), { onOwnerRefused: (r) => refusedLog.push(r) });
+  d = door(await p.app(), { onOwnerRefused: (r) => refusedLog.push(r), onWritten: (w) => writtenLog.push(w) });
   await d.createOrg("org-s");
   key = await d.issueKey({ org: "org-s" }, "svc");
   const srv = httpServer(d, async () => ({ ok: false, reason: "bad_signature" }));
@@ -41,10 +42,13 @@ it("의도 데이터베이스에 행을 더하고 고치면 의도 항목·관�
   expect(two).toMatchObject({ ok: true, item: { kind: "rule", line: "둘째", body: { version: 1, text: "글", row: { id: rowId, doc: DB, order: 1 } } } });
   expect(await d.links(c, "rule:s.two")).toEqual([{ from: "rule:s.two", name: "기대는 규칙", to: "rule:s.one", rev: null }]);
 
+  writtenLog.length = 0;
   expect((await d.store(c, { op: "append", row: rowId, text: "덧" })).error).toBeUndefined();
   // 느림 줄이 저장 단계를 DB와 앱 계산으로 가르게, 넘긴 질의 재기에 이 부름의 질의 수를 센다
   const meter: QueryMeter = { n: 0, ms: 0 };
   const read = await d.store(c, { op: "read", ref: DB, rows: true }, undefined, meter);
+  // 행 쓰기는 그 데이터베이스 id로 한 번 알리고, 읽기는 쓰기 깨움을 부르지 않는다
+  expect(writtenLog).toEqual([{ org: "org-s", docs: ["rule:s.two", DB] }]);
   expect(meter.n).toBeGreaterThan(0);
   expect(meter.top?.what).toBeTruthy();
   const rows = (read.json as { rows: { id: string; title: string; body: string; revision: number }[] }).rows;
