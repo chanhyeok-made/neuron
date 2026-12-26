@@ -79,7 +79,7 @@ import { loadsReport } from "./setup/domain/context-bundle";
 import { DEFAULT_CONTEXT_BUDGET } from "./setup/domain/context";
 import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
-import { adoptLoose, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
+import { adoptLoose, BARE_INTENT, bareDeclaration, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
 import { learnAdd, learnDrop, learnFind, learnMissed, learnParts, learnShelf, wordAdd } from "./setup/use-cases/learn";
 import { vocabOf, vocabText } from "./setup/domain/vocab";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
@@ -93,6 +93,7 @@ import { INIT_TRAIL_DIR, initOnSource } from "./setup/use-cases/init-source";
 import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTargetsOf, fixFields, newConfigFile, codeRootsOf, ignoreModules, dnaPlacesOf, repoKeyGaps, makeHome, mintRepoKey, nameOf, repoKeyName, REPO_KEY_DAYS, DNA_SHARED_DOCS, SETUP_KEY_NAME, setupKeyWork, PIN_TOUCHES, initsWithSetupKey, pinDna, withFeedback, withProducts, withSession, withDocPart, type DocPart, writeInitConfig } from "./setup/use-cases/init";
 import { runDerive } from "./setup/use-cases/derive";
 import { excludeSessionFiles } from "./setup/use-cases/exclude";
+import { removeOldCopies } from "./setup/use-cases/old-copies";
 import { untrackSessionFiles } from "./setup/use-cases/untrack";
 import { neuronPath, renderDiff } from "./setup/use-cases/render-diff";
 import { approveHooks } from "./setup/use-cases/hook-approve";
@@ -626,7 +627,8 @@ if (words[0] === "requires" && has("tools") && bare && !givenId) {
   process.exit(0);
 }
 if (bare &&!(givenId && runsBare(words))) {
-  console.error(`${configPath}가 없어요. 처음이면 \`${DNA_CLI} init\`으로 선언을 쓰고 바로 세워요.${givenId ? ` 선언 없는 자리에서는 ${BARE_COMMANDS.join("·")}만 돌아요(<부분> init은 빼고, 세션 설정의 프로젝트 ${givenId})` : ""}`);
+  // 이미 이어진 프로젝트면(givenId) init을 권하지 않는다: 그 저장소에는 선언을 심지 않는다
+  console.error(givenId ? `이 자리는 선언(${configPath}) 없이 세션 설정의 프로젝트 ${givenId}로 세워요. 저장소에 심을 것은 없어요. 여기서 도는 명령: ${BARE_COMMANDS.join("·")}(<부분> init은 빼고)` : `${configPath}가 없어요. 처음이면 \`${DNA_CLI} init\`으로 선언을 쓰고 바로 세워요.`);
   process.exit(1);
 }
 // session init: 이미 dna를 쓰는 저장소에 세션 잇기를 켠다. 원천 키로 .dna(intent.home) 아래 프로젝트 메모리를 만들고 선언에 더한 뒤 이어서 apply한다
@@ -1100,6 +1102,8 @@ if (cmd === "prepare") {
   const { r, harness, unread, draw } = await prepareHere();
   // 선언 없는 자리가 저장소 안이면 세운 파일을 그 저장소의 exclude에 적는다(저장소에 아무것도 심지 않는다). 못 적어도 세운 자리는 그대로 쓴다. 일터에 쓰지 말라는 세션(keepPlace)은 건드리지 않는다
   const hidden = r.exclude && !(sessionRead.kind === "ok" && sessionRead.config.keepPlace) ? await excludeSessionFiles(updatePortsFor(root).shell, outsideText, r.exclude) : undefined;
+  const placeKept = sessionRead.kind === "ok" && sessionRead.config.keepPlace === true;
+  const oldCopies = r.exclude ? await removeOldCopies(updatePortsFor(root).shell, ports.files, BARE_INTENT.dir, placeKept) : [];
   const failed = r.problems.length ? `지시 글을 세우지 못했어요(\`${DNA_CLI} prepare\`로 다시 세워요): ${r.problems.join("; ")}` : "";
   const say = [
     r.skipped ? `세우지 않았어요: ${r.skipped}${r.changes.length ? `. 남은 세션 파일을 걷었어요(${r.changes.map((c) => c.path).join(", ")})` : ""}` : "",
@@ -1110,6 +1114,7 @@ if (cmd === "prepare") {
     // 넘긴 자리가 지금 원천으로 돌아갔거나 칸 값을 모르면(조정 답, 대화 63f5be317c5ed412f6fe 차례 90): 조용히 지금 길로 그리지 않는다
     r.skipped ? "" : drawSay(draw),
     hidden && !hidden.ok ? `세운 파일을 git에서 가리지 못했어요(커밋에 넣지 않게 봐요): ${hidden.error}` : "",
+    oldCopies.length ? (placeKept ? `옛 자리의 의도 사본이 남아 있어요(${oldCopies.join(", ")}). ${BARE_INTENT.dir}에 같은 사본이 있으니 커밋에 넣지 말고 지워요` : `옛 자리의 의도 사본을 걷었어요(${oldCopies.join(", ")})`) : "",
     r.partial ? `원천을 잠깐 못 읽어(네트워크) 지난번 세운 지시 글로 열렸어요. 원천의 지금 판이 아닐 수 있어요: ${r.partial.join("; ")}` : "",
     // 봉인된 지시 글: 세션을 띄운 뒤 원천이 바뀌었다. 세션 안에서는 쓰지 않고 다음 준비가 받는다
     r.held?.length ? `원천이 바뀌었지만 ${sessionRead.kind === "ok" && sessionRead.config.keepPlace ? "일터 파일" : "지시 글"}(${r.held.join("·")})은 이 세션에서 다시 쓰지 않아요(자리가 세운 세션이거나 일터를 그대로 이어 받는 세션). 다음 세션에서 받아요` : "",

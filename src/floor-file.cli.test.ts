@@ -13,7 +13,7 @@ const BIN = fileURLToPath(new URL("./__fixtures__/example-bin.mjs", import.meta.
 const made: string[] = [];
 afterEach(() => { for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
-const floorIn = (text: string | null) => {
+const floorIn = (text: string | null, words: readonly string[] = ["floor", "--all"]) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "dna-floor-file-")));
   made.push(dir);
   const git = (...a: string[]) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: dir });
@@ -21,7 +21,7 @@ const floorIn = (text: string | null) => {
   if (text !== null) writeFileSync(join(dir, "floor.json"), text);
   git("add", "-A"); git("commit", "-qm", "a", "--allow-empty");
   const env = { PATH: process.env.PATH ?? "", HOME: dir, DNA_HOME: join(dir, ".dna"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p-1" }) };
-  const r = spawnSync(process.execPath, [BIN, "floor", "--all"], { cwd: dir, encoding: "utf8", env });
+  const r = spawnSync(process.execPath, [BIN, ...words], { cwd: dir, encoding: "utf8", env });
   return { status: r.status, text: `${r.stdout}${r.stderr}` };
 };
 
@@ -34,5 +34,9 @@ describe("선언 없는 저장소의 floor.json", () => {
   it("JSON이 아니면 그 글을 싣지 않고 까닭으로 막는다", () => {
     const r = floorIn("sekrit-value");
     expect([r.status, r.text.includes("floor.json이 JSON이 아니에요"), r.text.includes("sekrit")], r.text).toEqual([1, true, false]);
+  }, 60_000);
+  it("프로젝트가 이어진 자리에서 명령 없이 부르면 init을 권하지 않는다", () => {
+    const r = floorIn(null, []);
+    expect([r.status, r.text.includes("저장소에 심을 것은 없어요"), r.text.includes("처음이면")], r.text).toEqual([1, true, false]);
   }, 60_000);
 });

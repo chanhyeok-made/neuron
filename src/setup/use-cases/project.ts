@@ -77,7 +77,7 @@ export async function fillParts(source: SourceStore, declared: DnaConfig, waive:
 }
 
 /** 선언이 없는 자리의 사본 폴더와 코드 모양. 사본은 자리 폴더 안에 둔다: 저장소 뿌리에 세운 파일이 저장소의 같은 이름 폴더와 섞이지 않게 */
-const BARE_INTENT = { dir: `${PLACE_DIR}/intents`, code: { roots: [] as string[], test: "\\.test\\.(ts|tsx|js)$" } };
+export const BARE_INTENT = { dir: `${PLACE_DIR}/intents`, code: { roots: [] as string[], test: "\\.test\\.(ts|tsx|js)$" } };
 
 /**
  * 선언 없는 자리의 선언(순수): 프로젝트 목록의 행 하나와 원천 읽는 곳만으로 프로젝트 층을 세운다. 부분(의도 문서·메모리·제보함·허락)은 withSourceProject가 프로젝트 DB에서 채운다.
