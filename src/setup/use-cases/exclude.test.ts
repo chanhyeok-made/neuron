@@ -1,6 +1,6 @@
 /** 선언 없는 자리의 세운 파일을 저장소의 exclude에 적는다(진짜 git) @intent rule:dna.one-click@3 */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -47,5 +47,15 @@ describe("세운 파일을 git에서 가리기", () => {
     symlinkSync(join(away, "info"), info);
     expect(await excludeSessionFiles(processShell(dir), text, [".neuron/"])).toMatchObject({ ok: false, error: expect.stringContaining("ELOOP") });
     expect(readFileSync(join(away, "info", "exclude"), "utf8")).toBe("had\n");
+  });
+  it("다른 준비가 읽는 도중에 써도 읽던 쪽은 있던 글을 끝까지 받고, 옆 파일을 남기지 않는다", async () => {
+    const dir = repo(), info = join(dir, ".git", "info");
+    writeFileSync(join(info, "exclude"), "had\n");
+    const reader = openSync(join(info, "exclude"), "r");
+    expect(await excludeSessionFiles(processShell(dir), text, [".neuron/"])).toEqual({ ok: true, wrote: true });
+    expect(readFileSync(reader, "utf8")).toBe("had\n");
+    closeSync(reader);
+    expect(readFileSync(join(info, "exclude"), "utf8")).toBe("had\n/.neuron/\n");
+    expect(readdirSync(info)).toEqual(["exclude"]);
   });
 });
