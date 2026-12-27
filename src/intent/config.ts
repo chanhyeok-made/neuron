@@ -18,4 +18,8 @@ export type IntentConfig = {
   agentRules?: readonly string[];
 };
 
-export const DEFAULT_CODE_EXTS = [".ts", ".tsx", ".js", ".jsx", ".swift", ".kt", ".py", ".go", ".rs"] as const;
+/**
+ * 표시를 찾을 확장자의 기본값: 의도를 구현하고 주석을 달 수 있는 글(코드·스크립트·배포 선언·마이그레이션).
+ * 빠진 확장자의 표시는 조용히 안 읽혀 오류 0개로 통과한다(.mjs로 쓴 저장소의 표시가 하나도 안 읽혔다, 대화 f90a1604c631a2a9c931 차례 9)
+ */
+export const DEFAULT_CODE_EXTS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".swift", ".kt", ".py", ".go", ".rs", ".sh", ".yaml", ".yml", ".sql"] as const;

@@ -86,7 +86,7 @@ export async function fillParts(source: SourceStore, declared: DnaConfig, waive:
  * 선언 없는 자리의 시험 파일 꼴: 읽는 코드 말(DEFAULT_CODE_EXTS)마다 그 말의 관례. TypeScript 꼴만 두면 Swift 시험의 @intent가 시험이 아니라 구현으로 세어진다
  * (앱 저장소가 선언을 걷고 "시험이 없어요"가 0에서 1로 늘었다, 2026-12-27)
  */
-const BARE_TESTS = "(\\.(test|spec)\\.[jt]sx?|Tests?\\.(swift|kt)|_test\\.(go|py)|(^|/)test_[^/]*\\.py|(^|/)tests/.*\\.rs)$";
+const BARE_TESTS = "(\\.(test|spec)\\.([cm]?[jt]sx?|sh)|Tests?\\.(swift|kt)|_test\\.(go|py)|(^|/)test_[^/]*\\.py|(^|/)tests/.*\\.rs)$";
 /** 선언이 없는 자리의 사본 폴더와 코드 모양(코드 뿌리는 trackedCodeRoots가 준다). 사본은 자리 폴더 안에 둔다: 저장소 뿌리에 세운 파일이 저장소의 같은 이름 폴더와 섞이지 않게 */
 export const BARE_INTENT = { dir: `${PLACE_DIR}/intents`, code: { roots: [] as string[], test: BARE_TESTS } };
 

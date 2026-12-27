@@ -179,12 +179,12 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     expect(bareDeclaration({ id: "P1", name: "demo", home: "H1", grants, grantsError: "틀림" }, source).project.grants).toBeUndefined();
   });
   it("선언 없는 자리의 코드 뿌리: 추적하는 코드가 있는 맨 위 폴더만(남의 사본 폴더 빼고), 저장소가 아니면 빈 목록", async () => {
-    const out = ["entry/main.ts", "src/a/b.tsx", "src/c.ts", "test/x.test.ts", "docs/a.md", ".claude/hooks/h.js", "vite.config.ts", "vendor/sdk/index.ts", ""].join("\0");
+    const out = ["entry/main.ts", "src/a/b.tsx", "src/c.ts", "test/x.test.ts", "docs/a.md", ".claude/hooks/h.js", "vite.config.ts", "vendor/sdk/index.ts", "tools/ship/bin/run.mjs", "deploy/app.yaml", ""].join("\0");
     const roots = await trackedCodeRoots({ run: async () => ({ ok: true, out }) });
-    expect(roots).toEqual(["entry", "src", "test"]);
+    expect(roots).toEqual(["deploy", "entry", "src", "test", "tools"]);
     expect(await trackedCodeRoots({ run: async () => ({ ok: false, out: "fatal: not a git repository" }) })).toEqual([]);
     const source = { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" };
-    expect(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, {}, undefined, roots).intent!.code.roots).toEqual(["entry", "src", "test"]);
+    expect(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, {}, undefined, roots).intent!.code.roots).toEqual(["deploy", "entry", "src", "test", "tools"]);
   });
   it("선언에 프로젝트 id를 잇는다: 목록에서 이 .dna를 가리키는 행. 이름이 어긋나면 알린다(목록이 정본)", async () => {
     const declared = { ...config, intent: { ...config.intent!, home: "H1" } } as DnaConfig;
@@ -283,7 +283,7 @@ describe("프로젝트 목록의 적용 조건 칸", () => {
 describe("선언 없는 자리의 시험 파일 꼴", () => {
   it("코드 말마다의 시험 파일만 시험으로 센다", () => {
     const re = new RegExp(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, {} as never).intent!.code!.test);
-    const all = ["a/x.test.ts", "a/x.spec.tsx", "Tests/AppTests.swift", "a/FooTest.kt", "a/x_test.go", "a/test_x.py", "tests/it.rs", "a/x.ts", "a/Latest.swift", "a/contest.go", "a/latest_x.py", "src/lib.rs"];
-    expect(all.filter((f) => re.test(f))).toEqual(["a/x.test.ts", "a/x.spec.tsx", "Tests/AppTests.swift", "a/FooTest.kt", "a/x_test.go", "a/test_x.py", "tests/it.rs"]);
+    const all = ["a/x.test.ts", "a/x.spec.tsx", "a/x.test.mjs", "a/x.test.sh", "Tests/AppTests.swift", "a/FooTest.kt", "a/x_test.go", "a/test_x.py", "tests/it.rs", "a/x.ts", "a/x.mjs", "a/Latest.swift", "a/contest.go", "a/latest_x.py", "src/lib.rs"];
+    expect(all.filter((f) => re.test(f))).toEqual(["a/x.test.ts", "a/x.spec.tsx", "a/x.test.mjs", "a/x.test.sh", "Tests/AppTests.swift", "a/FooTest.kt", "a/x_test.go", "a/test_x.py", "tests/it.rs"]);
   });
 });
