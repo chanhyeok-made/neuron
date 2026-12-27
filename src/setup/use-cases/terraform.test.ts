@@ -246,6 +246,13 @@ describe("세우기", () => {
     await prepareProject(config, at(ports(repo, docs(1))), {});
     expect(repo.all[".neuron/neuron.mjs"]).toBeUndefined();
   });
+  it("선언 없는 자리(bare)는 쓰다 막혀도 세울 파일을 그 전에 git에서 가려 둔다", async () => {
+    const fs = memory(), hidden: string[] = [];
+    const blocked: Files = { ...fs, write: () => { throw new Error("EPERM"); } };
+    const run = prepareProject({ ...config, bare: true }, ports(blocked, docs(1)), { hide: async (paths) => { hidden.push(...paths); } });
+    await expect(run).rejects.toThrow("EPERM");
+    expect(hidden).toEqual(expect.arrayContaining([".neuron/", "CLAUDE.local.md"]));
+  });
   it("원천이 앞서 있어도 손으로 고친 커밋 파일은 어긋남으로 잡고, 세울 때 만드는 사본·지시는 잡지 않는다", async () => {
     const fs = memory();
     await applyProject(config, ports(fs, docs(1)));

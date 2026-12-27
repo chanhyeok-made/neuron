@@ -219,9 +219,10 @@ export const warmPrepare = (c: DnaConfig, p: Ports): void => warmFacts(c, p, MOD
 /**
  * sealedInstructions: 세운 지시 글을 자리(가두기 밖의 준비)가 세우고 세션 안에서는 쓰기를 막는다(install-hooks --json의 sealed, 전화 대화 0c15825ed44c7c5593cc 차례 1).
  * 그러면 시작 훅은 지시 글을 쓰지도 걷지도 않는다: 없으면 지을 글을 시작 글(late)로만 싣고, 달라졌으면 held로 알린다(다음 준비가 받는다)
+ * hide: 선언 없는 자리(bare)가 세우는 파일을 git에서 가리는 문의 일. 쓰기 전에 부른다: 쓰다 막혀도(가둔 세션의 EPERM) 먼저 쓴 파일이 추적 안 된 것으로 남아 커밋에 딸려 가지 않게
  * keepPlace: 지시 글만이 아니라 일터 아래의 모든 파일을 같은 법으로 둔다(판정은 그대로 하고 쓰기만 뺀다, 전화 대화 7005a23f83fbdd1f6637 차례 1)
  */
-export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean; keepPlace?: boolean }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
+export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean; keepPlace?: boolean; hide?: (paths: readonly string[]) => Promise<void> }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
   if (session.bad) return { problems: [session.bad], changes: [] };
   const problems = problemsOf(c, tools);
   if (problems.length) return { problems, changes: [] };
@@ -281,6 +282,8 @@ export async function prepareProject(c: DnaConfig, p: Ports, session: { project?
   const changes = all.filter((ch) => !sealedOut.includes(ch));
   const unwritten = new Map(sealedOut.filter((ch) => ch.kind === "create").map((ch) => [ch.path, ch.text]));
   const held = sealedOut.filter((ch) => ch.kind !== "create").map((ch) => ch.path);
+  const exclude = c.bare ? [...new Set([`${PLACE_DIR}/`, ...plan.untrack])] : undefined;
+  if (exclude) await session.hide?.(exclude);
   for (const ch of changes) if (ch.kind === "delete") p.files.remove(ch.path); else p.files.write(ch.path, ch.text, { executable: ch.executable });
   const reads = new Set(session.harness ? instructionFilesFor(c, session.harness) : []);
   // 하네스는 세션을 열 때 지시 파일을 읽는다: 이번에 처음 세운 것은 못 읽었다. 저장소 위에서 뜬 세션(unread, boot가 밝힌다)은 이 자리 지시 파일을 하나도 읽지 않았으니
@@ -291,7 +294,7 @@ export async function prepareProject(c: DnaConfig, p: Ports, session: { project?
   const loaded = (path: string) => loadedFrom(path, readNow).map((x) => x.text).join("\n\n");
   const late = [...reads].filter((path) => session.unread || created.has(path)).flatMap((path) => (readNow(path) === null ? [] : [{ path, text: loaded(path) }]));
   const chars = [...(reads.size ? reads : instructions)].reduce((n, path) => n + (readNow(path) === null ? 0 : loaded(path).length), 0);
-  return { problems: why ? [why] : [], changes, ...(held.length ? { held } : {}), ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), ...(c.bare ? { exclude: [...new Set([`${PLACE_DIR}/`, ...plan.untrack])] } : {}), context: { bundle: plan.context, chars } };
+  return { problems: why ? [why] : [], changes, ...(held.length ? { held } : {}), ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), ...(exclude ? { exclude } : {}), context: { bundle: plan.context, chars } };
 }
 
 /** 이 선언의 하네스가 읽는 지시 글 가운데 자리에 생긴 것(init 끝 말이 만들지 않은 파일을 읽으라 하지 않게) */

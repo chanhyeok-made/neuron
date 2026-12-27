@@ -1027,7 +1027,7 @@ function drawOf(): { t: DrawTrace; neuron?: Exclude<ReturnType<typeof neuronSeat
   return "error" in n ? { t: { via: "now", fallback: "no-access", detail: n.error, fellBack: 0 } } : { t, neuron: n };
 }
 /** 세션 설정의 프로젝트가 이 자리면 지시 글을 세운다(prepare와 run이 같이 쓴다). 멈춰도 까닭을 돌려준다 */
-async function prepareHere(files: typeof ports.files = ports.files, trace = true) {
+async function prepareHere(files: typeof ports.files = ports.files, trace = true, hide?: (paths: readonly string[]) => Promise<void>) {
   const { t: draw, neuron } = drawOf();
   const read = sessionRead;
   // 이 훅을 부른 하네스(하네스 계약): 늦게 세운 지시 글을 어느 파일에서 골라 어떤 모양으로 낼지 정한다
@@ -1060,7 +1060,7 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   const sealedInstructions = read.kind === "ok" && (read.config.keepInstructions === true || (has("hook") && !!(read.config.confinement || read.config.hookExecution)));
   // 자리가 일터에 아무것도 쓰지 말라고 한 세션(keepPlace): 판정은 다 하고 일터 아래 쓰기만 뺀다(전화 대화 7005a23f83fbdd1f6637 차례 1)
   const keepPlace = read.kind === "ok" && read.config.keepPlace === true;
-  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), sealedInstructions: sealedInstructions || keepPlace, keepPlace, hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
+  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), sealedInstructions: sealedInstructions || keepPlace, keepPlace, ...(hide && !keepPlace ? { hide } : {}), hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
   let r: Awaited<ReturnType<typeof prepareProject>>;
   try {
     r = await prepareProject(config, { ...ports, files, ...(neuron ? { docs: (src: DocSourceConfig) => neuronPath(ports.docs(src), neuron) } : {}) }, session, tools());
@@ -1099,9 +1099,9 @@ if (cmd === "prepare" && ownCode) {
 }
 if (cmd === "prepare") {
   const hook = has("hook");
-  const { r, harness, unread, draw } = await prepareHere();
+  let hidden: Awaited<ReturnType<typeof excludeSessionFiles>> | undefined;
   // 선언 없는 자리가 저장소 안이면 세운 파일을 그 저장소의 exclude에 적는다(저장소에 아무것도 심지 않는다). 못 적어도 세운 자리는 그대로 쓴다. 일터에 쓰지 말라는 세션(keepPlace)은 건드리지 않는다
-  const hidden = r.exclude && !(sessionRead.kind === "ok" && sessionRead.config.keepPlace) ? await excludeSessionFiles(updatePortsFor(root).shell, outsideText, r.exclude) : undefined;
+  const { r, harness, unread, draw } = await prepareHere(undefined, undefined, async (paths) => { hidden = await excludeSessionFiles(updatePortsFor(root).shell, outsideText, paths); });
   const placeKept = sessionRead.kind === "ok" && sessionRead.config.keepPlace === true;
   const oldCopies = r.exclude ? await removeOldCopies(updatePortsFor(root).shell, ports.files, BARE_INTENT.dir, placeKept) : [];
   const failed = r.problems.length ? `지시 글을 세우지 못했어요(\`${DNA_CLI} prepare\`로 다시 세워요): ${r.problems.join("; ")}` : "";
@@ -1113,7 +1113,7 @@ if (cmd === "prepare") {
     r.skipped ? "" : servedSay([...servedReads].map(([id, at]) => ({ id, at })), Date.now()),
     // 넘긴 자리가 지금 원천으로 돌아갔거나 칸 값을 모르면(조정 답, 대화 63f5be317c5ed412f6fe 차례 90): 조용히 지금 길로 그리지 않는다
     r.skipped ? "" : drawSay(draw),
-    hidden && !hidden.ok ? `세운 파일을 git에서 가리지 못했어요(커밋에 넣지 않게 봐요): ${hidden.error}` : "",
+    hidden?.ok === false ? `세운 파일을 git에서 가리지 못했어요(커밋에 넣지 않게 봐요): ${hidden.error}` : "",
     oldCopies.length ? (placeKept ? `옛 자리의 의도 사본이 남아 있어요(${oldCopies.join(", ")}). ${BARE_INTENT.dir}에 같은 사본이 있으니 커밋에 넣지 말고 지워요` : `옛 자리의 의도 사본을 걷었어요(${oldCopies.join(", ")})`) : "",
     r.partial ? `원천을 잠깐 못 읽어(네트워크) 지난번 세운 지시 글로 열렸어요. 원천의 지금 판이 아닐 수 있어요: ${r.partial.join("; ")}` : "",
     // 봉인된 지시 글: 세션을 띄운 뒤 원천이 바뀌었다. 세션 안에서는 쓰지 않고 다음 준비가 받는다
