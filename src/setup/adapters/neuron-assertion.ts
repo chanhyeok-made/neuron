@@ -11,11 +11,10 @@ export type AssertionAsk = { url: string; key: string; aud: string; scope: "read
 
 /**
  * 확인표 하나를 받는다(던진다: 못 받으면 까닭). 입구 스크립트에 이름으로 옮겨 실리니 스스로 완결되고 가져온 이름을 부르지 않는다.
- * assertionBearer가 같은 함수로 받는다(구현 하나).
- * reuse: neuron 서버는 같은 표를 여러 번 받으니, 자리의 창구가 쥔 산 표를 다시 줘도 된다고 밝힌다(프로세스마다 새 표를 기다리지 않게. 칸을 모르는 창구는 새 표를 준다)
+ * assertionBearer가 같은 함수로 받는다(구현 하나)
  */
 export async function assertionTokenOf(ask: AssertionAsk, fetcher: typeof fetch): Promise<{ token: string; exp: number }> {
-  const r = await fetcher(ask.url, { method: "POST", headers: { authorization: "Bearer " + ask.key, "content-type": "application/json" }, body: JSON.stringify({ aud: ask.aud, scope: ask.scope, reuse: true }) });
+  const r = await fetcher(ask.url, { method: "POST", headers: { authorization: "Bearer " + ask.key, "content-type": "application/json" }, body: JSON.stringify({ aud: ask.aud, scope: ask.scope }) });
   if (!r.ok) throw new Error("전화망 확인표(" + ask.aud + " " + ask.scope + ")를 받지 못했어요 " + r.status + ": " + (await r.text()));
   const j = (await r.json()) as { token?: unknown; exp?: unknown };
   const exp = typeof j.exp === "string" ? Date.parse(j.exp) : NaN;
