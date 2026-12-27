@@ -141,3 +141,27 @@ describe("끝 훅 said", () => {
     expect(sent.flatMap((x) => x.body.batch).find((b) => b.event === "hook.ran")?.properties).toMatchObject({ judges: ["said"], crashed: "judge" });
   });
 });
+
+describe("소스가 지은 입구의 재기", () => {
+  it("저장소 소스(private)가 지은 입구는 조직의 넣기 키로 보내지 않고, 올린 꾸러미는 커밋을 몰라도 보낸다. 키를 환경 변수로 주면 소스도 보낸다", async () => {
+    if (!server.listening) await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    messages = [];
+    const eventsOf = async (manifest: Record<string, unknown>, extra: Record<string, string> = {}) => {
+      const root = mkdtempSync(join(tmpdir(), "dna-source-run-"));
+      try {
+        mkdirSync(join(root, ".neuron"), { recursive: true });
+        const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] }, metrics: {} } as never, { bundled: { "package.json": JSON.stringify(manifest) } } as never);
+        writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
+        // 판정이 죽는 자리(기기 자리가 파일): hook.ran이 꼭 하나 난다
+        writeFileSync(join(root, "broken"), "");
+        sent.length = 0;
+        await run(root, { DNA_HOME: join(root, "broken"), TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [M().host]: url, ...extra, ...saidEnv(root) }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root }));
+        return sent.flatMap((x) => x.body.batch).map((b) => b.event);
+      } finally { rmSync(root, { recursive: true, force: true }); }
+    };
+    expect(await eventsOf({ version: "0.1.0" })).toContain("hook.ran");
+    expect(await eventsOf({ version: "0.1.0", private: true })).toEqual([]);
+    expect(await eventsOf({ version: "0.1.0", private: true }, { [M().key]: "tk" })).toContain("hook.ran");
+  });
+});

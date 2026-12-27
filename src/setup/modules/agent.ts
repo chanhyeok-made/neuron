@@ -37,7 +37,7 @@ import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
 import { SELFTEST_ENV } from "../../contracts/selftest";
 import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, TAKE_NEW_ENV, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, HOOK_RAW_GLOBAL, wireFunctions, wireRuntime } from "../domain/script";
-import { builtCommitOf, LAUNCHER_FILE } from "../domain/pin";
+import { builtCommitOf, LAUNCHER_FILE, runsFromSource } from "../domain/pin";
 import { DNA_STAMP } from "../domain/stamp";
 import { ownOf } from "../../contracts/own";
 import { ORG } from "../../contracts/org";
@@ -138,7 +138,8 @@ function agentScript(c: DnaConfig, f: Facts): string {
     keyFileOf: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(c.intent?.source.kind, "<project>")),
     keyCmd: DEVICE_KEY_COMMAND,
     // 보낼 곳(재기 싱크 하나, metrics/domain/wire METRIC_SINK): 키·주소는 환경 변수(이름은 깐 보내는 길의 env)가 먼저. 수 묶음 칸(COUNT_FIELDS)은 싱크의 길이 필요하면 편다
-    metrics: m ? { ...METRIC_SINK, keyEnv: assembly().metrics.wire.env.key, hostEnv: assembly().metrics.wire.env.host, queryKeyEnv: assembly().metrics.wire.env.queryKey, batchMax: assembly().metrics.wire.batchMax, flat: COUNT_FIELDS } : null,
+    // 저장소 소스가 지은 입구(개발하며 재거나 시험하는 실행)는 조직의 넣기 키를 싣지 않는다: 소스로 훅을 되풀이해 잰 24번이 운영 세션 시작으로 세어져 밀림 점검이 울렸다(2026-12-27, 전화 대화 a2c107e91c4ec2486388 차례 38). 보내려면 환경 변수로 키를 준다
+    metrics: m ? { ...METRIC_SINK, ...(runsFromSource(f.bundled?.["package.json"] ?? null) ? { key: null } : {}), keyEnv: assembly().metrics.wire.env.key, hostEnv: assembly().metrics.wire.env.host, queryKeyEnv: assembly().metrics.wire.env.queryKey, batchMax: assembly().metrics.wire.batchMax, flat: COUNT_FIELDS } : null,
     guards: guardsConf(c),
     code: { roots: c.intent!.code?.roots ?? [], exts: c.intent!.code?.exts ?? DEFAULT_CODE_EXTS },
     touchMax: TOUCH_MAX,
@@ -438,7 +439,7 @@ async function leak() {
   if (r.error) fail(r.error + "\\n" + C.leak);
   work(r.line);
   await send([stamp(r.draft)]);
-  say("샌 규칙을 적었어요: " + rule + (rev ? "@" + rev : "") + " (" + r.line.cause + "). 나중에 몰아서 돌아볼 때 읽어요" + (C.metrics ? "" : " · 재기(metrics)를 켜지 않아 보내지는 않았어요"));
+  say("샌 규칙을 적었어요: " + rule + (rev ? "@" + rev : "") + " (" + r.line.cause + "). 나중에 몰아서 돌아볼 때 읽어요" + (metricsKey() ? "" : " · 재기(metrics)를 켜지 않았거나 보낼 키가 없어 보내지는 않았어요"));
 }
 async function review() {
   const file = workPath();

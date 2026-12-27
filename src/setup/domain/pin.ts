@@ -115,6 +115,14 @@ export function builtCommitOf(text: string | null): string {
   try { const v = (JSON.parse(text ?? "") as Record<string, unknown>)[BUILT_COMMIT_FIELD]; return typeof v === "string" && COMMIT_SHA.test(v) ? v : UNKNOWN_COMMIT; } catch { return UNKNOWN_COMMIT; }
 }
 
+/**
+ * 꾸러미가 아니라 저장소 소스에서 도나: 저장소의 package.json에만 `private: true`가 있고, CI가 올릴 때 지운다(ci.yml release 일의 `npm pkg delete private`).
+ * 커밋을 모르는 것(UNKNOWN_COMMIT)으로 가르지 않는다: 올린 꾸러미에서 커밋 칸이 빠진 결함까지 소스로 읽으면 밀림 점검이 그 고장을 못 본다
+ */
+export function runsFromSource(text: string | null): boolean {
+  try { return (JSON.parse(text ?? "") as { private?: unknown }).private === true; } catch { return false; }
+}
+
 /** 의존성 적은 모양에서 판: "npm:@org/dna@0.1.2", "0.1.2"는 판, 범위(^·~)·태그·주소는 null(정확히 고정하지 않은 것) */
 export function exactVersionOf(spec: string): string | null {
   const v = /^npm:(?:@[^@/]+\/)?[^@/]+@(.+)$/.exec(spec)?.[1] ?? spec;
