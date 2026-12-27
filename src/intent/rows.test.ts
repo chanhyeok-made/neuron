@@ -105,7 +105,9 @@ describe("의도 데이터베이스", () => {
     ]);
     const text = renderIntents("머리말.", intents);
     expect(agentText(text, { index: "line" })).toBe("머리말.\n\n- **정본은 한 곳에.** 사본은 만든 것이에요. — 왜: 어긋나요. `principle:meta.one`\n- **판을 올린다.** id는 그대로. `principle:meta.ver` · 판 2");
-    // 원칙 색인도 한 줄 칸이 있으면 함께 싣는다
+    // title(전역 원칙)은 한 줄 칸이 있어도 굵은 문장과 id만
+    expect(agentText(text, { index: "title" })).toBe("머리말.\n\n- **정본은 한 곳에.** `principle:meta.one`\n- **판을 올린다.** `principle:meta.ver`");
+    // 제품 원칙 색인은 한 줄 칸이 있으면 함께 싣는다
     expect(agentText(text, { index: true })).toBe("머리말.\n\n- **정본은 한 곳에.** 사본은 만든 것이에요. — 왜: 어긋나요. `principle:meta.one`\n- **판을 올린다.** `principle:meta.ver`");
   });
 

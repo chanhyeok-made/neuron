@@ -179,6 +179,7 @@ const RETIRED = "안 씀";
  * 사본 글 → 에이전트 지시에 실을 글: 속성 줄(어디에·언제 싣나)은 싣지 않고, 상태가 "안 씀"인 의도는 통째로 뺀다(id는 사본에 남아 코드 표시가 이어진다).
  * 속성이 없는 사본은 글자 하나 바뀌지 않는다(골든 시험). 문서 끝의 함께 보기(--- 아래)도 뺀다.
  * index: 원칙 목록 줄을 색인(굵은 문장 + 한 줄 칸이 있으면 그것 + id)으로만 싣는다(context.split). 전문은 `npx dna intent show <id>`로 읽는다.
+ * "title"이면 한 줄 칸이 있어도 굵은 문장과 id만 싣는다(전역 원칙).
  * "line"이면 한 줄 칸이 있는 원칙만 색인으로 싣고 나머지는 전문이다(메타 규칙: 행마다 한 줄을 채운 만큼 줄어든다).
  * drop: 이 id의 의도(### 머리 덩이)는 싣지 않는다(실리는 때가 경로·부를 때인 프로젝트 규칙: 색인과 규칙 파일로 따로 싣는다)
  * @intent rule:dna.nodes@1 rule:dna.context-size@1
@@ -212,7 +213,7 @@ export function conditionsOf(v: string): string[] {
 export function agentText(body: string, opts: AgentTextOptions = {}): string {
   return agentLoads(body, opts).text;
 }
-export type AgentTextOptions = { index?: boolean | "line"; drop?: ReadonlySet<string>; when?: ReadonlySet<string> };
+export type AgentTextOptions = { index?: boolean | "line" | "title"; drop?: ReadonlySet<string>; when?: ReadonlySet<string> };
 /** 의도 하나를 지시 글에 어떻게 실었나: 전문(full), 시험이 지켜 한 줄(guarded), 색인 한 줄(index, 전문은 부를 때), 조건이 맞지 않아 id만(skipped) */
 export type AgentLoad = { id: string; how: "full" | "guarded" | "index" | "skipped" };
 /** agentText와 같은 판단으로, 실은 글과 의도마다 어떻게 실었나(맥락 묶음이 글을 다시 읽지 않고 센다) */
@@ -264,7 +265,7 @@ export function agentLoads(body: string, opts: AgentTextOptions = {}): { text: s
       const id = /`([a-z]+:[^`\s]+)` · 판 \d+\s*$/.exec(kept[0]!)?.[1];
       if (head && id) {
         const when = attrs.find((m) => m[1] === "적용 조건")?.[2];
-        out.push(`${head}${line ? ` ${line}` : ""} \`${id}\`${when ? ` (${when})` : ""}`);
+        out.push(`${head}${line && opts.index !== "title" ? ` ${line}` : ""} \`${id}\`${when ? ` (${when})` : ""}`);
         loads.push({ id, how: "index" });
         continue;
       }

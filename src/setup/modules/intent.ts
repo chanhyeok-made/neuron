@@ -181,9 +181,22 @@ export const legacyRoles = (i: I): string[] => legacyRoleMoves(i, (topic) => { c
 
 /**
  * 층마다 지시 글에 싣는 법(3층 주입 기본값 표, 구성도 14df4ee6 9절). 표에 없는 층(안내 등)은 싣지 않는다: 안내는 사용자 에이전트에게 주는 글이다.
- * 메타는 늘 굵은 문장·한 줄, 원칙은 색인(전문은 부를 때), 규칙은 전문(실리는 때를 적은 행은 색인·경로), 스펙은 실리는 때를 적은 행만, 맥락은 실리는 때대로
+ * 메타는 늘 굵은 문장·한 줄, 전역 원칙은 굵은 문장과 id만(모든 저장소의 모든 세션에 실리는 글이라 한 줄 칸도 싣지 않는다), 제품 원칙은 색인(한 줄 칸이 있으면 함께), 전문은 부를 때, 규칙은 전문(실리는 때를 적은 행은 색인·경로), 스펙은 실리는 때를 적은 행만, 맥락은 실리는 때대로
  */
-export const INJECT = { meta: "line", principle: "index", "org-rule": "full", "product-principle": "index", rule: "full", spec: "explicit", context: "by-load" } as const satisfies Partial<Record<Layer, string>>;
+export const INJECT = { meta: "line", principle: "title", "org-rule": "full", "product-principle": "index", rule: "full", spec: "explicit", context: "by-load" } as const satisfies Partial<Record<Layer, string>>;
+
+/**
+ * 조직 규칙 문서의 머리말(첫 ## 앞: 이 문서가 무엇이고 누가 어떻게 고치나)은 지시 글에 싣지 않는다. 모든 저장소의 모든 세션에 실리는데 규칙이 아니다.
+ * 사본에는 남는다. 고치는 길 한 줄은 대신 싣는다(주인이면 명령, 아니면 부탁할 주인): 통째로 빼니 재기에서 그 판단이 떨어졌다(2026-12-27, 대화 a232ada4c118fa8b6360)
+ * @intent principle:meta.lean-context@2
+ */
+const orgRulesText = (body: string, topic: string, i: I) => {
+  const at = body.search(/^##\s/m);
+  const rules = at > 0 ? body.slice(at) : body;
+  const owner = ORG_RULE_DOCS.find((x) => x.topic === topic)?.owner;
+  const how = i.owns?.includes(topic) ? `조직 규칙은 이 저장소가 주인이에요. \`${DNA_CLI} intent edit <id>\`로만 바꿔요.` : owner && `조직 규칙은 이 저장소에서 바꾸지 않고 주인(${owner})에게 부탁해요.`;
+  return how ? `${how}\n\n${rules}` : rules;
+};
 
 const DRAFT = "초안";
 /** 글 문서 원천: 읽기는 되지만 칸(층·실리는 때·상태)과 관계를 적을 자리가 없다. 데이터베이스로 옮길 때까지 알린다(2026-11-03 글 문서 열한 개가 아무 검사 없이 남은 일) */
@@ -533,8 +546,8 @@ export const intentModule: DnaModule = {
       const out = kind === "org-rules" ? excludedIn(d.body) : [];
       const gone = new Set(out.map((x) => x.id));
       const later = (how === "full" ? laterRules(topic, d) : []).filter((x) => !gone.has(x.id));
-      if (how === "index" && i.whenPaths) conditionalRules(topic, d);
-      const loaded = agentLoads(d.body, { index: split && (how === "index" || (how === "line" && "line")), drop: new Set([...later.map((x) => x.id), ...gone]), ...(i.when && kind !== "meta" ? { when: new Set(i.when) } : {}) });
+      if ((how === "index" || how === "title") && i.whenPaths) conditionalRules(topic, d);
+      const loaded = agentLoads(kind === "org-rules" ? orgRulesText(d.body, topic, i) : d.body, { index: split && (how === "index" || (how !== "full" && how)), drop: new Set([...later.map((x) => x.id), ...gone]), ...(i.when && kind !== "meta" ? { when: new Set(i.when) } : {}) });
       parts.push({ always: loaded.loads.filter((x) => x.how === "full" || x.how === "guarded").map((x) => ({ ...x, from: topic })), onCall: loaded.loads.filter((x) => x.how === "index" || x.how === "skipped").map((x) => ({ ...x, from: topic })) }, contextItems(later, topic));
       const body = out.length ? `${nested(loaded.text)}\n\n${out.map((x) => `- 이 자리에서 뺀 조직 규칙: \`${x.id}\` (${x.why})`).join("\n")}` : nested(loaded.text);
       // 메타 규칙과 전역 원칙은 어느 프로젝트에나 같은 글이다(제품 원칙·프로젝트 규칙은 아니다)

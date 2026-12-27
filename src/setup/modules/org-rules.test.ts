@@ -34,6 +34,19 @@ describe("조직 규칙", () => {
     expect(plain.needs.join()).not.toContain("빼기");
   });
 
+  it("조직 규칙 문서의 머리말은 사본에만 남기고, 지시 글에는 고치는 길 한 줄(주인이면 명령, 아니면 부탁할 주인)을 싣는다", () => {
+    const facts = { secrets: {}, docs: {}, docErrors: {}, bundled: { "intents/team-rules.md": snapshotOf("team-source", 1, `이 문서를 두는 까닭이에요.\n\n${body}`) }, files: {} } as never;
+    const bodyOf = (r: ReturnType<typeof intentModule.contribute>) => r.setup!.sections!.find((x) => x.id === "org-rules-team-rules")!.body;
+    const rule = "### 공용 작업 규칙\n`rule:team.review` · 판 1\n\n결과와 근거를 함께 남겨요.";
+    const r = intentModule.contribute(config(), facts);
+    expect(bodyOf(r)).toBe(`조직 규칙은 이 저장소에서 바꾸지 않고 주인(team-owner)에게 부탁해요.\n\n${rule}`);
+    expect(r.edits!.find((e) => e.path === ".dna/intents/team-rules.md")!.next(null)).toContain("이 문서를 두는 까닭이에요.");
+    const owner = config();
+    owner.project.name = "team-owner";
+    owner.intent!.owns = ["team-rules"];
+    expect(bodyOf(intentModule.contribute(owner, facts))).toBe(`조직 규칙은 이 저장소가 주인이에요. \`node .neuron/neuron.mjs intent edit <id>\`로만 바꿔요.\n\n${rule}`);
+  });
+
   it("선언 없는 소비 저장소도 꾸러미 사본을 조직 규칙으로 싣고, 코드 구현을 요구하지 않는다", () => {
     const c = config();
     const snapshot = snapshotOf("team-source", 1, body);
