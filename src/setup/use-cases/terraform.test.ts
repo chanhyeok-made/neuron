@@ -396,7 +396,7 @@ describe("일부만 쓰기", () => {
     const c = defineConfig({ project: { name: "lite" }, runner: { mac: { label: "mac-ci" } } });
     const fs = memory({ ".github/workflows/ci.yml": "on: pull_request\njobs:\n  ios:\n    runs-on: macos-26\n" });
     await applyProject(c, ports(fs, null));
-    expect(fs.all[".neuron/runner/slot.sh"]).toContain("flock");
+    expect(fs.all[".neuron/runner/slot.sh"]).toContain("desk.sock");
     expect(fs.all[AGENTS_OVERRIDE]).toContain("runs-on: [self-hosted, mac-ci]");
     const r = await checkProject(c, ports(fs, null));
     expect(r.ok).toBe(false);

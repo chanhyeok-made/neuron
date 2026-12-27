@@ -115,10 +115,17 @@ export type DnaConfig = {
   };
   /**
    * 자체 러너. mac: 사람의 Mac처럼 잡이 끝나도 남는 Mac 하나를 여러 저장소가 나눠 쓴다(GitHub macOS 러너는 Linux의 10배로 매겨진다).
-   * label: 이 저장소에 등록한 러너의 라벨(잡의 runs-on: [self-hosted, <label>]). slots: Mac 전체에서 무거운 명령이 함께 도는 자리 수(기본 2).
+   * label: 이 저장소에 등록한 러너의 라벨(잡의 runs-on: [self-hosted, <label>]).
    * cacheDays: 이 저장소의 Mac 캐시에서 이 날수 동안 쓰지 않은 것을 지운다(기본 7)
    */
-  runner?: { mac: { label: string; slots?: number; cacheDays?: number } };
+  runner?: {
+    mac: {
+      label: string;
+      cacheDays?: number;
+      /** 옛 칸(slot.sh가 제 자리를 따로 세던 수): 읽지 않는다. 선언에 남은 줄이 형 검사에서 막히지 않게 받기만 한다. @until 2027-02-28 이 칸과 runner 모듈의 알림 */
+      slots?: number;
+    };
+  };
   /** 쓸 플랫폼 도구(dna의 tools/ 이름) → 그 도구의 설정. 설정의 모양과 검사는 도구가 정한다 */
   tools?: Readonly<Record<string, unknown>>;
   /**

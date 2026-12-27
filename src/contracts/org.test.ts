@@ -91,6 +91,12 @@ describe("조직 값", () => {
     o.ways = ["", "x"];
     expect(orgProblems(o)).toEqual(["ways가 없거나 모양이 틀렸어요"]);
   });
+  it("무거운 일 문(macDesk)은 비울 수 있고, 있으면 셸에 그대로 실려도 되는 글자만 받는다", () => {
+    const o = clone();
+    delete o.macDesk;
+    expect(orgProblems(o)).toEqual([]);
+    for (const macDesk of [{ dir: "/a/$(id)", held: "HELD" }, { dir: "desk", held: "HELD" }, { dir: "/a", held: "held; id" }]) expect(orgProblems({ ...o, macDesk })).toEqual(["macDesk가 없거나 모양이 틀렸어요"]);
+  });
   it("세션 표 모양(standIn)은 비울 수 있고, 있으면 정규식으로 읽혀야 한다", () => {
     const o = clone();
     delete o.standIn;

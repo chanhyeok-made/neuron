@@ -99,7 +99,6 @@ export default defineConfig({
 | `runner` | 자체 러너 |
 | `runner.mac` | 여러 저장소가 나눠 쓰는 Mac 한 대 |
 | `runner.mac.label` | 이 저장소에 등록한 러너 라벨(`runs-on: [self-hosted, <label>]`) |
-| `runner.mac.slots` | Mac 전체에서 무거운 명령이 함께 도는 자리 수(기본 2) |
 | `runner.mac.cacheDays` | 이 날수 동안 쓰지 않은 캐시를 지워요(기본 7) |
 | `tools` | 쓸 플랫폼 도구 이름 → 그 도구의 설정. 설정의 모양과 검사는 도구가 정해요 |
 

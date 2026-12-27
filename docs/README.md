@@ -72,7 +72,7 @@ node .neuron/agent.mjs boot
 조직 값은 dna가 어느 조직으로 도는지 정하는 JSON 파일이에요. `DNA_ORG`에 그 파일의 경로(또는 JSON 글)를 주고, `init`이 저장소의 `.neuron/org.json`에 사본을 남겨요. 사본이 생긴 뒤에는 `DNA_ORG` 없이도 그 조직으로 돌아요.
 
 - 꼭 있어야 하는 칸은 셋이에요: `name`(조직 이름), `people`(`approver` 허락하는 사람, `coordinator` 조정), `home`(`home new`의 답).
-- 나머지 칸(`registry`, `repo`, `app`, `ways`, `phone`, `metrics`, `standIn`, `harnesses`)은 쓸 때만 둬요. 칸의 모양은 `src/contracts/org-shape.ts`가 한 곳이에요. 틀리면 dna가 어디서 온 값의 어느 칸인지 짚어 멈춰요.
+- 나머지 칸(`registry`, `repo`, `app`, `ways`, `phone`, `metrics`, `standIn`, `macDesk`, `harnesses`)은 쓸 때만 둬요. 칸의 모양은 `src/contracts/org-shape.ts`가 한 곳이에요. 틀리면 dna가 어디서 온 값의 어느 칸인지 짚어 멈춰요.
 - 조직 값을 아직 주지 않았으면 `home new`만 돌고, 다른 명령은 조직 값을 달라고 멈춰요.
 - 집을 neuron 조직에 세울 때는 `home` 칸을 칸째 뺀 초안(`name`·`people`·`neuron`의 `url`·`aud`·`org`)을 `DNA_ORG`로 줘요. 초안으로도 `home new`만 돌아요(자세한 것은 저장소 README의 "dna 집 세우기").
 

@@ -37,6 +37,8 @@ export type OrgGiven = { value: Org; from: string };
 /** dna 집의 전역 문서 하나: 원천 문서 id */
 export type OrgDoc = { doc: string };
 
+/** 조직의 Mac에 선 무거운 일 문의 자리(Org.macDesk) */
+export type MacDesk = { dir: string; held: string };
 export type Org = {
   /** 조직 이름(사람이 읽는 메모, 판정에 쓰지 않는다) */
   name: string;
@@ -92,6 +94,11 @@ export type Org = {
    * 이 모양의 값은 바깥(저장소 Actions 비밀)으로 옮기지 않는다(setup/use-cases/secrets). 그런 자리가 없는 조직은 칸째 뺀다
    */
   standIn?: string;
+  /**
+   * 조직의 Mac에 선 무거운 일 문: 세션·러너·slot.sh가 한 줄에 서서 함께 도는 무거운 일의 수를 문이 정한다(손님은 setup/modules/runner의 slot.sh).
+   * dir는 문의 폴더(그 안의 run/desk.sock에 잇고 keys/slot-<macOS 계정>의 열쇠로 묻는다), held는 이미 칸을 쥔 일 안이라는 환경 변수 이름. 문이 없는 조직은 칸째 뺀다
+   */
+  macDesk?: MacDesk;
   /**
    * dna 집(dna가 주인인 원천 문서): 메타, 전역 원칙, 제안함(집의 부분 하나, 원천 종류가 자기 모양으로 둘 수도 있다), dna 공간(키의 제안 쓰기를 보는 자리), dna 제보함, 제품 표, 프로젝트 목록.
    * calendar는 기본 원천 종류만 읽는 옛 칸이다: 있으면 제안함이 그 원천의 캘린더 안의 항목이다(domain/source-config의 제안함 표 기본 종류 줄이 가른다, 원천을 모르는 코드는 읽지 않는다).
@@ -185,6 +192,9 @@ export function orgProblems(x: unknown): string[] {
   need("phone", ph === undefined || isObj(ph) && isText(ph.owner) && /^[0-9a-f]{16}$/.test(ph.owner) && isText(ph.receiversKeyVault) && isText(ph.receiversKeySecret) && isObj(ph.services) && Object.values(ph.services).every(isText));
   // @until 2027-01-31 옛 조직 값의 phone.url 알림 걷기(그때까지 남은 사본이 없으면): 걷은 칸을 조용히 두면 다시 읽는 코드가 생기거나 사람이 정본으로 안다
   if (isObj(ph) && "url" in ph) out.push("phone.url은 걷은 칸이에요: 전화망 주소는 조직 값에 두지 않고 전화기를 쓰는 실행 곳의 설정(전화 구현의 주소 환경 변수)에서 받아요. 조직 값에서 그 칸을 빼요");
+  // 두 값은 만든 셸 스크립트에 그대로 실린다: 셸이 다르게 읽을 글자를 받지 않는다
+  const md = x.macDesk;
+  need("macDesk", md === undefined || isObj(md) && isText(md.dir) && /^\/[\w .\/-]+$/.test(md.dir) && isText(md.held) && /^[A-Z][A-Z0-9_]*$/.test(md.held));
   need("standIn", x.standIn === undefined || isText(x.standIn) && compiles(x.standIn));
   const sink = (t: unknown) => t === undefined || isObj(t) && isText(t.host) && /^https?:\/\//.test(t.host) && isText(t.key);
   need("metrics", sink(x.metrics));
