@@ -56,6 +56,20 @@ describe("모은 프로젝트를 선언에 얹기", () => {
     expect(stale).toEqual(["intent.docs의 원천 부분 문서", "feedback.inbox"]);
   });
 
+  it("선언이 같은 이름·같은 층에 옛 문서를 걸었으면 프로젝트 DB의 부분 하나만 남고 가려진 문서를 돌려준다", () => {
+    const old = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "principles-data", doc: "9b43" }, { topic: "context", doc: "옛맥락", layer: "context" }], owns: ["context"] } } as DnaConfig;
+    const { config, replaced } = withProjectParts(old, projectFromParts([{ part: "context", ref: "새맥락", topic: "context", name: "맥락 · acme" }]));
+    expect(config.intent!.docs).toEqual([{ topic: "principles-data", doc: "9b43" }, { topic: "context", doc: "새맥락", layer: "context" }]);
+    expect(replaced).toEqual([{ topic: "context", from: "옛맥락", to: "새맥락" }]);
+  });
+
+  it("이름이 같아도 층이 다르면 고르지 않는다(겹침 검사가 막는다)", () => {
+    const other = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "context", doc: "옛스펙", layer: "spec" }], owns: [] } } as DnaConfig;
+    const { config, replaced } = withProjectParts(other, projectFromParts([{ part: "context", ref: "새맥락", topic: "context", name: "맥락 · acme" }]));
+    expect(config.intent!.docs.map((d) => d.doc)).toEqual(["옛스펙", "새맥락"]);
+    expect(replaced).toEqual([]);
+  });
+
   it("선언에 부분을 다시 적지 않으면 지울 것도 없다", () => {
     const bare = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "principles-data", doc: "9b43" }], owns: [] }, feedback: undefined } as DnaConfig;
     expect(withProjectParts(bare, projectFromParts(ACME)).stale).toEqual([]);

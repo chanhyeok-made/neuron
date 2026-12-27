@@ -55,8 +55,10 @@ function projectWith(parts: readonly FoundPart[], declared: DnaConfig, waive: re
   if (!parts.length) return { config: declared, problems: [], missing: missingParts(declared, waivedBySession) };
   const declaredWaive = withDeclaredWaivers(parts, waive);
   const pack = projectFromParts(declaredWaive.parts);
-  const config = withProjectParts(declared, pack).config;
-  return { config, problems: [...declaredWaive.problems, ...pack.problems], missing: missingParts(config, [...pack.waived, ...waivedBySession]) };
+  const { config, replaced } = withProjectParts(declared, pack);
+  // 가려진 문서를 말없이 두지 않는다: 빈 부분이 새로 생겨 옛 규칙을 가린 것일 수 있다
+  const hidden = replaced.map((r) => `선언의 ${r.topic} 문서(${r.from}) 대신 프로젝트 DB의 ${r.to}를 써요. 선언을 걷기 전 커밋이면 main을 받아요. ${r.to}가 비어 있으면 옛 문서의 내용이 실리지 않은 것이니 이 프로젝트의 주인에게 알려요`);
+  return { config, problems: [...declaredWaive.problems, ...pack.problems, ...hidden], missing: missingParts(config, [...pack.waived, ...waivedBySession]) };
 }
 
 /**

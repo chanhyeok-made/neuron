@@ -72,14 +72,22 @@ export function projectFromParts(all: readonly FoundPart[]): ProjectFromParts {
   return { docs, waived, ...(names.length ? { vault: { names } } : {}), ...(work ? { worklog: { docs: { name: workName, id: work }, ...workTasks } } : {}), ...(inbox ? { feedback: { inbox } } : {}), ...(memory ? { memory } : {}), ...(allow ? { permissions: { doc: allow } } : {}), ...(changelog ? { changelog } : {}), ...(vocab ? { vocab } : {}), problems };
 }
 
-/** 모은 것을 선언에 얹는다: 원천에서 찾은 칸이 이긴다. stale: 선언에 다시 적어 둔 프로젝트 칸(지울 것, 정본은 원천 하나) */
-export function withProjectParts(c: DnaConfig, found: ProjectFromParts): { config: DnaConfig; stale: string[] } {
+/**
+ * 모은 것을 선언에 얹는다: 원천에서 찾은 칸이 이긴다. stale: 선언에 다시 적어 둔 프로젝트 칸(지울 것, 정본은 원천 하나).
+ * replaced: 선언이 같은 사본 이름·같은 층에 건 다른 문서. 원천의 부분이 이기고, 가려진 문서는 부르는 쪽이 알린다. 선언을 걷은 저장소의 옛 커밋에 선 일터는
+ * 옛 문서를 걸고 있어, 겹침으로 멈추면 세션이 뜨지 못한다(2026-12-27, 전화 대화 1d9f9d5192b3b02bf813 차례 2). 층이 다르면 뜻을 모르니 그대로 두어 겹침 검사가 막는다
+ */
+export function withProjectParts(c: DnaConfig, found: ProjectFromParts): { config: DnaConfig; stale: string[]; replaced: { topic: string; from: string; to: string }[] } {
   const stale: string[] = [];
   const intent = c.intent;
-  if (!intent) return { config: c, stale };
+  if (!intent) return { config: c, stale, replaced: [] };
   const foundDocs = new Set(found.docs.map((d) => d.doc));
   // 선언에 적은 의도 문서 가운데 프로젝트 DB의 부분인 것은 원천 것으로 바뀐다. 부분이 아닌 문서(다른 공간의 전역 원칙)는 그대로 둔다
-  const kept = intent.docs.filter((d) => !foundDocs.has(d.doc));
+  const replaced = intent.docs.flatMap((d) => {
+    const to = foundDocs.has(d.doc) ? undefined : found.docs.find((f) => f.topic === d.topic && f.layer === declaredLayer(intent, d.topic));
+    return to ? [{ topic: d.topic, from: d.doc, to: to.doc }] : [];
+  });
+  const kept = intent.docs.filter((d) => !foundDocs.has(d.doc) && !replaced.some((r) => r.from === d.doc));
   const gone = new Set(intent.docs.filter((d) => foundDocs.has(d.doc)).map((d) => d.topic));
   if (gone.size) stale.push("intent.docs의 원천 부분 문서");
   // 프로젝트 DB의 부분은 곧 이 프로젝트 것이라 주인이다
@@ -104,7 +112,7 @@ export function withProjectParts(c: DnaConfig, found: ProjectFromParts): { confi
     if (c.worklog) stale.push("worklog(프로젝트 DB에서 뺐어요)");
     delete config.worklog;
   }
-  return { config, stale };
+  return { config, stale, replaced };
 }
 
 /**
