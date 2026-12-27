@@ -1061,7 +1061,7 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   const sealedInstructions = read.kind === "ok" && (read.config.keepInstructions === true || (has("hook") && !!(read.config.confinement || read.config.hookExecution)));
   // 자리가 일터에 아무것도 쓰지 말라고 한 세션(keepPlace): 판정은 다 하고 일터 아래 쓰기만 뺀다(전화 대화 7005a23f83fbdd1f6637 차례 1)
   const keepPlace = read.kind === "ok" && read.config.keepPlace === true;
-  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), sealedInstructions: sealedInstructions || keepPlace, keepPlace, ...(hide && !keepPlace ? { hide } : {}), hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
+  const session = { hookExecution: execution, contextOnly: !!execution && has("hook"), sealedInstructions: sealedInstructions || keepPlace, confined: read.kind === "ok" && !!read.config.confinement, keepPlace, ...(hide && !keepPlace ? { hide } : {}), hookSuppliers, ...(toolHookItems ? { toolHookItems } : {}), ...(supplierProblem ? { bad: supplierProblem } : {}), unread, ...(above ? { above } : {}), ...(read.kind === "ok" ? (read.config.name ? { project: read.config.name } : {}) : read.kind === "bad" ? { bad: `세션 설정(${SESSION_CONFIG_ENV})을 읽지 못했어요: ${read.reason}` } : { project: process.env[PROJECT_ENV]?.trim() || undefined }), harness };
   let r: Awaited<ReturnType<typeof prepareProject>>;
   try {
     r = await prepareProject(config, { ...ports, files, ...(neuron ? { docs: (src: DocSourceConfig) => neuronPath(ports.docs(src), neuron) } : {}) }, session, tools());
@@ -1894,7 +1894,7 @@ if (cmd === "render" && words[1] === "sync") {
   } else {
     const r = await relinkParts(store, home!, asks as Exclude<typeof asks, { error: string }>, PART_LABELS);
     if (!r.ok) fail(["잇지 않았어요(쓴 것 없음)", ...r.errors]);
-    else console.log(r.linked.length ? `부분 ${r.linked.length}개를 다시 이었어요: ${r.linked.join(", ")}. 이 자리에 바로 실으려면 \`${DNA_CLI} prepare --fresh\`` : "이미 모두 이어져 있어요");
+    else console.log(r.linked.length ? `부분 ${r.linked.length}개를 다시 이었어요: ${r.linked.join(", ")}. 의도 사본은 \`${DNA_CLI} prepare --fresh\`로 바로 받고, 지시 글에는 다음 세션부터 실려요` : "이미 모두 이어져 있어요");
   }
 } else if (cmd === "project") {
   // 프로젝트 읽기(바깥·사람): 이 자리가 읽는 프로젝트(원천 공간)와 이 자리 선언이 같은지.

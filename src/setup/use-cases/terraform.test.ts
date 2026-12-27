@@ -595,6 +595,26 @@ describe("세우기(prepare): 지시 글은 커밋하지 않고 세울 때 원�
     const other = await prepareProject(config, ports(fs, docs(2)), { project: "다른 프로젝트", harness: "claude-code", sealedInstructions: true });
     expect([fs.all[CLAUDE_LOCAL], other.changes.map((c) => c.path).includes(CLAUDE_LOCAL)]).toEqual([placed, false]);
   });
+  it("가둔 세션에서 손으로 부른 준비는 지시 글 쓰기가 막혀도 나머지를 쓰고 held로 알린다. 가둠을 말하지 않은 자리와 다른 실패는 멈춘다", async () => {
+    const run = async (confined: boolean, code: string) => {
+      const fs = memory();
+      await applyProject(config, ports(fs, docs(1)));
+      const placed = fs.all[CLAUDE_LOCAL];
+      const p = ports(fs, docs(2));
+      const files = { ...p.files, write: (path: string, text: string, o?: { executable?: boolean }) => {
+        if (path === CLAUDE_LOCAL) throw Object.assign(new Error(`${code}: open`), { code });
+        p.files.write(path, text, o);
+      } };
+      const r = await prepareProject(config, { ...p, files }, { harness: "claude-code", confined });
+      return { r, same: fs.all[CLAUDE_LOCAL] === placed };
+    };
+    const { r, same } = await run(true, "EPERM");
+    expect([same, r.problems, r.held]).toEqual([true, [], ["CLAUDE.local.md"]]);
+    expect(r.changes.map((c) => c.path)).not.toContain("CLAUDE.local.md");
+    expect(r.changes.map((c) => c.path)).toContain("intents/principles.md");
+    await expect(run(false, "EPERM")).rejects.toThrow("EPERM");
+    await expect(run(true, "ENOSPC")).rejects.toThrow("ENOSPC");
+  });
   it("세션 폴더가 자리 위면(저장소 여럿) 칸을 세션 폴더에 두고 부르며, 시작 글엔 펼친 글을 싣고, 세션 프로젝트가 아닌 자리는 세션 폴더의 칸을 걷지 않는다", async () => {
     const fs = memory();
     await applyProject(config, ports(fs, docs(1)));

@@ -222,7 +222,7 @@ export const warmPrepare = (c: DnaConfig, p: Ports): void => warmFacts(c, p, MOD
  * hide: 선언 없는 자리(bare)가 세우는 파일을 git에서 가리는 문의 일. 쓰기 전에 부른다: 쓰다 막혀도(가둔 세션의 EPERM) 먼저 쓴 파일이 추적 안 된 것으로 남아 커밋에 딸려 가지 않게
  * keepPlace: 지시 글만이 아니라 일터 아래의 모든 파일을 같은 법으로 둔다(판정은 그대로 하고 쓰기만 뺀다, 전화 대화 7005a23f83fbdd1f6637 차례 1)
  */
-export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean; keepPlace?: boolean; hide?: (paths: readonly string[]) => Promise<void> }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
+export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean; confined?: boolean; keepPlace?: boolean; hide?: (paths: readonly string[]) => Promise<void> }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
   if (session.bad) return { problems: [session.bad], changes: [] };
   const problems = problemsOf(c, tools);
   if (problems.length) return { problems, changes: [] };
@@ -284,17 +284,28 @@ export async function prepareProject(c: DnaConfig, p: Ports, session: { project?
   const held = sealedOut.filter((ch) => ch.kind !== "create").map((ch) => ch.path);
   const exclude = c.bare ? [...new Set([`${PLACE_DIR}/`, ...plan.untrack])] : undefined;
   if (exclude) await session.hide?.(exclude);
-  for (const ch of changes) if (ch.kind === "delete") p.files.remove(ch.path); else p.files.write(ch.path, ch.text, { executable: ch.executable });
+  // 가둔 세션 안에서 손으로 부른 준비는 훅이 아니라 봉인을 미리 모른다: 있는 지시 글의 쓰기를 가두기가 막으면(EPERM) 거기서 멈추지 않고 held로 알리고 나머지를 마저 쓴다.
+  // 가둠을 말하지 않은 자리, 지시 글이 아닌 파일, 다른 까닭의 실패는 그대로 멈춘다(2026-12-27 대화 74130db9e12bca7221cd 차례 8)
+  const written = changes.filter((ch) => {
+    try {
+      if (ch.kind === "delete") p.files.remove(ch.path); else p.files.write(ch.path, ch.text, { executable: ch.executable });
+      return true;
+    } catch (e) {
+      if (!session.confined || ch.kind === "create" || !instructions.includes(ch.path) || (e as NodeJS.ErrnoException).code !== "EPERM") throw e;
+      held.push(ch.path);
+      return false;
+    }
+  });
   const reads = new Set(session.harness ? instructionFilesFor(c, session.harness) : []);
   // 하네스는 세션을 열 때 지시 파일을 읽는다: 이번에 처음 세운 것은 못 읽었다. 저장소 위에서 뜬 세션(unread, boot가 밝힌다)은 이 자리 지시 파일을 하나도 읽지 않았으니
   // 바뀌었든 아니든 지금 글을 모두 싣는다(Codex 클라우드는 캐시에 남은 옛 지시 파일을 두고 이 길로 지금 판을 받는다, 2026-11-08)
-  const created = new Set([...changes.filter((ch) => ch.kind === "create").map((ch) => ch.path), ...unwritten.keys()]);
+  const created = new Set([...written.filter((ch) => ch.kind === "create").map((ch) => ch.path), ...unwritten.keys()]);
   // 지시 파일이 부르는 파일(세션 폴더의 칸)까지 펼친다: 시작 글은 하네스가 @줄을 풀지 않고, 잰 크기도 실리는 글 전체다
   const readNow = (path: string) => unwritten.get(path) ?? p.files.read(path);
   const loaded = (path: string) => loadedFrom(path, readNow).map((x) => x.text).join("\n\n");
   const late = [...reads].filter((path) => session.unread || created.has(path)).flatMap((path) => (readNow(path) === null ? [] : [{ path, text: loaded(path) }]));
   const chars = [...(reads.size ? reads : instructions)].reduce((n, path) => n + (readNow(path) === null ? 0 : loaded(path).length), 0);
-  return { problems: why ? [why] : [], changes, ...(held.length ? { held } : {}), ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), ...(exclude ? { exclude } : {}), context: { bundle: plan.context, chars } };
+  return { problems: why ? [why] : [], changes: written, ...(held.length ? { held } : {}), ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), ...(exclude ? { exclude } : {}), context: { bundle: plan.context, chars } };
 }
 
 /** 이 선언의 하네스가 읽는 지시 글 가운데 자리에 생긴 것(init 끝 말이 만들지 않은 파일을 읽으라 하지 않게) */
