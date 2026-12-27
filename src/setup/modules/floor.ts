@@ -16,7 +16,7 @@ export const floorModule: DnaModule = {
   problems: (c) => floorProblems(c.floor),
   contribute(c) {
     const n = Object.keys(c.floor!.checks).length;
-    const body = `검사는 \`${FLOOR_COMMAND}\` 한 문으로 돌려요(검사 ${n}개: 바뀐 경로에 닿는 것만 돌고, 같은 입력으로 통과한 것은 다시 돌지 않아요. 세는 검사는 기준 판보다 늘 때만 막아요). 올리기 전에 돌리고, 막히면 그 글의 "대신"대로 고쳐요. CI는 \`${FLOOR_COMMAND} --ci\`예요.`;
+    const body = `검사는 \`${FLOOR_COMMAND}\` 한 문으로 돌려요(검사 ${n}개: 바뀐 경로에 닿는 것만 돌고, 같은 입력으로 통과한 것은 다시 돌지 않아요. 세는 검사는 기준 판보다 늘 때만 막아요). 올리기 전에 돌리고, 막히면 그 글의 "대신"대로 고쳐요.${c.bare ? "" : ` CI는 \`${FLOOR_COMMAND} --ci\`예요.`}`;
     return { setup: { sections: [{ id: "floor", title: "검사 바닥", body }], allow: [FLOOR_COMMAND] } };
   },
 };

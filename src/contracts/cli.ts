@@ -14,9 +14,10 @@ export { DNA_CLI };
  * 선언·저장소를 읽거나 쓰는 것(apply·plan·check·update·secrets·ci·tool·<부분> init)은 선언이 있는 자리에서만
  * (2026-11-10: 지시 글이 feedback·intent check를 말하는데 prepare·env만 돌았다)
  * render(sync·diff)는 prepare가 짓는 것을 neuron 길과 견주니 prepare가 도는 자리에서 같이 돈다(2026-12-09: 저장소 없는 자리 13곳에서 막혔다, 대화 63f5be317c5ed412f6fe)
+ * graph는 읽기만 한다(2026-12-27: 선언을 걷은 저장소의 온톨로지가 읽던 의도 층이 막혔다, 대화 0039b942a51d0871ce2f)
  * floor는 저장소 뿌리의 floor.json이 바닥이다(선언이 없으면 문은 그 파일만 읽는다)
  */
-export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor"];
+export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph"];
 
 /** 명령(첫 두 말)이 선언 없는 자리에서 도는가: <부분> init은 선언에 쓰니 아니다 */
 export const runsBare = (words: readonly string[]): boolean => BARE_COMMANDS.includes(words[0] ?? "") && words[1] !== "init";
@@ -59,7 +60,7 @@ export const CLI_COMMANDS = {
   start: { options: ["notion", "at"], flags: ["json"] },
   // project [--json]: 이 자리의 프로젝트 읽기 · project new <이름> --number <번호> [--json]: 새 에이전트의 프로젝트를 대화 없이(설정 키, contracts/project NewProjectJson)
   places: { options: ["input"], flags: ["json"] },
-  project: { options: ["number"], flags: ["json"] },
+  project: { options: ["number"], flags: ["json", "clear"] },
   "setup-key": { options: ["work", "name"], flags: [] },
   // project-key [--read <프로젝트>:<부분>=<id>]…: 이미 선 프로젝트 키를 키 요청으로 다시 받을 몸(남의 규칙 읽기 포함). project-key check: 이 자리 키가 모양과 맞나
   "project-key": { options: ["name", "read"], flags: ["json"] },

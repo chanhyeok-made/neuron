@@ -56,6 +56,8 @@ describe("항목 → 저장 문서 → 항목", () => {
     const d = storeDocOfItem(head, view)!;
     expect(d).toMatchObject({ id: "h1", parent: "h0", title: "규칙", body: "글", revision: 3, order: "000000000004", values: { 종류: "규칙" }, fields: [{ name: "id", type: "text" }] });
     expect(itemOfStoreDoc(d, undefined, head, view).item).toEqual(head);
+    // 행 값을 모두 비우면 옛 값이 남지 않는다
+    expect(itemOfStoreDoc({ ...d, values: {} }, undefined, head, view).item.body).not.toHaveProperty("row");
   });
   it("메모리: 책이 범위, 새 행은 위 책의 행 종류로 메모리 항목이 되고 만든 때는 만든 때 칸에도 든다", () => {
     const book: ItemOut = { id: "m0", kind: "memory-book", line: "메모리", body: { intro: "소개", revision: 1, fields: [field("상태", "select"), { ...field("만든 때", "created_time") }], rowKind: "memory" }, scope: "m0" };

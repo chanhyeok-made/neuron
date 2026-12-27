@@ -34,8 +34,9 @@ export function projectsOfRows(rows: readonly ListRow[]): ProjectRecord[] {
     const kind = !k ? {} : k === SHELF_KIND ? { kind: "shelf" as const } : { kindError: `종류 "${k}"를 몰라요(비우거나 "${SHELF_KIND}"·"${BUNDLE_KIND}")` };
     const rv = receivesOf(String(r.values[PROJECT_LIST_FIELDS.receives] ?? ""));
     const receives = rv.ok ? { ...(rv.receives.length ? { receives: rv.receives } : {}), ...(rv.excludes?.length ? { excludes: rv.excludes } : {}), ...(rv.bundles?.length ? { bundles: rv.bundles } : {}) } : { receivesError: rv.error };
+    const skills = [...new Set(String(r.values[PROJECT_LIST_FIELDS.skills] ?? "").split(/[\s,]+/).filter(Boolean))];
     // 그리기(걸음 4 스위치): 비거나 "지금"이면 기본(지금 원천), 모르는 값은 까닭만 싣는다(조용히 지금 길로 넘어가지 않게 prepare가 시작 글에 알린다)
-    return home ? [{ id: r.id, name: r.title.trim(), home, ...(repo ? { repo } : {}), ...(number ? { number } : {}), ...(reads.length ? { reads } : {}), ...grants, ...kind, ...receives }] : [];
+    return home ? [{ id: r.id, name: r.title.trim(), home, ...(repo ? { repo } : {}), ...(number ? { number } : {}), ...(reads.length ? { reads } : {}), ...grants, ...kind, ...receives, ...(skills.length ? { skills } : {}) }] : [];
   });
 }
 
@@ -137,6 +138,13 @@ export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST,
         const f = await ensureText(name);
         if (!f.ok) return f;
         const r = await write.set(id, { [name]: receivesFieldText(receives, excludes, bundles) });
+        return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
+      },
+      async setSkills(id: string, skills: readonly string[]) {
+        const name = PROJECT_LIST_FIELDS.skills;
+        const f = await ensureText(name);
+        if (!f.ok) return f;
+        const r = await write.set(id, { [name]: skills.join(", ") });
         return r.ok ? { ok: true as const } : { ok: false as const, error: `프로젝트 목록 행 ${id}의 "${name}"을 바꾸지 못했어요: ${r.error}` };
       },
     } : {}),

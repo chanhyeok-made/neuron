@@ -44,7 +44,7 @@ import { changeIntent, initLog, intentLog, type IntentRelation, seedLog } from "
 import type { FeedbackKind } from "./contracts/feedback";
 import { DNA_PRODUCT_TABLE, OWNER_HINT } from "./contracts/products";
 import { ownerAnswer, PRODUCTS_JSON } from "./directory";
-import { CANDIDATES_INDEX, parseCandidates, parseShelf, renderCandidates, renderShelf, renderUpstream, SHELF_DIR, SKILL_FILE, skillHead, upstreamVerdict } from "./contracts/skills";
+import { CANDIDATES_INDEX, parseCandidates, parseShelf, renderCandidates, renderShelf, renderUpstream, SHELF_DIR, SHELF_INDEX, SKILL_FILE, skillHead, upstreamVerdict } from "./contracts/skills";
 import { shelfUpstream } from "./setup/use-cases/skills-upstream";
 import { editProduct } from "./setup/use-cases/products";
 import { setWorklogTasks, setWorklogWaived } from "./setup/use-cases/worklog-tasks";
@@ -79,7 +79,7 @@ import { loadsReport } from "./setup/domain/context-bundle";
 import { DEFAULT_CONTEXT_BUDGET } from "./setup/domain/context";
 import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
-import { adoptLoose, BARE_INTENT, bareDeclaration, trackedCodeRoots, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
+import { adoptLoose, BARE_INTENT, bareDeclaration, trackedCodeRoots, changeSkills, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
 import { learnAdd, learnDrop, learnFind, learnMissed, learnParts, learnShelf, wordAdd } from "./setup/use-cases/learn";
 import { vocabOf, vocabText } from "./setup/domain/vocab";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
@@ -1842,6 +1842,28 @@ if (cmd === "render" && words[1] === "sync") {
   const verdicts = await runSelftest(checksOf(config), selftestPlaceFor(root, ownVersion(), join(tmpdir(), WORK_DIR), process.env, only), { launch: !has("no-launch") });
   console.log(has("json") ? JSON.stringify(verdicts, null, 2) : renderVerdicts(verdicts));
   process.exit(gather([verdictFindings(verdicts)]).blocks ? 1 : 0);
+} else if (cmd === "project" && sub === "skills") {
+  // "스킬" 칸(목록 행): project skills <프로젝트>는 지금 칸, 뒤에 이름을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 dna가). 선언 없는 자리는 이 칸으로 스킬을 받는다
+  const src = config.intent?.source ?? HOME_SOURCE;
+  const store = projectStoreFor(src, process.env);
+  if (!store?.all) fail([noKeySay(src, config.project.name)]);
+  const names = words.slice(3);
+  if (!arg) fail([`쓰는 법: ${DNA_CLI} project skills <프로젝트> [<스킬 이름>… | --clear]`]);
+  if (!names.length && !has("clear")) {
+    const all = await store!.all!();
+    if (!all.ok) fail([all.error]);
+    const p = projectAsked((all as Extract<typeof all, { ok: true }>).projects, arg!);
+    if (!p) fail([`프로젝트 목록에 "${arg}"가 없어요`]);
+    console.log(`${p!.name}의 "스킬": ${p!.skills?.join(", ") || "비었어요"}`);
+    process.exit(0);
+  }
+  const shelfFile = new URL(`../${SHELF_INDEX}`, import.meta.url);
+  const shelf = parseShelf(existsSync(shelfFile) ? readFileSync(shelfFile, "utf8") : null);
+  if (!shelf.ok) fail([shelf.error]);
+  const r = await changeSkills(store!, (shelf as Extract<typeof shelf, { ok: true }>).index, arg!, names);
+  if (!r.ok) fail([r.error, NO_FALLBACK]);
+  const ok = r as Extract<typeof r, { ok: true }>;
+  console.log(`${ok.project.name}의 "스킬"${ok.same ? "은 이미 그대로예요" : "을 바꿨어요"}: ${ok.project.skills?.join(", ") || "비었어요"}${ok.same ? "" : ". 그 자리의 다음 prepare부터 실려요(목록 사본은 10분, 바로 보려면 --fresh)"}`);
 } else if (cmd === "project" && sub === "fill") {
   // 빠진 필수 부분 채우기: 이 자리 프로젝트 DB(.dna)에 요구인데 없는 부분만 만든다(선언이 건 것·뺀 것은 두고). 그 자리의 원천 키로, 여러 번 돌려도 같다
   if (!declared.intent?.home) fail(["이 자리에 프로젝트 DB(intent.home)가 없어요"]);

@@ -136,7 +136,8 @@ export function itemOfStoreDoc(d: StoreDoc, up: ItemOut | undefined, before: Ite
     const memoryBook = before?.kind === MEMORY_BOOK_KIND;
     // 행 종류: 이미 둔 것, 없으면 데이터베이스가 될 때 받은 것(d.rows), 그것도 없으면 메모리 책은 memory·나머지는 일반 행
     const fields = d.fields ? { fields: d.fields.map(fieldOfDef), rowKind: (kept.rowKind as HeadRows | undefined) ?? headRowsOf(d.rows) ?? (memoryBook ? "memory" : "row") } : {};
-    const { body: _b, intro: _i, ...rest } = kept;
+    // row도 뺀다: 받은 값이 모두 비면 옛 행 값이 남지 않게
+    const { body: _b, intro: _i, row: _r, ...rest } = kept;
     const head = {
       ...rest, revision: d.revision, ...(memoryBook ? { intro: d.body } : { body: d.body }), ...fields, ...created,
       parent: d.parent, ...(Object.keys(d.values).length ? { row: d.values as Record<string, string | number> } : {}), ...(order !== undefined ? { order } : {}),

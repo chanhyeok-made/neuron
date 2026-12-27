@@ -5,7 +5,7 @@ import type { DnaConfig } from "../domain/config";
 import { PART_SCHEMAS } from "../domain/source-schema";
 import { bundlesOfRows, sourceProjects, projectsOfRows } from "../adapters/source-projects";
 import type { DocSource } from "../ports";
-import { adoptLoose, bareDeclaration, trackedCodeRoots, fillParts, ownedBy, withProjectId, withSourceProject } from "./project";
+import { adoptLoose, bareDeclaration, trackedCodeRoots, changeSkills, fillParts, ownedBy, withProjectId, withSourceProject } from "./project";
 
 const config = {
   project: { name: "demo" },
@@ -172,8 +172,8 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     expect(granted.config.project.grants).toEqual(grants);
     expect(bareDeclaration({ id: "P1", name: "demo", home: "H1", grants, grantsError: "틀림" }, source).project.grants).toBeUndefined();
   });
-  it("선언 없는 자리의 코드 뿌리: 추적하는 코드가 있는 맨 위 폴더만, 저장소가 아니면 빈 목록", async () => {
-    const out = ["entry/main.ts", "src/a/b.tsx", "src/c.ts", "test/x.test.ts", "docs/a.md", ".claude/hooks/h.js", "vite.config.ts", ""].join("\0");
+  it("선언 없는 자리의 코드 뿌리: 추적하는 코드가 있는 맨 위 폴더만(남의 사본 폴더 빼고), 저장소가 아니면 빈 목록", async () => {
+    const out = ["entry/main.ts", "src/a/b.tsx", "src/c.ts", "test/x.test.ts", "docs/a.md", ".claude/hooks/h.js", "vite.config.ts", "vendor/sdk/index.ts", ""].join("\0");
     const roots = await trackedCodeRoots({ run: async () => ({ ok: true, out }) });
     expect(roots).toEqual(["entry", "src", "test"]);
     expect(await trackedCodeRoots({ run: async () => ({ ok: false, out: "fatal: not a git repository" }) })).toEqual([]);
@@ -236,5 +236,35 @@ describe("빠진 필수 부분 알기·채우기", () => {
     const declared = { ...bare, worklog: { docs: { name: "작업 기록", id: "W0" } } } as DnaConfig;
     expect((await withSourceProject(s, declared)).missing).toEqual([]);
     expect(await fillParts(s, declared)).toEqual({ ok: true, added: [], say: "빠진 필수 부분이 없어요" });
+  });
+});
+
+/** 선언을 걷은 저장소도 스킬을 받는다(2026-12-27) */
+describe("프로젝트 목록의 스킬 칸", () => {
+  const shelf = { format: 1, skills: { hallmark: {}, unslop: {} } } as never;
+  const row = (skills: string) => ({ id: "P1", title: "demo", values: { ".dna": "H1", 스킬: skills } });
+
+  it("칸의 이름이 선언 없는 자리의 skills가 된다", () => {
+    const [p] = projectsOfRows([row("hallmark, unslop\nhallmark")]);
+    expect(bareDeclaration(p!, {} as never).skills).toEqual(["hallmark", "unslop"]);
+    expect(bareDeclaration(projectsOfRows([row("")])[0]!, {} as never)).not.toHaveProperty("skills");
+  });
+
+  it("선반에 없는 이름은 쓰지 않고, 맞는 이름은 칸을 통째로 바꾼다", async () => {
+    const sets: unknown[] = [];
+    const store = sourceProjects(listSource([row("hallmark")]), "L", undefined, { addFields: async () => ({ ok: true }), set: async (id: string, v: unknown) => { sets.push([id, v]); return { ok: true }; } } as never);
+    expect(await changeSkills(store, shelf, "demo", ["nope"])).toMatchObject({ ok: false });
+    expect(await changeSkills(store, shelf, "demo", ["hallmark"])).toMatchObject({ ok: true, same: true });
+    expect(sets).toEqual([]);
+    expect(await changeSkills(store, shelf, "demo", ["unslop", "hallmark"])).toMatchObject({ ok: true, same: false });
+    expect(sets).toEqual([["P1", { 스킬: "unslop, hallmark" }]]);
+  });
+});
+
+describe("선언 없는 자리의 시험 파일 꼴", () => {
+  it("코드 말마다의 시험 파일만 시험으로 센다", () => {
+    const re = new RegExp(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, {} as never).intent!.code!.test);
+    const all = ["a/x.test.ts", "a/x.spec.tsx", "Tests/AppTests.swift", "a/FooTest.kt", "a/x_test.go", "a/test_x.py", "tests/it.rs", "a/x.ts", "a/Latest.swift", "a/contest.go", "a/latest_x.py", "src/lib.rs"];
+    expect(all.filter((f) => re.test(f))).toEqual(["a/x.test.ts", "a/x.spec.tsx", "Tests/AppTests.swift", "a/FooTest.kt", "a/x_test.go", "a/test_x.py", "tests/it.rs"]);
   });
 });

@@ -11,7 +11,7 @@ import { type FloorPorts, floorPortsAt } from "./adapters";
 import { planFloor, runFloor } from "./use-cases/floor";
 
 export { FLOOR_FILE } from "./contract";
-export const FLOOR_USAGE = "dna-floor [--all] [--again] [--ci [--changed]] [--only <검사 id,…> | --except <검사 id,…>] [--report <파일>] [--plan]: 저장소 뿌리의 floor.json대로 검사를 돌려요. --all은 모든 검사를 고르고, --again은 같은 입력으로 지난번에 막힌 검사도 다시 돌리고(없으면 지난 실패를 바로 보여요), --ci는 통과 기록 없이 모든 검사를 돌리고(--changed를 함께 주면 바뀐 경로로 골라요), --only·--except는 검사를 여러 일(job)에 나눌 때 이 판이 맡을 검사를 정하고(맡은 검사의 앞 검사 after도 맡아요), --report는 검사별 결과를 그 파일에 JSON으로 써요. --plan은 돌리지 않고 같은 인자로 고를 검사를 JSON 한 줄로 내요(run이 비면 돌 것 없음, 통과 기록·needs는 보지 않아요)";
+export const FLOOR_USAGE = "neuron-floor [--all] [--again] [--ci [--changed]] [--only <검사 id,…> | --except <검사 id,…>] [--report <파일>] [--plan]: 저장소 뿌리의 floor.json대로 검사를 돌려요. --all은 모든 검사를 고르고, --again은 같은 입력으로 지난번에 막힌 검사도 다시 돌리고(없으면 지난 실패를 바로 보여요), --ci는 통과 기록 없이 모든 검사를 돌리고(--changed를 함께 주면 바뀐 경로로 골라요), --only·--except는 검사를 여러 일(job)에 나눌 때 이 판이 맡을 검사를 정하고(맡은 검사의 앞 검사 after도 맡아요), --report는 검사별 결과를 그 파일에 JSON으로 써요. --plan은 돌리지 않고 같은 인자로 고를 검사를 JSON 한 줄로 내요(run이 비면 돌 것 없음, 통과 기록·needs는 보지 않아요)";
 
 export type DoorIo = { out(text: string): void; err(line: string): void };
 

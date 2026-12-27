@@ -16,6 +16,8 @@ import { type Org, ORG } from "../../contracts/org";
 import { PLACE_DIR } from "../../contracts/place";
 import { DEFAULT_CODE_EXTS } from "../../intent/config";
 import type { Shell } from "../ports";
+import { missingSkills, type ShelfIndex } from "../../contracts/skills";
+import { projectAsked } from "../domain/shared-rules";
 
 export type AdoptResult = { claimed: string[]; unknown: string[]; failed: { ref: string; error: string }[] };
 
@@ -78,11 +80,38 @@ export async function fillParts(source: SourceStore, declared: DnaConfig, waive:
   return { ok: true, added, say: `빠진 필수 부분을 만들었어요: ${added.map((a) => `${a.part}(${a.ref})`).join(", ")}. 이 자리 지시 글에 바로 실으려면 \`${DNA_CLI} prepare --fresh\`` };
 }
 
+/**
+ * 선언 없는 자리의 시험 파일 꼴: 읽는 코드 말(DEFAULT_CODE_EXTS)마다 그 말의 관례. TypeScript 꼴만 두면 Swift 시험의 @intent가 시험이 아니라 구현으로 세어진다
+ * (앱 저장소가 선언을 걷고 "시험이 없어요"가 0에서 1로 늘었다, 2026-12-27)
+ */
+const BARE_TESTS = "(\\.(test|spec)\\.[jt]sx?|Tests?\\.(swift|kt)|_test\\.(go|py)|(^|/)test_[^/]*\\.py|(^|/)tests/.*\\.rs)$";
 /** 선언이 없는 자리의 사본 폴더와 코드 모양(코드 뿌리는 trackedCodeRoots가 준다). 사본은 자리 폴더 안에 둔다: 저장소 뿌리에 세운 파일이 저장소의 같은 이름 폴더와 섞이지 않게 */
-export const BARE_INTENT = { dir: `${PLACE_DIR}/intents`, code: { roots: [] as string[], test: "\\.test\\.(ts|tsx|js)$" } };
+export const BARE_INTENT = { dir: `${PLACE_DIR}/intents`, code: { roots: [] as string[], test: BARE_TESTS } };
 
 /**
- * 선언 없는 자리의 코드 뿌리: git이 추적하는 코드 파일이 있는 맨 위 폴더(점으로 시작하는 도구 폴더는 뺀다). 흔한 이름 목록으로 고르면 그 밖의 폴더가 조용히 빠져 저장소의 사실에서 읽는다.
+ * "스킬" 칸 바꾸기(유스케이스, project skills): 선반에 없는 이름이면 쓰기 전에 실패한다. 같으면 쓰지 않는다
+ * @intent principle:data.fail-loudly@1
+ */
+export async function changeSkills(store: ProjectStore, shelf: ShelfIndex, ask: string, names: readonly string[]): Promise<{ ok: true; project: ProjectRecord; same: boolean } | { ok: false; error: string }> {
+  const all = await store.all?.({ fresh: true });
+  if (!all) return { ok: false, error: "이 원천은 프로젝트 목록 전체를 주지 않아요" };
+  if (!all.ok) return all;
+  const project = projectAsked(all.projects, ask);
+  if (!project) return { ok: false, error: `프로젝트 목록에 "${ask}"가 없어요` };
+  const skills = [...new Set(names)];
+  const gone = missingSkills(skills, shelf);
+  if (gone.length) return { ok: false, error: `선반에 없는 스킬이에요: ${gone.join(", ")}(아무것도 바꾸지 않았어요, 이름은 \`${DNA_CLI} skills\`)` };
+  if (skills.join() === (project.skills ?? []).join()) return { ok: true, project, same: true };
+  if (!store.setSkills) return { ok: false, error: "이 자리의 프로젝트 목록은 칸을 고칠 수 없어요(쓰기 키 없음)" };
+  const w = await store.setSkills(project.id, skills);
+  return w.ok ? { ok: true, project: { ...project, skills }, same: false } : w;
+}
+
+/** 남의 코드 사본을 두는 관례의 폴더: 그 안의 @intent는 다른 저장소의 의도를 가리켜 "없는 의도" 오류가 된다(전화 대화 5aaeadb74ff8a366f153 차례 17, 2026-12-27) */
+const COPIED_ROOTS: readonly string[] = ["vendor", "third_party"];
+
+/**
+ * 선언 없는 자리의 코드 뿌리: git이 추적하는 코드 파일이 있는 맨 위 폴더(점으로 시작하는 도구 폴더와 남의 코드 사본 폴더 COPIED_ROOTS는 뺀다). 흔한 이름 목록으로 고르면 그 밖의 폴더가 조용히 빠져 저장소의 사실에서 읽는다.
  * git 저장소가 아니거나 코드가 없으면 빈 목록이다(저장소 없는 자리). 비워 두면 표시가 있어도 intent check가 0건으로 통과한다(전화 대화 3e4b6797770451ff844d 차례 8, 2026-12-26)
  * @intent principle:data.facts-only@3 principle:data.fail-loudly@1
  */
@@ -90,7 +119,7 @@ export async function trackedCodeRoots(shell: Shell): Promise<string[]> {
   const ls = await shell.run("git", ["ls-files", "-z"]);
   if (!ls.ok) return [];
   const code = ls.out.split("\0").filter((f) => f.includes("/") && !f.startsWith(".") && DEFAULT_CODE_EXTS.some((e) => f.endsWith(e)));
-  return [...new Set(code.map((f) => f.slice(0, f.indexOf("/"))))].sort();
+  return [...new Set(code.map((f) => f.slice(0, f.indexOf("/"))))].filter((d) => !COPIED_ROOTS.includes(d)).sort();
 }
 
 /**
@@ -103,7 +132,7 @@ export function bareDeclaration(project: ProjectRecord, source: DocSourceConfig,
   // 전역 원칙은 init이 쓰는 선언과 같은 목록(PRINCIPLE_DOCS)에서 싣는다(메타는 늘 실린다)
   // 받는 문서 칸이 틀리면 싣지 않는다(project-docs·project-key check가 그 칸을 틀렸다고 알린다)
   const grants = !project.grantsError && project.grants?.length ? { grants: project.grants } : {};
-  return { project: { name: project.name, id: project.id, ...grants }, bare: true, intent: { source, home: project.home, docs: [...PRINCIPLE_DOCS], ...BARE_INTENT, code: { ...BARE_INTENT.code, roots: [...roots] } }, ...(org.metrics ? { metrics: {} } : {}), ...(floor ? { floor } : {}) } as DnaConfig;
+  return { project: { name: project.name, id: project.id, ...grants }, bare: true, intent: { source, home: project.home, docs: [...PRINCIPLE_DOCS], ...BARE_INTENT, code: { ...BARE_INTENT.code, roots: [...roots] } }, ...(org.metrics ? { metrics: {} } : {}), ...(floor ? { floor } : {}), ...(project.skills?.length ? { skills: project.skills } : {}) } as DnaConfig;
 }
 
 /**

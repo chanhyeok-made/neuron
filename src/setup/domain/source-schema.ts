@@ -99,4 +99,5 @@ export const PROJECT_LIST_SCHEMA: readonly FieldDef[] = [
   { name: PROJECT_LIST_FIELDS.grants, type: "text" },
   { name: PROJECT_LIST_FIELDS.kind, type: "text" },
   { name: PROJECT_LIST_FIELDS.receives, type: "text" },
+  { name: PROJECT_LIST_FIELDS.skills, type: "text" },
 ];

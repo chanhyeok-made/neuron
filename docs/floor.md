@@ -7,7 +7,7 @@
 | 저장소 | 선언 | 문 |
 | --- | --- | --- |
 | dna를 쓰는 저장소 | `neuron.config.ts`의 `floor` 칸 | `node .neuron/neuron.mjs floor` |
-| dna를 쓰지 않는 저장소 | 저장소 뿌리의 `floor.json` | `npx --no-install dna-floor`(개발 의존 `<범위>/<제품>-floor`) |
+| dna를 쓰지 않는 저장소 | 저장소 뿌리의 `floor.json` | `npx --no-install neuron-floor`(개발 의존 `<범위>/<제품>-floor`) |
 
 dna를 쓰지 않는 저장소는 꾸러미를 받을 곳을 `.npmrc`에 손으로 적어요(dna를 쓰는 저장소는 dna가 같은 줄을 만들어요). 읽기 토큰은 환경 변수 `DNA_NPM_TOKEN`으로 줘요.
 
@@ -78,7 +78,7 @@ floor: {
 
 ## 돌리기
 
-두 문은 같은 낱말을 받아요(아래는 dna 문으로 적었어요. 제 문은 `dna floor` 자리에 `dna-floor`).
+두 문은 같은 낱말을 받아요(아래는 dna 문으로 적었어요. 제 문은 `dna floor` 자리에 `neuron-floor`).
 
 - `dna floor`: 바뀐 경로에 닿는 검사만 돌고, 같은 입력으로 통과한 검사는 건너뛰어요. 막히면 1로 끝나요.
   - 통과 기록은 검사마다 끝나는 대로 적어요. 판이 중간에 끊겨도(시간 초과 등) 이미 통과한 검사는 다음에 다시 돌지 않아요.
@@ -115,19 +115,19 @@ steps:
     env:
       DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}
   - run: npm rebuild && npm run --if-present prepare   # 설치 스크립트는 토큰 없는 단계에서
-  - run: node .neuron/neuron.mjs floor --ci     # dna를 쓰지 않으면: npx --no-install dna-floor --ci
+  - run: node .neuron/neuron.mjs floor --ci     # dna를 쓰지 않으면: npx --no-install neuron-floor --ci
     env:
-      DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}   # 실행기가 dna를 비공개 레지스트리에서 받는다(dna-floor로 부르면 빼요)
+      DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}   # 실행기가 dna를 비공개 레지스트리에서 받는다(neuron-floor로 부르면 빼요)
 ```
 
 - `fetch-depth: 2`면 PR에서 받은 합침 커밋의 첫 부모가 곧 기준 판이라, 열쇠도 받아 오기도 필요 없어요. `persist-credentials: false`여도 돼요.
 - `fetch-depth`를 1로 두면 기준 가지를 받아 와야 해서 checkout이 열쇠를 남겨 둬야 해요. 받지 못하면 짐작하지 않고 실패하고, `fetch-depth: 2`를 주라고 알려요.
-- `node .neuron/neuron.mjs floor`도 받는 단계예요. 실행기가 dna 꾸러미를 비공개 레지스트리에서 받아 띄우니, `dna check` 단계처럼 토큰을 줘요. 빼면 `E401`로 "받지 못했어요(인증)" 하며 실패해요. 깔린 `dna-floor`를 `npx --no-install`로 부르면 받지 않으니 토큰을 주지 않아요.
+- `node .neuron/neuron.mjs floor`도 받는 단계예요. 실행기가 dna 꾸러미를 비공개 레지스트리에서 받아 띄우니, `dna check` 단계처럼 토큰을 줘요. 빼면 `E401`로 "받지 못했어요(인증)" 하며 실패해요. 깔린 `neuron-floor`를 `npx --no-install`로 부르면 받지 않으니 토큰을 주지 않아요.
 - 받는 단계는 dna가 만드는 검사 워크플로와 같은 모양이에요. 토큰을 준 `npm ci`가 설치 스크립트까지 돌리면 모든 의존의 스크립트가 토큰을 읽어서, 받기는 `--ignore-scripts`로 하고 스크립트는 토큰 없는 `npm rebuild`로 돌려요.
 - 비공개 꾸러미를 일부러 받지 않는 저장소(dna를 `optionalDependencies`에 두고 `npm ci --omit=optional`로 까는 등)는 검사 바닥을 돌리는 일에서만 빼지 않고 받아요. 빼면 문이 없어요.
 - 돌리는 검사가 데이터베이스 같은 서비스를 쓰면 `floor --ci`는 그 서비스를 띄우는 일(job)에서 돌려요. 문을 둘로 나누지 않아요. 서비스 없는 일에서 돌리면 그 검사가 막혀요.
 - **어느 판으로 도나**: 두 길이 있어요. 아래 "CI에서 띄우는 두 길"을 봐요.
-- `npx`에는 `--no-install`을 붙여요. 공개 npm의 `dna`·`dna-floor`는 남의 꾸러미라, 깔리지 않았을 때 받아 오면 다른 것이 돌아요.
+- `npx`에는 `--no-install`을 붙여요. 공개 npm의 같은 이름은 우리 꾸러미가 아니라, 깔리지 않았을 때 받아 오면 다른 것이 돌 수 있어요.
 
 ## CI에서 띄우는 두 길
 
@@ -243,7 +243,7 @@ node .neuron/neuron.mjs floor --ci --changed --only test-seat --plan
 1. 지금 CI가 돌리는 검사 명령을 `run` 검사로 옮겨요. 각 검사에 `paths`를 적어요.
 2. CI의 검사 단계를 위의 문 하나(`--ci`)로 바꿔요.
 3. 원칙 하나를 세는 검사로 더해요. 옛 어긋남은 기준선이 되니 바로 켜도 돼요.
-4. dna를 쓰면 `dna apply`로 지시 글에 문 한 줄을 실어요(검사 바닥은 dna 0.408.0부터라 그보다 옛 판에서는 이 줄이 나오지 않아요). 에이전트는 올리기 전에 `dna floor`를 불러요. dna를 쓰지 않으면 그 저장소의 지시 글에 `npx --no-install dna-floor` 한 줄을 손으로 적어요.
+4. dna를 쓰면 `dna apply`로 지시 글에 문 한 줄을 실어요(검사 바닥은 dna 0.408.0부터라 그보다 옛 판에서는 이 줄이 나오지 않아요). 에이전트는 올리기 전에 `dna floor`를 불러요. dna를 쓰지 않으면 그 저장소의 지시 글에 `npx --no-install neuron-floor` 한 줄을 손으로 적어요.
 
 ## 없는 곳이 보이는 곳
 
