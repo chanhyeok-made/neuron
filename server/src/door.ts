@@ -10,6 +10,8 @@ import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX
 import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } from "../../src/contracts/context";
 import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, OPEN_ADD, OPEN_MARK, OWNER_MARK, type OwnerAt, ownerRefusal, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
+import { type CopyRow, itemCopy } from "./item-copy";
+import { itemHeads } from "./item-heads";
 import { lockItemWrites } from "./item-lock";
 import type { Written } from "./watch";
 import type { WireAnswer } from "../../src/contracts/source";
@@ -88,10 +90,7 @@ const canon = (v: unknown): unknown => Array.isArray(v) ? v.map(canon) : v && ty
 const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 export const hashKey = (raw: string) => createHash("sha256").update(raw).digest("hex");
 
-type Row = { id: string; kind: string; line: string; body: Record<string, unknown>; scope_id: string | null; rev: number };
-/** 항목 목록의 거르기(조직, 주면 그 종류만): listItems가 쓴다 */
-const ITEMS_WHERE = "from items where org_id = $1 and ($2::text[] is null or kind = any($2::text[]))";
-const kindsArgs = (c: { org: string }, kinds?: readonly string[]) => [c.org, kinds?.length ? [...kinds] : null];
+type Row = CopyRow;
 const itemOf = (r: Row): Item => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id, rev: r.rev });
 
 /**
@@ -146,7 +145,7 @@ const partEnd = (id: string) => { let h = 0x811c9dc5; for (let i = 0; i < id.len
 /** 항목 하나의 JSON 조각(listItems의 itemOf와 같은 칸 이름): Postgres가 짓는다 */
 const PIECE_SQL = "json_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', scope_id, 'rev', rev)::text";
 /**
- * 조직 항목 JSON 조각 모음: 조각을 (id, rev)로 두고, 새로 볼 때마다 조직의 (id, rev) 목록(작다)만 견주어 바뀐 행만 다시 받는다.
+ * 조직 항목 JSON 조각 모음: 조각을 (id, rev)로 두고, 새로 볼 때마다 조직의 (id, rev) 목록(item-heads.ts가 바뀐 묶음만 받는다)만 견주어 바뀐 행만 다시 받는다.
  * 항목을 쓰면 rev가 늘 오르니(쓰는 길 셋 모두 rev = rev + 1) 목록이 같으면 조각도 같다. 바뀐 기록 번호(seq)로 판을 잡으면 번호가 커밋 차례와
  * 어긋날 때(번호 10이 11보다 늦게 커밋) 10을 영영 놓친다(2026-12-15 #815의 빈틈): 행의 rev는 그렇지 않다.
  * 판이 바뀐 뒤 첫 부름이 10MB 전체를 다시 짓던 것(운영 05:23Z·05:40Z 1초 넘음)을 바뀐 행만 받게 줄인다. 같은 조직의 새로 보기는 한 줄로 서고,
@@ -262,22 +261,26 @@ const metered = (s: Sql, m: QueryMeter): Sql => ({
 
 const STORE_COLS = "id, kind, line, body, scope_id, rev";
 /**
- * 원천 읽기(op=read)가 몸의 길로 찾는 질의. 몸의 길은 저장 생성 칸(022)으로 찾는다: 앱 역할은 행 보안 아래라
+ * 원천 읽기(op=read)가 몸의 길로 찾는 조건. 몸의 길은 저장 생성 칸(022)으로 찾는다: 앱 역할은 행 보안 아래라
  * jsonb 함수(->>) 조건은 색인 조건이 못 되고 조직 항목을 모두 훑는다(운영 DB 로그 1줄 찾기 200~250ms, 2026-12-25).
- * 시험(floor.test)이 앱 역할로 이 질의의 계획을 본다
+ * 시험(floor.test)이 앱 역할로 이 조건의 계획을 본다. 여러 줄을 읽는 것은 줄 사본(item-copy.ts)으로 바뀐 줄만 받는다
  */
-export const STORE_READ_SQL = {
-  byRowId: `select ${STORE_COLS} from items where org_id = $1 and body_row_id = $2 and kind = any($3::text[])`,
-  byStoreIds: `select ${STORE_COLS} from items where org_id = $1 and ((id = any($2::text[]) and kind = any($3::text[])) or (body_row_id = any($2::text[]) and kind = any($4::text[])))`,
-  under: `select ${STORE_COLS} from items where org_id = $1 and kind = any($3::text[])
+export const STORE_READ_WHERE = {
+  byRowId: "org_id = $1 and body_row_id = $2 and kind = any($3::text[])",
+  byStoreIds: "org_id = $1 and ((id = any($2::text[]) and kind = any($3::text[])) or (body_row_id = any($2::text[]) and kind = any($4::text[])))",
+  under: `org_id = $1 and kind = any($3::text[])
              and (body_parent = $2 or body_doc = $2 or body_row_doc = $2 or (kind = $4 and scope_id = $2))`,
 } as const;
 
 export function door(sql: Sql, opts: DoorOpts = {}) {
+  /** 여러 줄을 본문째 읽는 길이 함께 쓰는 줄 사본: 바뀐 줄만 DB에서 받는다 */
+  const copy = itemCopy();
+  /** 조직 전체의 판 목록(항목 JSON 조각이 견준다): 바뀐 묶음만 DB에서 받는다 */
+  const heads = itemHeads();
   const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX, { of: itemsJsonChars, max: ITEMS_JSON_CACHE_CHARS });
   const pieces = itemPieces(async (org, ids) => asOrg(org, async (s) => ids
     ? { ids: [], rows: await s.query<{ id: string; kind: string; rev: number; j: string; scope: string | null }>(`select id, kind, rev, scope_id as scope, ${PIECE_SQL} as j from items where org_id = $1 and id = any($2::text[])`, [org, [...ids]]) }
-    : { ids: await s.query<{ id: string; rev: number }>("select id, rev from items where org_id = $1 order by id", [org]), rows: [] }));
+    : { ids: await heads.read(s, org, "org_id = $1", []), rows: [] }));
   /** 항목 목록 글 사본: 볼 수 있는 책(visible, 모두면 "*")과 종류로 나눈다. 부를 때(listItemsJson)와 데울 때(warmItems)가 같은 열쇠를 쓴다 */
   const itemsJsonOf = (org: string, now: Awaited<ReturnType<typeof pieces.fresh>>, kinds: readonly string[] | undefined, visible: "*" | readonly string[], see: ((id: string, scope: string | null) => boolean) | undefined) =>
     itemsJsonCache.get(JSON.stringify([org, [...(kinds ?? [])].sort(), visible]), String(now.gen), async () => { let text: string | undefined; return { get text() { return text ??= now.text(kinds, see); }, parts: now.parts(kinds, see) }; });
@@ -409,7 +412,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   };
   /** 책 하나의 수명 판정(GET lifecycle과 수명 쓸기가 같이 쓰는 한 곳). 책이 없으면 막고, 수명 항목이나 기억 행 몸이 틀리면 까닭과 함께 막는다 @intent principle:code.contain-failure@1 principle:data.fail-loudly@1 */
   const bookLife = async (s: Sql, org: string, book: string): Promise<({ ok: true } & LifecycleOut) | { ok: false; blocked: true; reason?: string }> => {
-    const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = $3)", [org, book, LIFECYCLE_ID]);
+    const rows = await copy.set(s, org, "org_id = $1 and (id = $2 or scope_id = $2 or id = $3)", [book, LIFECYCLE_ID]);
     const head = rows.find((r) => r.id === book && r.kind === MEMORY_BOOK_KIND);
     if (!head) return { ok: false, blocked: true } as const;
     const life = lifecycleNow(rows.find((r) => r.id === LIFECYCLE_ID && r.kind === LIFECYCLE_KIND));
@@ -764,7 +767,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         if (notOwner) throw new Refused(notOwner);
         // 책은 범위이기도 하다: 행의 버리기·고치기 제안이 이 범위의 정책 사슬(책 → 조직)을 찾는다. 이미 있으면(주인·위 범위를 정했으면) 두고, 없을 때만 조직 바로 아래에 둔다
         await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
-        const old = new Map((await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2 or id = any($3))", [c.org, book, rows.map((r) => r.id)])).map((r) => [r.id, r]));
+        const old = new Map((await copy.rows(s, c.org, "org_id = $1 and (id = $2 or scope_id = $2 or id = any($3))", [book, rows.map((r) => r.id)])).map((r) => [r.id, r]));
         // 이 길이 쓰지 않는 칸(문서 머리로 더한 제목·판·칸, 행 글·행 판)은 두고 이 길의 칸만 바꾼다: 다른 들이기가 더한 사실을 지우지 않는다
         const kept = (id: string) => old.get(id)?.body ?? {};
         const want: ItemIn[] = [
@@ -798,7 +801,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     async memorySection(c: Caller, book: string): Promise<({ ok: true; count: number } & ReturnType<typeof memoryIndex>) | { ok: false; blocked: true; reason?: string }> {
       const denied = memoryAccess(c, book);
       if (denied) return { ok: false, blocked: true, reason: denied };
-      const rows = await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book]));
+      const rows = await asOrg(c.org, (s) => copy.set(s, c.org, "org_id = $1 and (id = $2 or scope_id = $2)", [book]));
       const head = rows.find((r) => r.id === book && r.kind === MEMORY_BOOK_KIND);
       // 번호 책은 첫 사실을 쓸 때 생긴다: 아직 없으면 빈 책이다(띄우는 쪽이 처음 만난 상대마다 막히지 않게)
       if (!head) return isNumberBook(book) ? { ok: true, count: 0, ...memoryIndex("", []) } : { ok: false, blocked: true };
@@ -822,7 +825,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         await lockItemWrites(s, c.org);
         const notOwner = refusedAt(c, book, await bookOwnerDenied(s, c, book));
         if (notOwner) return { ok: false, blocked: true, reason: notOwner } as const;
-        const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and (id = $2 or scope_id = $2)", [c.org, book]);
+        const rows = await copy.set(s, c.org, "org_id = $1 and (id = $2 or scope_id = $2)", [book]);
         const head = rows.find((r) => r.id === book);
         if (head && head.kind !== MEMORY_BOOK_KIND) return { ok: false, blocked: true, reason: `id ${book}는 메모리 책이 아니에요` } as const;
         const mem = rows.filter((r) => r.kind === MEMORY_KIND && r.scope_id === book);
@@ -892,7 +895,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const denied = memoryAccess(c, book);
       if (denied) return { ok: false, blocked: true, reason: denied };
       return asOrg(c.org, async (s) => {
-        const rows = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and scope_id = $2 and kind = $3", [c.org, book, CONTEXT_KIND]);
+        const rows = await copy.set(s, c.org, "org_id = $1 and scope_id = $2 and kind = $3", [book, CONTEXT_KIND]);
         const [{ now }] = await s.query<{ now: string }>("select to_char(now() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as now") as [{ now: string }];
         const lines = rows.map((r) => ({ id: r.id, line: r.line, at: String((r.body as { at?: unknown }).at ?? "") }));
         return { ok: true, count: lines.length, ...recentContext(lines, now) } as const;
@@ -991,21 +994,21 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           item: (id) => one(`select ${cols} from items where org_id = $1 and id = $2`, [c.org, id]),
           // 원천 id: 항목 id 그대로가 먼저, 아니면 의도 항목의 원천 행 id(몸의 row.id)
           byStoreId: async (id) => (await one(`select ${cols} from items where org_id = $1 and id = $2 and kind = any($3::text[])`, [c.org, id, DOC_ITEM_KINDS]))
-            ?? one(STORE_READ_SQL.byRowId, [c.org, id, INTENT_ITEM_KINDS]),
-          itemsOf: async (ids) => (ids.length ? out(await s.query<Row>(`select ${cols} from items where org_id = $1 and id = any($2::text[])`, [c.org, [...ids]])) : []),
+            ?? one(`select ${cols} from items where ${STORE_READ_WHERE.byRowId}`, [c.org, id, INTENT_ITEM_KINDS]),
+          itemsOf: async (ids) => (ids.length ? out(await copy.rows(s, c.org, "org_id = $1 and id = any($2::text[])", [[...ids]])) : []),
           byStoreIds: async (ids) => {
             if (!ids.length) return [];
-            const rows = out(await s.query<Row>(
-              STORE_READ_SQL.byStoreIds,
-              [c.org, [...ids], DOC_ITEM_KINDS, INTENT_ITEM_KINDS]));
+            const rows = out(await copy.rows(s, c.org,
+              STORE_READ_WHERE.byStoreIds,
+              [[...ids], DOC_ITEM_KINDS, INTENT_ITEM_KINDS]));
             // byStoreId와 같은 차례: 항목 id가 맞는 것이 먼저, 아니면 의도 항목의 원천 행 id
             const byId = new Map(rows.filter((r) => DOC_ITEM_KINDS.includes(r.kind)).map((r) => [r.id, r] as const));
             const byRow = new Map(rows.filter((r) => INTENT_ITEM_KINDS.includes(r.kind)).map((r) => [(r.body as { row?: { id?: string } } | null)?.row?.id, r] as const));
             return ids.flatMap((id) => { const r = byId.get(id) ?? byRow.get(id); return r ? [r] : []; });
           },
-          under: async (parent) => out(await s.query<Row>(
-            STORE_READ_SQL.under, [c.org, parent, DOC_ITEM_KINDS, MEMORY_KIND])),
-          docs: async () => out(await s.query<Row>(`select ${cols} from items where org_id = $1 and kind = any($2::text[])`, [c.org, DOC_ITEM_KINDS])),
+          under: async (parent) => out(await copy.set(s, c.org,
+            STORE_READ_WHERE.under, [parent, DOC_ITEM_KINDS, MEMORY_KIND])),
+          docs: async () => out(await copy.set(s, c.org, "org_id = $1 and kind = any($2::text[])", [DOC_ITEM_KINDS])),
           links: async (from) => {
             if (!from.length) return [];
             const rows = await s.query<{ from_id: string; name: string; to_id: string; to_rev: number | null }>(`select from_id, name, to_id, to_rev from links where org_id = $1 and from_id = any($2::text[]) order by from_id, ${LINK_RANK}`, [c.org, [...from]]);
@@ -1047,13 +1050,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const see = sees(c);
       return asOrg(c.org, async (s) => {
         const out = (rows: readonly Row[]): ItemOut[] => rows.filter((r) => see(r.id, r.scope_id)).map((r) => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id }));
-        const byIds = async (ids: readonly string[]) => (ids.length ? out(await s.query<Row>(`select ${STORE_COLS} from items where org_id = $1 and id = any($2::text[]) and kind = any($3::text[])`, [c.org, ids, docKinds])) : []);
+        const byIds = async (ids: readonly string[]) => (ids.length ? out(await copy.rows(s, c.org, "org_id = $1 and id = any($2::text[]) and kind = any($3::text[])", [ids, docKinds])) : []);
         const items = new Map((await byIds([...new Set([...refs, ...heads])])).map((i) => [i.id, i]));
         const linked: string[] = [], targets = new Set<string>();
         for (const ref of new Set(refs)) {
           const kind = (items.get(ref)?.body as DocHeadBody | undefined)?.rowKind;
           if (!kind) continue;
-          for (const r of out(await s.query<Row>(STORE_READ_SQL.under, [c.org, ref, docKinds, MEMORY_KIND])).filter((i) => isRowOf(ref, kind, i))) {
+          for (const r of out(await copy.set(s, c.org, STORE_READ_WHERE.under, [ref, docKinds, MEMORY_KIND])).filter((i) => isRowOf(ref, kind, i))) {
             items.set(r.id, r);
             if (kind === "memory") for (const t of memoryTargets(r)) targets.add(t);
             else if (kind !== "doc") linked.push(r.id);
@@ -1389,7 +1392,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     /** 항목 모두(몸까지). kinds를 주면 그 종류만(자리가 시작 때 훅 항목만 받는다, 걸음 6c) */
     async listItems(c: Caller, kinds?: readonly string[]): Promise<Item[]> {
       const see = sees(c);
-      return (await asOrg(c.org, (s) => s.query<Row>(`select id, kind, line, body, scope_id, rev ${ITEMS_WHERE} order by id`, kindsArgs(c, kinds)))).filter((r) => see(r.id, r.scope_id)).map(itemOf);
+      return (await asOrg(c.org, (s) => copy.set(s, c.org, "org_id = $1 and ($2::text[] is null or kind = any($2::text[]))", [kinds?.length ? [...kinds] : null]))).filter((r) => see(r.id, r.scope_id)).map(itemOf);
     },
     /**
      * listItems와 같은 항목 목록을 JSON 글(배열)로: 조각은 Postgres가 짓고(itemPieces, 바뀐 행만), 잇기는 판마다 한 번(글은 부를 때, 조각은 늘). 조직 항목은 10MB까지 커서, 행마다 몸을 JS로 풀고 다시 묶으면

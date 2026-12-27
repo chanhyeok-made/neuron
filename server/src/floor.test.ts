@@ -1,6 +1,6 @@
 /** 바닥의 DB 막음: 행 보안이 조직 하나만 보게 하고, 모든 표가 그 아래에 있다 @intent principle:meta.check-over-memory@1 */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { door, STORE_READ_SQL } from "./door";
+import { door, STORE_READ_WHERE } from "./door";
 import { migrate } from "./migrate";
 import type { Sql } from "./ports";
 import { ENGINES } from "../scenarios/engines";
@@ -104,7 +104,7 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
       ["byStoreIds", ["org-a", ["r1", "d1"], ["doc"], ["rule"]]],
       ["under", ["org-a", "d1", ["doc"], "memory"]],
     ] as const)("%s: 몸의 길이 거름이 아니라 색인 조건이다", async (name, params) => {
-      const plan = await planOf(STORE_READ_SQL[name], [...params]);
+      const plan = await planOf(`select id from items where ${STORE_READ_WHERE[name]}`, [...params]);
       expect(plan).toMatch(/Index Cond: .*body_(row_id|parent|doc|row_doc)/);
     });
   });
