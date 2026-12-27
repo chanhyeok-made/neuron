@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { IntentConfig } from "../../intent/config";
 import { COPY_LIST, copyListOf, dnaCopies } from "../domain/copy";
 import type { Files } from "../ports";
-import { checkIntents } from "./intent";
+import { checkIntents, intentImpact } from "./intent";
 
 const filesOf = (m: Record<string, string>): Files => ({
   read: (p) => m[p] ?? null,
@@ -44,5 +44,16 @@ describe("사본의 표시", () => {
     const lonely = (cfg: typeof c) => checkIntents(cfg, files).findings.filter((f) => f.code === "no-impl").map((f) => f.intent).sort();
     expect(lonely({ ...c, shelves })).toEqual(["rule:mine.lonely"]);
     expect(lonely(c)).toEqual(["rule:mine.lonely", "rule:shelf.kept"]);
+  });
+});
+
+describe("의도가 바뀌면 닿는 곳", () => {
+  it("사본에 없는 id는 닿는 곳이 없다고 답하지 않고 null이다: 코드가 그 id를 표시로 적었어도", () => {
+    const files = filesOf({
+      ".dna/intents/mine.md": "## 규칙\n\n### 있음\n`rule:mine.here` · 판 1\n",
+      "apps/own.ts": `/** ${AT} rule:mine.nope@1 */\nexport const y = 1;\n`,
+    });
+    expect(intentImpact(c, files, "rule:mine.nope")).toBeNull();
+    expect(intentImpact(c, files, "rule:mine.here")).toContain("의도 1");
   });
 });

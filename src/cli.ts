@@ -1814,7 +1814,9 @@ if (cmd === "render" && words[1] === "sync") {
   if (!t) fail([`의도 ${arg}가 사본(${config.intent.dir})에 없어요`]);
   console.log(t);
 } else if (cmd === "intent" && sub === "impact" && arg && config.intent) {
-  console.log(intentImpact(config.intent, ports.files, arg));
+  const t = intentImpact(config.intent, ports.files, arg);
+  if (!t) fail([`의도 ${arg}가 사본(${config.intent.dir})에 없어요`]);
+  console.log(t);
 } else if (cmd === "intent" && sub === "check" && config.intent) {
   const r = checkIntents(config.intent, ports.files);
   for (const p of r.problems) console.error(`오류 ${p}`);

@@ -89,8 +89,13 @@ export function revsOf(c: IntentConfig | undefined, files: Files): Map<string, n
 /** 의도 하나의 전문(색인으로 실린 원칙을 읽을 때): 사본에서 글·관계·속성과 아래 마디의 한 줄. 없으면 null(.dna/agent.mjs show와 같은 함수) */
 export const intentShow = (c: IntentConfig, files: Files, id: string): string | null => intentShowOf(read(c, files).intents, id, SHOW_COMMAND);
 
-export function intentImpact(c: IntentConfig, files: Files, id: string): string {
+/**
+ * 의도 하나가 바뀌면 닿는 곳. 사본에 없는 id면 null(intentShow와 같다): "의도 0"은 기대는 곳이 없다는 답이라, 없는 id를 그렇게 답하면 잘못 적은 id가 고쳐도 되는 것으로 읽힌다
+ * @intent principle:data.fail-loudly@1
+ */
+export function intentImpact(c: IntentConfig, files: Files, id: string): string | null {
   const { intents, marks } = read(c, files);
+  if (!intents.some((x) => x.id === id)) return null;
   return renderImpact(impact(intents, marks, id), id);
 }
 
