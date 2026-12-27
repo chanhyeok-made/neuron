@@ -421,6 +421,15 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     spawnSync(process.execPath, [join(home, ".dna", "dispatch.mjs"), "codex", "PostToolUse"], { cwd: a, env: { ...env, NODE_OPTIONS: `--require ${counter}` }, input: JSON.stringify({ session_id: "inline-codex", cwd: a, hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Update File: x.ts\n*** End Patch" } }), encoding: "utf8" });
     expect(judges(), "Codex 고치기").toEqual(["edit"]);
     expect(readFileSync(every, "utf8").split("\n").filter(Boolean).map((l) => l.replace(/^\S*\//, "")), "Codex 고치기").toEqual(["dispatch.mjs codex PostToolUse"]);
+    // Codex에서도 고치기만이 아니라 Bash 뒤와 끝의 판정이 Claude와 같게 모두 돈다. 떼어 띄운 async 판정(tool·stop)은 디스패처가 끝난 뒤 적히므로 기다려 본다
+    for (const [event, want, input] of [
+      ["PostToolUse", ["tool"], { tool_name: "Bash", tool_input: { command: "ls" } }],
+      ["Stop", ["end", "learn", "paths", "said", "stop"], { stop_hook_active: false }],
+    ] as const) {
+      rmSync(spool, { force: true });
+      spawnSync(process.execPath, [join(home, ".dna", "dispatch.mjs"), "codex", event], { cwd: a, env, input: JSON.stringify({ session_id: "inline-codex", cwd: a, hook_event_name: event, ...input }), encoding: "utf8" });
+      await expect.poll(judges, { timeout: 10_000, message: "Codex " + event }).toEqual(want);
+    }
     // 세션 프록시가 있으면 입구가 스스로 한 번 다시 뜬다(PROXY_RESPAWN): 같은 프로세스에서 불렸어도 넘겨받은 훅 입력을 그 자식에게 넘겨 판정이 그대로 돈다
     rmSync(spool, { force: true });
     spawnSync("sh", ["-c", cmd("PostToolUse", false)], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, HTTPS_PROXY: "http://127.0.0.1:9" }, input: JSON.stringify({ session_id: "proxy", cwd: a, tool_name: "Edit", tool_input: { file_path: join(a, "x.ts") } }), encoding: "utf8" });
