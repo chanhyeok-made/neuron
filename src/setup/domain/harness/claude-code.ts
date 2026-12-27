@@ -160,23 +160,26 @@ export const CLAUDE_ALWAYS_EVENTS: readonly string[] = [CLAUDE_EVENTS["session-s
  * 사용자 설정(user)에 이미 있는 dna 줄의 matcher 합을 단다. 고를 훅이 없는 줄은 달지 않는다. 늘 띄우는 때(always)는 표와 상관없이 모두 매치("*")다.
  * 합은 맨 바깥 "|"로 나눈 갈래를 이미 단 줄 먼저 겹침 없이 잇고(자리마다 다시 달아도 글이 같고 늘지 않게), 빈 matcher·"*"·".*"가 하나라도 있으면 "*"다. 사용자 설정의 dna 줄 가운데 matcher 없는 줄(DEVICE_DISPATCH_REV 27까지와 클라우드 씨앗이 단 것)은
  * 합에서 뺀다: 넣으면 늘 모두 매치로 남는다. 옛 판 자리가 다시 달면 모두 매치로 돌아가는데, 그건 지금까지와 같은 값이라 잃는 훅은 없다.
+ * 이미 단 줄의 "*"는 이 기기에 적힌 다른 자리들의 훅 표(others)를 알면 물려받지 않고 그 표들에서 다시 셈한다: 물려받기만 하면 한 번 든 "*"가 그 훅이 좁아진 뒤에도 남아 도구마다 node가 떴다
+ * (2026-12-27, 전화 대화 27e3e52d7a07edcd3519 차례 2). 자리 목록이나 표를 못 읽어 모르면(others null) 그대로 물려받는다(훅을 잃지 않는 쪽). 좁은 갈래는 늘 물려받는다(목록에 없는 자리의 것일 수 있다).
  * 까닭: 줄마다 matcher가 없어 도구 한 번에 디스패처 node가 4개(Pre·Post × 기다림·async) 떴다(2026-12-23 Mac 재기, 전화 대화 8eb4f61abf17de483aea 차례 27, 설계 8c8464b4 걸음 6a)
  * @intent principle:meta.fix-at-source@1
  */
-export function claudeDeviceLinesOf(events: readonly string[], always: readonly string[], table: unknown, user: unknown): { event: string; bg: boolean; matcher: string }[] {
+export function claudeDeviceLinesOf(events: readonly string[], always: readonly string[], table: unknown, user: unknown, others: readonly unknown[] | null): { event: string; bg: boolean; matcher: string }[] {
   type G = { matcher?: unknown; hooks?: unknown };
   const groupsOf = (s: unknown, event: string): G[] => { const h = s && typeof s === "object" ? (s as { hooks?: unknown }).hooks : undefined; const g = h && typeof h === "object" ? (h as Record<string, unknown>)[event] : undefined; return Array.isArray(g) ? (g as G[]).filter((x) => x && typeof x === "object") : []; };
   const cmds = (g: G) => (Array.isArray(g.hooks) ? (g.hooks as { type?: unknown; command?: unknown; async?: unknown }[]).filter((h) => h && typeof h.command === "string") : []);
   // matcher를 맨 바깥 "|"로 나눈다(괄호·대괄호 안과 \\ 뒤는 나누지 않는다): ^(?:a|b)$는 a와 b의 합이라 나눠 합쳐도 뜻이 같다
   const alts = (m: string): string[] => { const out: string[] = []; let d = 0, cur = ""; for (let i = 0; i < m.length; i++) { const c = m[i]!; if (c === "\\") { cur += c + (m[i + 1] ?? ""); i++; continue; } if (c === "(" || c === "[") d++; else if ((c === ")" || c === "]") && d > 0) d--; if (c === "|" && d === 0) { out.push(cur); cur = ""; } else cur += c; } out.push(cur); return out.map((x) => x.trim()).filter((x) => x !== ""); };
+  const wide = (m: string) => m === "" || m === "*" || m === ".*";
   const lines: { event: string; bg: boolean; matcher: string }[] = [];
   for (const event of events) for (const bg of [false, true]) {
     if (always.includes(event)) { lines.push({ event, bg, matcher: "*" }); continue; }
     const ms: string[] = [];
-    for (const g of groupsOf(user, event)) if (typeof g.matcher === "string" && cmds(g).some((h) => String(h.command).includes("# dna-hoist-dispatch") && !!h.async === bg)) ms.push(g.matcher.trim());
-    for (const g of groupsOf(table, event)) if (cmds(g).some((h) => h.type === "command" && !!h.async === bg)) ms.push(typeof g.matcher === "string" ? g.matcher.trim() : "");
+    for (const g of groupsOf(user, event)) if (typeof g.matcher === "string" && cmds(g).some((h) => String(h.command).includes("# dna-hoist-dispatch") && !!h.async === bg) && !(others && wide(g.matcher.trim()))) ms.push(g.matcher.trim());
+    for (const t of [table, ...(others ?? [])]) for (const g of groupsOf(t, event)) if (cmds(g).some((h) => h.type === "command" && !!h.async === bg)) ms.push(typeof g.matcher === "string" ? g.matcher.trim() : "");
     if (!ms.length) continue;
-    const matcher = ms.some((m) => m === "" || m === "*" || m === ".*") ? "*" : [...new Set(ms.flatMap(alts))].join("|");
+    const matcher = ms.some(wide) ? "*" : [...new Set(ms.flatMap(alts))].join("|");
     lines.push({ event, bg, matcher });
   }
   return lines;
@@ -249,6 +252,15 @@ async function dispatch() {
   const o = mergeHookOutputs(event, outs);
   if (o) say(o);
 }
+// 이 기기에 적힌 다른 자리들의 Claude 훅 표. 목록에 이 자리가 없거나(적지 못했다) 목록·있는 표를 읽지 못하면 모르는 것이라 null이다. 표가 없는 자리는 Claude 훅이 없는 자리다
+function otherClaudeTables() {
+  if (C.execution?.version === 2) return null;
+  try {
+    const places = JSON.parse(read(placesFile()) ?? "null");
+    if (!Array.isArray(places) || !places.some((p) => p?.root === root)) return null;
+    return places.filter((p) => typeof p?.root === "string" && p.root !== root).map((p) => join(p.root, CLAUDE_CODE.repoHooks)).filter((f) => existsSync(f)).map((f) => JSON.parse(readFileSync(f, "utf8")));
+  } catch { return null; }
+}
 // Claude Code: 사용자 설정(기본 ~/.claude/settings.json, --to <파일>)에 기기 디스패처 부르기를 둔다. 읽기 전용 자리(Codex 클라우드의 ~/.claude 등)면 못 올린다
 async function hoistClaude(dispatcher) {
   if (!repoHooksOf(CLAUDE_CODE.repoHooks)) return { ok: false, why: "이 저장소에 Claude 훅이 없어요(" + CLAUDE_CODE.repoHooks + ")" };
@@ -259,7 +271,7 @@ async function hoistClaude(dispatcher) {
   try {
     mkdirSync(dirname(to), { recursive: true });
     // 줄마다 matcher를 단다(claudeDeviceLinesOf): 이 자리 훅 표와 이 기기에 이미 단 줄의 합이라, 같은 설정을 쓰는 다른 자리의 훅도 빠지지 않는다
-    writeFileSync(to, JSON.stringify(deviceSettingsOf(user, dispatcher, "claude-code", claudeDeviceLinesOf(C.claudeEvents, ${JSON.stringify(CLAUDE_ALWAYS_EVENTS)}, repoHooksOf(CLAUDE_CODE.repoHooks), user), ${DISPATCH_TIMEOUT}), null, 2) + "\\n");
+    writeFileSync(to, JSON.stringify(deviceSettingsOf(user, dispatcher, "claude-code", claudeDeviceLinesOf(C.claudeEvents, ${JSON.stringify(CLAUDE_ALWAYS_EVENTS)}, repoHooksOf(CLAUDE_CODE.repoHooks), user, otherClaudeTables()), ${DISPATCH_TIMEOUT}), null, 2) + "\\n");
   } catch (e) { return { ok: false, why: "사용자 설정에 쓰지 못했어요(" + (e?.code ?? e) + "): " + to }; }
   say("Claude 사용자 설정에 기기 디스패처를 달았어요: " + to + " → " + dispatcher);
   return { ok: true, sealed: [{ path: to, what: "claude-code 사용자 설정(${PRODUCT} 훅 줄)" }, { path: join(root, ${JSON.stringify(CLAUDE_LOCAL)}), what: "claude-code 지시 글(준비가 세움, 세션 안에서 다시 쓰지 않음)" }] };
@@ -270,7 +282,7 @@ function coverClaude() {
   const to = join(env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "settings.json");
   let user = null;
   try { user = JSON.parse(read(to) ?? "null"); } catch { return []; }
-  const want = claudeDeviceLinesOf(C.claudeEvents, ${JSON.stringify(CLAUDE_ALWAYS_EVENTS)}, repoHooksOf(CLAUDE_CODE.repoHooks), user), path = claudeUncovered(want, user);
+  const want = claudeDeviceLinesOf(C.claudeEvents, ${JSON.stringify(CLAUDE_ALWAYS_EVENTS)}, repoHooksOf(CLAUDE_CODE.repoHooks), user, null), path = claudeUncovered(want, user);
   if (path === null) return [];
   let note = "이 자리(" + root + ")의 도구 훅 일부가 Claude 사용자 설정의 ${PRODUCT} 줄에 없어 이 세션에는 돌지 않아요. ";
   try { writeFileSync(to, JSON.stringify(deviceSettingsOf(user, path, "claude-code", want, ${DISPATCH_TIMEOUT}), null, 2) + "\\n"); note += "줄을 다시 달았어요(다음 세션부터 돌아요): " + to; }

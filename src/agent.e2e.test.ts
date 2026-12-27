@@ -828,6 +828,19 @@ process.exit(2);
     expect((await r.run(["install-hooks"], null, isoEnv)).code).toBe(0);
     expect(readFileSync(dispatchAt, "utf8")).toBe(higher);
     writeFileSync(dispatchAt, real);
+    // 이미 단 모두 매치 줄은 이 기기의 다른 자리가 아직 바랄 때만 이어진다(자리 목록의 훅 표를 읽는다)
+    const isoSettings = join(iso, "claude", "settings.json"), isoPlaces = join(iso, "dna", "places.json"), other = join(iso, "other");
+    const preTool = () => JSON.parse(readFileSync(isoSettings, "utf8")).hooks.PreToolUse.find((g: { hooks: { async?: boolean }[] }) => !g.hooks[0]!.async);
+    const widen = () => { const u = JSON.parse(readFileSync(isoSettings, "utf8")); for (const g of u.hooks.PreToolUse) g.matcher = "*"; writeFileSync(isoSettings, JSON.stringify(u)); };
+    mkdirSync(join(other, ".claude"), { recursive: true });
+    writeFileSync(join(other, ".claude", "settings.local.json"), JSON.stringify({ hooks: { PreToolUse: [{ matcher: ".*", hooks: [{ type: "command", command: "x" }] }] } }));
+    writeFileSync(isoPlaces, JSON.stringify([...JSON.parse(readFileSync(isoPlaces, "utf8")), { root: other, project: "other" }]));
+    widen();
+    expect((await r.run(["install-hooks"], null, isoEnv)).code).toBe(0);
+    expect(preTool().matcher, "다른 자리가 아직 바란다").toBe("*");
+    rmSync(other, { recursive: true });
+    expect((await r.run(["install-hooks"], null, isoEnv)).code).toBe(0);
+    expect(preTool().matcher, "바라던 자리가 없어졌다").toBe("Edit|MultiEdit|Write|NotebookEdit");
     // 실패도 stdout 끝에 JSON 한 줄
     writeFileSync(join(iso, "claude", "settings.json"), "{");
     const broken = await r.run(["install-hooks", "--json"], null, isoEnv);
