@@ -8,17 +8,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { fileURLToPath } from "node:url";
+import { plainReader } from "./strip.mjs";
 
 const OWN = new URL("../", import.meta.url).href;
 const ownFile = (url) => url.startsWith(OWN) && !url.slice(OWN.length).includes("node_modules/");
 const outside = (url) => url.startsWith("file:") && !url.startsWith(OWN);
-
-/** 형을 지운다. node 22·24가 처음 부를 때 내는 "실험 기능" 알림 하나만 거른다(훅의 stderr는 사람과 모델이 읽는다) */
-function strip(source) {
-  const warn = process.emitWarning;
-  process.emitWarning = (w, ...rest) => (String(w).includes("stripTypeScriptTypes") ? undefined : warn.call(process, w, ...rest));
-  try { return nodeModule.stripTypeScriptTypes(source); } finally { process.emitWarning = warn; }
-}
 
 /** @param {{ tsconfig?: false }} options tsx에 줄 것: 선언을 데이터로 받으면(--declared) 일터의 tsconfig.json을 읽지 않는다 */
 export function load(options) {
@@ -30,6 +24,7 @@ export function load(options) {
   };
   // node 22.15 앞에는 같은 스레드 로더가 없다: 모두 tsx로 읽는다
   if (!nodeModule.registerHooks || !nodeModule.stripTypeScriptTypes) return attach();
+  const plain = plainReader();
   nodeModule.registerHooks({
     resolve(specifier, context, next) {
       const from = context.parentURL;
@@ -45,7 +40,7 @@ export function load(options) {
     load(url, context, next) {
       const path = url.replace(/[?#].*$/, "");
       if (!ownFile(path) || !path.endsWith(".ts")) return next(url, context);
-      return { format: "module", shortCircuit: true, source: strip(readFileSync(fileURLToPath(path), "utf8")) };
+      return { format: "module", shortCircuit: true, source: plain(decodeURIComponent(path.slice(OWN.length)), readFileSync(fileURLToPath(path), "utf8")) };
     },
   });
 }

@@ -31,3 +31,4 @@ server/web/dist/
 .agents/skills/hallmark/
 .agents/skills/unslop/
 .neuron/hook-shadow.json
+/dist/
