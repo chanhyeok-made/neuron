@@ -8,7 +8,7 @@
  * @intent principle:meta.check-over-memory@2 principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
 import { type FloorCheck, type FloorDecl, type FloorPlan, type FloorReport, type FloorScope, floorPaths, floorProblems } from "../contract";
-import { blocks, type CheckResult, type Hit, hitsIn, inputOf, judgeCount, judgeRun, matching, missingNeeds, renderFloor, reportOf, runOrder, scopeOf, selectChecks } from "../domain/floor";
+import { blocks, type CheckResult, type Hit, hitsIn, inputOf, judgeCount, judgeRun, matching, missingNeeds, renderFloor, reportOf, runOrder, scopeOf, selectChecks, selectors } from "../domain/floor";
 import type { FloorMemo, FloorPasses, FloorRepo, FloorRunner, FloorTree } from "../ports";
 
 /** report는 선언이 틀려 돌지 않았으면 없다(검사별 결과가 없다) */
@@ -67,6 +67,7 @@ export async function runFloor(decl: FloorDecl | undefined, ports: { repo: Floor
     try { ports.passes.put(id, memo); } catch (e) { unsaved ??= e instanceof Error ? e.message : String(e); }
   };
   const workFiles = ports.repo.work.files();
+  const picks = selectors(checks, { declared: decl!.always, unclaimed: decl!.unclaimed });
   const results: CheckResult[] = [];
   // 막혔거나 앞 검사 때문에 돌지 않은 검사: 그 뒤(after)에 도는 검사는 돌지 않는다
   const stopped = new Set<string>();
@@ -76,8 +77,9 @@ export async function runFloor(decl: FloorDecl | undefined, ports: { repo: Floor
     if (!chosen.has(id)) { results.push({ id, kind: "untouched" }); continue; }
     const before = (c.after ?? []).filter((a) => stopped.has(a));
     if (before.length) { results.push({ id, kind: "skipped", after: before }); stopped.add(id); put(id, null); continue; }
-    // 닿는 경로와 세는 파일은 따로 판정한다(한쪽의 빼기가 다른 쪽을 빼지 않게)
-    const touched = [...new Set([...matching(floorPaths(c), workFiles), ...(c.count ? matching(c.count.files, workFiles) : [])])];
+    // 입력은 이 검사를 고르게 하는 파일 모두(공용·끄는 검사·모르는 경로까지). 선언 파일은 넣지 않는다: 이 검사의 선언이 이미 입력에 있다.
+    // 고르는 경로와 세는 파일은 따로 판정한다(한쪽의 빼기가 다른 쪽을 빼지 않게)
+    const touched = [...new Set([...workFiles.filter(picks.get(id)!), ...(c.count ? matching(c.count.files, workFiles) : [])])];
     const digests = ports.repo.work.digest(touched);
     const key = ports.passes.hash(inputOf(id, c, touched.map((p) => [p, digests.get(p) ?? ""] as const), baseSha, ports.runner.env));
     const memo = passes[id];

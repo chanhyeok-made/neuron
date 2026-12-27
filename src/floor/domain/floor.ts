@@ -5,7 +5,7 @@
  * - 차례: after가 앞이고(선언 차례를 지키는 위상 정렬), 앞 검사가 막히거나 멈췄으면 돌지 않는다(skipped).
  * - 견주기: 기준 판에서 같은 선언으로 센 수가 기준선이다. 늘면 막고, 같거나 줄면 통과(줄면 내려간 기준선을 알린다). 기준 판이 없으면(첫 커밋 전) 견줄 것이 없어 통과하고 그렇다고 적는다.
  * - 준비 안 됨: needs에 적은 경로가 없거나 명령을 찾지 못했으면(셸의 126·127) 어긋남이 아니라 준비 안 됨이다. 막기는 같고, 글은 왜·근거·대신(어긋남의 까닭) 대신 무엇을 먼저 준비할지를 보인다
- * - 통과 적기: 검사의 입력(선언·닿는 파일의 지문·기준 판)이 지난 통과와 같으면 다시 돌지 않는다. 입력을 글 하나로 묶는 것은 여기, 지문을 내는 것은 어댑터
+ * - 통과 적기: 검사의 입력(선언·그 검사를 고르게 하는 파일의 지문·기준 판)이 지난 통과와 같으면 다시 돌지 않는다. 입력을 글 하나로 묶는 것은 여기, 지문을 내는 것은 어댑터
  * @intent principle:code.decisive-checks@1 principle:data.facts-only@3 principle:code.pure-largest@1 principle:meta.check-over-memory@2
  */
 import { ownsMatcher } from "../../contracts/owns";
@@ -32,30 +32,37 @@ export const matching = (globs: readonly string[], paths: readonly string[]): st
   return paths.filter(m);
 };
 
-/** 모르는 경로: quiet에 닿지 않고, 가져가는 검사(by, 없으면 모두)의 경로 어디에도 닿지 않는 바뀐 경로 */
-function unknownPaths(changed: readonly string[], u: NonNullable<FloorDecl["unclaimed"]>, touch: ReadonlyMap<string, (p: string) => boolean>): string[] {
-  const quiet = ownsMatcher(u.quiet ?? []);
-  const by = (u.by ?? [...touch.keys()]).map((id) => touch.get(id)!);
-  return changed.filter((p) => !quiet(p) && !by.some((t) => t(p)));
+type SelectRules = { declared?: readonly string[]; unclaimed?: FloorDecl["unclaimed"] };
+
+/**
+ * 검사마다 그 검사를 고르게 하는 경로인지(순수): 제 닿는 경로, 끄는 검사(with, 끌린 검사가 또 끈다)의 닿는 경로, 공용 파일(declared: 선언의 always),
+ * unclaimed가 있으면 모르는 경로(quiet에도, 가져가는 검사 by(없으면 모두)의 경로 어디에도 닿지 않는 경로).
+ * 고르기(selectChecks)와 통과 기록의 입력(runFloor)이 이 판정 하나를 쓴다: 따로 두면 고르게 한 파일이 입력에서 빠져 옛 통과를 다시 쓴다(대화 5df881e2bf5c84c280d2 차례 33)
+ */
+export function selectors(checks: Readonly<Record<string, FloorCheck>>, o: SelectRules = {}): ReadonlyMap<string, (path: string) => boolean> {
+  const ids = Object.keys(checks);
+  const touch = new Map(ids.map((id) => [id, ownsMatcher(floorPaths(checks[id]!))] as const));
+  const shared = ownsMatcher(o.declared ?? []);
+  const quiet = ownsMatcher(o.unclaimed?.quiet ?? []);
+  const by = (o.unclaimed?.by ?? ids).map((id) => touch.get(id)!);
+  const unknown = (p: string) => o.unclaimed !== undefined && !quiet(p) && !by.some((t) => t(p));
+  return new Map(ids.map((id) => {
+    const pulls = new Set([id]);
+    for (const x of pulls) for (const w of checks[x]!.with ?? []) if (touch.has(w)) pulls.add(w);
+    const own = [...pulls].map((x) => touch.get(x)!);
+    return [id, (p: string) => own.some((t) => t(p)) || shared(p) || unknown(p)] as const;
+  }));
 }
 
 /**
- * 바뀐 경로로 고른 검사(선언 차례): 닿는 경로에 닿는 바뀐 경로가 있으면, 고른 검사가 끄는 검사(with)도.
- * 늘 고르는 경로(always: 문이 더하는 선언 파일 · declared: 선언의 always)에 닿거나, unclaimed가 있고 모르는 경로(unknownPaths)가 바뀌었으면 모두.
+ * 바뀐 경로로 고른 검사(선언 차례): 그 검사를 고르게 하는 경로(selectors)가 하나라도 바뀌었으면. 선언 파일(always: 문이 더한다)이 바뀌었으면 모두.
  * always와 declared는 따로 판정한다: 선언의 빼기(!<제품>.config.ts 등)가 선언 파일을 빼지 않게(대화 56b67d4025c5ced44396 차례 4)
  */
-export function selectChecks(checks: Readonly<Record<string, FloorCheck>>, changed: readonly string[], o: { always?: readonly string[]; declared?: readonly string[]; unclaimed?: FloorDecl["unclaimed"] } = {}): string[] {
+export function selectChecks(checks: Readonly<Record<string, FloorCheck>>, changed: readonly string[], o: { always?: readonly string[] } & SelectRules = {}): string[] {
   const ids = Object.keys(checks);
-  if (matching(o.always ?? [], changed).length > 0 || matching(o.declared ?? [], changed).length > 0) return ids;
-  const touch = new Map(ids.map((id) => [id, ownsMatcher(floorPaths(checks[id]!))] as const));
-  if (o.unclaimed && unknownPaths(changed, o.unclaimed, touch).length > 0) return ids;
-  const chosen = new Set(ids.filter((id) => changed.some(touch.get(id)!)));
-  // 끌기: 고른 검사를 with에 적은 검사도 고른다(끌린 검사가 또 끈다, 더 늘지 않을 때까지)
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const id of ids) if (!chosen.has(id) && (checks[id]!.with ?? []).some((w) => chosen.has(w))) { chosen.add(id); grew = true; }
-  }
-  return ids.filter((id) => chosen.has(id));
+  if (matching(o.always ?? [], changed).length > 0) return ids;
+  const by = selectors(checks, o);
+  return ids.filter((id) => changed.some(by.get(id)!));
 }
 
 /**
@@ -94,7 +101,7 @@ export function judgeCount(now: number, base: number | null): CountVerdict {
   return now > base ? { kind: "grew", now, base } : now < base ? { kind: "lowered", now, base } : { kind: "held", now, base };
 }
 
-/** 검사 하나의 입력을 글 하나로(순수): 선언, 닿는 파일과 그 지문(경로 차례), 세는 검사는 기준 판까지, env를 적은 검사는 그 환경값까지(없으면 null). 어댑터가 이 글의 지문을 통과 기록에 적는다 */
+/** 검사 하나의 입력을 글 하나로(순수): 선언, 그 검사를 고르게 하는 파일과 그 지문(경로 차례), 세는 검사는 기준 판까지, env를 적은 검사는 그 환경값까지(없으면 null). 어댑터가 이 글의 지문을 통과 기록에 적는다 */
 export function inputOf(id: string, check: FloorCheck, files: readonly (readonly [string, string])[], base: string | null, env: (name: string) => string | null = () => null): string {
   const sorted = [...files].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   return JSON.stringify({ v: 1, id, check, files: sorted, ...(check.count || check.base ? { base } : {}), ...(check.run !== undefined && check.env ? { env: check.env.map((n) => [n, env(n)]) } : {}) });

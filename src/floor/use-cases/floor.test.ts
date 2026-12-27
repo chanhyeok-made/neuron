@@ -60,6 +60,21 @@ describe("검사 바닥 한 문", () => {
     delete env.SHARD;
     expect(await kind()).toBe("run");
   });
+  it("고르게 한 파일이 제 paths 밖(always·with·unclaimed)이어도 그 파일이 바뀌면 다시 돈다: 옛 통과를 다시 쓰지 않는다", async () => {
+    const lib: FloorCheck = { run: "lib", paths: ["lib/**"] };
+    const cases: [string, FloorDecl][] = [
+      ["runner.mjs", { checks: { lib, app: { run: "app", paths: ["app/**"] } }, always: ["runner.mjs"] }],
+      ["lib/a.ts", { checks: { lib, mid: { run: "mid", paths: ["mid/**"], with: ["lib"] }, app: { run: "app", paths: ["app/**"], with: ["mid"] } } }],
+      ["new/x.ts", { checks: { lib, app: { run: "app", paths: ["app/**"] } }, unclaimed: { select: "all" } }],
+    ];
+    for (const [file, d] of cases) {
+      const p = place({ "app/a.ts": "x", [file]: "1" }, {}, [file]);
+      const app = async () => (await runFloor(d, p.ports)).results.find((r) => r.id === "app")!.kind;
+      expect([file, await app(), await app()]).toEqual([file, "run", "cached"]);
+      p.work[file] = "2";
+      expect([file, await app()]).toEqual([file, "run"]);
+    }
+  });
   it("needs의 경로가 없으면 돌리지 않고 준비 안 됨으로 막는다: 어긋남의 까닭(왜·근거·대신) 대신 먼저 할 명령을 보이고, 통과로 적지 않는다", async () => {
     const d: FloorDecl = { checks: { tsc: { run: "tsc", paths: ["src/**"], needs: { node_modules: "npm ci" }, why: "형이 틀리면", instead: "고쳐요" } } };
     const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"]);
