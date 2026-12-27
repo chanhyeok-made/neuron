@@ -27,7 +27,7 @@ import { type StoreAt, storeSource, type StoreKeyInfo, type StoreSend } from "./
 import { partStore } from "./setup/adapters/part-store";
 export { PART_LABELS } from "./setup/adapters/part-store";
 import { storeAdmin, storePartWrites } from "./setup/adapters/store-setup";
-import { neuronAccessOf, neuronPrimaryOf, neuronStoreAtOf } from "./neuron-access";
+import { neuronAccessOf, neuronPrimaryOf, neuronScopeOf, neuronStoreAtOf } from "./neuron-access";
 import { githubUpstream } from "./setup/adapters/github-upstream";
 export { saidStoreAt } from "./setup/adapters/said-store";
 import { METRIC_SINK, wireSink } from "./metrics/adapters/wire-sink";
@@ -75,7 +75,7 @@ export { placesFailure } from "./setup/domain/trusted-places";
 import type { PlacesFailure } from "./contracts/places";
 import type { PlacesPorts } from "./setup/domain/trusted-places";
 export { NEURON_ADMIN_GUIDE } from "./neuron-access";
-export { declaredDocsFor, declaredStoreFor, homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, type SourcePrimary, type SourceSnapshots, sourceWrapped, sourceBlocked, useSourceBlocked, useSourcePrimary, useSourceSnapshots } from "./source-access";
+export { declaredDocsFor, declaredStoreFor, homeSourceOf, sourceAdminFor, sourceDocsFor, sourceFor, sourceKeyOf, sourceStoreFor, sweepSourceSnapshots, type SourcePrimary, type SourceSnapshots, sourceWrapped, sourceBlocked, useSourceBlocked, useSourcePrimary, useSourceSnapshots } from "./source-access";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -110,14 +110,13 @@ const neuronStoreAtFor = (env: Env, why?: string, keyEnv?: string) => neuronStor
 
 /**
  * 자리 prepare가 문서를 읽는 neuron(걸음 8 읽기 넘김): inner(재기 감싸개)를 neuron 읽기 바로 위에 두고, 그 위에 지금 원천과 같은 기기 사본 층을 씌운다
- * (neuron이 잠깐 막히면 지난 사본으로 연다). 사본 자리는 neuron 주소와 이 번호로 가른다: 같은 번호면 neuron이 보이는 것이 같다(확인표는 띄울 때마다 새로 받는다).
+ * (neuron이 잠깐 막히면 지난 사본으로 연다). 사본 자리는 neuron 주소와 neuronScopeOf로 가른다.
  * 읽은 문서는 지금 원천 포트처럼 시작 낭비 기록(START_LEDGER)에 남긴다
  */
 export function neuronSeatDocsFor(env: Env, inner: (d: DocSource) => DocSource = (d) => d): DocSource | { error: string } {
   const a = neuronAccessFor(env, "read");
   if ("error" in a) return a;
-  const number = env[assembly().phone.env.number];
-  const copied = snapshotted(inner(neuronSource(neuronGet(a.url, a.bearer))), a.url, number ? `number:${number}` : env[assembly().phone.env.assertionKey] ?? "", null);
+  const copied = snapshotted(inner(neuronSource(neuronGet(a.url, a.bearer))), a.url, neuronScopeOf(env), null);
   return ledgeredDocs(copied, env[START_LEDGER_ENV])!;
 }
 

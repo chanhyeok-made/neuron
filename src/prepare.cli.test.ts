@@ -4,7 +4,7 @@
  * @intent principle:data.fail-loudly@1
  */
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -37,7 +37,12 @@ describe("prepare의 실패 까닭", () => {
     writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
     writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${EXAMPLE_SOURCES.trusted[0]}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [] } };\n`);
     const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: "http://127.0.0.1:9", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", when: ["x"] }) };
+    // 쓰지 않은 사본 자리는 멈춘 prepare도 걷는다(대화 78e4d286a69150fa1664)
+    const idle = join(home, ".dna", "source", "aaaaaaaaaaaaaaa1");
+    mkdirSync(idle, { recursive: true });
+    utimesSync(idle, 1, 1);
     const r = spawnSync(process.execPath, [BIN, "prepare"], { cwd: repo, encoding: "utf8", env });
+    expect(existsSync(idle)).toBe(false);
     const lines = r.stderr.trim().split("\n");
     expect([r.status, lines[0]!.startsWith("적용 조건: x"), lines.at(-1)!.startsWith("지시 글을 세우지 못했어요"), lines.at(-1)!.includes("원천 키(DOCS_KEY)가 없어요"), r.stdout.includes("세우지 못했어요")]).toEqual([1, true, true, true, false]);
   }, 180_000);

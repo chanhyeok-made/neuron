@@ -12,6 +12,25 @@ import { DNA_CLI } from "../../contracts/cli-name";
 
 /** 기기 자리(DNA_HOME) 아래 원천 사본 자리 폴더: 그 아래 자리마다(snapshotSeed의 해시) 한 폴더. dna 명령의 사본과 세션 잇기의 메모리 사본이 함께 쓴다 */
 export const SNAPSHOT_DIR = "source";
+/**
+ * 이번 띄우기에만 쓰는 사본 자리의 표시: 번호가 없어 띄울 때마다 새것인 확인표 창구 열쇠로만 가른 자리는 다음 띄우기가 다시 찾을 수 없다.
+ * 한 띄우기의 걸음들(requires → prepare → 훅)은 나눠 쓰게 두되, 폴더 이름에 드러내 짧게 두고 걷는다. 가르는 이름(scope)이 ONCE_SCOPE로 시작하면 폴더 이름도 ONCE_DIR로 시작한다
+ */
+export const ONCE_SCOPE = "once:";
+export const ONCE_DIR = "once-";
+/** 걷는 중인 자리의 이름 앞머리: 이름부터 바꿔 다른 실행이 더 보지 않게 한 뒤 지운다(지우다 죽으면 다음 걷기가 마저 지운다) */
+export const SWEPT_DIR = "swept-";
+/** 쓰지 않은 사본 자리를 두는 동안: 번호·키로 가른 자리는 7일(며칠 쉰 번호도 원천이 막히면 지난 사본으로 연다), 이번 띄우기 자리는 1시간 */
+export const SNAPSHOT_KEEP = { named: 7 * 86_400_000, once: 3_600_000 } as const;
+/** 한 번에 걷는 자리 수: 쌓인 것이 많아도 띄우기를 늦추지 않고 여러 번에 나눠 걷는다(띄우기 하나가 만드는 자리는 많아야 몇 개다) */
+export const SWEEP_MAX = 20;
+/** 사본 자리 폴더 이름 → 쓰지 않은 채 두는 동안(ms). 사본 자리가 아니면(remote, 모르는 이름) null: 걷지 않는다 */
+export function snapshotKeepOf(name: string): number | null {
+  if (name.startsWith(SWEPT_DIR)) return 0;
+  const once = name.startsWith(ONCE_DIR);
+  if (!/^[0-9a-f]{16}$/.test(once ? name.slice(ONCE_DIR.length) : name)) return null;
+  return once ? SNAPSHOT_KEEP.once : SNAPSHOT_KEEP.named;
+}
 /** 막힘 기록 파일 이름(사본 자리마다 하나, 한 줄에 하나: 때 · 이 실행의 명령 · 문서 · 까닭(머리글·본문·부름마다 걸린 때)) */
 export const BLOCKED_LOG = "blocked.log";
 /** 막힘 기록 한 줄(순수, 세션 잇기 스크립트에도 옮겨 싣는다): at은 ISO 때, 칸은 탭으로, 까닭의 빈칸·줄바꿈은 한 칸으로 */

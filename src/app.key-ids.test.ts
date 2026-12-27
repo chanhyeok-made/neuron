@@ -3,11 +3,12 @@
  * 2026-11-13 이식 저장소 기록: 시작 훅 증거가 빠진 시도 하나는 prepare --hook이 프로젝트 목록을 읽다 429 세 번으로 멈춘 것(사본 자리가 시도마다 새로 생겨 비었다)
  * @intent principle:data.fail-loudly@1
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sourceDocsFor, useSourceSnapshots } from "./app";
+import { assembly } from "./assembly";
+import { neuronSeatDocsFor, sourceDocsFor, useSourceSnapshots } from "./app";
 import { KEY_IDS_ENV } from "./contracts/key-ids";
 import { snapshotPolicyOf, type StaleUse } from "./setup/domain/source-snapshot";
 
@@ -67,4 +68,23 @@ describe("원천 사본 자리: 띄운 쪽이 준 키 이름", () => {
     run();
     expect((await sourceDocsFor(S, attempt(51001, "mbd_a_DOCS_KEY"))!.read("list")).ok).toBe(true);
   }, 15_000);
+});
+
+describe("neuron 사본 자리: 번호와 확인표 창구 열쇠", () => {
+  it("번호가 있으면 창구 열쇠가 바뀌어도 한 자리이고, 번호가 없으면 이번 띄우기에만 쓰는 자리(once-)로 드러난다", async () => {
+    vi.stubGlobal("fetch", async () => { throw new TypeError("fetch failed"); });
+    const names = assembly().phone.env;
+    const read = async (seat: string, number?: string) => {
+      run();
+      const d = neuronSeatDocsFor({ [names.assertionUrl]: "http://127.0.0.1:9/assert", [names.assertionKey]: seat, ...(number ? { [names.number]: number } : {}) });
+      if ("error" in d) throw new Error(d.error);
+      await d.read("list").catch(() => null);
+    };
+    await read("seat-1", "00000000000000a1");
+    await read("seat-2", "00000000000000a1");
+    expect(readdirSync(dir)).toEqual([expect.stringMatching(/^[0-9a-f]{16}$/)]);
+    await read("seat-3");
+    expect(readdirSync(dir).filter((n) => n.startsWith("once-"))).toEqual([expect.stringMatching(/^once-[0-9a-f]{16}$/)]);
+    expect(readdirSync(dir)).toHaveLength(2);
+  }, 60_000);
 });

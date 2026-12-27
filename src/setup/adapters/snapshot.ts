@@ -15,7 +15,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BLOCKED_LOG, blockedLine, PAST_DEADLINE, type SnapshotPolicy, snapshotSeed, type StaleUse } from "../domain/source-snapshot";
+import { BLOCKED_LOG, blockedLine, ONCE_DIR, ONCE_SCOPE, PAST_DEADLINE, snapshotKeepOf, type SnapshotPolicy, snapshotSeed, type StaleUse, SWEEP_MAX, SWEPT_DIR } from "../domain/source-snapshot";
 import type { DocSource, ReadFailure, Remote } from "../ports";
 import type { DocStamp } from "../../contracts/source";
 import type { Result } from "../domain/source-schema";
@@ -240,9 +240,10 @@ export function snapshotDocs(inner: DocSource, store: SnapshotStore, policy: Sna
  * 사본 자리를 가르는 이름(원천 주소와 키마다): 키 글은 남기지 않는다.
  * 띄운 쪽이 그 키에 시도를 넘어 같은 이름(keyId, contracts/key-ids)을 주었으면 주소·키 대신 그 이름으로 가른다:
  * 창구 주소와 표는 시도마다 바뀌어, 그것으로 가르면 시도마다 새 자리가 되어 원천이 막힐 때 기댈 사본이 늘 없다(2026-11-13 대화 f2601768f9659125f5a4)
+ * 이번 띄우기에만 쓰는 이름(ONCE_SCOPE)은 폴더 이름에도 드러낸다(sweepSnapshots가 짧게 두고 걷는다)
  */
 export const snapshotScope = (origin: string, key: string, keyId: string | null = null) =>
-  createHash("sha256").update(snapshotSeed(origin, key, keyId)).digest("hex").slice(0, 16);
+  (keyId === null && key.startsWith(ONCE_SCOPE) ? ONCE_DIR : "") + createHash("sha256").update(snapshotSeed(origin, key, keyId)).digest("hex").slice(0, 16);
 
 /** 잠금을 잡은 실행이 죽었을 때 다른 실행이 잠금을 넘겨받기까지(원천 요청 시간 넘김 10초 × 다시 묻기 셋) */
 const LOCK_STALE = 35_000;
@@ -300,4 +301,41 @@ export function nodeSnapshots(dir: string): SnapshotStore {
       } catch { /* 남기지 못해도 띄우기는 이어 간다 */ }
     },
   };
+}
+
+/** 자리를 마지막으로 쓴 때: 폴더(파일을 만들고 바꾸고 잠글 때 바뀐다)와 그 안 파일(이어 쓰는 막힘 기록)의 고친 때 가운데 가장 늦은 것. 폴더가 이미 새것이면 안은 보지 않는다 */
+function lastUsed(dir: string, after: number): number {
+  let last = statSync(dir).mtimeMs;
+  if (last > after) return last;
+  for (const f of readdirSync(dir)) last = Math.max(last, statSync(join(dir, f)).mtimeMs);
+  return last;
+}
+
+/**
+ * 한동안 쓰지 않은 사본 자리를 걷는다(prepare가 끝날 때마다 max개까지, 두는 동안은 snapshotKeepOf). 걷은 수를 돌려준다.
+ * 쓰는 중인 자리는 잠금·쓰기가 방금 고친 때를 남겨 걸리지 않는다. 고르고 이름을 바꾸는 사이에 쓰기 시작했으면 이름을 되돌린다.
+ * 하나를 못 걷어도(다른 실행이 먼저 걷었다 등) 나머지는 걷고, 던지지 않는다.
+ * 2026-12-27: 걷는 곳이 없어 자리 하나에 3372개·9.0GB가 쌓였다(대화 78e4d286a69150fa1664)
+ * @intent principle:code.contain-failure@1
+ */
+export function sweepSnapshots(root: string, now = Date.now(), max = SWEEP_MAX): number {
+  let names: string[], swept = 0;
+  try { names = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { return 0; }
+  for (const name of names) {
+    if (swept >= max) break;
+    const keep = snapshotKeepOf(name);
+    if (keep === null) continue;
+    const dir = join(root, name);
+    try {
+      if (keep === 0) { rmSync(dir, { recursive: true, force: true }); swept++; continue; }
+      const after = now - keep;
+      if (lastUsed(dir, after) > after) continue;
+      const gone = join(root, `${SWEPT_DIR}${name}.${process.pid}`);
+      renameSync(dir, gone);
+      if (lastUsed(gone, after) > after) { renameSync(gone, dir); continue; }
+      rmSync(gone, { recursive: true, force: true });
+      swept++;
+    } catch { /* 이 자리는 다음 걷기에 다시 본다 */ }
+  }
+  return swept;
 }

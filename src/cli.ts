@@ -16,7 +16,7 @@ import { homedir, tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { outsideText, initTrailsAt, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, adoptFormerSetupKey, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, declaredDocsFor, declaredStoreFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
+import { outsideText, initTrailsAt, sweepSourceSnapshots, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, adoptFormerSetupKey, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, declaredDocsFor, declaredStoreFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
 import { AUDIT_DEFAULTS, renderAudit } from "./testaudit/domain/audit";
 import { checkFloorArgs, FLOOR_FILE, floorAt, floorOfText } from "./floor/door";
 import { publishAt, publishSay } from "./publish/door";
@@ -284,6 +284,8 @@ useSourceSnapshots({
   onStale: (s) => staleReads.push(s),
   onServed: (s) => { servedReads.set(s.id, Math.min(s.at, servedReads.get(s.id) ?? s.at)); if (s.checked) checkedReads.add(s.id); },
 });
+// 쓰지 않는 사본 자리는 prepare가 끝날 때 몇 개씩 걷는다(멈춰 끝나도: 실패가 이어지는 자리에도 쌓인다)
+if (words[0] === "prepare") process.on("exit", () => void sweepSourceSnapshots());
 // 사본으로 답한 것은 알린다(prepare는 지시 글 알림에 싣는다). stdout은 명령의 답(JSON 등)이라 stderr로
 process.on("exit", () => { if (words[0] !== "prepare" && staleReads.length) console.error(staleSay(staleReads, Date.now())); });
 // boot: 클라우드 씨앗이 첫 훅에서 부르는 세우기 차례(선언·원천을 읽기 전에, 선언 없는 자리에서도). 자리마다 prepare → install-hooks 뒤 진짜 디스패처에 훅을 넘긴다.

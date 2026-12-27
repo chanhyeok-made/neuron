@@ -13,6 +13,7 @@ import { storeAdmin, storePartWrites } from "./setup/adapters/store-setup";
 import { NEURON_KEY_ENV } from "./setup/domain/neuron-draw";
 import { neuronSend } from "./source/adapters/neuron-wire";
 import { type StoreAt, storeSource, type StoreSend } from "./source/adapters/store-source";
+import { ONCE_SCOPE } from "./setup/domain/source-snapshot";
 import type { SourcePrimary } from "./source-access";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -55,11 +56,24 @@ export function neuronStoreAtOf(n: NeuronOrg, env: Env, why?: string, keyEnv?: s
   return { send, at: { where: a.url, conf: why ? { why } : {} }, waitMs: 0, name: "neuron 원천" };
 }
 
+/**
+ * neuron 사본 자리를 가르는 이름: 같은 이름이면 neuron이 보이는 것이 같다.
+ * - 번호가 있으면 번호(확인표와 그 창구 열쇠는 띄울 때마다 새것이라 가르는 데 쓰지 않는다)
+ * - 번호 없이 창구 열쇠만 있으면 그 열쇠로 가르되 이번 띄우기에만 쓴다(ONCE_SCOPE): 다음 띄우기는 이 자리를 다시 찾을 수 없다
+ * - 서비스 열쇠(NEURON_KEY)면 그 열쇠의 해시
+ * @intent rule:dna.key-no-fallback@1 principle:code.one-implementation@1
+ */
+export function neuronScopeOf(env: Env): string {
+  const names = assembly().phone.env, number = env[names.number], seat = env[names.assertionKey], service = env[NEURON_KEY_ENV];
+  if (number) return `number:${number}`;
+  if (seat) return ONCE_SCOPE + seat;
+  return service ? `key:${sha256Hex(service).slice(0, 16)}` : "";
+}
+
 /** 원천 정본 neuron(문이 명령마다 한 번 정한다): 원천 포트·프로젝트 DB·자리 짓기가 모두 이 neuron 길이다 */
 export function neuronPrimaryOf(n: NeuronOrg, env: Env, why: string): { primary: SourcePrimary } | { error: string } {
   const at = neuronStoreAtOf(n, env, why);
   if ("error" in at) return at;
-  const number = env[assembly().phone.env.number];
   return {
     primary: {
       source: storeSource(at),
@@ -67,8 +81,7 @@ export function neuronPrimaryOf(n: NeuronOrg, env: Env, why: string): { primary:
       // 자리 짓기도 같은 길(키 걷기 3-3): 원천 키를 만들지 않으니, 막히면 키 대신 이 번호의 확인표 허락을 고친다
       admin: storeAdmin(at, NEURON_ADMIN_GUIDE),
       origin: at.at.where,
-      // 사본 자리는 neuronSeatDocsFor와 같이 neuron 주소와 이 번호로 가른다: 같은 번호면 neuron이 보이는 것이 같다
-      scope: number ? `number:${number}` : env[assembly().phone.env.assertionKey] ?? (env[NEURON_KEY_ENV] ? `key:${sha256Hex(env[NEURON_KEY_ENV]!).slice(0, 16)}` : ""),
+      scope: neuronScopeOf(env),
     },
   };
 }

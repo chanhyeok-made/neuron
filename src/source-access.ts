@@ -1,7 +1,7 @@
 import { harnessTable, sources } from "./assembly";
 import { keyIdOf } from "./contracts/key-ids";
 import type { SourceAt } from "./setup/adapters/sources";
-import { nodeSnapshots, snapshotDocs, snapshotRemote, snapshotScope, stampBook, type RunMemo, type SnapshotPolicy, type StampBook, type StaleUse } from "./setup/adapters/snapshot";
+import { nodeSnapshots, snapshotDocs, snapshotRemote, snapshotScope, stampBook, type RunMemo, type SnapshotPolicy, type StampBook, type StaleUse, sweepSnapshots } from "./setup/adapters/snapshot";
 import { type DocSourceConfig, sourceOf } from "./setup/domain/config";
 import { harnessEnvOf } from "./setup/domain/hook-io";
 import type { SourceAdmin, SourceStore } from "./setup/domain/source-schema";
@@ -39,6 +39,8 @@ let books = new Map<string, StampBook>();
 /** 사본 자리마다 한 실행 안의 읽기 답(그 자리의 층들이 나눠 쓴다: 포트를 몇 번 지어도 한 실행에 한 번 읽는다) */
 let memos = new Map<string, Map<string, Promise<unknown>>>();
 export const useSourceSnapshots = (s: SourceSnapshots | null) => { snapshots = s; books = new Map(); memos = new Map(); };
+/** 쓰지 않는 사본 자리를 몇 개 걷는다(사본을 켠 자리만, 정책은 domain/source-snapshot) */
+export const sweepSourceSnapshots = (): number => (snapshots ? sweepSnapshots(snapshots.dir) : 0);
 /** 쓰기 뒤에는 한 실행 안의 읽기 답과 바뀌었나 물은 답을 버린다: 쓴 뒤 다시 읽는 쪽이 쓰기 전 답을 받지 않게 */
 const forgetReads = () => { books = new Map(); memos = new Map(); };
 /** 원천 포트에서 읽기가 아닌 부름(쓰기·짓기) */

@@ -1,12 +1,12 @@
 /** 원천 사본 층: 띄우는 길이 원천 한도·잠깐 장애에 기대지 않는다(제보 92a07516) */
-import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PAST_DEADLINE, SNAPSHOT_FRESH, servedSay, snapshotPolicyOf, staleSay } from "../domain/source-snapshot";
 import type { DocSource } from "../ports";
 import { sourceProjects } from "./source-projects";
-import { BLOCKED_LOG, nodeSnapshots, type Snapshot, type SnapshotStore, snapshotDocs, snapshotRemote, snapshotScope, stampBook } from "./snapshot";
+import { BLOCKED_LOG, nodeSnapshots, type Snapshot, type SnapshotStore, snapshotDocs, snapshotRemote, snapshotScope, stampBook, sweepSnapshots } from "./snapshot";
 
 /** 기기 한 곳(여러 실행이 같이 보는 사본 자리) */
 function memStore(): SnapshotStore {
@@ -384,5 +384,45 @@ describe("기기의 사본 자리(node)", () => {
   it("자리는 원천 주소와 키마다 다르고 키 글을 담지 않는다", () => {
     expect(snapshotScope("https://docs.example", "k1")).not.toBe(snapshotScope("https://docs.example", "k2"));
     expect(snapshotScope("https://docs.example", "secret-key")).not.toContain("secret");
+  });
+});
+
+describe("쓰지 않는 사본 자리 걷기", () => {
+  const NOW = Date.parse("2026-12-27T00:00:00Z"), HOUR = 3_600_000, DAY = 24 * HOUR;
+  /** 자리 하나: 파일을 고친 때와 폴더를 고친 때(며칠 전) */
+  const place = (root: string, name: string, fileAgo: number, dirAgo = fileAgo) => {
+    const dir = join(root, name), file = join(dir, "blocked.log");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, "x");
+    utimesSync(file, (NOW - fileAgo) / 1000, (NOW - fileAgo) / 1000);
+    utimesSync(dir, (NOW - dirAgo) / 1000, (NOW - dirAgo) / 1000);
+  };
+  const root = () => mkdtempSync(join(tmpdir(), "dna-sweep-"));
+
+  it("7일 넘게 쓰지 않은 자리와 1시간 넘은 이번 띄우기 자리만 걷고, 쓰는 자리·remote·모르는 이름은 둔다", () => {
+    const r = root();
+    place(r, "aaaaaaaaaaaaaaa1", 8 * DAY);
+    place(r, "aaaaaaaaaaaaaaa2", 6 * DAY);
+    // 폴더는 오래됐어도 막힘 기록에 이어 쓴 자리는 쓰는 중이다
+    place(r, "aaaaaaaaaaaaaaa3", HOUR, 30 * DAY);
+    // 오래된 파일만 있어도 방금 잠근(폴더를 고친) 자리는 쓰는 중이다
+    place(r, "aaaaaaaaaaaaaaa4", 30 * DAY, 0);
+    place(r, "once-aaaaaaaaaaaaaaa5", 2 * HOUR);
+    place(r, "once-aaaaaaaaaaaaaaa6", HOUR / 2);
+    // 지우다 만 자리는 마저 지운다
+    place(r, "swept-aaaaaaaaaaaaaaa7.12", 0);
+    place(r, "remote", 90 * DAY);
+    place(r, "남의 폴더", 90 * DAY);
+    expect(sweepSnapshots(r, NOW)).toBe(3);
+    expect(readdirSync(r).map((n) => n.normalize("NFC")).sort()).toEqual(["aaaaaaaaaaaaaaa2", "aaaaaaaaaaaaaaa3", "aaaaaaaaaaaaaaa4", "once-aaaaaaaaaaaaaaa6", "remote", "남의 폴더"]);
+  });
+
+  it("한 번에 정한 수까지만 걷고 다음에 이어 걷는다. 자리가 없으면 그냥 지나간다", () => {
+    const r = root();
+    for (const n of [1, 2, 3]) place(r, `bbbbbbbbbbbbbbb${n}`, 8 * DAY);
+    expect(sweepSnapshots(r, NOW, 2)).toBe(2);
+    expect(readdirSync(r)).toHaveLength(1);
+    expect(sweepSnapshots(r, NOW, 2)).toBe(1);
+    expect(sweepSnapshots(join(r, "없는 자리"), NOW)).toBe(0);
   });
 });
