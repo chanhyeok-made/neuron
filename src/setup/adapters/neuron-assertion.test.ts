@@ -29,8 +29,8 @@ describe("assertionBearer", () => {
     now = T0 + 4 * 60_000 + 31_000; // 기한 29초 전
     expect(await bearer()).toBe("t2");
     expect(asked).toEqual([
-      { auth: "Bearer seat-key", body: { aud: "neuron-test", scope: "write" } },
-      { auth: "Bearer seat-key", body: { aud: "neuron-test", scope: "write" } },
+      { auth: "Bearer seat-key", body: { aud: "neuron-test", scope: "write", reuse: true } },
+      { auth: "Bearer seat-key", body: { aud: "neuron-test", scope: "write", reuse: true } },
     ]);
   });
 

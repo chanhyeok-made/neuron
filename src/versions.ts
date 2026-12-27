@@ -47,10 +47,15 @@ function bumped(m: Version): string {
   return `${m[0]}.${m[1] + 1}.0`;
 }
 
-/** 열린 PR 머리에 다는 판 겹침 상태(GitHub 커밋 상태의 state·description, 설명은 140자까지) */
-export function clashStatus(headVersion: string | null, mainVersion: string): { state: "success" | "failure"; description: string } {
+/**
+ * 열린 PR 머리에 다는 판 겹침 상태(GitHub 커밋 상태의 state·description, 설명은 140자까지).
+ * `forkVersion`은 PR이 갈라진 커밋의 판: PR마다 판을 올리니 이것이 main의 판과 다르면 양쪽이 같은 판 줄을 바꿔, 머리의 판이 더 커도 git이 합치지 못한다.
+ * 모르면 null이고 그때는 머리와 main만 견준다
+ */
+export function clashStatus(headVersion: string | null, mainVersion: string, forkVersion: string | null = null): { state: "success" | "failure"; description: string } {
   const problem = headVersion === null ? "PR 머리의 package.json에서 판을 읽지 못했어요" : versionClash(headVersion, mainVersion);
   if (problem) return { state: "failure", description: clip(problem) };
+  if (forkVersion !== null && forkVersion !== mainVersion) return { state: "failure", description: clip(`main의 판이 ${forkVersion}에서 ${mainVersion}으로 바뀌어 판 줄이 충돌해요: main을 받고 다시 밀어요`) };
   return { state: "success", description: clip(`판 ${headVersion}이 main의 판 ${mainVersion}보다 커요`) };
 }
 

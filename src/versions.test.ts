@@ -42,6 +42,12 @@ describe("판 겹침", () => {
     expect(clashStatus(null, "0.364.0").state).toBe("failure");
     expect(clashStatus("0.364.0", "0.364.0").description.length).toBeLessThanOrEqual(140);
   });
+
+  it("갈라진 뒤 main의 판이 바뀌었으면 머리의 판이 더 커도 빨강이다(판 줄 충돌). 갈라진 판이 main과 같거나 모르면 그대로다", () => {
+    expect(clashStatus("0.366.0", "0.365.0", "0.364.0")).toEqual({ state: "failure", description: "main의 판이 0.364.0에서 0.365.0으로 바뀌어 판 줄이 충돌해요: main을 받고 다시 밀어요" });
+    expect(clashStatus("0.366.0", "0.365.0", "0.365.0").state).toBe("success");
+    expect(clashStatus("0.366.0", "0.365.0", null).state).toBe("success");
+  });
 });
 
 describe("합친 PR에서 이미 시험한 트리인가(provenByPull)", () => {

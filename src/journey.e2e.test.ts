@@ -2,7 +2,7 @@
  * 여정 시험: 진짜 에이전트 CLI(Claude Code·Codex)를 가짜 모델에 붙여, dna가 세운 글이 실제로 모델 요청에 실리는지 본다.
  * 우리 쪽 파일을 읽는 시험은 "썼다"까지만 알고, 벤더가 그 파일을 언제·얼마나 싣는지는 이 시험만 안다(실림 축).
  * 칸: 지시 글이 첫 요청에 · 시작 훅 글이 첫 요청에 · 경로 규칙이 그 파일을 읽은 뒤에 · 위 폴더에서 열어도 시작 훅 글 · 훅 글이 잘리지 않음 · Codex 지시 글과 시작 훅 글.
- * CLI가 없으면 건너뛴다(CI의 journey 잡이 고정 판을 깔아 돌리고, 매일 최신 판으로도 돈다)
+ * CLI가 없으면 건너뛴다(CI의 public 일이 PR마다 고정 판을 깔아 돌리고, 매일 최신 판으로도 돈다)
  * @intent rule:dna.checks-guard@1 rule:dna.one-channel@1
  */
 import { spawn, spawnSync } from "node:child_process";

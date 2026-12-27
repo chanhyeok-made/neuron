@@ -117,14 +117,15 @@ describe("release 일의 판 내기(version-gate release)", () => {
   }, 60_000);
 });
 
-/** 가짜 GitHub API로 모드 하나를 돌린다: routes는 "METHOD 경로(물음 앞)" → 답(없으면 404) */
+/** 가짜 GitHub API로 모드 하나를 돌린다: routes는 "METHOD 경로(물음 앞)" → 답(없으면 404). 검사 이름·커밋(ref)마다 답이 다르면 뒤에 빈칸과 그 값을 붙인다 */
 async function gate(args: string[], routes: Record<string, unknown>, env: Record<string, string> = {}) {
   const asked: string[] = [];
   const api = createServer((req, res) => {
     const key = `${req.method} ${req.url!.split("?")[0]!.replace("/repos/o/r", "")}`;
-    const name = new URL(req.url!, "http://x").searchParams.get("check_name");
+    const q = new URL(req.url!, "http://x").searchParams;
+    const name = q.get("check_name") ?? q.get("ref");
     asked.push(key);
-    const hit = routes[name ? `${key} ${name}` : key];
+    const hit = routes[`${key} ${name}`] ?? (q.has("check_name") ? undefined : routes[key]);
     res.statusCode = hit === undefined ? 404 : 200;
     res.end(JSON.stringify(hit ?? {}));
   });
@@ -160,5 +161,17 @@ describe("main이 움직이면 열린 PR의 워크플로를 깨운다(version-ga
     const wake = "POST /actions/workflows/copy.yml/dispatches";
     expect((await gate(["open-pulls"], pulls("x/copy"), { WAKE_ON_MAIN: "x/copy=copy.yml" })).asked).toContain(wake);
     expect((await gate(["open-pulls"], pulls("other"), { WAKE_ON_MAIN: "x/copy=copy.yml" })).asked).not.toContain(wake);
+  }, 60_000);
+  it("반드시 다시 밀 PR의 도는 실행만 멈춘다: 갈라진 판이 main과 같으면 두고, 끝난 실행도 두고, 못 멈춰도 실패하지 않는다", async () => {
+    const at = (fork: string) => ({
+      ...pulls("x"),
+      "GET /compare/main...h1": { merge_base_commit: { sha: "b1" } },
+      "GET /contents/package.json b1": { version: fork },
+      "GET /actions/workflows/ci.yml/runs": { workflow_runs: [{ id: 7, status: "in_progress" }, { id: 8, status: "completed" }, { id: 9, status: "queued" }] },
+      "POST /actions/runs/7/cancel": {},
+    });
+    const stops = async (fork: string) => (await gate(["open-pulls"], at(fork), { STOP_ON_CLASH: "ci.yml" })).asked.filter((a) => a.endsWith("/cancel"));
+    expect(await stops("0.1.0")).toEqual(["POST /actions/runs/7/cancel", "POST /actions/runs/9/cancel"]);
+    expect(await stops("0.2.0")).toEqual([]);
   }, 60_000);
 });

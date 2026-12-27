@@ -5,6 +5,8 @@
  *   "판 겹침" 커밋 상태를 단다. 먼저 돌아 초록이던 PR도 다른 PR이 같은 판으로 먼저 합쳐지면 이것이 빨강으로 바꾼다(시각 말고 main에 들어온 일이 깨운다).
  *   GITHUB_TOKEN(statuses: write, pull-requests: read, contents: read)·GITHUB_REPOSITORY·GITHUB_API_URL을 쓴다.
  *   WAKE_ON_MAIN("가지=워크플로 파일", 빈칸으로 여럿)이 있으면 그 가지의 PR이 열려 있을 때 그 워크플로를 main에서 깨운다(actions: write).
+ *   STOP_ON_CLASH(워크플로 파일)가 있으면 빨강을 단 PR 머리에서 도는 그 워크플로를 멈춘다: 다시 밀어야만 합칠 수 있어 남은 분이 헛돈다(actions: write).
+ *   멈추기는 분을 아끼는 일이라 못 해도 빨강이 아니고 알리기만 한다. 판을 못 읽은 PR은 멈추지 않는다
  * - `npx tsx src/version-gate.ts proven <검사 이름…>`: main push. 이 커밋의 트리를 합친 PR이 이미 그 검사들로 통과했나(판정은 provenByPull).
  *   GITHUB_OUTPUT의 proven(true·false)로 준다. 못 읽으면 실패하지 않고 false다: main에서 다시 돌리는 것이 안전한 쪽이다(checks: read)
  * - `npx tsx src/version-gate.ts release`: main push의 release 일. 판정은 versions.ts의 releaseStep이 한다.
@@ -127,6 +129,23 @@ async function proven(names: string[]): Promise<string | null> {
   return null;
 }
 
+/** 그 커밋의 package.json 판(못 읽으면 null) */
+async function versionAt(sha: string): Promise<string | null> {
+  const raw = await repoCall(`/contents/package.json?ref=${sha}`, {}, "application/vnd.github.raw+json");
+  if (!raw.ok) return null;
+  try { return versionOf(await raw.text()) || null; } catch { return null; }
+}
+
+/** 그 머리에서 아직 도는 PR 실행을 멈춘다(그사이 끝났거나 못 멈춰도 실패가 아니다) */
+async function stopRuns(flow: string, sha: string): Promise<void> {
+  const r = await repoCall(`/actions/workflows/${flow}/runs?event=pull_request&head_sha=${sha}&per_page=100`);
+  if (!r.ok) { console.log(`::notice::${sha.slice(0, 7)}의 실행을 읽지 못해 멈추지 않았어요(${r.status})`); return; }
+  for (const run of ((await r.json()) as { workflow_runs: { id: number; status: string }[] }).workflow_runs.filter((x) => x.status !== "completed")) {
+    const c = await repoCall(`/actions/runs/${run.id}/cancel`, { method: "POST" });
+    console.log(c.ok ? `${sha.slice(0, 7)}의 도는 실행 ${run.id}을 멈췄어요: 다시 밀면 새로 돌아요` : `::notice::실행 ${run.id}을 멈추지 못했어요(${c.status})`);
+  }
+}
+
 async function openPulls(): Promise<string | null> {
   const token = process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
@@ -143,13 +162,13 @@ async function openPulls(): Promise<string | null> {
   }
   const failed: string[] = [];
   for (const p of pulls) {
-    const raw = await repoCall(`/contents/package.json?ref=${p.head.sha}`, {}, "application/vnd.github.raw+json");
-    let head: string | null = null;
-    if (raw.ok) { try { head = versionOf(await raw.text()) || null; } catch { head = null; } }
-    const s = clashStatus(head, main);
+    const head = await versionAt(p.head.sha);
+    const fork = await repoCall(`/compare/main...${p.head.sha}?per_page=1`);
+    const s = clashStatus(head, main, fork.ok ? await versionAt(((await fork.json()) as { merge_base_commit: { sha: string } }).merge_base_commit.sha) : null);
     const r = await repoCall(`/statuses/${p.head.sha}`, { method: "POST", body: JSON.stringify({ state: s.state, context: CLASH_CONTEXT, description: s.description, ...(run ? { target_url: run } : {}) }) });
     if (!r.ok) failed.push(`#${p.number} 상태를 달지 못했어요(${r.status})`);
     console.log(`#${p.number} ${s.state}: ${s.description}`);
+    if (s.state === "failure" && head !== null && process.env.STOP_ON_CLASH) await stopRuns(process.env.STOP_ON_CLASH, p.head.sha);
   }
   for (const [ref, flow] of (process.env.WAKE_ON_MAIN ?? "").split(/\s+/).filter(Boolean).map((x) => x.split("="))) {
     if (!pulls.some((p) => p.head.ref === ref && p.head.repo?.full_name === repo)) continue;
