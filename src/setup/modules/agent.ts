@@ -448,36 +448,41 @@ async function review() {
   work({ t: "reviewed", at: new Clock().toISOString() });
 }
 // 저장소 밖(위 폴더)에서 연 세션: 그 하네스의 저장소 훅 파일(하네스 표의 repoHooks)에서 세션 시작 훅을 그대로 돌리고, 훅이 넣었을 글을 낸다
-function bootText(h) {
+async function bootText(h) {
   let s = {};
   try { s = JSON.parse(read(codeAt(h.repoHooks)) ?? "{}"); } catch {}
   const bare = h.bare;
   const hooks = (s.hooks?.SessionStart ?? []).flatMap((g) => g.hooks ?? []).filter((h) => h.type === "command" && typeof h.command === "string" && !/agent\\.mjs"?\\s+boot\\b/.test(h.command));
   if (!hooks.length) return null;
   const stdin = JSON.stringify({ hook_event_name: "SessionStart", source: "startup", cwd: root, ...(session ? { session_id: session } : {}) });
-  const out = [], outer = hookOuterOf(env, globalThis['performance'].timeOrigin);
+  const told = [], outer = hookOuterOf(env, globalThis['performance'].timeOrigin);
   // 저장소 위에서 불렀을 때만 하네스가 이 자리 지시 파일을 하나도 읽지 않았다(그때만 다 싣는다). 저장소 안에서 부른 boot는 하네스가 지시 파일을 읽은 세션이다
   // (저장소 안에서 돌린 boot가 "저장소 위에서 떠서"라고 했다)
   const real = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
   const inside = (() => { const r = relative(real(root), real(globalThis['process'].cwd())); return r === "" || (!r.startsWith("..") && !isAbsolute(r)); })();
-  for (const h of hooks) {
+  // 하네스가 훅을 돌릴 때와 같은 물결로 돈다(hookWavesOf): 자리 파일을 바꿀 수 있는 훅이 혼자 끝난 뒤 나머지는 함께. 글은 훅을 받은 차례대로 싣는다
+  for (const wave of hookWavesOf(hooks.map((h) => h.command))) await Promise.all(wave.map(async (i) => {
+    const h = hooks[i], out = (told[i] = []);
     // 제 한도와 바깥 기한(boot를 훅으로 부른 쪽의 것) 가운데 먼저 오는 것까지(hookRunOf). 바깥 기한이 다 됐으면 돌리지 않고 그렇다고 싣는다
     const run = hookRunOf(Number(h.timeout) || 60, outer, Clock.now());
-    if (!run) { out.push(JSON.parse(hookSkippedOutput("SessionStart", hookIdOf(h.command))).hookSpecificOutput.additionalContext); continue; }
-    const r = spawnSync("sh", ["-c", bare(h.command)], { cwd: root, env: { ...env, CLAUDE_PROJECT_DIR: root, ...(inside ? {} : { [C.bootEnv]: "1" }), ...run.env }, input: stdin, encoding: "utf8", timeout: run.ms });
+    if (!run) { out.push(JSON.parse(hookSkippedOutput("SessionStart", hookIdOf(h.command))).hookSpecificOutput.additionalContext); return; }
+    const t0 = Clock.now();
+    const r = await runHookProcess("sh", ["-c", bare(h.command)], { cwd: root, env: { ...env, CLAUDE_PROJECT_DIR: root, ...(inside ? {} : { [C.bootEnv]: "1" }), ...run.env } }, stdin, run.ms);
     // 멈춘 훅은 조용히 건너뛰지 않는다: 무엇이 안 됐는지(그 훅이 stderr에 낸 마지막 줄)를 싣는다(실행기가 꾸러미를 못 받아 지시 글을 다시 세우지 않았는데 boot는 아무 말이 없었다)
-    if (r.error || r.status !== 0) {
-      const why = r.error ? (r.error.code === "ETIMEDOUT" ? "기한(" + run.ms + "ms) 안에 끝나지 않았어요" : r.error.message) : String(r.stderr ?? "").trim().split("\\n").filter(Boolean).pop() ?? "까닭을 내지 않았어요";
-      const line = "세션 시작 훅(" + hookIdOf(h.command) + ")이 " + (r.error ? "" : "끝 코드 " + r.status + "로 ") + "멈춰 그 일을 하지 않았어요: " + why;
+    if (r.status !== 0) {
+      const late = r.status === null && Clock.now() - t0 >= run.ms;
+      const why = late ? "기한(" + run.ms + "ms) 안에 끝나지 않았어요" : String(r.stderr ?? "").trim().split("\\n").filter(Boolean).pop() ?? "까닭을 내지 않았어요";
+      const line = "세션 시작 훅(" + hookIdOf(h.command) + ")이 " + (r.status === null ? "" : "끝 코드 " + r.status + "로 ") + "멈춰 그 일을 하지 않았어요: " + why;
       stderr.write(line + "\\n");
       out.push(line);
     }
     const text = String(r.stdout ?? "").trim();
-    if (!text) continue;
+    if (!text) return;
     let ctx = text;
     try { const j = JSON.parse(text); ctx = typeof j === "object" && j ? j.hookSpecificOutput?.additionalContext ?? j.systemMessage ?? "" : text; } catch {}
     if (ctx) out.push(ctx);
-  }
+  }));
+  const out = told.flat();
   // 위 폴더에서 연 세션엔 다른 훅도 돌지 않는다: 메모리 옮기기 훅이 있으면 손으로 더하는 길을 알린다. 저장소 안에서 부른 boot의 세션은 그 훅이 도니 알리지 않는다(참일 때만)
   const mirror = !inside && (s.hooks?.PostToolUse ?? []).flatMap((g) => g.hooks ?? []).find((h) => /session\\.mjs"?\\s+mirror\\b/.test(String(h.command ?? "")));
   if (mirror) out.push("이 세션에선 이 저장소의 다른 훅(메모리 옮기기 등)도 돌지 않아요: 다음 세션이 알아야 할 사실은 자기 메모리에 쓰는 것과 함께 node .dna/session/session.mjs remember '<한 줄>'로 원천 메모리에 더해요.");
@@ -840,8 +845,8 @@ function deviceKey() {
   say("이 기기에 이 저장소의 원천 키를 뒀어요(값은 보이지 않게): " + to);
 }
 // 멈춘 훅이 있어도 끝 코드는 0이다: boot는 하네스의 세션 시작 훅으로도 불려, 0이 아니면 하네스가 낸 글(다른 훅의 글·멈춘 까닭)을 싣지 않고 버린다. 멈춘 것은 글과 stderr로 알리고, 막는 판정은 check·selftest가 한다(docs/new-org.md 걸음 3)
-function boot() {
-  const t = bootText(HARNESS_HOOKS[harness]);
+async function boot() {
+  const t = await bootText(HARNESS_HOOKS[harness]);
   if (t === null) fail("이 저장소에 세션 시작 훅이 없어요: " + root);
   say(t || "세션 시작 훅을 돌렸는데 넣을 글이 없어요");
 }
@@ -958,7 +963,7 @@ if (judging) {
 if (mode === "show") show();
 else if (mode === "leak") await leak();
 else if (mode === "review") await review();
-else if (mode === "boot") boot();
+else if (mode === "boot") await boot();
 else if (mode === C.installHooks || mode === C.hoist) await installHooks();
 else if (mode === "key") deviceKey();
 else if (mode === "use") await use();

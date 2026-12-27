@@ -274,6 +274,14 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const booted = await r.run(["boot"], null, { CLAUDE_CODE_SESSION_ID: "s9" });
     expect(booted.code).toBe(0);
     expect(booted.out.trim()).toBe(`메모리 ${r.root} startup`);
+    // 시작 훅은 함께 돈다: 서로를 기다리는 둘이 다 끝난다(하나씩 돌리면 앞 훅이 뒤 훅을 못 만나 "혼자"다). 글은 받은 차례대로다.
+    // 한도가 지난 훅은 셸의 자식이 관을 쥐고 있어도 끊고 그렇다고 싣는다
+    const meet = (me: string, you: string) => ({ type: "command", command: `: > "$CLAUDE_PROJECT_DIR/${me}.here"; n=0; while [ ! -e "$CLAUDE_PROJECT_DIR/${you}.here" ] && [ $n -lt 50 ]; do sleep 0.1; n=$((n+1)); done; [ -e "$CLAUDE_PROJECT_DIR/${you}.here" ] && echo "${me} 만남" || echo "${me} 혼자"`, timeout: 20 });
+    settings.hooks.SessionStart = [{ hooks: [meet("a", "b"), { type: "command", command: "sleep 30; true", timeout: 1 }, meet("b", "a")] }];
+    writeFileSync(settingsPath, JSON.stringify(settings));
+    const t0 = Date.now();
+    expect((await r.run(["boot"], null)).out.trim().split("\n\n")).toEqual(["a 만남", "세션 시작 훅(other)이 멈춰 그 일을 하지 않았어요: 기한(1000ms) 안에 끝나지 않았어요", "b 만남"]);
+    expect(Date.now() - t0).toBeLessThan(15_000);
     // 시작 훅이 없는 저장소면 분명히 실패한다
     settings.hooks.SessionStart = [];
     writeFileSync(settingsPath, JSON.stringify(settings));
