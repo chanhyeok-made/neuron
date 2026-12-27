@@ -56,4 +56,12 @@ describe("의도가 바뀌면 닿는 곳", () => {
     expect(intentImpact(c, files, "rule:mine.nope")).toBeNull();
     expect(intentImpact(c, files, "rule:mine.here")).toContain("의도 1");
   });
+
+  it("구현이 0곳이면 본 폴더를 말하고, 볼 코드 폴더가 없으면 찾지 않았다고 말한다(자리 뿌리에서 0곳이 구현 없음으로 읽혔다, 대화 f90a1604c631a2a9c931 차례 27)", () => {
+    const files = filesOf({ ".dna/intents/mine.md": "## 규칙\n\n### 있음\n`rule:mine.here` · 판 1\n" });
+    expect(intentImpact(c, files, "rule:mine.here")).toContain("본 폴더(apps)에 구현을 적은 코드가 없어요");
+    const none = intentImpact({ ...c, code: { ...c.code, roots: [] } }, files, "rule:mine.here");
+    expect(none).toContain("찾지 않았어요");
+    expect(none).not.toContain("구현을 적은 코드가 없어요");
+  });
 });

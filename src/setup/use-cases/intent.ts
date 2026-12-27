@@ -96,7 +96,7 @@ export const intentShow = (c: IntentConfig, files: Files, id: string): string | 
 export function intentImpact(c: IntentConfig, files: Files, id: string): string | null {
   const { intents, marks } = read(c, files);
   if (!intents.some((x) => x.id === id)) return null;
-  return renderImpact(impact(intents, marks, id), id);
+  return renderImpact(impact(intents, marks, id), id, c.code.roots);
 }
 
 /**

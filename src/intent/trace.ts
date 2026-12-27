@@ -152,8 +152,12 @@ export function mentionFindings(intents: readonly Intent[]): Finding[] {
   return out;
 }
 
-/** 사람이 읽는 영향 범위 */
-export function renderImpact(r: Impact, start: string): string {
+/**
+ * 사람이 읽는 영향 범위. roots는 표시를 찾은 코드 폴더: 0곳일 때 어디를 봤는지 함께 말한다.
+ * 저장소를 안에 따로 받은 자리의 뿌리에서는 그 저장소를 보지 않는데, 0곳만 말하면 구현이 없다는 답으로 읽혔다(전화 대화 f90a1604c631a2a9c931 차례 27, 2026-12-27)
+ * @intent principle:data.fail-loudly@1
+ */
+export function renderImpact(r: Impact, start: string, roots: readonly string[]): string {
   const lines = [`${start}이(가) 바뀌면`, `  의도 ${r.intents.length}`];
   for (const x of r.intents) lines.push(`    ${x.id} (${x.title}, ${x.kind})${x.distance > 1 ? `  (${x.distance}단계)` : ""}`);
   for (const [test, title] of [[false, "구현한 곳"], [true, "시험"]] as const) {
@@ -162,6 +166,6 @@ export function renderImpact(r: Impact, start: string): string {
     lines.push(`  ${title} ${byFile.size}`);
     for (const [f, xs] of [...byFile].sort(([a], [b]) => a.localeCompare(b))) lines.push(`    ${f}`, ...[...xs].sort().map((x) => `      ${x}`));
   }
-  if (r.intents.length && !r.code.length) lines.push("  구현을 적은 코드가 없어요(`@intent` 표시)");
+  if (r.intents.length && !r.code.length) lines.push(`  ${roots.length ? `본 폴더(${roots.join(", ")})에 구현을 적은 코드가 없어요(\`@intent\` 표시)` : "여기서 볼 코드 폴더가 없어 구현을 찾지 않았어요"}. 안에 따로 받은 저장소의 코드는 그 저장소 폴더에서 돌려야 보여요`);
   return lines.join("\n");
 }
