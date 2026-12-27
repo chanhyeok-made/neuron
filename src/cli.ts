@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronPrimaryFor, sourceBlocked, useSourceBlocked, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
+import { PART_LABELS, approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronPrimaryFor, sourceBlocked, useSourceBlocked, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
@@ -103,6 +103,7 @@ import { TOOL_HOOK_KINDS } from "./setup/domain/hook-items";
 import type { DocSourceConfig } from "./setup/domain/source-config";
 import { orgPrint, renderDiffServer } from "./setup/use-cases/render-on";
 import { renderSync } from "./setup/use-cases/render-sync";
+import { findLost, lostSay, relinkAsks, relinkParts } from "./setup/use-cases/relink";
 import { applyProject, captured, checkProject, planProject, prepareProject, sessionFileTexts, instructionFilesMade, warmPrepare } from "./setup/use-cases/terraform";
 import { AGENT_FILE, INSTALL_HOOKS_JSON_FLAG, INSTALL_HOOKS_MODE, placedAgentScript } from "./setup/domain/agent-cli";
 import { configKeyOf, keyValueOf, placeClashes, SESSION_CONFIG_ENV, sessionConfigOf } from "./contracts/session-config";
@@ -1846,9 +1847,33 @@ if (cmd === "render" && words[1] === "sync") {
   if (!declared.intent?.home) fail(["이 자리에 프로젝트 DB(intent.home)가 없어요"]);
   const source = sourceStoreFor(declared.intent!.source, declared.intent!.home!, process.env);
   if (!source) fail([noKeySay(declared.intent!.source, declared.project.name)]);
+  // 끊긴 옛 부분이 있으면 만들지 않는다: 빈 부분이 생기면 옛 문서를 다시 잇지 못한다
+  if (primaryOn) {
+    const heads = neuronStoreFor(process.env);
+    if ("error" in heads) fail([heads.error]);
+    const lost = await findLost(heads as Exclude<typeof heads, { error: string }>, declared.intent!.home!, declared.project.name, PART_LABELS);
+    if (lost.length) fail([lostSay(lost)]);
+  }
   const r = await fillParts(source!, declared, sessionWaive);
   if (!r.ok) fail([r.error]);
   console.log((r as { say: string }).say);
+} else if (cmd === "project" && sub === "relink") {
+  // 위 문서를 잃은 옛 부분을 이 자리 프로젝트 DB에 다시 잇는다. 줄이 없으면 후보만 보인다. 쓰기는 이 자리 번호로만(남의 자리는 서버가 막는다)
+  const home = declared.intent?.home;
+  if (!home) fail(["이 자리에 프로젝트 DB(intent.home)가 없어요"]);
+  const got = neuronStoreFor(process.env);
+  if ("error" in got) fail([got.error]);
+  const store = got as Exclude<typeof got, { error: string }>;
+  const asks = relinkAsks(words.slice(2), PART_LABELS);
+  if ("error" in asks) fail([asks.error]);
+  if (!words[2]) {
+    const lost = await findLost(store, home!, declared.project.name, PART_LABELS);
+    console.log(lost.length ? lostSay(lost) : "끊긴 부분이 없어요");
+  } else {
+    const r = await relinkParts(store, home!, asks as Exclude<typeof asks, { error: string }>, PART_LABELS);
+    if (!r.ok) fail(["잇지 않았어요(쓴 것 없음)", ...r.errors]);
+    else console.log(r.linked.length ? `부분 ${r.linked.length}개를 다시 이었어요: ${r.linked.join(", ")}. 이 자리에 바로 실으려면 \`${DNA_CLI} prepare --fresh\`` : "이미 모두 이어져 있어요");
+  }
 } else if (cmd === "project") {
   // 프로젝트 읽기(바깥·사람): 이 자리가 읽는 프로젝트(원천 공간)와 이 자리 선언이 같은지.
   // 원천 정본이 neuron이면(primaryOn) neuron이 이 자리 번호로 프로젝트 DB(intent.home)를 읽는지 묻는다: 원천 키 자신을 원천에 묻지 않는다(키를 묻는 옛 원천 길이 401로 막던 것, 제보 92be33bb)

@@ -25,6 +25,7 @@ import type { Source } from "./contracts/source";
 import { neuronSend } from "./source/adapters/neuron-wire";
 import { type StoreAt, storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
 import { partStore } from "./setup/adapters/part-store";
+export { PART_LABELS } from "./setup/adapters/part-store";
 import { storeAdmin, storePartWrites } from "./setup/adapters/store-setup";
 import { neuronAccessOf, neuronPrimaryOf, neuronStoreAtOf } from "./neuron-access";
 import { githubUpstream } from "./setup/adapters/github-upstream";
