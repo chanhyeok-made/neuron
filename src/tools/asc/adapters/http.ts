@@ -13,7 +13,8 @@ const b64 = (x: Buffer | string) => Buffer.from(x).toString("base64url");
 
 /** ASC가 4xx·5xx로 답한 실패: 부르는 쪽이 "없음"(404)과 다른 실패를 status로 가른다(글을 맞대지 않는다) */
 export class AscHttpError extends Error {
-  constructor(message: string, readonly status: number) { super(message); this.name = "AscHttpError"; }
+  readonly status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; this.name = "AscHttpError"; }
 }
 
 export function ascHttp(key: AscKey): AscPort {

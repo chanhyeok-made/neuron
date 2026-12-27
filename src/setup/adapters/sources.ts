@@ -13,7 +13,7 @@ import type { DocSource, Proposals, Source, SourceKeyInfo } from "../ports";
 import { type SourceLookups, sourceLookups } from "../../source/adapters/kinds";
 import { storeAddCall, storeAddFieldsCall, storeAddedOf, storeAppendCall, storeDocCall, storeDocOf, storePageCall, storePageOf, storeRowsCall, storeRowsOf, storeSetCall, storeSetTextCall } from "../../source/adapters/store-wire";
 import { neuronAnswerOf, neuronSend } from "../../source/adapters/neuron-wire";
-import { assertionTokenOf } from "./neuron-assertion";
+import { assertionBearer, assertionTokenOf } from "./neuron-assertion";
 import type { NeuronReadNames } from "../domain/neuron-draw";
 
 /** 원천에 닿는 곳: 주소와 키(""이면 머리를 붙이지 않는다: 클라우드 세션은 네트워크 시크릿이 붙인다) */
@@ -53,7 +53,7 @@ export type SetupSourceLookups = SourceLookups & {
   worklogToolOf(kind: string | undefined): WorklogTool | null;
   /**
    * 메모리를 neuron에서 읽는 길(걸음 8의 2, 대화 e2d87d4b7d9755ca36b7): 입구 스크립트(session.mjs)가 옮겨 싣는 함수와 그 이름의 묶음.
-   * 확인표 받기(assertionTokenOf)·보내기(neuronSend)와 문서 저장 요청의 문서·쪽 읽기, 쓰기 짓기(쓰기 넘김 2단계: 확인표가 있으면 스크립트도 neuron에 바로 쓴다).
+   * 확인표 받기(assertionBearer)·보내기(neuronSend)와 문서 저장 요청의 문서·쪽 읽기, 쓰기 짓기(쓰기 넘김 2단계: 확인표가 있으면 스크립트도 neuron에 바로 쓴다).
    * 종류와 상관없이 neuron 길은 문서 저장 요청이다
    */
   readonly neuronRead: NeuronReadNames & { readonly functions: readonly ((...args: never[]) => unknown)[] };
@@ -77,8 +77,8 @@ export function setupSourceLookups(installed: InstalledSources): SetupSourceLook
     proposalsOf: (kind, at, box, source) => pick(kind, "제안함 어댑터가", (i) => i.proposals)(at, box, source),
     worklogToolOf: (kind) => (base.workToolOfKind(kind) ? pick(kind, "작업 기록 구현이", (i) => i.worklog) : null),
     neuronRead: {
-      functions: [assertionTokenOf, neuronSend, neuronAnswerOf, storeDocCall, storeDocOf, storePageCall, storePageOf, storeRowsCall, storeRowsOf, storeAddCall, storeSetCall, storeSetTextCall, storeAppendCall, storeAddFieldsCall, storeAddedOf] as unknown as readonly ((...args: never[]) => unknown)[],
-      token: assertionTokenOf.name,
+      functions: [assertionTokenOf, assertionBearer, neuronSend, neuronAnswerOf, storeDocCall, storeDocOf, storePageCall, storePageOf, storeRowsCall, storeRowsOf, storeAddCall, storeSetCall, storeSetTextCall, storeAppendCall, storeAddFieldsCall, storeAddedOf] as unknown as readonly ((...args: never[]) => unknown)[],
+      bearer: assertionBearer.name,
       wire: { send: neuronSend.name, docCall: storeDocCall.name, docOf: storeDocOf.name, pageCall: storePageCall.name, pageOf: storePageOf.name, rowsCall: storeRowsCall.name, rowsOf: storeRowsOf.name },
       write: { addCall: storeAddCall.name, setCall: storeSetCall.name, setTextCall: storeSetTextCall.name, appendCall: storeAppendCall.name, addFieldsCall: storeAddFieldsCall.name, addedOf: storeAddedOf.name },
     },

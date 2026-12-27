@@ -6,7 +6,8 @@
 
 /** 스크립트에 싣는 neuron 함수의 이름(adapters/sources neuronRead): 읽기(wire)와 쓰기(write, 쓰기 넘김 2단계) */
 export type NeuronReadNames = {
-  readonly token: string;
+  /** 확인표 하나를 기한까지 나눠 쓰는 길을 짓는 함수(adapters/neuron-assertion assertionBearer) */
+  readonly bearer: string;
   readonly wire: Readonly<Record<"send" | "docCall" | "docOf" | "pageCall" | "pageOf" | "rowsCall" | "rowsOf", string>>;
   readonly write: Readonly<Record<"addCall" | "setCall" | "setTextCall" | "appendCall" | "addFieldsCall" | "addedOf", string>>;
 };
@@ -26,23 +27,24 @@ export const neuronDrawConf = (neuron: { url: string; aud: string; org?: string 
   neuron ? { url: neuron.url, aud: neuron.aud, ...(neuron.org ? { org: neuron.org } : {}), urlEnv: env.assertionUrl, keyEnv: env.assertionKey, serviceKeyEnv: NEURON_KEY_ENV } : null;
 
 /**
- * neuron 읽기 길을 스크립트에 싣는 글: drawRead(보내기와 요청 짓기·답 읽기, 확인표는 자리의 번호로 받아 끝나기 30초 전까지 다시 쓴다)와 draw(이 부름의 상태).
+ * neuron 읽기 길을 스크립트에 싣는 글: drawRead(보내기와 요청 짓기·답 읽기, 확인표는 자리의 번호로 범위마다 하나 받아 나눠 쓴다: 함께 나간 읽기 셋이 표를 셋 받던 것을 하나로 줄였다. 표 받기의 한도는 표를 받으러 나선 부름의 것이라, 한도 뒤에 남은 요청이 프로세스를 붙들지 않는다)와 draw(이 부름의 상태).
  * 스크립트에 C.draw(neuronDrawConf)·env·Clock이 있어야 한다. 길이 없으면(r null) drawRead는 null. r의 함수들을 스크립트에 옮겨 실어야 한다
  */
 export function drawRuntime(r: NeuronReadNames | null): string {
-  const sendWith = (scope: "read" | "write", slot: string) => `async (q, wait) => {
+  const sendWith = (scope: "read" | "write") => `async (q, wait) => {
   const end = Clock.now() + wait;
-  if (!draw.${slot} || Clock.now() > draw.${slot}.exp - 30000) {
-    if (!(env[C.draw.urlEnv] && env[C.draw.keyEnv])) draw.${slot} = { token: env[C.draw.serviceKeyEnv], exp: Infinity };
-    else try { draw.${slot} = await ${r!.token}({ url: env[C.draw.urlEnv], key: env[C.draw.keyEnv], aud: C.draw.aud, scope: "${scope}" }, (u, o) => globalThis['fetch'](u, { ...o, signal: AbortSignal.timeout(wait) })); }
-    catch (e) { return { error: "neuron 확인표: " + e.message, noAccess: true }; }
-  }
-  return ${r!.wire.send}({ where: C.draw.url, key: draw.${slot}.token, conf: C.draw.org ? { org: C.draw.org } : {} }, q, Math.max(1, end - Clock.now()));
+  let key = env[C.draw.serviceKeyEnv];
+  if (env[C.draw.urlEnv] && env[C.draw.keyEnv]) try {
+    draw.${scope} ??= ${r!.bearer}({ url: env[C.draw.urlEnv], key: env[C.draw.keyEnv], aud: C.draw.aud, scope: "${scope}" }, (u, o) => globalThis['fetch'](u, { ...o, signal: AbortSignal.timeout(draw.wait) }), () => Clock.now());
+    draw.wait = wait;
+    key = await draw.${scope}();
+  } catch (e) { return { error: "neuron 확인표: " + e.message, noAccess: true }; }
+  return ${r!.wire.send}({ where: C.draw.url, key, conf: C.draw.org ? { org: C.draw.org } : {} }, q, Math.max(1, end - Clock.now()));
 }`;
   return `// 원천의 neuron 길(걸음 8·쓰기 넘김): 조직에 neuron이 있으면(C.draw) neuron이 정본이라 읽기·쓰기 모두 neuron으로만 간다. 그 길이 없으면 선언의 원천으로 돌아가지 않고 NO_DRAW로 실패한다
 const NO_DRAW = ${JSON.stringify(NO_DRAW)};
-const draw = { wrote: false, fell: null, token: null, wtoken: null };
-const drawRead = ${r ? `C.draw ? { ready: Boolean((env[C.draw.urlEnv] && env[C.draw.keyEnv]) || env[C.draw.serviceKeyEnv]), docCall: ${r.wire.docCall}, docOf: ${r.wire.docOf}, pageCall: ${r.wire.pageCall}, pageOf: ${r.wire.pageOf}, rowsCall: ${r.wire.rowsCall}, rowsOf: ${r.wire.rowsOf}, send: ${sendWith("read", "token")} } : null` : "null"};
+const draw = { wrote: false, fell: null, read: null, write: null, wait: 0 };
+const drawRead = ${r ? `C.draw ? { ready: Boolean((env[C.draw.urlEnv] && env[C.draw.keyEnv]) || env[C.draw.serviceKeyEnv]), docCall: ${r.wire.docCall}, docOf: ${r.wire.docOf}, pageCall: ${r.wire.pageCall}, pageOf: ${r.wire.pageOf}, rowsCall: ${r.wire.rowsCall}, rowsOf: ${r.wire.rowsOf}, send: ${sendWith("read")} } : null` : "null"};
 // neuron 쓰기(쓰기 넘김 2단계): 확인표나 서비스 열쇠(NEURON_KEY)가 있을 때만. 정본이 neuron이라 지금 원천으로 돌아가 쓰지 않는다(새 행의 id를 neuron이 정한다, principle:data.fixed-ids)
-const drawWrite = ${r ? `C.draw && ((env[C.draw.urlEnv] && env[C.draw.keyEnv]) || env[C.draw.serviceKeyEnv]) ? { addCall: ${r.write.addCall}, setCall: ${r.write.setCall}, setTextCall: ${r.write.setTextCall}, appendCall: ${r.write.appendCall}, addFieldsCall: ${r.write.addFieldsCall}, addedOf: ${r.write.addedOf}, send: ${sendWith("write", "wtoken")} } : null` : "null"};`;
+const drawWrite = ${r ? `C.draw && ((env[C.draw.urlEnv] && env[C.draw.keyEnv]) || env[C.draw.serviceKeyEnv]) ? { addCall: ${r.write.addCall}, setCall: ${r.write.setCall}, setTextCall: ${r.write.setTextCall}, appendCall: ${r.write.appendCall}, addFieldsCall: ${r.write.addFieldsCall}, addedOf: ${r.write.addedOf}, send: ${sendWith("write")} } : null` : "null"};`;
 }

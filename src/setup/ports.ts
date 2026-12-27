@@ -5,7 +5,7 @@ import type { ProjectStore, Result, Source, SourceAccess } from "./domain/source
 import type { SeenDoc } from "./domain/shared-rules";
 import type { ItemOut } from "./domain/neuron-rows";
 import type { MemoryImport } from "./domain/neuron-sync";
-import type { RoutineMessage, RoutineWake, WakeNow } from "./domain/routine";
+import type { RoutineMessage, WakeNow } from "./domain/routine";
 export type { ReadFailure, Source, SourceStore } from "./domain/source-schema";
 
 /** 저장소 파일(경로는 저장소 루트 기준) */
@@ -193,12 +193,11 @@ export interface SaidStore {
   since(): string | null;
 }
 /**
- * 루틴의 전화(domain/routine): 이 번호(self), 걸린 깨움 목록, 깨움 걸기(같은 id면 하나로), 대화 글(깨움 id·끝남 칸까지) 읽기
+ * 루틴의 전화(domain/routine): 이 번호(self), 걸린 깨움 목록, 대화 글(깨움 id·끝남 칸까지) 읽기
  */
 export interface RoutinePhone {
   self: string;
   wakes(): Promise<{ ok: true; wakes: WakeNow[] } | { ok: false; error: string }>;
-  wake(w: RoutineWake): Promise<{ ok: true } | { ok: false; error: string }>;
   messages(conv: string): Promise<{ ok: true; messages: RoutineMessage[] } | { ok: false; error: string }>;
 }
 /**

@@ -7,7 +7,6 @@ import type { PushersDecl } from "../../contracts/product-contracts";
 import type { IntentConfig } from "../../intent/config";
 import type { DocGrant, Receive } from "../../contracts/project";
 import { ALWAYS_RULES_MAX, DEFAULT_CONTEXT_BUDGET } from "./context";
-import { routinesProblems, type RoutineDecl } from "./routine";
 import { sourceOf, type DocSourceConfig, type SourceDecl, type SourceKinds } from "./source-config";
 
 /**
@@ -79,11 +78,6 @@ export type DnaConfig = {
    * 꾸러미를 받지 않고(레지스트리 토큰 없이) 빌드하려는 저장소가 쓴다. 정본은 dna 원본이고 check가 어긋남을 막는다. 들어가는 파일은 dir/<꾸러미>/<경로>.ts(domain/copy.ts)
    */
   copy?: { dir: string; paths: readonly string[] };
-  /**
-   * 루틴(domain/routine): 사람이 시키지 않아도 정해진 때에 도는 일. 이름 → { conv(dna 번호가 든 전화 대화), at(하루 안의 때와 시간대, 예 "10:47+09:00"), everyHours(기본 24), weekday(시작 요일 0~6), method(방법 원천 문서 id) }.
-   * conv에 그때부터 everyHours마다 깨움을 걸고, 깬 세션이 `dna routine <이름>`으로 볼 범위를 받아 method를 따른다. 깨움을 맞추는 것도 그 명령이다(돌 때마다 선언과 견줘 다시 건다)
-   */
-  routines?: Readonly<Record<string, RoutineDecl>>;
   /** 제품 표(주인 지도): 원천의 제품 표 데이터베이스 id(`dna products init`이 만든다). 켜면 표를 꾸러미 사본 둘(intents/products.json·products.md, 읽는 계약 docs/directory.md)로 싣고 주인이 하나인지 check가 본다. 표의 주인은 dna 저장소 하나다 */
   products?: { table: string };
   /**
@@ -220,7 +214,6 @@ export function configProblems(c: DnaConfig, knownTools: readonly string[] = [])
   if (m !== undefined && !(Number.isInteger(m) && m > 0)) out.push("context.maxListed는 0보다 큰 정수(의도 수)예요");
   else if (m !== undefined && m > ALWAYS_RULES_MAX && !c.context?.why?.trim()) out.push(`context.maxListed를 기본(${ALWAYS_RULES_MAX}개)보다 크게 두려면 context.why에 까닭을 적어요`);
   if (c.derive !== undefined && !(Array.isArray(c.derive) && c.derive.every((x) => typeof x === "string" && x.trim()))) out.push("derive는 빈 줄 없는 명령 글의 목록이에요");
-  out.push(...routinesProblems(c.routines));
   for (const t of Object.keys(c.tools ?? {})) if (!knownTools.includes(t)) out.push(`모르는 도구 ${t}(있는 것: ${knownTools.join(", ") || "없음"})`);
   return out;
 }

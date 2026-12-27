@@ -32,7 +32,7 @@ const send = (res: ServerResponse, code: number, body: unknown): void => {
 };
 /** 본문 상한: 넘으면 읽기를 멈추고 413(공개 문 뒤에서 메모리를 지킨다) */
 export const MAX_BODY = 1 << 20;
-class Bad extends Error { constructor(readonly code: number, msg: string) { super(msg); } }
+class Bad extends Error { readonly code: number; constructor(code: number, msg: string) { super(msg); this.code = code; } }
 async function json(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;

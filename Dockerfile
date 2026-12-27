@@ -8,7 +8,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY tsconfig.json ./
 COPY server ./server
 # 서버는 메모리 색인 같은 순수 계약과 그리기(compose·모듈·문이 고른 입구)를 꾸러미와 같은 코드로 쓴다(그리는 함수는 하나, principle:code.one-implementation).
-# 그리기 쪽(입구·compose·모듈)은 묶지 않는다: 실행 때 tsx로 원본을 옮긴다(server/scripts/build.ts)
+# 그리기 쪽(입구·compose·모듈)은 묶지 않는다: 실행 때 bin/load.mjs로 원본을 읽는다(server/scripts/build.ts)
 COPY src ./src
 COPY bin ./bin
 COPY intents ./intents
@@ -21,7 +21,7 @@ FROM node:22-alpine
 ARG GIT_COMMIT=unknown
 ENV NODE_ENV=production NEURON_COMMIT=$GIT_COMMIT
 WORKDIR /app
-# 그리기 쪽 원본(.ts)은 묶지 않고 실행 때 tsx로 옮긴다(자리의 명령 dna와 같은 길이라야 훅 스크립트 글이 같다, server/scripts/build.ts): 꾸러미의 dependencies(tsx)만 깐다
+# 그리기 쪽 원본(.ts)은 묶지 않고 실행 때 bin/load.mjs로 읽는다(자리의 명령과 같은 길이라야 훅 스크립트 글이 같다, server/scripts/build.ts): 꾸러미의 dependencies(tsx)만 깐다
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY --from=build /src/server/dist ./server/dist

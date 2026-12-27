@@ -115,7 +115,7 @@ export function renderShelf(index: ShelfIndex, heads: Readonly<Record<string, { 
 }
 
 /**
- * 후보 목록(skills/candidates.json): 선반 돌보기 루틴(선언 routines.skills-shelf)이 찾은, 아직 싣지 않은 바깥 스킬과 싣지 않기로 한 것.
+ * 후보 목록(skills/candidates.json): 선반 돌보기 루틴(깨움 dna-skills-shelf)이 찾은, 아직 싣지 않은 바깥 스킬과 싣지 않기로 한 것.
  * 실은 것은 선반 목록이 정본이라 여기 두지 않는다(실으면 이 줄을 지운다). 싣지 않은 것은 까닭과 함께 남겨 다음 돌보기가 다시 올리지 않는다.
  * 쓰는 제품 주인은 어느 저장소에서든 `dna skills`로 본다. 부탁: 조정 전화 대화 3a48518d69fa5f5be7bd 차례 4("최신 스킬 등 오픈소스 등 주기적으로 리서치해서 선반 관리하는 장치")
  */

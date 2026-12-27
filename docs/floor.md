@@ -6,7 +6,8 @@
 
 | 저장소 | 선언 | 문 |
 | --- | --- | --- |
-| dna를 쓰는 저장소 | `neuron.config.ts`의 `floor` 칸 | `node .neuron/neuron.mjs floor` |
+| 선언 파일이 있는 저장소 | `neuron.config.ts`의 `floor` 칸 | `node .neuron/neuron.mjs floor` |
+| 선언 없이 서는 저장소 | 저장소 뿌리의 `floor.json` | `node .neuron/neuron.mjs floor`(CI는 `npx --no-install neuron-floor --ci`) |
 | dna를 쓰지 않는 저장소 | 저장소 뿌리의 `floor.json` | `npx --no-install neuron-floor`(개발 의존 `<범위>/<제품>-floor`) |
 
 dna를 쓰지 않는 저장소는 꾸러미를 받을 곳을 `.npmrc`에 손으로 적어요(dna를 쓰는 저장소는 dna가 같은 줄을 만들어요). 읽기 토큰은 환경 변수 `DNA_NPM_TOKEN`으로 줘요.

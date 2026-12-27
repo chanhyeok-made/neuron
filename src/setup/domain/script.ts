@@ -4,6 +4,7 @@ const sessionConfigOf = parseSessionConfig; // 생성 스크립트에는 함께 
  * 만든 훅 스크립트(의존성 없이 도는 .mjs)가 함께 쓰는 글 조각(순수). 모듈은 서로 몰라야 해서(층 검사) 같은 조각을 여기 한 곳에 둔다
  * @intent principle:code.one-implementation@1
  */
+import { fnText } from "./fn-text";
 import { HOOK_BUDGET_ENV, HOOK_DEADLINE_ENV } from "./hook-io";
 import { RENAMED_ENV, takeNewEnvNames } from "../../contracts/env-names";
 import type { HarnessRuntime } from "../../contracts/harness";
@@ -36,7 +37,7 @@ export const deviceKeyFile = (keyName: string): string => `keys/${keyName}`;
  * @until 2027-03-31 3단계에서 contracts/env-names와 함께 걷는다
  */
 export const TAKE_NEW_ENV = `// 새 이름(NEURON_*) 환경 변수를 안쪽 이름(DNA_*)으로 옮긴다(${"contracts/env-names"})
-{ const __name = (f) => f; ${String(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(RENAMED_ENV)}); }`;
+{ const __name = (f) => f; ${fnText(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(RENAMED_ENV)}); }`;
 
 /** 기기 디스패처가 자리 입구를 같은 프로세스에서 돌릴 때 훅 입력(표준 입력 글)을 넘기는 전역 이름: 입구는 이것이 있으면 표준 입력 대신 읽는다 */
 export const HOOK_RAW_GLOBAL = "__dnaHookRaw";
@@ -139,7 +140,7 @@ const metricWire = { bodiesOf: ${wire.bodiesOf.name}, requestOf: ${wire.requestO
 
 /**
  * 순수 함수를 스크립트 글로 옮긴다(같은 구현을 두 번 쓰지 않게). 함수는 스스로 완결되어야 한다(인자·내장·함께 옮긴 함수만 부른다).
- * 옮기는 도구(tsx·esbuild)가 이름 붙이기(__name)를 끼워 넣을 수 있어 그 받침을 먼저 둔다
+ * 옮기는 도구(tsx·esbuild)가 이름 붙이기(__name)를 끼워 넣을 수 있어 그 받침을 먼저 둔다. 주석은 싣지 않는다(fn-text)
  */
 export function embedFunctions(fns: readonly ((...args: never[]) => unknown)[]): string {
   // 옮긴 함수가 가져온(import) 이름을 부르면 스크립트에선 그 이름이 없어 돌 때 터진다. 시험 실행기(vitest)는 가져온 이름을 __vite_ssr_import_N__으로 바꿔 두므로,
@@ -150,7 +151,7 @@ export function embedFunctions(fns: readonly ((...args: never[]) => unknown)[]):
   // 다른 함수가 같은 이름이면 하나만 실을 수 없으니 멈춘다(어느 것이 돌지 짐작하지 않는다)
   const clash = sameNameOf(fns);
   if (clash.length) throw new Error(`스크립트에 옮길 다른 함수들이 이름이 같아요: ${clash.join(", ")}`);
-  return ["const __name = (f) => f;", ...[...new Set(fns)].map((f) => String(f))].join("\n");
+  return ["const __name = (f) => f;", ...[...new Set(fns)].map(fnText)].join("\n");
 }
 /** 같은 이름을 가진 서로 다른 함수의 이름(같은 함수가 여러 번 온 것은 겹침이 아니다) */
 function sameNameOf(fns: readonly ((...args: never[]) => unknown)[]): string[] {

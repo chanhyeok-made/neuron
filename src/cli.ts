@@ -608,6 +608,13 @@ if (words[0] === "skills") {
   writeSync(1, `${renderShelf(shelf.index, heads)}\n\n${cands.ok ? renderCandidates(cands.index) : cands.error}\n(받으려면 선언의 skills에 이름을 적어요. 선반에 더하거나 고칠 것, 후보를 쓰고 싶으면 ${PRODUCT}에 부탁해요. 원본이 바뀐 것은 \`${DNA_CLI} skills upstream\`, 후보 정본은 ${CANDIDATES_INDEX})\n`);
   process.exit(0);
 }
+// publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <sha> [--source-name <원본> [--own <길,…>]] [--branch] [--title]: 꺼낸 공개 트리를 대상 저장소에 넣는다. 선언·원천·키를 보지 않아서 선언이 있나 보는 문 앞에 둔다(꺼내기와 그 앞 검사는 부른 저장소 몫, src/publish)
+if (words[0] === "publish") {
+  const r = publishAt({ dir: words[1], to: opt("to"), as: opt("as"), branch: opt("branch"), source: opt("source"), title: opt("title"), sourceName: opt("source-name"), own: opt("own") }, process.cwd());
+  const say = publishSay(r, opt("to") ?? "");
+  for (const l of say.lines) (r.ok ? console.log : console.error)(l);
+  process.exit(say.code);
+}
 /** 세션 설정이 준 프로젝트 id(원천의 프로젝트 목록 자리): 있으면 선언 없는 자리에서도 그 프로젝트로 세운다(설계 문서 119070d6 판 7) */
 const rawSession = sessionConfigOf(process.env[SESSION_CONFIG_ENV]);
 const givenId = rawSession.kind === "ok" ? rawSession.config.projectId : undefined;
@@ -740,13 +747,6 @@ if (words[0] === "floor") {
     console.error(`검사 바닥을 돌리지 못했어요: ${e instanceof Error ? e.message : String(e)}`);
     process.exit(1);
   }
-}
-// publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <sha> [--source-name <원본> [--own <길,…>]] [--branch] [--title]: 꺼낸 공개 트리를 대상 저장소에 넣는다. 선언·원천·키를 보지 않는다(꺼내기와 그 앞 검사는 부른 저장소 몫, src/publish)
-if (words[0] === "publish") {
-  const r = publishAt({ dir: words[1], to: opt("to"), as: opt("as"), branch: opt("branch"), source: opt("source"), title: opt("title"), sourceName: opt("source-name"), own: opt("own") }, process.cwd());
-  const say = publishSay(r, opt("to") ?? "");
-  for (const l of say.lines) (r.ok ? console.log : console.error)(l);
-  process.exit(say.code);
 }
 type Env = Readonly<Record<string, string | undefined>>;
 const stopGiven = (lines: readonly string[]): never => { for (const l of lines) console.error(l); process.exit(1); };
@@ -1964,8 +1964,8 @@ if (cmd === "render" && words[1] === "sync") {
   (r.ok ? console.log : console.error)(r.text);
   process.exit(r.ok ? 0 : 1);
 } else if (cmd === "routine" || cmd === "retro") {
-  // 루틴: 선언 routines.<이름>대로 전화 깨움을 맞추고, 그 대화의 깨움·결과로 볼 범위와 돈 횟수를 낸다(깬 세션이 처음 부른다). retro는 routine retro의 옛 이름(방법 문서·깨움 글이 부른다)
-  const r = await runRoutine({ phone: routinePhoneFor(process.env), now: () => Date.now() }, config.routines, cmd === "retro" ? "retro" : sub, config.project.name, DNA_CLI);
+  // 루틴: 이 번호에 걸린 전화 깨움 dna-<이름>을 읽고, 그 대화의 깨움·결과로 볼 범위와 돈 횟수를 낸다(깬 세션이 처음 부른다). retro는 routine retro의 옛 이름(방법 문서·깨움 글이 부른다)
+  const r = await runRoutine({ phone: routinePhoneFor(process.env), now: () => Date.now() }, cmd === "retro" ? "retro" : sub);
   for (const l of r.lines) (r.ok ? console.log : console.error)(l);
   process.exit(r.ok ? 0 : 1);
 } else if (cmd === "review") {

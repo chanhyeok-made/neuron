@@ -838,8 +838,8 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
   const dir = mkdtempSync(join(tmpdir(), "dna-memdraw-"));
   const script = join(dir, "session.mjs");
   const envNames = assembly().phone.env;
-  const run = (env: Record<string, string>) => new Promise<{ out: string }>((done) => {
-    const p = spawn(process.execPath, [script, "start"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat", ...env }, stdio: ["ignore", "pipe", "ignore"] });
+  const run = (env: Record<string, string>, file = script) => new Promise<{ out: string }>((done) => {
+    const p = spawn(process.execPath, [file, "start"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat", ...env }, stdio: ["ignore", "pipe", "ignore"] });
     let out = "";
     p.stdout.on("data", (d) => { out += d; });
     p.on("close", () => done({ out }));
@@ -870,6 +870,15 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
     expect(st.calls.filter((c) => c.includes(DB))).toEqual([]);
     const w = startWasteOf(ctx, readFileSync(at, "utf8"), DB);
     expect([w.via, w.fallback, w.fellBack, w.memory_reads]).toEqual(["neuron", undefined, 0, 1]);
+  });
+
+  // 표 하나에 약 300ms가 든다(2026-12-27 잼)
+  it("함께 나간 읽기(메모리·제안함)는 확인표 하나를 나눠 쓴다", async () => {
+    const both = join(dir, "session-both.mjs");
+    writeFileSync(both, readFileSync(script, "utf8").replace('"proposals":null', '"proposals":{"ref":"box","part":true,"open":null}'));
+    await run({}, both);
+    expect(nst.calls.map((c) => c.split(" ").slice(0, 2).join(" ")).sort()).toEqual([`doc ${DB}`, `page ${DB}`, "rows box"]);
+    expect(nst.scopes).toEqual(["read"]);
   });
 
   // @intent principle:data.fixed-ids@1

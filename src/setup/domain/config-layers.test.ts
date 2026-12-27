@@ -13,7 +13,7 @@ describe("선언의 칸을 프로젝트와 자리로 가르기", () => {
 
   it("의도 쪽(원천·메모리·제보·작업 기록)은 프로젝트, 구현 쪽(사본 폴더·코드·CI)은 자리로 간다", () => {
     const { project, place } = splitConfig(config);
-    expect(Object.keys(project).sort()).toEqual(["feedback", "intent", "metrics", "products", "project", "routines", "session", "worklog"]);
+    expect(Object.keys(project).sort()).toEqual(["feedback", "intent", "metrics", "products", "project", "session", "worklog"]);
     expect(Object.keys(place).sort()).toEqual(["ci", "context", "contracts", "floor", "intent"]);
     expect(Object.keys(project.intent as object).sort()).toEqual(["changelog", "docs", "home", "owns", "source", "space"]);
     expect(Object.keys(place.intent as object).sort()).toEqual(["code", "dir"]);

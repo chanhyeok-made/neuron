@@ -1,0 +1,46 @@
+{
+  "checks": {
+    "skip-needs-issue": {
+      "count": {
+        "files": [
+          "src/**/*.test.ts"
+        ],
+        "pattern": "^\\s*(?:(?:it|test|describe)\\.(?:skip|only|todo|fixme)|x(?:it|describe|test))\\(",
+        "unlessAbove": "//\\s*skip:\\s*(?:#\\d+|https?://\\S+)\\s+\\S"
+      },
+      "why": "까닭 없이 건너뛴 시험은 지키던 것을 조용히 놓고, 왜·언제 되살리나를 아무도 모른 채 남아요(기억에 기대지 않고 장치로 막는다)",
+      "link": "https://ikie.app/docs/0f38384b-e975-4e96-869a-b19bab49d44f",
+      "instead": "고쳐서 되살리거나 지워요. 꼭 건너뛰어야 하면 바로 윗줄에 `// skip: <#이슈 번호 또는 주소> <까닭>`을 달거나, 돌 수 없는 조건이면 it.skipIf(<조건>)을 써요"
+    },
+    "typecheck": {
+      "run": "npx --no-install tsc",
+      "needs": {
+        "node_modules": "npm ci"
+      },
+      "paths": [
+        "src/**",
+        "tsconfig.json",
+        "package.json",
+        "package-lock.json"
+      ]
+    },
+    "test": {
+      "run": "npx --no-install vitest run",
+      "needs": {
+        "node_modules": "npm ci"
+      },
+      "paths": [
+        "src/**",
+        "intents/**",
+        "docs/**",
+        "skills/**",
+        "bin/**",
+        ".github/**",
+        "vitest.config.ts",
+        "tsconfig.json",
+        "package.json",
+        "package-lock.json"
+      ]
+    }
+  }
+}

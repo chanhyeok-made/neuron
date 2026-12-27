@@ -3,10 +3,11 @@
  * 옛 꼴(이름 없는 원본 하나)과, 원본 둘(`dna`가 dna/를, 뿌리가 나머지를)이 한 대상에 번갈아 넣는 꼴(조정 대화 6cd37f173d0708d046e1 차례 16)
  * @intent principle:data.fail-loudly@1
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { gitPublisher, gitSource, redact } from "./adapters/git";
 import { trailerLinesOf, trailersOf } from "./domain";
@@ -263,5 +264,15 @@ describe("원본 둘이 한 대상의 폴더를 나눠 넣기", { timeout: 60_00
     const files = Object.fromEntries(own.map((p) => [`${p}/x.ts`, "x\n"]));
     expect(t.put("dna", files, { source: t.A, own })).toMatchObject({ ok: true, kind: "next" });
     expect(t.put("dna", { ...files, "a+b/x.ts": "y\n" }, { source: t.B, own })).toMatchObject({ ok: true, kind: "next" });
+  });
+});
+
+describe("명령 publish", () => {
+  it("선언 파일도 프로젝트도 없는 저장소에서 넣는다", { timeout: 60_000 }, () => {
+    const { root, target, tree, A } = setup();
+    const bin = fileURLToPath(new URL("../__fixtures__/example-bin.mjs", import.meta.url));
+    const env = { PATH: process.env.PATH ?? "", HOME: root, DNA_HOME: join(root, ".dna"), GIT_CONFIG_GLOBAL: "/dev/null" };
+    const r = spawnSync(process.execPath, [bin, "publish", tree, "--to", target, "--source", A, "--title", "v1", "--as", "publisher <publisher@example.invalid>"], { cwd: join(root, "source"), encoding: "utf8", env });
+    expect([r.status, git(["log", "--format=%s", "main"], target)], `${r.stdout}${r.stderr}`).toEqual([0, "v1"]);
   });
 });

@@ -36,8 +36,6 @@ export const CONFIG_LAYERS: { readonly [K in Exclude<keyof Required<DnaConfig>, 
   worklog: "project",
   feedback: "project",
   products: "project",
-  // 루틴(돌아보기·선반 돌보기 등)의 때·대화·방법은 프로젝트의 일하는 법이다(어느 자리가 깨든 같다)
-  routines: "project",
   // 어느 경로가 어느 제품의 계약인가는 이 저장소의 파일 배치에 딸린다(제품과 기댐은 원천의 표가 정본)
   contracts: "place",
   pushers: "place",

@@ -114,10 +114,6 @@ export function phoneRoutine(a: PhoneAccess): RoutinePhone {
       const wakes: WakeNow[] = (r.data.wakes as Record<string, unknown>[]).filter((w) => typeof w.id === "string").map((w) => ({ id: w.id as string, conv: String(w.conv ?? ""), everyHours: typeof w.everyHours === "number" ? w.everyHours : null, note: String(w.note ?? ""), next: typeof w.next === "string" ? w.next : null }));
       return { ok: true, wakes };
     },
-    async wake(w) {
-      const r = await call("wake", w);
-      return r.ok ? { ok: true } : { ok: false, error: `깨움 ${w.id}를 걸지 못했어요: ${r.error}` };
-    },
     async messages(conv) {
       const r = await call("read", { conv, after: 0 });
       if (!r.ok) return { ok: false, error: `대화 ${conv}를 읽지 못했어요: ${r.error}` };

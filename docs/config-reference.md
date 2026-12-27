@@ -79,7 +79,6 @@ export default defineConfig({
 
 | 칸 | 뜻 |
 | :-- | :-- |
-| `routines` | 이름 → `{ conv, at, everyHours?, weekday?, method }`. 사람이 시키지 않아도 정해진 때에 도는 일이에요. `conv` 대화에 `at`(하루 안의 때와 시간대, 예 `"10:47+09:00"`)부터 `everyHours`(기본 24)마다 깨움을 걸고, 깬 세션이 `routine <이름>`으로 볼 범위를 받아 `method` 문서를 따라요 |
 | `products` | 제품 표(제품마다 주인이 하나인 표)를 켜요 |
 | `products.table` | 제품 표 데이터베이스의 id(`products init`이 만들어요). 표는 꾸러미 사본으로 퍼지고 주인이 하나인지 check가 봐요 |
 | `contracts` | 제품 이름 → 그 제품의 계약 경로 글롭들, 또는 `{ paths, owns }`(`owns`는 그 제품이 맡는 길, `!`는 빼기). apply가 `.neuron/contracts.json`을 만들어요. 표에 없는 이름, 맞는 파일이 없는 글롭, 두 제품의 `owns`에 든 파일은 check가 막아요 |

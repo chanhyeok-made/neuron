@@ -28,7 +28,6 @@ export const EXAMPLE_CONFIG: DnaConfig = {
   worklog: { docs: { name: "example-dna 작업 기록", id: id(9) } },
   session: { memory: { doc: id(10), appendPath: "/api/v1/docs/{id}/append", readPath: "/api/v1/docs/{id}?children=false" } },
   feedback: { inbox: id(11) },
-  routines: { retro: { conv: "0000000000000000a001", at: "10:47+09:00", method: id(12) } },
   metrics: {},
   ci: { provider: "github", check: true },
   products: { table: id(13) },

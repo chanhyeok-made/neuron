@@ -9,10 +9,8 @@ import type { NeuronBearer } from "./neuron-source";
 /** 확인표를 받을 곳과 그 열쇠, 받는 쪽 이름(aud), 범위(read·write 하나: 전화망은 하나만 받는다) */
 export type AssertionAsk = { url: string; key: string; aud: string; scope: "read" | "write" };
 
-const EARLY_MS = 30_000;
-
 /**
- * 확인표 하나를 받는다(던진다: 못 받으면 까닭). 입구 스크립트(session.mjs의 메모리 읽기)에 이름으로 옮겨 실리니 스스로 완결되고 가져온 이름을 부르지 않는다.
+ * 확인표 하나를 받는다(던진다: 못 받으면 까닭). 입구 스크립트에 이름으로 옮겨 실리니 스스로 완결되고 가져온 이름을 부르지 않는다.
  * assertionBearer가 같은 함수로 받는다(구현 하나)
  */
 export async function assertionTokenOf(ask: AssertionAsk, fetcher: typeof fetch): Promise<{ token: string; exp: number }> {
@@ -24,7 +22,9 @@ export async function assertionTokenOf(ask: AssertionAsk, fetcher: typeof fetch)
   return { token: j.token, exp };
 }
 
+/** 확인표 하나를 기한 30초 전까지 나눠 쓰는 길. 입구 스크립트에도 같은 함수가 실린다(domain/neuron-draw): 가져온 이름은 함께 싣는 assertionTokenOf만 부른다 */
 export function assertionBearer(ask: AssertionAsk, fetcher: typeof fetch = fetch, now: () => number = Date.now): NeuronBearer {
+  const early = 30_000;
   let held: { token: string; exp: number } | undefined;
   let pending: Promise<string> | undefined;
   const fetchOne = async () => {
@@ -32,7 +32,7 @@ export function assertionBearer(ask: AssertionAsk, fetcher: typeof fetch = fetch
     return held.token;
   };
   return async () => {
-    if (held && now() < held.exp - EARLY_MS) return held.token;
+    if (held && now() < held.exp - early) return held.token;
     // 같이 부른 길들은 받는 중인 하나를 기다린다(표를 여럿 받지 않게)
     return (pending ??= fetchOne().finally(() => { pending = undefined; }));
   };

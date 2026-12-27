@@ -9,9 +9,10 @@
     "skipLibCheck": true,
     "noEmit": true,
     "isolatedModules": true,
+    "erasableSyntaxOnly": true,
     "resolveJsonModule": true,
     "jsx": "react-jsx",
     "types": ["node"]
   },
-  "include": ["src", "server", "neuron.config.ts", "vitest.config.ts", "vitest.tmp.ts", "vitest.web.ts"]
+  "include": ["src", "server", "vitest.config.ts", "vitest.tmp.ts", "vitest.web.ts"]
 }
