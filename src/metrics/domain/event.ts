@@ -43,6 +43,12 @@ export type EventSource = (typeof EVENT_SOURCES)[number];
 export type AgentName = Harness;
 /** 세션이 열린 까닭(Claude·Codex SessionStart의 source). 모르는 값은 other */
 export const SESSION_STARTS = ["startup", "resume", "clear", "compact", "fork", "other"] as const;
+/**
+ * 세션이 돈 입구의 상태: kept = 세션 설정(keepPlace)이 일터를 그대로 두라고 해서 입구가 이 세션이 준비한 판과 다르다("일터를 그대로 뒀다"가 아니다: 그대로 뒀어도 판이 같으면 칸이 없다).
+ * 칸이 없으면 "kept가 아니거나 모름"이다. "일터를 새로 지었다"로 읽지 않는다. 판이 밀렸나를 재는 쪽이 kept를 뺀다: 뜻하지 않게 옛 입구로 돈 세션에는 싣지 않는다
+ * (전화 대화 26ebaa49bd96bf0f4e34 차례 2, e37ad3b9ca47fbccd84e 차례 2)
+ */
+export const ENTRY_STATES = ["kept"] as const;
 /** 도구 종류는 하네스 계약의 목록 그대로(하네스 어댑터가 이름을 종류로 옮긴다) */
 export { TOOL_KINDS, type ToolKind };
 export const TOKEN_KEYS = ["input", "output", "cacheRead", "cacheWrite"] as const;
@@ -98,12 +104,13 @@ export type EventDraft = {
   rule?: string;
   rev?: number;
   cause?: LeakCause;
-  /** session.started: 지시 글에 전문으로 실린 규칙(`id@판`) · 색인으로만 실린 규칙 · 늘 실리는 글의 글자 수 · 열린 까닭 · 세션이 쓴 dna 꾸러미가 지어진 커밋(sha 40자, 모르면 unknown) */
+  /** session.started: 지시 글에 전문으로 실린 규칙(`id@판`) · 색인으로만 실린 규칙 · 늘 실리는 글의 글자 수 · 열린 까닭 · 세션이 쓴 dna 꾸러미가 지어진 커밋(sha 40자, 모르면 unknown) · 입구 상태(ENTRY_STATES: 없으면 kept가 아니거나 모름) */
   rules?: string[];
   index?: string[];
   chars?: number;
   start?: (typeof SESSION_STARTS)[number];
   commit?: string;
+  entry?: (typeof ENTRY_STATES)[number];
   /** turn.ended: 턴 id(에이전트가 준 id) · 모델 호출 수 · 도구 종류마다 호출 수 · 토큰 · 컨텍스트 크기 · 컨텍스트를 가장 많이 늘린 도구 이름(다섯까지) */
   turn?: string;
   calls?: number;
@@ -273,6 +280,7 @@ export const SHAPE = {
     fixed: { t: "re", re: LEAK_REF },
     fixed_at: { t: "re", re: MOMENT },
     start: { t: "enum", of: SESSION_STARTS },
+    entry: { t: "enum", of: ENTRY_STATES },
     stop: { t: "enum", of: STOP_REASONS },
     tool: { t: "enum", of: TOOL_KINDS },
     hook: { t: "enum", of: HOOK_MOMENTS },
@@ -310,7 +318,7 @@ export const SHAPE = {
     "rule.loaded": ["rule", "rev"],
     "rule.opened": ["rule", "rev"],
     "correction.asked": [],
-    "session.started": ["rules", "index", "chars", "start", "commit"],
+    "session.started": ["rules", "index", "chars", "start", "commit", "entry"],
     "session.ended": ["turns", "tokens", "calls"],
     "session.start_waste": ["bytes_total", "bytes_memory", "memory_reads", "memory_reads_cmd", "superseded_rows", "duplicate_lines", "index_chars", "via", "fallback", "fellBack"],
     "turn.ended": ["turn", "calls", "tools", "tokens", "context", "grew"],

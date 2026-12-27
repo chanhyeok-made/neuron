@@ -270,6 +270,11 @@ async function send(events) {
   return "error" in r ? { error: r.error, queued: r.queued, dropped: r.dropped } : null;
 }
 // ── 훅 ──
+// 일부러 그대로 둔 앞 판 입구로 도나: 일터를 그대로 두라는 세션(keepPlace)이고, 이 입구의 판이 이 세션이 준비한 꾸러미의 판(DNA_VERSION)과 다르다. 하나라도 모르면 싣지 않는다(뜻하지 않은 옛 입구를 가리지 않는다)
+function keptEntry() {
+  const c = sessionConfigOf(env[C.sessionConfigEnv]), ready = env.DNA_VERSION?.trim();
+  return c.kind === "ok" && c.config.keepPlace === true && !!dna && fits(C.shape.version, ready) && ready !== dna;
+}
 async function start(f) {
   const x = exposureOf(C.files.map((f) => read(at(f)) ?? ""), copies());
   const startOf = C.shape.starts.includes(f.source) ? f.source : "other";
@@ -285,7 +290,7 @@ async function start(f) {
   // 세션 설정이 틀렸거나 세션 프로젝트를 고르지 못했으면 시작 글에 알린다(조용히 건너뛰지 않는다)
   const others = session ? otherPlaces() : null;
   const told = [sessionConfigNotice(sessionConfigNow(allPlaces), C.sessionConfigEnv), others?.kind === "unknown" && others.skipped ? "이 세션은 다른 자리를 보지 않아요(끝낼 때 남의 자리에 남긴 것을 잡지 않아요): " + others.why + "." : undefined, sessionContext(loadState(), pickProject(injected(openedCwdOf(f)))).notice].filter(Boolean).map((text) => ({ kind: "context", text }));
-  const lost = await send([stamp({ kind: "session.started", rules: x.rules, index: x.index, chars: x.chars, start: startOf, commit: C.commit, ...(relay.trace ? { trace: relay.trace, parent: relay.parent } : {}), ...(fits(C.shape.model, input.model) ? { model: input.model } : {}) })]);
+  const lost = await send([stamp({ kind: "session.started", rules: x.rules, index: x.index, chars: x.chars, start: startOf, commit: C.commit, ...(keptEntry() ? { entry: "kept" } : {}), ...(relay.trace ? { trace: relay.trace, parent: relay.parent } : {}), ...(fits(C.shape.model, input.model) ? { model: input.model } : {}) })]);
   // 재기를 못 보내면 조용히 쌓지 않고 세션 시작에 한 번 알린다(2026-11-06: 클라우드 네트워크 정책이 막아 임시 폴더에만 쌓였다가 컨테이너와 사라졌다)
   if (lost) told.push({ kind: "context", text: "재기: " + C.metrics.host + "로 보내지 못했어요(" + lost.error + "). 못 보낸 " + lost.queued + "개는 이 기기 임시 폴더에만 있어요" + (lost.dropped ? "(상한 " + C.spool.maxBytes / 1e6 + "MB를 넘어 오래된 " + lost.dropped + "개는 버렸어요)" : "") + ". 클라우드 세션이면 사람에게 한 번 말해요: 이 환경의 허용 도메인에 " + C.metrics.host.replace(/^https?:\\/\\//, "").replace(/\\/.*$/, "") + "를 더해요." });
   return mergeResults(told);

@@ -20,6 +20,11 @@ describe("가림(checkEvent)", () => {
     for (const commit of ["dc1a59e", sha.toUpperCase(), "main", `${sha}0`]) expect(eventProblems({ kind: "session.started", source: "hook", commit })).toHaveLength(1);
     expect(eventProblems({ kind: "turn.ended", source: "hook", commit: sha })).toHaveLength(1);
   });
+  it("세션 시작의 entry는 kept만 싣는다", () => {
+    expect(eventProblems({ kind: "session.started", source: "hook", entry: "kept" })).toEqual([]);
+    expect(eventProblems({ kind: "session.started", source: "hook", entry: "stale" as never })).toHaveLength(1);
+    expect(eventProblems({ kind: "turn.ended", source: "hook", entry: "kept" })).toHaveLength(1);
+  });
   it("글 칸에 코드·대화가 섞이면 막는다", () => {
     expect(eventProblems({ kind: "turn.ended", source: "hook", model: "claude opus 그리고 이 코드 const x = 1" })).toHaveLength(1);
     expect(eventProblems({ kind: "session.started", source: "hook", rules: ["rule:dna.merge-own"] })).toHaveLength(1);

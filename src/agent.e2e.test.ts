@@ -616,6 +616,26 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(readFileSync(seen, "utf8").trim()).toBe("새 판");
   });
 
+  it("session.started의 entry: 일터를 그대로 두라는 세션(keepPlace)이 준비한 판과 다른 입구로 돌 때만 kept를 싣는다", async () => {
+    // 판이 밀렸나를 재는 점검이 이 표시로 뺀다: 결함으로 옛 입구가 돈 세션(keepPlace 아님)에 붙으면 고장이 가려진다(전화 대화 26ebaa49bd96bf0f4e34 차례 2)
+    const ph = await fakeSink();
+    const r = await repoOf(ph.host);
+    const file = join(r.root, AGENT_FILE);
+    // 시험이 세운 입구에는 판 도장이 없다: 입구가 자기 판을 읽는 줄에 앞 판을 적어 둔다
+    const own = "0.1.0", made = readFileSync(file, "utf8"), stamped = made.replace(/^const BUILT = .*$/m, `const BUILT = "${own}";`);
+    expect(stamped).not.toBe(made);
+    writeFileSync(file, stamped);
+    const fire = async (id: string, keepPlace: boolean, version: string | null) =>
+      expect((await r.run(["start"], { session_id: id, hook_event_name: "SessionStart", source: "startup", cwd: r.root }, { DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", ...(keepPlace ? { keepPlace } : {}) }), ...(version ? { DNA_VERSION: version } : {}) })).code).toBe(0);
+    await fire("kept", true, "9999.0.0");
+    await fire("same", true, own);
+    await fire("defect", false, "9999.0.0");
+    await fire("unknown", true, null);
+    ph.close();
+    const started = ph.got.filter((e) => e.event === "session.started");
+    expect(started[0]!.properties.dna).toBe(own);
+    expect(started.map((e) => [e.properties.session, e.properties.entry])).toEqual([["kept", "kept"], ["same", undefined], ["defect", undefined], ["unknown", undefined]]);
+  });
   it("시작의 두 줄(Claude): 먼저 도는 세우기가 입구를 바꾸면, 자리 입구 안에서 돌던 start도 새 입구로 돌아 session.started가 새 커밋을 낸다", async () => {
     // 2026-12-26: 앞 준비가 원천을 못 읽어 시작 훅의 세우기가 입구를 새로 썼는데, start는 이미 떠 있던 옛 입구 안에서 돌았다(전화 대화 a2c107e91c4ec2486388 차례 19)
     const ph = await fakeSink();
