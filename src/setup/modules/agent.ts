@@ -28,6 +28,7 @@ import { shellCommandOf, shq } from "../domain/shell";
 import { hoistFree, hoistSkipOf } from "../domain/hook-settings";
 import { blockOf, blockedHooks, hookIdOf, hookWavesOf, inputPrintOf, judgedOf, mergeHookOutputs, pickHooks, windowStartText } from "../domain/hook-dispatch";
 import { HOOK_SHADOW_FILE } from "../domain/hook-items";
+import { HOOK_LOOP_FUNCTIONS, HOOK_LOOP_RUNTIME } from "../domain/hook-loop";
 import { DEVICE_DISPATCH_FILE, DEVICE_DISPATCH_REV, deviceCommand, deviceDispatcherScript, deviceRevOf, deviceSettingsOf, PLACE_HOOKS_MARK, PLACE_HOOKS_MODE, PLACE_INLINE_MARK, placeTableLine } from "../domain/device-dispatch";
 import { CLAUDE_EVENTS } from "../domain/hook-settings";
 import type { Facts } from "../domain/facts";
@@ -168,7 +169,7 @@ ${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();
 const C = ${JSON.stringify(conf)};
 ${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, NEURON_READ_MS, FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
-${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...(conf.draw ? sources().neuronRead.functions : []), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
+${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...(conf.draw ? sources().neuronRead.functions : []), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, ...HOOK_LOOP_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
@@ -188,8 +189,8 @@ let input = {};
 // 기기 디스패처가 같은 프로세스에서 부르면(${PLACE_INLINE_MARK}) 표준 입력은 이미 읽혀 있어 넘긴 글을 읽는다
 if (hook || judging) try { const handed = globalThis[${JSON.stringify(HOOK_RAW_GLOBAL)}]; input = JSON.parse(typeof handed === "string" ? handed : readFileSync(0, "utf8")); } catch {}
 // 사실(contracts/harness HookFacts): 훅은 하네스 입력을 그 하네스의 번역으로 읽고, 판정 명령은 받은 사실을 그대로 쓴다. 지킴은 사실만 읽는다
-// 이 훅을 부른 하네스(계약 harnessOf)와 그 번역 하나(runtimeOf): 아래는 번역이 어느 모양인지 모른다
-const harness = harnessOf(env[C.harnessEnv], (() => { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" ? r.config.harness : undefined; })(), Object.keys(HARNESS_TABLE));
+// 이 훅을 부른 하네스(자리 훅 문은 인자로 받은 이름, 그 밖은 계약 harnessOf)와 그 번역 하나(runtimeOf): 아래는 번역이 어느 모양인지 모른다
+const harness = mode === ${JSON.stringify(PLACE_HOOKS_MODE)} && Object.hasOwn(HARNESS_TABLE, argv[3] ?? "") ? argv[3] : harnessOf(env[C.harnessEnv], (() => { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" ? r.config.harness : undefined; })(), Object.keys(HARNESS_TABLE));
 const H = runtimeOf(harness, HARNESS_TABLE);
 const facts = judging ? factsOfJson(input) : H.factsOf(ownOf(MODE_MOMENTS, mode) ?? "stop", input, env);
 if (judging && !facts) fail("사실(HookFacts JSON)을 표준 입력으로 줘요: moment(" + MOMENTS.join("|") + ")와 root는 꼭 있어야 해요");
@@ -541,6 +542,7 @@ async function installHooks() {
 // 하네스마다 훅 올리기 구현 하나: { ok, sealed(세션이 쓰면 안 되는 그 하네스 파일) } 또는 { ok: false, why }. 저마다 제 어댑터가 만든 저장소 훅 파일만 읽는다(다른 하네스 설정에 기대지 않는다)
 const repoHooksOf = (file) => { try { const j = JSON.parse(read(codeAt(file)) ?? "null"); return j?.hooks && Object.keys(j.hooks).length ? j : null; } catch { return null; } };
 // 하네스 표: 하네스마다 한 줄(domain/harness/<하네스>.ts의 조각이 제 줄을 더한다). 공통 코드는 고른 하네스의 줄만 부르고 하네스 이름을 모른다
+${HOOK_LOOP_RUNTIME}
 const HARNESS_HOOKS = {};
 ${assembly().harnesses.scripts.map((h) => h.runtime).join("\n")}
 const detectedHarnesses = () => Object.keys(HARNESS_HOOKS).filter((h) => HARNESS_HOOKS[h].found());
@@ -873,7 +875,7 @@ let inlineStopped = false;
 const entryStamp = () => { try { const s = statSync(argv[1]); return s.ino + ":" + s.mtimeMs + ":" + s.size; } catch { return null; } };
 const bornEntry = entryStamp();
 function inlineHook(command, dir) {
-  const own = claudeInlineHookOf(command, dir, C.placeEntries, Object.keys(JUDGES));
+  const own = inlineHookOf(command, dir, C.placeEntries, Object.keys(JUDGES));
   if (!own || resolve(own.file) !== resolve(argv[1] ?? "") || entryStamp() !== bornEntry) return null;
   const moment = ownOf(MODE_MOMENTS, own.mode);
   return (ms) => new Promise((done) => {

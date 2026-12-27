@@ -265,24 +265,36 @@ function trustCodex(file, commands) {
 }
 // 하네스 표의 한 줄: 저장소 훅 파일(Codex 어댑터가 만든다), 그 훅 명령을 이 자리에서 돌릴 글로(저장소 뿌리로 들어가는 앞머리를 뗀다), 이 기기에 있나(훅 자리나 명령이 있을 때만), 올리기, 세션 시작 때의 이름(시작 훅 증거가 본다)
 // 이 자리 훅 돌리기: 이 자리 Codex 훅 파일(.codex/hooks.json: ${PRODUCT} 디스패처 한 줄과 사람이 단 훅)에서 이 이벤트·도구에 맞는 훅을 이 자리에서 돌린다.
-// 저장소 뿌리로 들어가는 앞머리는 떼고(이미 이 자리다) Claude 훅과 같은 변수로 돈다. 비동기 훅은 ${PRODUCT} 디스패처(.dna/hook.mjs)가 스스로 떼어 돌린다.
-// ${PRODUCT} 디스패처에는 끝들을 돌려 달라고 하고(HOOK_ENDS_ENV) 안의 훅마다의 끝으로 펼친다: Claude 손처럼 훅 하나하나의 끝 코드가 시작 훅 증거(startedToEnd)와 재기에 닿는다.
-// 디스패처가 끝들을 돌려주지 않으면(옛 판 디스패처·죽음) 그 한 줄을 끝까지 돌지 못한 것으로 센다: 안이 다 돌았는지 모르는데 증거가 거저 나오지 않게(글은 그대로 싣는다)
-function runCodex(event, bg) {
+// 저장소 뿌리로 들어가는 앞머리는 떼고(이미 이 자리다) Claude 훅과 같은 변수로, 하네스가 같이 쓰는 고리(hook-loop runHooks)로 돈다.
+// ${PRODUCT} 디스패처(hook.mjs)는 띄우지 않고 그 안의 훅 표만 읽어 펼친다: 디스패처가 하는 일(고르기·돌리기·합치기)을 이 입구가 이미 한다. 도구 한 번에 디스패처와 판정마다 node를 띄우던 것이다.
+// hook.mjs를 부르는 길은 Codex가 저장소 층 훅을 바로 부를 때에 남는다(그때는 이 입구가 없다).
+// 표를 못 읽으면(옛 꼴·깨짐) 짐작하지 않고 디스패처를 띄워 끝들을 돌려 달라고 하고(HOOK_ENDS_ENV), 끝들도 안 주면 그 한 줄을 끝까지 돌지 못한 것으로 센다:
+// 안이 다 돌았는지 모르는데 시작 훅 증거가 거저 나오지 않게(글은 그대로 싣는다)
+function codexTable() {
+  const line = /^const TABLE = (.*);$/m.exec(read(codeAt(C.codexDispatcher)) ?? "");
+  try {
+    const t = JSON.parse(line?.[1] ?? "");
+    return t && typeof t === "object" && Object.values(t).every((hs) => Array.isArray(hs) && hs.every((h) => typeof h?.command === "string")) ? t : null;
+  } catch { return null; }
+}
+async function runCodex(event, bg, inline) {
   if (bg) return [];
-  const repo = repoHooksOf(C.codexHooksFile) ?? {}, table = {};
+  const repo = repoHooksOf(C.codexHooksFile) ?? {}, table = {}, inner = codexTable();
   for (const [e, groups] of Object.entries(repo.hooks ?? {})) table[e] = (Array.isArray(groups) ? groups : []).flatMap((g) => (g.hooks ?? []).filter((h) => h.type === "command" && typeof h.command === "string").map((h) => ({ ...(g.matcher ? { matcher: g.matcher } : {}), command: outOfRepo(h.command), ...(h.timeout ? { timeout: h.timeout } : {}) })));
-  const stdin = JSON.stringify(input), outer = hookOuterOf(env, globalThis['performance'].timeOrigin);
-  // 제 한도와 바깥 기한(디스패처가 준 것) 가운데 먼저 오는 것까지 돌린다(hookRunOf). 바깥 기한이 다 됐으면 돌리지 않고 그렇다고 싣는다
-  return pickHooks(table, event, input).map((h) => {
-    const run = hookRunOf(Number(h.timeout) || 60, outer, Clock.now());
-    const mine = h.command.includes(C.codexDispatcher), hook = mine ? "codex.dispatch" : hookIdOf(h.command);
-    if (!run) return [{ code: null, out: hookSkippedOutput(event, hook), err: "", hook }];
-    const r = spawnSync("sh", ["-c", h.command], { cwd: root, env: { ...env, CLAUDE_PROJECT_DIR: root, ${JSON.stringify(HARNESS_ENV)}: "codex", ...(mine ? { [C.hookEndsEnv]: "1" } : {}), ...run.env }, input: stdin, encoding: "utf8", timeout: run.ms, maxBuffer: 1 << 24 });
-    const out = String(r.stdout ?? ""), err = String(r.stderr ?? ""), ends = mine && r.status === 0 ? hookEndsOf(out) : null;
-    if (ends) return ends;
-    return [{ code: mine && r.status === 0 ? 1 : r.status, out, err, hook }];
-  }).flat();
+  const base = { ...env, CLAUDE_PROJECT_DIR: root, ${JSON.stringify(HARNESS_ENV)}: "codex" };
+  const mine = (h) => h.command.includes(C.codexDispatcher), listed = pickHooks(table, event, input);
+  const picked = inner ? listed.flatMap((h) => (mine(h) ? pickHooks(inner, event, input) : [h])) : listed.filter((h) => !mine(h));
+  const ends = [];
+  if (!inner) for (const h of listed.filter(mine)) {
+    const run = hookRunOf(Number(h.timeout) || 60, hookOuterOf(env, globalThis['performance'].timeOrigin), Clock.now()), hook = "codex.dispatch";
+    if (!run) { ends.push({ code: null, out: hookSkippedOutput(event, hook), err: "", hook }); continue; }
+    const r = await runHookProcess("sh", ["-c", h.command], { cwd: root, env: { ...base, [C.hookEndsEnv]: "1", ...run.env } }, JSON.stringify(input), run.ms);
+    ends.push(...((r.status === 0 ? hookEndsOf(r.stdout) : null) ?? [{ code: r.status === 0 ? 1 : r.status, out: r.stdout, err: r.stderr, hook }]));
+  }
+  ends.push(...(await runHooks({ event, picked: picked.filter((h) => !h.async), dir: root, base, observe: !!inner, inline })));
+  // 기다리지 않는 훅은 기다리는 훅이 끝난 뒤에 띄운다: 시작 때 세우기가 바꾼 입구로 돌게(Claude의 splitsAsync가 하는 일)
+  await Promise.all(picked.filter((h) => h.async).map((h) => runLoose(h.command, root, base)));
+  return ends;
 }
 const CODEX = HARNESS_HOOKS["codex"] = { repoHooks: C.codexHooksFile, bare: outOfRepo, found: codexFound, hoist: hoistCodex, startEvent: "SessionStart", stopEvent: "Stop", run: runCodex, turnLog: codexTurnLogOf };
 function codexFound() {
@@ -292,7 +304,7 @@ function codexFound() {
 `;
 /**
  * Codex가 돌 때 쓰는 것(깐 하네스 표의 한 줄): Codex 훅은 Claude 모양 JSON을 받고 내서 틀의 훅 글 모양 번역을 그대로 쓴다.
- * 시작 훅 증거를 낸다: 자리 입구가 돌리는 Codex 시작 훅은 Codex 훅 디스패처(.dna/hook.mjs) 한 줄이지만, 입구가 디스패처에게 안의 훅마다의 끝을 받아(hook-dispatch HOOK_ENDS_ENV)
+ * 시작 훅 증거를 낸다: 자리 입구가 Codex 훅 디스패처(hook.mjs)의 표를 펼쳐 훅마다 직접 돌리므로(표를 못 읽으면 안의 끝들을 받아, hook-dispatch HOOK_ENDS_ENV)
  * Claude 손과 같은 판정(startedToEnd)으로 가른다. 0.439.0까지는 디스패처가 안의 실패를 합쳐 0으로 끝나 가를 수 없어 꺼 두었다
  * (조정 2026-11-23 전화 대화 7bdaac816be30acf6b7b 차례 1, 꼭지 5 훈련에서 Codex 줄로 뜬 세션에 start_proof가 없었다)
  */

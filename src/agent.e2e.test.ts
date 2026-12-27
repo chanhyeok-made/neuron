@@ -406,6 +406,13 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     }
     expect(new Set(counts).size, JSON.stringify(counts)).toBe(1);
     expect(readFileSync(gitLog, "utf8").split("\n").filter((l) => l.startsWith("remote ")), "git remote").toHaveLength(1);
+    // Codex 손도 같은 상한이다: 고치기 한 번에 기기 디스패처 node 하나뿐이고, 저장소의 Codex 디스패처(hook.mjs)도 판정마다의 node도 띄우지 않는다(2026-12-27, 전화 대화 a3a0c84aca11be144256: 고치기 한 번에 node 8개였다)
+    writeFileSync(log, "");
+    writeFileSync(every, "");
+    rmSync(spool, { force: true });
+    spawnSync(process.execPath, [join(home, ".dna", "dispatch.mjs"), "codex", "PostToolUse"], { cwd: a, env: { ...env, NODE_OPTIONS: `--require ${counter}` }, input: JSON.stringify({ session_id: "inline-codex", cwd: a, hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Update File: x.ts\n*** End Patch" } }), encoding: "utf8" });
+    expect(judges(), "Codex 고치기").toEqual(["edit"]);
+    expect(readFileSync(every, "utf8").split("\n").filter(Boolean).map((l) => l.replace(/^\S*\//, "")), "Codex 고치기").toEqual(["dispatch.mjs codex PostToolUse"]);
     // 세션 프록시가 있으면 입구가 스스로 한 번 다시 뜬다(PROXY_RESPAWN): 같은 프로세스에서 불렸어도 넘겨받은 훅 입력을 그 자식에게 넘겨 판정이 그대로 돈다
     rmSync(spool, { force: true });
     spawnSync("sh", ["-c", cmd("PostToolUse", false)], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, HTTPS_PROXY: "http://127.0.0.1:9" }, input: JSON.stringify({ session_id: "proxy", cwd: a, tool_name: "Edit", tool_input: { file_path: join(a, "x.ts") } }), encoding: "utf8" });

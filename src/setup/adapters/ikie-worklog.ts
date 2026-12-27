@@ -18,6 +18,8 @@ export const IKIE_WORKLOG: WorklogTool = {
   packHome: /^(?:"\$CLAUDE_PROJECT_DIR"\/)?\.claude\/ikie\//,
   // 작업 문서 신호 훅의 문(그 훅 스크립트 "작업 문서 신호(docs 도구 뒤·docs-stop 끝낼 때): 할 일 줄을 끈 세션도 돈다")
   signalRun: /\s(?:docs|docs-stop)$/,
+  // 체크리스트·PR을 할 일에 맞추는 훅: IKIE_WORKLOG_TASKS=off면 ikie-hook.sh가 읽자마자 exit 0이다
+  tasksRun: /\spost-tool$/,
   keyEnv: "IKIE_AGENT_KEY",
   // 이름·값은 ikie가 정했다(그 주인 에이전트 2026-11-11, 전화 a1f5da9c 차례 3, 소비 저장소 PR #1634): 훅은 할 일 규칙(task·started·thread·links·done·closed)을 건너뛰고 문서 규칙(doc·files·build)만 본다.
   // 머리글은 훅이 없는 자리(ikie MCP 연결)에 같은 신호를 준다: 그 연결의 안내 글이 작업 문서만 말하고 start_work·finish_work가 빠진다. 세션 생성기가 requires --tools로 받아 MCP 설정에 옮긴다

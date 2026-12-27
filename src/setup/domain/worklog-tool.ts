@@ -23,6 +23,8 @@ export type WorklogTool = {
   readonly packHome: RegExp;
   /** 작업 문서 신호 훅의 명령(작업 기록 부분이 없어도 다는 것) */
   readonly signalRun: RegExp;
+  /** 할 일 줄만 다루는 훅의 명령: 할 일 줄을 끄면 바로 끝나는 헛일이라 달지 않는다(훅 줄 하나가 도구마다 프로세스를 띄운다). 없으면 모두 단다 */
+  readonly tasksRun?: RegExp;
   /** 작업 기록 키를 두는 환경 변수(묶음이 읽는 이름) */
   readonly keyEnv: string;
   /** 할 일 줄을 끄는 신호: 훅에 주는 환경 변수, 훅이 없는 자리(도구 연결)에 주는 머리글 */

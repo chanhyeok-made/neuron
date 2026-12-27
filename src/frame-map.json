@@ -59,6 +59,7 @@
     {"file":"src/setup/domain/cloud-boot.ts","name":"CLAUDE_CONFIG_DIR","lines":1,"why":"h2"},
     {"file":"src/setup/domain/device-dispatch.ts","name":"CLAUDE_PROJECT_DIR","lines":2,"why":"w1"},
     {"file":"src/setup/domain/hook-io.ts","name":"CLAUDE_PROJECT_DIR","lines":1,"why":"w1"},
+    {"file":"src/setup/domain/hook-loop.ts","name":"CLAUDE_PROJECT_DIR","lines":1,"why":"w1"},
     {"file":"src/setup/domain/hook-settings.ts","name":"CLAUDE_PROJECT_DIR","lines":3,"why":"w1"},
     {"file":"src/setup/domain/hook-settings.ts","name":"CLAUDE_CONFIG_DIR","lines":2,"why":"w1"},
     {"file":"src/setup/modules/agent.ts","name":"CLAUDE_PROJECT_DIR","lines":2,"why":"w1"},

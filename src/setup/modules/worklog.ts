@@ -75,6 +75,8 @@ export function packHooks(t: WorklogTool, hooksJson: string, env?: Hook["env"]):
       for (const h of e.hooks ?? []) {
         const cmd = h.command ?? "";
         if (h.type !== "command" || !t.packHome.test(cmd)) { problems.push(`${t.say.pack}의 ${name} 훅이 묶음 밖을 불러요(${cmd || h.type}): 이 훅은 달지 않아요`); continue; }
+        // env를 주는 것은 할 일 줄을 끌 때뿐이다(tasksOffEnv): 그때 할 일만 다루는 훅은 헛일이라 달지 않는다
+        if (env && t.tasksRun?.test(cmd)) continue;
         const tools = event === "before-tool" || event === "after-tool" ? { tools: e.matcher ?? ".*" } : {};
         // 세션을 열 때 싣는 작업 기록 안내는 세션 프로젝트 자리의 것: 저장소 둘이 붙은 스레드에서 자리마다 실리지 않게(도식 8e)
         const scope = event === "session-start" ? { scope: "project" as const } : {};

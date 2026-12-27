@@ -1,7 +1,7 @@
 /**
  * 호출 관측 v1의 호출자 몫(공통 호출 관측 계약 0841b84d 판6 2–4절): 직접 자식 훅 호출의 사실(begin·end·skipped), 공급자 예약 줄(영수증·진단), 대기 예산.
  * 수집 창구·저장 서비스·공급자 이름을 모른다. 프로세스·HTTP·시계·id·해시는 부르는 쪽이 포트로 준다(ObservationPorts).
- * 생성 훅 스크립트(Codex dispatcherScript, Claude Code 자리 입구의 runClaude)에 embedFunctions로 옮겨 실으므로 함수마다 스스로 완결되게 둔다(인자·내장·함께 싣는 함수만 부른다).
+ * 생성 훅 스크립트(Codex dispatcherScript, 자리 입구의 공통 고리 hook-loop runHooks)에 embedFunctions로 옮겨 실으므로 함수마다 스스로 완결되게 둔다(인자·내장·함께 싣는 함수만 부른다).
  * @intent principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:code.contain-failure@1 principle:code.one-implementation@1
  */
 import { parseCallObservation as parseObservation } from "../../contracts/call-observation";

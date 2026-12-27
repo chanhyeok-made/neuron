@@ -87,7 +87,7 @@
   - 다른 함수가 이미 실린 함수와 같은 이름이에요. 같은 함수를 여러 하네스가 같이 싣는 것은 돼요(예 모듈은 틀의 `factsOfClaudeShape`를 그대로 써요). 입구의 다른 함수와 겹치는 것은 `prepare`의 `embedFunctions`가 멈춰요.
   - `script.conf`에 그 하네스 id 말고 다른 칸이 있어요. 입구 설정(`C`)에는 하네스마다 제 id 칸 하나만 더해요. 그 칸이 틀의 칸 이름과 같으면 `prepare`가 멈춰요.
 - 받을 때 가르지 않는 것: 함수나 `runtime` 글이 바깥 이름(모듈의 다른 상수, 가져온 것)에 기대는지예요. 함수의 글만으로는 그 이름이 입구의 것인지, 모듈 안의 것인지, 전역인지 갈리지 않아요. 이름을 다 풀려면 자바스크립트를 해석해야 하고, 그래도 `globalThis`나 `eval`로 닿는 이름은 남아요. 애매한 검사는 틀린 막음과 우회를 낳으니 두지 않아요. 기대면 훅 때 그 이름이 없다고 멈추고, `selftest <id>`가 그 훅을 불러 빨강으로 보여요.
-- `runtime` 글이 쓸 수 있는 이름은 입구의 것과 `C[<id>]`, 제가 실은 함수예요. 입구의 것은 `HARNESS_HOOKS`, `C`, `env`, `input`, `root`, `read`, `at`, `say`, `join`, `spawnSync`, `pickHooks`, `hookIdOf`, `hoistFree`와 `node:fs`의 쓰기 함수예요. `runtime`은 `HARNESS_HOOKS["<id>"]`에 표의 한 줄(`repoHooks`, `bare`, `found`, `hoist`, `startEvent`, `stopEvent`, `run`, `turnLog`)을 둬요. 맨 위 이름은 입구와 다른 하네스의 것과 겹치지 않게 하네스 이름을 붙여요(예: `hoistToy`).
+- `runtime` 글이 쓸 수 있는 이름은 입구의 것과 `C[<id>]`, 제가 실은 함수예요. 입구의 것은 `HARNESS_HOOKS`, `C`, `env`, `input`, `root`, `read`, `at`, `say`, `join`, `spawnSync`, `pickHooks`, `hookIdOf`, `hoistFree`, 훅 돌리기 고리(`runHooks`, `runLoose`, `runHookProcess`)와 `node:fs`의 쓰기 함수예요. `runtime`은 `HARNESS_HOOKS["<id>"]`에 표의 한 줄(`repoHooks`, `bare`, `found`, `hoist`, `startEvent`, `stopEvent`, `run`, `turnLog`)을 둬요. 맨 위 이름은 입구와 다른 하네스의 것과 겹치지 않게 하네스 이름을 붙여요(예: `hoistToy`).
 
 ### 계약 판
 

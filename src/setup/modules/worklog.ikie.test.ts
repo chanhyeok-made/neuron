@@ -20,6 +20,9 @@ describe("ikie 훅 묶음", () => {
       { by: "worklog", judge: "worklog", event: "after-tool", run: ".neuron/ikie/ikie-hook.sh post-tool", async: true, timeoutSec: 15, tools: "TodoWrite|Bash" },
     ]);
   });
+  it("할 일 줄을 끄면 할 일만 다루는 도구 뒤 훅은 달지 않는다: 부를 때마다 헛 프로세스만 뜬다", () => {
+    expect(packHooks(IKIE_WORKLOG, pack, { IKIE_WORKLOG_TASKS: "off" }).hooks.map((h) => h.run)).toEqual([".neuron/ikie/ikie-hook.sh session-start", ".neuron/ikie/ikie-hook.sh prompt"]);
+  });
   it("모르는 때, 묶음 밖 명령, JSON이 아닌 것은 달지 않고 까닭을 낸다", () => {
     const r = packHooks(IKIE_WORKLOG, JSON.stringify({ Notification: [{ hooks: [{ type: "command", command: ".claude/ikie/x.sh" }] }], Stop: [{ hooks: [{ type: "command", command: "rm -rf ~" }] }] }));
     expect(r.hooks).toEqual([]);
@@ -56,7 +59,7 @@ describe("할 일 줄을 쓰지 않는 작업 기록(worklog.tasks false)", () =
     expect(worklogModule.wants!(on).remote).not.toContain("https://ikie.app/agent/ikie-hook.start.docs.json");
     const remote = Object.fromEntries(want.map((u) => [u, u.endsWith("hooks.json") ? pack : "x"]));
     const c = worklogModule.contribute(off, { remote, files: {}, secrets: {}, spaces: {} } as never);
-    expect(c.setup!.hooks!.length).toBe(3);
+    expect(c.setup!.hooks!.length).toBe(2); // 할 일만 다루는 도구 뒤 훅은 빠진다
     expect(c.setup!.hooks!.every((h) => h.env?.IKIE_WORKLOG_TASKS === "off")).toBe(true);
     expect((c.edits ?? []).map((e) => e.path)).toContain(".neuron/ikie/ikie-hook.start.docs.json");
     // 할 일 줄을 쓰면 신호를 주지 않는다
@@ -102,11 +105,11 @@ describe("작업 기록 부분이 없는 원천 프로젝트(저장소 없이 �
     expect(c.needs).toEqual([]);
     expect((c.edits ?? []).map((e) => e.path)).toContain(".neuron/ikie/ikie-hook.sh");
   });
-  it("원천을 쓰지 않는 선언(intent.home 없음)은 그대로 꺼져 있다. 작업 기록 부분이 있으면 지금처럼 묶음 전부를 단다", () => {
+  it("원천을 쓰지 않는 선언(intent.home 없음)은 그대로 꺼져 있다. 작업 기록 부분이 있으면 묶음에서 할 일만 다루는 훅을 뺀 나머지를 단다", () => {
     expect(worklogModule.enabled({ project: { name: "x" } } as DnaConfig)).toBe(false);
     const withPart = { ...bare, worklog: { docs: { name: "작업 기록", id: "w1" } } } as DnaConfig;
     const c = worklogModule.contribute(withPart, { remote: remoteOf(withPart), files: {}, secrets: { IKIE_AGENT_KEY: true }, spaces: {} } as never);
-    expect(c.setup!.hooks!.map((h) => h.judge)).toEqual(["worklog", "worklog", "doc-signals", "worklog", "doc-signals"]);
+    expect(c.setup!.hooks!.map((h) => h.judge)).toEqual(["worklog", "worklog", "doc-signals", "doc-signals"]);
   });
 });
 
