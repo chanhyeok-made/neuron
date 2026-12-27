@@ -17,9 +17,10 @@ export { DNA_CLI };
  * graph는 읽기만 한다(2026-12-27: 선언을 걷은 저장소의 온톨로지가 읽던 의도 층이 막혔다, 대화 0039b942a51d0871ce2f)
  * source rows는 원천을 읽기만 한다(2026-12-27: project relink가 먼저 보라고 한 명령이 막혔다, 대화 74130db9e12bca7221cd 차례 8)
  * copies는 꾸러미에 실어 내보내는 원천 사본만 쓴다(그 문서의 주인 자리에서만 쓸 것이 있다)
+ * routine(옛 이름 retro)은 이 번호의 전화 깨움과 그 대화만 읽는다(2026-12-27: 선언을 걷은 뒤 루틴 깨움이 시키는 첫 명령이 막혔다, 대화 541f668c652b1c260997)
  * floor는 저장소 뿌리의 floor.json이 바닥이다(선언이 없으면 문은 그 파일만 읽는다)
  */
-export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source", "copies"];
+export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source", "copies", "routine", "retro"];
 
 /** 명령(첫 두 말)이 선언 없는 자리에서 도는가: <부분> init은 선언에 쓰니 아니다 */
 export const runsBare = (words: readonly string[]): boolean => BARE_COMMANDS.includes(words[0] ?? "") && words[1] !== "init";

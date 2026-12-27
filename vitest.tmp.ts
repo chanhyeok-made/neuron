@@ -21,7 +21,9 @@ export default function setup(): () => void {
   const dir = mkdtempSync(join(base, PREFIX));
   const before = KEYS.map((k) => process.env[k]);
   for (const k of KEYS) process.env[k] = dir;
+  process.env.NEURON_TEST_EMPTY = join(dir, "neuron-empty"); // 빈 데이터베이스 하나를 베껴 쓰는 자리(server/scenarios/engines.ts가 처음 쓸 때 만든다)
   return () => {
+    delete process.env.NEURON_TEST_EMPTY;
     KEYS.forEach((k, i) => { if (before[i] === undefined) delete process.env[k]; else process.env[k] = before[i]; });
     rmSync(dir, { recursive: true, force: true });
   };

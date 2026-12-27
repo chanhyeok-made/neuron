@@ -3,7 +3,7 @@
  * 기본 원천 구현의 길(옛 글자 그대로의 요청)과 입구 스크립트가 그 길을 스스로 적지 않는지는 그 구현 시험(같은 폴더의 구현 시험 파일)이 본다
  * @intent principle:code.one-implementation@1 rule:dna.abstract-first@1 principle:data.fail-loudly@1
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { kindName, sourceWireOf } from "../../__fixtures__/example-assembly";
 import { FILE_SOURCE, SQL_SOURCE } from "../../setup/adapters/builtin-sources";
 import { hranaGate } from "./__fixtures__/hrana";
@@ -127,9 +127,13 @@ describe("파일 원천 길: 한 기기의 세션 여럿이 같은 때 써도 �
     const old = new Date(Date.now() - 60_000);
     utimesSync(join(where, ".lock.2"), old, old);
     let ran = false;
-    const late = await store.tx(async () => { ran = true; return { json: {} } as never; });
-    expect([ran, typeof (late as { error?: string }).error]).toEqual([false, "string"]);
-  }, 20_000);
+    // 기다림 10초를 진짜로 보내지 않고, 물을 때마다 1초씩 가는 시계로 본다(잠금은 물을 때마다 진짜 파일로 다시 본다)
+    let clock = Date.now();
+    const now = vi.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
+    let late: { error?: string };
+    try { late = await store.tx(async () => { ran = true; return { json: {} } as never; }) as { error?: string }; } finally { now.mockRestore(); }
+    expect([ran, late.error]).toEqual([false, expect.stringContaining("10초 기다려도 못 받았어요")]);
+  });
 
   it("자리 id 모양은 isSourceRef와 같다(옮겨 실은 함수라 가져오지 않고 같은 글로 둔다)", async () => {
     const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");

@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PLAIN_PARTS } from "../../setup/adapters/part-store";
 import { sourceStoreContract } from "../../setup/adapters/__fixtures__/store-contract";
 import { embedFunctions, wireFunctions, wireRuntime } from "../../setup/domain/script";
@@ -156,6 +156,16 @@ const fresh = async () => {
   return { at, home: home.id, source: NOTION_SOURCE.adapter({} as never, at) };
 };
 const wireAt = (at: { origin: string; key: string }) => ({ where: at.origin, key: at.key, conf: {} });
+/** 원천 길이 쉬는 시간을 20분의 1로 줄이고, 쉬려던 길이(ms)를 돌려준다: 차례와 다시 묻기는 진짜로 돌고 기다리기만 짧다 */
+const quickNaps = async <T>(work: () => Promise<T>): Promise<{ out: T; naps: number[] }> => {
+  const real = globalThis.setTimeout, naps: number[] = [];
+  const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms = 0, ...rest: never[]) => {
+    if (!new Error().stack!.includes("notion-wire")) return real(fn, ms, ...rest); // fetch 안의 기한은 건드리지 않는다(넘긴 인자도 그대로)
+    naps.push(ms);
+    return real(fn, ms / 20, ...rest);
+  }) as never);
+  try { return { out: await work(), naps }; } finally { spy.mockRestore(); }
+};
 const send = (at: { origin: string; key: string }, call: Record<string, unknown> & { op: string }) => NOTION_SOURCE.wire.send(wireAt(at), call, 10_000);
 
 describe("Notion 원천(가짜 Notion)", () => {
@@ -190,11 +200,12 @@ describe("Notion 원천(가짜 Notion)", () => {
     await send(at, { op: "addFields", ref: db.id, fields: [{ name: "열쇠", type: "rich_text", unique: true }] });
     const doc = (await send(at, { op: "addDoc", parent: top.id, title: "글", body: "" })).json as { id: string };
     const n = 6;
-    const appends = await Promise.all(Array.from({ length: n }, (_, i) => send(at, { op: "append", row: doc.id, text: `줄 ${i}` })));
+    const { out: appends, naps } = await quickNaps(() => Promise.all(Array.from({ length: n }, (_, i) => send(at, { op: "append", row: doc.id, text: `줄 ${i}` }))));
     expect(appends.filter((a) => a.error)).toEqual([]);
     const body = ((await send(at, { op: "doc", ref: doc.id })).json as { body: string }).body;
     expect(body.split("\n\n").sort()).toEqual(Array.from({ length: n }, (_, i) => `줄 ${i}`));
-    const adds = await Promise.all(Array.from({ length: n }, (_, i) => send(at, { op: "add", ref: db.id, row: { title: `행 ${i}`, values: { 열쇠: "같은 값" } } })));
+    expect(naps.length).toBeGreaterThan(0); // 정말로 겹쳐 줄을 섰다
+    const { out: adds } = await quickNaps(() => Promise.all(Array.from({ length: n }, (_, i) => send(at, { op: "add", ref: db.id, row: { title: `행 ${i}`, values: { 열쇠: "같은 값" } } }))));
     expect(adds.filter((a) => !a.error)).toHaveLength(1);
     expect(adds.filter((a) => a.error).every((a) => /고유한데/.test(a.error!))).toBe(true);
     expect(((await send(at, { op: "rows", ref: db.id })).json as { rows: unknown[] }).rows).toHaveLength(1);
@@ -232,9 +243,9 @@ describe("Notion 원천(가짜 Notion)", () => {
     const at = atOf();
     const top = (await send(at, { op: "addDoc", parent: null, title: "집", body: "" })).json as { id: string };
     fake.limit.n = 2; fake.limit.after = 1;
-    const t0 = Date.now();
-    expect((await send(at, { op: "doc", ref: top.id })).error).toBeUndefined();
-    expect(Date.now() - t0).toBeGreaterThanOrEqual(2000);
+    const { out, naps } = await quickNaps(() => send(at, { op: "doc", ref: top.id }));
+    expect(out.error).toBeUndefined();
+    expect(naps).toEqual([1000, 1000]);
     fake.limit.n = 1; fake.limit.after = 60;
     const t1 = Date.now();
     const r = await send(at, { op: "append", row: top.id, text: "못 쓴 줄" });
