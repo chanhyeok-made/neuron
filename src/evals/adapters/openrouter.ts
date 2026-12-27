@@ -2,6 +2,7 @@
  * 모델 포트(EvalModel)의 구현 하나: OpenRouter의 OpenAI 모양 채팅 API(/chat/completions, 도구 부름). 돈은 공급자가 답에 실어 준 usage.cost를 그대로 쓴다(짐작하지 않는다).
  * 열쇠는 환경 변수(OPENROUTER_API_KEY)에서 받고, 답의 모양은 여기서 한 번 확인한다. 429·5xx·연결 실패는 한 번만 다시 부른다.
  * 받는 곳 뿌리는 OPENROUTER_BASE_URL(없으면 https://openrouter.ai/api)이고 부르는 길은 <뿌리>/v1/chat/completions다: 자리 세션의 열쇠는 진짜 열쇠가 아니라 그 대리로만 닿는다(대화 165e17cb0c8d66e09a3f 차례 1)
+ * 부름마다 앱 이름을 단다(appHeaders): 나눠 쓰는 열쇠의 돈을 어느 일이 썼는지 대시보드에서 가른다(대화 386de42f1c0788316f0e 차례 1)
  * @intent principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import type { EvalCall } from "../domain/eval";
@@ -12,6 +13,16 @@ export const OPENROUTER_BASE_ENV = "OPENROUTER_BASE_URL";
 const DEFAULT_BASE = "https://openrouter.ai/api";
 /** 받는 곳 뿌리(끝 / 는 뗀다)에서 부르는 길 */
 const urlOf = (base: string | undefined) => `${(base || DEFAULT_BASE).replace(/\/+$/, "")}/v1/chat/completions`;
+
+/**
+ * 누가 부르나의 머리(https://openrouter.ai/docs/app-attribution): 앱은 HTTP-Referer의 호스트로 갈리고 이름 머리만으로는 잡히지 않는다. 그래서 앱마다 호스트를 다르게 짓는다(.invalid: 누구의 것도 아닌 이름).
+ * 새 앱은 저절로 공개 순위에 오르므로 숨김(hidden)을 늘 함께 보낸다(앱을 처음 만드는 부름에서만 듣는다)
+ */
+export function appHeaders(app: string): Record<string, string> {
+  const label = app.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 63).replace(/^-+|-+$/g, "");
+  if (!label) throw new Error(`앱 이름에 영문·숫자가 없어요: ${JSON.stringify(app)}`);
+  return { "HTTP-Referer": `https://${label}.invalid`, "X-OpenRouter-Title": label, "X-OpenRouter-App-Visibility": "hidden" };
+}
 
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
 
@@ -49,9 +60,10 @@ export function turnOf(body: string): ModelTurn {
   return { text: typeof msg.content === "string" ? msg.content : "", calls, usage: { inputTokens, outputTokens, costUsd: num(u.cost) } };
 }
 
-/** base: 받는 곳 뿌리(OPENROUTER_BASE_URL, 없으면 OpenRouter) */
-export function openRouterModel(model: string, key: string, base?: string, fetchFn: Fetch = fetch as unknown as Fetch): EvalModel {
+/** app: 대시보드에 보일 앱 이름 · base: 받는 곳 뿌리(OPENROUTER_BASE_URL, 없으면 OpenRouter) */
+export function openRouterModel(model: string, key: string, app: string, base?: string, fetchFn: Fetch = fetch as unknown as Fetch): EvalModel {
   const url = urlOf(base);
+  const from = appHeaders(app);
   return {
     name: model,
     async turn({ system, messages, tools }) {
@@ -61,7 +73,7 @@ export function openRouterModel(model: string, key: string, base?: string, fetch
         ...(tools.length ? { tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input } })) } : {}),
         usage: { include: true },
       });
-      const init = { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body };
+      const init = { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json", ...from }, body };
       let last = "";
       for (let attempt = 1; attempt <= 2; attempt++) {
         let res;

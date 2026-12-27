@@ -324,7 +324,7 @@ if (words[0] === "memory" && ["start", "context", "end", "mcp"].includes(words[1
     lines.pop();
     const cursorDir = join(tmpdir(), "neuron-memory-end"), cursor = join(cursorDir, sha256Hex(`${book}\u0000${String(input.session_id ?? input.transcript_path)}`));
     const from = existsSync(cursor) ? Number(readFileSync(cursor, "utf8")) || 0 : 0;
-    const model = evalModelFor(process.env[EXTRACT_MODEL_ENV] || EXTRACT_MODEL, process.env);
+    const model = evalModelFor(process.env[EXTRACT_MODEL_ENV] || EXTRACT_MODEL, process.env, `${PRODUCT}-memory`);
     if (model.kind !== "ok") say(`맥락을 적지 못했어요: ${model.reason}`);
     const m = (model as Extract<typeof model, { kind: "ok" }>).model;
     const r = await contextEnd(turnText!(lines, from), contextBook((access as { url: string }).url, (access as { bearer: Parameters<typeof contextBook>[1] }).bearer, book!), { turn: async (req) => { const t = await m.turn(req); return { text: t.text, usage: t.usage }; } });
@@ -513,7 +513,9 @@ if (words[0] === "eval") {
   const variants = await Promise.all(given.filter(([, a]) => a !== undefined).map(async ([side, a]) => ({ label: `${side} ${a}`, text: await textOf(a!) })));
   if (!variants.length) fail("재는 글을 줘요: --before <글 파일>·--after <글 파일>(하나만 주면 그 판 하나만 재요)");
   const spec = opt("model") ?? s.model ?? fail("모델을 줘요: --model <공급자>:<모델 id>(또는 묶음의 model)");
-  const picked = evalModelFor(spec, process.env);
+  // 쓴 양 화면에 보일 이름: 어느 프로젝트의 재기인지(package.json 이름 → git origin 이름 → 폴더 이름)
+  const pkgFile = join(root, "package.json");
+  const picked = evalModelFor(spec, process.env, `${PRODUCT}-eval-${nameOf(existsSync(pkgFile) ? readFileSync(pkgFile, "utf8") : null, repoOf(root, process.env), basename(root))}`);
   if (picked.kind === "none") fail(picked.reason);
   const model = picked.model;
   const runs = num(opt("runs"), "runs") ?? s.runs ?? EVAL_DEFAULTS.runs;

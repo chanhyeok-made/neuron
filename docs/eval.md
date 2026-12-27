@@ -55,7 +55,7 @@ dna eval <묶음 파일> --before <전 판 글> --after <뒤 판 글> [--runs N]
 ```
 
 - 글은 파일 경로이거나 `git:<ref>:<경로>`예요(커밋한 옛 판, 예: `git:HEAD~1:docs/send.md`). 하나만 주면 그 판 하나만 재요.
-- 공급자는 지금 `openrouter` 하나이고 열쇠는 환경 변수 `OPENROUTER_API_KEY`예요. 받는 곳 뿌리는 `OPENROUTER_BASE_URL`(없으면 `https://openrouter.ai/api`)이고, 부르는 길은 `<뿌리>/v1/chat/completions`예요. 자리 세션의 열쇠는 진짜 열쇠가 아니라 이 대리로만 닿아요. 새 공급자는 모델 포트(`src/evals/ports.ts`의 `EvalModel`) 어댑터 하나와 `src/app.ts`의 `evalModelFor` 한 줄을 더해요.
+- 공급자는 지금 `openrouter` 하나이고 열쇠는 환경 변수 `OPENROUTER_API_KEY`예요. 받는 곳 뿌리는 `OPENROUTER_BASE_URL`(없으면 `https://openrouter.ai/api`)이고, 부르는 길은 `<뿌리>/v1/chat/completions`예요. 자리 세션의 열쇠는 진짜 열쇠가 아니라 이 대리로만 닿아요. 부름마다 앱 이름 `neuron-eval-<프로젝트>`를 달아(숨긴 앱) OpenRouter 대시보드에서 어느 프로젝트의 재기인지 갈려요. 프로젝트 이름은 돌린 폴더의 `package.json` 이름, 없으면 git origin의 저장소 이름, 그것도 없으면 폴더 이름이에요. 새 공급자는 모델 포트(`src/evals/ports.ts`의 `EvalModel`) 어댑터 하나와 `src/app.ts`의 `evalModelFor` 한 줄을 더해요.
 - 진행은 stderr, 보고서는 stdout이에요. `--out`이면 번마다 부름 목록까지 JSON으로 남겨요.
 - 채점한 번이 하나도 없으면 실패(종료 1)예요. 통과율이 낮아도 종료 0이에요: 재기이지 막는 검사가 아니에요.
 

@@ -534,14 +534,14 @@ export const machineGauge = (): MachineGauge => osMachineGauge();
 
 /**
  * 지시 글 재기의 모델: 공급자를 모델 id 앞머리로 고른다(<공급자>:<모델 id>). 새 공급자는 어댑터와 여기 한 줄만 더한다.
- * 열쇠가 없으면 짐작하지 않고 무엇을 넣을지 알린다
+ * 열쇠가 없으면 짐작하지 않고 무엇을 넣을지 알린다. app: 공급자의 쓴 양 화면에 보일 이름(무슨 일이 썼나)
  */
-export const evalModelFor = (spec: string, env: Env): { kind: "ok"; model: EvalModel } | { kind: "none"; reason: string } => {
+export const evalModelFor = (spec: string, env: Env, app: string): { kind: "ok"; model: EvalModel } | { kind: "none"; reason: string } => {
   const at = spec.indexOf(":");
   const via = at < 0 ? "" : spec.slice(0, at);
   const id = spec.slice(at + 1);
   const make: Record<string, () => { kind: "ok"; model: EvalModel } | { kind: "none"; reason: string }> = {
-    openrouter: () => (env[OPENROUTER_KEY_ENV] ? { kind: "ok", model: openRouterModel(id, env[OPENROUTER_KEY_ENV]!, env[OPENROUTER_BASE_ENV]) } : { kind: "none", reason: `${OPENROUTER_KEY_ENV}가 없어요(OpenRouter 열쇠를 환경 변수로 넣어요)` }),
+    openrouter: () => (env[OPENROUTER_KEY_ENV] ? { kind: "ok", model: openRouterModel(id, env[OPENROUTER_KEY_ENV]!, app, env[OPENROUTER_BASE_ENV]) } : { kind: "none", reason: `${OPENROUTER_KEY_ENV}가 없어요(OpenRouter 열쇠를 환경 변수로 넣어요)` }),
   };
   if (!id || !make[via]) return { kind: "none", reason: `모델은 <공급자>:<모델 id>로 적어요(공급자: ${Object.keys(make).join(", ")}). 받은 것: ${spec}` };
   return make[via]!();
