@@ -79,7 +79,7 @@ export async function runFloor(decl: FloorDecl | undefined, ports: { repo: Floor
     // 닿는 경로와 세는 파일은 따로 판정한다(한쪽의 빼기가 다른 쪽을 빼지 않게)
     const touched = [...new Set([...matching(floorPaths(c), workFiles), ...(c.count ? matching(c.count.files, workFiles) : [])])];
     const digests = ports.repo.work.digest(touched);
-    const key = ports.passes.hash(inputOf(id, c, touched.map((p) => [p, digests.get(p) ?? ""] as const), baseSha));
+    const key = ports.passes.hash(inputOf(id, c, touched.map((p) => [p, digests.get(p) ?? ""] as const), baseSha, ports.runner.env));
     const memo = passes[id];
     if (!o.ci && memo?.key === key) {
       if (!memo.fail) { results.push({ id, kind: "cached" }); continue; }

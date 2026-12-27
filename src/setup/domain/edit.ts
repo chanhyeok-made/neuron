@@ -18,6 +18,8 @@ type EditBase = {
   /** check에서 어긋남을 무엇으로 보나: error(선언과 다르다), warn(바깥에서 받는 것의 새 판이 나왔다) */
   drift?: "error" | "warn";
   executable?: boolean;
+  /** 꾸러미에 실어 내보내는 원천 사본(전역 문서·제품 표): copies가 이것만 쓴다 */
+  packaged?: true;
   /** 이 파일이 없어야 한다(dna가 만든 파일 중 원천에서 사라진 것을 지운다). next는 부르지 않는다 */
   remove?: boolean;
   /** 있는 파일만 고친다: 지금 글이 없으면 이 고치기는 건너뛴다(없는 글을 ""로 보고 새 파일을 만들지 않게. 선언 옮기기) */

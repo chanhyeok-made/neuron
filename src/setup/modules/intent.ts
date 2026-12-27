@@ -141,6 +141,14 @@ export const bundledCovers = (read: (path: string) => string | null) => (doc: st
 };
 /** 이 저장소가 읽는 원천 문서: 메타·조직 규칙 + 프로젝트가 선언한 것 */
 export const docsOf = (i: I): { topic: string; doc: string }[] => [META_DOC, ...ORG_RULE_DOCS, ...i.docs.filter((d) => !ORG_RULE_DOCS.some((r) => r.doc === d.doc))].map(({ topic, doc }) => ({ topic, doc }));
+/**
+ * 이 프로젝트가 주인인 전역 문서의 주제(순수, 조직 값에서): 메타·원칙은 home.owner, 조직 규칙은 그 규칙의 owner
+ * @intent principle:meta.one-source@3
+ */
+export const ownedTopics = (home: Pick<Org["home"], "owner" | "principles" | "rules"> | undefined, project: string): string[] => [
+  ...(home?.owner === project ? [META_DOC.topic, ...home.principles.map((p) => p.topic)] : []),
+  ...(home?.rules ?? []).filter((r) => r.owner === project).map((r) => r.topic),
+];
 /** 이 저장소가 주인인 원천(owns): 이 키로 고칠 수 있어야 한다 */
 const ownedOf = (i: I) => docsOf(i).filter((d) => i.owns?.includes(d.topic));
 /** 받은 선반의 의도 문서(규칙·맥락): 이 프로젝트의 것이 아니라 docsOf에 넣지 않는다(주인·키·품질 판정에 들지 않고, 사본과 지시 글의 선반 절에만) */
@@ -458,11 +466,11 @@ export const intentModule: DnaModule = {
     const isPackage = !!i.owns?.includes(META_DOC.topic);
     const owned = GLOBAL_DOCS.filter((x) => f.docs[x.doc] && (ORG_RULE_DOCS.some((r) => r.doc === x.doc) ? isPackage : i.owns?.includes(x.topic)));
     const clash = owned.length > 0 && i.dir === BUNDLED_DIR;
-    if (clash) needs.push({ by: "intent", who: "agent", say: `intent.dir(${i.dir})가 꾸러미 사본 자리(${BUNDLED_DIR})와 같아요: 세울 때 만드는 사본은 다른 폴더(예: .dna/intents)에 둬요`, blocks: true });
+    if (clash) needs.push({ by: "intent", who: "agent", say: `intent.dir(${i.dir})가 꾸러미 사본 자리(${BUNDLED_DIR})와 같아요: 세울 때 만드는 사본은 다른 폴더(예: .dna/intents)에 둬요`, blocks: true, packaged: true });
     for (const g of clash ? [] : owned) {
       const d = f.docs[g.doc]!;
       const body = sourceText(d, null).body;
-      edits.push({ path: bundledPath(g.topic), by: "intent", what: `꾸러미 사본 ← 판 ${d.revision}`, drift: "warn", next: () => snapshotOf(g.doc, d.revision, body) });
+      edits.push({ path: bundledPath(g.topic), by: "intent", packaged: true, what: `꾸러미 사본 ← 판 ${d.revision}`, drift: "warn", next: () => snapshotOf(g.doc, d.revision, body) });
     }
     // 원천 데이터베이스의 내용 품질(세 겹 넘는 마디·옮긴 곳 없는 안 씀): 모양 검사로는 보이지 않는 것 중 정확히 가를 수 있는 것만
     const quality: QualityDoc[] = i.docs.flatMap(({ topic, doc }) => {

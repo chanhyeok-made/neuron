@@ -26,6 +26,8 @@ export interface FloorRepo {
 export interface FloorRunner {
   /** 저장소 뿌리에서 명령 한 줄을 돌린다 */
   run(command: string): Promise<{ code: number; tail: string; ms: number }>;
+  /** 그 명령이 받을 환경값(없으면 null) */
+  env(name: string): string | null;
 }
 
 /**

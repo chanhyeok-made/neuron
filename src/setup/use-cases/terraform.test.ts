@@ -13,6 +13,7 @@ if (!TOOL.packHome.test(PACK_HOME)) throw new Error(`시험의 설치 자리 ${P
 const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const hookRun = (prefix: string, arg: string) => new RegExp(`${esc(prefix)}${esc(HOOK_SH)} ${arg}$`);
 import { readSnapshot, snapshotOf } from "../../intent/format";
+import { PART_SCHEMAS } from "../domain/source-schema";
 import type { DocSource, Files, Ports } from "../ports";
 import { applyProject, captured, checkProject, planProject, prepareProject } from "./terraform";
 import { type DrawTrace, neuronTraced } from "./draw-switch";
@@ -85,6 +86,15 @@ describe("세우기", () => {
     expect(fs.all[".neuron/agent.mjs"]).toBe("// 받은 꾸러미가 지은 입구");
     expect(fs.all[CLAUDE_LOCAL]).toBeUndefined();
     expect((await planProject(config, ports(fs, docs(1)), [], "commit")).changes).toEqual([]);
+  });
+  it("scope package(copies)면 주인인 제품 표의 꾸러미 사본 둘만 쓰고, 커밋하는 다른 파일과 세션 파일은 짓지 않는다", async () => {
+    const fs = memory();
+    const table = "00000000-0000-4000-8000-0000000000aa";
+    const fields = PART_SCHEMAS.products.fields.map((f) => ({ name: f.name, type: f.type, required: false, unique: false, noDecrease: false }));
+    const source: DocSource = { read: async (id) => (id === table ? { ok: true, body: "", revision: 4, fields, rows: [{ id: "p1", title: "글", body: "", values: { 주인: "a1" } }] } : { ok: true, body: PRINCIPLES, revision: 1 }) } as DocSource;
+    const r = await applyProject({ ...config, products: { table } }, ports(fs, source), [], undefined, "package");
+    expect(r.changes.map((c) => c.path).sort()).toEqual(["intents/products.json", "intents/products.md"]);
+    expect(fs.all[CLAUDE_LOCAL]).toBeUndefined();
   });
   it("붙잡은 파일(dna 자리가 제 코드로 돈 prepare의 미리 보기)로 세우면 자리 파일은 그대로이고, 지을 글은 붙잡은 쪽에만 있다(소스로 지은 입구가 commit unknown을 냄, 2026-11-21 대화 954825ce2c0e625807ed)", async () => {
     const fs = memory({ ".neuron/agent.mjs": "// 받은 꾸러미가 지은 입구" });

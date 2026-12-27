@@ -94,10 +94,10 @@ export function judgeCount(now: number, base: number | null): CountVerdict {
   return now > base ? { kind: "grew", now, base } : now < base ? { kind: "lowered", now, base } : { kind: "held", now, base };
 }
 
-/** 검사 하나의 입력을 글 하나로(순수): 선언, 닿는 파일과 그 지문(경로 차례), 세는 검사는 기준 판까지. 어댑터가 이 글의 지문을 통과 기록에 적는다 */
-export function inputOf(id: string, check: FloorCheck, files: readonly (readonly [string, string])[], base: string | null): string {
+/** 검사 하나의 입력을 글 하나로(순수): 선언, 닿는 파일과 그 지문(경로 차례), 세는 검사는 기준 판까지, env를 적은 검사는 그 환경값까지(없으면 null). 어댑터가 이 글의 지문을 통과 기록에 적는다 */
+export function inputOf(id: string, check: FloorCheck, files: readonly (readonly [string, string])[], base: string | null, env: (name: string) => string | null = () => null): string {
   const sorted = [...files].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  return JSON.stringify({ v: 1, id, check, files: sorted, ...(check.count || check.base ? { base } : {}) });
+  return JSON.stringify({ v: 1, id, check, files: sorted, ...(check.count || check.base ? { base } : {}), ...(check.run !== undefined && check.env ? { env: check.env.map((n) => [n, env(n)]) } : {}) });
 }
 
 /** 검사 하나가 돈 결과 */

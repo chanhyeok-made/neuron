@@ -36,10 +36,10 @@ export function problemsOf(c: DnaConfig, tools: readonly ToolSpec[], modules: re
 
 /**
  * 어느 때의 파일을 보나: all(apply: 커밋하는 파일과 세울 때 만드는 파일 모두), commit(check: 커밋하는 파일만),
- * session(prepare: 세울 때 만드는 파일만, 원천에서 지시 글을 세운다)
+ * session(prepare: 세울 때 만드는 파일만, 원천에서 지시 글을 세운다), package(copies: 꾸러미에 실어 내보내는 원천 사본만)
  */
-export type EditScope = "all" | "commit" | "session";
-const inScope = (scope: EditScope) => (e: FileEdit) => scope === "all" || (scope === "session") === (e.at === "session");
+export type EditScope = "all" | "commit" | "session" | "package";
+const inScope = (scope: EditScope) => (e: FileEdit) => scope === "all" || (scope === "package" ? !!e.packaged : (scope === "session") === (e.at === "session"));
 /** 돌고 있는 dna 판(dna 모듈이 꾸러미의 package.json을 받았을 때만): 만든 판 표시를 채우고 옛 판이 만든 파일을 가른다 */
 const runningVersion = (f: Facts): string | null => manifestVersion(f.bundled?.["package.json"] ?? null);
 const planOf = (c: DnaConfig, p: Ports, f: Facts, scope: EditScope = "all", modules: readonly DnaModule[] = MODULES) => { const { edits, needs, secrets, setup } = compose(c, f, modules); return { changes: planEdits(edits.filter(inScope(scope)), (path) => p.files.read(path), runningVersion(f)), untrack: [...new Set(edits.flatMap((e) => e.ignores ?? []))].sort(), needs, secrets, context: setup.context ?? emptyBundle(), made: { hooks: setup.hooks, pathRules: setup.pathRules.length, permissions: !!setup.permissions, workTool: !!workToolOf(c), phone: !!ORG.phone } }; };
@@ -88,7 +88,8 @@ export async function applyProject(c: DnaConfig, p: Ports, tools: readonly ToolS
   if (r.problems.length || r.unread) return r;
   const before = intentsIn(c.intent, p.files);
   for (const ch of r.changes) if (ch.kind === "delete") p.files.remove(ch.path); else p.files.write(ch.path, ch.text, { executable: ch.executable });
-  const re = rechecksAfter(c, p, before, today);
+  // 사본만 만들 때는 의도 사본이 그대로라 다시 볼 것도 건드리지 않는다
+  const re = scope === "package" ? null : rechecksAfter(c, p, before, today);
   const changes = [...r.changes, ...(re ? [re.change] : [])];
   const { facts: _facts, context: _context, made: _made, ...out } = r;
   return { ...out, changes, ...(re ? { rechecks: { added: re.added, closed: re.closed } } : {}) };

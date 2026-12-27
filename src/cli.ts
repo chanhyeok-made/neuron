@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to dna] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|drop|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
+ * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to dna] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|drop|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
  * 인자를 읽고 → 조립 지점에서 포트를 받아 → 쓰임새를 부르고 → 글로 알리기만 한다
  */
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
@@ -79,13 +79,13 @@ import { loadsReport } from "./setup/domain/context-bundle";
 import { DEFAULT_CONTEXT_BUDGET } from "./setup/domain/context";
 import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
-import { adoptLoose, BARE_INTENT, bareDeclaration, trackedCodeRoots, changeSkills, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
+import { adoptLoose, BARE_INTENT, bareDeclaration, trackedCodeRoots, changeNames, skillNamesProblem, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
 import { learnAdd, learnDrop, learnFind, learnMissed, learnParts, learnShelf, wordAdd } from "./setup/use-cases/learn";
 import { vocabOf, vocabText } from "./setup/domain/vocab";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
 import { bundlesText, excludesText, receivesText } from "./setup/domain/receives";
 import { RECEIVE_DEPTHS } from "./contracts/project";
-import { DOC_ACCESS, PLACE_ACCESS, type DocGrant, type ProjectRecord } from "./contracts/project";
+import { DOC_ACCESS, PLACE_ACCESS, PROJECT_LIST_FIELDS, type DocGrant, type ProjectNamesField, type ProjectRecord } from "./contracts/project";
 import { newProject, newProjectSay } from "./setup/use-cases/new-project";
 import type { NewProjectJson } from "./contracts/project";
 import { initUndoneSay, undoable } from "./setup/use-cases/init-undo";
@@ -196,7 +196,7 @@ if (words[0] === "prepare" && has("hook")) {
 }
 // 모르는 --이름은 버리지 않고 멈춘다(contracts/cli.ts): 버리면 엉뚱한 곳에 써도 잘됐다고 답한다
 // 쓰는 법만 묻는 것(--help, -h)은 어느 명령이든 아무것도 바꾸지 않고 답한다(2026-11-06 한 소비 저장소: update --help가 실제 올리기를 돌렸다)
-const USAGE = "명령: init | boot <하네스> <때> [async] | ci <check|update|merge|wake|publish> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] | memory <start|context|end|mcp> [--book <책 id>] (책 id는 --book이나 NEURON_MEMORY_BOOK) | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out 폴더] | leak <규칙 id> --cause <까닭> [--at <샌 때>] [--ref <본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review | routine <이름> | retro | skills [upstream] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes 글] [--repo owner/name] | propose list | propose show <id> | propose close <id> --notes 글 | feedback <제목> --kind <종류> [--link 주소] [--notes 글] [--to dna] | recheck [의도 id [바뀐 의도 id]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title 제목 --why 까닭 | intent edit|retire|record <id> --why 까닭 [--approval 대화#차례] [--said 대화#차례 [--said-via 전달대화#차례]] | intent log [<id>|init|seed] | said [<대화>#<차례> --not-rule --why 까닭 | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   (--root 루트 --config 선언 파일)";
+const USAGE = "명령: init | boot <하네스> <때> [async] | ci <check|update|merge|wake|publish> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] | memory <start|context|end|mcp> [--book <책 id>] (책 id는 --book이나 NEURON_MEMORY_BOOK) | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out 폴더] | leak <규칙 id> --cause <까닭> [--at <샌 때>] [--ref <본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review | routine <이름> | retro | skills [upstream] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes 글] [--repo owner/name] | propose list | propose show <id> | propose close <id> --notes 글 | feedback <제목> --kind <종류> [--link 주소] [--notes 글] [--to dna] | recheck [의도 id [바뀐 의도 id]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title 제목 --why 까닭 | intent edit|retire|record <id> --why 까닭 [--approval 대화#차례] [--said 대화#차례 [--said-via 전달대화#차례]] | intent log [<id>|init|seed] | said [<대화>#<차례> --not-rule --why 까닭 | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   (--root 루트 --config 선언 파일)";
 if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); process.exit(0); }
 const unknown = unknownOptions(words[0], argv);
 if (unknown.length && words[0] === "places") { writeSync(1, `${JSON.stringify(placesFailure([{ code: "invalid-input", reason: unknown.join("; ") }]))}\n`); process.exit(1); }
@@ -1419,6 +1419,14 @@ if (cmd === "render" && words[1] === "sync") {
   const r = await editProduct(source!, config.products?.table ?? DNA_PRODUCT_TABLE, edit, sub === "rename" ? sourceFor(config.intent!.source, process.env)?.source : undefined);
   if (!r.ok) fail([r.error]);
   console.log((r as { say: string }).say);
+} else if (cmd === "copies") {
+  // 꾸러미에 싣는 원천 사본만 다시 만든다(그 문서의 주인 자리). 원천이 틀려 사본을 못 만들면 옛 사본을 새것처럼 두지 않고 실패한다. 사본과 상관없는 막힘(열쇠 모양 등)은 check가 본다
+  const r = await applyProject(config, ports, tools(), undefined, "package");
+  if (r.problems.length) fail(r.problems.map((p) => `선언 오류: ${p}`));
+  unreadOrStop(r.unread);
+  const blocked = r.needs.filter((n) => n.packaged);
+  if (blocked.length) fail([`사본을 다 만들지 못했어요:${needs(blocked)}`]);
+  console.log(r.changes.length ? `사본을 만들었어요:\n${renderChanges(r.changes)}` : "사본이 원천과 같아요(이 프로젝트가 주인인 문서만 봐요)");
 } else if (cmd === "repos") {
   // 저장소마다 검사 바닥이 있나(읽기만): 프로젝트 목록의 저장소 칸을 따라 그 저장소 기본 가지의 선언을 gh로 읽는다(부른 쪽의 gh 로그인이 볼 수 있는 저장소만, 못 보면 못 읽음으로)
   const store = projectStoreFor(config.intent?.source ?? HOME_SOURCE, process.env);
@@ -1844,28 +1852,34 @@ if (cmd === "render" && words[1] === "sync") {
   const verdicts = await runSelftest(checksOf(config), selftestPlaceFor(root, ownVersion(), join(tmpdir(), WORK_DIR), process.env, only), { launch: !has("no-launch") });
   console.log(has("json") ? JSON.stringify(verdicts, null, 2) : renderVerdicts(verdicts));
   process.exit(gather([verdictFindings(verdicts)]).blocks ? 1 : 0);
-} else if (cmd === "project" && sub === "skills") {
-  // "스킬" 칸(목록 행): project skills <프로젝트>는 지금 칸, 뒤에 이름을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 dna가). 선언 없는 자리는 이 칸으로 스킬을 받는다
+} else if (cmd === "project" && (sub === "skills" || sub === "when")) {
+  // 이름 목록 칸(목록 행의 "스킬"·"적용 조건"): project <skills|when> <프로젝트>는 지금 칸, 뒤에 이름을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 dna가). 선언 없는 자리는 이 칸을 선언 대신 읽는다
+  const field: ProjectNamesField = sub, name = PROJECT_LIST_FIELDS[field];
   const src = config.intent?.source ?? HOME_SOURCE;
   const store = projectStoreFor(src, process.env);
   if (!store?.all) fail([noKeySay(src, config.project.name)]);
   const names = words.slice(3);
-  if (!arg) fail([`쓰는 법: ${DNA_CLI} project skills <프로젝트> [<스킬 이름>… | --clear]`]);
+  if (!arg) fail([`쓰는 법: ${DNA_CLI} project ${field} <프로젝트> [<${field === "skills" ? "스킬" : "적용 조건"} 이름>… | --clear]`]);
+  const shown = (p: ProjectRecord) => p[field]?.join(field === "when" ? " · " : ", ") || "비었어요";
   if (!names.length && !has("clear")) {
     const all = await store!.all!();
     if (!all.ok) fail([all.error]);
     const p = projectAsked((all as Extract<typeof all, { ok: true }>).projects, arg!);
     if (!p) fail([`프로젝트 목록에 "${arg}"가 없어요`]);
-    console.log(`${p!.name}의 "스킬": ${p!.skills?.join(", ") || "비었어요"}`);
+    console.log(`${p!.name}의 "${name}": ${shown(p!)}`);
     process.exit(0);
   }
-  const shelfFile = new URL(`../${SHELF_INDEX}`, import.meta.url);
-  const shelf = parseShelf(existsSync(shelfFile) ? readFileSync(shelfFile, "utf8") : null);
-  if (!shelf.ok) fail([shelf.error]);
-  const r = await changeSkills(store!, (shelf as Extract<typeof shelf, { ok: true }>).index, arg!, names);
+  let problem: ((names: readonly string[]) => string | null) | undefined;
+  if (field === "skills") {
+    const shelfFile = new URL(`../${SHELF_INDEX}`, import.meta.url);
+    const shelf = parseShelf(existsSync(shelfFile) ? readFileSync(shelfFile, "utf8") : null);
+    if (!shelf.ok) fail([shelf.error]);
+    problem = skillNamesProblem((shelf as Extract<typeof shelf, { ok: true }>).index);
+  }
+  const r = await changeNames(store!, field, arg!, names, problem);
   if (!r.ok) fail([r.error, NO_FALLBACK]);
   const ok = r as Extract<typeof r, { ok: true }>;
-  console.log(`${ok.project.name}의 "스킬"${ok.same ? "은 이미 그대로예요" : "을 바꿨어요"}: ${ok.project.skills?.join(", ") || "비었어요"}${ok.same ? "" : ". 그 자리의 다음 prepare부터 실려요(목록 사본은 10분, 바로 보려면 --fresh)"}`);
+  console.log(`${ok.project.name}의 "${name}" 칸${ok.same ? "은 이미 그대로예요" : "을 바꿨어요"}: ${shown(ok.project)}${ok.same ? "" : ". 그 자리의 다음 prepare부터 실려요(목록 사본은 10분, 바로 보려면 --fresh)"}`);
 } else if (cmd === "project" && sub === "fill") {
   // 빠진 필수 부분 채우기: 이 자리 프로젝트 DB(.dna)에 요구인데 없는 부분만 만든다(선언이 건 것·뺀 것은 두고). 그 자리의 원천 키로, 여러 번 돌려도 같다
   if (!declared.intent?.home) fail(["이 자리에 프로젝트 DB(intent.home)가 없어요"]);

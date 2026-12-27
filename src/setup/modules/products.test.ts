@@ -35,7 +35,7 @@ describe("제품 표 모듈", () => {
   it("주인이 없거나 둘이면 사본을 만들지 않고 막는다", () => {
     const out = productsModule.contribute(c, facts([row("없음", {}), row("둘", { 주인: "a, b" })]));
     expect(out.edits).toBeUndefined();
-    expect(out.needs!.filter((n) => n.blocks)).toHaveLength(2);
+    expect(out.needs!.filter((n) => n.blocks && n.packaged)).toHaveLength(2);
   });
   it("표의 칸이 명세와 다르면 알린다", () => {
     const out = productsModule.contribute(c, { docs: { [TABLE]: { revision: 1, body: "", fields: seen.filter((f) => f.name !== "주인"), rows: [] } } } as never);

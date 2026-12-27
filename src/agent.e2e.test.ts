@@ -660,19 +660,26 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const old = readFileSync(entry, "utf8");
     expect(old.split('"commit":"unknown"')).toHaveLength(2);
     writeFileSync(next, old.replace('"commit":"unknown"', `"commit":"${sha}"`));
+    chmodSync(next, 0o755);
     settings.hooks.SessionStart = [
-      { hooks: [{ type: "command", command: `${HOIST_SKIP}DNA_HOOK_FIRST=1 sh -c 'cat ${next} > ${entry}'`, timeout: 10 }] },
+      { hooks: [{ type: "command", command: `${HOIST_SKIP}DNA_HOOK_FIRST=1 sh -c 'cp ${next} ${entry}.new && mv ${entry}.new ${entry}'`, timeout: 10 }] },
       { hooks: own },
     ];
     writeFileSync(settingsPath, JSON.stringify(settings));
-    const fire = (bg: boolean) => new Promise<number | null>((done) => {
+    const fire = (bg: boolean, session = "new-entry") => new Promise<number | null>((done) => {
       const c = spawn("sh", ["-c", lines.find((h: { async?: boolean }) => !!h.async === bg).command], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, CLAUDE_PROJECT_DIR: r.root, GITHUB_REPOSITORY: "o/r" }, stdio: ["pipe", "ignore", "ignore"] });
       c.on("close", done);
-      c.stdin.end(JSON.stringify({ session_id: "new-entry", cwd: r.root, hook_event_name: "SessionStart", source: "startup" }));
+      c.stdin.end(JSON.stringify({ session_id: session, cwd: r.root, hook_event_name: "SessionStart", source: "startup" }));
     });
     expect(await Promise.all([fire(true), fire(false)])).toEqual([0, 0]);
+    // 옛 입구가 제 글을 읽은 바로 뒤에 바뀌어도(안에서 파일을 재 둘 틈이 없다) 같다
+    const loaded = "let inlineStopped = false;";
+    expect(old.split(loaded)).toHaveLength(2);
+    expect(await fire(false, "early")).toBe(0);
+    writeFileSync(entry, old.replace(loaded, `${loaded}\nwriteFileSync(argv[1], readFileSync(${JSON.stringify(next)}));`));
+    expect(await fire(true, "early")).toBe(0);
     ph.close();
-    expect(ph.got.filter((e) => e.event === "session.started").map((e) => e.properties.commit)).toEqual([sha]);
+    expect(ph.got.filter((e) => e.event === "session.started").map((e) => e.properties.commit)).toEqual([sha, sha]);
   });
 
   it("호출 관측(Claude Code 손): 기기 디스패처로 돈 기다리는 훅마다 Codex 손과 같은 v1 호출자가 begin·영수증·end를 내고, 정책 출력은 꺼졌을 때와 같다. 꺼지면 물려받은 context를 넘기지 않는다", async () => {

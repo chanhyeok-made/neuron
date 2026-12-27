@@ -99,6 +99,8 @@ export type Org = {
    * 선언이 원천을 적지 않은 자리도 이 원천을 읽는다. 비우면 기본 원천의 지금 값이다(설계 9611e4f1 6차례 c)
    */
   home: {
+    /** 메타·전역 원칙·제품 표의 주인 프로젝트(목록의 이름) 하나: 선언 없는 자리가 이 값으로 고칠 전역 문서와 꾸러미 사본을 안다. 조직 규칙의 주인은 rules[].owner가 따로 정한다. 없으면 선언(intent.owns·products)만 본다 */
+    owner?: string;
     meta: OrgDoc;
     principles: readonly ({ topic: string } & OrgDoc)[];
     /**
@@ -203,7 +205,7 @@ export function orgProblems(x: unknown): string[] {
       }
     }
   }
-  need("home", isObj(h) && doc(h.meta) && Array.isArray(h.principles) && h.principles.every((g) => doc(g) && isText((g as { topic?: unknown }).topic)) && isText(h.proposals) && (h.calendar === undefined || isText(h.calendar)) && (h.source === undefined || isObj(h.source)) && (h.addsInStore === undefined || h.addsInStore === true) && isText(h.space) && isText(h.feedback) && isText(h.products) && isText(h.projects));
+  need("home", isObj(h) && (h.owner === undefined || isText(h.owner)) && doc(h.meta) && Array.isArray(h.principles) && h.principles.every((g) => doc(g) && isText((g as { topic?: unknown }).topic)) && isText(h.proposals) && (h.calendar === undefined || isText(h.calendar)) && (h.source === undefined || isObj(h.source)) && (h.addsInStore === undefined || h.addsInStore === true) && isText(h.space) && isText(h.feedback) && isText(h.products) && isText(h.projects));
   return out;
 }
 

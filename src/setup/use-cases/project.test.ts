@@ -5,7 +5,7 @@ import type { DnaConfig } from "../domain/config";
 import { PART_SCHEMAS } from "../domain/source-schema";
 import { bundlesOfRows, sourceProjects, projectsOfRows } from "../adapters/source-projects";
 import type { DocSource } from "../ports";
-import { adoptLoose, bareDeclaration, trackedCodeRoots, changeSkills, fillParts, ownedBy, withProjectId, withSourceProject } from "./project";
+import { adoptLoose, bareDeclaration, trackedCodeRoots, changeNames, fillParts, ownedBy, skillNamesProblem, withProjectId, withSourceProject } from "./project";
 
 const config = {
   project: { name: "demo" },
@@ -155,6 +155,12 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     // 재기: 조직 값에 보낼 곳이 있으면 켜고(init과 같다), 없으면 끈다
     expect(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, { metrics: { host: "https://m.test", key: "k" } }).metrics).toEqual({});
     expect(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, {}).metrics).toBeUndefined();
+    // 전역 문서와 제품 표는 조직 값이 정한 주인의 자리에서만 고치고 싣는다
+    const home = { owner: "keeper", meta: { doc: "m" }, principles: [{ topic: "principles-data", doc: "p" }], rules: [{ topic: "rules-org", doc: "r", owner: "demo" }], proposals: "a", space: "s", feedback: "f", products: "T", projects: "L" };
+    const seat = (name: string) => { const c = bareDeclaration({ id: "P1", name, home: "H1" }, source, { home }); return [c.intent!.owns, c.products, c.intent!.space]; };
+    expect(seat("keeper")).toEqual([["meta", "principles-data"], { table: "T" }, "s"]);
+    expect(seat("demo")).toEqual([["rules-org"], undefined, undefined]);
+    expect(seat("other")).toEqual([undefined, undefined, undefined]);
     // 저장소의 floor.json은 받은 그대로 검사 바닥이 되고, 없으면 바닥이 없다
     const floor = { checks: { t: { why: "시험", run: "true" } } } as unknown as NonNullable<DnaConfig["floor"]>;
     expect([bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, {}, floor).floor, "floor" in bare]).toEqual([{ checks: { t: { why: "시험", run: "true" } } }, false]);
@@ -253,11 +259,24 @@ describe("프로젝트 목록의 스킬 칸", () => {
   it("선반에 없는 이름은 쓰지 않고, 맞는 이름은 칸을 통째로 바꾼다", async () => {
     const sets: unknown[] = [];
     const store = sourceProjects(listSource([row("hallmark")]), "L", undefined, { addFields: async () => ({ ok: true }), set: async (id: string, v: unknown) => { sets.push([id, v]); return { ok: true }; } } as never);
-    expect(await changeSkills(store, shelf, "demo", ["nope"])).toMatchObject({ ok: false });
-    expect(await changeSkills(store, shelf, "demo", ["hallmark"])).toMatchObject({ ok: true, same: true });
+    expect(await changeNames(store, "skills", "demo", ["nope"], skillNamesProblem(shelf))).toMatchObject({ ok: false });
+    expect(await changeNames(store, "skills", "demo", ["hallmark"], skillNamesProblem(shelf))).toMatchObject({ ok: true, same: true });
     expect(sets).toEqual([]);
-    expect(await changeSkills(store, shelf, "demo", ["unslop", "hallmark"])).toMatchObject({ ok: true, same: false });
+    expect(await changeNames(store, "skills", "demo", ["unslop", "hallmark"], skillNamesProblem(shelf))).toMatchObject({ ok: true, same: false });
     expect(sets).toEqual([["P1", { 스킬: "unslop, hallmark" }]]);
+  });
+});
+
+describe("프로젝트 목록의 적용 조건 칸", () => {
+  it("한 줄에 하나인 조건이 선언 없는 자리의 intent.when이 되고, 쓴 값을 그대로 다시 읽는다(괄호 안 쉼표로 가르지 않는다)", async () => {
+    const long = "옛 판과 새 판이 같이 도는 곳(배포 사이, 출시된 앱)";
+    const row = (when: string) => ({ id: "P1", title: "demo", values: { ".dna": "H1", "적용 조건": when } });
+    const sets: Record<string, string>[] = [];
+    const store = sourceProjects(listSource([row("")]), "L", undefined, { addFields: async () => ({ ok: true }), set: async (_id: string, v: Record<string, string>) => { sets.push(v); return { ok: true }; } } as never);
+    expect(await changeNames(store, "when", "demo", ["서버", long])).toMatchObject({ ok: true, same: false });
+    const [p] = projectsOfRows([row(sets[0]!["적용 조건"]!)]);
+    expect(bareDeclaration(p!, {} as never).intent!.when).toEqual(["서버", long]);
+    expect(bareDeclaration(projectsOfRows([row("")])[0]!, {} as never).intent).not.toHaveProperty("when");
   });
 });
 

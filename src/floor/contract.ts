@@ -45,6 +45,8 @@ export type FloorRunCheck = FloorCheckBase & {
   needs?: Readonly<Record<string, string>>;
   /** true면 이 명령이 기준 판(DNA_FLOOR_BASE·갈래 커밋)을 읽어 견준다: 통과 기록의 입력에 기준 판을 넣어, 파일이 같아도 기준 판이 바뀌면 다시 돈다(제보 12d12d3d) */
   base?: true;
+  /** 이 명령의 답을 바꾸는 환경 변수 이름(예: 시험을 나눠 도는 묶음 번호): 그 값을 통과 기록의 입력에 넣어, 일부만 돈 통과가 다른 값의 통과로 쓰이지 않게 한다. 값은 지문으로만 남는다 */
+  env?: readonly string[];
   count?: undefined;
 };
 export type FloorCheck = FloorCountCheck | FloorRunCheck;
@@ -125,6 +127,7 @@ export type FloorPlan = {
 
 /** 검사 id의 모양: 소문자·숫자·마디 사이 - . */
 export const FLOOR_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const LINK = /^https?:\/\/\S+$/;
 
 const regexProblem = (v: unknown, at: string): string | null => {
@@ -231,8 +234,10 @@ export function floorProblems(decl: unknown): string[] {
       if (empty.length) out.push(`${at}: 세는 검사는 ${empty.join("·")}를 꼭 적어요(막을 때 왜 막는지·근거 주소·대신 쓸 것을 그 자리에서 보여 줘요)`);
       if (c.needs !== undefined) out.push(`${at}.needs는 돌리는 검사(run)에만 적어요(세는 검사는 준비할 것이 없어요)`);
       if (c.base !== undefined) out.push(`${at}.base는 돌리는 검사(run)에만 적어요(세는 검사는 늘 기준 판과 견줘요)`);
+      if (c.env !== undefined) out.push(`${at}.env는 돌리는 검사(run)에만 적어요(세는 검사는 환경 변수를 읽지 않아요)`);
     } else {
       if (c.base !== undefined && c.base !== true) out.push(`${at}.base는 true만 적어요(기준 판을 읽는 명령이면)`);
+      if (c.env !== undefined && !(Array.isArray(c.env) && c.env.length && c.env.every((x) => typeof x === "string" && ENV_NAME.test(x)))) out.push(`${at}.env는 환경 변수 이름의 목록이에요(하나 이상, 값은 적지 않아요)`);
       if (typeof c.run !== "string" || !c.run.trim()) out.push(`${at}.run은 빈 글이 아닌 명령이에요`);
       if (c.needs !== undefined) out.push(...needsProblems(c.needs, `${at}.needs`));
       if (c.paths === undefined) out.push(`${at}: 돌리는 검사는 닿는 경로(paths)를 적어요(바뀐 경로로 고를 수 있게)`);

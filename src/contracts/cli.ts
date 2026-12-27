@@ -16,9 +16,10 @@ export { DNA_CLI };
  * render(sync·diff)는 prepare가 짓는 것을 neuron 길과 견주니 prepare가 도는 자리에서 같이 돈다(2026-12-09: 저장소 없는 자리 13곳에서 막혔다, 대화 63f5be317c5ed412f6fe)
  * graph는 읽기만 한다(2026-12-27: 선언을 걷은 저장소의 온톨로지가 읽던 의도 층이 막혔다, 대화 0039b942a51d0871ce2f)
  * source rows는 원천을 읽기만 한다(2026-12-27: project relink가 먼저 보라고 한 명령이 막혔다, 대화 74130db9e12bca7221cd 차례 8)
+ * copies는 꾸러미에 실어 내보내는 원천 사본만 쓴다(그 문서의 주인 자리에서만 쓸 것이 있다)
  * floor는 저장소 뿌리의 floor.json이 바닥이다(선언이 없으면 문은 그 파일만 읽는다)
  */
-export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source"];
+export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source", "copies"];
 
 /** 명령(첫 두 말)이 선언 없는 자리에서 도는가: <부분> init은 선언에 쓰니 아니다 */
 export const runsBare = (words: readonly string[]): boolean => BARE_COMMANDS.includes(words[0] ?? "") && words[1] !== "init";
@@ -90,6 +91,8 @@ export const CLI_COMMANDS = {
   owner: { options: [], flags: ["json"] },
   // repos [--json]: 저장소마다 검사 바닥이 있나(프로젝트 목록의 저장소 칸을 따라 읽기만)
   repos: { options: [], flags: ["json"] },
+  // copies: 꾸러미에 싣는 원천 사본(전역 문서·제품 표)만 다시 만든다
+  copies: { options: [], flags: [] },
   // skills: 스킬 선반 목록(이름·판·주인·라이선스·출처·언제 쓰나), 꾸러미만 읽는다
   skills: { options: [], flags: [] },
   // intent add <주제> <id> | edit <id> | retire <id> | record <id> | log [<id>|init|seed]: 원천 의도 바꾸기와 바뀐 기록(--attr·--rel은 여러 번, --shelf <선반>이면 그 선반의 규칙·맥락에)

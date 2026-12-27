@@ -46,6 +46,9 @@ describe("검사 바닥 선언", () => {
     expect(floorProblems({ checks: { a: { ...run, base: true } } })).toEqual([]);
     expect(floorProblems({ checks: { a: { ...run, base: false } } } as never)).toEqual(["floor.checks.a.base는 true만 적어요(기준 판을 읽는 명령이면)"]);
     expect(floorProblems({ checks: { a: { ...full, base: true } } } as never)).toEqual(["floor.checks.a.base는 돌리는 검사(run)에만 적어요(세는 검사는 늘 기준 판과 견줘요)"]);
+    expect(floorProblems({ checks: { a: { ...run, env: ["SHARD"] } } })).toEqual([]);
+    expect(floorProblems({ checks: { a: { ...run, env: ["SHARD=1"] } } })).toEqual(["floor.checks.a.env는 환경 변수 이름의 목록이에요(하나 이상, 값은 적지 않아요)"]);
+    expect(floorProblems({ checks: { a: { ...full, env: ["SHARD"] } } } as never)).toEqual(["floor.checks.a.env는 돌리는 검사(run)에만 적어요(세는 검사는 환경 변수를 읽지 않아요)"]);
   });
   it("세는 검사의 닿는 경로는 비우면 세는 파일", () => {
     expect(floorPaths(full)).toEqual(["src/**/*.test.ts"]);

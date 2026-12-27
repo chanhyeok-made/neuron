@@ -8,7 +8,10 @@ import type { PartRef, Result } from "./source";
 
 /** 프로젝트 목록의 칸 이름(dna 말): 행 제목이 이름, .dna가 부분 DB 자리, 저장소, 번호, 읽는 프로젝트(목록 안 관계), 받는 문서(글 칸, 한 줄에 `<문서 id>:<동작>`),
  * 종류(글 칸, 비면 프로젝트·"선반"이면 선반), 받는 선반(글 칸, 줄마다 `<선반 행 id>:<깊이>…`, domain/receives) */
-export const PROJECT_LIST_FIELDS = { home: ".dna", repo: "저장소", number: "번호", reads: "읽는 프로젝트", grants: "받는 문서", kind: "종류", receives: "받는 선반", skills: "스킬" } as const;
+export const PROJECT_LIST_FIELDS = { home: ".dna", repo: "저장소", number: "번호", reads: "읽는 프로젝트", grants: "받는 문서", kind: "종류", receives: "받는 선반", skills: "스킬", when: "적용 조건" } as const;
+
+/** 이름 목록을 담는 글 칸: 선언 없는 자리가 선언 대신 읽는다 */
+export type ProjectNamesField = "skills" | "when";
 
 /** 프로젝트 id: 어댑터만 아는 목록 행의 자리. dna는 받아 두고 넘길 뿐이다 */
 export type ProjectId = string;
@@ -28,6 +31,8 @@ export type ProjectRecord = { id: ProjectId; name: string; home: PartRef; repo?:
   bundles?: readonly BundleUse[];
   /** 받는 스킬 이름(칸 "스킬", 빈칸·쉼표·줄로 가른다): 선언의 skills와 같은 뜻(contracts/skills 선반의 이름)이고 선언 없는 자리만 쓴다 */
   skills?: readonly string[];
+  /** 이 프로젝트에 맞는 적용 조건(칸 "적용 조건", 한 줄에 하나: 조건 이름의 괄호 안에 쉼표가 있다): 선언의 intent.when과 같은 뜻이고 선언 없는 자리만 쓴다 */
+  when?: readonly string[];
 };
 
 
@@ -102,15 +107,15 @@ export interface ProjectStore {
   /** 목록에 묶음 행(종류 묶음, .dna 없음)을 더하고 그 id를 돌려준다. add와 같은 키만 된다 */
   addBundle?(name: string): Promise<Result<{ id: ProjectId }>>;
   /** 목록에 새 프로젝트 행을 더하고 그 id(프로젝트 id)를 돌려준다. 목록에 쓸 수 있는 키(설정 키)로 연 목록에만 있다. number를 주면 칸 "번호"에 적는다(칸이 없으면 먼저 더한다) */
-  add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError" | "excludes" | "bundles" | "skills">): Promise<Result<{ id: ProjectId }>>;
+  add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError" | "excludes" | "bundles" | "skills" | "when">): Promise<Result<{ id: ProjectId }>>;
   /** 그 행의 "읽는 프로젝트"를 통째로 바꾼다(dna rules grant|revoke). 목록에 쓸 수 있는 키만 된다: 읽는 쪽 키는 목록을 고치지 못해 원천이 막는다 */
   setReads?(id: ProjectId, reads: readonly ProjectId[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 문서"를 통째로 바꾼다(dna project-docs). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setGrants?(id: ProjectId, grants: readonly DocGrant[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 선반"을 통째로 바꾼다(dna receive). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setReceives?(id: ProjectId, receives: readonly Receive[], excludes?: readonly RuleExclude[], bundles?: readonly BundleUse[]): Promise<Result<Record<never, never>>>;
-  /** 그 행의 "스킬"을 통째로 바꾼다(project skills). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
-  setSkills?(id: ProjectId, skills: readonly string[]): Promise<Result<Record<never, never>>>;
+  /** 그 행의 이름 목록 칸("스킬"·"적용 조건")을 통째로 바꾼다(project skills·project when). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
+  setNames?(id: ProjectId, field: ProjectNamesField, names: readonly string[]): Promise<Result<Record<never, never>>>;
 }
 
 /** 선언과 목록의 어긋남(순수): 선언의 project.id·name·intent.home이 목록 행과 다르면 한 줄씩. 목록이 정본이라 선언을 고치라고 말한다 */

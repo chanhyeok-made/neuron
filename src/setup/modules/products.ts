@@ -24,21 +24,21 @@ export const productsModule: DnaModule = {
     const table = c.products!.table;
     const d = f.docs?.[table];
     const needs: Need[] = [];
-    if (f.docErrors?.[table]) return { needs: [{ by: "products", who: "human", say: `제품 표 ${table}를 잠깐 읽지 못했어요(네트워크, ${f.docErrors[table]}): 다음 검사가 다시 봐요` }] };
+    if (f.docErrors?.[table]) return { needs: [{ by: "products", who: "human", say: `제품 표 ${table}를 잠깐 읽지 못했어요(네트워크, ${f.docErrors[table]}): 다음 검사가 다시 봐요`, packaged: true }] };
     if (!d) return {};
     const shape = notDatabase("제품 표", table, d);
-    if (shape) return { needs: [{ by: "products", who: "agent", say: shape }] };
+    if (shape) return { needs: [{ by: "products", who: "agent", say: shape, packaged: true }] };
     if (d.fields?.length) needs.push(...shapeNeeds("products", `제품 표 ${table}`, PART_SCHEMAS.products, d.fields));
     const products = productsOfRows(d.rows ?? []);
     // 주인이 없거나 둘이면 사본을 만들지 않고 막는다: 틀린 표가 모든 저장소에 퍼지면 주인 핑퐁이 그대로 퍼진다(principle:code.decisive-checks)
     const problems = productProblems(products);
-    for (const say of problems) needs.push({ by: "products", who: "agent", say: `제품 표: ${say}`, blocks: true });
+    for (const say of problems) needs.push({ by: "products", who: "agent", say: `제품 표: ${say}`, blocks: true, packaged: true });
     if (problems.length) return { needs };
     const json = productsJsonOf(table, d.revision, products);
-    if (!json.ok) return { needs: [...needs, ...json.problems.map((say) => ({ by: "products", who: "agent" as const, say: `제품 표: ${say}`, blocks: true as const }))] };
+    if (!json.ok) return { needs: [...needs, ...json.problems.map((say) => ({ by: "products", who: "agent" as const, say: `제품 표: ${say}`, blocks: true as const, packaged: true as const }))] };
     return { needs, edits: [
-      { path: PRODUCTS_COPY, by: "products", what: `제품 표 사본 ← 판 ${d.revision}`, drift: "warn", next: () => snapshotOf(table, d.revision, renderProductsCopy(products)) },
-      { path: PRODUCTS_JSON, by: "products", what: `제품 표 기계 사본 ← 판 ${d.revision}`, drift: "warn", next: () => renderJson(json.json) },
+      { path: PRODUCTS_COPY, by: "products", packaged: true, what: `제품 표 사본 ← 판 ${d.revision}`, drift: "warn", next: () => snapshotOf(table, d.revision, renderProductsCopy(products)) },
+      { path: PRODUCTS_JSON, by: "products", packaged: true, what: `제품 표 기계 사본 ← 판 ${d.revision}`, drift: "warn", next: () => renderJson(json.json) },
     ] };
   },
 };

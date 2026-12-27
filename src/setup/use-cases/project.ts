@@ -3,7 +3,7 @@
  * 선언이 모르는 자리는 적지 않고 돌려준다(check가 parts:loose로 알린다). 설계 문서 119070d6
  * @intent rule:dna.source-copy@1 principle:data.fail-loudly@1
  */
-import { projectDrift, type ProjectRecord, type ProjectStore } from "../../contracts/project";
+import { projectDrift, type ProjectNamesField, type ProjectRecord, type ProjectStore } from "../../contracts/project";
 import type { DnaConfig, DocSourceConfig } from "../domain/config";
 import { DNA_CLI } from "../../contracts/cli";
 import { missingParts } from "../domain/parts";
@@ -11,7 +11,7 @@ import { claimsFromConfig, projectFromParts, withDeclaredWaivers, withProjectPar
 import type { SessionWaive } from "../../contracts/session-config";
 import type { FoundPart, PartId, SourceStore } from "../domain/source-schema";
 import { enablePart } from "./init";
-import { PRINCIPLE_DOCS } from "../modules/intent";
+import { ownedTopics, PRINCIPLE_DOCS } from "../modules/intent";
 import { type Org, ORG } from "../../contracts/org";
 import { PLACE_DIR } from "../../contracts/place";
 import { DEFAULT_CODE_EXTS } from "../../intent/config";
@@ -91,23 +91,29 @@ const BARE_TESTS = "(\\.(test|spec)\\.[jt]sx?|Tests?\\.(swift|kt)|_test\\.(go|py
 export const BARE_INTENT = { dir: `${PLACE_DIR}/intents`, code: { roots: [] as string[], test: BARE_TESTS } };
 
 /**
- * "스킬" 칸 바꾸기(유스케이스, project skills): 선반에 없는 이름이면 쓰기 전에 실패한다. 같으면 쓰지 않는다
+ * 이름 목록 칸 바꾸기(유스케이스, project skills·project when): 칸을 통째로 바꾼다. 같으면 쓰지 않는다. 틀린 이름(problem)이면 쓰기 전에 실패한다
  * @intent principle:data.fail-loudly@1
  */
-export async function changeSkills(store: ProjectStore, shelf: ShelfIndex, ask: string, names: readonly string[]): Promise<{ ok: true; project: ProjectRecord; same: boolean } | { ok: false; error: string }> {
+export async function changeNames(store: ProjectStore, field: ProjectNamesField, ask: string, given: readonly string[], problem: (names: readonly string[]) => string | null = () => null): Promise<{ ok: true; project: ProjectRecord; same: boolean } | { ok: false; error: string }> {
   const all = await store.all?.({ fresh: true });
   if (!all) return { ok: false, error: "이 원천은 프로젝트 목록 전체를 주지 않아요" };
   if (!all.ok) return all;
   const project = projectAsked(all.projects, ask);
   if (!project) return { ok: false, error: `프로젝트 목록에 "${ask}"가 없어요` };
-  const skills = [...new Set(names)];
-  const gone = missingSkills(skills, shelf);
-  if (gone.length) return { ok: false, error: `선반에 없는 스킬이에요: ${gone.join(", ")}(아무것도 바꾸지 않았어요, 이름은 \`${DNA_CLI} skills\`)` };
-  if (skills.join() === (project.skills ?? []).join()) return { ok: true, project, same: true };
-  if (!store.setSkills) return { ok: false, error: "이 자리의 프로젝트 목록은 칸을 고칠 수 없어요(쓰기 키 없음)" };
-  const w = await store.setSkills(project.id, skills);
-  return w.ok ? { ok: true, project: { ...project, skills }, same: false } : w;
+  const names = [...new Set(given.map((n) => n.trim()).filter(Boolean))];
+  const bad = problem(names);
+  if (bad) return { ok: false, error: bad };
+  if (JSON.stringify(names) === JSON.stringify(project[field] ?? [])) return { ok: true, project, same: true };
+  if (!store.setNames) return { ok: false, error: "이 자리의 프로젝트 목록은 칸을 고칠 수 없어요(쓰기 키 없음)" };
+  const w = await store.setNames(project.id, field, names);
+  return w.ok ? { ok: true, project: { ...project, [field]: names }, same: false } : w;
 }
+
+/** 선반에 없는 스킬 이름이면 까닭(project skills가 쓰기 전에 본다) */
+export const skillNamesProblem = (shelf: ShelfIndex) => (names: readonly string[]): string | null => {
+  const gone = missingSkills(names, shelf);
+  return gone.length ? `선반에 없는 스킬이에요: ${gone.join(", ")}(아무것도 바꾸지 않았어요, 이름은 \`${DNA_CLI} skills\`)` : null;
+};
 
 /** 남의 코드 사본을 두는 관례의 폴더: 그 안의 @intent는 다른 저장소의 의도를 가리켜 "없는 의도" 오류가 된다(전화 대화 5aaeadb74ff8a366f153 차례 17, 2026-12-27) */
 const COPIED_ROOTS: readonly string[] = ["vendor", "third_party"];
@@ -130,11 +136,15 @@ export async function trackedCodeRoots(shell: Shell): Promise<string[]> {
  * 재기는 init이 쓰는 선언과 같게 조직 값에 보낼 곳(metrics)이 있으면 켠다: 끄면 이 자리의 시작 훅·세우기가 재기에 하나도 닿지 않아
  * 자리 넘기기(걸음 4·8)의 수를 못 잰다(2026-12-11 저장소 없는 자리 13곳이 11-01부터 session.started 0, 대화 63f5be317c5ed412f6fe 차례 151)
  */
-export function bareDeclaration(project: ProjectRecord, source: DocSourceConfig, org: Pick<Org, "metrics"> = ORG, floor?: DnaConfig["floor"], roots: readonly string[] = []): DnaConfig {
+export function bareDeclaration(project: ProjectRecord, source: DocSourceConfig, org: Pick<Org, "metrics"> & Partial<Pick<Org, "home">> = ORG, floor?: DnaConfig["floor"], roots: readonly string[] = []): DnaConfig {
   // 전역 원칙은 init이 쓰는 선언과 같은 목록(PRINCIPLE_DOCS)에서 싣는다(메타는 늘 실린다)
   // 받는 문서 칸이 틀리면 싣지 않는다(project-docs·project-key check가 그 칸을 틀렸다고 알린다)
   const grants = !project.grantsError && project.grants?.length ? { grants: project.grants } : {};
-  return { project: { name: project.name, id: project.id, ...grants }, bare: true, intent: { source, home: project.home, docs: [...PRINCIPLE_DOCS], ...BARE_INTENT, code: { ...BARE_INTENT.code, roots: [...roots] } }, ...(org.metrics ? { metrics: {} } : {}), ...(floor ? { floor } : {}), ...(project.skills?.length ? { skills: project.skills } : {}) } as DnaConfig;
+  // 전역 문서와 제품 표의 주인은 조직 값이 정한다: 주인의 자리만 그 문서를 고칠 수 있고 꾸러미 사본(copies)을 만든다
+  // 주인의 원천은 .dna가 놓인 공간이 아니라 조직 집의 공간(home.space)에 있다: 안 실으면 키 모양을 .dna의 공간으로 재서 막는다
+  const owns = ownedTopics(org.home, project.name);
+  const products = org.home?.owner === project.name ? { products: { table: org.home.products } } : {};
+  return { project: { name: project.name, id: project.id, ...grants }, bare: true, ...products, intent: { source, home: project.home, docs: [...PRINCIPLE_DOCS], ...(owns.length ? { owns } : {}), ...(products.products ? { space: org.home!.space } : {}), ...(project.when?.length ? { when: [...project.when] } : {}), ...BARE_INTENT, code: { ...BARE_INTENT.code, roots: [...roots] } }, ...(org.metrics ? { metrics: {} } : {}), ...(floor ? { floor } : {}), ...(project.skills?.length ? { skills: project.skills } : {}) } as DnaConfig;
 }
 
 /**

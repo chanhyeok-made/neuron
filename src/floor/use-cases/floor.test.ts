@@ -12,7 +12,7 @@ const skip = (n: string) => ["  it", `.skip("${n}", () => {});`].join("");
 const SKIP: FloorCheck = { count: { files: ["src/**/*.test.ts"], pattern: "^\\s*it\\.skip\\(" }, why: "왜", link: "https://example.com/r", instead: "대신" };
 const decl: FloorDecl = { checks: { skip: SKIP, tsc: { run: "tsc", paths: ["src/**"] }, ios: { run: "swift test", paths: ["ios/**"] } } };
 
-function place(work: Record<string, string>, base: Record<string, string>, changed: string[], o: { present?: readonly string[]; code?: number; head?: string; fails?: readonly string[] } = {}) {
+function place(work: Record<string, string>, base: Record<string, string>, changed: string[], o: { present?: readonly string[]; code?: number; head?: string; fails?: readonly string[]; env?: Record<string, string> } = {}) {
   const saved: Record<string, FloorMemo> = {};
   const ran: string[] = [];
   const repo: FloorRepo = {
@@ -24,7 +24,7 @@ function place(work: Record<string, string>, base: Record<string, string>, chang
   const passes: FloorPasses = { read: () => ({ ...saved }), put: (id, m) => { if (m) saved[id] = m; else delete saved[id]; }, hash: (s) => s };
   // 명령마다 끝 코드: fails에 든 명령은 1, 나머지는 code(기본 0)
   const codeOf = (c: string) => ((o.fails ?? []).includes(c) ? 1 : o.code ?? 0);
-  return { ports: { repo, passes, runner: { run: async (c: string) => { ran.push(c); const code = codeOf(c); return { code, tail: code ? "sh: tsc: command not found" : "", ms: 1 }; } } }, ran, saved: () => saved, work };
+  return { ports: { repo, passes, runner: { env: (n: string) => o.env?.[n] ?? null, run: async (c: string) => { ran.push(c); const code = codeOf(c); return { code, tail: code ? "sh: tsc: command not found" : "", ms: 1 }; } } }, ran, saved: () => saved, work };
 }
 
 describe("검사 바닥 한 문", () => {
@@ -50,6 +50,15 @@ describe("검사 바닥 한 문", () => {
     const second = await runFloor(decl, p.ports);
     expect(second.results.map((r) => r.kind)).toEqual(["cached", "cached", "untouched"]);
     expect(p.ran).toEqual(["tsc"]);
+  });
+  it("env에 적은 값이 바뀌면 파일이 같아도 다시 돈다: 시험의 일부만 돈 통과가 전체 통과로 쓰이지 않는다", async () => {
+    const env: Record<string, string> = { SHARD: "1/2" };
+    const p = place({ "src/a.ts": "x" }, {}, ["src/a.ts"], { env });
+    const d: FloorDecl = { checks: { test: { run: "vitest", paths: ["src/**"], env: ["SHARD"] } } };
+    const kind = async () => (await runFloor(d, p.ports)).results[0]!.kind;
+    expect([await kind(), await kind()]).toEqual(["run", "cached"]);
+    delete env.SHARD;
+    expect(await kind()).toBe("run");
   });
   it("needs의 경로가 없으면 돌리지 않고 준비 안 됨으로 막는다: 어긋남의 까닭(왜·근거·대신) 대신 먼저 할 명령을 보이고, 통과로 적지 않는다", async () => {
     const d: FloorDecl = { checks: { tsc: { run: "tsc", paths: ["src/**"], needs: { node_modules: "npm ci" }, why: "형이 틀리면", instead: "고쳐요" } } };
@@ -144,7 +153,7 @@ describe("검사 바닥 한 문", () => {
   });
   it("통과 기록은 검사마다 끝나는 대로 적는다: 판이 중간에 끊겨도 앞서 통과한 검사는 다음 판에서 다시 돌지 않는다", async () => {
     const p = place({ "src/a.ts": "x", "ios/A.swift": "x" }, {}, ["src/a.ts", "ios/A.swift"]);
-    const cut = { ...p.ports, runner: { run: async (c: string) => { if (c === "swift test") throw new Error("끊김"); return p.ports.runner.run(c); } } };
+    const cut = { ...p.ports, runner: { ...p.ports.runner, run: async (c: string) => { if (c === "swift test") throw new Error("끊김"); return p.ports.runner.run(c); } } };
     await expect(runFloor(decl, cut)).rejects.toThrow("끊김");
     expect(p.ran).toEqual(["tsc"]);
     const again = await runFloor(decl, p.ports);

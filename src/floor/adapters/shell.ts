@@ -6,6 +6,7 @@ export const FLOOR_TAIL = 40;
 
 export function shellFloorRunner(root: string, echo: (chunk: string) => void = (c) => process.stderr.write(c)): FloorRunner {
   return {
+    env: (name) => process.env[name] ?? null,
     run: (command) => new Promise((done) => {
       const t0 = Date.now();
       let out = "";
