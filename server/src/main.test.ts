@@ -58,8 +58,14 @@ it("migrate는 표를 만들고 끝나며, serve는 앱 역할로 문을 열고 
   expect((await fetch(`http://127.0.0.1:${port}/v1/items/A%20B`, { method: "PUT", headers: hdr, body: JSON.stringify({ kind: "x" }) })).status).toBe(400);
   expect((await fetch(`http://127.0.0.1:${port}/v1/items/a`, { method: "PUT", headers: hdr, body: JSON.stringify({ kind: "x", line: "y".repeat(1 << 20) }) })).status).toBe(413);
   const code = new Promise<number | null>((ok) => p.once("exit", ok));
+  let tail = "";
+  p.stdout.on("data", (b: Buffer) => { tail += b.toString(); });
   p.kill("SIGTERM");
   expect(await code).toBe(0);
+  // 내려갈 때 질의마다 DB에서 받은 양을 남긴다(소켓에서 잰 값이라 진짜 Postgres에서만 본다)
+  const total = tail.split("\n").filter((l) => l.includes('"db_read_total"')).map((l) => JSON.parse(l) as { n: number; bytes: number })[0];
+  expect(total?.n).toBeGreaterThan(0);
+  expect(total?.bytes).toBeGreaterThan(0);
 }, 60_000);
 
 it("migrate를 여럿이 동시에 돌려도 한 번만 돌고 아무도 실패하지 않는다(파드마다 앞 컨테이너)", async () => {

@@ -17,6 +17,7 @@
 import { assertionVerifier, fetchJwks, PHONE_ISSUER } from "./assertion";
 import { fetchOrgReader } from "./emer-org";
 import { door } from "./door";
+import { dbReadLines, dbReads } from "./db-reads";
 import { httpServer, warmItems } from "./http";
 import { fetchToken, fetchUserinfo, login } from "./login";
 import { migrate } from "./migrate";
@@ -53,7 +54,8 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
   if (cmd === "serve") {
     // 앱 풀은 연결 20개: 10개일 때 한 파드에 몰린 원천 읽기(1초에 30여 건)가 풀 차례를 기다려 1초를 넘었다(12-21 18:33Z·19:37Z, 느림 67건 중 39건이 대기>0·씀 10).
     // DB 연결 상한(Postgres 기본 max_connections 100) 안에서 파드 둘이 겹쳐 떠도(배포 사이) 40+마이그레이션 1이다
-    const sql = openPostgres(url, { max: 20 });
+    const reads = dbReads();
+    const sql = openPostgres(url, { max: 20, reads });
     // 새 조직의 첫 받는 줄(NEURON_FIRST_RECEIPTS, JSON)은 배포 값: 모양이 틀리면 뜨지 않는다
     // Emer 조직(/org)은 전화망 발급자에 있다(조직 정본 걸음 4): 판정 때 주인을 읽는다
     // 쓰기 깨움: 부름마다 한 줄(event write_watch): `ship logs neuron --query 'event:=write_watch'`
@@ -86,7 +88,11 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     const sweep = setInterval(() => { d.sweep().catch((e: unknown) => console.error(`neuron: 기한 쓸기 실패: ${e instanceof Error ? e.message : String(e)}`)); }, 30_000);
     // 수명 쓸기: 기한은 시각이 와야 지나는 일이라 시각으로 깨운다. 같은 기한에 두 번 내지 않아 몇 번 돌아도 같다
     const life = setInterval(() => { d.lifecycleSweep().catch((e: unknown) => console.error(`neuron: 수명 쓸기 실패: ${e instanceof Error ? e.message : String(e)}`)); }, 3_600_000);
-    process.once("SIGTERM", () => { clearInterval(sweep); clearInterval(life); server.close(() => { void watch.flush().then(() => sql.close()).then(() => process.exit(0)); }); });
+    // DB에서 받은 양: 5분마다 질의별로(event db_read). 내려갈 때 남은 창도 남긴다
+    let since = performance.now();
+    const readsOut = () => { const now = performance.now(); for (const l of dbReadLines(reads, Math.round((now - since) / 1000))) console.log(l); since = now; };
+    const readLog = setInterval(readsOut, 300_000);
+    process.once("SIGTERM", () => { clearInterval(sweep); clearInterval(life); clearInterval(readLog); readsOut(); server.close(() => { void watch.flush().then(() => sql.close()).then(() => process.exit(0)); }); });
     return;
   }
   if (cmd === "issue-key") {
