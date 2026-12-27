@@ -7,6 +7,14 @@
  */
 export const INTENT_KINDS = { principle: "원칙", concept: "개념", command: "명령", rule: "규칙", context: "맥락" } as const;
 export type IntentKind = keyof typeof INTENT_KINDS;
+/**
+ * 종류가 아닌 옛 id 앞머리: id는 고정이라 이미 있는 것은 그대로 읽고(종류는 행의 종류 칸, 사본에서는 `## 규칙` 같은 묶음 머리), 새 의도에는 쓰지 못한다.
+ * 2026-11-10에 층 이름(spec)으로 시작하는 id가 들어왔고, 사본 읽기가 종류를 앞머리로만 알아 그 의도를 버렸다(전화 대화 f90a1604c631a2a9c931)
+ * @intent principle:data.fixed-ids@1
+ */
+export const OLD_ID_PREFIXES = ["spec"] as const;
+/** id 앞머리로 읽는 말(정규식 조각): 종류와 옛 앞머리 */
+export const ID_PREFIX = [...Object.keys(INTENT_KINDS), ...OLD_ID_PREFIXES].join("|");
 
 /** 머리말 → 엣지 이름·종류. to가 의도 종류가 아니면(field 등) 그 프로젝트의 다른 원천을 가리킨다 */
 export const INTENT_RELATIONS = {

@@ -158,6 +158,8 @@ export function itemOfStoreDoc(d: StoreDoc, up: ItemOut | undefined, before: Ite
       if (before && before.id !== id) throw new Error(`행 ${d.id}의 의도 id를 ${before.id}에서 ${id}로 바꾸지 않아요(의도 id는 고정이에요)`);
       if (!k) throw new Error(`${id}의 종류를 몰라요: ${String(d.values["종류"])}`);
       if (typeof version !== "number") throw new Error(`${id}에 판이 없어요`);
+      // 새 의도의 id는 종류로 시작한다: 있던 옛 id(OLD_ID_PREFIXES)는 고칠 수 있고 새로 생기지만 않는다
+      if (!before && !id.startsWith(`${k}:`)) throw new Error(`새 의도 id ${id}는 종류 ${k}로 시작해야 해요(${k}:<이름>)`);
       const attrs: Record<string, string> = {}, rest: Record<string, string | number> = {}, links: StoreLink[] = [];
       for (const [name, v] of Object.entries(d.values)) {
         if (name === "id" || name === "종류" || name === "판") continue;

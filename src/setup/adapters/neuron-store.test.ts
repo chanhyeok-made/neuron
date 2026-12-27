@@ -73,6 +73,10 @@ describe("항목 → 저장 문서 → 항목", () => {
     expect(() => itemOfStoreDoc(doc, head, undefined, view)).toThrow("의도를 neuron에서 몰라요");
     const was: ItemOut = { id: "rule:b.y", kind: "rule", line: "x", body: { version: 1, text: "", row: { doc: "d6", id: doc.id, revision: 1, order: 0, values: {} } } };
     expect(() => itemOfStoreDoc({ ...doc, values: { id: "rule:b.x", 종류: "규칙", 판: 1 } }, head, was, view)).toThrow("의도 id는 고정");
+    // 새 의도 id는 종류로 시작한다. 있던 옛 앞머리(spec) 의도는 그대로 고친다
+    const old = { ...doc, values: { id: "spec:b.z", 종류: "규칙", 판: 2 } };
+    expect(() => itemOfStoreDoc(old, head, undefined, view)).toThrow("종류 rule로 시작해야");
+    expect(itemOfStoreDoc(old, head, { ...was, id: "spec:b.z" }, view).item).toMatchObject({ id: "spec:b.z", kind: "rule", body: { version: 2 } });
   });
 });
 

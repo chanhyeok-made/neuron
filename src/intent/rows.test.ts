@@ -1,6 +1,6 @@
 /** 의도를 데이터베이스 행으로(rows.ts): 행 → 의도 → 사본 글이 글 원천과 같은 길로 되읽히나 */
 import { describe, expect, it } from "vitest";
-import { agentText, parseIntents } from "./format";
+import { agentText, intentMarks, parseIntents } from "./format";
 import { INTENT_ATTRS, INTENT_KINDS } from "./vocabulary";
 import { INTENT_SCHEMA, intentsOfRows, renderIntents, type RowLike, unreadSay } from "./rows";
 
@@ -47,6 +47,23 @@ describe("의도 데이터베이스", () => {
     expect(back.problems).toEqual([]);
     const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
     expect(back.intents.map(({ line: _, ...x }) => ({ ...x, links: x.links.map(({ rev: __, ...l }) => l) })).sort(byId)).toEqual([...intents].sort(byId));
+  });
+
+  it("옛 앞머리(spec) id도 종류 칸의 종류로 사본을 오가고, 코드 표시와 이어진다", () => {
+    const { intents, problems } = intentsOfRows([
+      row("첫 규칙", { id: "spec:x.first", 종류: "규칙", 판: 1 }, "규칙 글."),
+      row("첫 명령", { id: "spec:x.run", 종류: "명령", 판: 2, "지키는 규칙": [ref("spec:x.first")] }, "명령 글."),
+    ]);
+    expect(problems).toEqual([]);
+    const back = parseIntents(renderIntents("스펙이에요.", intents));
+    expect(back.problems).toEqual([]);
+    expect(back.intents.map((x) => [x.id, x.kind, x.rev, x.links.map((l) => l.to)])).toEqual([["spec:x.run", "command", 2, ["spec:x.first"]], ["spec:x.first", "rule", 1, []]]);
+    const mark = "@" + "intent"; // 이 시험 파일이 표시로 읽히지 않게
+    expect(intentMarks(`// ${mark} spec:x.run@2 rule:a.b@1`)).toEqual([{ id: "spec:x.run", rev: 2, line: 1 }, { id: "rule:a.b", rev: 1, line: 1 }]);
+    // 종류를 알 묶음 머리가 없으면 짐작하지 않고, 모르는 앞머리는 그대로 문제다
+    expect(parseIntents("### a\n`spec:a` · 판 1").problems).toHaveLength(1);
+    expect(parseIntents("## 규칙\n### a\n`rul:a` · 판 1").problems).toHaveLength(1);
+    expect(intentsOfRows([row("a", { id: "rul:a", 종류: "규칙", 판: 1 })]).problems).toHaveLength(1);
   });
 
   it("고를 수 없는 속성 값과 겹친 속성은 문제로 남긴다", () => {

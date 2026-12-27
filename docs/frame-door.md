@@ -45,7 +45,7 @@
 - `intent` — 의도 계산이에요. 다른 도구(코드 그래프 등)도 불러요. 끼울 자리가 아니라 틀이 바깥에 내는 계산이고, 아래 이름들이 그 안에 있어요.
 - `intent.IntentConfig`, `intent.DEFAULT_CODE_EXTS` — 의도 원천과 표시를 찾을 곳의 설정이에요.
 - `intent.parseIntents`, `intent.withoutIntents`, `intent.intentsOf`, `intent.intentsOfRows`, `intent.RowLike`, `intent.RowIntent` — 원천 글과 원천 행에서 의도를 읽어요.
-- `intent.Intent`, `intent.IntentLink`, `intent.IntentProblem`, `intent.INTENT_KINDS`, `intent.IntentKind`, `intent.INTENT_RELATIONS`, `intent.IntentRelation`, `intent.INTENT_EDGES`, `intent.INTENT_ATTRS`, `intent.IntentAttr`, `intent.IntentAttrs`, `intent.PARENT_RELATIONS` — 의도 하나의 모양과 말(종류, 관계, 속성)이에요.
+- `intent.Intent`, `intent.IntentLink`, `intent.IntentProblem`, `intent.INTENT_KINDS`, `intent.IntentKind`, `intent.OLD_ID_PREFIXES`, `intent.ID_PREFIX`, `intent.INTENT_RELATIONS`, `intent.IntentRelation`, `intent.INTENT_EDGES`, `intent.INTENT_ATTRS`, `intent.IntentAttr`, `intent.IntentAttrs`, `intent.PARENT_RELATIONS` — 의도 하나의 모양과 말(종류, 관계, 속성)이에요.
 - `intent.INTENT_FIELDS`, `intent.FieldSpec`, `intent.INTENT_SCHEMA`, `intent.INTENT_GRAMMAR`, `intent.INTENT_READERS` — 의도 행의 칸과 표시 문법이에요.
 - `intent.intentMarks`, `intent.marksOf`, `intent.Mark`, `intent.mentionsIn`, `intent.lineOf`, `intent.isCode`, `intent.Text`, `intent.movedMap` — 코드의 `@intent` 표시와 글 속 언급을 찾아요.
 - `intent.affected`, `intent.impact`, `intent.Impact`, `intent.renderImpact`, `intent.touchedIntentsOf` — 바뀐 의도에 기대는 의도와 구현한 곳을 찾아요.

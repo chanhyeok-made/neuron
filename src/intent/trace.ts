@@ -3,7 +3,7 @@
  * 한 프로젝트의 코드 그래프(온톨로지)도, 그래프 없는 프로젝트(scan.ts가 파일에서 읽은 표시)도 같은 함수를 부른다
  */
 import type { Intent } from "./format";
-import { INTENT_KINDS } from "./vocabulary";
+import { ID_PREFIX, INTENT_KINDS } from "./vocabulary";
 
 /** 코드 한 곳이 의도 하나를 구현·시험한다고 적은 것. owner는 그 코드의 이름(함수·파일·시험) */
 export type Mark = { intent: string; rev: number | null; owner: string; file: string; line: number; test: boolean };
@@ -17,7 +17,7 @@ export type Impact = {
 
 const RETIRED = "안 씀";
 const retired = (x: Intent) => x.attrs?.["상태"] === RETIRED;
-const KIND_PREFIX = new RegExp(`^(?:${Object.keys(INTENT_KINDS).join("|")}):`);
+const KIND_PREFIX = new RegExp(`^(?:${ID_PREFIX}):`);
 
 /**
  * 안 쓰게 된 의도 → 이은 의도(속성 "옮긴 곳", 사슬은 끝까지 따라간다). 원천에서 행을 합치거나 다른 층으로 옮기면

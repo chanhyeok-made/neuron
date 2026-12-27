@@ -4,7 +4,7 @@
  * 행은 지금 사본과 같은 Markdown(format.ts 모양)으로 그려, 그 뒤(사본·지시·검사·impact)는 글 원천과 같은 길 하나로 간다
  * @intent rule:dna.versions@1 rule:dna.checks-guard@1
  */
-import { INTENT_ATTRS, INTENT_KINDS, INTENT_RELATIONS, type IntentAttr, type IntentAttrs, type IntentKind, type IntentRelation } from "./vocabulary";
+import { INTENT_ATTRS, INTENT_KINDS, INTENT_RELATIONS, OLD_ID_PREFIXES, type IntentAttr, type IntentAttrs, type IntentKind, type IntentRelation } from "./vocabulary";
 
 /** 의도 데이터베이스의 칸 이름(사람이 원천에서 보는 이름. 관계 칸 이름은 관계 머리말 그대로) */
 export const INTENT_FIELDS = { id: "id", kind: "종류", rev: "판" } as const;
@@ -49,7 +49,7 @@ export function intentsOfRows(rows: readonly RowLike[]): { intents: RowIntent[];
   for (const r of rows) {
     const id = r.values[INTENT_FIELDS.id], kind = Object.hasOwn(KIND_OF, String(r.values[INTENT_FIELDS.kind] ?? "")) ? KIND_OF[String(r.values[INTENT_FIELDS.kind] ?? "")] : undefined, rev = r.values[INTENT_FIELDS.rev];
     if (typeof id !== "string" || !kind || typeof rev !== "number") { problems.push(`행 "${r.title}": id·종류·판이 비었거나 모양이 달라요`); continue; }
-    if (!id.startsWith(`${kind}:`)) problems.push(`행 "${r.title}": id ${id}가 종류 ${kind}로 시작하지 않아요`);
+    if (![kind, ...OLD_ID_PREFIXES].some((p) => id.startsWith(`${p}:`))) problems.push(`행 "${r.title}": id ${id}가 종류 ${kind}로 시작하지 않아요`);
     const links: RowIntent["links"] = [];
     const stray: IntentRelation[] = [];
     for (const relation of Object.keys(INTENT_RELATIONS) as IntentRelation[]) {

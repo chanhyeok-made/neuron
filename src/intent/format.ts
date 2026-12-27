@@ -6,7 +6,7 @@
  * 코드는 주석 `@intent <id>@<판>`(여럿은 띄어 쓴다)으로 구현을 적는다
  */
 import { guardRefs } from "./guard";
-import { INTENT_ATTRS, INTENT_KINDS, INTENT_RELATIONS, PARENT_RELATIONS, type IntentAttr, type IntentAttrs, type IntentKind, type IntentRelation } from "./vocabulary";
+import { ID_PREFIX, INTENT_ATTRS, INTENT_KINDS, INTENT_RELATIONS, PARENT_RELATIONS, type IntentAttr, type IntentAttrs, type IntentKind, type IntentRelation } from "./vocabulary";
 
 export type IntentLink = { relation: IntentRelation; to: string; rev: number | null };
 export type Intent = { id: string; kind: IntentKind; title: string; rev: number; text: string; line: number; links: IntentLink[]; attrs?: IntentAttrs };
@@ -14,7 +14,7 @@ export type IntentProblem = { line: number; message: string };
 
 /** 어휘를 이 파일의 이름으로 둔다: 읽기(parseIntents)와 보기(intentShowOf)를 의존성 없는 스크립트(.dna/agent.mjs)에 글로 옮겨 실을 때 이 이름 그대로 함께 싣는다(INTENT_GRAMMAR) */
 const ATTRS = INTENT_ATTRS, RELATIONS = INTENT_RELATIONS, KINDS = INTENT_KINDS, PARENTS = [...PARENT_RELATIONS] as readonly string[];
-const KIND = Object.keys(INTENT_KINDS).join("|");
+const KIND = ID_PREFIX;
 const NAME = "[a-z0-9.-]+";
 const HEAD = /^###\s+(.+?)\s*$/;
 const ID = new RegExp(`^\`((${KIND}):${NAME})\`\\s*·\\s*판\\s*(\\d+)\\s*$`);
@@ -30,6 +30,8 @@ export function parseIntents(text: string): { intents: Intent[]; problems: Inten
   const intents: Intent[] = [];
   const problems: IntentProblem[] = [];
   let cur: Intent | null = null;
+  // 지금 `## 종류` 묶음의 종류: id 앞머리가 종류가 아닌 옛 id(OLD_ID_PREFIXES)는 여기서 종류를 안다
+  let section: IntentKind | undefined;
   // 원칙 목록 줄 바로 아래 들여 쓴 속성 줄만 그 원칙에 붙는다(다른 줄이 오면 끊긴다)
   let bulleted: Intent | null = null;
   // 본문 안에서 빈 줄을 지났는지(다음 글 줄이 새 문단)
@@ -57,7 +59,7 @@ export function parseIntents(text: string): { intents: Intent[]; problems: Inten
     }
     if (bulleted && /^\s+-/.test(raw) && attr(bulleted, line, i)) return;
     if (line) bulleted = null;
-    if (/^#{1,2}\s/.test(line)) { cur = null; return; }
+    if (/^#{1,2}\s/.test(line)) { cur = null; section = (Object.keys(KINDS) as IntentKind[]).find((k) => line === `## ${KINDS[k]}`); return; }
     const head = HEAD.exec(line);
     if (head) {
       const below = (lines.slice(i + 1).find((l) => l.trim()) ?? "").trim();
@@ -66,7 +68,9 @@ export function parseIntents(text: string): { intents: Intent[]; problems: Inten
       // 2026-11-15 review 안내(review-rubric)의 `### data`·`### code`가 의도로 읽혀 check가 실패했다(review, 전화 대화 29f827bbbe881c6bd5e6)
       if (!id && !ID_TRY.test(below)) { cur = null; return; }
       if (!id) { problems.push({ line: i + 1, message: `의도 "${head[1]}" 아래 첫 줄에 \`종류:이름\` · 판 N이 없어요` }); cur = null; return; }
-      cur = { id: id[1]!, kind: id[2] as IntentKind, title: head[1]!, rev: Number(id[3]), text: "", line: i + 1, links: [] };
+      const kind = Object.hasOwn(KINDS, id[2]!) ? (id[2] as IntentKind) : section;
+      if (!kind) { problems.push({ line: i + 1, message: `의도 ${id[1]}의 종류를 몰라요: 앞머리 ${id[2]}는 종류가 아니에요(\`## ${KINDS.rule}\` 같은 종류 묶음 아래에 둬요)` }); cur = null; return; }
+      cur = { id: id[1]!, kind, title: head[1]!, rev: Number(id[3]), text: "", line: i + 1, links: [] };
       intents.push(cur);
       gap = false;
       return;
