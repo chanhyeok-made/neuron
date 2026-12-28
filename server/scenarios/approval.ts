@@ -73,8 +73,10 @@ export const APPROVAL_SCENARIOS: readonly Scenario[] = [
       ]);
       const ids: string[] = [];
       for (const k of ["k-next", "k-close", "k-notify", "rule"]) { const r = await t.p.propose(add(t, k)); ids.push(r.ok ? r.id : ""); }
-      await new Promise((ok) => setTimeout(ok, 1300));
-      x.eq((await t.p.tick()) >= 3, true, "쓸기가 사건을 씀");
+      // 기한은 DB의 벽시계로 판정하고 setTimeout은 흐른 시간을 재서, 벽시계가 뒤로 맞춰지면 한 번의 고정 대기로는 기한이 안 지났을 수 있다: 셋이 다 넘어갈 때까지 쓴다
+      let wrote = 0;
+      for (let i = 0; i < 20 && wrote < 3; i++) { await new Promise((ok) => setTimeout(ok, i ? 150 : 1050)); wrote += await t.p.tick(); }
+      x.eq(wrote >= 3, true, "쓸기가 사건을 씀");
       const [n, c, w, plain] = await Promise.all(ids.map((id) => turnOf(t.p, id))) as [TurnOut, TurnOut, TurnOut, TurnOut];
       x.eq(n.state === "waiting" && [n.stage, n.waitingOn], [1, [t.ids.a]], "다음 단계로");
       x.eq(c.state, "closed", "닫기");

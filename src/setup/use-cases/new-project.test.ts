@@ -16,7 +16,17 @@ describe("새 에이전트의 프로젝트 판정(번호가 열쇠)", () => {
   });
   it("이름만 같은 행(번호가 비었거나 다름)은 잇지 않고 멈춘다", () => {
     const r = newProjectStep(rows, "helper", N);
-    expect(r.kind === "bad" && r.error).toContain("P1");
+    expect(r.kind === "taken" && r.error).toContain("P1");
+  });
+  it("이름이 겹치면 고를 행을 데이터로 준다(번호 없는 행은 number null, 선반은 빼고) 아무것도 만들지 않는다", async () => {
+    const w = world({ keyless: true });
+    w.projects.push(...rows, { id: "P3", name: "Finder", home: "H3", kind: "shelf" });
+    const taken = await newProject(w.ports, "helper", N);
+    expect(taken).toMatchObject({ ok: false, code: "name_taken", rows: [{ id: "P1", name: "helper", number: null }] });
+    expect(await newProject(w.ports, "finder", N)).toMatchObject({ code: "name_taken", rows: [{ id: "P2", name: "finder", number: "aaaaaaaaaaaaaaaa" }] });
+    expect(w.count.homes).toBe(0);
+    // 고를 것이 없는 실패에는 code가 없다
+    expect(await newProject(w.ports, "Helper", N)).toEqual({ ok: false, error: expect.any(String) });
   });
   it("번호 모양·이름 모양이 틀리거나 같은 번호 행이 여럿이면 멈춘다", () => {
     for (const [name, num] of [["financer", "0123"], ["financer", N.toUpperCase()], [" financer", N], ["재무", N], ["Financer", N], ["fin_ancer", N], ["-financer", N]] as const) expect(newProjectStep(rows, name, num).kind).toBe("bad");

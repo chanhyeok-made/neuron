@@ -132,9 +132,14 @@ export function projectDrift(declared: { id?: string; name: string; home?: strin
  * created: 이번에 만들었나(false면 그 번호의 행이 이미 있어 아무것도 만들지 않았다). key: 이번에 만든 원천 키를 받는 곳(`dna-source-<이름>`)이 받고 준 keyRef.
  * 원천 키로 권한을 나누는 원천이면 created가 true일 때 key는 늘 있다(키 파일로 돌아가지 않는다: 받는 곳이 없거나 못 받으면 실패). created가 false면 늘 null이다.
  * 원천 키가 없는 원천(정본이 번호의 확인표로 닿는 곳)이면 키를 만들지 않아 created가 true여도 key는 null이다: 세우는 쪽은 받는 곳에서 키를 찾지 않는다.
- * 실패는 `{ ok: false, error }`이고 종료 코드가 0이 아니다. 성공이면 stdout에는 이 JSON 한 줄만 나온다. 쓰는 법의 정본은 README "새 에이전트의 프로젝트"
+ * 실패는 `{ ok: false, error, code? }`이고 종료 코드가 0이 아니다. code는 실패 답 공통의 칸이다: 부르는 쪽이 갈라 다룰 실패에만 오고, 없거나 모르는 code면 error 글로 다룬다. 지금 있는 code:
+ * - name_taken: 이름이 같은데 번호가 다르거나 없는 행이 있어 아무것도 만들지 않았다. rows는 그 프로젝트 행들. number null은 목록에 번호를 적지 않은 행이라는 뜻이다(누구 것인지 이 답으로는 모른다). 선반처럼 세션을 열지 않는 행은 싣지 않아 빌 수 있다.
+ *   number가 있는 행은 다른 번호의 프로젝트라 이어 쓰지 않는다. 성공이면 stdout에는 이 JSON 한 줄만 나온다. 쓰는 법의 정본은 README "새 에이전트의 프로젝트"
  * 모양은 자리를 띄우는 쪽(자리 new_agent)과 맞췄다(전화 대화 757f6e6a0106b6258490 차례 2)
  */
 export type NewProjectJson =
   | { ok: true; created: boolean; projectId: ProjectId; name: string; number: AgentNumber; space: { id: string; name: string } | null; home: PartRef; key: { keyRef: string } | null; parts: { added: readonly string[] } }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code?: undefined }
+  | { ok: false; error: string; code: "name_taken"; rows: readonly NameTakenRow[] };
+/** 이름이 겹친 프로젝트 행 하나(name_taken의 rows) */
+export type NameTakenRow = { id: ProjectId; name: string; number: AgentNumber | null };

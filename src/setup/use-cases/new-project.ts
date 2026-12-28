@@ -7,14 +7,14 @@
  * 2026-11-16 조정(전화 대화 ae7c9e717061cfe9a57f 차례 1): 새 번호마다 neuron 세션에 대화로 부탁해 세우는 쪽이 멈췄다
  * @intent rule:dna.one-click@3 principle:data.fixed-ids@1 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
-import { AGENT_NUMBER, type NewProjectJson, type ProjectRecord, type ProjectStore } from "../../contracts/project";
+import { AGENT_NUMBER, type NameTakenRow, type NewProjectJson, type ProjectRecord, type ProjectStore } from "../../contracts/project";
 import type { SourceStore } from "../../contracts/source";
 import { SINK_PREFIX, sinkNameOf } from "../domain/key-sink";
 import { ensureParts, repoKeyName } from "./init";
 import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 판정(순수): 그 번호의 행이 있으면 그것, 없으면 만든다. 이름만 같은 행(번호가 비었거나 다름)은 짐작해 잇지 않고 멈춘다 */
-export function newProjectStep(projects: readonly ProjectRecord[], name: string, number: string): { kind: "exists"; project: ProjectRecord } | { kind: "make" } | { kind: "bad"; error: string } {
+export function newProjectStep(projects: readonly ProjectRecord[], name: string, number: string): { kind: "exists"; project: ProjectRecord } | { kind: "make" } | { kind: "bad"; error: string } | { kind: "taken"; error: string; rows: readonly NameTakenRow[] } {
   if (!AGENT_NUMBER.test(number)) return { kind: "bad", error: `번호는 전화망 번호(16자리 소문자 16진수)예요(받은 것 "${number}")` };
   // 키 받는 곳의 이름이 바꾸지 않고 그대로 `dna-source-<이름>`이어야 한다: 받는 쪽(자리)이 그 이름을 미리 적고, 다르면 멈춘다(대화 757f6e6a0106b6258490 차례 2)
   if (sinkNameOf(name) !== `${SINK_PREFIX}${name}`) return { kind: "bad", error: `이름은 영문 소문자·숫자·-로 써요(받은 것 "${name}"): 키 받는 곳의 이름 ${SINK_PREFIX}<이름>이 그대로 돼야 해요` };
@@ -22,7 +22,7 @@ export function newProjectStep(projects: readonly ProjectRecord[], name: string,
   if (mine.length > 1) return { kind: "bad", error: `프로젝트 목록에 번호 ${number}인 행이 여럿이에요(${mine.map((p) => p.id).join(", ")}): 하나로 합쳐요(${PRODUCT}에 알려요)` };
   if (mine[0]) return { kind: "exists", project: mine[0] };
   const named = projects.filter((p) => p.name.toLowerCase() === name.toLowerCase());
-  if (named.length) return { kind: "bad", error: `프로젝트 목록에 이름 "${name}"인 행이 이미 있는데 다른 번호예요(${named.map((p) => `${p.id}: ${p.number ? `번호 ${p.number}` : "번호 없음"}`).join(", ")}): 같은 에이전트면 ${PRODUCT}에 번호를 적어 달라고 하고, 다른 에이전트면 다른 이름을 줘요` };
+  if (named.length) return { kind: "taken", rows: named.filter((p) => p.kind !== "shelf").map((p) => ({ id: p.id, name: p.name, number: p.number ?? null })), error: `프로젝트 목록에 이름 "${name}"인 행이 이미 있는데 다른 번호예요(${named.map((p) => `${p.id}: ${p.number ? `번호 ${p.number}` : "번호 없음"}`).join(", ")}): 같은 에이전트면 ${PRODUCT}에 번호를 적어 달라고 하고, 다른 에이전트면 다른 이름을 줘요` };
   return { kind: "make" };
 }
 
@@ -52,6 +52,7 @@ export async function newProject(p: NewProjectPorts, name: string, number: strin
   if (!all.ok) return all;
   const step = newProjectStep(all.projects, name, number);
   if (step.kind === "bad") return { ok: false, error: step.error };
+  if (step.kind === "taken") return { ok: false, error: step.error, code: "name_taken", rows: step.rows };
   if (step.kind === "exists") {
     // 행은 다 만든 뒤에만 더하니, 있으면 그대로 돌려준다(아무것도 만들지 않는다)
     const pr = step.project;
