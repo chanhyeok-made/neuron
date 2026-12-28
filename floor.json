@@ -3,7 +3,8 @@
     "skip-needs-issue": {
       "count": {
         "files": [
-          "src/**/*.test.ts"
+          "src/**/*.test.ts",
+          "server/**/*.test.ts"
         ],
         "pattern": "^\\s*(?:(?:it|test|describe)\\.(?:skip|only|todo|fixme)|x(?:it|describe|test))\\(",
         "unlessAbove": "//\\s*skip:\\s*(?:#\\d+|https?://\\S+)\\s+\\S"
@@ -19,6 +20,8 @@
       },
       "paths": [
         "src/**",
+        "server/**",
+        "vitest.*.ts",
         "tsconfig.json",
         "package.json",
         "package-lock.json"
@@ -30,16 +33,7 @@
         "node_modules": "npm ci"
       },
       "paths": [
-        "src/**",
-        "intents/**",
-        "docs/**",
-        "skills/**",
-        "bin/**",
-        ".github/**",
-        "vitest.config.ts",
-        "tsconfig.json",
-        "package.json",
-        "package-lock.json"
+        "**"
       ]
     }
   }

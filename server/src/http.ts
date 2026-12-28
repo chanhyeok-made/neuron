@@ -7,6 +7,7 @@ import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../
 import type { RenderFiles } from "./bundle";
 import type { Fill } from "./fill";
 import { proposalIn } from "./approval";
+import { intentEditIn } from "./intent-edit";
 import { publishIn, receiveIn } from "./bundle";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
@@ -519,6 +520,18 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
           return send(res, blockedCode(r), r);
         }
         return send(res, 405, { error: "없는 동작이에요" });
+      }
+      // 사람이 화면에서 원천 의도를 바로 고치기: GET은 고칠 수 있나와 까닭, POST는 고치기·버리기
+      const it = /^\/v1\/intents\/([^/]+)$/.exec(url.pathname);
+      if (it) {
+        const id = decodeURIComponent(it[1]!);
+        if (!ID.test(id)) return send(res, 400, { error: `항목 id 모양이 아니에요: ${id}` });
+        if (req.method === "GET") { const r = await d.intentEdit(caller, id); return send(res, blockedCode(r), r); }
+        if (req.method !== "POST") return send(res, 405, { error: "없는 동작이에요" });
+        const v = intentEditIn(await json(req));
+        if (typeof v === "string") return send(res, 400, { error: v });
+        const r = await d.editIntent(caller, id, v);
+        return send(res, blockedCode(r), r);
       }
       const inv = /^\/v1\/invites(?:\/([^/]+))?$/.exec(url.pathname);
       if (inv) {

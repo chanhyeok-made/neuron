@@ -11,8 +11,6 @@ COPY server ./server
 # 그리기 쪽(입구·compose·모듈)은 묶지 않는다: 실행 때 bin/load.mjs로 원본을 읽는다(server/scripts/build.ts)
 COPY src ./src
 COPY bin ./bin
-COPY intents ./intents
-COPY skills ./skills
 COPY docs ./docs
 COPY LICENSE NOTICE ./
 RUN npm run -s build:server && npm run -s build:web
@@ -28,11 +26,9 @@ COPY --from=build /src/server/dist ./server/dist
 COPY server/migrations ./server/migrations
 COPY --from=build /src/server/web/index.html /src/server/web/emer.tokens.css ./server/web/
 COPY --from=build /src/server/web/dist ./server/web/dist
-# 서버 그리기는 꾸러미 파일(판·전역 사본·스킬 선반·복사 파일)을 자기 꾸러미에서 읽는다: 꾸러미가 싣는 파일(package.json의 files)과 같은 것을 둔다
+# 서버 그리기는 판(package.json)과 복사 파일을 자기 꾸러미에서 읽는다. 전역 사본(intents/)과 스킬 선반(skills/)은 조직이 낸 틀 묶음에서만 채우니 싣지 않는다(server/src/fill.ts)
 COPY --from=build /src/bin ./bin
 COPY --from=build /src/src ./src
-COPY --from=build /src/intents ./intents
-COPY --from=build /src/skills ./skills
 COPY --from=build /src/docs ./docs
 COPY --from=build /src/LICENSE /src/NOTICE ./
 USER node

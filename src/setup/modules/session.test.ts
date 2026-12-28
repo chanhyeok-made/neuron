@@ -364,10 +364,10 @@ describe("만든 세션 스크립트", () => {
     expect(got.some((g) => g.url.includes(INBOX_RO))).toBe(false);
   });
   it("HTTPS_PROXY가 있으면 요청이 그 프록시를 거친다(네트워크 시크릿은 프록시에서만 붙는다)", async () => {
-    // 프록시는 CONNECT로 터널을 열고(undici는 http도 터널로 보낸다) 그 안의 요청은 원천 흉내가 답한다
+    // http 요청을 프록시로 보내는 길은 Node 판마다 다르다: 22는 CONNECT 터널 안으로, 26은 절대 주소 그대로. 둘 다 원천 흉내가 답하고, docs.invalid는 이름이 풀리지 않아 프록시를 거친 것만 온다
     const seen: string[] = [];
-    const inner = createServer((req, res) => { seen.push(req.url!); res.end(JSON.stringify({ body: "- 프록시를 거친 사실" })); });
-    const proxy = createServer().on("connect", (req, sock) => { seen.push(`CONNECT ${req.url}`); sock.write("HTTP/1.1 200 Connection Established\r\n\r\n"); inner.emit("connection", sock); });
+    const inner = createServer((req, res) => { const u = new URL(req.url!, "http://docs.invalid"); seen.push(u.host + u.pathname + u.search); res.end(JSON.stringify({ body: "- 프록시를 거친 사실" })); });
+    const proxy = createServer((req, res) => { inner.emit("request", req, res); }).on("connect", (req, sock) => { expect(req.url).toBe("docs.invalid:80"); sock.write("HTTP/1.1 200 Connection Established\r\n\r\n"); inner.emit("connection", sock); });
     await new Promise<void>((r) => proxy.listen(0, "127.0.0.1", r));
     const at = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
     const read: DnaConfig = { ...base, session: { memory: { doc: DOC } } };
@@ -378,7 +378,7 @@ describe("만든 세션 스크립트", () => {
     p.stdout.on("data", (d) => { out += d; });
     await new Promise((r) => p.on("close", r));
     proxy.close();
-    expect(seen).toEqual(["CONNECT docs.invalid:80", `/api/v1/docs/${DOC}?children=false`]);
+    expect(seen).toEqual([`docs.invalid/api/v1/docs/${DOC}?children=false`]);
     expect(JSON.parse(out).hookSpecificOutput.additionalContext).toContain("- 프록시를 거친 사실");
   });
   it("mirror: 저장소 밖 메모리 폴더에 쓴 사실의 description을 원천 메모리에 한 줄로 옮기고, 이미 있거나 메모리 파일이 아니면 넘어간다", async () => {

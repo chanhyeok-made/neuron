@@ -34,7 +34,7 @@ const PAGES: Record<string, Page> = {
   async org(_, m) { const { OrgView } = await import("./views/org"); return <OrgView me={m} />; },
   async plan() { const { PlanView } = await import("./views/plan"); me = await get<Me>("/v1/me"); return <PlanView me={me} />; },
   async policy(scope, m) { const { PolicyView, loadPolicy } = await import("./views/policy"); return <PolicyView data={await loadPolicy(scope)} me={m} scope={scope} />; },
-  async edit(id) { const { ItemForm, loadEdit } = await import("./views/item"); return <ItemForm data={await loadEdit(id!)} />; },
+  async edit(id) { const { EditView, loadEdit } = await import("./views/item"); return <EditView data={await loadEdit(id!)} />; },
   async new(kind) { const { ItemForm } = await import("./views/item"); return <ItemForm data={{ action: "add", kind: kind || "", line: "", body: {} }} />; },
 };
 /** 머리줄의 길: 어느 쪽에서 어느 길이 켜지나(brander 방향 v1: 옆 길 없이 맨 위 얇은 머리줄 하나) */

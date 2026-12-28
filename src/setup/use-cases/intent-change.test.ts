@@ -164,3 +164,11 @@ describe("바뀐 기록 만들기(intent log init)", () => {
     expect(NO_CHANGELOG).not.toContain("선언에 적어요");
   });
 });
+
+it("허락할 사람 본인이 화면에서 직접 바꾸면(direct) 전화 허락 없이 전역 문서를 쓰고, 기록에 누가 직접 바꿨는지 남는다", async () => {
+  const w = world();
+  await seedLog(c, w.p.docs, w.p.writes, { why: "시작" });
+  const r = await changeIntent(c, w.p, { op: "edit", id: "principle:data.no-loss", text: "더 쌓는다" }, { why: "w", direct: { by: "가람", at: "2026-12-28T00:00:00Z" } });
+  expect(r).toMatchObject({ ok: true });
+  expect(w.docs.log.rows.at(-1)!.body).toContain("가람이 2026-12-28T00:00:00Z에 화면에서 직접 바꿨어요");
+});

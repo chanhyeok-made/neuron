@@ -1,6 +1,10 @@
-/** 항목 하나(본문·관계)와 고치기·더하기 제안 칸. 바로 쓰지 않고 제안을 낸다(받을지는 서버의 정책이 정한다) */
+/**
+ * 항목 하나(본문·관계)와 고치기·더하기 칸. 원천에 든 의도는 서버가 바로 고칠 수 있다고 한 사람이면 까닭과 함께 바로 고치고(바뀐 기록이 남는다),
+ * 그 밖은 바로 쓰지 않고 제안을 낸다(받을지는 서버의 정책이 정한다)
+ */
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Selector } from "@astryxdesign/core/Selector";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState, type FormEvent } from "react";
@@ -10,10 +14,15 @@ import { H2, Head, Mono, Raw, Tag, Val, useNarrow, useQuery } from "../ui";
 type Item = { id: string; kind: string; line?: string; rev: number; scope?: string; body?: Record<string, unknown> };
 type Link = { from: string; to: string; name: string; rev?: number | null };
 type Line = { id: string; kind: string; line?: string };
-export type ItemData = { it: Item; out: Link[]; inn: Link[]; lines: Line[] };
+/** 바로 고칠 수 있나(GET /v1/intents/<id>): 판정도 그릴 속성 칸도 서버가 준다 */
+type Direct = { direct: true; attrs: { name: string; options?: string[] }[] } | { direct: false };
+const directOf = (id: string) => get<Direct>("/v1/intents/" + enc(id));
+export type ItemData = { it: Item; out: Link[]; inn: Link[]; lines: Line[]; direct: boolean };
 export async function loadItem(id: string): Promise<ItemData> {
-  const [g, out, all, ix] = await Promise.all([get<{ item: Item }>("/v1/items/" + enc(id)), get<{ links: Link[] }>("/v1/links/" + enc(id)), get<{ links: Link[] }>("/v1/links"), get<{ lines: Line[] }>("/v1/index")]);
-  return { it: g.item, out: out.links, inn: all.links.filter((l) => l.to === id), lines: ix.lines };
+  const [g, out, all, ix, d] = await Promise.all([get<{ item: Item }>("/v1/items/" + enc(id)), get<{ links: Link[] }>("/v1/links/" + enc(id)), get<{ links: Link[] }>("/v1/links"), get<{ lines: Line[] }>("/v1/index"),
+    // 고치기 판정이 실패해도 항목은 보인다(고치기를 열면 그 까닭이 나온다) @intent principle:code.contain-failure@1
+    directOf(id).catch((): Direct => ({ direct: false }))]);
+  return { it: g.item, out: out.links, inn: all.links.filter((l) => l.to === id), lines: ix.lines, direct: d.direct };
 }
 
 /** 넓은 화면에서 줄을 열면: 왼쪽에 같은 종류의 색인 줄(연 줄은 선택 면), 오른쪽에 상세(brander 방향 v1) */
@@ -58,7 +67,7 @@ function Retire({ id }: { id: string }) {
 }
 
 export function ItemView({ data, me }: { data: ItemData; me: Me }) {
-  const { it, out, inn, lines } = data, narrow = useNarrow();
+  const { it, out, inn, lines, direct } = data, narrow = useNarrow();
   // 나가는 관계와 같은 값(같은 이름, 값이 모두 그 관계의 끝)은 관계에만 그린다
   const sameAsLinks = (k: string, v: unknown) => Array.isArray(v) && v.length > 0 && v.every((x) => out.some((l) => l.name === k && l.to === x));
   const fields = Object.entries(it.body || {}).filter(([k, v]) => !sameAsLinks(k, v));
@@ -66,7 +75,7 @@ export function ItemView({ data, me }: { data: ItemData; me: Me }) {
     <>
       <Head title={it.line || it.id} crumbs={[["색인", "#/index"], [it.kind, "#/index/" + enc(it.kind)]]}
         meta={<><Mono>{it.id}</Mono><Tag label={it.kind} /><span className="muted">판 {it.rev}{it.scope ? " · 범위 " + it.scope : ""}</span></>}
-        actions={me.propose ? <><Button label="고치기" variant="secondary" href={"#/edit/" + enc(it.id)} />{it.body && it.body.state === "retired" ? null : <Retire id={it.id} />}</> : null} />
+        actions={me.propose || direct ? <><Button label="고치기" variant="secondary" href={"#/edit/" + enc(it.id)} />{it.body && it.body.state === "retired" || direct ? null : <Retire id={it.id} />}</> : null} />
       <div className="two">
         <section className="col-main">
           <H2 n={fields.length} counted={false}>본문</H2>
@@ -101,9 +110,49 @@ function readFields(rows: Field[]): Record<string, unknown> {
 }
 
 export type FormData = { action: "add" | "edit"; id?: string; kind: string; line: string; body: Record<string, unknown>; rev?: number };
-export async function loadEdit(id: string): Promise<FormData> {
-  const { item: it } = await get<{ item: Item }>("/v1/items/" + enc(id));
-  return { action: "edit", id: it.id, kind: it.kind, line: it.line || "", body: it.body || {}, rev: it.rev };
+export type EditData = { form: FormData } | { it: Item; attrs: { name: string; options?: string[] }[] };
+export async function loadEdit(id: string): Promise<EditData> {
+  const [{ item: it }, d] = await Promise.all([get<{ item: Item }>("/v1/items/" + enc(id)), directOf(id)]);
+  if (d.direct) return { it, attrs: d.attrs };
+  return { form: { action: "edit", id: it.id, kind: it.kind, line: it.line || "", body: it.body || {}, rev: it.rev } };
+}
+
+/** 고치기 화면: 바로 고칠 수 있으면 바로 고치기, 아니면 제안 */
+export const EditView = ({ data }: { data: EditData }) => ("form" in data ? <ItemForm data={data.form} /> : <IntentForm it={data.it} attrs={data.attrs} />);
+
+/** 원천 의도 바로 고치기·버리기: 바꾼 칸만 보내고 까닭을 꼭 받는다 @intent principle:data.send-touched@1 */
+function IntentForm({ it, attrs }: { it: Item; attrs: { name: string; options?: string[] }[] }) {
+  const was = (it.body?.attrs || {}) as Record<string, string>, wasText = typeof it.body?.text === "string" ? it.body.text : "";
+  const [title, setTitle] = useState(it.line || ""), [text, setText] = useState(wasText), [vals, setVals] = useState(was), [why, setWhy] = useState("");
+  const [busy, setBusy] = useState<"edit" | "retire" | null>(null), [err, setErr] = useState("");
+  const send = async (op: "edit" | "retire") => {
+    if (!why.trim()) { setErr("까닭을 적어 주세요"); return; }
+    setBusy(op); setErr("");
+    const touched = Object.fromEntries(attrs.map((a) => [a.name, vals[a.name] || ""]).filter(([k, v]) => v !== (was[k!] || "")));
+    try {
+      await call("POST", "/v1/intents/" + enc(it.id), { op, rev: it.rev, why, ...(op === "edit" ? { ...(title !== it.line ? { title } : {}), ...(text !== wasText ? { text } : {}), attrs: touched } : {}) });
+      location.hash = "#/item/" + enc(it.id);
+    } catch (x) { setErr((x as Error).message); setBusy(null); }
+  };
+  return (
+    <>
+      <Head title="의도 고치기" crumbs={[["색인", "#/index"], [it.id, "#/item/" + enc(it.id)]]} sub={it.id + "을 바로 고쳐요. 저장하면 원천이 바뀌고, 무엇을 왜 누가 바꿨는지 기록에 남아요."} />
+      <form className="propose" onSubmit={(e) => { e.preventDefault(); void send("edit"); }}>
+        <TextInput label="제목" value={title} onChange={setTitle} isRequired autoComplete="off" />
+        <TextArea label="글" value={text} onChange={setText} rows={10} />
+        {attrs.map((a) => a.options
+          ? <Selector key={a.name} label={a.name} value={vals[a.name] || ""} onChange={(v) => setVals((x) => ({ ...x, [a.name]: v }))} options={[{ value: "", label: "정하지 않음" }, ...a.options.map((o) => ({ value: o, label: o }))]} />
+          : <TextInput key={a.name} label={a.name} value={vals[a.name] || ""} onChange={(v) => setVals((x) => ({ ...x, [a.name]: v }))} autoComplete="off" />)}
+        <TextArea label="까닭" value={why} onChange={setWhy} isRequired rows={3} placeholder="왜 바꾸는지" />
+        {err ? <Banner status="error" title={err} /> : null}
+        <div className="acts">
+          <Button label="저장" type="submit" variant="primary" isLoading={busy === "edit"} isDisabled={busy === "retire"} />
+          <Button label="그만두기" variant="ghost" href={"#/item/" + enc(it.id)} />
+          <Button label="이 의도 버리기" variant="ghost" isLoading={busy === "retire"} isDisabled={busy === "edit"} onClick={() => void send("retire")} />
+        </div>
+      </form>
+    </>
+  );
 }
 
 export function ItemForm({ data }: { data: FormData }) {

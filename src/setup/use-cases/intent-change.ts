@@ -17,7 +17,8 @@ import { PRODUCT } from "../../contracts/dna-package";
 type I = NonNullable<DnaConfig["intent"]>;
 export type { IntentRelation };
 export type IntentChangePorts = { docs: DocSource; writes: SourceWrites | null; approvals: Approvals | NoPhone };
-export type ChangeArgs = { why?: string; link?: string; approval?: string; by?: string; heard?: Heard };
+/** direct: 허락할 사람 본인이 화면에서 직접 바꾸는 때(부르는 쪽 서버가 그 사람임을 확인하고 준다, 명령은 주지 않는다) */
+export type ChangeArgs = { why?: string; link?: string; approval?: string; by?: string; heard?: Heard; direct?: { by: string; at: string } };
 type Out = { ok: boolean; lines: string[] };
 
 export const NO_CHANGELOG = `바뀐 기록 데이터베이스가 없어요: \`${DNA_CLI} intent log init\`으로 .dna 아래에 만들어요(프로젝트 DB에 바뀐 기록으로 적혀 ${PRODUCT}이 찾아요, 선언 없는 자리에서도 돼요)`;
@@ -94,6 +95,7 @@ function valuesOf(x: RowIntent, before: RowIntent | null, fields: SourceDoc["fie
 
 /** 허락 글을 읽어 확인한다(전역 문서만). 없으면 null(계획이 막는다) */
 async function approvalFor(a: ChangeArgs, intentId: string, approvals: Approvals | NoPhone): Promise<{ ok: true; approved: Approved | null } | { ok: false; problem: string }> {
+  if (a.direct) return { ok: true, approved: { ref: `화면에서 직접(${a.direct.by})`, ask: "", ...a.direct, direct: true } };
   if (!a.approval) return { ok: true, approved: null };
   const ref = approvalRef(a.approval);
   if (!ref) return { ok: false, problem: `--approval은 <대화 id 20자리>#<차례>예요(받은 것 ${a.approval})` };

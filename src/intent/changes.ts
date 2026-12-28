@@ -85,13 +85,13 @@ export type ChangeRequest =
   | { op: "retire"; id: string; movedTo?: string }
   /** 원천에서 이미 바뀐 것(앱에서 손으로 고친 것)을 뒤에 적는다 */
   | { op: "record"; id: string };
-/** 확인한 허락: ref는 대화#차례, ask는 허락한 부탁 글(card false면 허락 글 자체), by는 허락한 사람 */
-export type Approved = { ref: string; ask: string; by: string; at: string; card?: false };
+/** 확인한 허락: ref는 대화#차례, ask는 허락한 부탁 글(card false면 허락 글 자체), by는 허락한 사람. direct는 허락할 사람 본인이 화면에서 직접 바꾼 것(부탁 글이 없다) */
+export type Approved = { ref: string; ask: string; by: string; at: string; card?: false; direct?: true };
 /**
  * 허락 근거 절(바뀐 기록 본문·뺀 까닭이 같은 말): 누가·언제·원문을 베낀다. 전화망이 글을 30일만 쥐어(2026-12-05부터, 대화 1c7af7a7a25bf74065ec)
  * 주소(대화#차례)만 적으면 근거가 사라진다
  */
-export const approvedLines = (a: Approved): string[] => [`${a.by}이 ${a.at}에 허락했어요(전화 대화 ${a.ref.replace("#", " 차례 ")}). ${a.card === false ? "허락 글" : "허락한 부탁"}:`, "", ...a.ask.split("\n").map((l) => `> ${l}`)];
+export const approvedLines = (a: Approved): string[] => a.direct ? [`${a.by}이 ${a.at}에 화면에서 직접 바꿨어요(이 층을 허락하는 사람 본인).`] : [`${a.by}이 ${a.at}에 허락했어요(전화 대화 ${a.ref.replace("#", " 차례 ")}). ${a.card === false ? "허락 글" : "허락한 부탁"}:`, "", ...a.ask.split("\n").map((l) => `> ${l}`)];
 /**
  * 이 바꿈을 낳은 사람 글(--said)의 원문: 전화망이 글을 며칠만 쥐어도 근거가 기록에 남게 베낀다(전화 대화 7029fb37e3d985367e8a 차례 3).
  * by는 글쓴이(대화의 이름, 없으면 번호): 대화가 지워지면 누가 한 말인지도 기록에만 남는다(전화 대화 a0ff367fd26a3190acc8 차례 1)

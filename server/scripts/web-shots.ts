@@ -16,6 +16,7 @@ import { door } from "../src/door";
 import { httpServer } from "../src/http";
 import { login } from "../src/login";
 import { migrate } from "../src/migrate";
+import { openRenderer } from "../src/render";
 
 const OUT = process.argv[2];
 if (!OUT) throw new Error("사진 폴더를 주세요: npx tsx server/scripts/web-shots.ts <사진 폴더> [Chrome 경로]");
@@ -23,6 +24,8 @@ const CHROME = process.argv[3] ?? "/Applications/Google Chrome.app/Contents/MacO
 mkdirSync(OUT, { recursive: true });
 
 // 1. 서버와 시험 데이터: 조직 둘(데이터 있음·빈 조직)
+// 운영처럼 입구를 먼저 연다: 원천 의도 고치기의 판정이 조직 값(전역 원칙·허락하는 사람)을 읽는다
+await openRenderer();
 const engine = ENGINES.find((e) => e.name === "pglite")!;
 const p = await engine.open();
 await migrate(p.owner);
@@ -53,6 +56,9 @@ if (!bot.ok || !(await d.revokeKey(teamOwner, bot.keyId)).ok || !(await d.member
 const keeper = await d.addAgent(teamOwner, "keeper", "admin");
 if (!keeper.ok) throw new Error("관리 에이전트를 잇지 못했어요");
 await d.putItem(teamOwner, { id: "rule:team.review", kind: "rule", line: "합치기 전에 한 사람이 본다", body: { why: "혼자 본 것은 놓쳐요", at: "2026-12-01" } }, "web-shots");
+// 원천에 든 의도(바로 고치기): 같은 자리에 바뀐 기록이 있는 규칙 문서와 그 행 하나
+for (const [id, rowKind] of [["d1aaaaaaaaaaaaaaaa", "intent"], ["d2aaaaaaaaaaaaaaaa", "change"]] as const) await d.putItem(teamOwner, { id, kind: "doc", line: rowKind === "intent" ? "팀 규칙" : "바뀐 기록", body: { revision: 1, body: "", fields: [], rowKind, parent: "home" } }, "web-shots");
+await d.putItem(teamOwner, { id: "rule:team.source", kind: "rule", line: "배포 뒤 10분은 지켜본다", body: { version: 2, text: "배포한 사람이 오류 줄과 느린 요청을 10분 동안 봐요.\n이상하면 바로 되돌려요.", attrs: { "한 줄": "배포 뒤 10분 지켜보기", "실리는 때": "늘" }, row: { doc: "d1aaaaaaaaaaaaaaaa", id: "r1aaaaaaaaaaaaaaaa", revision: 1, order: 0, values: {} } } }, "web-shots");
 const asKeeper = { org: team.org, who: "keeper" };
 const editP = await d.propose(asKeeper, { action: "edit", item: { id: "rule:team.review", kind: "rule", line: "합치기 전에 두 사람이 본다", body: { why: "한 사람도 놓쳐요", at: "2026-12-01" } }, origin: { kind: "said", ref: "63f5be317c5ed412f6fe#232" } });
 const addP = await d.propose(teamOwner, { action: "add", item: { id: "rule:team.small", kind: "rule", line: "PR은 작게 나눈다", body: {} }, origin: { kind: "hand" } });
@@ -164,6 +170,8 @@ const PAGES: Page[] = [
   { name: "24-proposal-solo", key: SOLO_KEY, hash: "#/proposal/" + soloP.id },
   { name: "25-plan", key: TEAM_KEY, hash: "#/plan" },
   { name: "26-plan-reached", key: FULL_KEY, hash: "#/plan" },
+  { name: "28-intent-item", key: TEAM_KEY, hash: "#/item/" + encodeURIComponent("rule:team.source") },
+  { name: "29-intent-edit", key: TEAM_KEY, hash: "#/edit/" + encodeURIComponent("rule:team.source") },
   { name: "27-index-reached", key: FULL_KEY, hash: "#/index" },
 ];
 
