@@ -68,7 +68,7 @@ it("migrate는 표를 만들고 끝나며, serve는 앱 역할로 문을 열고 
   expect(total?.bytes).toBeGreaterThan(0);
 }, 60_000);
 
-it("migrate를 여럿이 동시에 돌려도 한 번만 돌고 아무도 실패하지 않는다(파드마다 앞 컨테이너)", async () => {
+it("migrate를 여럿이 동시에 돌려도 한 번만 돌고 아무도 실패하지 않는다(Job이 다시 돌거나 겹쳐도)", async () => {
   const f = await enginePostgres.open();
   try {
     const { migrate } = await import("./migrate");

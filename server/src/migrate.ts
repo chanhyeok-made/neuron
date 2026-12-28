@@ -5,7 +5,7 @@ import type { Sql } from "./ports";
 
 export const MIGRATIONS_DIR = join(import.meta.dirname, "..", "migrations");
 
-/** 배포의 앞 컨테이너가 파드마다 돌아 여럿이 동시에 부를 수 있다: 트랜잭션 잠금 하나로 줄 세우고, 잠근 뒤에 한 것을 다시 본다 */
+/** 배포마다 Job 하나가 돌리지만 다시 하거나 겹치면 여럿이 동시에 부를 수 있다: 트랜잭션 잠금 하나로 줄 세우고, 잠근 뒤에 한 것을 다시 본다 */
 const LOCK = "select pg_advisory_xact_lock(hashtext('neuron_migrations'))";
 
 export async function migrate(owner: Sql, dir = MIGRATIONS_DIR): Promise<string[]> {

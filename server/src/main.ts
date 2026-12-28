@@ -1,6 +1,6 @@
 /**
  * 서버 입구: 이미지 하나에 인자로 일을 고른다. 접속 주소는 DATABASE_URL 하나(누구로 접속하나는 주소가 정한다).
- * - migrate: 표 주인 주소로 마이그레이션을 돌리고 끝난다(배포의 앞 컨테이너)
+ * - migrate: 표 주인 주소로 마이그레이션을 돌리고 끝난다(배포마다 한 번 도는 Job)
  * - serve: 앱 역할(neuron_app) 주소로 HTTP 문을 연다(PORT, 기본 8080). SIGTERM이면 받은 요청을 마치고 닫는다.
  *   NEURON_AUD(이 서버의 받는 이름)가 있으면 전화망 확인표로도 부른다(걸음 2.5)
  *   NEURON_LOGIN_CLIENT·NEURON_PUBLIC_URL·NEURON_SESSION_SECRET이 모두 있으면 사람 로그인(「Emer로 로그인」, 걸음 5a)을 단다:
