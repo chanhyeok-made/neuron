@@ -1,7 +1,7 @@
 /**
  * 작업 단위 돌아보기(순수): 한 일 동안 어느 규칙 글이 실렸고 어느 규칙이 샜나를 모아, 샌 까닭마다 고칠 곳을 낸다.
  * 시간(2주)이 아니라 일 하나가 단위다: 일을 끝낼 때 `npx neuron review`로 돌아보고, 고칠 것을 원천에 올리고, 다음 일에서 다시 본다(2026-11-03).
- * 기록은 기기 안의 세션 기록(훅·`dna leak`이 한 줄씩 더한다)이고 코드·대화 내용은 담지 않는다: 규칙 파일 경로·규칙 id·까닭·시각만
+ * 기록은 기기 안의 세션 기록(훅·`neuron leak`이 한 줄씩 더한다)이고 코드·대화 내용은 담지 않는다: 규칙 파일 경로·규칙 id·까닭·시각만
  * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 rule:dna.fix-generator@1
  */
 import { type EventDraft, type LeakCause, type Shape, UNKNOWN_RULE } from "./event";
@@ -13,7 +13,7 @@ const UNKNOWN = UNKNOWN_RULE;
 // 입구 스크립트에 함수째 실리므로 가져온 이름 대신 값으로 싣는 이름(WORK_NAMES)
 const CLI = NEURON_CLI;
 
-/** 세션 기록 한 줄: 규칙 글이 실림(Claude InstructionsLoaded) · 색인에서 본문을 연 때(재기 훅) · 교정 묻기 훅이 물은 때(예전 판) · 샌 것(`dna leak`, of는 샌 때: 지킴 장치가 막은 순간이나 --at) · 돌아본 때(그 앞은 지난 일) · 지시 글 재기를 돌린 때(`dna eval`: 끝 훅 learn이 보고했나 묻는다) */
+/** 세션 기록 한 줄: 규칙 글이 실림(Claude InstructionsLoaded) · 색인에서 본문을 연 때(재기 훅) · 교정 묻기 훅이 물은 때(예전 판) · 샌 것(`neuron leak`, of는 샌 때: 지킴 장치가 막은 순간이나 --at) · 돌아본 때(그 앞은 지난 일) · 지시 글 재기를 돌린 때(`neuron eval`: 끝 훅 learn이 보고했나 묻는다) */
 export type WorkLine =
   | { t: "loaded"; at: string; file: string; reason: string; trigger?: string }
   | { t: "asked"; at: string }
@@ -81,7 +81,7 @@ export function leakMomentOf(raw: string | undefined, now: string): { of: string
 export type LeakAsk = { rule: string; cause: string | undefined; at?: string; ref?: string; fixed?: string; fixedAt?: string };
 
 /**
- * 샌 규칙 하나(`dna leak`과 입구 스크립트의 leak이 같이 쓰는 구현): 기기 기록 줄과 재기 초안(출처는 부른 쪽이 붙인다).
+ * 샌 규칙 하나(`neuron leak`과 입구 스크립트의 leak이 같이 쓰는 구현): 기기 기록 줄과 재기 초안(출처는 부른 쪽이 붙인다).
  * at은 샌(고장이 난) 때, ref는 어느 고장·실수에서 샜나(같은 규칙·같은 ref는 고장 하나로 센다: 재발 수), fixed는 반영한 곳(고침 PR·바뀐 기록·검사)이다.
  * 반영한 때는 fixedAt(`--fixed-at`, 고친 PR이 합쳐진 때 같은 사실)이고, 없으면 적은 때다: 늦게 몰아 적은 반영이 걸린 때를 부풀리지 않게(2026-11-27, 전화 대화 ee2eebb41080282e7d9e 차례 5).
  * 반영을 나중에 했으면 같은 ref로 `--fixed`를 붙여 다시 적는다: 같은 고장이라 한 번으로 센다(질문 roots)

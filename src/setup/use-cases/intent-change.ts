@@ -1,5 +1,5 @@
 /**
- * 원천 의도 바꾸기와 바뀐 기록(dna intent add|edit|retire|record|log): 원천을 지금 읽고(사본 층을 건너), 허락을 확인하고, 계획(intent/changes.ts 순수)대로 행을 쓴 뒤 기록 행을 남긴다.
+ * 원천 의도 바꾸기와 바뀐 기록(neuron intent add|edit|retire|record|log): 원천을 지금 읽고(사본 층을 건너), 허락을 확인하고, 계획(intent/changes.ts 순수)대로 행을 쓴 뒤 기록 행을 남긴다.
  * 쓰는 차례는 행 → 기록이다. 기록을 못 쓰면 쓰려던 기록을 그대로 보여 주고 실패한다(잃지 않는다): check도 기록 없는 바뀜으로 알린다
  * @intent rule:dna.intent-changes@1 principle:data.no-loss@2 principle:data.fail-loudly@1
  */

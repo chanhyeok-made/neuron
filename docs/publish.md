@@ -10,7 +10,7 @@ flowchart LR
     B -->|초록| C[빈 폴더에 꺼내기]
   end
   subgraph 모두에게 같음
-    C --> D[dna publish]
+    C --> D[neuron publish]
     D -->|대상 가지 없음| E[부모 없는 첫 커밋]
     D -->|머리가 넣은 커밋| F[머리 위에 이어 쌓기]
     D -->|트리가 같음| G[넣지 않음]
@@ -21,7 +21,7 @@ flowchart LR
 ## 쓰는 법
 
 ```sh
-dna publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch main] [--title <커밋 제목>]
+neuron publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch main] [--title <커밋 제목>]
 ```
 
 - `--to`: git이 받는 주소 무엇이든(로컬 경로 포함). 코드에 박지 않아요.

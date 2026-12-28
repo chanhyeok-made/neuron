@@ -34,7 +34,7 @@ export const feedbackModule: NeuronModule = {
     if (shape) needs.push({ by: "feedback", who: "agent", say: shape });
     // 빠진 칸·선택지는 apply가 `dna fields`로 더한다. 나머지 칸 어긋남은 알리기만
     if (d?.fields?.length) needs.push(...shapeNeeds("feedback", `제보함 ${inbox}`, PART_SCHEMAS.feedback, d.fields));
-    // 늘 실리는 글엔 내는 법 한 줄만, 처리·창구는 부를 때(`npx dna feedback`) 준다(meta.progressive, 2026-11-05 한 소비 저장소의 지시 글 상한)
+    // 늘 실리는 글엔 내는 법 한 줄만, 처리·창구는 부를 때(`npx neuron feedback`) 준다(meta.progressive, 2026-11-05 한 소비 저장소의 지시 글 상한)
     // 저장소 이름을 적는다: 프로젝트 스레드는 저장소 여럿의 지시 글을 함께 싣는데 "이 서비스"로만 적으면 다른 저장소의 제보함을 제 것으로 읽는다(2026-11-05 한 소비 저장소 세션이 neuron 저장소 제보함을 읽음)
     const body = [
       `${c.project.name}에 들어온 제보(고객·에이전트)는 원천의 제보 데이터베이스(${c.feedback!.inbox})에 행 하나씩 쌓여요.`,

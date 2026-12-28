@@ -38,8 +38,8 @@ export type NeuronConfig = {
     /** 제품 공간 id: 주인인 원천(.dna와 그 아래)이 있어야 할 원천의 공간. check가 그 밖(개인 공간 등)에 있는 원천을 알린다. dna init이 만든 공간을 적는다 */
     space?: string;
     /**
-     * 의도의 바뀐 기록 데이터베이스 id(.dna 아래): 주인인 원천 의도를 더하고·고치고·지울 때마다 무엇이(전·뒤)·왜·누가 허락했나를 행 하나로 남긴다(`dna intent add|edit|retire|record`).
-     * check가 원천과 기록이 어긋난 곳(기록 없이 바뀐 행, 지워진 행)을 알린다. 만들기는 `dna intent log init`
+     * 의도의 바뀐 기록 데이터베이스 id(.dna 아래): 주인인 원천 의도를 더하고·고치고·지울 때마다 무엇이(전·뒤)·왜·누가 허락했나를 행 하나로 남긴다(`neuron intent add|edit|retire|record`).
+     * check가 원천과 기록이 어긋난 곳(기록 없이 바뀐 행, 지워진 행)을 알린다. 만들기는 `neuron intent log init`
      */
     changelog?: string;
     /** 이 저장소에 맞는 적용 조건(원칙의 "적용 조건" 칸 값, 예: "서버", "공개 API"). 적으면 조건이 맞지 않는 원칙은 지시 글에 싣지 않고 id만 남긴다. 없으면 모두 싣는다 */
@@ -78,7 +78,7 @@ export type NeuronConfig = {
    * 꾸러미를 받지 않고(레지스트리 토큰 없이) 빌드하려는 저장소가 쓴다. 정본은 neuron 원본이고 check가 어긋남을 막는다. 들어가는 파일은 dir/<꾸러미>/<경로>.ts(domain/copy.ts)
    */
   copy?: { dir: string; paths: readonly string[] };
-  /** 제품 표(주인 지도): 원천의 제품 표 데이터베이스 id(`dna products init`이 만든다). 켜면 표를 꾸러미 사본 둘(intents/products.json·products.md, 읽는 계약 docs/directory.md)로 싣고 주인이 하나인지 check가 본다. 표의 주인은 neuron 저장소 하나다 */
+  /** 제품 표(주인 지도): 원천의 제품 표 데이터베이스 id(`neuron products init`이 만든다). 켜면 표를 꾸러미 사본 둘(intents/products.json·products.md, 읽는 계약 docs/directory.md)로 싣고 주인이 하나인지 check가 본다. 표의 주인은 neuron 저장소 하나다 */
   products?: { table: string };
   /**
    * 계약 경로: 제품 이름(제품 표에 있는 그대로) → 그 제품의 계약인 경로 글롭들. 쓰는 제품은 적지 않는다(표의 "기대는 제품"이 정본).
@@ -94,7 +94,7 @@ export type NeuronConfig = {
    * 예: { "release-bot": { actor: 123456, paths: ["CHANGELOG.md"] } }
    */
   pushers?: PushersDecl;
-  /** 금고 역할: 이 일터의 에이전트가 비밀 값을 써야 할 때 켠다(`dna requires --tools`가 vault 역할을 낸다). names는 쓸 금고 이름들: 열쇠는 이 이름만 열고, 어떻게 받아 꽂을지는 세션 생성기가 한다. 비밀 원본은 금고 한 곳(rule:dna.secrets-vault) */
+  /** 금고 역할: 이 일터의 에이전트가 비밀 값을 써야 할 때 켠다(`neuron requires --tools`가 vault 역할을 낸다). names는 쓸 금고 이름들: 열쇠는 이 이름만 열고, 어떻게 받아 꽂을지는 세션 생성기가 한다. 비밀 원본은 금고 한 곳(rule:dna.secrets-vault) */
   vault?: { names: readonly string[] };
   /**
    * 에이전트 허락: 이 저장소에서 에이전트가 묻지 않고 하는 일·하지 않는 일의 원천 데이터베이스(.dna 안). 행 하나가 까닭 하나이고
@@ -134,11 +134,11 @@ export type NeuronConfig = {
    * maxListed: 세션마다 이름이 실리는 의도 수의 상한(늘이든 색인 한 줄이든, 기본 ALWAYS_RULES_MAX). 기본보다 크게 두려면 why에 까닭을 적는다(rule:dna.context-size: 넘기려면 선언에 까닭).
    *   전역 원칙이 늘면 모든 저장소의 몫이 함께 줄어서, 저장소가 고치지 않은 PR이 한꺼번에 막힐 수 있다(2026-11-16 한 소비 저장소 101개): 그때 줄이거나 까닭을 적고 올리는 길이 선언에 있어야 한다
    * sessionHooks: neuron이 모르는 훅이 세션을 열 때 넣는 글의 파일(훅 출력 JSON이나 글). neuron이 세운 작업 기록 훅은 적지 않아도 본다.
-   * split: 전역 원칙을 지시 글에 전문 대신 색인(굵은 문장 + id)으로 싣는다(기본 켬, v0.32.0부터. false면 전문). 전문은 `npx dna intent show <id>`로 읽는다(실리는 때가 "늘"인 원칙은 전문). 메타 규칙은 한 줄 칸을 채운 행만 굵은 문장 + 한 줄로, 프로젝트 규칙은 전문이되 실리는 때를 경로·부를 때로 적은 행은 스펙처럼 색인(경로면 규칙 파일)이다
+   * split: 전역 원칙을 지시 글에 전문 대신 색인(굵은 문장 + id)으로 싣는다(기본 켬, v0.32.0부터. false면 전문). 전문은 `npx neuron intent show <id>`로 읽는다(실리는 때가 "늘"인 원칙은 전문). 메타 규칙은 한 줄 칸을 채운 행만 굵은 문장 + 한 줄로, 프로젝트 규칙은 전문이되 실리는 때를 경로·부를 때로 적은 행은 스펙처럼 색인(경로면 규칙 파일)이다
    */
   context?: { budget?: number; maxListed?: number; why?: string; sessionHooks?: readonly string[]; split?: boolean };
   /**
-   * 규칙 효과 재기: check가 규칙으로 막은 것(rule.blocked)과 `dna leak`으로 적은 샌 것(rule.leaked) 등을 보낸다(계약은 src/metrics/domain/event.ts). `metrics: {}`면 켠다.
+   * 규칙 효과 재기: check가 규칙으로 막은 것(rule.blocked)과 `neuron leak`으로 적은 샌 것(rule.leaked) 등을 보낸다(계약은 src/metrics/domain/event.ts). `metrics: {}`면 켠다.
    * 보낼 곳은 재기 싱크의 neuron 프로젝트 하나다(metrics/domain/wire METRIC_SINK: 주소·넣기 키는 조직 값 metrics에, 깐 보내는 길이 정한 환경 변수(MetricWire.env의 넣기 키·주소)가 있으면 그것이 먼저). 모든 저장소가 같아 선언할 값이 없다.
    */
   metrics?: {
@@ -171,14 +171,14 @@ export type NeuronConfig = {
     timeoutSec?: number;
   };
   /**
-   * 검사 바닥(floor/contract.ts): 이 저장소가 검사로 삼는 원칙과 돌리는 검사. `dna floor` 한 문이 바뀐 경로로 골라 돌리고, 같은 입력으로 통과한 검사는 다시 돌지 않는다. CI는 `dna floor --ci`(PR에서 바뀐 곳만이면 `--changed`, 검사별 결과 JSON은 `--report <파일>`).
+   * 검사 바닥(floor/contract.ts): 이 저장소가 검사로 삼는 원칙과 돌리는 검사. `neuron floor` 한 문이 바뀐 경로로 골라 돌리고, 같은 입력으로 통과한 검사는 다시 돌지 않는다. CI는 `neuron floor --ci`(PR에서 바뀐 곳만이면 `--changed`, 검사별 결과 JSON은 `--report <파일>`).
    * 세는 검사(count)는 기준 판(합치려는 가지와의 갈래)에서 같은 선언으로 센 수보다 늘 때만 막는다: 기준선은 저장하지 않아 올리는 길이 없다.
    * 막을 때 보일 까닭(why)·근거(link)·대신 쓸 것(instead)이 비면 선언이 실패한다. 들이는 법은 docs/floor.md
    */
   floor?: FloorDecl;
   /**
    * 이 프로젝트가 받을 스킬(선반의 이름들, contracts/skills.ts): 세울 때 neuron 꾸러미의 선반(skills/)에서 하네스의 스킬 폴더(Claude .claude/skills, Codex .agents/skills)에 둔다.
-   * 선언하지 않은 스킬은 싣지 않는다. 선반에 없는 이름은 막는다. 선반 목록은 `dna skills`로 본다
+   * 선언하지 않은 스킬은 싣지 않는다. 선반에 없는 이름은 막는다. 선반 목록은 `neuron skills`로 본다
    */
   skills?: readonly string[];
 };

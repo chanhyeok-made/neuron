@@ -201,7 +201,7 @@ function observedDocs(d: DocSource | null, onRead?: (r: Awaited<ReturnType<DocSo
   return { ...d, read: async (id, opts) => { const r = await d.read(id, opts); try { onRead(r); } catch {} return r; } };
 }
 
-/** dna update: 저장소 파일, 판 태그(git), 명령(npm·새로 깐 neuron) */
+/** neuron update: 저장소 파일, 판 태그(git), 명령(npm·새로 깐 neuron) */
 /** 자리가 준 키 받는 곳(조립이 정한 환경 변수의 명령). 없으면 null: init은 이 기기의 키 파일에 둔다 */
 export const keySinkFor = (env: Env): KeySink | null => ((v) => (v ? commandKeySink(v) : null))(env[assembly().keySink.env]);
 export const updatePortsFor = (root: string): UpdatePorts => ({ files: nodeFiles(root), releases: registryReleases(root), shell: processShell(root) });
@@ -417,7 +417,7 @@ export function setupKeyBody(work: string | undefined, name: string, places: Neu
 }
 
 /**
- * 이미 선 프로젝트 키의 몸(dna project-key): 선 공간·작업 캘린더·neuron 몫 자리와 남의 규칙 읽기(domain standingKeyOrder), 목록 칸 "받는 문서"와 "받는 선반"(선반 .dna 읽기)을 원천 종류의 키 요청 몸(KeyBodies.standing)으로.
+ * 이미 선 프로젝트 키의 몸(neuron project-key): 선 공간·작업 캘린더·neuron 몫 자리와 남의 규칙 읽기(domain standingKeyOrder), 목록 칸 "받는 문서"와 "받는 선반"(선반 .dna 읽기)을 원천 종류의 키 요청 몸(KeyBodies.standing)으로.
  * 받는 쪽은 고치지 않고 키 요청(publicKey를 더해)에 올린다. 만료는 프로젝트 키와 같다. 받는 문서가 몸에 이미 있는 문서와 겹치면 실패
  */
 export function projectKeyBody(name: string, space: string, work: string | undefined, places: NeuronPlaces, reads: readonly { id: string; access: "read" }[], days: number, grants: readonly DocGrant[] = [], kind?: string, shelves: readonly string[] = []): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
@@ -458,7 +458,7 @@ export function placesPortsFor(config: NeuronConfig | undefined, env: Env): Plac
 }
 
 /**
- * 남의 프로젝트 규칙 읽기의 포트(dna rules·check): 목록, 이 키가 받은 문서(neuron 몫 자리는 빼고: 모든 키가 받는 제보함·목록), 부분 하나의 행. 키가 없으면 null
+ * 남의 프로젝트 규칙 읽기의 포트(neuron rules·check): 목록, 이 키가 받은 문서(neuron 몫 자리는 빼고: 모든 키가 받는 제보함·목록), 부분 하나의 행. 키가 없으면 null
  */
 export function rulesPortsFor(s: DocSourceConfig, env: Env, skip: readonly string[]): RulesPorts | null {
   const read = sourceDocsFor(s, env);

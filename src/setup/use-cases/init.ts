@@ -242,7 +242,7 @@ export type NeuronAt = { places: NeuronPlaces; space: string };
 const NEW_AT = (): NeuronAt => ({ places: neuronPlacesOf(ORG.home.source?.kind as string | undefined), space: NEURON_SPACE });
 /**
  * 남의 규칙 읽기 판정(readerGaps)에 들지 않는 neuron 몫의 문서(한 곳): 어느 프로젝트 키든 받을 수 있는 neuron의 공용 자리라 "읽는 프로젝트" 칸과 견주지 않는다.
- * 제보함(넣기)·프로젝트 목록(읽기)·제품 표(어느 자리에서든 `dna products set`으로 고친다). 제품 표는 neuron 저장소 .dna 아래라, 빼지 않으면 그 쓰기를 가진 키(조정)가
+ * 제보함(넣기)·프로젝트 목록(읽기)·제품 표(어느 자리에서든 `neuron products set`으로 고친다). 제품 표는 neuron 저장소 .dna 아래라, 빼지 않으면 그 쓰기를 가진 키(조정)가
  * 늘 "칸에 없는 읽기"로 떠 자리 준비가 막힘으로 보였다(2026-11-13 전화 대화 c31a4ac1a93baab55221)
  * @intent principle:meta.one-source@3
  */

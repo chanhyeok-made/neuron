@@ -1,5 +1,5 @@
 /**
- * 주인 찾기의 문(순수): 받은 말(argv)과 기계 사본 글 → 답. `dna owner`와 따로 선 명령 `dna-owner`가 이 한 함수로 답한다(같은 일을 하는 구현은 하나).
+ * 주인 찾기의 문(순수): 받은 말(argv)과 기계 사본 글 → 답. `neuron owner`와 따로 선 명령 `dna-owner`가 이 한 함수로 답한다(같은 일을 하는 구현은 하나).
  * 사본을 읽고 쓰는 일(파일·표준 출력)은 부르는 쪽이 한다: 이 문은 계약(contract.ts)과 판정(domain)만 안다
  * @intent principle:code.one-implementation@1 principle:data.fail-loudly@1 concept:product@2
  */

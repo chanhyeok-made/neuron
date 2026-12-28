@@ -49,7 +49,7 @@ export function compareContext(need: ContextNeed, bundle: ContextBundle, seen: C
 }
 
 /**
- * 이 세션에 무엇이 어떻게 실렸나(순수, dna prepare --loads): 전문·시험이 지켜 한 줄·색인 한 줄·조건이 맞지 않아 id만·경로 규칙, 그리고 지시 글 길이와 상한.
+ * 이 세션에 무엇이 어떻게 실렸나(순수, neuron prepare --loads): 전문·시험이 지켜 한 줄·색인 한 줄·조건이 맞지 않아 id만·경로 규칙, 그리고 지시 글 길이와 상한.
  * 세션마다(번호마다 적용 조건 when) 실리는 규칙을 실제 세우기로 보인다(조정 2026-11-14 대화 2e956a3b 차례 98: 새 번호를 내기 전에 확인)
  */
 export type ShelfReport = { shelf: string; depth: ShelfOrigin["depth"]; why?: string; ids: string[]; memory: number };

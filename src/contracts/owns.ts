@@ -1,5 +1,5 @@
 /**
- * 맡는 길 판정(순수, 한 곳): 계약 선언(.dna/contracts.json)의 owns로 "이 파일은 어느 제품 것인가"를 정한다. dna check·문지기·다른 저장소의 묶음 표가 같은 함수를 쓴다.
+ * 맡는 길 판정(순수, 한 곳): 계약 선언(.dna/contracts.json)의 owns로 "이 파일은 어느 제품 것인가"를 정한다. neuron check·문지기·다른 저장소의 묶음 표가 같은 함수를 쓴다.
  * 모양: owns는 글롭 목록이고 "!" 앞머리는 빼기다. 파일이 빼기 아닌 글롭 하나에 맞고 빼기 글롭 어느 것에도 맞지 않으면 그 제품 것이다(차례 없음). 글롭 문법은 contracts/glob.
  * core 꾸러미(dna-core)의 "./contracts/owns"로 나간다(2026-11-14 대화 66d5a2fe: release/test-groups.mjs가 판정을 따로 짓지 않게)
  * @intent principle:code.one-implementation@1 principle:data.one-meaning@1

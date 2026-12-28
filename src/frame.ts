@@ -66,7 +66,7 @@ export type { EventKind, RuleEvent } from "./metrics/domain/event";
 export type { QuestionArgs, QuestionId } from "./metrics/domain/questions";
 export { answerOf, type EventRow, type Filter, type TrendAsk, type TrendReader } from "./metrics/domain/answers";
 
-// ── 재기 자리(지시 글 재기, dna eval): 묶음 파일이 내는 모양(시나리오·가짜 도구·채점, docs/eval.md). 노드 없는 몫의 문 src/evals/frame.ts(꾸러미 길 ./frame/eval)를 그대로 다시 낸다
+// ── 재기 자리(지시 글 재기, neuron eval): 묶음 파일이 내는 모양(시나리오·가짜 도구·채점, docs/eval.md). 노드 없는 몫의 문 src/evals/frame.ts(꾸러미 길 ./frame/eval)를 그대로 다시 낸다
 export type * from "./evals/frame";
 
 // ── 하네스 자리: 점검·입구 스크립트·지시 글 계약(docs/harness-adapter.md)과 하네스 구현의 받침

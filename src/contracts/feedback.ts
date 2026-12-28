@@ -69,7 +69,7 @@ export function reportRow(r: FeedbackReport): { title: string; body: string; val
 /** 제보 내기 명령(지시 글의 한 줄과 안내가 같은 글) */
 export const FEEDBACK_COMMAND = `${NEURON_CLI} feedback "<제목>" --kind <${REPORT_KINDS.join("|")}> [--link <스레드·PR>] [--notes <글>]`;
 
-/** `npx dna feedback`(인자 없이): 제보를 처리하거나 창구를 만들 때 부르는 안내 */
+/** `npx neuron feedback`(인자 없이): 제보를 처리하거나 창구를 만들 때 부르는 안내 */
 export const FEEDBACK_HELP: readonly string[] = [
   `내기: ${FEEDBACK_COMMAND}. ${PRODUCT} 자체(지시 글·훅·${PRODUCT} 명령)의 문제는 --to ${PRODUCT}을 붙여 이 조직 ${PRODUCT} 집(${PRODUCT}을 세운 원천)의 제보함에 내요(저장소 키에 ${PRODUCT} 제보함 넣기가 있어야 해요)`,
   `처리할 제보(${FEEDBACK_STATES.new}·${FEEDBACK_STATES.looking}) 보기: ${NEURON_CLI} feedback list [--all] (한 줄씩), 본문은 ${NEURON_CLI} feedback show <행 id>`,

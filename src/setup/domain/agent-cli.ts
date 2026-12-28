@@ -1,7 +1,7 @@
 /**
  * 에이전트의 입구(순수): neuron이 저장소마다 싣는 `.dna/agent.mjs` 하나. 의존성 없이 node만으로 돌아서 neuron을 깔 수 없는 세션(새 컨테이너: neuron은 비공개 꾸러미)에서도 같다.
  * 에이전트에게 주는 글(지시 글·훅이 넣는 글·부른 글)은 이 명령만 적는다: 깔렸는지 가르는 갈래를 두지 않는다(2026-11-04, 임시 길을 공식 입구로).
- * 훅도 같은 파일을 부른다(start·tool·stop·loaded·edit·guard). 사람이 쓰는 `npx dna intent show|leak|review`는 같은 함수를 부르는 다른 문이다
+ * 훅도 같은 파일을 부른다(start·tool·stop·loaded·edit·guard). 사람이 쓰는 `npx neuron intent show|leak|review`는 같은 함수를 부르는 다른 문이다
  * @intent principle:code.one-implementation@1 rule:dna.checks-guard@1
  */
 import { PLACE_DIR } from "../../contracts/place";

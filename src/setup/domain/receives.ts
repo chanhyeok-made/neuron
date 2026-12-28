@@ -213,7 +213,7 @@ export function depthOf(lines: readonly Receive[], itemTags: readonly string[], 
 export const SHELF_WANT = "받는 선반";
 
 /**
- * 받는 선반의 .dna(순수, dna project-key): 칸의 선반마다 그 .dna 하나. 문서 읽기는 그 아래 부분(규칙·맥락·메모리)까지라 선반 하나가 한 바람이다.
+ * 받는 선반의 .dna(순수, neuron project-key): 칸의 선반마다 그 .dna 하나. 문서 읽기는 그 아래 부분(규칙·맥락·메모리)까지라 선반 하나가 한 바람이다.
  * 칸이 틀렸거나 줄의 선반이 목록에 없거나 선반이 아니면 몸을 내지 않는다(빠진 채 받으면 키를 다시 받을 때 잃는다)
  */
 export function receivedHomes(self: ProjectRecord, all: readonly ProjectRecord[], bundles: readonly Bundle[] = []): { ok: true; homes: string[] } | { ok: false; error: string } {

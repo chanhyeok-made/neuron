@@ -1,6 +1,6 @@
 /**
  * 검사 바닥의 포트를 한 번에 잇는다(한 곳): 저장소는 git, 명령은 저장소 뿌리의 셸, 통과 기록은 git 폴더 안 파일.
- * 두 문(neuron의 `dna floor`와 따로 선 `dna-floor`)이 같은 것을 부른다(principle:code.one-implementation)
+ * 두 문(neuron의 `neuron floor`와 따로 선 `dna-floor`)이 같은 것을 부른다(principle:code.one-implementation)
  * @intent principle:code.ports-adapters@1 principle:code.one-implementation@1
  */
 import type { FloorPasses, FloorRepo, FloorRunner } from "../ports";

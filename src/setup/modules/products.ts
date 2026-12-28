@@ -1,6 +1,6 @@
 /**
  * 제품 표(주인 지도): 원천의 제품 표 데이터베이스를 꾸러미 사본 둘(기계 사본 intents/products.json·사람 사본 intents/products.md)로 싣고, 주인이 하나인지 본다.
- * 칸·읽는 계약·판정은 따로 선 단위 src/directory 한 곳이 정하고(docs/directory.md), 표 DB는 `dna products init`이 원천에 만든다. 어느 저장소에서든 `dna owner`가 기계 사본을 키 없이 읽는다.
+ * 칸·읽는 계약·판정은 따로 선 단위 src/directory 한 곳이 정하고(docs/directory.md), 표 DB는 `neuron products init`이 원천에 만든다. 어느 저장소에서든 `neuron owner`가 기계 사본을 키 없이 읽는다.
  * 원천 읽기는 의도와 같은 길(intent.source)이다. 표가 앞서도 막지 않는다(warn): 주인의 다음 apply가 사본을 들여온다.
  * 같은 원천·같은 판에서 기계 사본(intents/products.json, 행 id를 싣는다)도 함께 만든다: 문지기와 계약 선언(contracts 모듈)이 읽는다(모양은 contracts/product-contracts.ts)
  * @intent concept:product@2 principle:code.declared-implemented@1

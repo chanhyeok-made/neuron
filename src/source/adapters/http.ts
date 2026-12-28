@@ -7,7 +7,7 @@ import type { ReadFailure } from "../../contracts/source";
 /** 읽기(GET)의 시간 상한 */
 export const TIMEOUT = 10_000;
 /**
- * 원천 하나에 동시에 보내는 요청의 상한. 행마다 하나씩 차례로 받으면 행 60개에 30초가 넘었다(2026-11-03 CI의 dna check 32초):
+ * 원천 하나에 동시에 보내는 요청의 상한. 행마다 하나씩 차례로 받으면 행 60개에 30초가 넘었다(2026-11-03 CI의 neuron check 32초):
  * 같이 보내되 원천을 몰아치지 않게 묶는다. 한 번에 받는 길(벌크)이 원천에 생기면 그 길을 먼저 쓴다
  */
 export const CONCURRENCY = 8;

@@ -153,7 +153,7 @@ export type BootIo = {
   sleep(ms: number): void;
 };
 
-/** 남의 프로젝트 규칙 읽기의 포트(use-cases/rules, dna rules·check): 목록, 이 키가 받은 문서마다 위 문서와 부분 종류(seenDocs), 부분 하나의 행(읽기만) */
+/** 남의 프로젝트 규칙 읽기의 포트(use-cases/rules, neuron rules·check): 목록, 이 키가 받은 문서마다 위 문서와 부분 종류(seenDocs), 부분 하나의 행(읽기만) */
 export type RulesPorts = {
   projects: ProjectStore;
   /** homes: 볼 프로젝트의 위 문서(.dna). 키마다 받은 문서를 아는 원천은 무시하고 키가 받은 문서를 다 준다. byKey false: 키마다 받은 문서가 없는 원천(권한은 조직 판정)이라 넘치는 것을 가르지 않는다 */

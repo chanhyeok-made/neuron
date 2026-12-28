@@ -84,7 +84,7 @@ export const grantsText = (grants: readonly DocGrant[]): string =>
   grants.map((g) => [`${g.id}:${g.access}`, ...(g.at && !isScope(g.at) ? [`자리=${WORD_OF_AT[g.at]}`] : []), ...(g.why ? [`왜=${g.why}`] : []), ...(g.approval ? [`허락=${g.approval}`] : [])].join("; ")).join("\n");
 
 /**
- * 칸 바꾸기(순수, dna project-docs): 읽는 쪽이 제 칸을 고치면(부른 자리가 그 프로젝트) 원천에 묻기 전에 실패한다. 준 줄로 칸을 통째로 바꾼다(빈 목록이면 비운다)
+ * 칸 바꾸기(순수, neuron project-docs): 읽는 쪽이 제 칸을 고치면(부른 자리가 그 프로젝트) 원천에 묻기 전에 실패한다. 준 줄로 칸을 통째로 바꾼다(빈 목록이면 비운다)
  */
 export function changedGrants(callerId: string | undefined, target: ProjectRecord, lines: readonly string[]): { ok: true; grants: DocGrant[]; same: boolean } | { ok: false; error: string } {
   if (callerId === target.id) return { ok: false, error: `${target.name} 자리에서는 제 "받는 문서" 칸을 고치지 못해요: 권한을 스스로 넓히지 않게 목록 주인(${PRODUCT})에게 부탁해요` };

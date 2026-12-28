@@ -1,5 +1,5 @@
 /**
- * 남의 프로젝트 규칙 읽기(쓰임새, dna rules): 목록에서 나(세션 프로젝트)와 모든 프로젝트를 읽고, 내 키가 받은 문서로 무엇을 읽을 수 있나를 본 뒤(판정은 domain/shared-rules),
+ * 남의 프로젝트 규칙 읽기(쓰임새, neuron rules): 목록에서 나(세션 프로젝트)와 모든 프로젝트를 읽고, 내 키가 받은 문서로 무엇을 읽을 수 있나를 본 뒤(판정은 domain/shared-rules),
  * 읽어도 되는 대상의 규칙 쪽 부분만 지시 글과 같은 모양(intent/rows renderIntents)으로 낸다. 쓰지 않는다. 막히면 다른 키로 돌지 않고 실패한다
  * @intent principle:code.one-implementation@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
  */
@@ -34,7 +34,7 @@ export async function readerState(p: RulesPorts, selfId: string): Promise<Result
   return { ok: true, self, all: all.projects, seen: seen.docs, ...readerGaps(self, all.projects, seen.docs, seen.byKey) };
 }
 
-/** 키 몸에 넣을 남의 규칙 읽기(dna project-key): 목록에서 나를 찾아 준 부분을 칸과 견준다(판정은 domain readerKeyDocs). 이 키로 받은 문서는 보지 않는다. later는 이번 키에 빠진 대상 */
+/** 키 몸에 넣을 남의 규칙 읽기(neuron project-key): 목록에서 나를 찾아 준 부분을 칸과 견준다(판정은 domain readerKeyDocs). 이 키로 받은 문서는 보지 않는다. later는 이번 키에 빠진 대상 */
 export async function readerKeyDocsOf(p: Pick<RulesPorts, "projects">, selfId: string, given: readonly GivenPart[]): Promise<Result<{ docs: { id: string; access: "read" }[]; later: string[]; grants: readonly DocGrant[]; shelves: readonly string[] }>> {
   if (!p.projects.all) return { ok: false, error: "이 원천은 프로젝트 목록 전체를 주지 않아요" };
   const all = await p.projects.all();
@@ -57,7 +57,7 @@ export async function readerKeyDocsOf(p: Pick<RulesPorts, "projects">, selfId: s
 export type GrantsLog = { list: string; rows: () => Promise<Result<{ rows: readonly RowLike[] }>>; add: (row: { title: string; body: string; values: Record<string, string | number> }) => Promise<Result<Record<never, never>>>; meta: GrantsMeta; approvals: Approvals | NoPhone };
 
 /**
- * "받는 문서" 칸 바꾸기(dna project-docs): 판정은 domain changedGrants, 쓰기는 목록 포트 하나(목록에 쓸 수 있는 키만 원천이 받는다). 같으면 쓰지 않는다.
+ * "받는 문서" 칸 바꾸기(neuron project-docs): 판정은 domain changedGrants, 쓰기는 목록 포트 하나(목록에 쓸 수 있는 키만 원천이 받는다). 같으면 쓰지 않는다.
  * log를 주면 칸을 쓰기 전에 기록 행을 만들어 보고(까닭이 없거나 허락 모양이 틀리면 아무것도 쓰지 않는다), 칸 → 기록 차례로 쓴다. 기록을 못 쓰면 쓰려던 기록을 그대로 보여 주고 실패한다(잃지 않는다).
  * 키는 바꾸지 않는다: 그 프로젝트가 project-key로 몸을 내 키를 다시 받아야(사람 허락 카드) 칸대로 열린다
  * @intent principle:meta.versioned@2 principle:data.no-loss@2
@@ -90,7 +90,7 @@ export async function changeGrants(p: Pick<RulesPorts, "projects">, callerId: st
 }
 
 /**
- * "읽는 프로젝트" 칸 바꾸기(dna rules grant|revoke): 판정은 domain changedReads, 쓰기는 목록 포트 하나(목록에 쓸 수 있는 키만 원천이 받는다).
+ * "읽는 프로젝트" 칸 바꾸기(neuron rules grant|revoke): 판정은 domain changedReads, 쓰기는 목록 포트 하나(목록에 쓸 수 있는 키만 원천이 받는다).
  * 바뀐 것이 없으면 쓰지 않는다. 키는 바꾸지 않는다: 읽는 쪽이 project-key로 다시 받아야 칸대로 읽힌다
  */
 export async function changeReads(p: Pick<RulesPorts, "projects">, callerId: string | undefined, reader: string, targets: readonly string[], op: "grant" | "revoke"): Promise<Result<{ reader: ProjectRecord; reads: string[]; changed: ProjectRecord[]; names: string[] }>> {

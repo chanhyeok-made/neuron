@@ -35,7 +35,7 @@ export const CLI_COMMON = { options: ["root", "config", "declared"], flags: [] }
 /**
  * 명령(첫 말)마다 받는 것. 여기 없는 명령은 공통만 받는다.
  * 이름은 글자 그대로 두어 문이 읽는 --이름(CliOptionName)을 여기서 만든다: 표에 없는 이름은 문에서 읽을 수 없다
- * (2026-11-10 #308: 문은 --at을 읽는데 표에 없어 `dna leak --at`이 멈췄다. 두 곳에 적은 이름이 어긋났다)
+ * (2026-11-10 #308: 문은 --at을 읽는데 표에 없어 `neuron leak --at`이 멈췄다. 두 곳에 적은 이름이 어긋났다)
  */
 export const CLI_COMMANDS = {
   secrets: { options: ["repo"], flags: ["force"] },

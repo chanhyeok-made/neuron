@@ -7,7 +7,7 @@
 칸마다 따로 켜고 꺼요. `project`만 꼭 있어야 하고, 나머지는 빼면 그 기능을 세우지 않아요.
 
 ```ts
-import { defineConfig } from "<dna 꾸러미>";
+import { defineConfig } from "<neuron 꾸러미>";
 
 export default defineConfig({
   project: { name: "my-app" },

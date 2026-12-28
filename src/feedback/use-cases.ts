@@ -1,4 +1,4 @@
-/** 쓰임새: 제보 하나를 검사해 받는 함(제보 데이터베이스 id)에 행으로 낸다. 서비스 서버와 dna feedback 문이 같은 함수를 부른다 */
+/** 쓰임새: 제보 하나를 검사해 받는 함(제보 데이터베이스 id)에 행으로 낸다. 서비스 서버와 neuron feedback 문이 같은 함수를 부른다 */
 import { FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, type FeedbackReport, type FeedbackState, reportProblems, reportRow } from "../contracts/feedback";
 import type { FeedbackInbox } from "./ports";
 import { NEURON_CLI } from "../contracts/cli-name";

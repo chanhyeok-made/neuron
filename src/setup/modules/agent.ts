@@ -5,7 +5,7 @@ import { PRODUCT } from "../../contracts/neuron-package";
  * 에이전트 입구(.dna/agent.mjs): 저장소에 실린, 의존성 없이 node만으로 도는 스크립트 하나. 에이전트와 훅이 같은 파일을 부른다(2026-11-04, 임시 길을 공식 입구로).
  * - 에이전트: show(색인으로 실린 의도의 전문) · leak(샌 규칙 적기) · review(작업 단위 돌아보기). neuron을 깔 수 없는 세션에서도 같다(neuron은 비공개 꾸러미)
  * - 훅(Claude): edit(파일을 고친 뒤, 코드 파일을 세션에서 처음 고치면 그 파일이 구현하는 의도의 전문을, 닿는 시험이 있으면 올리기 전에 돌릴 명령을 싣는다) · start(세션을 열 때 노출, 세션 환경에 읽기 토큰이 있으면 비공개 neuron을 받을 수 있게 neuron 저장소 주소에만 건다) · tool(셸 명령 뒤, 본문을 연 때) · stop(턴 끝, 호출·도구·토큰) · loaded(규칙 글이 나중에 실린 때)
- * 계산은 모두 순수 함수를 글로 옮겨 싣는다(`npx dna intent show|leak|review`와 같은 구현 하나). 이름과 숫자만 남기고 코드·대화·명령 글은 남기지 않는다(checkEvent).
+ * 계산은 모두 순수 함수를 글로 옮겨 싣는다(`npx neuron intent show|leak|review`와 같은 구현 하나). 이름과 숫자만 남기고 코드·대화·명령 글은 남기지 않는다(checkEvent).
  * 재기(metrics)를 켜지 않았으면 기기 기록만 남기고 보내지 않는다. 보내지 못한 이벤트는 기기에 쌓아 두었다가 다음에 함께 보낸다
  * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 rule:dna.nodes@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
  */

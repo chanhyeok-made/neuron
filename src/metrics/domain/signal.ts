@@ -34,7 +34,7 @@ export function exposureOf(texts: readonly string[], copies: readonly string[]):
 }
 
 /**
- * 셸 명령에서 색인의 본문을 연 의도 id(`dna intent show <id>`, 에이전트 입구 `node .neuron/agent.mjs show <id>`, 옛 자리 폴더 .dna/도). 명령 글은 바깥으로 나가지 않고 id만 남는다.
+ * 셸 명령에서 색인의 본문을 연 의도 id(`neuron intent show <id>`, 에이전트 입구 `node .neuron/agent.mjs show <id>`, 옛 자리 폴더 .dna/도). 명령 글은 바깥으로 나가지 않고 id만 남는다.
  * 입구는 어느 자리에서 불러도 같다(`node /home/user/repo/.dna/agent.mjs`, `node repo/.dna/…`: 저장소 위에서 뜬 클라우드 세션이 흔히 이렇게 부른다. 2026-11-08 시험표: 절대 경로로 연 것이 opened에 빠짐).
  * 명령으로 부른 때만 센다: 줄 처음이나 `;`·`&&`·`|`·`(` 뒤에서(앞에 `npx`·`VAR=값` 허용). 다른 명령의 글(echo 안의 따옴표 등)에 든 것은 세지 않는다(2026-11-03 시험 명령의 echo 글이 열림 1건으로 들어간 일)
  */

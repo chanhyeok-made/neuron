@@ -48,7 +48,7 @@ export const RECEIVE_DEPTHS = ["full", "line", "ref", "index", "none"] as const;
 export type ReceiveDepth = (typeof RECEIVE_DEPTHS)[number];
 /**
  * 받는 선반 줄 하나(목록 행의 칸 "받는 선반"): 어느 선반(행 id)을 어떤 깊이로. number를 주면 그 번호의 세션에만, tags를 주면 그 적용 조건이 붙은 항목에만 맞는다(둘 다 없으면 그 선반 모두).
- * why는 사람이 읽는 까닭이고 `dna prepare --loads`가 그대로 보인다
+ * why는 사람이 읽는 까닭이고 `neuron prepare --loads`가 그대로 보인다
  */
 export type Receive = { shelf: ProjectId; depth: ReceiveDepth; number?: AgentNumber; tags?: readonly string[]; why?: string };
 /**
@@ -108,9 +108,9 @@ export interface ProjectStore {
   addBundle?(name: string): Promise<Result<{ id: ProjectId }>>;
   /** 목록에 새 프로젝트 행을 더하고 그 id(프로젝트 id)를 돌려준다. 목록에 쓸 수 있는 키(설정 키)로 연 목록에만 있다. number를 주면 칸 "번호"에 적는다(칸이 없으면 먼저 더한다) */
   add?(p: Omit<ProjectRecord, "id" | "reads" | "grants" | "grantsError" | "kindError" | "receives" | "receivesError" | "excludes" | "bundles" | "skills" | "when">): Promise<Result<{ id: ProjectId }>>;
-  /** 그 행의 "읽는 프로젝트"를 통째로 바꾼다(dna rules grant|revoke). 목록에 쓸 수 있는 키만 된다: 읽는 쪽 키는 목록을 고치지 못해 원천이 막는다 */
+  /** 그 행의 "읽는 프로젝트"를 통째로 바꾼다(neuron rules grant|revoke). 목록에 쓸 수 있는 키만 된다: 읽는 쪽 키는 목록을 고치지 못해 원천이 막는다 */
   setReads?(id: ProjectId, reads: readonly ProjectId[]): Promise<Result<Record<never, never>>>;
-  /** 그 행의 "받는 문서"를 통째로 바꾼다(dna project-docs). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
+  /** 그 행의 "받는 문서"를 통째로 바꾼다(neuron project-docs). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setGrants?(id: ProjectId, grants: readonly DocGrant[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 선반"을 통째로 바꾼다(neuron receive). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setReceives?(id: ProjectId, receives: readonly Receive[], excludes?: readonly RuleExclude[], bundles?: readonly BundleUse[]): Promise<Result<Record<never, never>>>;
@@ -128,7 +128,7 @@ export function projectDrift(declared: { id?: string; name: string; home?: strin
 }
 
 /**
- * `dna project new <이름> --number <번호> --json`의 답(stdout JSON 한 줄): 세우는 쪽(자리의 새 에이전트 세우기)이 대화 없이 읽는 계약.
+ * `neuron project new <이름> --number <번호> --json`의 답(stdout JSON 한 줄): 세우는 쪽(자리의 새 에이전트 세우기)이 대화 없이 읽는 계약.
  * created: 이번에 만들었나(false면 그 번호의 행이 이미 있어 아무것도 만들지 않았다). key: 이번에 만든 원천 키를 받는 곳(`dna-source-<이름>`)이 받고 준 keyRef.
  * 원천 키로 권한을 나누는 원천이면 created가 true일 때 key는 늘 있다(키 파일로 돌아가지 않는다: 받는 곳이 없거나 못 받으면 실패). created가 false면 늘 null이다.
  * 원천 키가 없는 원천(정본이 번호의 확인표로 닿는 곳)이면 키를 만들지 않아 created가 true여도 key는 null이다: 세우는 쪽은 받는 곳에서 키를 찾지 않는다.

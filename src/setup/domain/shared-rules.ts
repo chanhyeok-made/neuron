@@ -37,7 +37,7 @@ export function readTarget(self: ProjectRecord, all: readonly ProjectRecord[], a
 }
 
 /**
- * "읽는 프로젝트" 칸 바꾸기(순수, dna rules grant|revoke): 새 칸 값과 바뀐 것. 읽는 쪽이 제 칸을 고치려 하면(부른 자리가 그 프로젝트) 원천에 묻기 전에 실패한다:
+ * "읽는 프로젝트" 칸 바꾸기(순수, neuron rules grant|revoke): 새 칸 값과 바뀐 것. 읽는 쪽이 제 칸을 고치려 하면(부른 자리가 그 프로젝트) 원천에 묻기 전에 실패한다:
  * 스스로 읽기를 넓히지 못하게, 칸은 목록 주인(neuron)이 고친다. 모르는 이름이 하나라도 있으면 아무것도 바꾸지 않는다(반쯤 바꾸지 않게)
  */
 export function changedReads(callerId: string | undefined, all: readonly ProjectRecord[], readerAsk: string, targets: readonly string[], op: "grant" | "revoke"):
@@ -119,7 +119,7 @@ export function readerKeyDocs(self: ProjectRecord, all: readonly ProjectRecord[]
 }
 
 /**
- * 이 프로젝트가 남에게 내놓는 규칙 쪽 부분(순수, dna rules --shared): 선언이 건 부분(parts partBindings) 가운데 SHARED_PARTS만, 읽는 쪽 키 몸에 그대로 넣을 --read 줄과 함께.
+ * 이 프로젝트가 남에게 내놓는 규칙 쪽 부분(순수, neuron rules --shared): 선언이 건 부분(parts partBindings) 가운데 SHARED_PARTS만, 읽는 쪽 키 몸에 그대로 넣을 --read 줄과 함께.
  * 읽는 쪽은 이 프로젝트의 .dna를 볼 수 없어 원천에서 부분 id를 찾지 못한다. 그래서 id는 그 저장소의 선언에서 낸다: 원천을 읽지 않아서, 저장소를 받은 읽는 쪽도 제 자리에서 --root로 낼 수 있다(주인 손이 필요 없다).
  * 목록이나 자리 줄에 사본을 두지 않는다. 선언의 id가 정말 그 프로젝트의 부분인지는 키를 받은 뒤 readerGaps(check)가 위 문서로 다시 가른다
  */

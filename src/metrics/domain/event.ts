@@ -30,7 +30,7 @@ export type EventKind = (typeof EVENT_KINDS)[number];
 export const LEAK_CAUSES = ["missing", "unfound", "misread", "ignored"] as const;
 export type LeakCause = (typeof LEAK_CAUSES)[number];
 /**
- * 샌 일의 가리킴(`dna leak --ref`·`--fixed`): 고장·실수를 본 곳(전화 대화 id·`대화#차례`·monitor 점검 id·PR 주소)과 반영한 곳(고침 PR·바뀐 기록·검사).
+ * 샌 일의 가리킴(`neuron leak --ref`·`--fixed`): 고장·실수를 본 곳(전화 대화 id·`대화#차례`·monitor 점검 id·PR 주소)과 반영한 곳(고침 PR·바뀐 기록·검사).
  * id·주소 모양만 싣는다(글이 칸에 섞여 나가지 않게)
  */
 export const LEAK_REF = "^[A-Za-z0-9][A-Za-z0-9:/#._@-]{0,199}$";

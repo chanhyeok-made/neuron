@@ -10,10 +10,10 @@
 
 ## 묶음 파일 한 장
 
-묶음 파일은 TypeScript 모듈 하나이고, `default`로 묶음을 내요. 모양은 틀의 문의 `EvalSuite`예요. 노드에 닿지 않는 길 `<dna 꾸러미>/frame/eval`에서 가져와요: 노드 형(`@types/node`)이 없는 저장소의 tsc도 읽어요(`<dna 꾸러미>/frame`도 같은 형을 내지만 노드 코드까지 끌어와요).
+묶음 파일은 TypeScript 모듈 하나이고, `default`로 묶음을 내요. 모양은 틀의 문의 `EvalSuite`예요. 노드에 닿지 않는 길 `<neuron 꾸러미>/frame/eval`에서 가져와요: 노드 형(`@types/node`)이 없는 저장소의 tsc도 읽어요(`<neuron 꾸러미>/frame`도 같은 형을 내지만 노드 코드까지 끌어와요).
 
 ```ts
-import type { EvalSuite } from "<dna 꾸러미>/frame/eval";
+import type { EvalSuite } from "<neuron 꾸러미>/frame/eval";
 
 const suite: EvalSuite = {
   about: "무엇을 재나 한 줄",
@@ -51,7 +51,7 @@ export default suite;
 ## 돌리기
 
 ```sh
-dna eval <묶음 파일> --before <전 판 글> --after <뒤 판 글> [--runs N] [--model <공급자>:<모델 id>] [--only id,id] [--concurrency N] [--max-usd <달러>] [--out <JSON 파일>] [--json]
+neuron eval <묶음 파일> --before <전 판 글> --after <뒤 판 글> [--runs N] [--model <공급자>:<모델 id>] [--only id,id] [--concurrency N] [--max-usd <달러>] [--out <JSON 파일>] [--json]
 ```
 
 - 글은 파일 경로이거나 `git:<ref>:<경로>`예요(커밋한 옛 판, 예: `git:HEAD~1:docs/send.md`). 하나만 주면 그 판 하나만 재요.
