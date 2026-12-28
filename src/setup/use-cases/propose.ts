@@ -36,7 +36,7 @@ export async function propose(send: Proposals | null, p: Partial<Proposal>, inte
 }
 
 /** 저장소 없는 자리에서 제안을 내려 할 때: 제안함 대신 전역 문서의 주인(neuron)에게 전화로 */
-export const BARE_PROPOSE = `저장소 없는 자리라 출처 저장소가 없어 제안함에 낼 수 없어요: 전역 문서(메타·전역 원칙)나 ${PRODUCT}이 싣는 글을 바꿀 일은 dna(\`${NEURON_CLI} owner dna\`)에게 전화 task로 무엇·왜·끝난 기준을 적어 부탁해요`;
+export const BARE_PROPOSE = `저장소 없는 자리라 출처 저장소가 없어 제안함에 낼 수 없어요: 전역 문서(메타·전역 원칙)나 ${PRODUCT}이 싣는 글을 바꿀 일은 ${PRODUCT}(\`${NEURON_CLI} owner ${PRODUCT}\`)에게 전화 task로 무엇·왜·끝난 기준을 적어 부탁해요`;
 
 /** 제안함 읽기·닫기(list·show·close)는 전역 문서의 주인만 한다. 주인이 아니면 부르기 전에 막을 글, 주인이면 undefined(다른 키로는 서버가 404를 줘서 까닭을 몰랐다, 2026-11-16 조정 자리) */
 export function proposalsReadGate(intent: Parameters<typeof ownedGlobalOf>[0]): string | undefined {

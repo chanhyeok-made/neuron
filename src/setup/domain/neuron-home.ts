@@ -19,12 +19,12 @@ const intentFields = seedFields(PART_SCHEMAS.principles), intentRows = PART_SCHE
 /** 집의 부분 목록(순수): 메타, 전역 원칙(주제마다), 제안함, 제보함, 제품 표, 프로젝트 목록 */
 export function neuronHomeParts(name: string, topics: readonly string[]): HomePart[] {
   return [
-    { slot: "meta", title: "메타 규칙", body: `${name}의 dna 메타 규칙이에요: 어떤 일을 하든 참인 원칙이에요. dna를 쓰는 모든 저장소의 지시 글에 실려요. 의도 하나가 행 하나예요.`, fields: intentFields, rows: intentRows },
+    { slot: "meta", title: "메타 규칙", body: `${name}의 메타 규칙이에요: 어떤 일을 하든 참인 원칙이에요. neuron을 쓰는 모든 저장소의 지시 글에 실려요. 의도 하나가 행 하나예요.`, fields: intentFields, rows: intentRows },
     ...topics.map((topic): HomePart => ({ slot: "principles", topic, title: `원칙: ${topic}`, body: `${name}의 전역 원칙(${topic})이에요: 어느 제품에서나 참인 판단이에요. 의도 하나가 행 하나예요.`, fields: intentFields, rows: intentRows })),
-    { slot: "proposals", title: "dna 제안함", body: `이식한 저장소가 전역 문서(메타·전역 원칙) 고침을 내는 곳이에요. 제안 하나가 행 하나이고, dna가 끝내면 상태를 바꿔요.`, fields: PROPOSAL_SCHEMA, rows: "row" },
-    { slot: "feedback", title: "dna 제보함", body: `dna에 들어온 제보(고객·에이전트)예요. 제보 하나가 행 하나이고, 처리하면 상태를 바꿔요.`, fields: seedFields(PART_SCHEMAS.feedback), rows: PART_SCHEMAS.feedback.rows },
+    { slot: "proposals", title: "neuron 제안함", body: `이식한 저장소가 전역 문서(메타·전역 원칙) 고침을 내는 곳이에요. 제안 하나가 행 하나이고, neuron이 끝내면 상태를 바꿔요.`, fields: PROPOSAL_SCHEMA, rows: "row" },
+    { slot: "feedback", title: "neuron 제보함", body: `neuron에 들어온 제보(고객·에이전트)예요. 제보 하나가 행 하나이고, 처리하면 상태를 바꿔요.`, fields: seedFields(PART_SCHEMAS.feedback), rows: PART_SCHEMAS.feedback.rows },
     { slot: "products", title: "제품 표", body: `${name}의 제품 표예요: 제품 하나가 행 하나이고(행 제목이 제품 이름), 주인은 번호 하나예요.`, fields: seedFields(PART_SCHEMAS.products), rows: PART_SCHEMAS.products.rows },
-    { slot: "projects", title: "프로젝트", body: `${name}의 dna 프로젝트 목록이에요: 프로젝트 하나가 행 하나이고, .dna 칸이 그 프로젝트의 부분 자리예요.`, fields: PROJECT_LIST_SCHEMA, rows: "row" },
+    { slot: "projects", title: "프로젝트", body: `${name}의 프로젝트 목록이에요: 프로젝트 하나가 행 하나이고, .dna 칸이 그 프로젝트의 부분 자리예요.`, fields: PROJECT_LIST_SCHEMA, rows: "row" },
   ];
 }
 

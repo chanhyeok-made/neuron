@@ -77,7 +77,7 @@ describe("조직 규칙", () => {
     expect(places.orgRules).toEqual(["team-source"]);
     expect(places.globals).not.toContain("team-source");
     for (const space of ["consumer-space", "owner-space"]) {
-      expect(keyWants({ space, dna: places }).filter((w) => w.ref === "team-source")).toEqual([{ ref: "team-source", name: "조직 규칙", can: ["read"], doc: true, within: places.space }]);
+      expect(keyWants({ space, places }).filter((w) => w.ref === "team-source")).toEqual([{ ref: "team-source", name: "조직 규칙", can: ["read"], doc: true, within: places.space }]);
     }
   });
 

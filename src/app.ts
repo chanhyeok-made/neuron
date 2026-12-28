@@ -412,16 +412,16 @@ export function metricsQueryFor(env: Env): MetricQuery | string {
  * 설정 키(원천 종류의 key.setupEnv)의 몸: init이 그 키로 하는 일에서 나온 권한(domain setupKeyOrder)을 원천 종류의 키 요청 몸(KeyBodies.setup)으로. 만료는 없다.
  * 받는 쪽(키 요청, KeyRequestBody)은 고치지 않고 publicKey만 더해 올린다
  */
-export function setupKeyBody(work: string | undefined, name: string, dna: NeuronPlaces, kind?: string): Record<string, unknown> {
-  return sources().keyBodiesOf(kind).setup({ name, ...setupKeyOrder(work, dna) });
+export function setupKeyBody(work: string | undefined, name: string, places: NeuronPlaces, kind?: string): Record<string, unknown> {
+  return sources().keyBodiesOf(kind).setup({ name, ...setupKeyOrder(work, places) });
 }
 
 /**
  * 이미 선 프로젝트 키의 몸(dna project-key): 선 공간·작업 캘린더·neuron 몫 자리와 남의 규칙 읽기(domain standingKeyOrder), 목록 칸 "받는 문서"와 "받는 선반"(선반 .dna 읽기)을 원천 종류의 키 요청 몸(KeyBodies.standing)으로.
  * 받는 쪽은 고치지 않고 키 요청(publicKey를 더해)에 올린다. 만료는 프로젝트 키와 같다. 받는 문서가 몸에 이미 있는 문서와 겹치면 실패
  */
-export function projectKeyBody(name: string, space: string, work: string | undefined, dna: NeuronPlaces, reads: readonly { id: string; access: "read" }[], days: number, grants: readonly DocGrant[] = [], kind?: string, shelves: readonly string[] = []): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
-  const order = standingKeyOrder(space, work, dna, reads), granted = withGrants(order.wants, grants);
+export function projectKeyBody(name: string, space: string, work: string | undefined, places: NeuronPlaces, reads: readonly { id: string; access: "read" }[], days: number, grants: readonly DocGrant[] = [], kind?: string, shelves: readonly string[] = []): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
+  const order = standingKeyOrder(space, work, places, reads), granted = withGrants(order.wants, grants);
   const wants = granted.ok ? withShelfReads(granted.wants, shelves) : granted;
   return wants.ok ? sources().keyBodiesOf(kind).standing({ name, days, ...order, wants: wants.wants }) : wants;
 }

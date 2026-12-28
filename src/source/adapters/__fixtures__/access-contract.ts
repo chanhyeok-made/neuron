@@ -8,7 +8,7 @@ import type { KeyView, SourceAccess } from "../../../contracts/source";
 import { keyShapeGaps, keyWants, type KeyExpect } from "../../../setup/domain/key-shape";
 
 export const DNA = { proposals: "dna-cal", proposalsPart: false, inbox: "inbox", projects: "projects" };
-export const EXPECTS: KeyExpect[] = [{ space: "sp", work: "work", dna: DNA }, { space: "sp", dna: DNA }, { space: "sp", work: "work", dna: DNA, owner: true }];
+export const EXPECTS: KeyExpect[] = [{ space: "sp", work: "work", places: DNA }, { space: "sp", places: DNA }, { space: "sp", work: "work", places: DNA, owner: true }];
 
 export type AccessScenario = "맞는키" | "공간반쓰기" | "남의키";
 /** 시나리오마다 키가 본 모습(원천 종류를 모르는 말) */

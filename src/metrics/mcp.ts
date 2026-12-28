@@ -17,7 +17,7 @@ export const MCP_PROTOCOL = "2025-06-18";
 export const MCP_TOOLS = [
   {
     name: "metrics_ask",
-    description: `dna 규칙 효과 묻기: 규칙이 막은 횟수(rule.blocked)·샌 횟수(rule.leaked)와 훅이 쌓은 세션·턴·연 때(session.started·turn.ended·rule.opened). 질문: ${QUESTIONS.map((q) => `${q.id}(${q.title})`).join(", ")}`,
+    description: `neuron 규칙 효과 묻기: 규칙이 막은 횟수(rule.blocked)·샌 횟수(rule.leaked)와 훅이 쌓은 세션·턴·연 때(session.started·turn.ended·rule.opened). 질문: ${QUESTIONS.map((q) => `${q.id}(${q.title})`).join(", ")}`,
     inputSchema: { type: "object", properties: { question: { type: "string", enum: QUESTIONS.map((q) => q.id) }, days: { type: "integer", minimum: 1, description: `기간(일), 기본 ${DEFAULT_DAYS}` }, rule: { type: "string", description: "규칙 id(by-rev에 꼭)" } }, required: ["question"] },
   },
   {

@@ -50,7 +50,7 @@ export function notionStore(at: WireAt, waitMs: number): DocStore {
       if (date) serverNow = date;
       const text = await r.text();
       if (r.status === 401 || r.status === 403) throw { wire: { error: "HTTP " + r.status, text, refused: true } };
-      if (r.status === 404 && path.startsWith("/blocks/" + root + "/")) throw { wire: { error: "Notion 쪽 " + root + "이 없거나 이 연결(키)에 공유되지 않았어요: Notion에서 그 쪽의 연결에 dna가 쓰는 연결을 더해요", refused: true } };
+      if (r.status === 404 && path.startsWith("/blocks/" + root + "/")) throw { wire: { error: "Notion 쪽 " + root + "이 없거나 이 연결(키)에 공유되지 않았어요: Notion에서 그 쪽의 연결에 neuron이 쓰는 연결을 더해요", refused: true } };
       if (r.status === 429 || r.status === 409 || r.status >= 500) {
         const after = (Number(r.headers.get("retry-after")) || 0) * 1000;
         const ms = after || 300 * Math.min(tries + 1, 5) + Math.floor(Math.random() * 200);
@@ -130,7 +130,7 @@ export function notionStore(at: WireAt, waitMs: number): DocStore {
       try { return JSON.parse(t) as T; } catch { throw { wire: { error: "Notion 장부의 행 " + p.id + "의 칸 \"" + name + "\"이 JSON이 아니에요: Notion에서 손으로 고쳤으면 되돌려요" } }; }
     };
     const id = textOf(pr[P.id]);
-    if (!id) throw { wire: { error: "Notion 장부의 행 " + p.id + "에 dna id가 없어요: dna가 쓴 행이 아니면 장부에서 지워요" } };
+    if (!id) throw { wire: { error: "Notion 장부의 행 " + p.id + "에 dna id가 없어요: neuron이 쓴 행이 아니면 장부에서 지워요" } };
     const fields = json<StoreDoc["fields"] | null>(P.fields, null);
     const rev = pr[P.rev]?.number;
     const doc: StoreDoc = { id, parent: textOf(pr[P.parent]) || null, title: textOf(pr[P.title]), body: textOf(pr[P.body]), revision: typeof rev === "number" ? rev : 1, created: textOf(pr[P.created]), order: textOf(pr[P.order]), values: json<Record<string, unknown>>(P.values, {}), ...(fields ? { fields } : {}) };

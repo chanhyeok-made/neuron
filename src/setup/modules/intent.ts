@@ -92,7 +92,7 @@ export function neuronPlacesOf(kind: string | undefined): NeuronPlaces {
 export function repoKeyGaps(space: string, work: string | undefined, kind: string | undefined, k: KeyView, declared: readonly KeyWant[] = []): ReturnType<typeof keyShapeGaps> {
   const owner = space === NEURON_SPACE;
   // 선언한 권한(목록 칸 "받는 문서"의 자리 줄, domain doc-grants declaredWants): 모양 밖이지만 까닭·허락과 함께 남긴 것이라 넘침으로 알리지 않고, 키에 없으면 빠진 것으로 본다
-  return keyShapeGaps([...keyWants({ space, work, dna: neuronPlacesOf(kind), owner }), ...declared], k, owner ? [] : [{ ref: NEURON_SPACE, name: `${PRODUCT} 공간` }]);
+  return keyShapeGaps([...keyWants({ space, work, places: neuronPlacesOf(kind), owner }), ...declared], k, owner ? [] : [{ ref: NEURON_SPACE, name: `${PRODUCT} 공간` }]);
 }
 /** neuron 몫의 자리(순수): 집 하나(이 꾸러미의 집이 아니어도, 예: `dna home new`가 세운 집)에서 */
 export function neuronPlacesAt(kind: string | undefined, home: Pick<Org["home"], "proposals" | "feedback" | "projects"> & Partial<Pick<Org["home"], "meta" | "principles" | "rules" | "space" | "addsInStore">>): NeuronPlaces {

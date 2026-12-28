@@ -40,7 +40,7 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
       "git status --porcelain",
       `${RUN} check`,
     ]);
-    expect(r).toMatchObject({ ok: true, changed: true, to: "v0.4.0", title: "dna v0.4.0로 맞추기" });
+    expect(r).toMatchObject({ ok: true, changed: true, to: "v0.4.0", title: "neuron v0.4.0로 맞추기" });
     expect(r.body).toContain("## check 맞아요");
   });
   it("선택 의존으로 건 자리는 깐 뒤 lock만 다시 써 lock 맨 위를 package.json과 맞춘다(npm --save-optional이 dependencies에도 적었다)", async () => {
@@ -74,7 +74,7 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
     const { s, calls } = shell(undefined, "");
     const r = await updateNeuron({ files: files(null), releases: releases(["v0.4.0"]), shell: s });
     expect(calls).toEqual([`${RUN} apply`, "git status --porcelain"]);
-    expect(r).toMatchObject({ ok: true, changed: false, title: "dna v0.4.0와 맞아요" });
+    expect(r).toMatchObject({ ok: true, changed: false, title: "neuron v0.4.0와 맞아요" });
   });
   it("check가 어긋나도 PR은 열고 본문에 알린다", async () => {
     const r = await updateNeuron({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell(`${RUN} check`).s });
@@ -82,7 +82,7 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
     expect(r.body).toContain("어긋났어요");
   });
   it("깔기·apply·태그 읽기가 실패하면 분명히 실패한다", async () => {
-    expect(await updateNeuron({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("npm install").s })).toMatchObject({ ok: false, title: "dna v0.4.0를 깔지 못했어요" });
+    expect(await updateNeuron({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("npm install").s })).toMatchObject({ ok: false, title: "neuron v0.4.0를 깔지 못했어요" });
     expect((await updateNeuron({ files: files(null), releases: releases(["v0.4.0"]), shell: shell(`${RUN} apply`).s })).title).toMatch(/다시 세우지 못했어요/);
     expect(await updateNeuron({ files: files(PKG), releases: { tags: async () => ({ ok: false, error: "인증 없음" }) }, shell: shell().s })).toMatchObject({ ok: false, changed: false, title: "인증 없음" });
   });

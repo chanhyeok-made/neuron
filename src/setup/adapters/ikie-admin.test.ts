@@ -38,7 +38,7 @@ describe("ikie 키 요청 몸", () => {
     // 받은 키의 답(ikie agent/key 모양)을 원천 어댑터가 옮긴 모습으로 본다
     const v = ikieKeyView("x 원천 키", { picked: b.picked, spaces: b.spaces.map((s) => ({ ...s, name: "x" })), docs: b.docs });
     if (!v?.ok) throw new Error("키 답을 읽지 못했어요");
-    expect(keyShapeGaps(keyWants({ space: "x", work: "aikie", dna }), v.key)).toEqual({ missing: [], extra: [] });
+    expect(keyShapeGaps(keyWants({ space: "x", work: "aikie", places: dna }), v.key)).toEqual({ missing: [], extra: [] });
     expect(keySpaceOf(v.key)).toBe("x");
   });
   it("문서 하나의 바람을 ikie 문서 동작으로: 넣기만은 append, 덧붙이기만은 tail, 쓰기는 write. 덧붙이기에 다른 것이 같이 오면 넓히지 않고 실패한다", () => {

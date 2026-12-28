@@ -6,6 +6,7 @@
 
 // neuron 명령을 부르는 글은 cli-name.ts 한 곳(사본이 명령 표 없이 그것만 가져가게), 여기서는 다시 내보내기만 한다
 import { NEURON_CLI } from "./cli-name";
+import { PRODUCT } from "./neuron-package";
 export { NEURON_CLI };
 
 /**
@@ -124,6 +125,6 @@ export function unknownOptions(command: string | undefined, argv: readonly strin
   const names = argv.filter((a) => a.startsWith("--") && a.length > 2).map((a) => a.slice(2).split("=")[0]!);
   return [...new Set(names.filter((n) => !known.has(n)))].map((n) => {
     const can = [...known].map((k) => `--${k}`).join(" ");
-    return `dna ${command ?? ""}에 없는 깃발이에요: --${n}(받는 것: ${can || "없음"}). 새 판의 깃발이면 \`${NEURON_CLI} update\`로 판을 올려요`;
+    return `${PRODUCT} ${command ?? ""}에 없는 깃발이에요: --${n}(받는 것: ${can || "없음"}). 새 판의 깃발이면 \`${NEURON_CLI} update\`로 판을 올려요`;
   });
 }

@@ -64,7 +64,7 @@ test("저장소 없는 자리는 출처 저장소가 없으면 보내지 않고 
   const port: Proposals = { send: async (_, p) => { sent.push(p); return { ok: true, id: "new" }; } };
   const r = await propose(port, { ...ok, repo: undefined }, undefined, true);
   expect(r).toEqual({ ok: false, held: true, lines: [BARE_PROPOSE] });
-  expect(BARE_PROPOSE).toContain("owner dna");
+  expect(BARE_PROPOSE).toContain("owner neuron");
   expect(sent).toEqual([]);
   // --repo를 주면 저장소 없는 자리도 그대로 낸다
   expect((await propose(port, ok, undefined, true)).ok).toEqual(true);

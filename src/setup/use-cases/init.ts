@@ -295,7 +295,7 @@ export function repoKeyDays(expiresAt: number | undefined, now: number): number 
  * 모자란 설정 키로 만든 키는 만들어지더라도 새 공간에서 곧 멈춘다(2026-11-10 인프라 주인의 401)
  * @intent rule:dna.one-click@3 rule:dna.abstract-first@1
  */
-export async function mintRepoKey(admin: SourceAdmin, name: string, now: number = Date.now(), tasks: boolean = WORKLOG_TASKS_DEFAULT, dna: NeuronAt = NEW_AT()): Promise<{ ok: true; secret: string; space: { id: string; name: string } } | { ok: false; error: string }> {
+export async function mintRepoKey(admin: SourceAdmin, name: string, now: number = Date.now(), tasks: boolean = WORKLOG_TASKS_DEFAULT, at: NeuronAt = NEW_AT()): Promise<{ ok: true; secret: string; space: { id: string; name: string } } | { ok: false; error: string }> {
   const st = await admin.standing();
   if (!st.ok) return st;
   const { work, mint, expiresAt, guide } = st.view;
@@ -303,7 +303,7 @@ export async function mintRepoKey(admin: SourceAdmin, name: string, now: number 
   // 작업 캘린더는 할 일 줄을 쓸 때만 바란다(worklog.tasks): 쓰지 않으면 새 키에 캘린더 쓰기를 주지 않는다
   if (tasks && work.length !== 1) return { ok: false, error: `설정 키에 작업 캘린더 하나를 따로 골라 항목·문서 쓰기로 둬요(지금 ${work.length}개): 새 프로젝트 키가 그 캘린더에 작업 기록을 써요` };
   const expiry = repoKeyDays(expiresAt, now);
-  const order = repoKeyOrder(repoKeyName(name), name, expiry ?? REPO_KEY_DAYS, tasks ? work[0]!.id : undefined, dna.places);
+  const order = repoKeyOrder(repoKeyName(name), name, expiry ?? REPO_KEY_DAYS, tasks ? work[0]!.id : undefined, at.places);
   const gaps = mint.gaps(order);
   if (gaps.length) return { ok: false, error: `설정 키에 빠진 권한이 있어요: ${gaps.join(", ")}. ${mint.fix}에서 그 키에 켜고 다시 init해요` };
   if (expiry === null) return { ok: false, error: `설정 키가 하루 안에 끝나요: ${guide.renew} 그 키로 init해요` };
@@ -333,7 +333,7 @@ export async function makeProjectHome(p: SourceAdmin, name: string, sourceAt: (h
  * 키가 할 일·문서를 쓸 수 있는 캘린더(하나여야 한다, 여럿이면 고르지 않고 실패)를 작업 캘린더로 고른다.
  * 공간을 만들 수 없거나 neuron 제안함에 낼 수 없는 키(공용 키 등)면 아무것도 만들지 않고 실패한다
  */
-export async function makeHome(p: SourceAdmin, name: string, minted?: { space: { id: string; name: string } }, tasks: boolean = WORKLOG_TASKS_DEFAULT, dna: NeuronAt = NEW_AT(), resume: HomeResume = {}): Promise<{ ok: true; calendar?: { id: string; name: string }; space: { id: string; name: string }; home: string } | { ok: false; error: string }> {
+export async function makeHome(p: SourceAdmin, name: string, minted?: { space: { id: string; name: string } }, tasks: boolean = WORKLOG_TASKS_DEFAULT, at: NeuronAt = NEW_AT(), resume: HomeResume = {}): Promise<{ ok: true; calendar?: { id: string; name: string }; space: { id: string; name: string }; home: string } | { ok: false; error: string }> {
   const st = await p.standing();
   if (!st.ok) return st;
   const { work: writable, wide, home: h, adds } = st.view;
@@ -344,7 +344,7 @@ export async function makeHome(p: SourceAdmin, name: string, minted?: { space: {
   const given = minted?.space ?? resume.space ?? (!h.made && h.writable?.length === 1 ? h.writable[0] : undefined);
   const makeSpace = p.makeHome?.bind(p);
   if (!given && !h.made && !(h.can && makeSpace)) return { ok: false, error: `키가 제품 공간을 만들 수 없어요: ${st.view.guide.newKey} 그 키로 다시 init해요. 공용 키로는 공간 없이 개인 문서에 세워져요` };
-  if (!adds.some((id) => id === dna.places.proposals || id === dna.space)) return { ok: false, error: `키가 ${PRODUCT} 제안함에 낼 수 없어요: 키 권한에서 DNA를 읽기·제안 쓰기로 둬요(전역 문서를 바꿀 것은 \`${NEURON_CLI} propose\`로 내요). 고친 키로 다시 init해요` };
+  if (!adds.some((id) => id === at.places.proposals || id === at.space)) return { ok: false, error: `키가 ${PRODUCT} 제안함에 낼 수 없어요: 키 권한에서 ${PRODUCT}을 읽기·제안 쓰기로 둬요(전역 문서를 바꿀 것은 \`${NEURON_CLI} propose\`로 내요). 고친 키로 다시 init해요` };
   let space: { id: string; name: string };
   if (given) space = given;
   else if (h.made) space = h.made;

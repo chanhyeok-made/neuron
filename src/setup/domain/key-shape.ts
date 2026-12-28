@@ -23,7 +23,7 @@ export type NeuronPlaces = { proposals: string; proposalsPart: boolean; inbox: s
   /** 조직 규칙 원천(조직 값 home.rules)의 id: 모든 프로젝트 키가 문서 하나씩 읽는다. 전역 문서와 이름을 갈라 키 요청을 받는 쪽이 층을 헷갈리지 않는다 */ orgRules?: readonly string[];
   /** 전역 문서가 놓인 neuron 공간: 그 공간 읽기도 전역 문서 읽기를 채운다(옛 키가 공간째 읽는다) */ space?: string };
 /** 이 저장소 키가 가져야 할 것: 제품 공간, 작업 캘린더(선언했으면), neuron 몫의 자리. owner면 neuron 자신(제안함이 제 것이라 쓰기도 맞다) */
-export type KeyExpect = { space: string; work?: string; dna: NeuronPlaces; owner?: boolean };
+export type KeyExpect = { space: string; work?: string; places: NeuronPlaces; owner?: boolean };
 
 /**
  * 저장소 키가 제품 공간 밖에서 바라는 것(순수, 한 곳, 원천 종류를 모른다): 작업 캘린더 쓰기(할 일 줄을 쓰는 프로젝트만, 모든 자리 쓰기로도 채워진다),
@@ -31,7 +31,7 @@ export type KeyExpect = { space: string; work?: string; dna: NeuronPlaces; owner
  * 키를 만들 때(init mintRepoKey, 키 요청 몸)와 check가 키를 견줄 때(keyWants)가 같이 쓴다. "작업 캘린더"는 선언 칸(worklog.calendar)의 이름이라 그대로 둔다
  * @intent rule:dna.one-click@3 principle:code.same-check@1
  */
-export function repoKeyWants(work: string | undefined, dna: NeuronPlaces): KeyWant[] {
+export function repoKeyWants(work: string | undefined, places: NeuronPlaces): KeyWant[] {
   return [
     ...(work ? [{ ref: work, name: "작업 캘린더", can: ["write"], wide: true } as const] : []),
     // 제안함은 넣기만: 읽고 닫는 것은 전역 문서의 주인만 한다(use-cases/propose proposalsReadGate). 부분 제안함에 읽기를 같이 바라면 문서 하나의 권한으로는 쓰기가 되어(기본 원천)
@@ -39,16 +39,16 @@ export function repoKeyWants(work: string | undefined, dna: NeuronPlaces): KeyWa
     // 모든 프로젝트 키가 읽었다(2026-11-22 조정이 좁히기로 정함, 전화 대화 962b7670eada60672068 차례 12. 원천이 읽기 없는 넣기를 받는 것은 대화 0009e029d4797d98a79a 차례 2)
     // 넣기 자리가 정본(neuron)에만 있으면(조직 값 home.addsInStore) 원천 키에 바라지 않는다: 0.626.0이 제안함을 정본 부분으로 옮긴 뒤 원천에 없는 그 자리 넣기를 바라
     // 아무도 키를 다시 받지 못했다(제보함의 원천 사본도 허락 계정이 줄 수 없다, 전화 대화 d2e919ba70f25d0fa841 차례 4)
-    ...(dna.addsOffKey ? [] : [
-      dna.proposalsPart ? ({ ref: dna.proposals, name: "제안함", can: ["add"], doc: true } as const) : ({ ref: dna.proposals, name: "제안함", can: ["add"] } as const),
-      { ref: dna.inbox, name: "제보함", can: ["add"], may: ["write"], doc: true } as const,
+    ...(places.addsOffKey ? [] : [
+      places.proposalsPart ? ({ ref: places.proposals, name: "제안함", can: ["add"], doc: true } as const) : ({ ref: places.proposals, name: "제안함", can: ["add"] } as const),
+      { ref: places.inbox, name: "제보함", can: ["add"], may: ["write"], doc: true } as const,
     ]),
-    { ref: dna.projects, name: "프로젝트 목록", can: ["read"], doc: true },
+    { ref: places.projects, name: "프로젝트 목록", can: ["read"], doc: true },
     // 전역 문서는 문서 하나씩 읽는다: neuron 공간 읽기를 닫으면(0.424.0) 공간에 놓인 이 문서들도 닫혀, 좁힌 키의 prepare가 메타·전역 원칙을 404로 못 읽고 옛 사본에 기댔다
     // (2026-11-22 받는 프로젝트가 키를 다시 받고 잰 것, 전화 대화 ac7cf63f7ce93a3a9aab 차례 16)
-    ...(dna.globals ?? []).map((ref) => ({ ref, name: "전역 문서", can: ["read"], doc: true, ...(dna.space ? { within: dna.space } : {}) }) as const),
+    ...(places.globals ?? []).map((ref) => ({ ref, name: "전역 문서", can: ["read"], doc: true, ...(places.space ? { within: places.space } : {}) }) as const),
     // 조직 규칙도 읽기만: 주인의 쓰기는 이 바람이 아니라 주인 키의 제품 공간 쓰기로 받는다(조직 값 home.rules owner)
-    ...(dna.orgRules ?? []).map((ref) => ({ ref, name: "조직 규칙", can: ["read"], doc: true, ...(dna.space ? { within: dna.space } : {}) }) as const),
+    ...(places.orgRules ?? []).map((ref) => ({ ref, name: "조직 규칙", can: ["read"], doc: true, ...(places.space ? { within: places.space } : {}) }) as const),
   ];
 }
 /** 프로젝트 키가 새 집(제품 공간)에서 할 것: 항목·문서 쓰기 */
@@ -60,13 +60,13 @@ const HOME_CAN: readonly Can[] = ["write"];
  * @intent rule:dna.one-click@3 principle:meta.one-source@3
  * 2026-11-12: 설정 키를 사람 눈 없이 받으려고(원천 키 요청, 한 소비 저장소 #1667) 권한을 neuron이 데이터로 내 달라고 했다
  */
-export function setupKeyOrder(work: string | undefined, dna: NeuronPlaces): { child: KeyGrants; also: KeyWant[] } {
-  return { child: { home: HOME_CAN, wants: repoKeyWants(work, dna) }, also: [{ ref: dna.projects, name: "프로젝트 목록", can: ["read", "write"], doc: true }] };
+export function setupKeyOrder(work: string | undefined, places: NeuronPlaces): { child: KeyGrants; also: KeyWant[] } {
+  return { child: { home: HOME_CAN, wants: repoKeyWants(work, places) }, also: [{ ref: places.projects, name: "프로젝트 목록", can: ["read", "write"], doc: true }] };
 }
 
 /** 프로젝트 키 주문(순수): 이름·새 집 이름·날수와 프로젝트 키 권한(repoKeyWants, 새 집 쓰기) */
-export function repoKeyOrder(name: string, homeName: string, days: number, work: string | undefined, dna: NeuronPlaces): KeyOrder {
-  return { name, homeName, days, home: HOME_CAN, wants: repoKeyWants(work, dna) };
+export function repoKeyOrder(name: string, homeName: string, days: number, work: string | undefined, places: NeuronPlaces): KeyOrder {
+  return { name, homeName, days, home: HOME_CAN, wants: repoKeyWants(work, places) };
 }
 
 /**
@@ -75,8 +75,8 @@ export function repoKeyOrder(name: string, homeName: string, days: number, work:
  * 설정 키로 만든 키는 설정 키가 못 보는 문서를 받지 못해서(만들 때 404·key_scope, 제안을 허락해도 되돌림), "읽는 프로젝트" 칸을 바꾸면 이 몸으로 다시 받는다
  * @intent rule:dna.key-no-fallback@1 principle:meta.one-source@3
  */
-export function standingKeyOrder(space: string, work: string | undefined, dna: NeuronPlaces, reads: readonly { id: string }[]): { home: string; homeCan: readonly Can[]; wants: KeyWant[] } {
-  return { home: space, homeCan: HOME_CAN, wants: [...repoKeyWants(work, dna), ...reads.map((r) => ({ ref: r.id, name: "읽는 프로젝트", can: ["read"] as const, doc: true as const }))] };
+export function standingKeyOrder(space: string, work: string | undefined, places: NeuronPlaces, reads: readonly { id: string }[]): { home: string; homeCan: readonly Can[]; wants: KeyWant[] } {
+  return { home: space, homeCan: HOME_CAN, wants: [...repoKeyWants(work, places), ...reads.map((r) => ({ ref: r.id, name: "읽는 프로젝트", can: ["read"] as const, doc: true as const }))] };
 }
 
 /**
@@ -85,11 +85,11 @@ export function standingKeyOrder(space: string, work: string | undefined, dna: N
  * 갈기는 지금 키 그대로에 읽기를 더하는 것이라 작업 캘린더를 조용히 잃지 않는다. 둘 이상이면 짐작하지 않고 실패한다(init이 작업 캘린더를 고르는 판단과 같다)
  * @intent principle:data.fail-loudly@1
  */
-export function inheritedWork(declared: string | undefined, tasks: boolean, now: KeyView | undefined, dna: NeuronPlaces): { ok: true; work: string | undefined } | { ok: false; error: string } {
+export function inheritedWork(declared: string | undefined, tasks: boolean, now: KeyView | undefined, places: NeuronPlaces): { ok: true; work: string | undefined } | { ok: false; error: string } {
   if (!tasks) return { ok: true, work: undefined };
   if (declared) return { ok: true, work: declared };
   if (!now) return { ok: false, error: "선언에 작업 캘린더가 없고 지금 키의 권한도 읽지 못했어요: 새 키가 작업 기록을 쓸 캘린더를 몰라요" };
-  const skip = new Set(["*", dna.proposals, ...(now.home ? [now.home.id] : [])]);
+  const skip = new Set(["*", places.proposals, ...(now.home ? [now.home.id] : [])]);
   const w = now.grants.filter((g) => !skip.has(g.ref) && !g.doc && meets(g, "write"));
   if (w.length !== 1) return { ok: false, error: `선언에 작업 캘린더가 없고 지금 키가 쓰는 캘린더가 ${w.length}개예요(${w.map((g) => g.name ?? g.ref).join(", ") || "없음"}): 이어받을 하나를 몰라요` };
   return { ok: true, work: w[0]!.ref };
@@ -107,9 +107,9 @@ export function keySpaceOf(k: KeyView): string | undefined {
  */
 export function keyWants(e: KeyExpect): KeyWant[] {
   const space = spaceWant(e.space);
-  const all = repoKeyWants(e.work, e.dna);
+  const all = repoKeyWants(e.work, e.places);
   // owner(neuron 자신)는 제안함이 제 것이라 쓰기도 넘치지 않고, 제보함·목록을 따로 바라지 않는다
-  return e.owner ? [space, ...all.filter((w) => w.ref === e.work), { ref: e.dna.proposals, name: "제안함", can: [], may: ["write"], ...(e.dna.proposalsPart ? { doc: true as const } : {}) }] : [space, ...all];
+  return e.owner ? [space, ...all.filter((w) => w.ref === e.work), { ref: e.places.proposals, name: "제안함", can: [], may: ["write"], ...(e.places.proposalsPart ? { doc: true as const } : {}) }] : [space, ...all];
 }
 
 /** 제품 공간 바람(한 곳): 그 공간 자리의 쓰기. wide가 아니라 모든 자리("*") 권한으로는 채워지지 않는다(키 모양 검사와 prepare 실패 글이 같이 쓴다) */

@@ -9,14 +9,14 @@ import type { Result, SourceAdmin, SourceStore } from "../domain/source-schema";
 import { neuronHomeParts, homeBlockOf, type HomePart } from "../domain/neuron-home";
 
 export async function newNeuronHome(admin: SourceAdmin, shapeAt: (space: string) => Pick<SourceStore, "addFields">, name: string, topics: readonly string[]): Promise<Result<{ home: Org["home"]; made: boolean }>> {
-  if (!name.trim()) return { ok: false, error: "dna 집 이름이 비었어요" };
+  if (!name.trim()) return { ok: false, error: "neuron 집 이름이 비었어요" };
   if (!topics.length) return { ok: false, error: "전역 원칙 주제가 없어요(principles-data 같은 이름을 하나 이상)" };
   const st = await admin.standing();
   if (!st.ok) return st;
   const h = st.view.home;
   // 이미 만든 공간, 또는 사람이 앱에서 공간을 먼저 만들고 그 하나에 쓰기를 준 키: 그 공간에 세운다. 아니면 키가 공간을 만든다
   const given = h.made ?? (h.writable?.length === 1 ? h.writable[0] : undefined);
-  if (!given && !(h.can && admin.makeHome)) return { ok: false, error: "키가 dna 집 공간을 만들 수 없어요: 공간 만들기를 켠 키로, 또는 빈 공간 하나에 쓰기를 준 키로 다시 불러요" };
+  if (!given && !(h.can && admin.makeHome)) return { ok: false, error: "키가 neuron 집 공간을 만들 수 없어요: 공간 만들기를 켠 키로, 또는 빈 공간 하나에 쓰기를 준 키로 다시 불러요" };
   let space: string;
   if (given) space = given.id;
   else {

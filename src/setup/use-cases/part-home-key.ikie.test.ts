@@ -105,7 +105,7 @@ describe("부분 집의 ikie 키", () => {
     expect(h).toMatchObject({ ok: true, space: { id: "sp" } });
     const view = ikieKeyView("acme-app 원천 키", access);
     if (!view?.ok) throw new Error("키 모습을 읽지 못했어요");
-    expect(keyShapeGaps(keyWants({ space: "sp", work: "work", dna: places }), view.key)).toEqual({ missing: [], extra: [] });
+    expect(keyShapeGaps(keyWants({ space: "sp", work: "work", places }), view.key)).toEqual({ missing: [], extra: [] });
   });
 
   it("제안함 문서에 넣을 권한이 없는 키(다른 캘린더의 제안 쓰기만 있는 키)는 멈춘다", async () => {

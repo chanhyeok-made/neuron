@@ -60,7 +60,7 @@ export function fitBody(parts: readonly (string | { out: string })[], limit = BO
 }
 
 /** 최신 판의 neuron으로 명령 하나(실행기로) */
-const dna = (p: UpdatePorts, command: string) => p.shell.run("node", [LAUNCHER_FILE, command]);
+const neuron = (p: UpdatePorts, command: string) => p.shell.run("node", [LAUNCHER_FILE, command]);
 
 /** 실패: 출력 하나를 본문으로 */
 const failed = (r: Omit<UpdateResult, "body" | "log">, out: string): UpdateResult => ({ ...r, ...fitBody([{ out }]) });
@@ -96,20 +96,20 @@ export async function updateNeuron(p: UpdatePorts): Promise<UpdateResult> {
   const installs = installsOf(p.files.read("package.json"), to);
   for (const args of installs) {
     const install = await p.shell.run("npm", ["install", ...args, "--prefer-online", "--ignore-scripts", "--no-audit", "--no-fund"]);
-    if (!install.ok) return failed({ ok: false, changed: true, to, title: `dna ${to}를 깔지 못했어요` }, install.out);
+    if (!install.ok) return failed({ ok: false, changed: true, to, title: `${PRODUCT} ${to}를 깔지 못했어요` }, install.out);
   }
   if (needsLockResync(installs)) {
     const lock = await p.shell.run("npm", LOCK_RESYNC);
-    if (!lock.ok) return failed({ ok: false, changed: true, to, title: `dna ${to}를 깐 뒤 lock을 package.json에 맞추지 못했어요` }, lock.out);
+    if (!lock.ok) return failed({ ok: false, changed: true, to, title: `${PRODUCT} ${to}를 깐 뒤 lock을 package.json에 맞추지 못했어요` }, lock.out);
   }
-  const apply = await dna(p, "apply");
-  if (!apply.ok) return failed({ ok: false, changed: false, to, title: `dna ${to}로 다시 세우지 못했어요` }, apply.out);
+  const apply = await neuron(p, "apply");
+  if (!apply.ok) return failed({ ok: false, changed: false, to, title: `${PRODUCT} ${to}로 다시 세우지 못했어요` }, apply.out);
   const status = await p.shell.run("git", ["status", "--porcelain"]);
   if (!status.ok) return failed({ ok: false, changed: false, to, title: "바뀐 파일을 보지 못했어요" }, status.out);
-  if (!status.out.trim()) return { ok: true, changed: false, to, title: `dna ${to}와 맞아요`, body: "", log: "" };
-  const check = await dna(p, "check");
+  if (!status.out.trim()) return { ok: true, changed: false, to, title: `${PRODUCT} ${to}와 맞아요`, body: "", log: "" };
+  const check = await neuron(p, "check");
   const text = fitBody([
-    `dna ${to}(최신 판)로 만든 파일과 원천(의도 문서·훅 묶음)을 다시 세웠어요.`,
+    `${PRODUCT} ${to}(최신 판)로 만든 파일과 원천(의도 문서·훅 묶음)을 다시 세웠어요.`,
     ...(move.kind === "write" ? ["", `선언(${move.path})의 가져오기를 \`${DECLARATION_IMPORT}\`로 고쳤어요. 고친 가져오기: ${move.rewrites.map((r) => `\`${r}\``).join(", ")}(남의 꾸러미가 바뀌었으면 되돌려요)`] : []),
     "",
     "## apply",
@@ -120,5 +120,5 @@ export async function updateNeuron(p: UpdatePorts): Promise<UpdateResult> {
     "",
     "만든 파일은 손으로 고치지 않아요. 어긋난 곳은 선언이나 원천 문서를 고치고 `" + NEURON_CLI + " apply`해요.",
   ]);
-  return { ok: true, changed: true, to, title: `dna ${to}로 맞추기`, ...text };
+  return { ok: true, changed: true, to, title: `${PRODUCT} ${to}로 맞추기`, ...text };
 }
