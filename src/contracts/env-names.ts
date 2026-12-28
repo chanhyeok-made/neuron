@@ -6,28 +6,30 @@
  * 목록 밖의 NEURON_*(NEURON_KEY·NEURON_SERVICE_URL 같은 neuron 서비스 이름)는 건드리지 않는다. NPM 토큰(.npmrc가 읽는다)·Actions 비밀(DNA_APP_*)·재기 싱크 이름(끼운 싱크가 env 칸으로 정한다)은 3단계에서 따로 옮긴다.
  * 조직 값(DNA_ORG·DNA_ORG_CHANGE)도 3단계에 dna를 부르는 자리와 함께 옮긴다: 자리는 dna를 부를 때마다 물려받은 DNA_ORG·DNA_ORG_CHANGE를 떼고 제 값을 넣는데,
  * 여기서 NEURON_ORG_CHANGE를 옮기면 뗀 허락이 되살아난다(대화 242a3af2708cf97e255a 차례 7)
+ * 안쪽이 이미 새 이름으로 읽는 것(목록의 NEURON_*, 지금은 Notion 열쇠)은 거꾸로 옮긴다: 바깥이 아직 옛 이름으로 주면 새 이름으로. 같은 까닭으로 한쪽으로만 옮기고, 둘 다 있으면 안쪽 이름이 이긴다
  * @until 2027-03-31 3단계(바깥이 새 이름만 줌)에서 안쪽 이름을 NEURON_*로 바꾸고 이 옮기기를 걷는다
  * @intent principle:meta.versioned@2 principle:code.one-implementation@1
  */
 
-/** 새 이름으로도 받는 옛 이름들(dna가 읽는 환경 변수). 새 이름은 앞의 DNA_를 NEURON_으로 바꾼 것(takeNewEnvNames 한 곳에서 바꾼다) */
+/** 두 이름으로 받는 환경 변수의 안쪽 이름들(neuron이 읽는 이름). 다른 이름은 앞의 DNA_와 NEURON_을 맞바꾼 것(takeNewEnvNames 한 곳에서 바꾼다) */
 export const RENAMED_ENV = [
   "DNA_AGENT_ID", "DNA_APP_TOKEN", "DNA_BOOT", "DNA_CLAUDE_BIN", "DNA_CODEX_BIN", "DNA_CODEX_SYSTEM_DIR", "DNA_CODEX_WORKSPACE",
   "DNA_FLOOR_BASE", "DNA_GEMINI_BIN", "DNA_GROK_BIN", "DNA_HARNESS", "DNA_HOME", "DNA_HOOK_BUDGET", "DNA_HOOK_DEADLINE", "DNA_HOOK_ENDS",
-  "DNA_HOOK_FIRST", "DNA_KEY_IDS", "DNA_NOTION_KEY", "DNA_PACKAGE_DIR", "DNA_PI_BIN", "DNA_PROJECT",
+  "DNA_HOOK_FIRST", "DNA_KEY_IDS", "DNA_PACKAGE_DIR", "DNA_PI_BIN", "DNA_PROJECT",
   "DNA_REPO_SEEN", "DNA_SECRETS", "DNA_SELFTEST", "DNA_SESSION", "DNA_SESSION_CONFIG", "DNA_SESSION_DIR", "DNA_SETUP_KEY", "DNA_SQL_KEY",
   "DNA_START_LEDGER", "DNA_START_PROOF", "DNA_START_PROOF_OPEN", "DNA_TIMING", "DNA_TRACE", "DNA_VERSION",
+  "NEURON_NOTION_KEY",
 ] as const;
 
 /**
- * 입구에서 한 번(env를 바꾼다): 목록의 새 이름 값을 옛 이름으로 옮기고 새 이름은 지운다. 옛 이름이 이미 있으면 그대로 둔다.
+ * 입구에서 한 번(env를 바꾼다): 다른 이름으로 온 값을 목록의 안쪽 이름으로 옮기고 다른 이름은 지운다. 안쪽 이름이 이미 있으면 그대로 둔다.
  * 만든 스크립트에도 옮겨 싣는다(embedFunctions): 바깥 이름을 부르지 않고 names를 받는다
  */
 export function takeNewEnvNames(env: Record<string, string | undefined>, names: readonly string[]): void {
-  for (const old of names) {
-    const now = "NEURON_" + old.slice(4);
-    if (!(now in env)) continue;
-    if (env[old] === undefined) env[old] = env[now];
-    delete env[now];
+  for (const inner of names) {
+    const other = inner.startsWith("NEURON_") ? "DNA_" + inner.slice(7) : "NEURON_" + inner.slice(4);
+    if (!(other in env)) continue;
+    if (env[inner] === undefined) env[inner] = env[other];
+    delete env[other];
   }
 }

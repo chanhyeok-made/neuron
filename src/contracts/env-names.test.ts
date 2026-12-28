@@ -13,6 +13,15 @@ describe("takeNewEnvNames", () => {
     expect(env).toEqual({ DNA_HOME: "/n", DNA_ORG: "y", NEURON_KEY: "k", DNA_SESSION_CONFIG: "" });
   });
 
+  it("안쪽이 이미 새 이름인 것(Notion 열쇠)은 옛 이름으로 온 값을 새 이름으로 옮긴다. 둘 다 있으면 새 이름", () => {
+    const only: Record<string, string | undefined> = { DNA_NOTION_KEY: "old" };
+    takeNewEnvNames(only, RENAMED_ENV);
+    expect(only).toEqual({ NEURON_NOTION_KEY: "old" });
+    const both: Record<string, string | undefined> = { DNA_NOTION_KEY: "old", NEURON_NOTION_KEY: "new" };
+    takeNewEnvNames(both, RENAMED_ENV);
+    expect(both).toEqual({ NEURON_NOTION_KEY: "new" });
+  });
+
   it("조직 값은 새 이름으로 받지 않는다: 자리가 뗀 DNA_ORG_CHANGE를 NEURON_ORG_CHANGE가 되살리지 않게(3단계에 자리와 함께)", () => {
     const env: Record<string, string | undefined> = { NEURON_ORG: "/o.json", NEURON_ORG_CHANGE: "1" };
     takeNewEnvNames(env, RENAMED_ENV);

@@ -8,7 +8,9 @@
 import type { BoxHome, ProposalBox, SourceConfig, SourceKind } from "../frame";
 
 /** Notion 원천 키(연결 토큰)가 든 환경 변수의 기본 이름 */
-export const NOTION_KEY_ENV = "DNA_NOTION_KEY";
+export const NOTION_KEY_ENV = "NEURON_NOTION_KEY";
+/** 선언에 적힌 옛 기본 이름: 입구가 그 값을 새 이름으로 옮기므로(contracts/env-names) 새 이름으로 읽는다. @until 2027-03-31 */
+const OLD_KEY_NAME = "DNA_NOTION_KEY";
 /** Notion API의 자리 */
 export const NOTION_API = "https://api.notion.com";
 /** 선언에 적는 Notion 원천 */
@@ -41,7 +43,7 @@ function resolve(d: Readonly<Record<string, unknown>>): ReturnType<SourceKind["r
   else if (!origin) problems.push(`intent.source.origin(${d.origin})에서 Notion 쪽 id(32자)를 못 읽었어요: 쪽 주소(https://www.notion.so/…)나 쪽 id를 적어요`);
   for (const k of ["keyEnv", "originEnv"] as const) if (d[k] !== undefined && !isText(d[k])) problems.push(`intent.source.${k}는 비지 않은 글이에요`);
   if (problems.length || !origin) return { ok: false, problems };
-  return { ok: true, source: { kind: "notion", origin, keyEnv: isText(d.keyEnv) ? d.keyEnv : NOTION_KEY_ENV, ...(isText(d.originEnv) ? { originEnv: d.originEnv } : {}) } };
+  return { ok: true, source: { kind: "notion", origin, keyEnv: isText(d.keyEnv) && d.keyEnv !== OLD_KEY_NAME ? d.keyEnv : NOTION_KEY_ENV, ...(isText(d.originEnv) ? { originEnv: d.originEnv } : {}) } };
 }
 
 /** 데이터로 받은 선언: 키(연결 토큰)는 Notion API로만 간다. 풀린 자리가 Notion API가 아니면 받지 않는다 */
