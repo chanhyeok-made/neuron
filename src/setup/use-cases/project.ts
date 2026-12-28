@@ -4,8 +4,8 @@
  * @intent rule:dna.source-copy@1 principle:data.fail-loudly@1
  */
 import { projectDrift, type ProjectNamesField, type ProjectRecord, type ProjectStore } from "../../contracts/project";
-import type { DnaConfig, DocSourceConfig } from "../domain/config";
-import { DNA_CLI } from "../../contracts/cli";
+import type { NeuronConfig, DocSourceConfig } from "../domain/config";
+import { NEURON_CLI } from "../../contracts/cli";
 import { missingParts } from "../domain/parts";
 import { claimsFromConfig, projectFromParts, withDeclaredWaivers, withProjectParts } from "../domain/project-pack";
 import type { SessionWaive } from "../../contracts/session-config";
@@ -21,7 +21,7 @@ import { projectAsked } from "../domain/shared-rules";
 
 export type AdoptResult = { claimed: string[]; unknown: string[]; failed: { ref: string; error: string }[] };
 
-export async function adoptLoose(source: SourceStore, c: DnaConfig): Promise<{ ok: true } & AdoptResult | { ok: false; error: string }> {
+export async function adoptLoose(source: SourceStore, c: NeuronConfig): Promise<{ ok: true } & AdoptResult | { ok: false; error: string }> {
   const found = await source.parts();
   if (!found.ok) return found;
   const { claims, unknown } = claimsFromConfig(c, found.loose);
@@ -39,17 +39,17 @@ export async function adoptLoose(source: SourceStore, c: DnaConfig): Promise<{ o
  * 원천 읽기 실패(키·네트워크)는 원천 문서를 읽는 길이 같은 까닭으로 알리고 막는다(여기서 따로 알리지 않는다). problems: 프로젝트 DB 모양이 틀린 것(하나여야 할 부분이 여럿)
  * waive: 세션 설정이 이 프로젝트에서 뺀 부분(withDeclaredWaivers로 행에 얹어 같은 판정을 탄다)
  */
-export async function withSourceProject(source: SourceStore | null, declared: DnaConfig, waive: readonly SessionWaive[] = []): Promise<SourceProject> {
+export async function withSourceProject(source: SourceStore | null, declared: NeuronConfig, waive: readonly SessionWaive[] = []): Promise<SourceProject> {
   if (!source) return { config: declared, problems: [], missing: [] };
   const found = await source.parts();
   if (!found.ok) return { config: declared, problems: [], missing: [] };
   return projectWith(found.parts, declared, waive);
 }
 /** missing: 요구인데 원천도 선언도 걸지 않았고 빼지도 않은 필수 부분(missingParts). 원천을 못 읽었으면 모르니 비운다 */
-export type SourceProject = { config: DnaConfig; problems: string[]; missing: PartId[] };
+export type SourceProject = { config: NeuronConfig; problems: string[]; missing: PartId[] };
 
 /** 찾은 부분을 선언에 얹는다(순수) */
-function projectWith(parts: readonly FoundPart[], declared: DnaConfig, waive: readonly SessionWaive[]): SourceProject {
+function projectWith(parts: readonly FoundPart[], declared: NeuronConfig, waive: readonly SessionWaive[]): SourceProject {
   // 세션 설정의 waive는 행이 없는 부분도 뺀 것으로 센다(행이 없으면 withDeclaredWaivers가 얹을 곳이 없다)
   const waivedBySession = waive.map((w) => w.part);
   if (!parts.length) return { config: declared, problems: [], missing: missingParts(declared, waivedBySession) };
@@ -67,7 +67,7 @@ function projectWith(parts: readonly FoundPart[], declared: DnaConfig, waive: re
  * 남의 프로젝트 DB는 채우지 않는다: 그 자리가 자기 키로 돌린다(rule:dna.key-no-fallback)
  * @intent rule:dna.one-click@3 principle:meta.check-over-memory@2
  */
-export async function fillParts(source: SourceStore, declared: DnaConfig, waive: readonly SessionWaive[] = []): Promise<{ ok: true; added: { part: PartId; ref: string }[]; say: string } | { ok: false; error: string }> {
+export async function fillParts(source: SourceStore, declared: NeuronConfig, waive: readonly SessionWaive[] = []): Promise<{ ok: true; added: { part: PartId; ref: string }[]; say: string } | { ok: false; error: string }> {
   const found = await source.parts();
   if (!found.ok) return found;
   const { missing } = projectWith(found.parts, declared, waive);
@@ -79,7 +79,7 @@ export async function fillParts(source: SourceStore, declared: DnaConfig, waive:
     if (!r.ok) return { ok: false, error: `${part} 부분을 만들지 못했어요${added.length ? `(앞서 만든 것: ${added.map((a) => a.part).join(", ")})` : ""}: ${r.error}` };
     added.push({ part, ref: r.ref });
   }
-  return { ok: true, added, say: `빠진 필수 부분을 만들었어요: ${added.map((a) => `${a.part}(${a.ref})`).join(", ")}. 이 자리 지시 글에 바로 실으려면 \`${DNA_CLI} prepare --fresh\`` };
+  return { ok: true, added, say: `빠진 필수 부분을 만들었어요: ${added.map((a) => `${a.part}(${a.ref})`).join(", ")}. 이 자리 지시 글에 바로 실으려면 \`${NEURON_CLI} prepare --fresh\`` };
 }
 
 /**
@@ -112,7 +112,7 @@ export async function changeNames(store: ProjectStore, field: ProjectNamesField,
 /** 선반에 없는 스킬 이름이면 까닭(project skills가 쓰기 전에 본다) */
 export const skillNamesProblem = (shelf: ShelfIndex) => (names: readonly string[]): string | null => {
   const gone = missingSkills(names, shelf);
-  return gone.length ? `선반에 없는 스킬이에요: ${gone.join(", ")}(아무것도 바꾸지 않았어요, 이름은 \`${DNA_CLI} skills\`)` : null;
+  return gone.length ? `선반에 없는 스킬이에요: ${gone.join(", ")}(아무것도 바꾸지 않았어요, 이름은 \`${NEURON_CLI} skills\`)` : null;
 };
 
 /** 남의 코드 사본을 두는 관례의 폴더: 그 안의 @intent는 다른 저장소의 의도를 가리켜 "없는 의도" 오류가 된다(전화 대화 5aaeadb74ff8a366f153 차례 17, 2026-12-27) */
@@ -136,7 +136,7 @@ export async function trackedCodeRoots(shell: Shell): Promise<string[]> {
  * 재기는 init이 쓰는 선언과 같게 조직 값에 보낼 곳(metrics)이 있으면 켠다: 끄면 이 자리의 시작 훅·세우기가 재기에 하나도 닿지 않아
  * 자리 넘기기(걸음 4·8)의 수를 못 잰다(2026-12-11 저장소 없는 자리 13곳이 11-01부터 session.started 0, 대화 63f5be317c5ed412f6fe 차례 151)
  */
-export function bareDeclaration(project: ProjectRecord, source: DocSourceConfig, org: Pick<Org, "metrics"> & Partial<Pick<Org, "home">> = ORG, floor?: DnaConfig["floor"], roots: readonly string[] = []): DnaConfig {
+export function bareDeclaration(project: ProjectRecord, source: DocSourceConfig, org: Pick<Org, "metrics"> & Partial<Pick<Org, "home">> = ORG, floor?: NeuronConfig["floor"], roots: readonly string[] = []): NeuronConfig {
   // 전역 원칙은 init이 쓰는 선언과 같은 목록(PRINCIPLE_DOCS)에서 싣는다(메타는 늘 실린다)
   // 받는 문서 칸이 틀리면 싣지 않는다(project-docs·project-key check가 그 칸을 틀렸다고 알린다)
   const grants = !project.grantsError && project.grants?.length ? { grants: project.grants } : {};
@@ -144,14 +144,14 @@ export function bareDeclaration(project: ProjectRecord, source: DocSourceConfig,
   // 주인의 원천은 .dna가 놓인 공간이 아니라 조직 집의 공간(home.space)에 있다: 안 실으면 키 모양을 .dna의 공간으로 재서 막는다
   const owns = ownedTopics(org.home, project.name);
   const products = org.home?.owner === project.name ? { products: { table: org.home.products } } : {};
-  return { project: { name: project.name, id: project.id, ...grants }, bare: true, ...products, intent: { source, home: project.home, docs: [...PRINCIPLE_DOCS], ...(owns.length ? { owns } : {}), ...(products.products ? { space: org.home!.space } : {}), ...(project.when?.length ? { when: [...project.when] } : {}), ...BARE_INTENT, code: { ...BARE_INTENT.code, roots: [...roots] } }, ...(org.metrics ? { metrics: {} } : {}), ...(floor ? { floor } : {}), ...(project.skills?.length ? { skills: project.skills } : {}) } as DnaConfig;
+  return { project: { name: project.name, id: project.id, ...grants }, bare: true, ...products, intent: { source, home: project.home, docs: [...PRINCIPLE_DOCS], ...(owns.length ? { owns } : {}), ...(products.products ? { space: org.home!.space } : {}), ...(project.when?.length ? { when: [...project.when] } : {}), ...BARE_INTENT, code: { ...BARE_INTENT.code, roots: [...roots] } }, ...(org.metrics ? { metrics: {} } : {}), ...(floor ? { floor } : {}), ...(project.skills?.length ? { skills: project.skills } : {}) } as NeuronConfig;
 }
 
 /**
  * 선언에 프로젝트 id를 잇는다(유스케이스): 목록에서 이 선언의 .dna(intent.home)를 가리키는 행을 찾아 project.id를 채운다(목록이 정본, 선언에 다시 적지 않아도 된다).
  * 목록을 못 읽거나 행이 없으면 선언 그대로 두고 까닭을 돌려준다. 선언과 목록이 어긋나면 그것도
  */
-export async function withProjectId(store: ProjectStore | null, declared: DnaConfig): Promise<{ config: DnaConfig; problems: string[] }> {
+export async function withProjectId(store: ProjectStore | null, declared: NeuronConfig): Promise<{ config: NeuronConfig; problems: string[] }> {
   const home = declared.intent?.home;
   if (!store || !home) return { config: declared, problems: [] };
   const r = await store.byHome(home);
@@ -165,7 +165,7 @@ export async function withProjectId(store: ProjectStore | null, declared: DnaCon
  * 세션 설정이 준 프로젝트가 이 자리 선언의 것인가(순수): 목록 행의 .dna가 선언의 intent.home과 같으면 이 자리가 그 프로젝트다(project.id를 잇고 어긋남을 돌려준다).
  * 다르면 남의 자리라 선언 그대로다(세션 판정이 남의 자리로 다룬다)
  */
-export function ownedBy(declared: DnaConfig, given: ProjectRecord): { config: DnaConfig; problems: string[] } {
+export function ownedBy(declared: NeuronConfig, given: ProjectRecord): { config: NeuronConfig; problems: string[] } {
   const home = declared.intent?.home;
   if (!home || home !== given.home) return { config: declared, problems: [] };
   const problems = projectDrift({ ...(declared.project.id ? { id: declared.project.id } : {}), name: declared.project.name, home }, given);

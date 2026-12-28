@@ -9,22 +9,22 @@ import { SOURCE_KINDS } from "../../__fixtures__/example-assembly";
 import { sourceOf } from "../domain/source-config";
 import { HOME_SOURCE } from "../../app";
 import { ORG, orgProblems } from "../../contracts/org";
-import { DNA_SPACE, dnaPlacesOf } from "../modules/intent";
+import { NEURON_SPACE, neuronPlacesOf } from "../modules/intent";
 /** 키가 dna 제안함에 낼 수 있는 자리: 제안함 권한 자리(ikie는 지금 집의 캘린더)와 dna 공간 */
-const DNA_PROPOSE_TO = [dnaPlacesOf("ikie").proposals, DNA_SPACE] as const;
+const NEURON_PROPOSE_TO = [neuronPlacesOf("ikie").proposals, NEURON_SPACE] as const;
 /** 전역 문서(메타·전역 원칙): 모든 프로젝트 키가 문서 하나씩 읽는다 */
-const GLOBALS = dnaPlacesOf("ikie").globals ?? [];
-import { DNA_FEEDBACK_INBOX } from "../../contracts/org";
+const GLOBALS = neuronPlacesOf("ikie").globals ?? [];
+import { NEURON_FEEDBACK_INBOX } from "../../contracts/org";
 import type { DocSource } from "../ports";
 import { ikieAdmin, type IkieApi, type IkieFieldInput } from "../adapters/ikie-setup";
 import { HOME_TITLE, initConfig, makeProjectHome, mintRepoKey, REPO_KEY_DAYS, RULES_TOPIC, SPEC_TOPIC, CONTEXT_TOPIC } from "./init";
-import { DNA_PROJECT_LIST } from "../../contracts/org";
+import { NEURON_PROJECT_LIST } from "../../contracts/org";
 import { PART_SCHEMAS, shapeProblems } from "../domain/source-schema";
 import { ikieSource } from "../adapters/ikie-source";
 import { load } from "./__fixtures__/init-config";
 
 /** 메모리 ikie: 만든 것을 적어 둔다 */
-function fakeIkie(calendars: { id: string; name: string; items: string; docs: string }[], wide?: string[], space?: { can: boolean; made: { id: string; name: string } | null }, proposeTo: string[] = [DNA_PROPOSE_TO[0]]) {
+function fakeIkie(calendars: { id: string; name: string; items: string; docs: string }[], wide?: string[], space?: { can: boolean; made: { id: string; name: string } | null }, proposeTo: string[] = [NEURON_PROPOSE_TO[0]]) {
   const made: { kind: string; at: Record<string, unknown> }[] = [];
   let n = 0;
   const databases = new Set<string>();
@@ -54,7 +54,7 @@ function fakeIkie(calendars: { id: string; name: string; items: string; docs: st
 describe("할 일 줄을 쓰지 않는 init(기본, worklog.tasks false)", () => {
   const DNA = { id: "dna-cal", name: "DNA", items: "read", docs: "read" };
   const W = { items: "write", docs: "write", propose: "write" };
-  const MASTER = { all: W, picked: [], docs: [{ id: DNA_FEEDBACK_INBOX, access: "write" }, { id: DNA_PROJECT_LIST, access: "write" }, ...GLOBALS.map((id) => ({ id, access: "read" }))], makeSpace: W, makeKeys: true };
+  const MASTER = { all: W, picked: [], docs: [{ id: NEURON_FEEDBACK_INBOX, access: "write" }, { id: NEURON_PROJECT_LIST, access: "write" }, ...GLOBALS.map((id) => ({ id, access: "read" }))], makeSpace: W, makeKeys: true };
   it("작업 캘린더 없이 틀을 세우고, 선언에 calendar 대신 tasks: false를 적는다", async () => {
     const ikie = fakeIkie([DNA], undefined, { can: true, made: null });
     expect((await makeProjectHome(ikieAdmin(ikie.port), "fresh", ikie.at, undefined, true)).ok).toBe(false);
@@ -74,11 +74,11 @@ describe("할 일 줄을 쓰지 않는 init(기본, worklog.tasks false)", () =>
   });
   it("설정 키로 만드는 새 키에 작업 캘린더 쓰기를 주지 않는다", async () => {
     const asked: { calendars: { id: string }[]; docs: { id: string; access: string }[] }[] = [];
-    const setup = { ...fakeIkie([]).port, calendars: async () => ({ ok: true as const, calendars: [], space: { can: true, made: null }, proposeTo: [DNA_PROPOSE_TO[0]], issuer: MASTER }), mintKey: async (m: unknown) => { asked.push(m as never); return { ok: true as const, secret: "s", space: { id: "sp", name: "x" } }; } };
+    const setup = { ...fakeIkie([]).port, calendars: async () => ({ ok: true as const, calendars: [], space: { can: true, made: null }, proposeTo: [NEURON_PROPOSE_TO[0]], issuer: MASTER }), mintKey: async (m: unknown) => { asked.push(m as never); return { ok: true as const, secret: "s", space: { id: "sp", name: "x" } }; } };
     expect((await mintRepoKey(ikieAdmin(setup), "x", Date.now(), true)).ok).toBe(false);
     expect((await mintRepoKey(ikieAdmin(setup), "x", Date.now(), false)).ok).toBe(true);
     expect(asked[0]!.calendars).toEqual([]);
-    expect(asked[0]!.docs).toContainEqual({ id: DNA_PROPOSE_TO[0], access: "append" });
+    expect(asked[0]!.docs).toContainEqual({ id: NEURON_PROPOSE_TO[0], access: "append" });
   });
 });
 
@@ -160,12 +160,12 @@ describe("dna init + ikie(원천 키가 있을 때)", () => {
     expect(r).toMatchObject({ ok: true, made: { space: { id: "sp", name: "fresh" } } });
   });
   const W = { items: "write", docs: "write", propose: "write" };
-  const MASTER = { all: W, picked: [{ id: WORK.id, ...W }], docs: [{ id: DNA_FEEDBACK_INBOX, access: "write" }, { id: DNA_PROJECT_LIST, access: "write" }, ...GLOBALS.map((id) => ({ id, access: "read" }))], makeSpace: W, makeKeys: true };
+  const MASTER = { all: W, picked: [{ id: WORK.id, ...W }], docs: [{ id: NEURON_FEEDBACK_INBOX, access: "write" }, { id: NEURON_PROJECT_LIST, access: "write" }, ...GLOBALS.map((id) => ({ id, access: "read" }))], makeSpace: W, makeKeys: true };
   it("설정 키면 프로젝트 키 모양(작업 캘린더·DNA 제안·제보함 넣기·프로젝트 목록 읽기·새 공간)으로 키를 만들고, 그 공간에 틀을 세운다", async () => {
     const asked: unknown[] = [];
-    const setup = { ...fakeIkie([WORK]).port, calendars: async () => ({ ok: true as const, calendars: [WORK], space: { can: true, made: null }, proposeTo: [DNA_PROPOSE_TO[0]], issuer: MASTER }), mintKey: async (m: unknown) => { asked.push(m); return { ok: true as const, secret: "ikie_hk_x", space: { id: "sp", name: "fresh" } }; } };
+    const setup = { ...fakeIkie([WORK]).port, calendars: async () => ({ ok: true as const, calendars: [WORK], space: { can: true, made: null }, proposeTo: [NEURON_PROPOSE_TO[0]], issuer: MASTER }), mintKey: async (m: unknown) => { asked.push(m); return { ok: true as const, secret: "ikie_hk_x", space: { id: "sp", name: "fresh" } }; } };
     expect(await mintRepoKey(ikieAdmin(setup), "fresh", Date.now(), true)).toEqual({ ok: true, secret: "ikie_hk_x", space: { id: "sp", name: "fresh" } });
-    expect(asked[0]).toMatchObject({ name: "fresh 원천 키", spaceName: "fresh", expiry: REPO_KEY_DAYS, calendars: [{ id: WORK.id, items: "write", docs: "write" }], space: { items: "write", docs: "write" }, docs: [{ id: DNA_PROPOSE_TO[0], access: "append" }, { id: DNA_FEEDBACK_INBOX, access: "append" }, { id: DNA_PROJECT_LIST, access: "read" }, ...GLOBALS.map((id) => ({ id, access: "read" }))] });
+    expect(asked[0]).toMatchObject({ name: "fresh 원천 키", spaceName: "fresh", expiry: REPO_KEY_DAYS, calendars: [{ id: WORK.id, items: "write", docs: "write" }], space: { items: "write", docs: "write" }, docs: [{ id: NEURON_PROPOSE_TO[0], access: "append" }, { id: NEURON_FEEDBACK_INBOX, access: "append" }, { id: NEURON_PROJECT_LIST, access: "read" }, ...GLOBALS.map((id) => ({ id, access: "read" }))] });
     expect(GLOBALS.length).toBe(3);
     const ikie = fakeIkie([WORK], undefined, undefined);
     const r = await makeProjectHome(ikieAdmin(ikie.port), "fresh", ikie.at, { space: { id: "sp", name: "fresh" } }, true);
@@ -207,7 +207,7 @@ describe("dna init + ikie(원천 키가 있을 때)", () => {
     const none = fakeIkie([WORK], undefined, { can: true, made: null }, []);
     expect(await makeProjectHome(ikieAdmin(none.port), "fresh", none.at, undefined, true)).toMatchObject({ ok: false, error: expect.stringContaining("제안") });
     expect(none.made).toEqual([]);
-    const bySpace = fakeIkie([WORK], undefined, { can: true, made: null }, [DNA_PROPOSE_TO[1]]);
+    const bySpace = fakeIkie([WORK], undefined, { can: true, made: null }, [NEURON_PROPOSE_TO[1]]);
     expect((await makeProjectHome(ikieAdmin(bySpace.port), "fresh", bySpace.at, undefined, true)).ok).toBe(true);
   });
   it("사람이 앱에서 만든 공간 하나에 쓰기를 준 키(공간 만들기 없이)로 init하면 그 공간에 세운다", async () => {

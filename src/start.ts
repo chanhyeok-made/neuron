@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { DNA_CLI } from "./contracts/cli-name";
+import { NEURON_CLI } from "./contracts/cli-name";
 import { makeHome, UNSET_TOPICS } from "./home-new";
 
 /**
@@ -50,7 +50,7 @@ export const startProjectDir = (cwd: string, isPlace: boolean, home: string): st
 export async function runStart(args: StartArgs): Promise<never> {
   const { name, json } = args;
   const stop = (error: string): never => { writeSync(2, `${json ? JSON.stringify({ ok: false, error }) : error}\n`); process.exit(1); };
-  const usage = `쓰는 법: neuron start <이름> [--notion <Notion 쪽 주소>] [--at <폴더>] [--json](세운 저장소에서는 ${DNA_CLI} start …)`;
+  const usage = `쓰는 법: neuron start <이름> [--notion <Notion 쪽 주소>] [--at <폴더>] [--json](세운 저장소에서는 ${NEURON_CLI} start …)`;
   if (!name) return stop(usage);
   if (!startNameOk(name)) return stop(`이름은 영문 소문자·숫자·-로 40자까지 써요(받은 것 "${name}"). ${usage}`);
   const dir = resolve(args.at ?? join(homedir(), ".neuron", name));

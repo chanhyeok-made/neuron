@@ -1,7 +1,7 @@
 /**
  * Notion 원천 종류(구현 예)의 시험: 가짜 Notion(이 파일의 HTTP 서버, Notion API 2022-06-28의 쓰는 길만)에 대고 파일·SQL과 같은 원천 계약·프로젝트 DB 계약을 돌린다.
  * 가짜는 목록을 3개씩만 줘(진짜는 100개) 넘기기 길도 탄다. 잠금(덧붙인 줄의 차례)·고유 칸 겹침을 읽을 때 알아채기·오래된 잠금 걷기·공유 안 된 쪽도 본다.
- * 진짜 Notion에 대는 걸음(새 집·init·check·prepare·boot)은 작업 문서 5f330787에 남긴다. 동시 쓰기 재기는 DNA_NOTION_LIVE_PAGE(쪽 id)·DNA_NOTION_KEY를 줄 때만
+ * 진짜 Notion에 대는 걸음(새 집·init·check·prepare·boot)은 작업 문서 5f330787에 남긴다. 동시 쓰기 재기는 NEURON_NOTION_LIVE_PAGE(쪽 id)·DNA_NOTION_KEY를 줄 때만
  * 진짜 Notion에 붙어 돈다(그 쪽 아래에 재기 문서가 남는다). 주지 않으면 바깥에 닿지 않는다
  * @intent rule:dna.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
@@ -297,14 +297,14 @@ describe("Notion 원천(가짜 Notion)", () => {
   });
 });
 
-// 진짜 Notion으로 동시 쓰기 재기: DNA_NOTION_LIVE_PAGE(쪽 id·주소)와 DNA_NOTION_KEY를 주면 P개 프로세스(DNA_NOTION_LIVE_P, 기본 5)가
-// 같은 글에 K번씩(DNA_NOTION_LIVE_K, 기본 4) 덧붙이고 같은 고유 값 행을 하나씩 더한다. 걸린 때·실패·HTTP 답 수를 내고(console), 잃은 줄·겹친 줄·겹친 고유 행이 0인지 본다.
-// 기다림은 DNA_NOTION_LIVE_WAIT_MS(기본 원천 길과 같은 30초). 잰 수는 docs/new-org.md 4장(2026-11-20 처음 잼, 대화 76bf7680a066959c2b71)
-const LIVE = process.env.DNA_NOTION_LIVE_PAGE && process.env.DNA_NOTION_KEY ? { origin: notionOriginOf(process.env.DNA_NOTION_LIVE_PAGE), key: process.env.DNA_NOTION_KEY } : null;
+// 진짜 Notion으로 동시 쓰기 재기: NEURON_NOTION_LIVE_PAGE(쪽 id·주소)와 DNA_NOTION_KEY를 주면 P개 프로세스(NEURON_NOTION_LIVE_P, 기본 5)가
+// 같은 글에 K번씩(NEURON_NOTION_LIVE_K, 기본 4) 덧붙이고 같은 고유 값 행을 하나씩 더한다. 걸린 때·실패·HTTP 답 수를 내고(console), 잃은 줄·겹친 줄·겹친 고유 행이 0인지 본다.
+// 기다림은 NEURON_NOTION_LIVE_WAIT_MS(기본 원천 길과 같은 30초). 잰 수는 docs/new-org.md 4장(2026-11-20 처음 잼, 대화 76bf7680a066959c2b71)
+const LIVE = process.env.NEURON_NOTION_LIVE_PAGE && process.env.DNA_NOTION_KEY ? { origin: notionOriginOf(process.env.NEURON_NOTION_LIVE_PAGE), key: process.env.DNA_NOTION_KEY } : null;
 describe.runIf(LIVE)("Notion 원천(진짜 Notion, 동시 쓰기 재기)", () => {
   it("여러 프로세스가 같은 글에 덧붙이고 같은 고유 값을 넣어도 잃은 줄·겹친 줄·겹친 고유 행이 없다 @intent principle:data.no-loss@2", async () => {
-    const P = Number(process.env.DNA_NOTION_LIVE_P ?? 5), K = Number(process.env.DNA_NOTION_LIVE_K ?? 4), WAIT = Number(process.env.DNA_NOTION_LIVE_WAIT_MS ?? 30_000);
-    if (!LIVE!.origin) throw new Error("DNA_NOTION_LIVE_PAGE가 Notion 쪽 id·주소가 아니에요");
+    const P = Number(process.env.NEURON_NOTION_LIVE_P ?? 5), K = Number(process.env.NEURON_NOTION_LIVE_K ?? 4), WAIT = Number(process.env.NEURON_NOTION_LIVE_WAIT_MS ?? 30_000);
+    if (!LIVE!.origin) throw new Error("NEURON_NOTION_LIVE_PAGE가 Notion 쪽 id·주소가 아니에요");
     const at = { where: LIVE!.origin, key: LIVE!.key, conf: {} };
     const must = async (c: Record<string, unknown> & { op: string }) => { const r = await NOTION_SOURCE.wire.send(at, c, 120_000); if (r.error) throw new Error(r.error); return r.json as { id: string }; };
     const top = await must({ op: "addDoc", parent: null, title: `동시 쓰기 재기 ${new Date().toISOString()} P${P} K${K}`, body: "" });

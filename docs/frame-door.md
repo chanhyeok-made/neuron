@@ -41,7 +41,7 @@
 
 ### 선언과 의도 계산
 
-- `AgentId`, `DnaConfig`, `DocSourceConfig` — 저장소가 적는 선언의 모양이에요. 에이전트 어댑터 id는 조립이 정해요(닫힌 목록이 없어요).
+- `AgentId`, `NeuronConfig`, `DocSourceConfig` — 저장소가 적는 선언의 모양이에요. 에이전트 어댑터 id는 조립이 정해요(닫힌 목록이 없어요).
 - `intent` — 의도 계산이에요. 다른 도구(코드 그래프 등)도 불러요. 끼울 자리가 아니라 틀이 바깥에 내는 계산이고, 아래 이름들이 그 안에 있어요.
 - `intent.IntentConfig`, `intent.DEFAULT_CODE_EXTS` — 의도 원천과 표시를 찾을 곳의 설정이에요.
 - `intent.parseIntents`, `intent.withoutIntents`, `intent.intentsOf`, `intent.intentsOfRows`, `intent.RowLike`, `intent.RowIntent` — 원천 글과 원천 행에서 의도를 읽어요.
@@ -104,7 +104,7 @@
 - `hoistFree` — 옮긴 훅 명령에서 건너뛰기 앞머리를 떼요. 하네스 표 한 줄의 `bare`가 이것이에요.
 - `HARNESS_ENV`, `ToolKind`, `TurnLog` — 하네스가 저를 밝히는 환경 변수, 도구 갈래, 차례 기록이에요.
 - `PLACE_DIR` — 자리 폴더(`.neuron`)예요. 하네스·작업 기록 구현이 세션 자리 파일(훅 표·훅 묶음)을 이 아래에 둬요.
-- `PRODUCT` — 제품 이름(`neuron`)이에요. 사람·에이전트에게 보이는 글귀는 이름을 적지 않고 이것으로 불러요(정본 `src/contracts/dna-package.json`).
+- `PRODUCT` — 제품 이름(`neuron`)이에요. 사람·에이전트에게 보이는 글귀는 이름을 적지 않고 이것으로 불러요(정본 `src/contracts/neuron-package.json`).
 - `Harness`, `HARNESS_ID` — 하네스 id와 그 모양이에요. 세션 설정과 재기 사건은 모양만 보고, 있는지는 깐 하네스 표가 정해요.
 - `HarnessRuntime`, `HarnessTable` — 깐 하네스 표의 한 줄과 표예요. 줄은 id, 훅 번역(사실 읽기·출력 짓기), 시작 훅 증거를 내는지, 세션 id와 클라우드를 알리는 환경 변수예요. 입구 스크립트에 그대로 실려요.
 - `AgentAdapter`, `AgentSetup`, `Section`, `PathRule`, `renderSections`, `FileEdit` — 지시 글과 설정 파일을 짓는 계약이에요.
@@ -112,7 +112,8 @@
 - `MANAGED`, `settingsHooks`, `hookRoot`, `HookEntry`, `HookShape` — 훅 표를 하네스 설정의 훅 칸으로 바꾸는 받침이에요.
 - `HOOK_FILE`, `DispatchTable`, `DISPATCH_TIMEOUT`, `splitManaged`, `pickHooks`, `mergeHookOutputs`, `blockOf`, `hookIdOf`, `HOOK_ENDS_ENV`, `HOOK_ENDS_KEY`, `hookEndsOf` — 훅 디스패처의 받침이에요. 표 나누기, 고르기, 결과 합치기, 훅 이름이에요. `DISPATCH_TIMEOUT`은 dna가 하네스에 다는 훅 줄(디스패처 한 줄)의 한도예요. 한 때에 차례로 도는 훅들의 한도 합이 이것을 넘으면 세우기가 실패해요. `HOOK_ENDS_ENV`, `HOOK_ENDS_KEY`, `hookEndsOf`는 자리 입구가 디스패처에게 안의 훅마다의 끝을 받는 표시·칸·읽기예요. 디스패처를 거친 훅도 하나하나의 끝 코드로 시작 훅 증거를 가르게 해요.
 - `CROSS_PLACE_MODES` — 남의 자리에서도 도는 훅의 문 목록이에요.
-- `DNA_CLI` — 훅과 지시 글이 부르는 dna 명령이에요.
+- `NEURON_CLI` — 훅과 지시 글이 부르는 neuron 명령이에요.
+- `DnaConfig`, `DNA_CLI` — `NeuronConfig`와 `NEURON_CLI`의 옛 이름이에요. 2027-01-31에 걷으니 새 이름을 써요.
 - `INSTRUCTIONS_BLOCK`, `retireInstructions`, `sharedSectionsOf`, `ignoreSessionFiles` — 세션 파일의 받침이에요. 커밋한 지시 파일 걷기, 세션 폴더의 칸, 커밋하지 않기예요.
 - `loadedFrom`, `alwaysLoaded` — 하네스가 세션마다 읽는 글을 모아요.
 - `skillPlacement` — 스킬을 하네스의 폴더에 두는 받침이에요.

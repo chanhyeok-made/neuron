@@ -1,5 +1,5 @@
 /** 파일 고치기 한 건과 계획: 지금 글 → 바랄 글(순수). 계획은 견주기만 하고 쓰기는 쓰임새가 포트로 한다 */
-import { DNA_STAMP, sameUnstamped, stampText } from "./stamp";
+import { NEURON_STAMP, sameUnstamped, stampText } from "./stamp";
 import { declarationIn } from "../../contracts/declaration";
 
 /**
@@ -53,7 +53,7 @@ export function planEdits(edits: readonly FileEdit[], current: (path: string) =>
   }
   return order.flatMap((path) => {
     const s = state.get(path)!;
-    if (s.text !== null && s.text.includes(DNA_STAMP)) { const t = stampText(s.text, version); s.text = s.before !== null && sameUnstamped(s.before, t) ? s.before : t; }
+    if (s.text !== null && s.text.includes(NEURON_STAMP)) { const t = stampText(s.text, version); s.text = s.before !== null && sameUnstamped(s.before, t) ? s.before : t; }
     if (s.text === s.before) return [];
     const kind = s.text === null ? "delete" : s.before === null ? "create" : "update";
     return [{ path, by: [...new Set(s.by)], what: s.what, kind, drift: s.drift, executable: s.executable, text: s.text ?? "", before: s.before }];

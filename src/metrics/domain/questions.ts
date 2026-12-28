@@ -4,7 +4,7 @@
  * @intent principle:code.policy-as-data@1 principle:code.ports-adapters@1
  */
 import { RULE_ID } from "./event";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 export type QuestionArgs = { days: number; rule?: string };
 export type Question = { id: string; title: string; needsRule?: boolean; columns: readonly string[] };

@@ -1,25 +1,25 @@
 /** 자리의 원천을 neuron에 들이기: 무엇을 어떤 모양으로는 선언에서, 못 읽으면 쓰지 않고, 메모리는 메모리 길 먼저, 다시 돌리면 쓰기 0 @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1 */
 import { describe, expect, it } from "vitest";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { type ItemOut, MEMORY_ITEM_KIND } from "../domain/neuron-rows";
 import { MODULES } from "../modules";
 import { snapshotOf } from "../../intent/format";
 import { BUNDLED_DIR, bundledCovers, GLOBAL_DOCS, META_DOC, ORG_RULE_DOCS } from "../modules/intent";
 import type { DocSource, NeuronStore } from "../ports";
 import type { SourceStore } from "../domain/source-schema";
-import { DNA_PROJECT_LIST } from "../../contracts/org";
+import { NEURON_PROJECT_LIST } from "../../contracts/org";
 import { renderSync, syncParts } from "./render-sync";
 
 const source = { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" };
-const config = (over: Partial<NonNullable<DnaConfig["intent"]>> = {}, rest: Partial<DnaConfig> = {}): DnaConfig => ({
+const config = (over: Partial<NonNullable<NeuronConfig["intent"]>> = {}, rest: Partial<NeuronConfig> = {}): NeuronConfig => ({
   project: { name: "x" },
   intent: { source, dir: "intents", code: { roots: ["src"], test: "\\.test\\.ts$" }, docs: [{ topic: "rules", doc: "r1" }, { topic: "ctx", doc: "c1", layer: "context" }], home: "h1", changelog: "ch1", ...over },
   ...rest,
-}) as DnaConfig;
+}) as NeuronConfig;
 
 describe("syncParts", () => {
   it("선언 → 들일 문서와 모양: 주인 아닌 전역 문서(메타·조직 규칙)는 빼고, 맥락 층은 행, .dna는 doc", () => {
-    const c = config({}, { session: { memory: { doc: "m1" } }, products: { table: "p1" }, permissions: { doc: "pm1" }, worklog: { docs: { id: "w1" } }, feedback: { inbox: "f1" } } as Partial<DnaConfig>);
+    const c = config({}, { session: { memory: { doc: "m1" } }, products: { table: "p1" }, permissions: { doc: "pm1" }, worklog: { docs: { id: "w1" } }, feedback: { inbox: "f1" } } as Partial<NeuronConfig>);
     expect(syncParts(c)).toEqual([
       { doc: "r1", kind: "intent" }, { doc: "c1", kind: "row" }, { doc: "h1", kind: "doc" }, { doc: "ch1", kind: "change" },
       { doc: "m1", kind: "memory" }, { doc: "p1", kind: "product" }, { doc: "pm1", kind: "permission" }, { doc: "w1", kind: "row" }, { doc: "f1", kind: "row" },
@@ -42,7 +42,7 @@ describe("syncParts", () => {
   });
   it("그리기가 원천에서 읽는 문서(모듈의 wants, 꾸러미 사본으로 도는 전역 문서는 빼고)는 모두 들인다", () => {
     const shelves = [{ id: "s", name: "선반", docs: [{ topic: "sr", doc: "sr1", layer: "rule" as const }], memory: "sm1", lines: [] }];
-    const c = config({ shelves, space: "sp" }, { session: { memory: { doc: "m1" } }, products: { table: "p1" }, permissions: { doc: "pm1" }, worklog: { docs: { name: "w", id: "w1" } }, feedback: { inbox: "f1" } } as Partial<DnaConfig>);
+    const c = config({ shelves, space: "sp" }, { session: { memory: { doc: "m1" } }, products: { table: "p1" }, permissions: { doc: "pm1" }, worklog: { docs: { name: "w", id: "w1" } }, feedback: { inbox: "f1" } } as Partial<NeuronConfig>);
     const wants = MODULES.filter((m) => m.enabled(c) && m.wants).flatMap((m) => m.wants!(c).docs ?? []);
     const drawn = new Set(wants.flatMap((d) => d.ids.filter((id) => !d.spare?.includes(id))));
     expect(drawn.size).toBeGreaterThan(9);
@@ -50,9 +50,9 @@ describe("syncParts", () => {
     expect([...drawn].filter((id) => !synced.has(id))).toEqual([]);
   });
   it("조직 규칙의 주인 자리만 dna 집의 프로젝트 목록을 행으로 들인다(제보 6b5ecd35)", () => {
-    expect(syncParts(config()).some((p) => p.doc === DNA_PROJECT_LIST)).toBe(false);
+    expect(syncParts(config()).some((p) => p.doc === NEURON_PROJECT_LIST)).toBe(false);
     if (!ORG_RULE_DOCS.length) return;
-    expect(syncParts(config({ owns: [ORG_RULE_DOCS[0]!.topic] }))).toContainEqual({ doc: DNA_PROJECT_LIST, kind: "row" });
+    expect(syncParts(config({ owns: [ORG_RULE_DOCS[0]!.topic] }))).toContainEqual({ doc: NEURON_PROJECT_LIST, kind: "row" });
   });
   it("같은 문서가 두 모양으로 선언되면 고르지 않고 멈춘다", () => {
     expect(() => syncParts(config({ changelog: "h1" }))).toThrow("h1가 doc와 change 두 모양");
@@ -84,7 +84,7 @@ const docs: Record<string, object> = {
 const read: DocSource = { read: async (id) => (docs[id] ? { ok: true, ...docs[id] } : { ok: false, error: "404" }) } as DocSource;
 /** 꾸러미가 모든 전역 문서의 사본을 싣는다(우리 조직 꼴) */
 const copies = (p: string) => { const g = GLOBAL_DOCS.find((x) => p === `${BUNDLED_DIR}/${x.topic}.md`); return g ? snapshotOf(g.doc, 1, "사본") : null; };
-const small = config({ docs: [{ topic: "rules", doc: "r1" }], changelog: undefined }, { session: { memory: { doc: "m1" } } } as Partial<DnaConfig>);
+const small = config({ docs: [{ topic: "rules", doc: "r1" }], changelog: undefined }, { session: { memory: { doc: "m1" } } } as Partial<NeuronConfig>);
 
 describe("renderSync", () => {
   it("하나라도 못 읽으면 아무것도 쓰지 않고 못 읽은 목록을 준다", async () => {
@@ -113,7 +113,7 @@ describe("renderSync", () => {
       { id: "wa", title: "가", body: "", revision: 1, values: rel(to) },
       { id: "wb", title: "나", body: "", revision: 1, values: {} },
     ] });
-    const c = config({ docs: [], changelog: undefined }, { worklog: { docs: { id: "w1" } } } as Partial<DnaConfig>);
+    const c = config({ docs: [], changelog: undefined }, { worklog: { docs: { id: "w1" } } } as Partial<NeuronConfig>);
     const at = (w1: object): DocSource => ({ read: async (id: string) => (id === "w1" ? { ok: true, ...w1 } : docs[id] ? { ok: true, ...docs[id] } : { ok: false, error: "404" }) }) as DocSource;
     const { s, log } = store();
     await renderSync(c, at(w(["wb"])), s, copies);
@@ -130,7 +130,7 @@ describe("renderSync", () => {
     const asked: string[] = [];
     const neuron: DocSource = { read: async (id: string) => (asked.push(`neuron ${id}`), { ok: false, error: "없어요" }) } as DocSource;
     const declared: DocSource = { read: async (id: string) => (asked.push(`declared ${id}`), id === "p1" ? { ok: true, title: "목록", revision: 1, body: "", fields: [], rows: [{ id: "pr1", title: "dna", body: "", revision: 1, values: {} }] } : { ok: true, title: "옛 글", revision: 9, body: "덮으면 안 돼요" }) } as DocSource;
-    const c = config({ docs: [{ topic: "rules", doc: "r1" }], changelog: undefined }, { session: { memory: { doc: "m1" } }, worklog: { docs: { id: "p1" } } } as Partial<DnaConfig>);
+    const c = config({ docs: [{ topic: "rules", doc: "r1" }], changelog: undefined }, { session: { memory: { doc: "m1" } }, worklog: { docs: { id: "p1" } } } as Partial<NeuronConfig>);
     expect(await renderSync(c, neuron, s, copies, declared)).toMatchObject({ ok: true, parts: 1 });
     // 위 문서가 없는 머리(r1·h1·m1)는 위를 잃었나 보려고 읽기만 한다(선언의 원천도 위가 없어 쓰지 않는다)
     expect(asked).toEqual(["declared r1", "declared h1", "declared m1", "declared p1"]);
@@ -163,13 +163,13 @@ describe("renderSync", () => {
     const { s, items, log } = store();
     const c = config({ docs: [], changelog: undefined, owns: [ORG_RULE_DOCS[0]!.topic] });
     // 선반(sh1)과 그 부분만 빼고 모두 neuron에 있다: 목록은 neuron에서 읽는다
-    for (const id of [ORG_RULE_DOCS[0]!.doc, "h1", DNA_PROJECT_LIST]) items.set(id, { id, kind: "doc", line: id, body: {} });
+    for (const id of [ORG_RULE_DOCS[0]!.doc, "h1", NEURON_PROJECT_LIST]) items.set(id, { id, kind: "doc", line: id, body: {} });
     const list = { ok: true, title: "목록", revision: 1, body: "", fields: [], rows: [
       { id: "sr", title: "자리 배움", body: "", revision: 1, values: { ".dna": " sh1 ", "종류": "선반" } },
       { id: "pr", title: "dna", body: "", revision: 1, values: { ".dna": "h1" } },
     ] };
     const asked: string[] = [];
-    const neuron: DocSource = { read: async (id: string) => (asked.push(`neuron ${id}`), id === DNA_PROJECT_LIST ? list : { ok: false, error: "없어요" }) } as DocSource;
+    const neuron: DocSource = { read: async (id: string) => (asked.push(`neuron ${id}`), id === NEURON_PROJECT_LIST ? list : { ok: false, error: "없어요" }) } as DocSource;
     const declaredDocs: Record<string, object> = {
       sh1: { title: ".dna", revision: 1, body: "" },
       sm: { title: "메모리", revision: 1, body: "", fields: [], rows: [] },
@@ -178,7 +178,7 @@ describe("renderSync", () => {
     const declared: DocSource = { read: async (id: string) => (asked.push(`declared ${id}`), declaredDocs[id] ? { ok: true, ...declaredDocs[id] } : { ok: false, error: "부르면 안 돼요" }) } as DocSource;
     const shelfAt = (home: string) => ({ parts: async () => ({ ok: true, parts: home === "sh1" ? [{ part: "memory", ref: "sm", topic: "memory", name: "메모리" }, { part: "context", ref: "sc", topic: "context", name: "맥락" }] : [], loose: [] }) }) as unknown as SourceStore;
     expect(await renderSync(c, neuron, s, copies, declared, shelfAt)).toMatchObject({ ok: true, parts: 3 });
-    expect(asked.sort()).toEqual([`neuron ${DNA_PROJECT_LIST}`, "declared sc", "declared sh1", "declared sm"].sort());
+    expect(asked.sort()).toEqual([`neuron ${NEURON_PROJECT_LIST}`, "declared sc", "declared sh1", "declared sm"].sort());
     expect(log).toContain("memory sm");
     expect(items.get("sh1")?.kind).toBe("doc");
     expect(items.get("sc")?.kind).toBe("row");

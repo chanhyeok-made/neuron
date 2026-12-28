@@ -1,5 +1,5 @@
 /** check에서 파일 맞추기 말고 더 보는 것(켜졌을 때만): 검사 목록 하나. 결과는 층과 상관없는 지적 한 모양이라 검사 문(gate)이 한 번 거른다 */
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import type { Ports } from "../ports";
 import type { Finding, FindingBody } from "../../contracts/layer";
 import { type Channel, contextFindings, DEFAULT_CONTEXT_BUDGET, hookContextOf } from "../domain/context";
@@ -11,11 +11,11 @@ import { SESSION_FILE, sessionMaxOf } from "../modules/session";
 import { worklogStartHook } from "../modules/worklog";
 import { checkIntents, INTENT_PROBLEM_RULE, intentGraph, intentRuleOf } from "./intent";
 import { globHits } from "../domain/glob";
-import { dnaCopies, leftCopyLists } from "../domain/copy";
+import { neuronCopies, leftCopyLists } from "../domain/copy";
 import { guardProblem, guardRefs } from "../../intent/guard";
 import { ALWAYS_RULES_MAX } from "../domain/context";
 import { RECHECK_FILE, readRechecks, recheckFindings } from "../domain/recheck";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
 import { legacyShapes } from "../domain/legacy";
 import { untilFindings, untilMarks } from "../domain/until";
@@ -26,7 +26,7 @@ import type { ProjectParts } from "../domain/source-schema";
 import { CONTEXT_LAYER, type ContextBundle, listedIds } from "../domain/context-bundle";
 import { HOOKS_LAYER } from "../domain/judges";
 import type { Hook } from "../domain/setup";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 검사가 보는 것 가운데 원천에서 미리 읽어 둔 것: 원천의 사실(2층), 세울 맥락 묶음(3층) */
 /** found: 프로젝트 DB에서 읽은 부분(SourceStore.parts, 못 읽었으면 없다) */
@@ -34,12 +34,12 @@ export type CheckSeen = { /** 오늘(YYYY-MM-DD, 날짜를 보는 검사): 없�
 /**
  * 검사 하나: 어느 층의 검사인지, 선언으로 켜는지, 보고 지적을 낸다. 모든 검사가 contracts/layer의 Finding 한 모양을 낸다(구성도 문서 14df4ee6 7절 4a)
  */
-export type Check = { id: string; layer: string; enabled(c: DnaConfig, seen: CheckSeen): boolean; run(c: DnaConfig, p: Ports, seen: CheckSeen): { summary: string; findings: readonly FindingBody[] } };
+export type Check = { id: string; layer: string; enabled(c: NeuronConfig, seen: CheckSeen): boolean; run(c: NeuronConfig, p: Ports, seen: CheckSeen): { summary: string; findings: readonly FindingBody[] } };
 /** 검사 하나의 결과: 검사 id(by)·층·요약·지적 */
 export type Report = { by: string; layer: string; summary: string; findings: readonly Finding[] };
 
 /** 하네스마다 세션을 열 때 읽는 통로: 무엇을 읽는지는 어댑터가 알고(channels), 여기선 모듈이 시작 훅으로 넣는 글만 모아 넘긴다 */
-export function channelsOf(c: DnaConfig, read: (path: string) => string | null, list: (dir: string) => readonly string[] = () => []): { agent: string; channels: Channel[]; maxBytes?: number }[] {
+export function channelsOf(c: NeuronConfig, read: (path: string) => string | null, list: (dir: string) => readonly string[] = () => []): { agent: string; channels: Channel[]; maxBytes?: number }[] {
   const start = worklogStartHook(c);
   const hooks = [...(start ? [start] : []), ...(c.context?.sessionHooks ?? [])];
   const hookText = hooks.flatMap((path) => { const t = read(path); return t === null ? [] : [{ path, text: hookContextOf(t) }]; });
@@ -68,7 +68,7 @@ export const CHECKS: readonly Check[] = [
     enabled: () => true,
     run(_c, p) {
       const edited = p.files.list(".").filter((path) => path.endsWith(".md")).filter((path) => { const t = p.files.read(path); return !!t?.startsWith("<!-- 원천 문서 ") && handEdited(t); });
-      return { summary: `손으로 고친 사본 ${edited.length}개`, findings: edited.map((path) => ({ level: "error" as const, say: `${path}: ${PRODUCT}이 원천에서 만든 사본인데 글이 머리 줄의 지문과 달라요(손으로 고쳤어요)`, fix: `손 고침은 되돌리고(git checkout), 바꿀 것은 원천에서 고친 뒤 \`${DNA_CLI} apply\`로 가져와요`, rule: "principle:meta.one-source", key: `copies:${path}` })) };
+      return { summary: `손으로 고친 사본 ${edited.length}개`, findings: edited.map((path) => ({ level: "error" as const, say: `${path}: ${PRODUCT}이 원천에서 만든 사본인데 글이 머리 줄의 지문과 달라요(손으로 고쳤어요)`, fix: `손 고침은 되돌리고(git checkout), 바꿀 것은 원천에서 고친 뒤 \`${NEURON_CLI} apply\`로 가져와요`, rule: "principle:meta.one-source", key: `copies:${path}` })) };
     },
   },
   {
@@ -77,9 +77,9 @@ export const CHECKS: readonly Check[] = [
     layer: "project",
     enabled: () => true,
     run(_c, p, seen) {
-      // dna가 만든 사본의 지울 날은 dna의 것이라 이 저장소에서 막지 않는다(domain/copy dnaCopies)
+      // dna가 만든 사본의 지울 날은 dna의 것이라 이 저장소에서 막지 않는다(domain/copy neuronCopies)
       const all = p.files.list("."), read = (path: string) => p.files.read(path);
-      const copies = dnaCopies(all, read);
+      const copies = neuronCopies(all, read);
       const found = untilMarks(all.filter((f) => !copies.has(f)), read);
       return { summary: `지울 날 표시 ${found.marks.length}곳`, findings: untilFindings(found, seen.today ?? new Date().toISOString().slice(0, 10)) };
     },
@@ -245,7 +245,7 @@ export const CHECKS: readonly Check[] = [
  * 켠 검사를 모두 돌려 검사마다 지적을 낸다(층을 붙여). 막을지는 여기서 정하지 않는다: 검사 문(gate)이 기준선과 함께 한 번 정한다
  * @intent principle:code.one-implementation@1 rule:dna.checks-guard@1
  */
-export function runChecks(c: DnaConfig, p: Ports, seen: CheckSeen): Report[] {
+export function runChecks(c: NeuronConfig, p: Ports, seen: CheckSeen): Report[] {
   return CHECKS.filter((x) => x.enabled(c, seen)).map((x) => {
     const r = x.run(c, p, seen);
     return { by: x.id, layer: x.layer, summary: r.summary, findings: r.findings.map((f) => ({ layer: x.layer, ...f })) };

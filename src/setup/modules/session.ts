@@ -10,9 +10,9 @@ import { isSourceRef } from "../../contracts/source";
 import { DECLARATION_FILES, DECLARATION_LABEL } from "../../contracts/declaration";
 import { ignoreSessionFiles } from "../domain/session-files";
 import { bundleBasis, bundleProblems, DREAM_FOLD_MAX, DREAM_MAX, DREAM_WHY, dreamQueue, dreamSize, foldDue, foldedIds, foldHints, isBundle, liveMemory, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_FOLD_AT, MEMORY_KINDS, MEMORY_MAX, MEMORY_SCHEMA, MEMORY_STATES, membersOf, memoryAddedAt, memoryDate, memoryFieldsOf, memoryFreshness, memoryIndex, memoryLine, memoryRowsOf, REMEMBER_MAX, rowTag, sameFact, similarFact } from "../../contracts/memory";
-import { type DnaConfig, MEMORY_MIRRORS, mirrorsMemory } from "../domain/config";
+import { type NeuronConfig, MEMORY_MIRRORS, mirrorsMemory } from "../domain/config";
 import type { ExecutionBinding, Facts } from "../domain/facts";
-import type { DnaModule, Need } from "../domain/module";
+import type { NeuronModule, Need } from "../domain/module";
 import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
 import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, TAKE_NEW_ENV, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, keyProbeFunctions, keyProbeRuntime, SESSION_CONFIG_NOW_RUNTIME, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
@@ -20,12 +20,12 @@ import { CLAUDE_EVENTS, HOOK_BUDGET_ENV, HOOK_DEADLINE_ENV, HOOK_IO_FUNCTIONS } 
 import { HARNESS_ENV, harnessOf } from "../../contracts/harness";
 import { notDatabase, shapeNeeds } from "../domain/source-shape";
 import { PART_SCHEMAS } from "../domain/source-schema";
-import { DNA_NAMES, missingDna, staleDna } from "../domain/update";
+import { NEURON_NAMES, missingNeuron, staleNeuron } from "../domain/update";
 import { LAUNCHER_FILE, SESSION_LAUNCHER_FILE } from "../domain/pin";
 import { injectedCandidates, openedFolder, envCandidates, folderCandidates, sessionConfigCandidates, loadsHere, openedState, placeOf, pickProject, sessionContext, sessionStateName } from "../../session/domain/verdicts";
 import { DEVICE_KEY_COMMAND, PROJECT_ENV, SESSION_DIR } from "../domain/agent-cli";
 import { SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { ORG } from "../../contracts/org";
 import { drawRuntime, neuronDrawConf, sourceSecretOf } from "../domain/neuron-draw";
 import { type BoxHome, OPEN_PROPOSAL } from "../domain/source-config";
@@ -34,7 +34,7 @@ import { KEY_IDS_ENV, keyIdOf } from "../../contracts/key-ids";
 import { callTrailSay, drawFallbackOf, drawFellSay, drawPlan, memoryCopyName, memoryCopyOf, MEMORY_WAIT_MS, NEURON_READ_MS, passingFailure } from "../domain/session-start";
 import { agoOf, BLOCKED_LOG, blockedLine, SNAPSHOT_DIR, snapshotSeed } from "../domain/source-snapshot";
 import { PLACE_DIR } from "../../contracts/place";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 export { MEMORY_MAX, REMEMBER_MAX } from "../../contracts/memory";
 export const SESSION_FILE = `${PLACE_DIR}/session/session.mjs`;
@@ -44,9 +44,9 @@ export const BRIEF_MAX = 2_000;
 export const MIGRATE_COMMAND = `node ${SESSION_FILE} migrate`;
 export const SESSION_MAX = MEMORY_MAX + BRIEF_MAX + 200;
 /** 이 선언에서 세션을 열 때 넣는 글의 상한: 켠 것(메모리·지금 판)만 센다(지금 판이 없는데 그 몫까지 세면 지시 글 크기가 부풀어 빚이 된다, 2026-11-03 한 소비 저장소) */
-export const sessionMaxOf = (s: NonNullable<DnaConfig["session"]>) => (s.memory ? MEMORY_MAX : 0) + (s.brief ? BRIEF_MAX : 0) + 200;
+export const sessionMaxOf = (s: NonNullable<NeuronConfig["session"]>) => (s.memory ? MEMORY_MAX : 0) + (s.brief ? BRIEF_MAX : 0) + 200;
 /** 이미 dna를 쓰는 저장소에 세션 잇기를 켜는 명령 */
-export const SESSION_INIT_COMMAND = `${DNA_CLI} session init`;
+export const SESSION_INIT_COMMAND = `${NEURON_CLI} session init`;
 export const REMEMBER_COMMAND = `node ${SESSION_FILE} remember "<한 줄>"`;
 /** 사실 여럿을 묶음 한 줄로 접는 명령(사실은 그대로 쓰는 중) */
 export const BUNDLE_COMMAND = `node ${SESSION_FILE} bundle "<요약 한 줄>" <사실 id>…`;
@@ -72,7 +72,7 @@ export function memoryNeeds(doc: string, f: Facts): Need[] {
   return out;
 }
 
-export const sessionModule: DnaModule = {
+export const sessionModule: NeuronModule = {
   id: "session",
   enabled: (c) => !!c.session,
   checks: (c) => [...(c.session?.memory ? [{ id: "session.start-memory", title: "시작 글에 프로젝트 메모리", probe: "boot" as const, perHarness: true, expect: `## 프로젝트 메모리(${c.session.memory.doc})` }] : []), ...hookChecks(sessionHooks(c))],
@@ -129,7 +129,7 @@ export function proposalsAsk(kind: string | undefined, home: BoxHome = ORG.home)
   return { ref: box.ref, part: box.part, open: box.part ? OPEN_PROPOSAL : null };
 }
 
-export function sessionScript(c: DnaConfig, place?: string, execution?: ExecutionBinding): string {
+export function sessionScript(c: NeuronConfig, place?: string, execution?: ExecutionBinding): string {
   const s = c.intent!.source;
   // 키의 이름을 묻는 길은 선언의 원천 종류가 고른다(모르는 종류는 멈춘다)
   const keyAsk = sources().keyProbeOf(s.kind);
@@ -140,7 +140,7 @@ export function sessionScript(c: DnaConfig, place?: string, execution?: Executio
   const probe = c.intent!.docs?.[0]?.doc ?? null;
   const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, draw: neuronDrawConf(ORG.neuron, assembly().phone.env) };
   return `#!/usr/bin/env node
-// ${PRODUCT}이 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${DNA_CLI} apply\`
+// ${PRODUCT}이 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${NEURON_CLI} apply\`
 // start(Claude SessionStart 훅): 원천에서 프로젝트 메모리 색인과 지금 판을 받아 넣는다. 못 받으면 까닭 한 줄을 넣고 세션은 막지 않는다
 // remember [--replaces <행 id>] [--distinct] "<한 줄>": 메모리에 사실 한 줄(행 하나)을 더한다. 같은 사실이 있으면 더하지 않고, 닮은 사실이 있으면 묻는다(--distinct면 다른 사실로 더한다)(상한과 상관없이 쌓는다: 넘침은 싣는 때에 자르고 빚으로 알린다)
 // list: 쓰는 중인 색인을 자르지 않고 다 본다 · remember --in <묶음 id> "<한 줄>": 더한 사실을 그 묶음에 넣는다 · bundle "<요약>" <사실 id>…: 사실 여럿을 묶음 한 줄로 접는다(사실은 그대로) · bundle <묶음 id> [--add <id>…] [--remove <id>…] [--title "<요약>"]
@@ -154,8 +154,8 @@ const Clock = globalThis['Date'];
 const C = ${JSON.stringify(conf)};
 const MEMORY_FIELDS = ${JSON.stringify(MEMORY_FIELDS)}, MEMORY_STATES = ${JSON.stringify(MEMORY_STATES)}, MEMORY_CHECKS = ${JSON.stringify(MEMORY_CHECKS)}, MEMORY_KINDS = ${JSON.stringify(MEMORY_KINDS)}, MEMORY_SCHEMA = ${JSON.stringify(MEMORY_SCHEMA)};
 const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
-${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, NEURON_READ_MS, DNA_NAMES })}
-${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleDna, missingDna, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
+${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, NEURON_READ_MS, NEURON_NAMES })}
+${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleNeuron, missingNeuron, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 // 키: 환경 변수, 없으면 이 기기의 키 파일(사람 기기에서 연 세션: Claude·Codex), 둘 다 없으면 키 없이(클라우드면 네트워크 시크릿이 붙인다)
 const { readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
@@ -221,28 +221,28 @@ async function inboxBlocked() {
   return keyProbe.nameOfAnswer(me.json) ?? "이름 모름";
 }
 // 이 기기의 ${PRODUCT}이 기본 가지보다 낮나(사람 기기만: 클라우드는 늘 새로 받는다). 기본 가지를 짧게 받아(5초) 그 package.json이 건 판과 깔린 판을 맞댄다. git이 없거나 못 받으면 조용히 넘긴다(세션을 막지 않는다)
-// 걸린 ${PRODUCT} 꾸러미가 이 기기에 없으면 그 판: 클라우드에서도 본다(설정 스크립트가 깔지 않으면 ${DNA_CLI}가 조용히 안 돌았다, 2026-11-06)
+// 걸린 ${PRODUCT} 꾸러미가 이 기기에 없으면 그 판: 클라우드에서도 본다(설정 스크립트가 깔지 않으면 ${NEURON_CLI}가 조용히 안 돌았다, 2026-11-06)
 // 실행기(${LAUNCHER_FILE})가 있는 자리는 실행기가 판을 받아 띄우니 깔지 않아도 되고 낮아도 된다(도식 7c, 2026-11-08 Mac 자리의 세션이 0.97.0이 낮다고 잘못 알림)
 // 깔린 ${PRODUCT}을 맞대는 두 검사(없음·낮음)가 함께 쓰는 한 곳: 실행기가 있는 자리면 깔린 꾸러미는 쓰이지 않아 맞댈 것이 없다(null)
-async function installedDna() {
+async function installedNeuron() {
   const { fileURLToPath } = await import("node:url");
   const root = ${place ? JSON.stringify(place + "/") : 'fileURLToPath(new URL("../..", import.meta.url))'};
   try { readFileSync(root + "${LAUNCHER_FILE}", "utf8"); return null; } catch {}
   let installed = null;
-  for (const name of DNA_NAMES) { try { installed = JSON.parse(readFileSync(root + "node_modules/" + name + "/package.json", "utf8")).version; break; } catch {} }
+  for (const name of NEURON_NAMES) { try { installed = JSON.parse(readFileSync(root + "node_modules/" + name + "/package.json", "utf8")).version; break; } catch {} }
   return { root, installed };
 }
-async function dnaAbsent() {
-  const local = await installedDna();
+async function neuronAbsent() {
+  const local = await installedNeuron();
   if (!local) return null;
   const { root, installed } = local;
   let pkg = null;
   try { pkg = readFileSync(root + "package.json", "utf8"); } catch {}
-  return missingDna(installed, pkg);
+  return missingNeuron(installed, pkg);
 }
-async function dnaBehind() {
+async function neuronBehind() {
   if (cloud) return null;
-  const local = await installedDna();
+  const local = await installedNeuron();
   if (!local) return null;
   const { root, installed } = local;
   const { execFile } = await import("node:child_process");
@@ -250,7 +250,7 @@ async function dnaBehind() {
   if ((await git(["rev-parse", "--show-toplevel"], 2000)) === null) return null;
   const base = (await git(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], 2000)) || "origin/main";
   await git(["fetch", "--quiet", "origin", base.slice(base.indexOf("/") + 1)], 5000);
-  const s = staleDna(installed, await git(["show", base + ":package.json"], 2000));
+  const s = staleNeuron(installed, await git(["show", base + ":package.json"], 2000));
   return s ? { ...s, base } : null;
 }
 // 원천에 쓰는 길: 조직에 neuron이 있으면(C.draw) 정본인 neuron에만 쓴다(확인표나 NEURON_KEY). 그 길이 없으면 선언의 원천으로 돌아가지 않고 실패한다(rule:org.source-in-neuron).
@@ -441,14 +441,14 @@ const notOwner = (cmd) => "이 세션은 " + C.project + "가 아닌 프로젝�
  * @intent principle:code.contain-failure@1
  */
 const settled = (f) => Promise.resolve().then(f).then((v) => ({ v }), (e) => ({ e: e instanceof Error ? e.message : String(e) }));
-const stopped = (what, e) => "세션 잇기: " + what + "을(를) 싣다 멈췄어요(" + e + "). 나머지는 실었어요. 다시 나면 ${DNA_CLI} feedback으로 알려요";
+const stopped = (what, e) => "세션 잇기: " + what + "을(를) 싣다 멈췄어요(" + e + "). 나머지는 실었어요. 다시 나면 ${NEURON_CLI} feedback으로 알려요";
 async function start() {
   if (!(await sessionOwnsHere())) return;
   const parts = [];
   // 부분들(메모리·제안함·판)은 함께 받는다: 차례로 받으면 앞 부분이 느릴 때 뒤 부분은 기한이 다 돼 묻지도 못했다. 싣는 차례는 그대로다(부분마다 자리 하나)
   const slots = [];
   const within = (what, f) => { const out = []; slots.push(out); return settled(() => f(out)).then((r) => { if (r.e !== undefined) out.push(stopped(what, r.e)); }); };
-  const missing = settled(keyMissing), blocked = settled(inboxBlocked), behind = settled(dnaBehind);
+  const missing = settled(keyMissing), blocked = settled(inboxBlocked), behind = settled(neuronBehind);
   const jobs = [];
   if (C.memory) jobs.push(within("프로젝트 메모리", async (parts) => {
     // 문서와 모든 쪽을 한 기한 안에서만 기다린다(쪽이 늘어도 기다림은 늘지 않는다). 원천이 잠깐 답하지 않으면 이 기기의 사본을 언제 것인지 밝혀 싣는다(domain/session-start)
@@ -488,7 +488,7 @@ async function start() {
     const r = P ? await call(q, C.draw ? { w: P } : {}) : { error: C.proposals.part ? NO_DRAW : "제안함이 선언의 원천 캘린더에만 있어 neuron에서 읽지 못해요" };
     const open = r.error ? null : C.proposals.part ? P.rowsOf(r.json) : wire.openOf(r.json);
     if (!open) parts.push("${PRODUCT} 제안함: 열린 제안을 읽지 못했어요(" + why(r.error ?? "답의 모양이 달라요") + ")");
-    else if (open.length) parts.push("## ${PRODUCT} 제안함\\n\\n열린 제안 " + open.length + "개예요(이식한 저장소가 낸 전역 문서 고침): ${DNA_CLI} propose list로 보고, 받으면 사람 허락을 받아 ${DNA_CLI} intent add|edit로 원천을 바꾼 뒤 propose close로 닫아요(받지 않으면 까닭을 적어 닫아요).");
+    else if (open.length) parts.push("## ${PRODUCT} 제안함\\n\\n열린 제안 " + open.length + "개예요(이식한 저장소가 낸 전역 문서 고침): ${NEURON_CLI} propose list로 보고, 받으면 사람 허락을 받아 ${NEURON_CLI} intent add|edit로 원천을 바꾼 뒤 propose close로 닫아요(받지 않으면 까닭을 적어 닫아요).");
   }));
   if (C.brief) jobs.push(within("지금 판", async (parts) => {
     const b = await get(wire.briefCall(C.brief.path));
@@ -501,10 +501,10 @@ async function start() {
   if (m0.v) parts.push("세션 잇기: " + m0.v);
   const keyName = m0.v ? null : b0.v;
   if (keyName) parts.push("세션 잇기: 이 세션 환경이 원천에 붙이는 키(" + keyName + ")로는 이 저장소 제보함(" + C.inbox + ")에 쓸 수 없어요. 이 세션에선 제보가 막혀요. 사람에게 한 번 말해요: 이 저장소의 키가 아니면 이 프로젝트의 클라우드 환경이 다른 저장소의 키를 붙이는 거예요(이 저장소 키를 붙인 환경으로 바꿔요), 이 저장소 키면 그 키 권한에 제보함 쓰기를 더해요. 다른 키로 돌아 내지 않아요.");
-  const a0 = await settled(dnaAbsent);
+  const a0 = await settled(neuronAbsent);
   if (a0.e !== undefined) parts.push(stopped("${PRODUCT} 깔림 확인", a0.e));
   const absent = a0.v;
-  if (absent) parts.push("${PRODUCT} 판: 이 저장소가 건 ${PRODUCT}(" + absent + ")가 이 기기에 깔리지 않았어요. ${DNA_CLI}(apply·check·feedback·propose)가 안 돌아요. npm ci로 깔아요(비공개 레지스트리 키가 있어야 해요). 클라우드 세션이면 사람에게 한 번 말해요: 이 저장소 클라우드 환경의 설정 스크립트에 npm ci를 더해요.");
+  if (absent) parts.push("${PRODUCT} 판: 이 저장소가 건 ${PRODUCT}(" + absent + ")가 이 기기에 깔리지 않았어요. ${NEURON_CLI}(apply·check·feedback·propose)가 안 돌아요. npm ci로 깔아요(비공개 레지스트리 키가 있어야 해요). 클라우드 세션이면 사람에게 한 번 말해요: 이 저장소 클라우드 환경의 설정 스크립트에 npm ci를 더해요.");
   const old = absent ? null : d0.v;
   if (old) parts.push("${PRODUCT} 판: 이 기기에 깔린 ${PRODUCT}(" + old.have + ")가 기본 가지(" + old.base + ")가 건 판(" + old.want + ")보다 낮아요. 낮은 판에선 새 판의 훅·키 파일 같은 길이 없어 막힐 수 있어요. 지금 가지가 이미 합친 가지면 기본 가지로 옮겨 받고, 아니면 기본 가지를 합친 뒤 npm ci로 새 판을 깔아요.");
   if (parts.length) stdout.write(H.outputOf("session-start", { kind: "context", text: parts.join("\\n\\n") }) ?? "");
@@ -803,7 +803,7 @@ async function dream(args) {
     + "- 묶음: 안의 사실을 위처럼 고친 뒤 " + S + " bundle <묶음 id> --title \\"<맞춘 요약>\\"로 요약을 맞춰요(빠질 사실은 --remove).\\n"
     + "- 묶지 않은 사실: 주제가 맞는 묶음이 있으면 " + S + " bundle <묶음 id> --add <행 id>, 같은 주제의 묶지 않은 사실이 여럿이면 " + S + " bundle \\"<요약 한 줄>\\" <행 id>…로 새 묶음을 만들어요. 색인을 작게 두는 것도 꿈꾸기 몫이에요.\\n"
     // 채우기(설계 문서 694c2a01 5절): 메모리에만 두면 상한에 밀려 빠지는 배움을 선반으로 건진다. 남에게 쓸모 있나는 딱 갈리지 않아 고르기는 돌아보기 세션이 한다
-    + "- 남에게도 쓸 배움: 이 저장소를 모르는 에이전트가 같은 증상을 겪거나 같은 것을 지을 때도 쓸모 있는 사실이면 ${DNA_CLI} learn add \\"<무엇>\\" --open \\"<열 때: 증상 / 짓는 일>\\" --tags <낱말,…> --basis \\"<원래 근거>, 메모리 <행 id>\\"로 선반에 올리고(낱말은 ${DNA_CLI} learn words), 이 프로젝트의 지금 상태로 남길 것이 없으면 " + S + " forget <행 id>로 메모리에서 내려요. 선반이 없으면 건너뛰어요.\\n");
+    + "- 남에게도 쓸 배움: 이 저장소를 모르는 에이전트가 같은 증상을 겪거나 같은 것을 지을 때도 쓸모 있는 사실이면 ${NEURON_CLI} learn add \\"<무엇>\\" --open \\"<열 때: 증상 / 짓는 일>\\" --tags <낱말,…> --basis \\"<원래 근거>, 메모리 <행 id>\\"로 선반에 올리고(낱말은 ${NEURON_CLI} learn words), 이 프로젝트의 지금 상태로 남길 것이 없으면 " + S + " forget <행 id>로 메모리에서 내려요. 선반이 없으면 건너뛰어요.\\n");
 }
 /** 대조해 맞은 사실을 확인함으로: 근거와 확인한 날(오늘)을 적는다. 날짜 칸(사실이 맞던 날)은 그대로 둔다(묶음의 낡은 요약 판정을 흔들지 않는다) */
 async function confirm(args) {
@@ -893,7 +893,7 @@ else fail("명령: start | remember [--replaces <행 id>] [--in <묶음 id>] [--
  * 번호 책 세션(NPC)과 같은 명령(memory context·end)이라 세션마다 다른 길이 없다
  * @intent concept:context@1 principle:code.one-implementation@1
  */
-function sessionHooks(c: DnaConfig): Hook[] {
+function sessionHooks(c: NeuronConfig): Hook[] {
   const s = c.session!;
   const context = s.memory ? `${SESSION_LAUNCHER_FILE} memory %s --book ${s.memory.doc}` : null;
   return [{ by: "session", judge: "memory" as const, event: "session-start" as const, run: `${SESSION_FILE} start`, timeoutSec: 15 }, ...(s.memory ? [...(mirrorsMemory(c) ? [{ by: "session", judge: "memory" as const, event: "after-edit" as const, run: `${SESSION_FILE} mirror`, timeoutSec: 15, needs: ["edits", "memory"] as const }] : []), { by: "session", judge: "memory" as const, event: "stop" as const, run: `${SESSION_FILE} fold`, timeoutSec: 15 },

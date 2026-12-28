@@ -5,12 +5,12 @@
  * @intent principle:meta.one-source@3 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
 import { COPY_LIST, copyDirs, copyFiles, copyListOf, copyProblems, listedCopies } from "../domain/copy";
-import type { DnaModule, Need } from "../domain/module";
-import { PRODUCT } from "../../contracts/dna-package";
+import type { NeuronModule, Need } from "../domain/module";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 const dirOf = (d: string) => d.replace(/\/+$/, "");
 
-export const copyModule: DnaModule = {
+export const copyModule: NeuronModule = {
   id: "copy",
   enabled: (c) => !!c.copy,
   problems: (c) => copyProblems(c.copy!),

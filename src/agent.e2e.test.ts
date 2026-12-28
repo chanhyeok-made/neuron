@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { basename, dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AGENT_FILE, AGENT_MODES, agentCallsIn, HOOK_MODES, OLD_AGENT_FILES } from "./setup/domain/agent-cli";
-import type { DnaConfig } from "./setup/domain/config";
+import type { NeuronConfig } from "./setup/domain/config";
 import { defineConfig } from "./__fixtures__/example-assembly";
 import { HOIST_SKIP } from "./setup/domain/hook-settings";
 import { HOOK_DEADLINE_ENV, HOOK_RESERVE_MS } from "./setup/domain/hook-io";
@@ -67,7 +67,7 @@ function codexTrustFixture(dir: string) {
 
 /** 재기는 코드에 둔 재기 싱크 주소로 간다: 세운 뒤 디스크에 쓸 때 이 주소만 기기 안의 가짜 싱크로 바꾼다 */
 const PH = METRIC_SINK.host!;
-const configOf = (host: string | null, more: Partial<DnaConfig> = {}) =>
+const configOf = (host: string | null, more: Partial<NeuronConfig> = {}) =>
   defineConfig({
     ...more,
     project: more.project ?? { name: "demo" },
@@ -94,7 +94,7 @@ async function fakeSink(): Promise<{ host: string; got: Sent[]; close: () => voi
 }
 
 /** 빈 저장소에 세우고 디스크에 쓴다(node_modules 없이). 예전 입구가 있던 저장소면 지워지는지도 본다 */
-async function repoOf(host: string | null, before: Record<string, string> = {}, more: Partial<DnaConfig> = {}, keep: { neuron?: boolean } = {}) {
+async function repoOf(host: string | null, before: Record<string, string> = {}, more: Partial<NeuronConfig> = {}, keep: { neuron?: boolean } = {}) {
   const fs = memory({ ...before });
   const config = configOf(host, more);
   const { problems } = await applyProject(config, portsOf(fs));
@@ -965,18 +965,18 @@ process.exit(2);
   // pi 구현 예의 여정: pi를 끼운 조립에서만 돈다(조립에서 빼도 이 틀 시험은 고치지 않는다)
   it.skipIf(!harnessIds().includes("pi"))("pi(domain/harness/pi): 세션 설정이 pi를 정하면 install-hooks가 설정 폴더에 싣개 한 줄을, 기기 dna 자리에 확장 본문을 두고, pi가 그 싣개를 실어 세션을 열면 기기 디스패처로 돈 시작 훅이 증거를 낸다", async () => {
     const r = await repoOf(null);
-    const home = join(r.tmp, "pi-home"), piDir = join(r.tmp, "pi-agent"), dnaHome = join(r.tmp, "pi-dna");
+    const home = join(r.tmp, "pi-home"), piDir = join(r.tmp, "pi-agent"), neuronHome = join(r.tmp, "pi-dna");
     mkdirSync(home, { recursive: true });
-    const H = { HOME: home, DNA_HOME: dnaHome, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "pi" }) };
+    const H = { HOME: home, DNA_HOME: neuronHome, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "pi" }) };
     // 설정 폴더를 받지 못하면 짐작하지 않고(~/.pi/agent로 가지 않는다) 분명히 멈춘다
     const blind = await r.run(["install-hooks"], null, H);
     expect([blind.code, blind.err.includes("PI_CODING_AGENT_DIR"), existsSync(join(home, ".pi"))]).toEqual([1, true, false]);
     expect((await r.run(["install-hooks"], null, { ...H, PI_CODING_AGENT_DIR: piDir })).code).toBe(0);
     // 싣개(.js: pi는 .js·.ts만 찾는다)는 install-hooks 때 풀린 본문의 절대 경로 한 줄, 본문은 디스패처와 node의 절대 경로를 품는다
-    const loader = join(piDir, "extensions", "dna.js"), body = join(dnaHome, "pi-extension.mjs");
+    const loader = join(piDir, "extensions", "dna.js"), body = join(neuronHome, "pi-extension.mjs");
     expect(readFileSync(loader, "utf8")).toContain(`export { default } from ${JSON.stringify(body)};`);
     const script = readFileSync(body, "utf8");
-    expect([script.includes(JSON.stringify(join(dnaHome, "dispatch.mjs"))), script.includes("__DNA_")]).toEqual([true, false]);
+    expect([script.includes(JSON.stringify(join(neuronHome, "dispatch.mjs"))), script.includes("__DNA_")]).toEqual([true, false]);
     // pi 대신 싣개를 실어 세션 시작을 쏘는 작은 몸(pi 1.5.2가 확장에 주는 on·sendMessage와 ctx의 모양)
     const proofAt = join(r.tmp, "pi-seat", "start.json");
     const driver = join(r.tmp, "pi-driver.mjs");
@@ -986,7 +986,7 @@ process.exit(2);
       `await h.session_start({ reason: "startup" }, { cwd: ${JSON.stringify(r.root)}, sessionManager: { getSessionId: () => "pi-proof", getSessionFile: () => undefined }, ui: { notify() {} } });`,
       `process.stdout.write(JSON.stringify({ events: Object.keys(h).sort(), sent }));`,
     ].join("\n"));
-    const start = (more: Record<string, string>) => spawnSync(process.execPath, [driver], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, DNA_HOME: dnaHome, ...more }, encoding: "utf8" });
+    const start = (more: Record<string, string>) => spawnSync(process.execPath, [driver], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, DNA_HOME: neuronHome, ...more }, encoding: "utf8" });
     const ok = start({ [START_PROOF_ENV]: proofAt });
     expect(ok.status, ok.stderr).toBe(0);
     const got = JSON.parse(ok.stdout) as { events: string[]; sent: { customType: string; content: string }[] };
@@ -1017,9 +1017,9 @@ process.exit(2);
   it.skipIf(!harnessIds().includes("grok"))("grok(domain/harness/grok): 세션 설정이 grok을 정하면 install-hooks가 설정 폴더 hooks/dna.json에 디스패처 줄을, 일터에 .grok/rules 링크와 exclude 줄을 두고, 시작 훅이 돌면 증거와 시작 글 파일을 낸다", async () => {
     const r = await repoOf(null);
     expect(spawnSync("git", ["init", "-q"], { cwd: r.root }).status).toBe(0);
-    const home = join(r.tmp, "grok-home"), grokDir = join(r.tmp, "grok"), dnaHome = join(r.tmp, "grok-dna");
+    const home = join(r.tmp, "grok-home"), grokDir = join(r.tmp, "grok"), neuronHome = join(r.tmp, "grok-dna");
     mkdirSync(home, { recursive: true });
-    const H = { HOME: home, DNA_HOME: dnaHome, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "grok" }) };
+    const H = { HOME: home, DNA_HOME: neuronHome, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "grok" }) };
     // 설정 폴더(GROK_HOME)를 받지 못하면 짐작하지 않고(~/.grok로 가지 않는다) 분명히 멈춘다
     const blind = await r.run(["install-hooks"], null, H);
     expect([blind.code, blind.err.includes("GROK_HOME"), existsSync(join(home, ".grok"))]).toEqual([1, true, false]);
@@ -1034,7 +1034,7 @@ process.exit(2);
     // 기다리는 줄만(Grok은 async를 무시한다), 한도는 적어서(기본 5초)
     const user = JSON.parse(readFileSync(join(grokDir, "hooks", "dna.json"), "utf8")) as { hooks: Record<string, { hooks: { command: string; async?: boolean; timeout?: number }[] }[]> };
     expect(Object.keys(user.hooks).sort()).toEqual(["PostToolUse", "PreToolUse", "SessionStart", "Stop", "UserPromptSubmit"]);
-    expect(Object.values(user.hooks).flat().flatMap((g) => g.hooks).every((h) => !h.async && typeof h.timeout === "number" && h.command.includes(join(dnaHome, "dispatch.mjs")))).toBe(true);
+    expect(Object.values(user.hooks).flat().flatMap((g) => g.hooks).every((h) => !h.async && typeof h.timeout === "number" && h.command.includes(join(neuronHome, "dispatch.mjs")))).toBe(true);
     // 지시 글은 자리 폴더 파일을 가리키는 링크로, 링크는 exclude에만 적는다(.gitignore에 걸리면 Grok이 읽지 않는다)
     const rules = join(r.root, ".grok", "rules", "dna.md");
     expect(readFileSync(rules, "utf8")).toContain("# demo");
@@ -1049,7 +1049,7 @@ process.exit(2);
     withHook.hooks.SessionStart = [...(withHook.hooks.SessionStart ?? []), { hooks: [{ type: "command", command: `${HOIST_SKIP}echo 메모리`, timeout: 5 }] }];
     writeFileSync(table, JSON.stringify(withHook));
     const proofAt = join(r.tmp, "grok-seat", "start.json");
-    const fire = spawnSync("sh", ["-c", user.hooks.SessionStart![0]!.hooks[0]!.command], { cwd: r.root, input: JSON.stringify({ hook_event_name: "SessionStart", source: "startup", session_id: "grok-proof", cwd: r.root }), env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, DNA_HOME: dnaHome, CLAUDE_PROJECT_DIR: r.root, [START_PROOF_ENV]: proofAt }, encoding: "utf8" });
+    const fire = spawnSync("sh", ["-c", user.hooks.SessionStart![0]!.hooks[0]!.command], { cwd: r.root, input: JSON.stringify({ hook_event_name: "SessionStart", source: "startup", session_id: "grok-proof", cwd: r.root }), env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, DNA_HOME: neuronHome, CLAUDE_PROJECT_DIR: r.root, [START_PROOF_ENV]: proofAt }, encoding: "utf8" });
     expect(fire.status, fire.stderr).toBe(0);
     expect(startProofRead(readFileSync(proofAt, "utf8"))).toMatchObject({ format: START_PROOF_FORMAT, place: realpathSync(r.root), harness: "grok", source: "startup", session: "grok-proof", hooks: 1 });
     expect(readFileSync(join(r.root, ".grok", "rules", "dna-start.md"), "utf8")).toContain("메모리");
@@ -1060,9 +1060,9 @@ process.exit(2);
   it.skipIf(!harnessIds().includes("gemini"))("gemini(domain/harness/gemini): 세션 설정이 gemini를 정하면 install-hooks가 설정 뿌리의 .gemini/settings.json에 Gemini 때 이름으로 디스패처 줄과 지시 글 이름을 두고, 시작 훅이 돌면 증거와 시작 글을, 고치기 전 때는 Claude 모양 때로 옮겨 돌린다", async () => {
     const r = await repoOf(null);
     expect(spawnSync("git", ["init", "-q"], { cwd: r.root }).status).toBe(0);
-    const home = join(r.tmp, "gemini-home"), cliHome = join(r.tmp, "gemini"), dnaHome = join(r.tmp, "gemini-dna");
+    const home = join(r.tmp, "gemini-home"), cliHome = join(r.tmp, "gemini"), neuronHome = join(r.tmp, "gemini-dna");
     mkdirSync(home, { recursive: true });
-    const H = { HOME: home, DNA_HOME: dnaHome, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "gemini" }) };
+    const H = { HOME: home, DNA_HOME: neuronHome, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "gemini" }) };
     // 설정 뿌리(GEMINI_CLI_HOME)를 받지 못하면 짐작하지 않고(홈으로 가지 않는다) 분명히 멈춘다
     const blind = await r.run(["install-hooks"], null, H);
     expect([blind.code, blind.err.includes("GEMINI_CLI_HOME"), existsSync(join(home, ".gemini"))]).toEqual([1, true, false]);
@@ -1083,7 +1083,7 @@ process.exit(2);
     expect(Object.keys(user.hooks).sort()).toEqual(["AfterAgent", "AfterTool", "BeforeAgent", "BeforeTool", "SessionStart"]);
     expect(user.hooks.BeforeTool![0]!.hooks[0]!.command).toBe("mine");
     // 기다리는 줄만(Gemini에는 async가 없다), 한도는 ms로
-    const dna = Object.values(user.hooks).flat().flatMap((g) => g.hooks).filter((h) => h.command.includes(join(dnaHome, "dispatch.mjs")));
+    const dna = Object.values(user.hooks).flat().flatMap((g) => g.hooks).filter((h) => h.command.includes(join(neuronHome, "dispatch.mjs")));
     expect([dna.length, dna.every((h) => !h.async && (h.timeout ?? 0) >= 1000)]).toEqual([5, true]);
     expect(readFileSync(join(r.root, ".neuron", "gemini-rules.md"), "utf8")).toContain("# demo");
     // 다시 올려도 같다
@@ -1095,7 +1095,7 @@ process.exit(2);
     withHook.hooks.SessionStart = [...(withHook.hooks.SessionStart ?? []), { hooks: [{ type: "command", command: `${HOIST_SKIP}echo 메모리`, timeout: 5 }] }];
     withHook.hooks.PreToolUse = [{ matcher: "write_file|replace", hooks: [{ type: "command", command: `${HOIST_SKIP}cat >/dev/null; echo '{"decision":"block","reason":"막음"}'`, timeout: 5 }] }];
     writeFileSync(table, JSON.stringify(withHook));
-    const fire = (line: G, input: object, extra: Record<string, string> = {}) => spawnSync("sh", ["-c", line.hooks.find((h) => h.command.includes("dispatch.mjs"))!.command], { cwd: r.root, input: JSON.stringify({ cwd: r.root, session_id: "gemini-proof", ...input }), env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, DNA_HOME: dnaHome, CLAUDE_PROJECT_DIR: r.root, ...extra }, encoding: "utf8" });
+    const fire = (line: G, input: object, extra: Record<string, string> = {}) => spawnSync("sh", ["-c", line.hooks.find((h) => h.command.includes("dispatch.mjs"))!.command], { cwd: r.root, input: JSON.stringify({ cwd: r.root, session_id: "gemini-proof", ...input }), env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, DNA_HOME: neuronHome, CLAUDE_PROJECT_DIR: r.root, ...extra }, encoding: "utf8" });
     const proofAt = join(r.tmp, "gemini-seat", "start.json");
     const start = fire(user.hooks.SessionStart![0]!, { hook_event_name: "SessionStart", source: "startup" }, { [START_PROOF_ENV]: proofAt });
     expect(start.status, start.stderr).toBe(0);
@@ -1158,7 +1158,7 @@ process.exit(2);
   });
 
   it("닿는 시험 알리기: 검사 바닥을 선언한 저장소는 시험 명령 대신 검사 바닥 한 문을 알린다", async () => {
-    const r = await repoOf(null, {}, { floor: { checks: { tests: { run: "npx vitest run", paths: ["src/**"] } } } } as Partial<DnaConfig>);
+    const r = await repoOf(null, {}, { floor: { checks: { tests: { run: "npx vitest run", paths: ["src/**"] } } } } as Partial<NeuronConfig>);
     writeFileSync(join(r.root, "src", "a.ts"), "export const a = 1;");
     writeFileSync(join(r.root, "src", "a.test.ts"), "");
     spawnSync("git", ["init", "-q"], { cwd: r.root });

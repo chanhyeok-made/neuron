@@ -1,11 +1,11 @@
 /** 제보 모듈: 받는 함을 지시 글 한 구간으로 알리고, 함 id 모양만 본다 */
 import { describe, expect, it } from "vitest";
-import type { DnaConfig } from "../domain/config";
-import { DNA_FEEDBACK_INBOX } from "../../contracts/org";
+import type { NeuronConfig } from "../domain/config";
+import { NEURON_FEEDBACK_INBOX } from "../../contracts/org";
 import { FEEDBACK_COMMAND, feedbackModule } from "./feedback";
 
 const INBOX = "9148730e-fd74-4b9e-9cb5-ba83d6d55969";
-const base: DnaConfig = { project: { name: "svc" } };
+const base: NeuronConfig = { project: { name: "svc" } };
 
 describe("제보 모듈", () => {
   it("선언에 feedback이 있을 때만 켜지고, 함 id가 원천 자리 id 모양이 아니면 알린다", () => {
@@ -23,7 +23,7 @@ describe("제보 모듈", () => {
     expect(s.body).toContain(`svc에 들어온 제보`);
     // dna 자체의 문제는 dna 제보함으로(이식한 저장소만, dna 자신의 함이면 같은 곳이라 싣지 않는다)
     expect(s.body).toContain("--to dna");
-    const own = feedbackModule.contribute({ ...base, feedback: { inbox: DNA_FEEDBACK_INBOX } }, {} as never).setup!.sections![0]!;
+    const own = feedbackModule.contribute({ ...base, feedback: { inbox: NEURON_FEEDBACK_INBOX } }, {} as never).setup!.sections![0]!;
     expect(own.body).not.toContain("--to dna");
   });
   it("함의 칸을 명세와 견준다: 선택지가 다르면 알리고, 맞으면 조용하다", async () => {

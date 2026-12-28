@@ -5,4 +5,4 @@
  * (2026-10-19~11-18 사본이 바뀐 커밋 61개 가운데 34개가 cli.ts만, 조정 대화 fe13082b699a76347238 차례 14)
  */
 import { PLACE_MARKER } from "./place";
-export const DNA_CLI = `node ${PLACE_MARKER}`;
+export const NEURON_CLI = `node ${PLACE_MARKER}`;

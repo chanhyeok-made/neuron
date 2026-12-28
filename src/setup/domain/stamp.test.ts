@@ -1,9 +1,9 @@
 /** 만든 판 표시: 계획이 채우고, 판만 다르면 지난 글을 두고, 옛 판을 가른다 @intent principle:data.facts-only@3 */
 import { describe, expect, it } from "vitest";
 import { planEdits } from "./edit";
-import { DNA_STAMP, olderThan, sameUnstamped, stampedVersion, stampText } from "./stamp";
+import { NEURON_STAMP, olderThan, sameUnstamped, stampedVersion, stampText } from "./stamp";
 
-const HEAD = `# dna가 만든다${DNA_STAMP}. 고치지 말고\n`;
+const HEAD = `# dna가 만든다${NEURON_STAMP}. 고치지 말고\n`;
 const edit = (body: string) => [{ path: "w.yml", by: "ci", what: "w", next: () => HEAD + body }];
 
 describe("만든 판 표시", () => {

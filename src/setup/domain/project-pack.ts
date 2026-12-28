@@ -6,7 +6,7 @@
  */
 import { WAIVABLE_PARTS, type FoundPart, type PartId, type PartRef } from "../../contracts/source";
 import { declaredLayer } from "../../intent/layers";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import { hasOwnKey } from "../../contracts/own";
 import type { SessionWaive } from "../../contracts/session-config";
 
@@ -77,7 +77,7 @@ export function projectFromParts(all: readonly FoundPart[]): ProjectFromParts {
  * replaced: 선언이 같은 사본 이름·같은 층에 건 다른 문서. 원천의 부분이 이기고, 가려진 문서는 부르는 쪽이 알린다. 선언을 걷은 저장소의 옛 커밋에 선 일터는
  * 옛 문서를 걸고 있어, 겹침으로 멈추면 세션이 뜨지 못한다(2026-12-27, 전화 대화 1d9f9d5192b3b02bf813 차례 2). 층이 다르면 뜻을 모르니 그대로 두어 겹침 검사가 막는다
  */
-export function withProjectParts(c: DnaConfig, found: ProjectFromParts): { config: DnaConfig; stale: string[]; replaced: { topic: string; from: string; to: string }[] } {
+export function withProjectParts(c: NeuronConfig, found: ProjectFromParts): { config: NeuronConfig; stale: string[]; replaced: { topic: string; from: string; to: string }[] } {
   const stale: string[] = [];
   const intent = c.intent;
   if (!intent) return { config: c, stale, replaced: [] };
@@ -99,7 +99,7 @@ export function withProjectParts(c: DnaConfig, found: ProjectFromParts): { confi
   if (found.vault && c.vault) stale.push("vault");
   if (found.worklog && c.worklog?.docs) stale.push("worklog.docs");
   if (found.worklog?.tasks !== undefined && c.worklog?.tasks !== undefined) stale.push("worklog.tasks");
-  const config: DnaConfig = {
+  const config: NeuronConfig = {
     ...c,
     intent: { ...intent, docs: [...kept, ...found.docs], ...(owns.length ? { owns } : {}), ...(found.changelog ? { changelog: found.changelog } : {}) },
     ...(found.feedback ? { feedback: found.feedback } : {}),
@@ -119,7 +119,7 @@ export function withProjectParts(c: DnaConfig, found: ProjectFromParts): { confi
  * 옮기기(순수): 프로젝트 DB 안에 있는데 종류·사본 이름이 빈 자리(loose)를 선언이 건 대로 적을 것. 선언의 topic이 그대로 사본 이름이 되어 사본 파일이 바뀌지 않는다.
  * 선언이 모르는 자리는 짐작하지 않고 unknown으로 돌려준다(사람이 종류·이름을 적거나 .dna 밖으로 옮긴다)
  */
-export function claimsFromConfig(c: DnaConfig, loose: readonly PartRef[]): { claims: { ref: PartRef; part: PartId; topic: string }[]; unknown: PartRef[] } {
+export function claimsFromConfig(c: NeuronConfig, loose: readonly PartRef[]): { claims: { ref: PartRef; part: PartId; topic: string }[]; unknown: PartRef[] } {
   const i = c.intent;
   const declared = new Map<string, { part: PartId; topic: string }>();
   for (const d of i?.docs ?? []) {

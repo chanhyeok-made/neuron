@@ -6,7 +6,7 @@ import type { Harness } from "../../contracts/harness";
 import { gate } from "../domain/gate";
 import { ORG } from "../../contracts/org";
 import type { Finding } from "../../contracts/layer";
-import { configProblems, type DnaConfig } from "../domain/config";
+import { configProblems, type NeuronConfig } from "../domain/config";
 import { type Change, type FileEdit, planEdits } from "../domain/edit";
 import { loadedFrom } from "../domain/context";
 import { outsidePlace } from "../domain/session-files";
@@ -15,7 +15,7 @@ import { olderThan, stampedVersion } from "../domain/stamp";
 import { type ExecutionBinding, type Facts, productSpaceOf, type ReadCause, unreadable } from "../domain/facts";
 import { keyScopeSay } from "../domain/key-shape";
 import type { Section } from "../domain/setup";
-import { type DnaModule, type Need, needFindings } from "../domain/module";
+import { type NeuronModule, type Need, needFindings } from "../domain/module";
 import { MODULES } from "../modules";
 import { workToolOf } from "../modules/worklog";
 import type { Ports } from "../ports";
@@ -29,7 +29,7 @@ import { PLACE_DIR, PLACE_MARKER } from "../../contracts/place";
 
 export type PlanResult = { problems: string[]; /** 원천을 읽지 못해 아무것도 하지 않았다(키 없음·막힘, unreadable): 문이 실패시킨다 */ unread?: string[]; changes: Change[]; needs: Need[]; /** CI가 읽는 저장소 비밀 이름(dna secrets) */ secrets?: string[]; /** 커밋하지 않는 세션 자리(.gitignore에 둔 것): 예전에 커밋했으면 문이 git에서 뺀다 */ untrack?: string[] };
 
-export function problemsOf(c: DnaConfig, tools: readonly ToolSpec[], modules: readonly DnaModule[] = MODULES): string[] {
+export function problemsOf(c: NeuronConfig, tools: readonly ToolSpec[], modules: readonly NeuronModule[] = MODULES): string[] {
   const base = configProblems(c, tools.map((t) => t.id));
   return base.length ? base : modules.filter((m) => m.enabled(c)).flatMap((m) => m.problems?.(c, tools) ?? []);
 }
@@ -42,7 +42,7 @@ export type EditScope = "all" | "commit" | "session" | "package";
 const inScope = (scope: EditScope) => (e: FileEdit) => scope === "all" || (scope === "package" ? !!e.packaged : (scope === "session") === (e.at === "session"));
 /** 돌고 있는 dna 판(dna 모듈이 꾸러미의 package.json을 받았을 때만): 만든 판 표시를 채우고 옛 판이 만든 파일을 가른다 */
 const runningVersion = (f: Facts): string | null => manifestVersion(f.bundled?.["package.json"] ?? null);
-const planOf = (c: DnaConfig, p: Ports, f: Facts, scope: EditScope = "all", modules: readonly DnaModule[] = MODULES) => { const { edits, needs, secrets, setup } = compose(c, f, modules); return { changes: planEdits(edits.filter(inScope(scope)), (path) => p.files.read(path), runningVersion(f)), untrack: [...new Set(edits.flatMap((e) => e.ignores ?? []))].sort(), needs, secrets, context: setup.context ?? emptyBundle(), made: { hooks: setup.hooks, pathRules: setup.pathRules.length, permissions: !!setup.permissions, workTool: !!workToolOf(c), phone: !!ORG.phone } }; };
+const planOf = (c: NeuronConfig, p: Ports, f: Facts, scope: EditScope = "all", modules: readonly NeuronModule[] = MODULES) => { const { edits, needs, secrets, setup } = compose(c, f, modules); return { changes: planEdits(edits.filter(inScope(scope)), (path) => p.files.read(path), runningVersion(f)), untrack: [...new Set(edits.flatMap((e) => e.ignores ?? []))].sort(), needs, secrets, context: setup.context ?? emptyBundle(), made: { hooks: setup.hooks, pathRules: setup.pathRules.length, permissions: !!setup.permissions, workTool: !!workToolOf(c), phone: !!ORG.phone } }; };
 
 /** 바뀔 파일을 얹어 본 파일 읽기(쓰지 않는다): check가 세울 때 만드는 지시 글까지 읽고 재게 */
 export function overlaid(files: Ports["files"], changes: readonly Change[]): Ports["files"] {
@@ -74,7 +74,7 @@ export function captured(files: Ports["files"]): { files: Ports["files"]; writte
 }
 
 /** scope: 문이 정한다. dna 자리가 제 코드로 돌면 commit(세울 때 만드는 파일은 받은 꾸러미로 짓는 prepare 몫, cli.ts) */
-export async function planProject(c: DnaConfig, p: Ports, tools: readonly ToolSpec[] = [], scope: EditScope = "all"): Promise<PlanResult & { facts?: Facts; context?: ContextBundle; made?: CheckSeen["made"] }> {
+export async function planProject(c: NeuronConfig, p: Ports, tools: readonly ToolSpec[] = [], scope: EditScope = "all"): Promise<PlanResult & { facts?: Facts; context?: ContextBundle; made?: CheckSeen["made"] }> {
   const problems = problemsOf(c, tools);
   if (problems.length) return { problems, changes: [], needs: [] };
   const facts = await gatherFacts(c, p, MODULES, tools);
@@ -83,7 +83,7 @@ export async function planProject(c: DnaConfig, p: Ports, tools: readonly ToolSp
   return { problems, ...planOf(c, p, facts, scope), facts };
 }
 
-export async function applyProject(c: DnaConfig, p: Ports, tools: readonly ToolSpec[] = [], today = new Date().toISOString().slice(0, 10), scope: EditScope = "all"): Promise<PlanResult & { rechecks?: Omit<RecheckStep, "next"> }> {
+export async function applyProject(c: NeuronConfig, p: Ports, tools: readonly ToolSpec[] = [], today = new Date().toISOString().slice(0, 10), scope: EditScope = "all"): Promise<PlanResult & { rechecks?: Omit<RecheckStep, "next"> }> {
   const r = await planProject(c, p, tools, scope);
   if (r.problems.length || r.unread) return r;
   const before = intentsIn(c.intent, p.files);
@@ -96,7 +96,7 @@ export async function applyProject(c: DnaConfig, p: Ports, tools: readonly ToolS
 }
 
 /** apply 뒤 다시 볼 것 맞추기: 사본에서 판이 오른 의도를 가리키는 의도마다 하나씩 쌓고, 확인된 것은 닫는다(intent/recheck.ts) */
-function rechecksAfter(c: DnaConfig, p: Ports, before: ReturnType<typeof intentsIn>, today: string): (Omit<RecheckStep, "next"> & { change: Change }) | null {
+function rechecksAfter(c: NeuronConfig, p: Ports, before: ReturnType<typeof intentsIn>, today: string): (Omit<RecheckStep, "next"> & { change: Change }) | null {
   if (!c.intent) return null;
   const was = p.files.read(RECHECK_FILE);
   const step = nextRechecks(readRechecks(was), before, intentsIn(c.intent, p.files), today);
@@ -108,7 +108,7 @@ function rechecksAfter(c: DnaConfig, p: Ports, before: ReturnType<typeof intents
 }
 
 /** 검사 목록과 모듈 할 것을 한 모양(검사마다 지적)으로 */
-const verify = (c: DnaConfig, p: Ports, seen: CheckSeen, needs: readonly Need[]): Report[] => [...runChecks(c, p, seen), ...(needs.length ? [{ by: "needs", layer: "project", summary: `할 것 ${needs.length}개`, findings: needFindings(needs).map((f) => ({ layer: "project", ...f })) }] : [])];
+const verify = (c: NeuronConfig, p: Ports, seen: CheckSeen, needs: readonly Need[]): Report[] => [...runChecks(c, p, seen), ...(needs.length ? [{ by: "needs", layer: "project", summary: `할 것 ${needs.length}개`, findings: needFindings(needs).map((f) => ({ layer: "project", ...f })) }] : [])];
 
 /** 검사 하나가 검사 문을 지난 결과: 지적은 유예로 거른 것, ok는 그 가운데 오류가 없나 */
 export type GatedReport = Report & { ok: boolean };
@@ -122,7 +122,7 @@ export type CheckResult = PlanResult & { errors: Change[]; warnings: Change[]; r
  * 새 판은 새 판 받기 PR이 들여온다(2026-11-01 원칙 문서를 행으로 옮기자 이식한 저장소 PR이 모두 막힌 일)
  */
 /** found: 프로젝트 DB에서 읽은 부분(문이 SourceStore.parts로 읽어 준다, 못 읽었으면 없다) */
-export async function checkProject(c: DnaConfig, p: Ports, tools: readonly ToolSpec[] = [], today = new Date().toISOString().slice(0, 10), found?: ProjectParts): Promise<CheckResult> {
+export async function checkProject(c: NeuronConfig, p: Ports, tools: readonly ToolSpec[] = [], today = new Date().toISOString().slice(0, 10), found?: ProjectParts): Promise<CheckResult> {
   const problems = problemsOf(c, tools);
   if (problems.length) return { problems, changes: [], needs: [], errors: [], warnings: [], reports: [], findings: [], ok: false, graph: [] };
   const facts = await gatherFacts(c, p, MODULES, tools);
@@ -186,19 +186,19 @@ export type PrepareResult = {
  * 판정은 문 한 곳이고 모듈은 이미 선언한 wants만 낸다(모듈마다 실패를 따로 다루지 않는다, 9c9ab32c)
  * @intent principle:code.contain-failure@1
  */
-export function modulesWanting(c: DnaConfig, ids: readonly string[], modules: readonly DnaModule[] = MODULES): DnaModule[] {
+export function modulesWanting(c: NeuronConfig, ids: readonly string[], modules: readonly NeuronModule[] = MODULES): NeuronModule[] {
   const gone = new Set(ids);
   return modules.filter((m) => m.enabled(c) && (m.wants?.(c).docs ?? []).some((d) => d.ids.some((id) => gone.has(id) && !d.checkOnly?.includes(id))));
 }
 /** 빠진 몫을 알리는 지시 글 한 묶음(모듈이 아니라 문이 낸다): 맨 앞에 두어 세션이 규칙 일부가 없다는 것을 먼저 본다 */
-const droppedSection = (dropped: readonly DnaModule[], why: string): Section => ({ id: "dna-dropped", title: "빠진 몫(원천을 못 읽음)", body: `${dropped.length ? `원천을 못 읽어 이 몫을 빼고 세웠어요: ${dropped.map((m) => m.id).join(", ")}.` : "원천을 못 읽었어요(빠진 몫은 없어요)."} ${why}` });
-const noteModule = (section: Section): DnaModule => ({ id: "dna-dropped", enabled: () => true, contribute: () => ({ setup: { sections: [section] } }) });
+const droppedSection = (dropped: readonly NeuronModule[], why: string): Section => ({ id: "dna-dropped", title: "빠진 몫(원천을 못 읽음)", body: `${dropped.length ? `원천을 못 읽어 이 몫을 빼고 세웠어요: ${dropped.map((m) => m.id).join(", ")}.` : "원천을 못 읽었어요(빠진 몫은 없어요)."} ${why}` });
+const noteModule = (section: Section): NeuronModule => ({ id: "dna-dropped", enabled: () => true, contribute: () => ({ setup: { sections: [section] } }) });
 /** above: 세션 폴더가 이 자리 위에 있으면 자리에서 세션 폴더까지의 상대 경로(세션 설정 6층이 준다, facts.above) */
 /**
  * 세울 때 만드는 파일 하나의 지금 글(쓰지 않는다): prepare와 같은 사실·같은 조립에서. 그 파일을 세우지 않는 선언이면 null.
  * dna install-hooks가 일터의 입구 파일을 실행하지 않고 같은 글을 일터 밖에서 돌리려고 쓴다
  */
-export async function sessionFileTexts(c: DnaConfig, p: Ports, paths: readonly string[], harness?: Harness, tools: readonly ToolSpec[] = [], hookSuppliers?: HookSuppliers): Promise<Record<string, string | null>> {
+export async function sessionFileTexts(c: NeuronConfig, p: Ports, paths: readonly string[], harness?: Harness, tools: readonly ToolSpec[] = [], hookSuppliers?: HookSuppliers): Promise<Record<string, string | null>> {
   const facts = { ...(await gatherFacts(c, p, MODULES, tools, "session")), ...(harness ? { harness } : {}), hookSuppliers };
   const edits = compose(c, facts).edits;
   return Object.fromEntries(paths.map((path) => {
@@ -207,12 +207,12 @@ export async function sessionFileTexts(c: DnaConfig, p: Ports, paths: readonly s
   }));
 }
 
-export async function sessionFileText(c: DnaConfig, p: Ports, path: string, harness?: Harness, tools: readonly ToolSpec[] = [], hookSuppliers?: HookSuppliers): Promise<string | null> {
+export async function sessionFileText(c: NeuronConfig, p: Ports, path: string, harness?: Harness, tools: readonly ToolSpec[] = [], hookSuppliers?: HookSuppliers): Promise<string | null> {
   return (await sessionFileTexts(c, p, [path], harness, tools, hookSuppliers))[path] ?? null;
 }
 
 /** 세우기 전에 원천 문서에 기대지 않는 바깥 받기를 미리 띄운다(prepare와 같은 모듈·같은 몫, facts warmFacts) */
-export const warmPrepare = (c: DnaConfig, p: Ports): void => warmFacts(c, p, MODULES, "session");
+export const warmPrepare = (c: NeuronConfig, p: Ports): void => warmFacts(c, p, MODULES, "session");
 
 /**
  * sealedInstructions: 세운 지시 글을 자리(가두기 밖의 준비)가 세우고 세션 안에서는 쓰기를 막는다(install-hooks --json의 sealed, 전화 대화 0c15825ed44c7c5593cc 차례 1).
@@ -220,7 +220,7 @@ export const warmPrepare = (c: DnaConfig, p: Ports): void => warmFacts(c, p, MOD
  * hide: 선언 없는 자리(bare)가 세우는 파일을 git에서 가리는 문의 일. 쓰기 전에 부른다: 쓰다 막혀도(가둔 세션의 EPERM) 먼저 쓴 파일이 추적 안 된 것으로 남아 커밋에 딸려 가지 않게
  * keepPlace: 지시 글만이 아니라 일터 아래의 모든 파일을 같은 법으로 둔다(판정은 그대로 하고 쓰기만 뺀다, 전화 대화 7005a23f83fbdd1f6637 차례 1)
  */
-export async function prepareProject(c: DnaConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean; confined?: boolean; keepPlace?: boolean; hide?: (paths: readonly string[]) => Promise<void> }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
+export async function prepareProject(c: NeuronConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean; confined?: boolean; keepPlace?: boolean; hide?: (paths: readonly string[]) => Promise<void> }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
   if (session.bad) return { problems: [session.bad], changes: [] };
   const problems = problemsOf(c, tools);
   if (problems.length) return { problems, changes: [] };
@@ -307,4 +307,4 @@ export async function prepareProject(c: DnaConfig, p: Ports, session: { project?
 }
 
 /** 이 선언의 하네스가 읽는 지시 글 가운데 자리에 생긴 것(init 끝 말이 만들지 않은 파일을 읽으라 하지 않게) */
-export const instructionFilesMade = (c: DnaConfig, exists: (path: string) => boolean): string[] => instructionFilesOf(c).filter(exists);
+export const instructionFilesMade = (c: NeuronConfig, exists: (path: string) => boolean): string[] => instructionFilesOf(c).filter(exists);

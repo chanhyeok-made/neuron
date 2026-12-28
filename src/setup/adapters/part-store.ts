@@ -8,8 +8,8 @@
 import { seedFields, type FieldDef, type FoundPart, type Grant, type PartId, type PartSchema, type Result, type RowsAre, type SourceStore } from "../../contracts/source";
 import type { DocSource } from "../ports";
 import type { SeenDoc } from "../domain/shared-rules";
-import { DNA_CLI } from "../../contracts/cli-name";
-import { PRODUCT } from "../../contracts/dna-package";
+import { NEURON_CLI } from "../../contracts/cli-name";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 프로젝트 DB 설정: 프로젝트 DB(.dna) 자리 = 프로젝트 id */
 export type PartStoreSettings = { home: string };
@@ -57,8 +57,8 @@ const BODIES: Readonly<Record<PartId, (name: string) => string>> = {
   feedback: (n) => `${n}에 들어온 제보(고객·에이전트)예요. 제보 하나가 행 하나이고, 처리하면 상태를 바꿔요.`,
   permissions: (n) => `${n}에서 에이전트에게 미리 주는 허락이에요. 행 하나가 까닭 하나이고, 규칙 칸에 권한 규칙 글(한 줄에 하나), 종류 칸에 허락·막기·묻기를 둬요.`,
   products: (n) => `${n}의 제품 표예요: 제품 하나가 행 하나이고(행 제목이 제품 이름), 주인은 번호 하나예요. 표의 내용은 주인들이 확인하고, 꾸러미에 사본이 실려 어느 저장소에서든 주인을 찾아요.`,
-  changelog: (n) => `${n}의 원천 의도(규칙·스펙·맥락·원칙)를 더하고·고치고·지운 기록이에요. 행 하나가 바뀜 하나이고, 무엇이(전·뒤)·왜(까닭·근거)·누가 허락했나를 남겨요. ${DNA_CLI} intent 명령이 쓰고 ${DNA_CLI} check가 원천과 맞대 봐요.`,
-  vocab: (n) => `${n}의 분류 표예요: 배움(메모리 행)의 적용 조건에 쓰는 낱말이에요. 행 하나가 낱말 하나이고, 축(영역·관심), 위 낱말 하나, 뜻 한 줄, 같은 말을 둬요. ${DNA_CLI} learn add가 이 표에 없는 낱말을 막아요.`,
+  changelog: (n) => `${n}의 원천 의도(규칙·스펙·맥락·원칙)를 더하고·고치고·지운 기록이에요. 행 하나가 바뀜 하나이고, 무엇이(전·뒤)·왜(까닭·근거)·누가 허락했나를 남겨요. ${NEURON_CLI} intent 명령이 쓰고 ${NEURON_CLI} check가 원천과 맞대 봐요.`,
+  vocab: (n) => `${n}의 분류 표예요: 배움(메모리 행)의 적용 조건에 쓰는 낱말이에요. 행 하나가 낱말 하나이고, 축(영역·관심), 위 낱말 하나, 뜻 한 줄, 같은 말을 둬요. ${NEURON_CLI} learn add가 이 표에 없는 낱말을 막아요.`,
   vault: (n) => `${n}에서 에이전트가 비밀 값을 쓸 금고예요. 행 하나가 금고 하나이고, 이름 칸이 금고 이름이에요(열쇠는 적은 금고만 열어요).`,
 };
 

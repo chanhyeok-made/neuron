@@ -3,7 +3,7 @@
  * 값을 고르는 곳(contracts/org.ts)과 가른 까닭: 문(틀의 입구 runCli, src/frame.ts)이 값을 고르기 전에 이 검사를 불러야 하는데, org.ts를 먼저 읽으면 그때 값이 굳는다(ESM은 모듈을 한 번만 읽는다).
  * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
-import { DNA_PACKAGE } from "./dna-package";
+import { NEURON_PACKAGE } from "./neuron-package";
 import { PLACE_DIR } from "./place";
 
 /** 설치하는 쪽이 조직 값을 주는 환경 변수: 파일 경로(지금 폴더 기준)나 JSON 글({로 시작) */
@@ -13,20 +13,20 @@ export const ORG_CHANGE_ENV = "DNA_ORG_CHANGE";
 /** 저장소에 dna가 만드는 조직 값 사본(DNA_ORG로 받은 값을 apply가 적는다): CI·세션이 환경 변수 없이 같은 조직을 읽는다 */
 export const ORG_FILE = `${PLACE_DIR}/org.json`;
 /** 문이 고른 조직 값을 org.ts에 넘기는 자리(전역 하나): 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json). 비어 있으면 입구가 준 기본값(ORG_DEFAULT_SLOT)이다 */
-export const ORG_SLOT = `${DNA_PACKAGE}.org`;
+export const ORG_SLOT = `${NEURON_PACKAGE}.org`;
 /**
  * 조립이 고른 조직 기본값(우리 층은 src/contracts/org.json)을 org.ts에 넘기는 자리(전역 하나). 틀은 기본값 파일을 가져오지 않는다.
  * 문(runCli)이 구현을 읽기 전에 ORG_SLOT과 함께 둔다. 비어 있을 때 org.ts를 읽으면 짐작하지 않고 멈춘다: 구현의 모듈이 조직 값을 읽으면 그때 값이 굳어,
  * 문이 고르기 전에 읽힌 org.ts는 준 값을 소리 없이 버린다(0.382.0~0.389.0의 문이 원천 표를 먼저 읽어 DNA_ORG·.dna/org.json을 버렸다, 대화 db1ba94f22412fb1663d)
  */
-export const ORG_DEFAULT_SLOT = `${DNA_PACKAGE}.org-default`;
+export const ORG_DEFAULT_SLOT = `${NEURON_PACKAGE}.org-default`;
 /** 문(runCli)이 조직 값을 고른 뒤 늘(값을 주지 않았어도) 켜는 자리: 명령(cli.ts)은 이것이 꺼져 있으면 돌지 않는다. 문을 건너뛰면 DNA_ORG·.dna/org.json을 읽지 않아 꾸러미 조직으로 조용히 돈다(2026-11-19 src/cli.ts를 바로 불러 꾸러미 조직의 원천에 시험 프로젝트를 세움) */
-export const DOOR_SLOT = `${DNA_PACKAGE}.door`;
+export const DOOR_SLOT = `${NEURON_PACKAGE}.door`;
 /**
  * 조직이 싣는 꾸러미 사본의 뿌리(입구가 문에 준다): 전역 사본(intents/ 메타·전역 원칙), 주인 지도의 기계 사본(intents/products.json), 스킬 선반(skills/).
  * 틀은 이 사본이 어느 조직 것인지 모른다. 비면 틀 꾸러미 자신의 폴더(사본을 함께 싣는 조직 꾸러미)
  */
-export const COPIES_SLOT = `${DNA_PACKAGE}.copies`;
+export const COPIES_SLOT = `${NEURON_PACKAGE}.copies`;
 /** 조직이 싣는 사본의 폴더(사본 뿌리 기준): 이 아래만 사본 뿌리에서 읽고, 나머지(틀 코드·package.json)는 틀 꾸러미에서 읽는다 */
 export const COPIES_DIRS = ["intents", "skills"] as const;
 /** 문이 둔 꾸러미 사본의 뿌리(없으면 own: 틀 꾸러미 자신의 폴더) */

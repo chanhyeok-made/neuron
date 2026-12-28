@@ -1,7 +1,7 @@
 /** @intent rule:dna.source-copy@1 principle:data.fail-loudly@1 */
 import { describe, expect, it } from "vitest";
 import type { FoundPart } from "../../contracts/source";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import { claimsFromConfig, projectFromParts, SESSION_WAIVE_MARK, withDeclaredWaivers, withProjectParts } from "./project-pack";
 
 /** acme 프로젝트 DB 모양(2026-11-09 .dna 아래 열한 개, 사본 이름은 지금 선언의 topic) */
@@ -44,7 +44,7 @@ describe("모은 프로젝트를 선언에 얹기", () => {
     project: { name: "acme" },
     intent: { source: SOURCE, dir: ".dna/intent", code: { roots: ["src"] }, docs: [{ topic: "principles-data", doc: "9b43" }, { topic: "series", doc: "e1f3", layer: "spec" }, { topic: "rules", doc: "2602" }], owns: ["series", "rules"] },
     feedback: { inbox: "022c" },
-  } as unknown as DnaConfig;
+  } as unknown as NeuronConfig;
 
   it("프로젝트 DB의 부분이 선언의 같은 문서를 바꾸고, 부분이 아닌 문서(다른 공간의 원칙)는 남는다", () => {
     const { config, stale } = withProjectParts(declared, projectFromParts(ACME));
@@ -57,21 +57,21 @@ describe("모은 프로젝트를 선언에 얹기", () => {
   });
 
   it("선언이 같은 이름·같은 층에 옛 문서를 걸었으면 프로젝트 DB의 부분 하나만 남고 가려진 문서를 돌려준다", () => {
-    const old = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "principles-data", doc: "9b43" }, { topic: "context", doc: "옛맥락", layer: "context" }], owns: ["context"] } } as DnaConfig;
+    const old = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "principles-data", doc: "9b43" }, { topic: "context", doc: "옛맥락", layer: "context" }], owns: ["context"] } } as NeuronConfig;
     const { config, replaced } = withProjectParts(old, projectFromParts([{ part: "context", ref: "새맥락", topic: "context", name: "맥락 · acme" }]));
     expect(config.intent!.docs).toEqual([{ topic: "principles-data", doc: "9b43" }, { topic: "context", doc: "새맥락", layer: "context" }]);
     expect(replaced).toEqual([{ topic: "context", from: "옛맥락", to: "새맥락" }]);
   });
 
   it("이름이 같아도 층이 다르면 고르지 않는다(겹침 검사가 막는다)", () => {
-    const other = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "context", doc: "옛스펙", layer: "spec" }], owns: [] } } as DnaConfig;
+    const other = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "context", doc: "옛스펙", layer: "spec" }], owns: [] } } as NeuronConfig;
     const { config, replaced } = withProjectParts(other, projectFromParts([{ part: "context", ref: "새맥락", topic: "context", name: "맥락 · acme" }]));
     expect(config.intent!.docs.map((d) => d.doc)).toEqual(["옛스펙", "새맥락"]);
     expect(replaced).toEqual([]);
   });
 
   it("선언에 부분을 다시 적지 않으면 지울 것도 없다", () => {
-    const bare = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "principles-data", doc: "9b43" }], owns: [] }, feedback: undefined } as DnaConfig;
+    const bare = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "principles-data", doc: "9b43" }], owns: [] }, feedback: undefined } as NeuronConfig;
     expect(withProjectParts(bare, projectFromParts(ACME)).stale).toEqual([]);
   });
 });
@@ -83,7 +83,7 @@ describe("옛 .dna를 프로젝트 DB로 옮기기: 선언이 건 대로 종류�
     feedback: { inbox: "022c" },
     session: { memory: { doc: "f775" } },
     permissions: { doc: "bf1a" },
-  } as unknown as DnaConfig;
+  } as unknown as NeuronConfig;
 
   it("선언의 topic이 사본 이름이 되고(사본 파일이 바뀌지 않는다), 옛 역할 목록의 층도 읽는다", () => {
     const { claims, unknown } = claimsFromConfig(old, ["e1f3", "2602", "0927", "022c", "f775", "bf1a"]);
@@ -110,7 +110,7 @@ describe("금고 부분", () => {
       { part: "vault", ref: "v2", topic: "deploy", name: "금고 · deploy" },
     ]);
     expect(pack.vault).toEqual({ names: ["ops", "deploy"] });
-    const c = { project: { name: "p" }, intent: { source: SOURCE, home: "h", docs: [], dir: "intents", code: { roots: [], test: "x" } } } as unknown as DnaConfig;
+    const c = { project: { name: "p" }, intent: { source: SOURCE, home: "h", docs: [], dir: "intents", code: { roots: [], test: "x" } } } as unknown as NeuronConfig;
     expect(withProjectParts(c, pack).config.vault).toEqual({ names: ["ops", "deploy"] });
   });
 });
@@ -119,14 +119,14 @@ describe("작업 기록 부분", () => {
   it("프로젝트 DB의 작업 기록 부분이 선언의 worklog.docs를 채워 도구 역할이 나온다", () => {
     const pack = projectFromParts([{ part: "worklog", ref: "w1", topic: "worklog", name: "작업 기록" }]);
     expect(pack.worklog).toEqual({ docs: { name: "작업 기록", id: "w1" } });
-    const c = { project: { name: "p" }, bare: true, intent: { source: SOURCE, home: "h", docs: [], dir: "intents", code: { roots: [], test: "x" } } } as unknown as DnaConfig;
+    const c = { project: { name: "p" }, bare: true, intent: { source: SOURCE, home: "h", docs: [], dir: "intents", code: { roots: [], test: "x" } } } as unknown as NeuronConfig;
     expect(withProjectParts(c, pack).config.worklog?.docs?.id).toBe("w1");
   });
 
   it("뺀 까닭이 적힌 작업 기록 행은 걸지 않아 도구를 바라지 않고(작업 문서 신호만), 선언이 같은 부분을 걸어도 원천이 이긴다", () => {
     const pack = projectFromParts([{ part: "worklog", ref: "w1", topic: "worklog", name: "작업 기록", waived: "가둔 자리 (허락: e3644830e1f9efd4d5f3#21)" }]);
     expect([pack.worklog, pack.waived, pack.problems]).toEqual([undefined, ["worklog"], []]);
-    const c = { project: { name: "p" }, intent: { source: SOURCE, home: "h", docs: [], dir: "intents", code: { roots: [], test: "x" } }, worklog: { docs: { name: "w", id: "w1" } } } as unknown as DnaConfig;
+    const c = { project: { name: "p" }, intent: { source: SOURCE, home: "h", docs: [], dir: "intents", code: { roots: [], test: "x" } }, worklog: { docs: { name: "w", id: "w1" } } } as unknown as NeuronConfig;
     const { config, stale } = withProjectParts(c, pack);
     expect(config.worklog).toBeUndefined();
     expect(stale).toContain("worklog(프로젝트 DB에서 뺐어요)");

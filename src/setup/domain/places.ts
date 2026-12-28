@@ -5,7 +5,7 @@
  * @intent rule:dna.one-click@3 rule:dna.source-copy@1
  */
 import { ORG } from "../../contracts/org";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { AGENT_FILE } from "./agent-cli";
 import { cloudSetupText, type Gzip64 } from "./cloud-boot";
 import type { HarnessScript } from "./script";
@@ -14,7 +14,7 @@ import { type Header, type Requirement, requirementsAt } from "./requirement";
 /** 금고 이름: 모두가 같이 쓰는 dna 읽기 토큰(저장소 몫 원천 키의 이름은 원천 종류가 짓는다, SourceKind.keyName) */
 export const VAULT_NPM_READ: string | null = ORG.registry?.readVault ?? null;
 /** 꾸러미 파일을 내려받는 곳(npm 주소와 다른 호스트라 따로 열어야 한다, 2026-11-05 한 소비 저장소·2026-11-06 Codex) */
-export const DNA_DOWNLOAD_HOST: string | null = ORG.registry?.downloadHost ?? null;
+export const NEURON_DOWNLOAD_HOST: string | null = ORG.registry?.downloadHost ?? null;
 
 /** 한 비밀의 사본: 어느 바깥(host)에, 어떤 이름·머리로, 어느 금고 값을 */
 export type SecretCopy = { host: string; vault: string; env: string; header: Header };
@@ -69,7 +69,7 @@ export function deviceEnvText(rs: readonly Requirement[]): string {
     "사람 기기(Mac 등, 전화망이 깨우는 자리도 같아요)",
     "",
     "자리(저장소)마다 한 번, 받은 뒤와 새 판을 받은 뒤에:",
-    `  ${DNA_CLI} prepare && node ${AGENT_FILE} install-hooks   # 지시 글, Codex 훅 믿기 허락(없으면 Codex가 저장소 훅을 돌리지 않아요), Claude 디스패처, 이 기기의 자리 목록`,
+    `  ${NEURON_CLI} prepare && node ${AGENT_FILE} install-hooks   # 지시 글, Codex 훅 믿기 허락(없으면 Codex가 저장소 훅을 돌리지 않아요), Claude 디스패처, 이 기기의 자리 목록`,
     "",
     "둘 것:",
     ...at.map((r) => (r.kind === "secret" ? `  ${r.env}: ${r.device ?? "셸 환경(~/.zshenv 등)"}${r.vault ? ` = {{vault:${r.vault}}}` : ""}` : r.kind === "tool" ? `  도구 역할 ${r.role}: 세션 생성기가 꽂아요` : r.kind === "host" ? `  호스트 ${r.host}` : `  ${r.env}${r.optional ? "(선택)" : ""}: ${r.say}`)),

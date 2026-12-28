@@ -17,7 +17,7 @@ export type HomePart = { slot: HomeSlot; topic?: string; title: string; body: st
 const intentFields = seedFields(PART_SCHEMAS.principles), intentRows = PART_SCHEMAS.principles.rows;
 
 /** 집의 부분 목록(순수): 메타, 전역 원칙(주제마다), 제안함, 제보함, 제품 표, 프로젝트 목록 */
-export function dnaHomeParts(name: string, topics: readonly string[]): HomePart[] {
+export function neuronHomeParts(name: string, topics: readonly string[]): HomePart[] {
   return [
     { slot: "meta", title: "메타 규칙", body: `${name}의 dna 메타 규칙이에요: 어떤 일을 하든 참인 원칙이에요. dna를 쓰는 모든 저장소의 지시 글에 실려요. 의도 하나가 행 하나예요.`, fields: intentFields, rows: intentRows },
     ...topics.map((topic): HomePart => ({ slot: "principles", topic, title: `원칙: ${topic}`, body: `${name}의 전역 원칙(${topic})이에요: 어느 제품에서나 참인 판단이에요. 의도 하나가 행 하나예요.`, fields: intentFields, rows: intentRows })),

@@ -4,7 +4,7 @@
  * 세우기(init·모듈)와 만든 파일 목록(MADE_FILE)이 같은 이름을 본다: 선언은 dna가 만드는 파일이 아니다
  * @intent principle:meta.one-source@3 principle:code.api-compat@3
  */
-import { PRODUCT } from "./dna-package";
+import { PRODUCT } from "./neuron-package";
 
 const namesOf = (product: string) => [`${product}.config.ts`, `${product}.config.mts`] as const;
 

@@ -11,8 +11,8 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { doorAt, PACKAGE_ROOT } from "../../src/door";
 import { neuronGet, neuronRender, neuronSource } from "../../src/setup/adapters/neuron-source";
-import type { DnaConfig } from "../../src/setup/domain/config";
-import type { DnaModule } from "../../src/setup/domain/module";
+import type { NeuronConfig } from "../../src/setup/domain/config";
+import type { NeuronModule } from "../../src/setup/domain/module";
 import type { DocSource, Ports } from "../../src/setup/ports";
 import { renderDiff } from "../../src/setup/use-cases/render-diff";
 import { orgPrint, renderDiffServer, renderOn } from "../../src/setup/use-cases/render-on";
@@ -26,8 +26,8 @@ const source = { origin: "https://o", docPath: "/d/{id}", header: "k", keyEnv: "
 // 문서 d1(데이터베이스 아님)의 제목·글을 그리는 모듈 하나(하네스 없음)
 const mod = {
   id: "x", enabled: () => true, wants: () => ({ docs: [{ source, ids: ["d1"] }] }),
-  contribute: (_c: DnaConfig, f: { docs: Record<string, { title?: string; body: string }> }) => ({ edits: [{ path: "out.md", by: "x", what: "그림", next: () => `${f.docs["d1"]!.title}\n${f.docs["d1"]!.body}` }] }),
-} as unknown as DnaModule;
+  contribute: (_c: NeuronConfig, f: { docs: Record<string, { title?: string; body: string }> }) => ({ edits: [{ path: "out.md", by: "x", what: "그림", next: () => `${f.docs["d1"]!.title}\n${f.docs["d1"]!.body}` }] }),
+} as unknown as NeuronModule;
 const draw = { modules: [mod], agents: {} };
 const bundled = { read: (p: string) => (p === "package.json" ? JSON.stringify({ version: "9.9.9" }) : null), list: () => [] };
 const ORG = { name: "o" };
@@ -46,8 +46,8 @@ it("파일 꼴에서 서버 그리기와 자리의 neuron 길 그리기가 같�
     expect(bare).toMatchObject({ ok: false, unread: [NO_BUNDLE] });
     expect((await fetch(`${base}/v1/items/f1`, { method: "PUT", headers: hdr, body: JSON.stringify({ kind: "file", line: "intents/x.md", body: { path: "intents/x.md", text: "x" } }) })).status).toBe(200);
     const bearer = async () => KEY;
-    const viaNeuron = await renderDiff({} as DnaConfig, ports(neuronSource(neuronGet(base, bearer))), neuronSource(neuronGet(base, bearer)), [], draw);
-    const viaServer = await renderDiffServer({} as DnaConfig, ports(neuronSource(neuronGet(base, bearer))), orgPrint(ORG, sha256Hex), neuronRender(base, bearer), [], draw);
+    const viaNeuron = await renderDiff({} as NeuronConfig, ports(neuronSource(neuronGet(base, bearer))), neuronSource(neuronGet(base, bearer)), [], draw);
+    const viaServer = await renderDiffServer({} as NeuronConfig, ports(neuronSource(neuronGet(base, bearer))), orgPrint(ORG, sha256Hex), neuronRender(base, bearer), [], draw);
     // 두 쪽 모두 자리의 neuron 길(같은 항목)과 견주니 다름 0이고, 견준 파일 수가 같다
     expect(viaNeuron).toMatchObject({ ok: true, differ: [], onlyNow: [], onlyNeuron: [] });
     expect(viaServer).toMatchObject({ ok: true, differ: [], onlyNow: [], onlyNeuron: [], judgeDiffer: [], files: (viaNeuron as { files: number }).files });

@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { DnaConfig } from "../../domain/config";
+import type { NeuronConfig } from "../../domain/config";
 import { DECLARATION_IMPORT } from "../../domain/pin";
 import { CONFIG_FILE } from "../init";
 
@@ -17,7 +17,7 @@ export const EXAMPLE_BUNDLE = { read: (p: string) => { try { return readFileSync
 const EXAMPLE_DOOR = pathToFileURL(new URL("../../../__fixtures__/example-assembly.ts", import.meta.url).pathname).href;
 
 /** init이 쓴 선언을 실제로 불러온다(꾸러미 가져오기만 시험 조립의 문으로 바꿔, 저장소 안 임시 폴더에) */
-export async function load(text: string): Promise<DnaConfig> {
+export async function load(text: string): Promise<NeuronConfig> {
   const dir = mkdtempSync(join(here, ".tmp-init-"));
   const door = text.split(`from '${DECLARATION_IMPORT}'`).join(`from '${EXAMPLE_DOOR}'`);
   try { writeFileSync(join(dir, CONFIG_FILE), door); return (await import(pathToFileURL(join(dir, CONFIG_FILE)).href)).default; } finally { rmSync(dir, { recursive: true, force: true }); }

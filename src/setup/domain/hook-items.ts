@@ -8,7 +8,7 @@
  * @intent principle:code.policy-as-data@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 principle:code.side-by-side@1
  */
 import { type Moment, MOMENTS, type Need, NEEDS } from "../../contracts/harness";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import { type JudgeId, type JudgeMade, type JudgeNeed, judgeNeeds, JUDGES } from "./judges";
 import type { FileEdit } from "./edit";
 import { hookIdOf } from "./hook-dispatch";
@@ -31,30 +31,30 @@ const isEvent = (m: unknown): m is HookEvent => (HOOK_EVENTS as readonly unknown
  */
 export const WHEN_FACTS = {
   /** 세션 메모리 부분이 켜짐(session.memory) */
-  memory: (c: DnaConfig) => !!c.session?.memory,
+  memory: (c: NeuronConfig) => !!c.session?.memory,
   /** 받은 작업 요청함이 있음(feedback.inbox) */
-  inbox: (c: DnaConfig) => !!c.feedback?.inbox,
+  inbox: (c: NeuronConfig) => !!c.feedback?.inbox,
   /** 작업 기록 부분이 켜짐(worklog) */
-  worklog: (c: DnaConfig) => !!c.worklog,
+  worklog: (c: NeuronConfig) => !!c.worklog,
   /** 의도 원천이 있음(하네스 입구, intent) */
-  intent: (c: DnaConfig) => !!c.intent,
+  intent: (c: NeuronConfig) => !!c.intent,
   /** 의도 원천에 .dna 문서가 있음(intent.home) */
-  "intent-home": (c: DnaConfig) => !!c.intent?.home,
+  "intent-home": (c: NeuronConfig) => !!c.intent?.home,
   /** 닿는 시험 알리기를 끄지 않음(guards !== false). 턴 끝 시험 판정을 걷은 뒤로 이 사실을 쓰는 판정은 없지만, 이름 목록은 neuron에 쓴 항목이 가리킬 수 있어 둔다 */
-  guards: (c: DnaConfig) => c.guards !== false,
+  guards: (c: NeuronConfig) => c.guards !== false,
   /** 경로 규칙이 하나 이상(만든 설정) */
-  "path-rules": (_c: DnaConfig, m: JudgeMade) => m.pathRules > 0,
+  "path-rules": (_c: NeuronConfig, m: JudgeMade) => m.pathRules > 0,
   /** 원천에 작업 문서를 쓰는 도구가 붙음(만든 설정) */
-  "work-tool": (_c: DnaConfig, m: JudgeMade) => m.workTool,
+  "work-tool": (_c: NeuronConfig, m: JudgeMade) => m.workTool,
   /** 조직 값에 전화망이 있음(만든 설정) */
-  phone: (_c: DnaConfig, m: JudgeMade) => m.phone,
-} as const satisfies Record<string, (c: DnaConfig, m: JudgeMade) => boolean>;
+  phone: (_c: NeuronConfig, m: JudgeMade) => m.phone,
+} as const satisfies Record<string, (c: NeuronConfig, m: JudgeMade) => boolean>;
 export type WhenFact = keyof typeof WHEN_FACTS;
 
 /** 켜지는 조건: 사실 이름 하나, 모두(all), 하나라도(any), 아님(not). 없으면 늘 켜진다 */
 export type When = WhenFact | { all: readonly When[] } | { any: readonly When[] } | { not: When };
 
-export function evalWhen(w: When | undefined, c: DnaConfig, m: JudgeMade): boolean {
+export function evalWhen(w: When | undefined, c: NeuronConfig, m: JudgeMade): boolean {
   if (w === undefined) return true;
   if (typeof w === "string") return WHEN_FACTS[w](c, m);
   if ("all" in w) return w.all.every((x) => evalWhen(x, c, m));
@@ -177,7 +177,7 @@ const samePin = (a: HookPin, b: HookPin) => { const ka = Object.keys(a).sort(), 
  * 그리기(순수): 켜진 항목 가운데 그릴 것과 뺀 것. builtin은 늘 그린다. command는 사람이 한 번은 켰고(처음 켜기, 어느 pin이든) 지금 pin과 같은 승인이 있어야 그린다.
  * 사람 승인이 없으면 not_approved(주인 에이전트 승인만으로는 처음 켜지 못한다), 있는데 지금 pin의 승인이 없으면 pin_mismatch
  */
-export function drawHookItems(items: readonly HookItem[], c: DnaConfig, m: JudgeMade, approvals: readonly HookApproval[]): { drawn: DrawnHook[]; excluded: HookExcluded[] } {
+export function drawHookItems(items: readonly HookItem[], c: NeuronConfig, m: JudgeMade, approvals: readonly HookApproval[]): { drawn: DrawnHook[]; excluded: HookExcluded[] } {
   const drawn: DrawnHook[] = [], excluded: HookExcluded[] = [];
   for (const it of items) {
     // 사건 훅(6d)은 하네스 훅 표에 싣지 않는다: 자리가 그 사건을 만날 때 부른다
@@ -191,7 +191,7 @@ export function drawHookItems(items: readonly HookItem[], c: DnaConfig, m: Judge
 }
 
 /** 판정 표(항목 쪽): 그린 항목에서 판정마다 때를 모은다. judges.ts의 judgeNeeds(모듈 쪽)와 같은 모양이라 render diff가 견준다 */
-export function judgeTableOfItems(items: readonly HookItem[], c: DnaConfig, m: JudgeMade): JudgeNeed[] {
+export function judgeTableOfItems(items: readonly HookItem[], c: NeuronConfig, m: JudgeMade): JudgeNeed[] {
   const out = new Map<string, Moment[]>();
   for (const it of drawHookItems(items, c, m, []).drawn) if (it.judge) out.set(it.judge, [...(out.get(it.judge) ?? []), it.moment]);
   return [...out].filter(([j]) => Object.hasOwn(JUDGES, j)).map(([judge, moments]) => ({ judge: judge as JudgeId, moments }));
@@ -246,7 +246,7 @@ export function shadowTableOf(hooks: readonly Hook[], drawn: readonly HookItem[]
 }
 
 /** 그림자 표 파일 고치기: 하네스 입구(intent)가 있는 자리만(분배기가 그 입구다). 세션 파일이라 .gitignore에 더한다. tool은 자리가 neuron에서 받은 도구 훅 항목과 그 묶음 */
-export function hookShadowEdits(c: DnaConfig, hooks: readonly Hook[], m: JudgeMade, tool?: { items: readonly ItemLike[] | { missed: string }; pack: ToolPack | null }): FileEdit[] {
+export function hookShadowEdits(c: NeuronConfig, hooks: readonly Hook[], m: JudgeMade, tool?: { items: readonly ItemLike[] | { missed: string }; pack: ToolPack | null }): FileEdit[] {
   if (!c.intent) return [];
   const got = tool?.pack ? tool.items : undefined;
   const t = got && !("missed" in got) ? toolItemsOf(got, tool!.pack!, c, m) : null;
@@ -286,7 +286,7 @@ const itemLineOf = (i: HookItem, dir: string) => {
 };
 
 /** 묶음의 항목(call.command가 묶음 파일인 hook)과 그 승인을 경계에서 확인하고 그린다(순수). items는 묶음의 항목 수(0이면 도구가 아직 내지 않음) */
-export function toolItemsOf(items: readonly ItemLike[], pack: Pick<ToolPack, "files">, c: DnaConfig, m: JudgeMade): { items: number; drawn: HookItem[]; excluded: HookExcluded[]; invalid: string[] } {
+export function toolItemsOf(items: readonly ItemLike[], pack: Pick<ToolPack, "files">, c: NeuronConfig, m: JudgeMade): { items: number; drawn: HookItem[]; excluded: HookExcluded[]; invalid: string[] } {
   const invalid: string[] = [], mine: HookItem[] = [], approvals: HookApproval[] = [];
   for (const x of items) {
     if (x.kind === HOOK_KIND) {
@@ -303,7 +303,7 @@ export function toolItemsOf(items: readonly ItemLike[], pack: Pick<ToolPack, "fi
   return { items: mine.length, drawn: d.drawn, excluded: d.excluded, invalid };
 }
 
-export function compareToolHooks(hooks: readonly Hook[], items: readonly ItemLike[], pack: ToolPack, c: DnaConfig, m: JudgeMade): ToolHookDiff {
+export function compareToolHooks(hooks: readonly Hook[], items: readonly ItemLike[], pack: ToolPack, c: NeuronConfig, m: JudgeMade): ToolHookDiff {
   const t = toolItemsOf(items, pack, c, m);
   if (!t.items) return { items: 0, same: 0, onlyPack: [], onlyItems: [], excluded: [], invalid: t.invalid };
   const a = hooks.flatMap((h) => { const p = packHookOf(h, pack); return p ? [packLineOf(p)] : []; });

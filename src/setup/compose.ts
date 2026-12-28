@@ -7,11 +7,11 @@ import { assembly } from "../assembly";
 import { ciRequirements, githubCi, repoSecretsOf } from "./ci/github";
 import type { AgentAdapter } from "./domain/agent";
 import type { AgentId } from "./domain/config";
-import type { DnaConfig } from "./domain/config";
+import type { NeuronConfig } from "./domain/config";
 import type { Channel } from "./domain/context";
 import type { FileEdit } from "./domain/edit";
 import type { Facts } from "./domain/facts";
-import type { DnaModule, Need } from "./domain/module";
+import type { NeuronModule, Need } from "./domain/module";
 import type { HookShape } from "./domain/hook-settings";
 import { mergeRequirements, type Requirement, requirementsAt } from "./domain/requirement";
 import { type AgentSetup, mergeSetups } from "./domain/setup";
@@ -21,7 +21,7 @@ import { worklogPackOf } from "./modules/worklog";
 
 export type Composed = { setup: AgentSetup; edits: FileEdit[]; needs: Need[]; /** CI가 읽는 저장소 비밀 이름 */ secrets: string[] };
 
-export function compose(c: DnaConfig, facts: Facts, modules: readonly DnaModule[] = MODULES, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): Composed {
+export function compose(c: NeuronConfig, facts: Facts, modules: readonly NeuronModule[] = MODULES, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): Composed {
   // 모듈은 하네스를 모른다: 고른 어댑터가 늘 읽는 지시 파일은 여기서 사실로 넘긴다
   const f: Facts = { ...facts, instructions: instructionFilesOf(c, agents, facts.harness) };
   const parts = [...modules.filter((m) => m.enabled(c)).map((m) => m.contribute(c, f)), supplierContribution(f.hookSuppliers)];
@@ -45,31 +45,31 @@ export function compose(c: DnaConfig, facts: Facts, modules: readonly DnaModule[
  * 작업 환경이 고른다: 세션 설정의 하네스가 있으면 그 하네스를 섬기는 어댑터만, 없으면(저장소 apply·check) 아는 어댑터 모두.
  * 옛 선언의 agents 칸은 읽지 않는다(agent 모듈이 지우라고 알린다)
  */
-export const harnessesOf = (_c: DnaConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents, harness?: AgentAdapter["serves"][number]): AgentId[] =>
+export const harnessesOf = (_c: NeuronConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents, harness?: AgentAdapter["serves"][number]): AgentId[] =>
   (Object.keys(agents) as AgentId[]).filter((id) => !harness || agents[id]!.serves.includes(harness));
 
 /** 고른 하네스 어댑터가 읽는 파일(지금 글을 사실로 모은다) */
-export const agentFilesOf = (c: DnaConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): string[] => [...new Set(harnessesOf(c, agents).flatMap((id) => agents[id]?.wants?.files ?? []))];
+export const agentFilesOf = (c: NeuronConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): string[] => [...new Set(harnessesOf(c, agents).flatMap((id) => agents[id]?.wants?.files ?? []))];
 
 /** 고른 하네스 어댑터가 세션을 열 때 늘 읽는 지시 파일 */
-export const instructionFilesOf = (c: DnaConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents, harness?: AgentAdapter["serves"][number]): string[] => [...new Set(harnessesOf(c, agents, harness).flatMap((id) => agents[id]?.instructions ?? []))];
+export const instructionFilesOf = (c: NeuronConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents, harness?: AgentAdapter["serves"][number]): string[] => [...new Set(harnessesOf(c, agents, harness).flatMap((id) => agents[id]?.instructions ?? []))];
 
 /** 이 하네스가 읽는 지시 파일(그 하네스를 섬기는 고른 어댑터의 것) */
-export const instructionFilesFor = (c: DnaConfig, harness: AgentAdapter["serves"][number], agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): string[] => [...new Set(harnessesOf(c, agents).flatMap((id) => (agents[id]?.serves.includes(harness) ? agents[id]!.instructions : [])))];
+export const instructionFilesFor = (c: NeuronConfig, harness: AgentAdapter["serves"][number], agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): string[] => [...new Set(harnessesOf(c, agents).flatMap((id) => (agents[id]?.serves.includes(harness) ? agents[id]!.instructions : [])))];
 
 /** 고른 하네스 어댑터마다 세션을 열 때 실리는 통로(재기·check가 센다) */
 /** 훅을 다는 하네스마다 줄 수 있는 사실(4층 판정 대조의 보기): 어댑터가 넘긴 훅 모양에서 */
-export const hookShapesOfAgents = (c: DnaConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): { harness: string; provides: HookShape["provides"] }[] =>
+export const hookShapesOfAgents = (c: NeuronConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): { harness: string; provides: HookShape["provides"] }[] =>
   harnessesOf(c, agents).flatMap((a) => { const s = agents[a]?.hookShape; return s ? [{ harness: a, provides: s.provides }] : []; });
 /** 허락을 설치하지 못하는 하네스(5층 어댑터 계약의 "못 하는 것") */
-export const harnessGaps = (c: DnaConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): string[] => harnessesOf(c, agents).filter((a) => agents[a] && !agents[a]!.permissions);
-export const channelsOfAgents = (c: DnaConfig, read: (path: string) => string | null, list: (dir: string) => readonly string[], hookText: readonly Channel[], agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): { agent: string; channels: Channel[]; maxBytes?: number }[] =>
+export const harnessGaps = (c: NeuronConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): string[] => harnessesOf(c, agents).filter((a) => agents[a] && !agents[a]!.permissions);
+export const channelsOfAgents = (c: NeuronConfig, read: (path: string) => string | null, list: (dir: string) => readonly string[], hookText: readonly Channel[], agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): { agent: string; channels: Channel[]; maxBytes?: number }[] =>
   harnessesOf(c, agents).flatMap((id) => { const a = agents[id]; return a ? [{ agent: id, channels: a.channels(read, list, hookText), ...(a.maxBytes ? { maxBytes: a.maxBytes } : {}) }] : []; });
 
 /** 고른 하네스 어댑터가 맡는 폴더(그 아래 목록을 사실로 모은다) */
-export const agentDirsOf = (c: DnaConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): string[] => [...new Set(harnessesOf(c, agents).flatMap((id) => agents[id]?.wants?.dirs ?? []))];
+export const agentDirsOf = (c: NeuronConfig, agents: Readonly<Record<string, AgentAdapter>> = assembly().harnesses.agents): string[] => [...new Set(harnessesOf(c, agents).flatMap((id) => agents[id]?.wants?.dirs ?? []))];
 
 /** 이 선언이 장소마다 바라는 것: 켠 모듈과 켠 CI가 낸 것을 하나로(같은 비밀은 장소를 합친다). `dna env`·secrets·check가 이 목록 하나를 읽는다 */
-export function requirementsOf(c: DnaConfig, modules: readonly DnaModule[] = MODULES): Requirement[] {
+export function requirementsOf(c: NeuronConfig, modules: readonly NeuronModule[] = MODULES): Requirement[] {
   return mergeRequirements([...modules.filter((m) => m.enabled(c)).flatMap((m) => m.requires?.(c) ?? []), ...ciRequirements(c.ci)]);
 }

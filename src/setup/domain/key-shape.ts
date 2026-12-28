@@ -8,7 +8,7 @@
  * @intent rule:dna.one-click@3 principle:code.same-check@1 rule:dna.abstract-first@1
  * 2026-11-06: 한 소비 저장소의 세션 환경이 dna 저장소 키를 붙였는데 키의 뜻이 어디에도 드러나지 않아 check가 원천 문서를 탓했다("키마다의 의도가 잘 드러나지 않아")
  */
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import type { Can, Grant, KeyGrants, KeyOrder, KeyView, KeyWant } from "./source-schema";
 export type { KeyWant } from "./source-schema";
 
@@ -17,13 +17,13 @@ export type { KeyWant } from "./source-schema";
  * proposalsPart는 제안함이 집의 부분(문서 하나)인가: 그러면 키 권한도 문서 하나에 건다. 아니면 원천 고유의 자리(키 권한은 그 자리 전체).
  * 어느 쪽인지는 제안함 표(domain/source-config PROPOSAL_BOXES)의 종류마다 줄만 가른다
  */
-export type DnaPlaces = { proposals: string; proposalsPart: boolean; inbox: string; projects: string;
+export type NeuronPlaces = { proposals: string; proposalsPart: boolean; inbox: string; projects: string;
   /** 넣기 자리(제안함·제보함)가 원천 키 밖(정본 neuron)에만 있다: 키 모양이 그 넣기를 바라지 않는다(조직 값 home.addsInStore) */ addsOffKey?: true;
   /** 전역 문서(메타·전역 원칙)의 id: 모든 프로젝트 키가 문서 하나씩 읽는다 */ globals?: readonly string[];
   /** 조직 규칙 원천(조직 값 home.rules)의 id: 모든 프로젝트 키가 문서 하나씩 읽는다. 전역 문서와 이름을 갈라 키 요청을 받는 쪽이 층을 헷갈리지 않는다 */ orgRules?: readonly string[];
   /** 전역 문서가 놓인 dna 공간: 그 공간 읽기도 전역 문서 읽기를 채운다(옛 키가 공간째 읽는다) */ space?: string };
 /** 이 저장소 키가 가져야 할 것: 제품 공간, 작업 캘린더(선언했으면), dna 몫의 자리. owner면 dna 자신(제안함이 제 것이라 쓰기도 맞다) */
-export type KeyExpect = { space: string; work?: string; dna: DnaPlaces; owner?: boolean };
+export type KeyExpect = { space: string; work?: string; dna: NeuronPlaces; owner?: boolean };
 
 /**
  * 저장소 키가 제품 공간 밖에서 바라는 것(순수, 한 곳, 원천 종류를 모른다): 작업 캘린더 쓰기(할 일 줄을 쓰는 프로젝트만, 모든 자리 쓰기로도 채워진다),
@@ -31,7 +31,7 @@ export type KeyExpect = { space: string; work?: string; dna: DnaPlaces; owner?: 
  * 키를 만들 때(init mintRepoKey, 키 요청 몸)와 check가 키를 견줄 때(keyWants)가 같이 쓴다. "작업 캘린더"는 선언 칸(worklog.calendar)의 이름이라 그대로 둔다
  * @intent rule:dna.one-click@3 principle:code.same-check@1
  */
-export function repoKeyWants(work: string | undefined, dna: DnaPlaces): KeyWant[] {
+export function repoKeyWants(work: string | undefined, dna: NeuronPlaces): KeyWant[] {
   return [
     ...(work ? [{ ref: work, name: "작업 캘린더", can: ["write"], wide: true } as const] : []),
     // 제안함은 넣기만: 읽고 닫는 것은 전역 문서의 주인만 한다(use-cases/propose proposalsReadGate). 부분 제안함에 읽기를 같이 바라면 문서 하나의 권한으로는 쓰기가 되어(기본 원천)
@@ -60,12 +60,12 @@ const HOME_CAN: readonly Can[] = ["write"];
  * @intent rule:dna.one-click@3 principle:meta.one-source@3
  * 2026-11-12: 설정 키를 사람 눈 없이 받으려고(원천 키 요청, 한 소비 저장소 #1667) 권한을 dna가 데이터로 내 달라고 했다
  */
-export function setupKeyOrder(work: string | undefined, dna: DnaPlaces): { child: KeyGrants; also: KeyWant[] } {
+export function setupKeyOrder(work: string | undefined, dna: NeuronPlaces): { child: KeyGrants; also: KeyWant[] } {
   return { child: { home: HOME_CAN, wants: repoKeyWants(work, dna) }, also: [{ ref: dna.projects, name: "프로젝트 목록", can: ["read", "write"], doc: true }] };
 }
 
 /** 프로젝트 키 주문(순수): 이름·새 집 이름·날수와 프로젝트 키 권한(repoKeyWants, 새 집 쓰기) */
-export function repoKeyOrder(name: string, homeName: string, days: number, work: string | undefined, dna: DnaPlaces): KeyOrder {
+export function repoKeyOrder(name: string, homeName: string, days: number, work: string | undefined, dna: NeuronPlaces): KeyOrder {
   return { name, homeName, days, home: HOME_CAN, wants: repoKeyWants(work, dna) };
 }
 
@@ -75,7 +75,7 @@ export function repoKeyOrder(name: string, homeName: string, days: number, work:
  * 설정 키로 만든 키는 설정 키가 못 보는 문서를 받지 못해서(만들 때 404·key_scope, 제안을 허락해도 되돌림), "읽는 프로젝트" 칸을 바꾸면 이 몸으로 다시 받는다
  * @intent rule:dna.key-no-fallback@1 principle:meta.one-source@3
  */
-export function standingKeyOrder(space: string, work: string | undefined, dna: DnaPlaces, reads: readonly { id: string }[]): { home: string; homeCan: readonly Can[]; wants: KeyWant[] } {
+export function standingKeyOrder(space: string, work: string | undefined, dna: NeuronPlaces, reads: readonly { id: string }[]): { home: string; homeCan: readonly Can[]; wants: KeyWant[] } {
   return { home: space, homeCan: HOME_CAN, wants: [...repoKeyWants(work, dna), ...reads.map((r) => ({ ref: r.id, name: "읽는 프로젝트", can: ["read"] as const, doc: true as const }))] };
 }
 
@@ -85,7 +85,7 @@ export function standingKeyOrder(space: string, work: string | undefined, dna: D
  * 갈기는 지금 키 그대로에 읽기를 더하는 것이라 작업 캘린더를 조용히 잃지 않는다. 둘 이상이면 짐작하지 않고 실패한다(init이 작업 캘린더를 고르는 판단과 같다)
  * @intent principle:data.fail-loudly@1
  */
-export function inheritedWork(declared: string | undefined, tasks: boolean, now: KeyView | undefined, dna: DnaPlaces): { ok: true; work: string | undefined } | { ok: false; error: string } {
+export function inheritedWork(declared: string | undefined, tasks: boolean, now: KeyView | undefined, dna: NeuronPlaces): { ok: true; work: string | undefined } | { ok: false; error: string } {
   if (!tasks) return { ok: true, work: undefined };
   if (declared) return { ok: true, work: declared };
   if (!now) return { ok: false, error: "선언에 작업 캘린더가 없고 지금 키의 권한도 읽지 못했어요: 새 키가 작업 기록을 쓸 캘린더를 몰라요" };
@@ -160,7 +160,7 @@ function overreadOf(wants: readonly KeyWant[], k: KeyView, shut: readonly { ref:
  * 키를 다시 받는 길(순수, 한 곳): `project-key`는 키 요청 몸만 내고 키·카드를 만들지 않는다. 몸을 원천 키 요청에 올려 사람 허락 카드를 띄우는 것은 키를 받는 곳(자리)이다.
  * "project-key로 몸을 내 키를 다시 받아요(사람 허락 카드)"로만 적어, 받는 저장소가 project-key를 돌리고 카드가 왜 안 뜨나를 다시 물었다(2026-11-22 한 소비 저장소, 전화 대화 43fd67a7e60141d11028 차례 1)
  */
-export const REKEY_WAY = `\`${DNA_CLI} project-key\`가 키 요청 몸(JSON)을 내고, 키를 받는 곳(자리)이 그 몸을 원천 키 요청에 올려 키를 다시 받아요(사람 허락 카드 하나). project-key 자신은 키도 카드도 만들지 않아요`;
+export const REKEY_WAY = `\`${NEURON_CLI} project-key\`가 키 요청 몸(JSON)을 내고, 키를 받는 곳(자리)이 그 몸을 원천 키 요청에 올려 키를 다시 받아요(사람 허락 카드 하나). project-key 자신은 키도 카드도 만들지 않아요`;
 
 /**
  * 읽기 넘침 글(순수, check와 `project-key check`가 같은 글): 닫힌 자리 읽기는 이 자리가 지금 다시 받을 것, 넣기만 바란 자리 읽기는 다음에 받을 때 좁아질 것.
@@ -188,7 +188,7 @@ export function keyCheckSay(who: string, space: string, gaps: { missing: readonl
     ...(gaps.missing.length ? [`빠진 것: ${gaps.missing.join(", ")}. 빠진 것은 다시 받아요: ${REKEY_WAY}.`] : []),
     ...(gaps.extra.length ? [`넘치는 것(알리기만): ${gaps.extra.join(", ")}`] : []),
     ...overreadSay(gaps.overread),
-    ...(declared ? [`선언한 권한 ${declared}개(목록 칸 "받는 문서"의 자리 줄, 까닭·허락과 함께)는 모양 밖이어도 넘침으로 세지 않았어요: \`${DNA_CLI} project-docs <프로젝트>\`로 봐요.`] : []),
+    ...(declared ? [`선언한 권한 ${declared}개(목록 칸 "받는 문서"의 자리 줄, 까닭·허락과 함께)는 모양 밖이어도 넘침으로 세지 않았어요: \`${NEURON_CLI} project-docs <프로젝트>\`로 봐요.`] : []),
     `안내(키에서 잰 것이 아니라 늘 떠요): 프로젝트 키로는 부모·공간 없는 문서(개인 문서)를 만들지 않아요. 내 문서는 제품 공간(${space})에 만들어요(create_doc에 spaceId나 그 공간 문서의 parentId).`,
   ];
   return { ok: !gaps.missing.length, lines };

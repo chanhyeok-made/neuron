@@ -3,12 +3,12 @@
  * @intent principle:code.declared-implemented@1
  */
 import { describe, expect, it } from "vitest";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import { PARTS_LAYER } from "./parts";
 import type { FoundPart } from "./source-schema";
 
-const base = { project: { name: "demo" }, intent: { home: "home", folder: "x", docs: [{ topic: "rules", doc: "r1" }], agentRules: ["rules"], code: { roots: ["src"] } } } as unknown as DnaConfig;
-const run = (c: DnaConfig, at = {}, found?: FoundPart[], loose: string[] = []) => PARTS_LAYER.compare(PARTS_LAYER.requires(c), PARTS_LAYER.build(c), { at, ...(found ? { found: { parts: found, loose } } : {}) });
+const base = { project: { name: "demo" }, intent: { home: "home", folder: "x", docs: [{ topic: "rules", doc: "r1" }], agentRules: ["rules"], code: { roots: ["src"] } } } as unknown as NeuronConfig;
+const run = (c: NeuronConfig, at = {}, found?: FoundPart[], loose: string[] = []) => PARTS_LAYER.compare(PARTS_LAYER.requires(c), PARTS_LAYER.build(c), { at, ...(found ? { found: { parts: found, loose } } : {}) });
 
 describe("원천의 부분 층", () => {
   it("코드가 있는데 스펙이 없으면 오류(2026-11-09 스펙 없는 저장소가 '맞아요'로 넘어간 일)", () => {
@@ -17,18 +17,18 @@ describe("원천의 부분 층", () => {
   });
 
   it("스펙을 걸었는데 행이 없으면 오류, 행이 있으면 지적 없음", () => {
-    const c = { ...base, intent: { ...base.intent, docs: [...base.intent!.docs, { topic: "spec", doc: "s1", layer: "spec" }] } } as unknown as DnaConfig;
+    const c = { ...base, intent: { ...base.intent, docs: [...base.intent!.docs, { topic: "spec", doc: "s1", layer: "spec" }] } } as unknown as NeuronConfig;
     expect(run(c, { s1: { fields: [], rows: 0 } }).some((x) => x.key === "parts:spec-rows:s1")).toBe(true);
     expect(run(c, { s1: { fields: [], rows: 3 } }).some((x) => x.key?.startsWith("parts:spec"))).toBe(false);
   });
 
   it("원천을 못 읽은 자리는 모양을 말하지 않는다", () => {
-    const c = { ...base, intent: { ...base.intent, docs: [{ topic: "spec", doc: "s1", layer: "spec" }] } } as unknown as DnaConfig;
+    const c = { ...base, intent: { ...base.intent, docs: [{ topic: "spec", doc: "s1", layer: "spec" }] } } as unknown as NeuronConfig;
     expect(run(c, { s1: { error: "401" } }).some((x) => x.key?.startsWith("parts:spec-rows"))).toBe(false);
   });
 
   it("원천 자리(.dna)가 없는 선언은 요구하지 않는다", () => {
-    expect(PARTS_LAYER.requires({ project: { name: "x" } } as DnaConfig).needs).toEqual([]);
+    expect(PARTS_LAYER.requires({ project: { name: "x" } } as NeuronConfig).needs).toEqual([]);
   });
 
   it("원천 목록에서 찾은 부분을 선언과 대조한다: 모르는 부분은 경고, 다른 층으로 건 자리는 오류, 다른 공간의 자리는 말하지 않는다", () => {
@@ -46,7 +46,7 @@ describe("원천의 부분 층", () => {
 
   it("필수 부분(규칙·맥락·메모리·작업 기록·제보, 코드가 있으면 스펙)은 없으면 오류, 안내·제품 원칙·허락은 요구하지 않는다(구성도 14df4ee6 8절)", () => {
     expect(PARTS_LAYER.requires(base).needs.map((n) => [n.part, n.level])).toEqual([["rules", "error"], ["context", "error"], ["spec", "error"], ["memory", "error"], ["worklog", "error"], ["feedback", "error"]]);
-    const noCode = { ...base, intent: { ...base.intent, code: undefined } } as unknown as DnaConfig;
+    const noCode = { ...base, intent: { ...base.intent, code: undefined } } as unknown as NeuronConfig;
     expect(PARTS_LAYER.requires(noCode).needs.some((n) => n.part === "spec")).toBe(false);
   });
 
@@ -61,14 +61,14 @@ describe("원천의 부분 층", () => {
   });
 
   it("제품 원칙(layer product-principle)과 허락(permissions.doc)도 부분으로 건다", () => {
-    const c = { ...base, intent: { ...base.intent, docs: [...base.intent!.docs, { topic: "product", doc: "p1", layer: "product-principle" }] }, permissions: { doc: "a1" } } as unknown as DnaConfig;
+    const c = { ...base, intent: { ...base.intent, docs: [...base.intent!.docs, { topic: "product", doc: "p1", layer: "product-principle" }] }, permissions: { doc: "a1" } } as unknown as NeuronConfig;
     expect(PARTS_LAYER.build(c)).toMatchObject({ principles: ["p1"], permissions: ["a1"] });
     // 작업 기록은 어댑터가 그리는 자리(선언의 worklog.docs)
-    expect(PARTS_LAYER.build({ ...c, worklog: { docs: { name: "w", id: "w1" } } } as DnaConfig).worklog).toEqual(["w1"]);
+    expect(PARTS_LAYER.build({ ...c, worklog: { docs: { name: "w", id: "w1" } } } as NeuronConfig).worklog).toEqual(["w1"]);
   });
 
   it("의도 부분 사이에 제목이나 글(공백 빼고)이 같은 행이 있으면 오류, 같은 부분 안·메모리·제보는 보지 않는다", () => {
-    const c = { ...base, intent: { ...base.intent, docs: [...base.intent!.docs, { topic: "context", doc: "c1", layer: "context" }] }, feedback: { inbox: "f1" } } as unknown as DnaConfig;
+    const c = { ...base, intent: { ...base.intent, docs: [...base.intent!.docs, { topic: "context", doc: "c1", layer: "context" }] }, feedback: { inbox: "f1" } } as unknown as NeuronConfig;
     const at = {
       r1: { fields: [], rows: 2, items: [{ id: "rule:a.docs", title: "문서를 먼저 읽는다", body: "Next.js 16. 헷갈리면 문서" }, { id: "rule:a.x", title: "같은 제목", body: "가" }] },
       c1: { fields: [], rows: 2, items: [{ id: "context:a.framework", title: "웹 프레임워크", body: "Next.js 16.  헷갈리면\n문서" }, { id: "context:a.y", title: "다른 제목", body: "나" }] },

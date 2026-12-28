@@ -1,4 +1,4 @@
-/** 입구의 선언 별칭(bin/alias.mjs): 선언이 가져오는 틀 이름(contracts/dna-package)을 못 풀 때만 지금 도는 꾸러미로 푼다
+/** 입구의 선언 별칭(bin/alias.mjs): 선언이 가져오는 틀 이름(contracts/neuron-package)을 못 풀 때만 지금 도는 꾸러미로 푼다
  * @intent principle:meta.one-source@3
  */
 import { readFileSync } from "node:fs";
@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error 입구는 타입 없는 .mjs다
 import { aliasOf } from "../bin/alias.mjs";
-import { PRODUCT } from "./contracts/dna-package";
+import { PRODUCT } from "./contracts/neuron-package";
 import { DECLARATION_IMPORT } from "./setup/domain/pin";
 
 const own = (JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")) as { name: string }).name;

@@ -4,21 +4,21 @@
  */
 import { isSourceRef } from "../../contracts/source";
 import { FEEDBACK_COMMAND } from "../../contracts/feedback";
-import { DNA_FEEDBACK_INBOX } from "../../contracts/org";
+import { NEURON_FEEDBACK_INBOX } from "../../contracts/org";
 import { PART_SCHEMAS } from "../domain/source-schema";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 export { FEEDBACK_COMMAND } from "../../contracts/feedback";
 import type { Facts } from "../domain/facts";
 import type { Need } from "../domain/module";
-import type { DnaModule } from "../domain/module";
+import type { NeuronModule } from "../domain/module";
 import { notDatabase, shapeNeeds } from "../domain/source-shape";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 
 
-export const feedbackModule: DnaModule = {
+export const feedbackModule: NeuronModule = {
   id: "feedback",
   enabled: (c) => !!c.feedback,
-  checks: () => [{ id: "feedback.list", title: "제보 목록을 읽는다", probe: "command", command: `${DNA_CLI} feedback list` }],
+  checks: () => [{ id: "feedback.list", title: "제보 목록을 읽는다", probe: "command", command: `${NEURON_CLI} feedback list` }],
   problems: (c) => (isSourceRef(c.feedback!.inbox) ? [] : ["feedback.inbox는 원천의 제보 데이터베이스 id예요"]),
   // 함의 칸만 읽는다(행은 많고 볼 일이 없다). 원천을 읽는 곳은 의도와 같다(intent.source)
   // 쓸 수 있는지(owns)도 본다: 키 권한에 함 쓰기가 빠지면 제보가 그때서야 403으로 막힌다(2026-11-04 세션 키)
@@ -38,7 +38,7 @@ export const feedbackModule: DnaModule = {
     // 저장소 이름을 적는다: 프로젝트 스레드는 저장소 여럿의 지시 글을 함께 싣는데 "이 서비스"로만 적으면 다른 저장소의 제보함을 제 것으로 읽는다(2026-11-05 한 소비 저장소 세션이 dna 저장소 제보함을 읽음)
     const body = [
       `${c.project.name}에 들어온 제보(고객·에이전트)는 원천의 제보 데이터베이스(${c.feedback!.inbox})에 행 하나씩 쌓여요.`,
-      `- 일하다 이 서비스에서 걸린 것은 ${c.bare ? "이 자리 폴더" : "이 저장소 폴더"}에서 \`${FEEDBACK_COMMAND}\`로 내요.${inbox === DNA_FEEDBACK_INBOX ? "" : ` ${PRODUCT} 자체(지시 글·훅·${PRODUCT} 명령)에서 걸린 것은 \`--to dna\`를 붙여 이 조직 ${PRODUCT} 집(${PRODUCT}을 세운 원천)의 제보함에 내요.`} 제보 목록을 보거나 처리하거나 창구를 만들 때는 \`${DNA_CLI} feedback\`이 방법을 알려줘요.`,
+      `- 일하다 이 서비스에서 걸린 것은 ${c.bare ? "이 자리 폴더" : "이 저장소 폴더"}에서 \`${FEEDBACK_COMMAND}\`로 내요.${inbox === NEURON_FEEDBACK_INBOX ? "" : ` ${PRODUCT} 자체(지시 글·훅·${PRODUCT} 명령)에서 걸린 것은 \`--to dna\`를 붙여 이 조직 ${PRODUCT} 집(${PRODUCT}을 세운 원천)의 제보함에 내요.`} 제보 목록을 보거나 처리하거나 창구를 만들 때는 \`${NEURON_CLI} feedback\`이 방법을 알려줘요.`,
     ].join("\n");
     return { needs, setup: { sections: [{ id: "feedback", title: "제보", body }] } };
   },

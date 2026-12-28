@@ -8,7 +8,7 @@
  */
 import type { HarnessTable } from "./contracts/harness";
 import type { HarnessProbe } from "./contracts/selftest";
-import { DNA_PACKAGE, PRODUCT } from "./contracts/dna-package";
+import { NEURON_PACKAGE, PRODUCT } from "./contracts/neuron-package";
 import type { InstalledMetrics } from "./metrics/ports";
 import { type InstalledSources, type SetupSourceLookups, setupSourceLookups } from "./setup/adapters/sources";
 import type { AgentAdapter } from "./setup/domain/agent";
@@ -54,7 +54,7 @@ export type Assembly = {
 };
 
 /** 조립을 두는 전역 자리 하나(이 꾸러미의 다른 사본, 저장소 node_modules도 같은 자리를 읽는다) */
-export const ASSEMBLY_SLOT = `${DNA_PACKAGE}.assembly`;
+export const ASSEMBLY_SLOT = `${NEURON_PACKAGE}.assembly`;
 const slots = globalThis as Record<symbol, Assembly | undefined>;
 const memo = new WeakMap<Assembly, SetupSourceLookups>();
 

@@ -2,13 +2,14 @@
  * 꾸러미의 본 문(선언의 입구, 꾸러미 "."): 선언 파일이 쓰는 것(defineConfig)과 다른 도구(코드 그래프 등)가 부르는 의도 계산.
  * defineConfig는 명령과 같은 고르기(src/door.ts)로 고른 문의 선언 파일의 문(door 칸 config)이 낸 것이다: 우리 층이 있는 꾸러미는 우리 원천 표로, 틀만 받은 트리는 보기 문의 표로 푼다.
  * 선언은 ESM으로만 읽혀서(bin/alias.mjs 머리말) 맨 위 await를 쓴다. 고르지 못하면 짐작하지 않고 멈춘다.
- * 내보내는 이름은 문과 상관없이 같다(defineConfig·intent, 타입 AgentId·DnaConfig): 깔린 저장소의 선언이 받는 이름이다(index.test.ts)
+ * 내보내는 이름은 문과 상관없이 같다(defineConfig·intent, 타입 AgentId·NeuronConfig): 깔린 저장소의 선언이 받는 이름이다(index.test.ts)
  * @intent rule:dna.abstract-first@1 principle:meta.layers@4 principle:data.fail-loudly@1
  */
 import { doorAt, doorUrl } from "./door";
 import type { defineConfigWith } from "./frame";
 
-export { type AgentId, type DnaConfig, intent } from "./frame";
+/** DnaConfig: 옛 이름 @until 2027-01-31 */
+export { type AgentId, type DnaConfig, type NeuronConfig, intent } from "./frame";
 
 const pick = doorAt();
 if (!pick.ok) throw new Error(pick.message);

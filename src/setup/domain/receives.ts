@@ -13,7 +13,7 @@
 import { AGENT_NUMBER, RECEIVE_DEPTHS, type Bundle, type BundleUse, type ProjectRecord, type Receive, type ReceiveDepth, type RuleExclude } from "../../contracts/project";
 import type { KeyWant } from "../../contracts/source";
 import { conditionsOf } from "../../intent/format";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 const HEAD = /^([0-9A-Za-z][0-9A-Za-z-]{7,63}):([a-z]+)$/;
 /** 줄 칸 이름(목록에 적는 말) */

@@ -22,9 +22,9 @@ import { COPIES_SLOT, DOOR_SLOT, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLOT, 
 import { DOOR_PICKED_SLOT } from "./contracts/door";
 import { PLACE_MARKERS } from "./contracts/place";
 import { setupSourceLookups } from "./setup/adapters/sources";
-import { type DnaConfig, type DnaDeclaration, declarationOf } from "./setup/domain/config";
+import { type NeuronConfig, type NeuronDeclaration, declarationOf } from "./setup/domain/config";
 import { orgBoot, orgNote, orgSourceBad, PACKAGED_FROM } from "./setup/domain/org-given";
-import { PRODUCT } from "./contracts/dna-package";
+import { PRODUCT } from "./contracts/neuron-package";
 import { RENAMED_ENV, takeNewEnvNames } from "./contracts/env-names";
 
 // ── 입구·조립: 무엇을 끼웠는지(src/assembly.ts)와 그것을 두는 것
@@ -32,7 +32,8 @@ export { installAssembly } from "./assembly";
 export type { Assembly, InstalledHarnesses, InstalledPhone, OpenWork, PhoneLine } from "./assembly";
 
 // ── 선언: 저장소가 적는 것과 의도 계산(다른 도구가 부른다)
-export type { AgentId, DnaConfig, DocSourceConfig } from "./setup/domain/config";
+/** DnaConfig·DNA_CLI: 문이 약속한 옛 이름(principle:meta.versioned). @until 2027-01-31 받는 쪽이 새 이름을 쓰면 걷는다 */
+export type { AgentId, DocSourceConfig, NeuronConfig, NeuronConfig as DnaConfig } from "./setup/domain/config";
 export * as intent from "./intent";
 
 // ── 원천 자리: 원천 종류 계약(docs/source-adapter.md), 틀이 함께 내는 종류, 원천 구현의 받침
@@ -72,7 +73,7 @@ export type * from "./evals/frame";
 export { HARNESS_ENV, HARNESS_ID, type Harness, type HarnessRuntime, type HarnessTable, type ToolKind, type TurnLog } from "./contracts/harness";
 /** 자리 폴더(새 것): 하네스·작업 기록 어댑터가 자리 파일을 둘 곳(contracts/place) */
 export { PLACE_DIR } from "./contracts/place";
-export { PRODUCT } from "./contracts/dna-package";
+export { PRODUCT } from "./contracts/neuron-package";
 export { readVersion, type HarnessProbe } from "./contracts/selftest";
 export { embedFunctions, TAKE_NEW_ENV, type HarnessScript } from "./setup/domain/script";
 export { HARNESS_MODULE_CONTRACT, type HarnessModule, type HarnessParts } from "./harness-module";
@@ -86,7 +87,7 @@ export { skillPlacement } from "./setup/domain/skill-files";
 export { loadedFrom } from "./setup/domain/context";
 export { alwaysLoaded } from "./setup/domain/context-load";
 export { ignoreSessionFiles, INSTRUCTIONS_BLOCK, retireInstructions, sharedSectionsOf } from "./setup/domain/session-files";
-export { DNA_CLI } from "./contracts/cli";
+export { NEURON_CLI, NEURON_CLI as DNA_CLI } from "./contracts/cli";
 export { CROSS_PLACE_MODES } from "./setup/domain/agent-cli";
 export { blockOf, DISPATCH_TIMEOUT, type DispatchTable, HOOK_ENDS_ENV, HOOK_ENDS_KEY, HOOK_FILE, hookEndsOf, hookIdOf, mergeHookOutputs, pickHooks, splitManaged } from "./setup/domain/hook-dispatch";
 export { CLAUDE_EVENTS, CLAUDE_HOOK_EVENTS, factsOfClaudeShape, hookDeadlineEnvOf, HOOK_RUN_FUNCTIONS, inputOfClaudeShape, outputOfClaudeShape, readClaudeShapeOutput } from "./setup/domain/hook-io";
@@ -100,7 +101,7 @@ export type CliEntry = { readonly org: unknown; readonly assembly: () => Promise
 /** 선언 파일의 문을 짓는다: 선언을 dna가 쓰는 모양으로(원천은 그 조립의 종류 표로 푼다). 이름에 제품 이름을 넣지 않는다(이름을 바꿔도 선언이 그대로) */
 export const defineConfigWith = (a: Pick<Assembly, "sources">) => {
   const kinds = setupSourceLookups(a.sources).SOURCE_KINDS;
-  return (c: DnaDeclaration): DnaConfig => declarationOf(c, kinds);
+  return (c: NeuronDeclaration): NeuronConfig => declarationOf(c, kinds);
 };
 /** 옛 이름: 옮기기 전 선언·조립이 부른다 */
 
@@ -220,13 +221,13 @@ type OrgDraftGiven = { value: OrgDraft; from: string };
  */
 async function runDraft(draft: OrgDraftGiven): Promise<void> {
   const args = process.argv.slice(2);
-  const { DNA_CLI } = await import("./contracts/cli-name");
-  if (!(args[0] === "home" && args[1] === "new")) return stop(`${PRODUCT} 조직 값(${draft.from})은 집(home)이 없는 초안이라 home new만 돌아요: ${DNA_CLI} home new <이름> --json의 답 home을 그 값의 home 칸에 넣고 다시 불러요`);
+  const { NEURON_CLI } = await import("./contracts/cli-name");
+  if (!(args[0] === "home" && args[1] === "new")) return stop(`${PRODUCT} 조직 값(${draft.from})은 집(home)이 없는 초안이라 home new만 돌아요: ${NEURON_CLI} home new <이름> --json의 답 home을 그 값의 home 칸에 넣고 다시 불러요`);
   const { homeNewArgsOf, runHomeNew, UNSET_TOPICS } = await import("./home-new");
   const a = homeNewArgsOf(args);
   if (a.source !== undefined) return stop(`초안 조직 값(${draft.from})의 home new는 그 neuron 조직(${draft.value.neuron.org})에 세워요: --source를 빼요`);
   const { neuronPrimaryOf } = await import("./neuron-access");
-  const p = neuronPrimaryOf(draft.value.neuron, process.env, `${DNA_CLI} home new`);
+  const p = neuronPrimaryOf(draft.value.neuron, process.env, `${NEURON_CLI} home new`);
   if ("error" in p) return stop(`초안 조직 값(${draft.from})의 neuron 조직에 닿을 길이 없어요: ${p.error}`);
   const { useSourcePrimary } = await import("./source-access");
   useSourcePrimary(p.primary);
@@ -251,8 +252,8 @@ async function runUnset(): Promise<void> {
     const at = args.indexOf("--root"), root = resolve(at >= 0 ? (args[at + 1] ?? ".") : ".");
     if (!DECLARATION_FILES.some((f) => existsSync(join(root, f)))) { console.log(NO_DECLARATION); process.exit(0); }
   }
-  const { DNA_CLI } = await import("./contracts/cli-name");
+  const { NEURON_CLI } = await import("./contracts/cli-name");
   // 어느 문으로 돌았는지(문 고르기 src/door-cli.ts가 둔 한 줄)를 끝에 붙인다: 틀만 받은 트리는 여기서 처음 멈춘다
   const picked = (globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_PICKED_SLOT)] as string | undefined;
-  stop(`${PRODUCT} 조직 값을 아직 주지 않았어요: 조직 값 파일을 ${ORG_ENV}로 줘요(칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절).\n처음이면 ${DNA_CLI} start <이름> 한 명령으로 집·조직 값 파일·프로젝트를 세워요(나눠 하려면 home new <이름> --source '<원천 선언 JSON>'의 답의 home을 조직 값 파일에 넣어요).${picked ? `\n${picked}` : ""}`);
+  stop(`${PRODUCT} 조직 값을 아직 주지 않았어요: 조직 값 파일을 ${ORG_ENV}로 줘요(칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절).\n처음이면 ${NEURON_CLI} start <이름> 한 명령으로 집·조직 값 파일·프로젝트를 세워요(나눠 하려면 home new <이름> --source '<원천 선언 JSON>'의 답의 home을 조직 값 파일에 넣어요).${picked ? `\n${picked}` : ""}`);
 }

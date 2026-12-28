@@ -6,7 +6,7 @@
  * @intent rule:dna.context-size@1 rule:dna.one-channel@1 rule:dna.checks-guard@1
  */
 import type { Finding, Layer } from "../../contracts/layer";
-import { DNA_CLI } from "../../contracts/cli-name";
+import { NEURON_CLI } from "../../contracts/cli-name";
 import { mentionsIn } from "../../intent/trace";
 import type { PathRule } from "./setup";
 
@@ -43,7 +43,7 @@ export function compareContext(need: ContextNeed, bundle: ContextBundle, seen: C
   for (const { agent, text } of seen) {
     const has = new Set(mentionsIn(text));
     const missing = listed.filter((id) => !has.has(id));
-    if (missing.length) out.push({ layer: "context", level: "error", say: `${agent}가 읽는 지시 글에 실려야 할 의도 ${missing.length}개가 없어요(${missing.slice(0, 5).map((id) => `\`${id}\``).join(", ")}${missing.length > 5 ? " …" : ""}): \`${DNA_CLI} apply\`로 다시 세워요`, rule: "rule:dna.source-copy", key: `context:missing:${agent}` });
+    if (missing.length) out.push({ layer: "context", level: "error", say: `${agent}가 읽는 지시 글에 실려야 할 의도 ${missing.length}개가 없어요(${missing.slice(0, 5).map((id) => `\`${id}\``).join(", ")}${missing.length > 5 ? " …" : ""}): \`${NEURON_CLI} apply\`로 다시 세워요`, rule: "rule:dna.source-copy", key: `context:missing:${agent}` });
   }
   return out;
 }

@@ -1,17 +1,17 @@
 /** 켠 모듈이 wants로 말한 바깥 사실을 포트로 모은다(어느 모듈의 것인지 모르고, 모양대로 채우기만 한다) */
 import type { ToolSpec } from "../../contracts/tool";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { requirementsAt } from "../domain/requirement";
 import { agentDirsOf, agentFilesOf, requirementsOf } from "../compose";
 import type { Facts, ReadCause, SourceDoc } from "../domain/facts";
-import type { DnaModule } from "../domain/module";
+import type { NeuronModule } from "../domain/module";
 import type { Ports, ReadFailure } from "../ports";
 import { plantedWorkflows } from "../domain/planted";
 import { keySpaceOf } from "../domain/key-shape";
 import type { KeyView, Result } from "../domain/source-schema";
 
 /** scope session: 세션을 세울 때(prepare). 검사에만 쓰는 문서(checkOnly)는 읽지 않는다(시작마다 쓰지 않을 원천 읽기를 하지 않게) */
-export const wantsOf = (c: DnaConfig, modules: readonly DnaModule[], scope?: "session") => {
+export const wantsOf = (c: NeuronConfig, modules: readonly NeuronModule[], scope?: "session") => {
   const wanted = modules.filter((m) => m.enabled(c) && m.wants).map((m) => m.wants!(c));
   return scope === "session" ? wanted.map((w) => (w.docs ? { ...w, docs: w.docs.map((d) => (d.checkOnly?.length ? { ...d, ids: d.ids.filter((id) => !d.checkOnly!.includes(id)) } : d)).filter((d) => d.ids.length) } : w)) : wanted;
 };
@@ -22,7 +22,7 @@ export const wantsOf = (c: DnaConfig, modules: readonly DnaModule[], scope?: "se
  * 받은 것은 같은 길이 나눈다: 바깥 글은 Remote가 한 실행에 주소마다 한 번, 키 자신은 기기 사본(그대로 쓰는 동안 안이면 사실 모으기가 그 사본으로 답한다).
  * 선언이 원천에서 바뀌어 원하는 것이 달라지면 미리 받은 것은 안 쓰일 뿐이다(사실 모으기는 늘 자기 선언으로 다시 원한다)
  */
-export function warmFacts(c: DnaConfig, p: Ports, modules: readonly DnaModule[], scope?: "session"): void {
+export function warmFacts(c: NeuronConfig, p: Ports, modules: readonly NeuronModule[], scope?: "session"): void {
   const wants = wantsOf(c, modules, scope);
   const quiet = (x: Promise<unknown> | undefined) => void x?.catch(() => undefined);
   for (const u of new Set(wants.flatMap((w) => w.remote ?? []))) quiet(p.remote.get(u));
@@ -43,7 +43,7 @@ export function bundledFacts(wants: ReturnType<typeof wantsOf>, b: Ports["bundle
   return { bundled, bundledListed };
 }
 
-export async function gatherFacts(c: DnaConfig, p: Ports, modules: readonly DnaModule[], tools: readonly ToolSpec[], scope?: "session"): Promise<Facts> {
+export async function gatherFacts(c: NeuronConfig, p: Ports, modules: readonly NeuronModule[], tools: readonly ToolSpec[], scope?: "session"): Promise<Facts> {
   const wants = wantsOf(c, modules, scope);
   const docs: Record<string, SourceDoc> = {};
   const docErrors: Record<string, string> = {};

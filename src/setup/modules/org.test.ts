@@ -1,13 +1,13 @@
 /** 조직 조각: 모든 지시 글에 늘 실리고, 짧고, 주인 찾는 명령을 가리킨다 @intent concept:product@2 principle:meta.lean-context@2 principle:meta.one-source@3 */
 import { describe, expect, it } from "vitest";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { ORG } from "../../contracts/org";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { ORG_LINES, orgGaps, orgLines, orgModule } from "./org";
 
 describe("조직 조각", () => {
   it("선언이 무엇이든(저장소 없는 자리도) 켜지고, 지시 글 한 구간을 낸다", () => {
-    for (const c of [{ project: { name: "a" } }, { project: { name: "b" }, bare: true }] as DnaConfig[]) {
+    for (const c of [{ project: { name: "a" } }, { project: { name: "b" }, bare: true }] as NeuronConfig[]) {
       expect(orgModule.enabled(c)).toBe(true);
       const s = orgModule.contribute(c, {} as never).setup!.sections!;
       expect(s).toHaveLength(1);
@@ -18,7 +18,7 @@ describe("조직 조각", () => {
     const text = ORG_LINES.join("\n");
     expect(text).toContain("내 제품이면 끝까지");
     expect(text).toContain(`조정(${ORG.people.coordinator})`);
-    expect(text).toContain(`${DNA_CLI} owner <말>`);
+    expect(text).toContain(`${NEURON_CLI} owner <말>`);
     expect(text).toContain("need");
     expect(text).toContain("남은 일");
     // 맡길 때와 남이 쓰는 계약을 바꿀 때(2026-11-11 전화망·열린 일 도구 강결합, 조정 대화 2e956a3b 차례 43)
@@ -66,17 +66,17 @@ describe("조직 값이 비운 칸(핵심만)", () => {
   const metrics = { host: "https://t.example", key: "k" };
   const registry = { scope: "@a", url: "https://npm.a.example", downloadHost: "dl.a.example", tokenEnv: "A_TOKEN", readVault: "a-read" };
   it("비운 칸에 기대는 기능을 켠 선언만 까닭과 고칠 곳을 알리며 멈춘다", () => {
-    const on = { project: { name: "x" }, metrics: {}, ci: { provider: "github" } } as DnaConfig;
+    const on = { project: { name: "x" }, metrics: {}, ci: { provider: "github" } } as NeuronConfig;
     expect(orgGaps(on, { registry })).toEqual([expect.stringMatching(/metrics.*보낼 곳.*빼거나/)]);
     expect(orgGaps(on, { metrics, registry })).toEqual([]);
   });
   it("레지스트리가 없는 조직은 CI 검사를 켤 수 없다: CI는 dna를 레지스트리에서 받는다", () => {
-    expect(orgGaps({ project: { name: "x" }, ci: { provider: "github", check: true } } as DnaConfig, {})).toEqual([expect.stringMatching(/ci\.check.*registry.*빼거나/)]);
+    expect(orgGaps({ project: { name: "x" }, ci: { provider: "github", check: true } } as NeuronConfig, {})).toEqual([expect.stringMatching(/ci\.check.*registry.*빼거나/)]);
   });
   it("켜지 않은 기능은 묻지 않는다(재기 없음, CI 검사 안 켬, CI 없음)", () => {
-    for (const c of [{ project: { name: "x" } }, { project: { name: "x" }, ci: { provider: "github" } }] as DnaConfig[]) expect(orgGaps(c, { registry })).toEqual([]);
+    for (const c of [{ project: { name: "x" } }, { project: { name: "x" }, ci: { provider: "github" } }] as NeuronConfig[]) expect(orgGaps(c, { registry })).toEqual([]);
   });
   it("문의 검사(모듈 problems)가 이 실행의 조직 값으로 본다: 꾸러미 조직 값은 metrics가 있어 켠 선언이 지난다", () => {
-    expect(orgModule.problems!({ project: { name: "x" }, metrics: {}, ci: { provider: "github" } } as DnaConfig, [])).toEqual([]);
+    expect(orgModule.problems!({ project: { name: "x" }, metrics: {}, ci: { provider: "github" } } as NeuronConfig, [])).toEqual([]);
   });
 });

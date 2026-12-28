@@ -4,7 +4,7 @@
  * @intent principle:meta.check-over-memory@2 principle:meta.one-source@3 principle:meta.measure@3 principle:data.fail-loudly@1
  */
 import { SAID_PREFIX, SAID_SETTLES, saidCue, saidLocalOf, saidMarkBody, saidOpen, saidRefOf, type SaidLocal, type SaidMessage, type SaidSettle } from "../../contracts/said";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { type Heard, heardLines, turnMissing } from "../../intent/changes";
 import type { ConvMessage, NoPhone, SaidPhone, SaidStore } from "../ports";
 
@@ -91,7 +91,7 @@ export async function openSaid(p: SaidPorts, conv: string, all: boolean): Promis
     ok: true,
     lines: [
       ...open.map((m) => `- ${conv}#${m.seq} (${m.at}) ${m.body.split("\n")[0]!.slice(0, 80)}`),
-      `정하기: \`${DNA_CLI} intent add|edit … --said <대화>#<차례>\` · \`${DNA_CLI} propose … --said …\` · \`${DNA_CLI} said <대화>#<차례> --handed <넘긴 대화>\` · \`${DNA_CLI} said <대화>#<차례> --not-rule --why "<까닭>"\``,
+      `정하기: \`${NEURON_CLI} intent add|edit … --said <대화>#<차례>\` · \`${NEURON_CLI} propose … --said …\` · \`${NEURON_CLI} said <대화>#<차례> --handed <넘긴 대화>\` · \`${NEURON_CLI} said <대화>#<차례> --not-rule --why "<까닭>"\``,
     ],
   };
 }

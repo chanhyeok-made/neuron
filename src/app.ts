@@ -1,5 +1,5 @@
 import { NEURON_KEY_ENV } from "./setup/domain/neuron-draw";
-import { DNA_PROJECT_LIST } from "./contracts/org";
+import { NEURON_PROJECT_LIST } from "./contracts/org";
 export { checkSupplierFiles } from "./setup/adapters/hook-suppliers";
 import { assembly, harnessTable, sources } from "./assembly";
 import type { Harness } from "./contracts/harness";
@@ -33,8 +33,8 @@ export { saidStoreAt } from "./setup/adapters/said-store";
 import { METRIC_SINK, wireSink } from "./metrics/adapters/wire-sink";
 import { spoolDue, spooledSink, spoolQueue } from "./metrics/adapters/spool";
 import type { MetricQuery, MetricQueue, MetricSink, Stamp } from "./metrics/ports";
-import { type DnaConfig, type DnaDeclaration, type DocSourceConfig, declarationOf as declarationWith, metricsOf, PASSED_ENV, sourceOf } from "./setup/domain/config";
-import { type DnaPlaces, setupKeyOrder, standingKeyOrder } from "./setup/domain/key-shape";
+import { type NeuronConfig, type NeuronDeclaration, type DocSourceConfig, declarationOf as declarationWith, metricsOf, PASSED_ENV, sourceOf } from "./setup/domain/config";
+import { type NeuronPlaces, setupKeyOrder, standingKeyOrder } from "./setup/domain/key-shape";
 import { withGrants } from "./setup/domain/doc-grants";
 import { withShelfReads } from "./setup/domain/receives";
 import type { DocGrant } from "./contracts/project";
@@ -232,7 +232,7 @@ export const NO_FALLBACK = "커넥터·다른 키·다른 기기(금고의 키, 
  * 선언 읽기(declarationOf), 집 원천(HOME_SOURCE), 데이터로 받은 선언의 믿을 값(declaredTrust), 키 이름·키 파일, 원천 이름(알림 글), 설정 키 환경 변수
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1
  */
-export const declarationOf = (c: DnaDeclaration | DnaConfig): DnaConfig => declarationWith(c, sources().SOURCE_KINDS);
+export const declarationOf = (c: NeuronDeclaration | NeuronConfig): NeuronConfig => declarationWith(c, sources().SOURCE_KINDS);
 /** dna 집이 선 원천(조직 값 home.source, 비우면 표의 default 종류의 지금 값): 새 프로젝트와 `dna home new`가 이 원천에 서고, 선언이 원천을 적지 않은 자리도 이것을 읽는다 */
 export const HOME_SOURCE: DocSourceConfig = sourceOf(ORG.home.source ?? {}, sources().SOURCE_KINDS);
 /** 데이터로 받은 선언(--declared)이 비밀을 들고 갈 곳을 믿을 수 있나: 원천 칸은 그 종류가 보고, 작업 기록 주소(worklog.origin)는 작업 기록 모듈의 기본 주소만 받는다 */
@@ -286,7 +286,7 @@ export function devicePlacesOf(readDevice: (rel: string) => string | null): (Spa
 }
 
 /** 이 자리 선언이 프로젝트를 고를 때 보는 모양: 이름과 선언이 가리키는 공간 */
-export const spacedPlaceOf = (c: DnaConfig): SpacedPlace => ({ project: c.project.name, ...(c.project.id ? { id: c.project.id } : {}), ...(c.intent?.space ? { space: c.intent.space } : {}) });
+export const spacedPlaceOf = (c: NeuronConfig): SpacedPlace => ({ project: c.project.name, ...(c.project.id ? { id: c.project.id } : {}), ...(c.intent?.space ? { space: c.intent.space } : {}) });
 
 /**
  * 지금 세션 설정(입구 하나, 훅과 같은 판단): 프로젝트 id를 줬으면 그 id를 가리키는 자리 이름을 채우고(projectOfId), 키만 줬으면 받지 않는다(keyOnlyRefused).
@@ -383,7 +383,7 @@ export const repoOf = (root: string, env: Env): string | undefined => env.GITHUB
  * 키·주소는 환경 변수가 먼저고 없으면 조직 값의 것(METRIC_SINK). 보내는 길은 조립이 깐 것(assembly().metrics). 0.301.0부터 모든 종류가 재기 싱크로만 간다(PostHog로 보내는 길은 없다).
  * 세션: 바깥이 준 것, CI면 그 실행 주소, 아니면 하네스가 알려 준 세션 id(대화 내용은 싣지 않는다). dna: 이 명령을 돌린 dna 판(판 사이를 견준다)
  */
-export function metricsFor(c: DnaConfig, root: string, env: Env, dna?: string): { sink: MetricSink; queue: MetricQueue; stamp: Stamp; due: () => boolean } | null {
+export function metricsFor(c: NeuronConfig, root: string, env: Env, dna?: string): { sink: MetricSink; queue: MetricQueue; stamp: Stamp; due: () => boolean } | null {
   if (!metricsOf(c)) return null;
   const run = env.GITHUB_RUN_ID && env.GITHUB_REPOSITORY ? `${env.GITHUB_SERVER_URL ?? "https://github.com"}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined;
   const session = env.DNA_SESSION || run || harnessEnvOf(env, harnessTable()).session || undefined;
@@ -412,7 +412,7 @@ export function metricsQueryFor(env: Env): MetricQuery | string {
  * 설정 키(원천 종류의 key.setupEnv)의 몸: init이 그 키로 하는 일에서 나온 권한(domain setupKeyOrder)을 원천 종류의 키 요청 몸(KeyBodies.setup)으로. 만료는 없다.
  * 받는 쪽(키 요청, KeyRequestBody)은 고치지 않고 publicKey만 더해 올린다
  */
-export function setupKeyBody(work: string | undefined, name: string, dna: DnaPlaces, kind?: string): Record<string, unknown> {
+export function setupKeyBody(work: string | undefined, name: string, dna: NeuronPlaces, kind?: string): Record<string, unknown> {
   return sources().keyBodiesOf(kind).setup({ name, ...setupKeyOrder(work, dna) });
 }
 
@@ -420,7 +420,7 @@ export function setupKeyBody(work: string | undefined, name: string, dna: DnaPla
  * 이미 선 프로젝트 키의 몸(dna project-key): 선 공간·작업 캘린더·dna 몫 자리와 남의 규칙 읽기(domain standingKeyOrder), 목록 칸 "받는 문서"와 "받는 선반"(선반 .dna 읽기)을 원천 종류의 키 요청 몸(KeyBodies.standing)으로.
  * 받는 쪽은 고치지 않고 키 요청(publicKey를 더해)에 올린다. 만료는 프로젝트 키와 같다. 받는 문서가 몸에 이미 있는 문서와 겹치면 실패
  */
-export function projectKeyBody(name: string, space: string, work: string | undefined, dna: DnaPlaces, reads: readonly { id: string; access: "read" }[], days: number, grants: readonly DocGrant[] = [], kind?: string, shelves: readonly string[] = []): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
+export function projectKeyBody(name: string, space: string, work: string | undefined, dna: NeuronPlaces, reads: readonly { id: string; access: "read" }[], days: number, grants: readonly DocGrant[] = [], kind?: string, shelves: readonly string[] = []): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
   const order = standingKeyOrder(space, work, dna, reads), granted = withGrants(order.wants, grants);
   const wants = granted.ok ? withShelfReads(granted.wants, shelves) : granted;
   return wants.ok ? sources().keyBodiesOf(kind).standing({ name, days, ...order, wants: wants.wants }) : wants;
@@ -442,7 +442,7 @@ export function projectStoreFor(s: DocSourceConfig, env: Env, addKeyEnv?: string
 }
 
 /** 신뢰 준비 문 하나: 실행 캡처·기기 places·캐시를 읽지 않고 현재 키의 원천만 관측한다. */
-export function placesPortsFor(config: DnaConfig | undefined, env: Env): PlacesPorts | PlacesFailure {
+export function placesPortsFor(config: NeuronConfig | undefined, env: Env): PlacesPorts | PlacesFailure {
   const session = sessionConfigOf(env[SESSION_CONFIG_ENV]);
   if (session.kind === "bad" || (session.kind === "ok" && session.config.hookExecution)) return placesFailure([{ code: "invalid-input", reason: "places resolve는 실행 캡처 밖의 신뢰 준비에서만 불러요" }]);
   const key = configKeyOf(session, SESSION_CONFIG_ENV, env);
@@ -452,7 +452,7 @@ export function placesPortsFor(config: DnaConfig | undefined, env: Env): PlacesP
   return {
     ...(session.kind === "ok" && session.config.projectId ? { expectedProjectId: session.config.projectId } : {}),
     canonicalRoot: canonicalPlaceRoot,
-    observe: sourcePlaces(() => sourceFor(source, selected)?.source ?? null, DNA_PROJECT_LIST),
+    observe: sourcePlaces(() => sourceFor(source, selected)?.source ?? null, NEURON_PROJECT_LIST),
     now: () => new Date().toISOString(),
   };
 }

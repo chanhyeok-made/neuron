@@ -1,6 +1,6 @@
 /** 제안함(propose.ts) @intent rule:dna.propose-inbox@1 */
 import { expect, test } from "vitest";
-import { DNA_INBOX, GLOBAL_DOCS } from "../modules/intent";
+import { NEURON_INBOX, GLOBAL_DOCS } from "../modules/intent";
 import type { Proposal, Proposals } from "../ports";
 import { BARE_PROPOSE, propose, proposalProblems, proposalsReadGate, renderProposals } from "./propose";
 
@@ -31,7 +31,7 @@ test("dna 제안함에 그대로 낸다, 키가 없거나 몸이 틀리면 보�
   const sent: [string, Proposal][] = [];
   const port: Proposals = { send: async (inbox, p) => { sent.push([inbox, p]); return { ok: true, id: "new" }; } };
   expect((await propose(port, ok)).ok).toEqual(true);
-  expect(sent).toEqual([[DNA_INBOX, ok]]);
+  expect(sent).toEqual([[NEURON_INBOX, ok]]);
   expect((await propose(port, { ...ok, link: undefined })).ok).toEqual(false);
   expect((await propose(null, ok)).ok).toEqual(false);
   expect(sent.length).toEqual(1);

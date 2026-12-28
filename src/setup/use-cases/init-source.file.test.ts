@@ -11,12 +11,12 @@ import { describe, expect, it } from "vitest";
 import { FILE_SOURCE } from "../adapters/builtin-sources";
 import type { SourceAdmin, SourceStore } from "../domain/source-schema";
 import { ORG } from "../../contracts/org";
-import { dnaPlacesOf, DNA_SPACE } from "../modules/intent";
+import { neuronPlacesOf, NEURON_SPACE } from "../modules/intent";
 import type { InitTrail, InitTrails } from "../ports";
 import { initOnSource } from "./init-source";
 
 // dna 몫의 자리는 꾸러미의 조직 값이 정한다(init이 그 제안함·공간에 낼 수 있나를 본다): 같은 id로 폴더에 둔다
-const PLACES = dnaPlacesOf(ORG.home.source?.kind as string | undefined);
+const PLACES = neuronPlacesOf(ORG.home.source?.kind as string | undefined);
 
 /** dna 집이 있는 폴더(제안함·목록·제보함, `dna home new`가 세운 것처럼)와 이 기기의 자취 */
 function world() {
@@ -24,7 +24,7 @@ function world() {
   mkdirSync(join(dir, "docs"));
   let n = 0;
   const seed = (id: string, title: string) => writeFileSync(join(dir, "docs", `${id}.json`), JSON.stringify({ id, parent: null, title, body: "", revision: 1, created: new Date().toISOString(), order: `0-seed-${n++}`, fields: [], values: {} }));
-  seed(DNA_SPACE, "DNA");
+  seed(NEURON_SPACE, "DNA");
   seed(PLACES.proposals, "dna 제안");
   seed(PLACES.projects, "프로젝트 목록");
   seed(PLACES.inbox, "dna 제보");

@@ -1,6 +1,6 @@
 /** 옛 모양 세기: 제품 코드의 cli 속 경로 가져오기와 transpilePackages @intent rule:dna.checks-guard@1 */
 import { describe, expect, it } from "vitest";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 import { ORG } from "../../contracts/org";
 import { LEGACY_PACKAGE as D, legacyIn, legacyShapes, newHomeOf } from "./legacy";
 

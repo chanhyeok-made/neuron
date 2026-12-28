@@ -7,7 +7,7 @@
  */
 import type { FileEdit } from "./edit";
 import { dropBlock, handWritten, withLines } from "./text";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 커밋한 지시 파일의 dna 구간 이름(예전 판이 썼다) */
 export const INSTRUCTIONS_BLOCK = "instructions";

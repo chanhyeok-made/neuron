@@ -4,7 +4,7 @@
  * @intent principle:data.fail-loudly@1 principle:meta.one-source@3
  */
 import { DECLARATION_FILES } from "../../contracts/declaration";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 import { DECLARATION_IMPORT } from "./pin";
 
 export type DeclarationMove =

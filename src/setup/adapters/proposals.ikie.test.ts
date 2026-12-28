@@ -7,7 +7,7 @@ import { memorySource } from "./memory-source";
 import { PROPOSAL_FIELDS, PROPOSAL_STATES } from "../domain/source-config";
 import { proposalBoxOf, proposalsOf } from "../../__fixtures__/example-assembly";
 import { ORG } from "../../contracts/org";
-import { dnaPlacesOf } from "../modules/intent";
+import { neuronPlacesOf } from "../modules/intent";
 import { INBOX } from "./__fixtures__/proposals-contract";
 
 describe("제안함 종류 표", () => {
@@ -15,7 +15,7 @@ describe("제안함 종류 표", () => {
   it("ikie 줄: 제안함은 집의 부분이고 키 권한도 그 자리다. 제안함 자리가 빈 집은 멈춘다", () => {
     expect(proposalBoxOf("ikie", { proposals: "p" })).toEqual({ ref: "p", keyRef: "p", part: true });
     expect(() => proposalBoxOf("ikie", { proposals: "" })).toThrow(/제안함 자리\(home.proposals\)가 없어요/);
-    expect(dnaPlacesOf("ikie").proposals).toBe(ORG.home.proposals);
+    expect(neuronPlacesOf("ikie").proposals).toBe(ORG.home.proposals);
   });
   it("부분 제안함이 원천 포트에 행으로 쓴다", async () => {
     const src = memorySource([INBOX]);

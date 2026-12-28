@@ -6,8 +6,8 @@
  * 안 묶인 환경은 저장소 비밀과 같아서(모든 가지의 일이 연다) 묶기를 늘 먼저 본다. 기본 가지 밖의 가지 규칙이 있으면 지우지 않고 알린다(2026-11-14 대화 e0bde31f4249057fceb7)
  */
 import type { Shell } from "../ports";
-import { DNA_CLI } from "../../contracts/cli";
-import { CI_FIXED_SECRETS, ENVIRONMENT_SECRETS } from "../../contracts/dna-app";
+import { NEURON_CLI } from "../../contracts/cli";
+import { CI_FIXED_SECRETS, ENVIRONMENT_SECRETS } from "../../contracts/neuron-app";
 import { ownOf } from "../../contracts/own";
 import { ORG } from "../../contracts/org";
 
@@ -95,7 +95,7 @@ export function secretsLine(repo: string, r: Extract<SecretsResult, { ok: true }
     ]),
     r.set.length ? `${repo}에 넣었어요: ${r.set.map(shown).join(", ")}` : "",
     r.kept.length ? `이미 있어서 뒀어요: ${r.kept.map(shown).join(", ")}` : "",
-    r.standIns.length ? `진짜 값이 아니라 자리가 세션에 준 표라서 넣지 않았어요: ${r.standIns.map(shown).join(", ")} (표는 자리 창구를 거칠 때만 진짜 값이 돼요. 금고의 진짜 값을 받는 곳에서 \`${DNA_CLI} secrets\`를 불러요)` : "",
-    r.missing.length ? `값이 없어 못 넣었어요: ${r.missing.map(shown).join(", ")} (환경 변수로 주고 \`${DNA_CLI} secrets\`를 다시 불러요)` : "",
+    r.standIns.length ? `진짜 값이 아니라 자리가 세션에 준 표라서 넣지 않았어요: ${r.standIns.map(shown).join(", ")} (표는 자리 창구를 거칠 때만 진짜 값이 돼요. 금고의 진짜 값을 받는 곳에서 \`${NEURON_CLI} secrets\`를 불러요)` : "",
+    r.missing.length ? `값이 없어 못 넣었어요: ${r.missing.map(shown).join(", ")} (환경 변수로 주고 \`${NEURON_CLI} secrets\`를 다시 불러요)` : "",
   ].filter(Boolean).join("\n") || "넣을 저장소 비밀이 없어요";
 }

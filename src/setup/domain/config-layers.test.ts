@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_CONFIG as config } from "../../__fixtures__/example-config";
 import { CONFIG_LAYERS, joinConfig, splitConfig } from "./config-layers";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 
 describe("선언의 칸을 프로젝트와 자리로 가르기", () => {
   it("칸을 고루 채운 보기 선언을 갈라도 모르는 칸이 없고, 다시 합치면 그대로다", () => {
@@ -20,12 +20,12 @@ describe("선언의 칸을 프로젝트와 자리로 가르기", () => {
   });
 
   it("표에 없는 칸은 조용히 버리지 않고 알린다", () => {
-    const c = { project: { name: "x" }, extra: 1, intent: { dir: "i", surprise: true } } as unknown as DnaConfig;
+    const c = { project: { name: "x" }, extra: 1, intent: { dir: "i", surprise: true } } as unknown as NeuronConfig;
     expect(splitConfig(c).unknown.sort()).toEqual(["extra", "intent.surprise"]);
   });
 
   it("층이 하나뿐인 intent는 그 층에만 생긴다", () => {
-    const c = { project: { name: "x" }, intent: { dir: "i", code: { roots: ["src"], test: "t" } } } as unknown as DnaConfig;
+    const c = { project: { name: "x" }, intent: { dir: "i", code: { roots: ["src"], test: "t" } } } as unknown as NeuronConfig;
     const { project, place } = splitConfig(c);
     expect(project.intent).toBeUndefined();
     expect(place.intent).toEqual({ dir: "i", code: { roots: ["src"], test: "t" } });

@@ -11,7 +11,7 @@ import { SQL_KIND } from "../../source/adapters/sql-kind";
 import { SQL_KEY_PROBE, SQL_WAIT_MS, sqlDocLink, sqlKeyNeeded, sqlStore, sqlUnkeyedSay } from "../../source/adapters/sql-wire";
 import type { InstalledSource } from "./sources";
 import { storeSourceKind } from "./store-kind";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 파일 원천: 한 기기의 폴더(키 없음). 사람이 원천 화면에서 할 일도 없다 */
 export const FILE_SOURCE: InstalledSource = storeSourceKind({

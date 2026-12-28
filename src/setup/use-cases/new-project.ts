@@ -11,7 +11,7 @@ import { AGENT_NUMBER, type NewProjectJson, type ProjectRecord, type ProjectStor
 import type { SourceStore } from "../../contracts/source";
 import { SINK_PREFIX, sinkNameOf } from "../domain/key-sink";
 import { ensureParts, repoKeyName } from "./init";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 판정(순수): 그 번호의 행이 있으면 그것, 없으면 만든다. 이름만 같은 행(번호가 비었거나 다름)은 짐작해 잇지 않고 멈춘다 */
 export function newProjectStep(projects: readonly ProjectRecord[], name: string, number: string): { kind: "exists"; project: ProjectRecord } | { kind: "make" } | { kind: "bad"; error: string } {

@@ -6,7 +6,7 @@
 import { DOOR_PICKED_SLOT, doorLine } from "./contracts/door";
 import { doorAt, doorUrl } from "./door";
 import { type CliEntry, runCli } from "./frame";
-import { PRODUCT } from "./contracts/dna-package";
+import { PRODUCT } from "./contracts/neuron-package";
 
 const pick = doorAt();
 if (!pick.ok) {

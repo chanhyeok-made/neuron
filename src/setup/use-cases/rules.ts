@@ -12,8 +12,8 @@ import type { PartId, Result } from "../../contracts/source";
 import { intentsOfRows, renderIntents, type RowLike } from "../../intent/rows";
 import { changedReads, projectAsked, type GivenPart, readerGaps, readerKeyDocs, readTarget, type SeenDoc, sharedPartsOf } from "../domain/shared-rules";
 import type { Approvals, NoPhone, RulesPorts } from "../ports";
-import { DNA_CLI } from "../../contracts/cli-name";
-import { PRODUCT } from "../../contracts/dna-package";
+import { NEURON_CLI } from "../../contracts/cli-name";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 export type { RulesPorts } from "../ports";
 
@@ -147,6 +147,6 @@ export function emptySay(x: Pick<ReadPart, "rows" | "pages" | "notDatabase">): s
 
 /** 글로(지시 글과 같은 모양): 프로젝트 머리말 아래 부분마다 # 제목 */
 export function renderRead(project: ProjectRecord, parts: readonly ReadPart[]): string {
-  const head = `# ${project.name}의 규칙(읽기만, ${DNA_CLI} rules)`;
+  const head = `# ${project.name}의 규칙(읽기만, ${NEURON_CLI} rules)`;
   return [head, ...parts.map((x) => [`# ${x.title}`, x.text || emptySay(x), ...x.problems.map((q) => `- 읽지 못한 행: ${q}`)].join("\n\n"))].join("\n\n") + "\n";
 }

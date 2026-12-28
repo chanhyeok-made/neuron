@@ -3,7 +3,7 @@
  * 저장소 키에는 이 목록 읽기 권한을 따로 준다(전역 문서는 꾸러미 사본이라 키가 DNA 공간을 읽지 않는다, 모양은 domain/key-shape). 행은 적어서(프로젝트 수) 목록 하나를 읽고 고른다
  * @intent principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
-import { DNA_PROJECT_LIST } from "../../contracts/org";
+import { NEURON_PROJECT_LIST } from "../../contracts/org";
 import { PROJECT_LIST_FIELDS, type DocGrant, type ProjectRecord, type ProjectStore, type Receive, type RuleExclude } from "../domain/source-schema";
 import { grantsOf, grantsText } from "../domain/doc-grants";
 import { bundleOf, receivesFieldText, receivesOf } from "../domain/receives";
@@ -54,7 +54,7 @@ export const bundlesOfRows = (rows: readonly ListRow[]): Bundle[] =>
 export const projectRowValues = (p: { home: string; repo?: string; number?: string; kind?: "shelf" }): Record<string, string> => ({ [PROJECT_LIST_FIELDS.home]: p.home, ...(p.repo ? { [PROJECT_LIST_FIELDS.repo]: p.repo } : {}), ...(p.number ? { [PROJECT_LIST_FIELDS.number]: p.number } : {}), ...(p.kind === "shelf" ? { [PROJECT_LIST_FIELDS.kind]: SHELF_KIND } : {}) });
 
 /** create를 주면(목록에 행을 더할 수 있는 키의 원천 쓰기) add가, write를 주면(행 칸 값 바꾸기) setReads·setGrants가 열린다 */
-export function sourceProjects(read: DocSource, list: string = DNA_PROJECT_LIST, create?: Pick<Source, "add">, write?: Pick<SourceWrites, "set" | "addFields">): ProjectStore {
+export function sourceProjects(read: DocSource, list: string = NEURON_PROJECT_LIST, create?: Pick<Source, "add">, write?: Pick<SourceWrites, "set" | "addFields">): ProjectStore {
   type Loaded = { ok: true; projects: ProjectRecord[]; bundles: Bundle[]; retired: ReadonlySet<string> } | { ok: false; error: string };
   const loads = new Map<boolean, Promise<Loaded>>();
   // fresh: 사본(사본 층)에서 찾던 행이 없으면 원천의 지금 목록을 한 번 더 본다(목록은 띄울 때마다 읽지 않고 사본으로 답한다)

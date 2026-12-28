@@ -5,7 +5,7 @@
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import type { BoxHome, ProposalBox, SourceConfig, SourceKind } from "../../contracts/source";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** SQL 원천 키(DB 토큰)가 든 환경 변수의 기본 이름 */
 export const SQL_KEY_ENV = "DNA_SQL_KEY";

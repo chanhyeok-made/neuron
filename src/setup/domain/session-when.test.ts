@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { sessionConfigOf } from "../../contracts/session-config";
 import { agentLoads } from "../../intent/format";
-import { type DnaConfig, withSessionWhen } from "./config";
+import { type NeuronConfig, withSessionWhen } from "./config";
 import { contextsOf } from "./context-load";
 
-const base = { project: { name: "x" }, intent: { source: { origin: "https://o", docPath: "/d/{id}", header: "h", keyEnv: "K" }, dir: "intents", docs: [] } } as unknown as DnaConfig;
+const base = { project: { name: "x" }, intent: { source: { origin: "https://o", docPath: "/d/{id}", header: "h", keyEnv: "K" }, dir: "intents", docs: [] } } as unknown as NeuronConfig;
 // 공통 하나, 역할 A·B 하나씩, 저장소 조건(서버) 하나
 const BODY = [
   "### 공통",
@@ -31,8 +31,8 @@ const BODY = [
   "서버면.",
   "- 적용 조건: 서버",
 ].join("\n");
-const loads = (c: DnaConfig) => agentLoads(BODY, c.intent?.when ? { when: new Set(c.intent.when) } : {});
-const how = (c: DnaConfig) => Object.fromEntries(loads(c).loads.map((l) => [l.id, l.how]));
+const loads = (c: NeuronConfig) => agentLoads(BODY, c.intent?.when ? { when: new Set(c.intent.when) } : {});
+const how = (c: NeuronConfig) => Object.fromEntries(loads(c).loads.map((l) => [l.id, l.how]));
 
 describe("세션 설정 when", () => {
   it("모양: 조건 이름 목록만 받고, 틀리면 분명히 실패한다", () => {
@@ -48,7 +48,7 @@ describe("세션 설정 when", () => {
     expect(how(base)).toEqual({ "rule:x.common": "full", "rule:x.a": "full", "rule:x.b": "full", "rule:x.server": "full" });
   });
   it("when이 있으면 공통과 자기 조건만 전문, 나머지는 id 한 줄이고 걸린 조건이 그 줄에 적힌다", () => {
-    const declared = { ...base, intent: { ...base.intent!, when: ["서버"] } } as DnaConfig;
+    const declared = { ...base, intent: { ...base.intent!, when: ["서버"] } } as NeuronConfig;
     const a = withSessionWhen(declared, ["role-a"]);
     expect(a.intent!.when).toEqual(["서버", "role-a"]);
     expect(how(a)).toEqual({ "rule:x.common": "full", "rule:x.a": "full", "rule:x.b": "skipped", "rule:x.server": "full" });

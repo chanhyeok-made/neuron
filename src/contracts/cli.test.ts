@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CLI_COMMANDS, CLI_FLAGS, DNA_CLI, runsBare, unknownOptions } from "./cli";
+import { CLI_COMMANDS, CLI_FLAGS, NEURON_CLI, runsBare, unknownOptions } from "./cli";
 
 describe("unknownOptions", () => {
   it("명령이 받는 것과 공통(root·config)은 지나간다", () => {
@@ -45,16 +45,16 @@ describe("문이 읽는 --이름은 그 명령의 표에", () => {
 });
 
 describe("dna 명령 글은 한 곳", () => {
-  // 실행기(도식 7c)로 바꿀 때 DNA_CLI 하나만 바뀌게: 글로 박은 명령이 남으면 그 자리만 옛 명령을 알린다
-  it("src의 코드(주석·시험 빼고)에 dna 명령을 글로 박지 않고 DNA_CLI를 쓴다", () => {
+  // 실행기(도식 7c)로 바꿀 때 NEURON_CLI 하나만 바뀌게: 글로 박은 명령이 남으면 그 자리만 옛 명령을 알린다
+  it("src의 코드(주석·시험 빼고)에 dna 명령을 글로 박지 않고 NEURON_CLI를 쓴다", () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), "..");
     const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
     const hits = files.flatMap((f) => readFileSync(join(root, f), "utf8").split("\n").map((l, i) => ({ f, i: i + 1, l })))
-      .filter(({ l }) => l.includes(DNA_CLI) && !/^\s*(\*|\/\/|\/\*)/.test(l) && !l.includes("export const DNA_CLI"));
+      .filter(({ l }) => l.includes(NEURON_CLI) && !/^\s*(\*|\/\/|\/\*)/.test(l) && !l.includes("export const NEURON_CLI"));
     expect(hits.map(({ f, i }) => `${f}:${i}`)).toEqual([]);
   });
-  // 세션·사람에게 보이는 글이 "dna <명령>"을 알리면 그 자리엔 그런 명령이 없다(자리는 DNA_CLI로 돈다, PATH에 dna 없음).
-  // 2026-11-24 시작 글의 "dna prepare --fresh"(대화 71db982e276d931e2da0): 같은 꼴 16곳을 DNA_CLI로 옮겼다
+  // 세션·사람에게 보이는 글이 "dna <명령>"을 알리면 그 자리엔 그런 명령이 없다(자리는 NEURON_CLI로 돈다, PATH에 dna 없음).
+  // 2026-11-24 시작 글의 "dna prepare --fresh"(대화 71db982e276d931e2da0): 같은 꼴 16곳을 NEURON_CLI로 옮겼다
   it("src의 코드(주석·시험 빼고)에 'dna <명령>'을 글로 쓰지 않는다", () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), "..");
     const names = [...Object.keys(CLI_COMMANDS), "apply", "check", "plan", "init", "env", "boot", "install-hooks"].map((n) => n.replace(/-/g, "\\-")).join("|");

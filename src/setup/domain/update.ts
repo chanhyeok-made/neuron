@@ -6,19 +6,19 @@
 import { ORG } from "../../contracts/org";
 import { DECLARATION_IMPORT, LAUNCH_PACKAGE, PINNED_DEPENDENCIES } from "./pin";
 
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
-/** package.json에 dna 꾸러미를 건 이름(앞이 먼저): 선언이 가져오는 이름. 스크립트에 옮기는 함수(staleDna·missingDna)가 부르니 같은 파일의 이름으로 두고 embedValues로 싣는다 */
-export const DNA_NAMES: readonly string[] = [DECLARATION_IMPORT];
+/** package.json에 dna 꾸러미를 건 이름(앞이 먼저): 선언이 가져오는 이름. 스크립트에 옮기는 함수(staleNeuron·missingNeuron)가 부르니 같은 파일의 이름으로 두고 embedValues로 싣는다 */
+export const NEURON_NAMES: readonly string[] = [DECLARATION_IMPORT];
 /** dna 꾸러미가 사는 GitHub 저장소(판 태그·변경 내역) */
-export const DNA_REPO: string | null = ORG.repo ?? null;
+export const NEURON_REPO: string | null = ORG.repo ?? null;
 /**
  * dna 꾸러미를 받는 비공개 npm 레지스트리: 주소와 토큰 이름의 정본은 조직 값(contracts/org.json registry)이다(레지스트리를 옮기면 그 값만 바꿔 새 판으로 퍼뜨린다).
  * 토큰은 읽기 전용이고 환경 변수로만 준다(CI 비밀·세션 환경 변수). 없으면 npm이 선택 의존 dna를 건너뛴다
  */
-export type DnaRegistry = { readonly name: string; readonly scope: string; readonly url: string; readonly tokenEnv: string };
+export type NeuronRegistry = { readonly name: string; readonly scope: string; readonly url: string; readonly tokenEnv: string };
 /** 레지스트리가 없는 조직(조직 값에 registry가 없다)은 null: 받은 꾸러미 폴더(DNA_PACKAGE_DIR)로만 돈다(contracts/org-shape) */
-export const DNA_REGISTRY: DnaRegistry | null = ORG.registry ? { name: LAUNCH_PACKAGE, scope: ORG.registry.scope, url: ORG.registry.url, tokenEnv: ORG.registry.tokenEnv } : null;
+export const NEURON_REGISTRY: NeuronRegistry | null = ORG.registry ? { name: LAUNCH_PACKAGE, scope: ORG.registry.scope, url: ORG.registry.url, tokenEnv: ORG.registry.tokenEnv } : null;
 /** 레지스트리가 없는 조직에서 레지스트리가 있어야 하는 일(판 목록 읽기, 꾸러미로 걸기·올리기)을 부르면 짐작하지 않고 멈추는 글 */
 export const NO_REGISTRY = `이 조직은 ${PRODUCT} 꾸러미 레지스트리가 없어요(조직 값에 registry가 없어요): 받은 꾸러미 폴더를 DNA_PACKAGE_DIR로 주고 돌려요. 판을 올리려면 그 폴더를 새 판으로 바꿔요`;
 
@@ -26,12 +26,12 @@ export const NO_REGISTRY = `이 조직은 ${PRODUCT} 꾸러미 레지스트리�
 export const NPMRC_BEGIN = "# dna:registry";
 export const NPMRC_END = "# dna:registry end";
 export function npmrcBlock(): string | null {
-  if (!DNA_REGISTRY) return null;
-  const host = DNA_REGISTRY.url.replace(/^https?:/, "");
+  if (!NEURON_REGISTRY) return null;
+  const host = NEURON_REGISTRY.url.replace(/^https?:/, "");
   return [
-    `${NPMRC_BEGIN} (${PRODUCT}이 만든다: 비공개 ${PRODUCT} 꾸러미를 받는 곳. 읽기 토큰은 환경 변수 ${DNA_REGISTRY.tokenEnv})`,
-    `${DNA_REGISTRY.scope}:registry=${DNA_REGISTRY.url}`,
-    `${host}:_authToken=\${${DNA_REGISTRY.tokenEnv}}`,
+    `${NPMRC_BEGIN} (${PRODUCT}이 만든다: 비공개 ${PRODUCT} 꾸러미를 받는 곳. 읽기 토큰은 환경 변수 ${NEURON_REGISTRY.tokenEnv})`,
+    `${NEURON_REGISTRY.scope}:registry=${NEURON_REGISTRY.url}`,
+    `${host}:_authToken=\${${NEURON_REGISTRY.tokenEnv}}`,
     NPMRC_END,
   ].join("\n");
 }
@@ -57,16 +57,16 @@ export const versionOf = (tag: string): Version | null => {
 };
 
 /** package.json이 dna를 어느 칸에든(판 태그가 아니어도) 걸었나 */
-export const hasDna = (packageJson: string) => { const p = JSON.parse(packageJson) as Partial<Record<PinField, Record<string, string>>>; return FIELDS.some((f) => DNA_NAMES.some((n) => p[f]?.[n] !== undefined)); };
+export const hasNeuron = (packageJson: string) => { const p = JSON.parse(packageJson) as Partial<Record<PinField, Record<string, string>>>; return FIELDS.some((f) => NEURON_NAMES.some((n) => p[f]?.[n] !== undefined)); };
 
 /**
  * 이 기기에 깔린 dna가 기본 가지가 건 판보다 낮은가(순수, 세션 시작 훅에 옮겨 쓴다: 스스로 완결). 둘 중 하나라도 판으로 못 읽으면 null(알릴 것이 없다).
  * 2026-11-06 한 소비 저장소: Mac 클론이 이미 합친 init 가지(0.74.0)에 머물러, 기본 가지는 0.97.0인데 키 파일 길(0.83.0)이 없어 401로 막혔다. 새 판 받기는 기본 가지만 올린다
  */
-export function staleDna(installed: string | null, pinnedPackageJson: string | null): { have: string; want: string } | null {
+export function staleNeuron(installed: string | null, pinnedPackageJson: string | null): { have: string; want: string } | null {
   const ver = (t: unknown): [number, number, number] | null => { const m = /(\d+)\.(\d+)\.(\d+)/.exec(typeof t === "string" ? t : ""); return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null; };
   let spec: unknown;
-  try { const p = JSON.parse(pinnedPackageJson ?? "") as Record<string, Record<string, unknown> | undefined>; spec = DNA_NAMES.flatMap((n) => ["dependencies", "devDependencies", "optionalDependencies"].map((f) => p[f]?.[n])).find((x) => typeof x === "string"); } catch { return null; }
+  try { const p = JSON.parse(pinnedPackageJson ?? "") as Record<string, Record<string, unknown> | undefined>; spec = NEURON_NAMES.flatMap((n) => ["dependencies", "devDependencies", "optionalDependencies"].map((f) => p[f]?.[n])).find((x) => typeof x === "string"); } catch { return null; }
   const a = ver(installed), b = ver(spec);
   if (!a || !b) return null;
   const lower = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
@@ -77,11 +77,11 @@ export function staleDna(installed: string | null, pinnedPackageJson: string | n
  * 이 저장소가 dna 꾸러미를 걸었는데 이 기기에 깔리지 않았으면 건 판(순수). 클라우드 스레드는 설정 스크립트가 npm ci를 하지 않으면 node_modules가 없어
  * npx dna(apply·check·feedback)가 조용히 안 돌았다(2026-11-06 한 소비 저장소 제보 3451bbec). 깔렸거나 걸지 않았으면 null. 훅 스크립트에 실리므로 바깥 것을 쓰지 않는다
  */
-export function missingDna(installed: string | null, packageJson: string | null): string | null {
+export function missingNeuron(installed: string | null, packageJson: string | null): string | null {
   if (installed) return null;
   try {
     const p = JSON.parse(packageJson ?? "") as Record<string, Record<string, unknown> | undefined>;
-    const spec = DNA_NAMES.flatMap((n) => ["dependencies", "devDependencies", "optionalDependencies"].map((f) => p[f]?.[n])).find((x) => typeof x === "string") as string | undefined;
+    const spec = NEURON_NAMES.flatMap((n) => ["dependencies", "devDependencies", "optionalDependencies"].map((f) => p[f]?.[n])).find((x) => typeof x === "string") as string | undefined;
     return spec ? (/(\d+\.\d+\.\d+)/.exec(spec)?.[1] ?? spec) : null;
   } catch {
     return null;
@@ -90,8 +90,8 @@ export function missingDna(installed: string | null, packageJson: string | null)
 
 /** 받는 꾸러미의 이름이 거는 이름과 다를 때 거는 모양(별칭). 판은 정확히 고정한다 */
 export const specOf = (tag: string) => {
-  if (!DNA_REGISTRY) throw new Error(NO_REGISTRY);
-  return `npm:${DNA_REGISTRY.name}@${tag.replace(/^v/, "")}`;
+  if (!NEURON_REGISTRY) throw new Error(NO_REGISTRY);
+  return `npm:${NEURON_REGISTRY.name}@${tag.replace(/^v/, "")}`;
 };
 
 /** npm install이 그 칸에 다시 적게 하는 깃발 */

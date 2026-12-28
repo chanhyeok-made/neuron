@@ -5,8 +5,8 @@
  */
 
 // dna 명령을 부르는 글은 cli-name.ts 한 곳(사본이 명령 표 없이 그것만 가져가게), 여기서는 다시 내보내기만 한다
-import { DNA_CLI } from "./cli-name";
-export { DNA_CLI };
+import { NEURON_CLI } from "./cli-name";
+export { NEURON_CLI };
 
 /**
  * 선언 없는 자리(저장소 없이 세션 설정의 프로젝트 id로 세운 자리)에서도 도는 명령: 원천과 이 세션 자리만 읽고 쓴다.
@@ -57,7 +57,7 @@ export const CLI_COMMANDS = {
   floor: { options: ["report", "only", "except"], flags: ["all", "again", "ci", "changed", "plan"] },
   // publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch main] [--title <커밋 제목>]: 꺼낸 공개 트리를 대상 저장소의 새 커밋으로 넣기(src/publish, docs/publish.md)
   publish: { options: ["to", "as", "branch", "source", "title", "source-name", "own"], flags: [] },
-  // home new <이름> [--source '<원천 선언 JSON>'] [--json]: 빈 곳에 dna 집을 세우고 조직 값 home 칸을 낸다(원천 키, 키 없이 도는 원천은 키 없이, use-cases/dna-home)
+  // home new <이름> [--source '<원천 선언 JSON>'] [--json]: 빈 곳에 dna 집을 세우고 조직 값 home 칸을 낸다(원천 키, 키 없이 도는 원천은 키 없이, use-cases/neuron-home)
   home: { options: ["source"], flags: ["json"] },
   // start <이름> [--notion <쪽 주소>] [--at <폴더>] [--json]: 처음 쓰는 사람의 한 명령(집·조직 값 파일·프로젝트를 잇는다, src/start.ts)
   start: { options: ["notion", "at"], flags: ["json"] },
@@ -124,6 +124,6 @@ export function unknownOptions(command: string | undefined, argv: readonly strin
   const names = argv.filter((a) => a.startsWith("--") && a.length > 2).map((a) => a.slice(2).split("=")[0]!);
   return [...new Set(names.filter((n) => !known.has(n)))].map((n) => {
     const can = [...known].map((k) => `--${k}`).join(" ");
-    return `dna ${command ?? ""}에 없는 깃발이에요: --${n}(받는 것: ${can || "없음"}). 새 판의 깃발이면 \`${DNA_CLI} update\`로 판을 올려요`;
+    return `dna ${command ?? ""}에 없는 깃발이에요: --${n}(받는 것: ${can || "없음"}). 새 판의 깃발이면 \`${NEURON_CLI} update\`로 판을 올려요`;
   });
 }

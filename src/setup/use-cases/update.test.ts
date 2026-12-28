@@ -1,8 +1,8 @@
 // @intent rule:dna.fix-generator@1
 import { describe, expect, it } from "vitest";
 import type { Files, Releases, Shell } from "../ports";
-import { BODY_LIMIT, clip, fitBody, latestTag, updateDna } from "./update";
-import { PRODUCT } from "../../contracts/dna-package";
+import { BODY_LIMIT, clip, fitBody, latestTag, updateNeuron } from "./update";
+import { PRODUCT } from "../../contracts/neuron-package";
 import { DECLARATION_IMPORT, LAUNCH_PACKAGE, LAUNCHER_FILE } from "../domain/pin";
 
 const files = (pkg: string | null, more: Record<string, string> = {}): Files & { all: Record<string, string> } => {
@@ -33,7 +33,7 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
   });
   it("package.json에 건 dna 꾸러미를 최신 판으로 깔고, 최신 판으로 apply해 바뀐 것이 있으면 check까지 PR 본문에 싣는다", async () => {
     const { s, calls } = shell();
-    const r = await updateDna({ files: files(PKG), releases: releases(["v0.3.3", "v0.4.0"]), shell: s });
+    const r = await updateNeuron({ files: files(PKG), releases: releases(["v0.3.3", "v0.4.0"]), shell: s });
     expect(calls).toEqual([
       `npm install --save-dev --save-exact ${INSTALL} --prefer-online --ignore-scripts --no-audit --no-fund`,
       `${RUN} apply`,
@@ -46,7 +46,7 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
   it("선택 의존으로 건 자리는 깐 뒤 lock만 다시 써 lock 맨 위를 package.json과 맞춘다(npm --save-optional이 dependencies에도 적었다)", async () => {
     const { s, calls } = shell();
     const pkg = JSON.stringify({ optionalDependencies: { [DECLARATION_IMPORT]: "0.3.3" } });
-    await updateDna({ files: files(pkg), releases: releases(["v0.4.0"]), shell: s });
+    await updateNeuron({ files: files(pkg), releases: releases(["v0.4.0"]), shell: s });
     expect(calls.slice(0, 2)).toEqual([
       `npm install --save-optional --save-exact ${INSTALL} --prefer-online --ignore-scripts --no-audit --no-fund`,
       "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
@@ -55,42 +55,42 @@ describe("dna 맞추기(update): 늘 최신 판으로 만든 파일을 맞춘다
   it("범위를 바꾼 판이면 깔기 전에 선언의 가져오기를 지금 이름으로 고치고(남의 꾸러미일 수 있어 하나씩 보인다), 다시 돌리면 할 것이 없다", async () => {
     const decl = `import { defineConfig } from "@acme/${PRODUCT}";\nimport type { X } from '@acme/${PRODUCT}/frame';\nimport y from "@acme/${PRODUCT}-core";\nexport default defineConfig({ project: { name: "p" } });\n`;
     const fs = files(PKG, { [`${PRODUCT}.config.mts`]: decl });
-    const r = await updateDna({ files: fs, releases: releases(["v0.4.0"]), shell: shell().s });
+    const r = await updateNeuron({ files: fs, releases: releases(["v0.4.0"]), shell: shell().s });
     const now = fs.all[`${PRODUCT}.config.mts`]!;
     expect(now).toBe(`import { defineConfig } from "${DECLARATION_IMPORT}";\nimport type { X } from '${DECLARATION_IMPORT}/frame';\nimport y from "@acme/${PRODUCT}-core";\nexport default defineConfig({ project: { name: "p" } });\n`);
     expect(r.body).toContain(`고친 가져오기: \`'@acme/${PRODUCT}' → '${DECLARATION_IMPORT}'\`, \`'@acme/${PRODUCT}/frame' → '${DECLARATION_IMPORT}/frame'\``);
     const again = files(PKG, { [`${PRODUCT}.config.mts`]: now });
-    expect((await updateDna({ files: again, releases: releases(["v0.4.0"]), shell: shell().s })).body).not.toContain("고친 가져오기");
+    expect((await updateNeuron({ files: again, releases: releases(["v0.4.0"]), shell: shell().s })).body).not.toContain("고친 가져오기");
     expect(again.all).toEqual({ "package.json": PKG, [`${PRODUCT}.config.mts`]: now });
   });
   it("선언이 둘이면 둘 다 대며 멈추고 아무것도 깔지 않는다", async () => {
     const { s: sh, calls } = shell();
-    const r = await updateDna({ files: files(PKG, { [`${PRODUCT}.config.ts`]: "a", [`${PRODUCT}.config.mts`]: "b" }), releases: releases(["v0.4.0"]), shell: sh });
+    const r = await updateNeuron({ files: files(PKG, { [`${PRODUCT}.config.ts`]: "a", [`${PRODUCT}.config.mts`]: "b" }), releases: releases(["v0.4.0"]), shell: sh });
     expect(r).toMatchObject({ ok: false, changed: false, title: "선언의 가져오기를 맞추지 못했어요" });
     expect(r.body).toContain(`${PRODUCT}.config.ts·${PRODUCT}.config.mts`);
     expect(calls).toEqual([]);
   });
   it("Node가 아닌 자리는 npm 없이 apply만, 바뀐 것이 없으면 PR을 열지 않는다", async () => {
     const { s, calls } = shell(undefined, "");
-    const r = await updateDna({ files: files(null), releases: releases(["v0.4.0"]), shell: s });
+    const r = await updateNeuron({ files: files(null), releases: releases(["v0.4.0"]), shell: s });
     expect(calls).toEqual([`${RUN} apply`, "git status --porcelain"]);
     expect(r).toMatchObject({ ok: true, changed: false, title: "dna v0.4.0와 맞아요" });
   });
   it("check가 어긋나도 PR은 열고 본문에 알린다", async () => {
-    const r = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell(`${RUN} check`).s });
+    const r = await updateNeuron({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell(`${RUN} check`).s });
     expect(r).toMatchObject({ ok: true, changed: true });
     expect(r.body).toContain("어긋났어요");
   });
   it("깔기·apply·태그 읽기가 실패하면 분명히 실패한다", async () => {
-    expect(await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("npm install").s })).toMatchObject({ ok: false, title: "dna v0.4.0를 깔지 못했어요" });
-    expect((await updateDna({ files: files(null), releases: releases(["v0.4.0"]), shell: shell(`${RUN} apply`).s })).title).toMatch(/다시 세우지 못했어요/);
-    expect(await updateDna({ files: files(PKG), releases: { tags: async () => ({ ok: false, error: "인증 없음" }) }, shell: shell().s })).toMatchObject({ ok: false, changed: false, title: "인증 없음" });
+    expect(await updateNeuron({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell("npm install").s })).toMatchObject({ ok: false, title: "dna v0.4.0를 깔지 못했어요" });
+    expect((await updateNeuron({ files: files(null), releases: releases(["v0.4.0"]), shell: shell(`${RUN} apply`).s })).title).toMatch(/다시 세우지 못했어요/);
+    expect(await updateNeuron({ files: files(PKG), releases: { tags: async () => ({ ok: false, error: "인증 없음" }) }, shell: shell().s })).toMatchObject({ ok: false, changed: false, title: "인증 없음" });
   });
   it("apply·check 출력이 길어도 PR 본문은 GitHub 상한(65536자) 안이고, 줄인 곳을 적고, 실행 기록엔 전체를 찍는다", async () => {
     // 2026-11-14 한 소비 저장소: 본문이 상한을 넘어 "Body is too long"으로 새 판 PR이 5번 안 열렸다
     const many = (word: string, n: number) => Array.from({ length: n }, (_, k) => `${word} ${k} ${"가".repeat(40)}`).join("\n");
     const outs = { [`${RUN} apply`]: many("썼어요", 3000), [`${RUN} check`]: `${many("어긋남", 2000)}\n마지막 줄` };
-    const r = await updateDna({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell(undefined, undefined, outs).s });
+    const r = await updateNeuron({ files: files(PKG), releases: releases(["v0.4.0"]), shell: shell(undefined, undefined, outs).s });
     expect(r.log.length).toBeGreaterThan(65536);
     expect(r.body.length).toBeLessThanOrEqual(BODY_LIMIT);
     expect(r.body).toContain("## check 맞아요");

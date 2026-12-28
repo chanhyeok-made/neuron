@@ -4,13 +4,13 @@
  * @intent rule:dna.one-click@3
  */
 import { describe, expect, it } from "vitest";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { HOME_SOURCE } from "../../app";
 import { GLOBAL_DOCS } from "../modules/intent";
 import type { Files, Ports } from "../ports";
 import { orgGaps } from "../modules/org";
 import { ORG } from "../../contracts/org";
-import { CONFIG_FILE, DNA_REPO, fieldTargetsOf, fixFields, ignoreModules, holdRepoKey, initConfig, initsWithSetupKey, setupKeyWork, pinDna, REPO_KEY_DAYS, repoKeyDays, nameOf, newConfigFile, configFileOf, declarationProblemsOf, SPEC_TOPIC, withFeedback, withSession, withDocPart, writeInitConfig } from "./init";
+import { CONFIG_FILE, NEURON_REPO, fieldTargetsOf, fixFields, ignoreModules, holdRepoKey, initConfig, initsWithSetupKey, setupKeyWork, pinNeuron, REPO_KEY_DAYS, repoKeyDays, nameOf, newConfigFile, configFileOf, declarationProblemsOf, SPEC_TOPIC, withFeedback, withSession, withDocPart, writeInitConfig } from "./init";
 import { EXAMPLE_BUNDLE, load } from "./__fixtures__/init-config";
 import { COMMON_FIELDS } from "../../contracts/fields";
 import { PART_SCHEMAS } from "../domain/source-schema";
@@ -18,8 +18,8 @@ import { memorySource } from "../adapters/memory-source";
 import { applyProject, checkProject, planProject } from "./terraform";
 import { DECLARATION_IMPORT, LAUNCHER_FILE, OLD_PIN_FILE, SESSION_LAUNCHER_FILE, VERSION_ENV } from "../domain/pin";
 import { hookIdOf } from "../domain/hook-dispatch";
-import { DNA_REGISTRY } from "../domain/update";
-import { PRODUCT } from "../../contracts/dna-package";
+import { NEURON_REGISTRY } from "../domain/update";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 const bundledReal = EXAMPLE_BUNDLE;
 function memory(files: Record<string, string> = {}): Files & { all: Record<string, string> } {
@@ -132,11 +132,11 @@ describe("dna init(원천 키가 있을 때)", () => {
   });
   it("dna fields는 저장소가 고치는 데이터베이스(전역 문서 빼고, 주인이면 넣고)에 check가 더하라 한 것만 더하고, 실패는 숨기지 않는다", async () => {
     const g = GLOBAL_DOCS[1]!;
-    const c = { project: { name: "x" }, intent: { source: { origin: "https://o", keyEnv: "K", docPath: "/d/{id}" }, docs: [{ topic: "rules", doc: "r1" }, { topic: g.topic, doc: g.doc }], owns: [] }, feedback: { inbox: "box" }, session: { memory: { doc: "m1" } } } as unknown as DnaConfig;
+    const c = { project: { name: "x" }, intent: { source: { origin: "https://o", keyEnv: "K", docPath: "/d/{id}" }, docs: [{ topic: "rules", doc: "r1" }, { topic: g.topic, doc: g.doc }], owns: [] }, feedback: { inbox: "box" }, session: { memory: { doc: "m1" } } } as unknown as NeuronConfig;
     expect(fieldTargetsOf(c).map((t) => [t.ref, t.schema.part])).toEqual([["r1", "rules"], ["box", "feedback"], ["m1", "memory"]]);
-    expect(fieldTargetsOf({ ...c, intent: { ...c.intent!, owns: [g.topic] } } as DnaConfig).map((t) => t.ref)).toContain(g.doc);
+    expect(fieldTargetsOf({ ...c, intent: { ...c.intent!, owns: [g.topic] } } as NeuronConfig).map((t) => t.ref)).toContain(g.doc);
     // 제품 표는 제품 표 스키마로(products 모듈이 "dna fields로 더해요"라 알리는 곳)
-    expect(fieldTargetsOf({ ...c, products: { table: "p1" } } as DnaConfig).map((t) => [t.ref, t.schema.part])).toContainEqual(["p1", "products"]);
+    expect(fieldTargetsOf({ ...c, products: { table: "p1" } } as NeuronConfig).map((t) => [t.ref, t.schema.part])).toContainEqual(["p1", "products"]);
     const s = memorySource();
     const r1 = await s.provision({ part: "rules", rows: "intent", fields: PART_SCHEMAS.rules.fields.filter((f) => f.name !== "생성시각") }, "x", "rules");
     const full = await s.provision(PART_SCHEMAS.memory, "x", "memory");
@@ -170,18 +170,18 @@ describe("dna init이 저장소에 dna를 건다(선언이 dna 꾸러미를 가�
   const shell = (ok = true) => { const runs: string[][] = []; return { runs, run: async (cmd: string, args: readonly string[]) => { runs.push([cmd, ...args]); return { ok, out: ok ? "" : "npm ERR! 404" }; } }; };
   it("package.json이 없으면(Node가 아닌 자리) 걸지 않는다: 박은 판과 실행기가 띄운다(도식 8b)", async () => {
     const files = memory(), sh = shell();
-    expect(await pinDna({ files, shell: sh }, "fresh", "0.17.0")).toEqual({ ok: true, pinned: null });
+    expect(await pinNeuron({ files, shell: sh }, "fresh", "0.17.0")).toEqual({ ok: true, pinned: null });
     expect(files.all["package.json"]).toBeUndefined();
     expect(sh.runs).toEqual([]);
   });
   it("Node 저장소면 이 판을 선택 의존으로 받는다(레지스트리 주소·토큰 환경 변수를 먼저 둔다)", async () => {
     const files = memory({ "package.json": JSON.stringify({ name: "fresh", type: "module" }) }), sh = shell();
     // 선언이 가져오는 이름(레지스트리 꾸러미 이름)으로 건다: 별칭 없이 판만
-    expect(await pinDna({ files, shell: sh }, "fresh", "0.17.0")).toEqual({ ok: true, pinned: `${DNA_REGISTRY!.name}@0.17.0` });
-    expect(files.all[".npmrc"]).toContain(`${DNA_REGISTRY!.scope}:registry=`);
+    expect(await pinNeuron({ files, shell: sh }, "fresh", "0.17.0")).toEqual({ ok: true, pinned: `${NEURON_REGISTRY!.name}@0.17.0` });
+    expect(files.all[".npmrc"]).toContain(`${NEURON_REGISTRY!.scope}:registry=`);
     // 선택 의존으로 깐 뒤 lock만 다시 써 lock 맨 위가 package.json처럼 optionalDependencies에만 적힌다(npm 11 --save-optional은 dependencies에도 적었다)
     expect(sh.runs).toEqual([
-      ["npm", "install", "--save-optional", "--save-exact", `${DNA_REGISTRY!.name}@0.17.0`, "--no-audit", "--no-fund"],
+      ["npm", "install", "--save-optional", "--save-exact", `${NEURON_REGISTRY!.name}@0.17.0`, "--no-audit", "--no-fund"],
       ["npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
     ]);
   });
@@ -206,14 +206,14 @@ describe("dna init이 저장소에 dna를 건다(선언이 dna 꾸러미를 가�
     expect(declarationProblemsOf([], { intent: {} }, "x.mts")).toEqual([expect.stringContaining("x.mts의 default export에 project.name이 없어요:")]);
   });
   it("이미 걸었으면(판 태그가 아니어도) 건드리지 않는다", async () => {
-    for (const dep of [{ optionalDependencies: { [DECLARATION_IMPORT]: `github:${DNA_REPO}#v0.8.4` } }, { devDependencies: { [DECLARATION_IMPORT]: "file:../dna" } }, { dependencies: { [DNA_REGISTRY!.name]: "0.16.0" } }]) {
+    for (const dep of [{ optionalDependencies: { [DECLARATION_IMPORT]: `github:${NEURON_REPO}#v0.8.4` } }, { devDependencies: { [DECLARATION_IMPORT]: "file:../dna" } }, { dependencies: { [NEURON_REGISTRY!.name]: "0.16.0" } }]) {
       const sh = shell();
-      expect(await pinDna({ files: memory({ "package.json": JSON.stringify(dep) }), shell: sh }, "x", "0.17.0")).toEqual({ ok: true, pinned: null });
+      expect(await pinNeuron({ files: memory({ "package.json": JSON.stringify(dep) }), shell: sh }, "x", "0.17.0")).toEqual({ ok: true, pinned: null });
       expect(sh.runs).toEqual([]);
     }
   });
   it("받지 못하면 실패를 알린다(원천에 만들기 전에)", async () => {
-    const r = await pinDna({ files: memory({ "package.json": "{}" }), shell: shell(false) }, "x", "0.17.0");
+    const r = await pinNeuron({ files: memory({ "package.json": "{}" }), shell: shell(false) }, "x", "0.17.0");
     expect(r).toMatchObject({ ok: false });
   });
 });

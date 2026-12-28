@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import raw from "../__fixtures__/example-org.json" with { type: "json" };
 import { ORG_SLOT } from "./org-shape";
-import { PRODUCT } from "./dna-package";
+import { PRODUCT } from "./neuron-package";
 
 const slot = Symbol.for(ORG_SLOT);
 const g = globalThis as Record<symbol, unknown>;
@@ -17,8 +17,8 @@ describe("ORG", () => {
     const { ORG, ORG_FROM, PACKAGE_ORG } = await import("./org");
     expect(ORG).toBe(PACKAGE_ORG);
     expect(ORG_FROM).toBeNull();
-    const { dnaModule } = await import("../setup/modules/dna");
-    const edits = dnaModule.contribute!({ project: { name: "t" } } as never, {} as never).edits ?? [];
+    const { neuronModule } = await import("../setup/modules/neuron");
+    const edits = neuronModule.contribute!({ project: { name: "t" } } as never, {} as never).edits ?? [];
     expect(edits.map((e) => e.path)).not.toContain(".neuron/org.json");
   });
   it("자리에 준 값이 있으면 그 값 통째로, apply는 .neuron/org.json 사본을 만든다", async () => {
@@ -28,14 +28,14 @@ describe("ORG", () => {
     const { ORG, ORG_FROM } = await import("./org");
     expect(ORG.name).toBe("acme");
     expect(ORG_FROM).toBe("DNA_ORG(acme.json)");
-    const { DNA_REGISTRY, npmrcBlock } = await import("../setup/domain/update");
-    expect(DNA_REGISTRY!.name).toBe(`@acme/${PRODUCT}`);
+    const { NEURON_REGISTRY, npmrcBlock } = await import("../setup/domain/update");
+    expect(NEURON_REGISTRY!.name).toBe(`@acme/${PRODUCT}`);
     expect(npmrcBlock()).toContain("@acme:registry=https://npm.acme.test/");
-    const { dnaModule } = await import("../setup/modules/dna");
-    const edit = (dnaModule.contribute!({ project: { name: "t" } } as never, {} as never).edits ?? []).find((e) => e.path === ".neuron/org.json");
+    const { neuronModule } = await import("../setup/modules/neuron");
+    const edit = (neuronModule.contribute!({ project: { name: "t" } } as never, {} as never).edits ?? []).find((e) => e.path === ".neuron/org.json");
     expect(edit).toBeDefined();
     expect(JSON.parse(edit!.next(null)!)).toEqual(value);
-    const bare = (dnaModule.contribute!({ project: { name: "t" }, bare: true } as never, {} as never).edits ?? []).find((e) => e.path === ".neuron/org.json");
+    const bare = (neuronModule.contribute!({ project: { name: "t" }, bare: true } as never, {} as never).edits ?? []).find((e) => e.path === ".neuron/org.json");
     expect(bare?.at).toBe("session");
   });
 });

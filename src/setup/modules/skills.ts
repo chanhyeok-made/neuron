@@ -5,13 +5,13 @@
  * @intent principle:meta.one-source@3 principle:data.fail-loudly@1 principle:code.declared-implemented@1
  */
 import { missingSkills, parseShelf, SHELF_DIR, SHELF_INDEX, SKILL_FILE, SKILL_NAME, type ShelfSkill } from "../../contracts/skills";
-import type { DnaModule, Need } from "../domain/module";
-import { DNA_CLI } from "../../contracts/cli-name";
-import { PRODUCT } from "../../contracts/dna-package";
+import type { NeuronModule, Need } from "../domain/module";
+import { NEURON_CLI } from "../../contracts/cli-name";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 const dirOf = (name: string) => `${SHELF_DIR}/${name}`;
 
-export const skillsModule: DnaModule = {
+export const skillsModule: NeuronModule = {
   id: "skills",
   enabled: (c) => !!c.skills?.length,
   problems: (c) => {
@@ -25,7 +25,7 @@ export const skillsModule: DnaModule = {
     const shelf = parseShelf(f.bundled?.[SHELF_INDEX] ?? null);
     if (!shelf.ok) return { needs: [{ by: "skills", who: "agent", say: `스킬 선반: ${shelf.error}`, blocks: true }] };
     // 선언 없는 자리의 이름은 프로젝트 목록에서 와서 이 자리 꾸러미보다 새 판의 스킬일 수 있다: 알리되 세우기는 막지 않는다
-    const needs: Need[] = missingSkills(c.skills ?? [], shelf.index).map((n) => ({ by: "skills", who: "agent", ...(c.bare ? {} : { blocks: true as const }), say: `선언한 스킬 ${n}이 선반에 없어요: 이름을 \`${DNA_CLI} skills\`로 보거나, 선반에 더해 달라고 ${PRODUCT}에 부탁해요` }));
+    const needs: Need[] = missingSkills(c.skills ?? [], shelf.index).map((n) => ({ by: "skills", who: "agent", ...(c.bare ? {} : { blocks: true as const }), say: `선언한 스킬 ${n}이 선반에 없어요: 이름을 \`${NEURON_CLI} skills\`로 보거나, 선반에 더해 달라고 ${PRODUCT}에 부탁해요` }));
     const skills: ShelfSkill[] = [];
     for (const name of c.skills ?? []) {
       const e = shelf.index.skills[name];

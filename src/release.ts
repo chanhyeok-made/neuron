@@ -3,7 +3,7 @@
  * 쓰는 법: `npx tsx src/release.ts <나갈 폴더> <꾸러미 범위> <제품 이름> <주인 지도 기계 사본>` → <나갈 폴더>/<꾸러미>(directory·core·tools·floor·frame)에 package.json과 src, 내보내는 경로마다 묶은 dist/*.mjs, 명령마다 묶은 dist/bin/*.mjs를 둔다. CI publish가 같은 판으로 올린다.
  * 범위·제품 이름과 기계 사본은 내는 쪽이 준다(이 파일은 어느 조직의 값인지, 제 이름이 무엇인지 모른다): 범위·제품 이름은 꾸러미 이름에, 기계 사본은 묶은 주인 찾기 명령에 싣는다.
  * 같은 판을 이름 둘로 낼 때(옛 이름 겹쳐 내기)는 부르는 쪽이 제품 이름마다 다른 폴더로 부른다
- * 명령 이름은 제품 이름에서 짓고(<제품>-owner·-floor), 묶은 명령은 제 이름(DNA_COMMAND)으로 쓰는 법을 말한다.
+ * 명령 이름은 제품 이름에서 짓고(<제품>-owner·-floor), 묶은 명령은 제 이름(NEURON_COMMAND)으로 쓰는 법을 말한다.
  * 묶기는 esbuild(손으로 쓴 .js 없이 원본 .ts에서만 만든다, principle:meta.one-source). src는 바깥 꾸러미를 가져오지 않아서(층 검사) 저장소에 깔린 esbuild 명령을 부른다
  * @intent rule:dna.abstract-first@1 rule:dna.source-copy@1
  */
@@ -44,7 +44,7 @@ export function release(root: string, out: string, given: ReleaseGiven): { id: s
     // 실은 원본에서 묶는다(꾸러미 밖 파일이 섞이지 않게). node 22가 엔진의 바닥이라 그 판에 맞춘다
     for (const b of subpackageBundles(id, naming.product)) {
       // 명령(bin)은 원본을 싣지 않는 꾸러미도 있어서 저장소 원본에서 묶는다(묶은 파일 하나가 혼자 돈다). 첫 줄에 #!를 달아 npm이 명령으로 잇는다
-      bundle(id, b.bin ? join(root, b.entry) : join(dir, b.entry), join(dir, b.out), b.bin ? ["--banner:js=#!/usr/bin/env node", `--define:DNA_PRODUCTS_TABLE=${JSON.stringify(table.json)}`, `--define:DNA_COMMAND=${JSON.stringify(b.bin)}`] : []);
+      bundle(id, b.bin ? join(root, b.entry) : join(dir, b.entry), join(dir, b.out), b.bin ? ["--banner:js=#!/usr/bin/env node", `--define:NEURON_PRODUCTS_TABLE=${JSON.stringify(table.json)}`, `--define:NEURON_COMMAND=${JSON.stringify(b.bin)}`] : []);
     }
     writeFileSync(join(dir, "package.json"), `${JSON.stringify(subpackageManifest(id, base, naming), null, 2)}\n`);
     // 라이선스 전문과 저작권 알림은 본 꾸러미의 것 하나(저장소 뿌리 LICENSE·NOTICE)를 꾸러미마다 싣는다: npm은 꾸러미 뿌리의 LICENSE를 files와 상관없이 싣고,

@@ -3,22 +3,22 @@
  * 메타 규칙·전역 원칙(꾸러미 사본이 있어 키 없이 실린다), Claude와 AGENTS.md, GitHub CI, 규칙 효과 재기(모든 저장소가 같은 dna 프로젝트)
  * @intent rule:dna.one-click@3
  */
-import { DNA_SPACE, dnaDatabasesOf, dnaPlacesAt, dnaPlacesOf, PRINCIPLE_DOCS, repoKeyGaps } from "../modules/intent";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_SPACE, neuronDatabasesOf, neuronPlacesAt, neuronPlacesOf, PRINCIPLE_DOCS, repoKeyGaps } from "../modules/intent";
+import { NEURON_CLI } from "../../contracts/cli";
 import { DECLARATION_FILE, DECLARATION_FILE_MTS, DECLARATION_FILES } from "../../contracts/declaration";
-import { DNA_REGISTRY, hasDna, LOCK_RESYNC, specOf, withNpmrc } from "../domain/update";
+import { NEURON_REGISTRY, hasNeuron, LOCK_RESYNC, specOf, withNpmrc } from "../domain/update";
 import { DECLARATION_IMPORT } from "../domain/pin";
-import { DNA_FEEDBACK_INBOX } from "../../contracts/org";
-import { DNA_PRODUCT_TABLE } from "../../contracts/products";
-import { type DnaPlaces, repoKeyOrder } from "../domain/key-shape";
+import { NEURON_FEEDBACK_INBOX } from "../../contracts/org";
+import { NEURON_PRODUCT_TABLE } from "../../contracts/products";
+import { type NeuronPlaces, repoKeyOrder } from "../domain/key-shape";
 import type { SourceAdmin } from "../domain/source-schema";
 import type { KeySink, Shell } from "../ports";
 import { sinkNameOf } from "../domain/key-sink";
-import { DNA_PROJECT_LIST } from "../../contracts/org";
+import { NEURON_PROJECT_LIST } from "../../contracts/org";
 import { PART_SCHEMAS, type PartId, type PartSchema, shapeProblems, type SourceStore } from "../domain/source-schema";
-import { type DnaConfig, type DocSourceConfig, WORKLOG_TASKS_DEFAULT } from "../domain/config";
+import { type NeuronConfig, type DocSourceConfig, WORKLOG_TASKS_DEFAULT } from "../domain/config";
 import { type Org, ORG } from "../../contracts/org";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 export const CONFIG_FILE = DECLARATION_FILE;
 /**
@@ -59,7 +59,7 @@ export const HOME_TITLE = ".dna";
 /** .dna 아래 문서 이름: "층 · 저장소"(층이 이름 앞에 보여 사람이 한눈에 가른다) */
 export const homeTitle = (layer: string, name: string) => `${layer} · ${name}`;
 /** .dna의 글: 저장소가 있든 없든 맞는 말로(선언 파일·apply는 저장소 있는 자리의 길일 뿐, 2026-11-10 인프라 주인) */
-export const HOME_BODY = (name: string) => `${name} 프로젝트가 ${PRODUCT}으로 읽고 쓰는 원천이에요. 프로젝트 목록의 행이 이 자리를 가리키고, 이 아래 부분(프로젝트 규칙·스펙·맥락·제보·메모리)을 ${PRODUCT}이 자리를 세울 때(저장소 없는 자리는 \`${DNA_CLI} prepare\`, 저장소는 \`${DNA_CLI} apply\`) 지시 글과 의도 사본에 실어요. 작업 문서 같은 그냥 문서는 여기 두지 않아요. 문서 이름은 "층 · 주제"(규칙·스펙·맥락·안내·허락·제보·메모리)로 써서 무엇인지 이름에서 보이게 해요.`;
+export const HOME_BODY = (name: string) => `${name} 프로젝트가 ${PRODUCT}으로 읽고 쓰는 원천이에요. 프로젝트 목록의 행이 이 자리를 가리키고, 이 아래 부분(프로젝트 규칙·스펙·맥락·제보·메모리)을 ${PRODUCT}이 자리를 세울 때(저장소 없는 자리는 \`${NEURON_CLI} prepare\`, 저장소는 \`${NEURON_CLI} apply\`) 지시 글과 의도 사본에 실어요. 작업 문서 같은 그냥 문서는 여기 두지 않아요. 문서 이름은 "층 · 주제"(규칙·스펙·맥락·안내·허락·제보·메모리)로 써서 무엇인지 이름에서 보이게 해요.`;
 /** 프로젝트 메모리 문서(.dna 아래 "메모리 · <이름>"): init과 session init이 같은 모양으로 만든다 */
 /** 선언의 세션 잇기 줄(init과 session init이 같은 글) */
 export const sessionDecl = (memory: string) =>
@@ -135,10 +135,10 @@ export const codeRootsOf = (exists: (dir: string) => boolean) => { const r = COD
 export function initConfig(f: InitFacts, org: Pick<Org, "metrics"> = ORG): string {
   const docs = PRINCIPLE_DOCS.map((g) => `      { topic: ${JSON.stringify(g.topic)}, doc: ${JSON.stringify(g.doc)} },`).join("\n");
   return `/**
- * 이 저장소의 기본 틀 선언: \`${DNA_CLI} plan\`으로 볼 것을, \`${DNA_CLI} apply\`로 세워요(dna init이 썼어요).
+ * 이 저장소의 기본 틀 선언: \`${NEURON_CLI} plan\`으로 볼 것을, \`${NEURON_CLI} apply\`로 세워요(dna init이 썼어요).
  * ${f.made ? "프로젝트 규칙은 원천 데이터베이스(intent.docs의 layer: \"rule\")에 행으로 더해요" : `프로젝트 규칙을 두려면 원천 키(${f.source.keyEnv})를 두고 init을 다시 돌리거나, 원천에 문서를 만들고 intent.docs에 layer: \"rule\"로 걸어요`}
  */
-// 이 이름은 ${PRODUCT} 실행기(${DNA_CLI.replace(/^node /, "")})가 돌 때 이어 줘요. 편집기·tsc에서 타입까지 보려면 이 꾸러미를 package.json에 받아요
+// 이 이름은 ${PRODUCT} 실행기(${NEURON_CLI.replace(/^node /, "")})가 돌 때 이어 줘요. 편집기·tsc에서 타입까지 보려면 이 꾸러미를 package.json에 받아요
 import { defineConfig } from '${DECLARATION_IMPORT}';
 
 export default defineConfig({
@@ -165,24 +165,24 @@ export function writeInitConfig(files: { read(p: string): string | null; write(p
   return { wrote: true, file };
 }
 
-export { DNA_REPO } from "../domain/update";
+export { NEURON_REPO } from "../domain/update";
 
 /**
  * 쓰임새: 저장소가 dna를 판 태그로 걸게 한다. 선언(<제품>.config.ts)이 dna 꾸러미를 가져오므로, 저장소 밖에서 부른 init(npx github:…#vX init)도
  * 이 판을 저장소에 받아야 이어서 세울 수 있다. package.json이 없으면(Node가 아닌 자리) 걸지 않고, 이미 걸었으면(어느 판이든) 그대로 둔다
  */
-/** 꾸러미 받기(pinDna)가 Files 포트 밖에서(npm install) 고치거나 만드는 파일: init을 되돌릴 때 먼저 적는다(init-undo) */
+/** 꾸러미 받기(pinNeuron)가 Files 포트 밖에서(npm install) 고치거나 만드는 파일: init을 되돌릴 때 먼저 적는다(init-undo) */
 export const PIN_TOUCHES: readonly string[] = ["package.json", "package-lock.json", ".npmrc"];
-export async function pinDna(p: { files: { read(p: string): string | null; write(p: string, t: string): void }; shell: Shell }, name: string, version: string): Promise<{ ok: true; pinned: string | null } | { ok: false; error: string }> {
+export async function pinNeuron(p: { files: { read(p: string): string | null; write(p: string, t: string): void }; shell: Shell }, name: string, version: string): Promise<{ ok: true; pinned: string | null } | { ok: false; error: string }> {
   const pkg = p.files.read("package.json");
   // Node가 아닌 자리는 꾸러미로 걸지 않는다: 실행기가 최신 판을 받아 띄운다(apply가 둘을 세운다, 도식 7c·8b)
   // 레지스트리가 없는 조직도 걸지 않는다: 받을 곳이 없고, 실행기가 받은 꾸러미 폴더(DNA_PACKAGE_DIR)를 띄운다
-  if (pkg === null || hasDna(pkg) || !DNA_REGISTRY) return { ok: true, pinned: null };
+  if (pkg === null || hasNeuron(pkg) || !NEURON_REGISTRY) return { ok: true, pinned: null };
   // 레지스트리에서 받는다: .npmrc에 dna 구간(주소·토큰 환경 변수)을 먼저 둔다(apply도 같은 구간을 세운다)
   p.files.write(".npmrc", withNpmrc(p.files.read(".npmrc")));
   // 선택 의존(optional): 키가 없는 CI·사람도 설치가 막히지 않는다(이식한 저장소들과 같은 자리)
   // 선언이 가져오는 이름으로 건다: 레지스트리 꾸러미와 이름이 같으면 판만, 다르면 별칭(npm:<받는 꾸러미>@판)
-  const spec = DECLARATION_IMPORT === DNA_REGISTRY.name ? version : specOf(`v${version}`);
+  const spec = DECLARATION_IMPORT === NEURON_REGISTRY.name ? version : specOf(`v${version}`);
   // 선택 의존으로 깔면 lock 맨 위가 package.json과 다르게 적혀(LOCK_RESYNC) lock만 다시 쓴다
   const installed = await p.shell.run("npm", ["install", "--save-optional", "--save-exact", `${DECLARATION_IMPORT}@${spec}`, "--no-audit", "--no-fund"]);
   const r = installed.ok ? await p.shell.run("npm", LOCK_RESYNC) : installed;
@@ -201,8 +201,8 @@ export function ignoreModules(files: { read(p: string): string | null; write(p: 
  * 선언이 고치는 dna 데이터베이스마다 그 부분의 스키마: 제보함·메모리·제품 표는 그 스키마, 나머지(규칙·스펙·맥락·안내)는 의도 스키마.
  * 제품 표는 products 모듈이 "dna fields로 더해요"라 알리는 곳이라 여기에도 있어야 한다(2026-11-12 칸 `기대 역할`을 더할 때 빠져 있었다)
  */
-export function fieldTargetsOf(c: DnaConfig): { ref: string; schema: PartSchema }[] {
-  const docs = dnaDatabasesOf(c).map((ref) => ({ ref, schema: ref === c.feedback?.inbox ? PART_SCHEMAS.feedback : ref === c.session?.memory?.doc ? PART_SCHEMAS.memory : PART_SCHEMAS.rules }));
+export function fieldTargetsOf(c: NeuronConfig): { ref: string; schema: PartSchema }[] {
+  const docs = neuronDatabasesOf(c).map((ref) => ({ ref, schema: ref === c.feedback?.inbox ? PART_SCHEMAS.feedback : ref === c.session?.memory?.doc ? PART_SCHEMAS.memory : PART_SCHEMAS.rules }));
   return c.products ? [...docs.filter((d) => d.ref !== c.products!.table), { ref: c.products.table, schema: PART_SCHEMAS.products }] : docs;
 }
 /**
@@ -235,18 +235,18 @@ export const enablePart = (source: SourceStore, part: PartId, name: string, topi
 /** 설정 키가 만드는 프로젝트 키의 이름과 날수 */
 export const repoKeyName = (name: string) => `${name} 원천 키`;
 export const REPO_KEY_DAYS = 365;
-export { DNA_SPACE, dnaPlacesAt, dnaPlacesOf, repoKeyGaps };
+export { NEURON_SPACE, neuronPlacesAt, neuronPlacesOf, repoKeyGaps };
 /** 새 프로젝트가 기대는 dna 집: dna 몫 자리와 dna 공간(키가 이 공간에 넣을 수 있어도 제안함에 낸다) */
-export type DnaAt = { places: DnaPlaces; space: string };
+export type NeuronAt = { places: NeuronPlaces; space: string };
 /** 새 프로젝트가 서는 dna 집(조직 값 home, 그 원천 종류의 제안함 모습): 설정 키로 만드는 프로젝트 키와 새 집이 본다 */
-const NEW_AT = (): DnaAt => ({ places: dnaPlacesOf(ORG.home.source?.kind as string | undefined), space: DNA_SPACE });
+const NEW_AT = (): NeuronAt => ({ places: neuronPlacesOf(ORG.home.source?.kind as string | undefined), space: NEURON_SPACE });
 /**
  * 남의 규칙 읽기 판정(readerGaps)에 들지 않는 dna 몫의 문서(한 곳): 어느 프로젝트 키든 받을 수 있는 dna의 공용 자리라 "읽는 프로젝트" 칸과 견주지 않는다.
  * 제보함(넣기)·프로젝트 목록(읽기)·제품 표(어느 자리에서든 `dna products set`으로 고친다). 제품 표는 dna 저장소 .dna 아래라, 빼지 않으면 그 쓰기를 가진 키(조정)가
  * 늘 "칸에 없는 읽기"로 떠 자리 준비가 막힘으로 보였다(2026-11-13 전화 대화 c31a4ac1a93baab55221)
  * @intent principle:meta.one-source@3
  */
-export const DNA_SHARED_DOCS: readonly string[] = [DNA_FEEDBACK_INBOX, DNA_PROJECT_LIST, DNA_PRODUCT_TABLE];
+export const NEURON_SHARED_DOCS: readonly string[] = [NEURON_FEEDBACK_INBOX, NEURON_PROJECT_LIST, NEURON_PRODUCT_TABLE];
 /**
  * init이 설정 키로 새 프로젝트를 세우나(순수): 선언이 없는 폴더에서 설정 키가 있으면 언제나.
  * 설정 키(setupKeyEnv: 원천 종류가 정한 환경 변수, 조립 지점이 넘긴다)는 새 프로젝트를 세울 때만 주는 키라, 있으면 그 뜻이 분명하다. 이미 도는 세션(예: dna 자리)의 원천 키·세션 설정은 그 세션의 프로젝트 것이라
@@ -295,7 +295,7 @@ export function repoKeyDays(expiresAt: number | undefined, now: number): number 
  * 모자란 설정 키로 만든 키는 만들어지더라도 새 공간에서 곧 멈춘다(2026-11-10 인프라 주인의 401)
  * @intent rule:dna.one-click@3 rule:dna.abstract-first@1
  */
-export async function mintRepoKey(admin: SourceAdmin, name: string, now: number = Date.now(), tasks: boolean = WORKLOG_TASKS_DEFAULT, dna: DnaAt = NEW_AT()): Promise<{ ok: true; secret: string; space: { id: string; name: string } } | { ok: false; error: string }> {
+export async function mintRepoKey(admin: SourceAdmin, name: string, now: number = Date.now(), tasks: boolean = WORKLOG_TASKS_DEFAULT, dna: NeuronAt = NEW_AT()): Promise<{ ok: true; secret: string; space: { id: string; name: string } } | { ok: false; error: string }> {
   const st = await admin.standing();
   if (!st.ok) return st;
   const { work, mint, expiresAt, guide } = st.view;
@@ -333,7 +333,7 @@ export async function makeProjectHome(p: SourceAdmin, name: string, sourceAt: (h
  * 키가 할 일·문서를 쓸 수 있는 캘린더(하나여야 한다, 여럿이면 고르지 않고 실패)를 작업 캘린더로 고른다.
  * 공간을 만들 수 없거나 dna 제안함에 낼 수 없는 키(공용 키 등)면 아무것도 만들지 않고 실패한다
  */
-export async function makeHome(p: SourceAdmin, name: string, minted?: { space: { id: string; name: string } }, tasks: boolean = WORKLOG_TASKS_DEFAULT, dna: DnaAt = NEW_AT(), resume: HomeResume = {}): Promise<{ ok: true; calendar?: { id: string; name: string }; space: { id: string; name: string }; home: string } | { ok: false; error: string }> {
+export async function makeHome(p: SourceAdmin, name: string, minted?: { space: { id: string; name: string } }, tasks: boolean = WORKLOG_TASKS_DEFAULT, dna: NeuronAt = NEW_AT(), resume: HomeResume = {}): Promise<{ ok: true; calendar?: { id: string; name: string }; space: { id: string; name: string }; home: string } | { ok: false; error: string }> {
   const st = await p.standing();
   if (!st.ok) return st;
   const { work: writable, wide, home: h, adds } = st.view;
@@ -344,7 +344,7 @@ export async function makeHome(p: SourceAdmin, name: string, minted?: { space: {
   const given = minted?.space ?? resume.space ?? (!h.made && h.writable?.length === 1 ? h.writable[0] : undefined);
   const makeSpace = p.makeHome?.bind(p);
   if (!given && !h.made && !(h.can && makeSpace)) return { ok: false, error: `키가 제품 공간을 만들 수 없어요: ${st.view.guide.newKey} 그 키로 다시 init해요. 공용 키로는 공간 없이 개인 문서에 세워져요` };
-  if (!adds.some((id) => id === dna.places.proposals || id === dna.space)) return { ok: false, error: `키가 ${PRODUCT} 제안함에 낼 수 없어요: 키 권한에서 DNA를 읽기·제안 쓰기로 둬요(전역 문서를 바꿀 것은 \`${DNA_CLI} propose\`로 내요). 고친 키로 다시 init해요` };
+  if (!adds.some((id) => id === dna.places.proposals || id === dna.space)) return { ok: false, error: `키가 ${PRODUCT} 제안함에 낼 수 없어요: 키 권한에서 DNA를 읽기·제안 쓰기로 둬요(전역 문서를 바꿀 것은 \`${NEURON_CLI} propose\`로 내요). 고친 키로 다시 init해요` };
   let space: { id: string; name: string };
   if (given) space = given;
   else if (h.made) space = h.made;

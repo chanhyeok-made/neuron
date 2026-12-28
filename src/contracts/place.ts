@@ -3,7 +3,7 @@
  * 6층이 만들고(실행기), 4층 판정 어댑터가 읽는다(남의 자리 알아보기). 주인 이름은 표시에 없다: 세운 자리만 기기 자리 목록으로 안다
  * @intent rule:dna.session-project@1 rule:dna.seven-layers@2
  */
-import { PRODUCT } from "./dna-package";
+import { PRODUCT } from "./neuron-package";
 
 /** 자리 폴더로 알아보는 이름: 제품 이름 값에서 `.<제품>` */
 export const PLACE_DIRS: readonly string[] = [`.${PRODUCT}`];

@@ -2,13 +2,13 @@
 import { describe, expect, it } from "vitest";
 import { readPermissions } from "../../contracts/permissions";
 import { permissionsOf } from "../agents/claude";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { emptySetup, mergeSetups } from "../domain/setup";
 import { permissionsModule } from "./permissions";
 
 const DOC = "6a1f0c2e-1111-4a4a-8b8b-123456789abc";
 const source = { origin: "https://src.test", docPath: "/docs/{id}", header: "x-key", keyEnv: "KEY" };
-const c: DnaConfig = { project: { name: "svc" }, intent: { source, dir: "intents", docs: [], code: { roots: ["src"], test: "\\.test\\.ts$" } }, permissions: { doc: DOC } };
+const c: NeuronConfig = { project: { name: "svc" }, intent: { source, dir: "intents", docs: [], code: { roots: ["src"], test: "\\.test\\.ts$" } }, permissions: { doc: DOC } };
 const row = (title: string, rule: string, kind: string) => ({ id: title, title, body: "", revision: 1, values: { 규칙: rule, 종류: kind } });
 const facts = (rows: ReturnType<typeof row>[]) => ({ docs: { [DOC]: { revision: 3, body: "", fields: [{ name: "규칙", type: "text", required: true }, { name: "종류", type: "select", required: true, options: ["허락", "막기", "묻기"] }], rows } }, docErrors: {} }) as never;
 

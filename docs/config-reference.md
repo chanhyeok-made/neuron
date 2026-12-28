@@ -2,7 +2,7 @@
 
 저장소 하나의 원하는 상태는 선언 파일 하나에 있어요. 저장소 뿌리의 `neuron.config.ts`(또는 `neuron.config.mts`)가 `defineConfig({ … })`를 기본으로 내보내요. dna는 이 선언에서 지시 글·훅·허락·CI·사본을 만들어요(`plan`으로 보고 `apply`로 쓰고 `check`로 어긋남을 봐요).
 
-이 글의 칸 목록은 선언의 모양(`src/setup/domain/config.ts`의 `DnaConfig`)과 같아요. 코드에 칸이 생기거나 빠지면 `src/framework-docs.test.ts`가 이 글과 맞대 봐서 막아요. 안 쓰게 된 칸(`@deprecated`, `@until`)은 싣지 않아요. 옛 선언은 그대로 읽히고, check가 무엇으로 바꿀지 알려요.
+이 글의 칸 목록은 선언의 모양(`src/setup/domain/config.ts`의 `NeuronConfig`)과 같아요. 코드에 칸이 생기거나 빠지면 `src/framework-docs.test.ts`가 이 글과 맞대 봐서 막아요. 안 쓰게 된 칸(`@deprecated`, `@until`)은 싣지 않아요. 옛 선언은 그대로 읽히고, check가 무엇으로 바꿀지 알려요.
 
 칸마다 따로 켜고 꺼요. `project`만 꼭 있어야 하고, 나머지는 빼면 그 기능을 세우지 않아요.
 

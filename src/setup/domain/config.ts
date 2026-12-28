@@ -18,7 +18,7 @@ export type AgentId = string;
 /** 원천 선언과 원천 설정: 정본은 source-config(종류 표는 조립 지점이 넘긴다) */
 export { resolveSource, sourceOf, type DocSourceConfig, type SourceDecl, type SourceKinds } from "./source-config";
 
-export type DnaConfig = {
+export type NeuronConfig = {
   /** names: 프로젝트의 다른 이름(제품 이름 등). 사람이 읽는 메모예요(검사는 보지 않아요) */
   /** id: 원천의 프로젝트 목록에서 이 프로젝트의 자리(프로젝트 id, 설계 문서 119070d6 판 7). 선언에 없으면 dna가 intent.home으로 목록에서 찾는다 */
   /** grants: 목록 칸 "받는 문서"의 선언(모양 밖 권한, domain doc-grants). 선언 파일에는 적지 않고 선언 없는 자리(bareDeclaration)만 목록 행에서 싣는다: 키 모양 검사가 넘침으로 세지 않게 */
@@ -187,19 +187,19 @@ export type DnaConfig = {
 export type IntentShelf = { id: string; name: string; docs: readonly { topic: string; doc: string; layer: "rule" | "context" }[]; memory?: string; changelog?: string; vocab?: string; lines: readonly Receive[] };
 
 /** 선언 파일이 적는 모양: intent.source는 원천 종류와 그 설정(SourceDecl, 비운 칸은 그 종류의 기본값) */
-export type DnaDeclaration = Omit<DnaConfig, "intent"> & { intent?: Omit<NonNullable<DnaConfig["intent"]>, "source"> & { source: SourceDecl } };
+export type NeuronDeclaration = Omit<NeuronConfig, "intent"> & { intent?: Omit<NonNullable<NeuronConfig["intent"]>, "source"> & { source: SourceDecl } };
 
 /**
  * 선언을 dna가 쓰는 모양으로(경계에서 한 번): 원천을 그 종류의 설정으로 푼다. 여러 번 불러도 같다(이미 푼 선언을 다시 줘도 된다).
  * 선언 파일이 defineConfig를 거치지 않거나(JSON 선언) 옛 판의 defineConfig로 만들어도 dna가 읽는 곳(cli)에서 다시 부른다
  */
-export function declarationOf(c: DnaDeclaration | DnaConfig, kinds: SourceKinds): DnaConfig {
-  if (!c?.intent) return c as DnaConfig;
-  return { ...c, intent: { ...c.intent, source: sourceOf(c.intent.source, kinds) } } as DnaConfig;
+export function declarationOf(c: NeuronDeclaration | NeuronConfig, kinds: SourceKinds): NeuronConfig {
+  if (!c?.intent) return c as NeuronConfig;
+  return { ...c, intent: { ...c.intent, source: sourceOf(c.intent.source, kinds) } } as NeuronConfig;
 }
 
 /** 재기가 켜졌으면 옛 칸(posthog)이 남았나, 아니면 null. 보낼 곳은 metrics/domain/wire METRIC_SINK 한 곳이다 */
-export function metricsOf(c: DnaConfig): { legacy: boolean } | null {
+export function metricsOf(c: NeuronConfig): { legacy: boolean } | null {
   return c.metrics ? { legacy: c.metrics.posthog !== undefined } : null;
 }
 
@@ -208,9 +208,9 @@ export function metricsOf(c: DnaConfig): { legacy: boolean } | null {
 export const MEMORY_MIRRORS = ["project", "off"] as const;
 export type MemoryMirror = (typeof MEMORY_MIRRORS)[number];
 /** 이 선언이 자기 메모리를 프로젝트 메모리로 옮기나(순수): 메모리가 있고 mirror가 off가 아니면 */
-export const mirrorsMemory = (c: DnaConfig): boolean => !!c.session?.memory && (c.session.mirror ?? "project") !== "off";
+export const mirrorsMemory = (c: NeuronConfig): boolean => !!c.session?.memory && (c.session.mirror ?? "project") !== "off";
 
-export function configProblems(c: DnaConfig, knownTools: readonly string[] = []): string[] {
+export function configProblems(c: NeuronConfig, knownTools: readonly string[] = []): string[] {
   const out: string[] = [];
   if (!c.project?.name) out.push("project.name이 없어요");
   const b = c.context?.budget;
@@ -234,14 +234,14 @@ export const PASSED_ENV = "DNA_SECRETS";
  */
 export const WORKLOG_TASKS_DEFAULT = false;
 /** 이 선언이 작업 캘린더의 할 일 줄을 쓰나(순수): 작업 기록이 있고, tasks가 false가 아니면(비면 기본값) */
-export const worklogTasks = (c: DnaConfig): boolean => !!c.worklog && (c.worklog.tasks ?? WORKLOG_TASKS_DEFAULT);
+export const worklogTasks = (c: NeuronConfig): boolean => !!c.worklog && (c.worklog.tasks ?? WORKLOG_TASKS_DEFAULT);
 
 /**
  * 세션의 적용 조건을 선언에 얹는다(순수): 선언 intent.when과 세션 설정 when의 합. 세션이 조건을 주지 않으면 선언 그대로(옛 자리와 같이 도는 동안 호환).
  * 선언에 when이 없으면 세션 조건만으로 거른다(조건이 붙은 전역 원칙도 그 조건이 없으면 빠진다: 문이 그렇다고 알린다)
  * @intent principle:code.api-compat@3 principle:data.fail-loudly@1
  */
-export function withSessionWhen(c: DnaConfig, when: readonly string[] | undefined): DnaConfig {
+export function withSessionWhen(c: NeuronConfig, when: readonly string[] | undefined): NeuronConfig {
   if (!when?.length || !c.intent) return c;
   const merged = [...new Set([...(c.intent.when ?? []), ...when])];
   return { ...c, intent: { ...c.intent, when: merged } };

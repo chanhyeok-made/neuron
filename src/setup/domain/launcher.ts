@@ -7,11 +7,11 @@ import type { ExecutionBinding } from "./facts";
  * 레지스트리 키는 dna 모듈의 requires(꾸러미 받기)가 장소에 바라는 그대로다. 레지스트리 자리는 .npmrc 없이도 npm에 넘긴다(저장소 없는 자리).
  * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
  */
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PIN_VERSION, readVersion, SESSION_LAUNCHER_FILE, VERSION_ENV } from "./pin";
-import { DNA_REGISTRY, NO_REGISTRY } from "./update";
+import { NEURON_REGISTRY, NO_REGISTRY } from "./update";
 import { embedFunctions, embedValues, TAKE_NEW_ENV } from "./script";
-import { DNA_STAMP } from "./stamp";
+import { NEURON_STAMP } from "./stamp";
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";
 
 /**
@@ -46,20 +46,20 @@ export function authFailed(npmStderr: string): boolean {
  * 그 꾸러미가 나간 받는 이름을 names가 모른다(2026-12-23 회사 Mac: 레지스트리 없는 초안 조직 값으로 받는 이름 꾸러미를 거절, 대화 16cac9ff149e48c89325 차례 25).
  * 명령 입구가 없는 꾸러미(<제품>-frame 등)는 packageDirProblem의 입구 검사가 막는다
  */
-export function isDnaPackageName(name: unknown, names: readonly string[], product: string): boolean {
+export function isNeuronPackageName(name: unknown, names: readonly string[], product: string): boolean {
   const n = String(name);
   const base = /^@[^/]+\//.test(n) ? n.slice(n.indexOf('/') + 1) : null;
   return names.includes(n) || n === product || base === product || (base !== null && base.startsWith(product + '-') && base.length > product.length + 1);
 }
 
 /**
- * 깔린 꾸러미 자리(DNA_PACKAGE_DIR)를 써도 되나(순수): 안 되면 까닭. 절대 경로이고, dna 꾸러미(이름, isDnaPackageName)이고, 명령 입구(BIN_FILES 중 하나)가 있고, 판을 고정했으면 그 판이어야 한다.
+ * 깔린 꾸러미 자리(DNA_PACKAGE_DIR)를 써도 되나(순수): 안 되면 까닭. 절대 경로이고, dna 꾸러미(이름, isNeuronPackageName)이고, 명령 입구(BIN_FILES 중 하나)가 있고, 판을 고정했으면 그 판이어야 한다.
  * 안 되면 레지스트리로 돌아가지 않는다: 준 쪽은 받기 토큰을 뺐을 수 있고, 다른 판을 조용히 띄우게 된다
  */
 export function packageDirProblem(dir: string, pkg: { name?: unknown; version?: unknown } | null, hasBin: boolean, names: readonly string[], product: string, want: string | undefined, bins: readonly string[]): string | null {
   if (!/^(\/|[A-Za-z]:[\\/])/.test(dir)) return `절대 경로가 아니에요(${dir})`;
   if (!pkg) return `${dir}에 package.json이 없어요`;
-  if (!isDnaPackageName(pkg.name, names, product)) return `${dir}는 neuron 꾸러미가 아니에요(이름 ${String(pkg.name)})`;
+  if (!isNeuronPackageName(pkg.name, names, product)) return `${dir}는 neuron 꾸러미가 아니에요(이름 ${String(pkg.name)})`;
   if (!hasBin) return `${dir}에 명령 입구(${bins.join("·")})가 없어요`;
   if (want && pkg.version !== want) return `${dir}의 판(${String(pkg.version)})이 고정한 판(${want})과 달라요`;
   return null;
@@ -69,7 +69,7 @@ export function packageDirProblem(dir: string, pkg: { name?: unknown; version?: 
 export function launcherScript(at: string = LAUNCHER_FILE, execution?: ExecutionBinding): string {
   const depth = at.split("/").length;
   return `#!/usr/bin/env node
-// ${PRODUCT}이 만든다${DNA_STAMP}. 고치지 말고 ${PRODUCT}을 고쳐요(자리를 세울 때 다시 만들어요)
+// ${PRODUCT}이 만든다${NEURON_STAMP}. 고치지 말고 ${PRODUCT}을 고쳐요(자리를 세울 때 다시 만들어요)
 // ${PRODUCT}을 띄워요: node ${LAUNCHER_FILE} <명령>. 이 자리가 ${PRODUCT} 자신이고 의존성이 있으면 자리의 코드(세션 준비 prepare와 훅이 부르는 세션 사본은 빼요), 아니면 ${PACKAGE_DIR_ENV}(받은 꾸러미), ${VERSION_ENV}(고정한 판), 최신 판 차례예요.
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -79,8 +79,8 @@ import { spawnSync } from 'node:child_process';
 const { argv, env, execPath, exit, platform, stderr } = globalThis['process'];
 ${TAKE_NEW_ENV}
 ${embedValues({ VERSION_ENV, PIN_VERSION, LAUNCH_PACKAGE, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, INSTALLED_NAMES, PRODUCT, PACKAGE_DIR_ENV, BIN_FILES })}
-${embedValues({ DNA_REGISTRY, NO_REGISTRY })}
-${embedFunctions([readVersion, launchPackageOf, authFailed, registryArgs, npmUserConfig, isDnaPackageName, packageDirProblem, ...HOOK_RUN_FUNCTIONS])}
+${embedValues({ NEURON_REGISTRY, NO_REGISTRY })}
+${embedFunctions([readVersion, launchPackageOf, authFailed, registryArgs, npmUserConfig, isNeuronPackageName, packageDirProblem, ...HOOK_RUN_FUNCTIONS])}
 const root = ${execution ? JSON.stringify(execution.place) : "dirname(".repeat(depth) + "fileURLToPath(import.meta.url)" + ")".repeat(depth)};
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return null; } };
 const want = readVersion(env[VERSION_ENV]);
@@ -128,7 +128,7 @@ if (want.version) for (const name of INSTALLED_NAMES) {
   if (bin) run(execPath, [bin, ...args]);
 }
 // 레지스트리가 없는 조직(조직 값에 registry가 없다)은 받을 곳이 없다: 짐작해 남의 레지스트리로 가지 않고 받은 꾸러미를 달라며 멈춘다
-if (!DNA_REGISTRY) { stderr.write('${PRODUCT} 실행기: ' + NO_REGISTRY + '\\n'); exit(2); }
+if (!NEURON_REGISTRY) { stderr.write('${PRODUCT} 실행기: ' + NO_REGISTRY + '\\n'); exit(2); }
 const tag = want.version ?? 'latest';
 // 받을 이름은 판이 정한다: 이름을 바꾸기 전 판을 고정했으면 그 판이 난 옛 이름으로 받고 옛 명령을 부른다
 const pkgName = launchPackageOf(want.version, LAUNCH_PACKAGE, LAUNCH_BEFORE), command = launchPackageOf(want.version, PRODUCT, LAUNCH_BIN_BEFORE);
@@ -136,15 +136,15 @@ const win = platform === 'win32';
 // 받기가 인증에 막히면 npm 오류만 남기지 않고 무엇을 고칠지 한 줄 더한다(2026-11-07 Mac 자리: E401만 보였다). 오류 글은 그대로 흘려 보낸다
 // 받기 토큰: 저장소 .npmrc가 없는 자리도 토큰 환경 변수로 받는다(값은 파일에 쓰지 않는다)
 // 사용자 설정 파일은 이 한 번의 npm 몫이라 npm이 돌아오면(실패여도) 폴더째 지운다. ${PRODUCT}이 안에서 npm을 또 부를 수 있어 그전에는 지우지 않는다(2026-11-14: 맥 임시 폴더에 dna-npmrc-* 2711개)
-const uc = npmUserConfig(DNA_REGISTRY, env);
+const uc = npmUserConfig(NEURON_REGISTRY, env);
 let npmEnv = hookEnv, ucDir = null;
 if (uc) { ucDir = mkdtempSync(join(tmpdir(), 'dna-npmrc-')); const f = join(ucDir, 'npmrc'); writeFileSync(f, uc.text, { mode: 0o600 }); npmEnv = { ...hookEnv, npm_config_userconfig: f }; }
-const r = spawnSync(win ? 'npm.cmd' : 'npm', ['exec', '--yes', ...registryArgs(DNA_REGISTRY), '--package=' + pkgName + '@' + tag, '--', command, ...args], { stdio: ['inherit', 'inherit', 'pipe'], cwd: root, shell: win, encoding: 'utf8', env: npmEnv, timeout: hookLeft() });
+const r = spawnSync(win ? 'npm.cmd' : 'npm', ['exec', '--yes', ...registryArgs(NEURON_REGISTRY), '--package=' + pkgName + '@' + tag, '--', command, ...args], { stdio: ['inherit', 'inherit', 'pipe'], cwd: root, shell: win, encoding: 'utf8', env: npmEnv, timeout: hookLeft() });
 if (ucDir) rmSync(ucDir, { recursive: true, force: true });
 if (late(r, 'npm exec(' + pkgName + '@' + tag + ' 받아 띄우기)')) { stderr.write(r.stderr ?? ''); exit(1); }
 if (r.error) { stderr.write('${PRODUCT} 실행기: npm을 띄우지 못했어요(' + r.error.message + ')' + '\\n'); exit(2); }
 stderr.write(r.stderr ?? '');
-if (r.status !== 0 && authFailed(r.stderr ?? '')) stderr.write('${PRODUCT} 실행기: ' + pkgName + '@' + tag + '를 비공개 레지스트리(' + DNA_REGISTRY.url + ')에서 받지 못했어요(인증). 이 기기에 읽기 토큰 ' + DNA_REGISTRY.tokenEnv + '가 있는지, .npmrc가 그것을 쓰는지 봐요' + '\\n');
+if (r.status !== 0 && authFailed(r.stderr ?? '')) stderr.write('${PRODUCT} 실행기: ' + pkgName + '@' + tag + '를 비공개 레지스트리(' + NEURON_REGISTRY.url + ')에서 받지 못했어요(인증). 이 기기에 읽기 토큰 ' + NEURON_REGISTRY.tokenEnv + '가 있는지, .npmrc가 그것을 쓰는지 봐요' + '\\n');
 exit(r.status ?? 1);
 `;
 }

@@ -12,7 +12,7 @@ import { hookSuppliersProblem } from "../../contracts/hook-suppliers";
 import { KEEP_PLACE_MARK, KEEP_PLACE_MARK_LINES, keepPlaceReadyOf, sessionConfigOf } from "../../contracts/session-config";
 import { embedFunctions, embedValues, HOOK_RAW_GLOBAL, TAKE_NEW_ENV, type HarnessScript } from "./script";
 import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 import { heldStartProofOf, START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, startProofPath } from "../../contracts/start-proof";
 
 /** 기기 dna 자리를 바꾸는 환경 변수(없으면 홈/.dna) */

@@ -149,7 +149,7 @@ const metricWire = { bodiesOf: ${wire.bodiesOf.name}, requestOf: ${wire.requestO
  */
 export function embedFunctions(fns: readonly ((...args: never[]) => unknown)[]): string {
   // 옮긴 함수가 가져온(import) 이름을 부르면 스크립트에선 그 이름이 없어 돌 때 터진다. 시험 실행기(vitest)는 가져온 이름을 __vite_ssr_import_N__으로 바꿔 두므로,
-  // 스크립트를 만드는 모든 시험에서 여기서 분명히 멈춘다(2026-11-07 renderReview가 DNA_CLI를 가져와 부른 일). 값이 필요하면 같은 파일의 이름으로 두고 embedValues로 싣는다
+  // 스크립트를 만드는 모든 시험에서 여기서 분명히 멈춘다(2026-11-07 renderReview가 NEURON_CLI를 가져와 부른 일). 값이 필요하면 같은 파일의 이름으로 두고 embedValues로 싣는다
   const leaked = fns.filter((f) => /__vite_ssr_import_\d+__/.test(String(f))).map((f) => f.name);
   if (leaked.length) throw new Error(`스크립트에 옮길 함수가 가져온 이름을 불러요: ${leaked.join(", ")}`);
   // 같은 함수를 두 몫이 함께 실어도(깐 하네스 표의 번역과 훅 입출력 함수 등) 한 번만 싣는다: 모듈 맨 위에 같은 이름의 함수를 두 번 두면 문법 오류다

@@ -10,7 +10,7 @@
  */
 import { isOrgDraft, type Org, ORG_CHANGE_ENV, ORG_ENV, ORG_FILE, type OrgDraft, orgDraftProblems, type OrgGiven, orgProblems } from "../../contracts/org-shape";
 import { resolveSource, type SourceKinds } from "./source-config";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 입구가 준 기본값이 온 곳(사람이 읽는 글) */
 export const PACKAGED_FROM = `입구가 준 조직 기본값(${PRODUCT} 꾸러미는 src/contracts/org.json)`;

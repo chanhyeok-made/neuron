@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { RenderRequest } from "../../contracts/render";
 import { renderRequestIn } from "../../contracts/render";
-import type { DnaConfig } from "../domain/config";
-import type { DnaModule } from "../domain/module";
+import type { NeuronConfig } from "../domain/config";
+import type { NeuronModule } from "../domain/module";
 import type { ItemOut } from "../domain/neuron-rows";
 import type { DocSource, Ports } from "../ports";
 import { orgPrint, renderDiffServer, renderOn } from "./render-on";
@@ -13,8 +13,8 @@ const source = { origin: "https://o", docPath: "/d/{id}", header: "k", keyEnv: "
 // 문서 d1의 글과 꾸러미 파일 b.txt를 out.md로 그리는 모듈 하나(하네스 없음)
 const mod = {
   id: "x", enabled: () => true, wants: () => ({ docs: [{ source, ids: ["d1"] }], bundled: ["b.txt"] }),
-  contribute: (_c: DnaConfig, f: { docs: Record<string, { body: string }>; bundled: Record<string, string | null> }) => ({ edits: [{ path: "out.md", by: "x", what: "그림", next: () => `${f.docs["d1"]!.body}\n${f.bundled["b.txt"]}` }] }),
-} as unknown as DnaModule;
+  contribute: (_c: NeuronConfig, f: { docs: Record<string, { body: string }>; bundled: Record<string, string | null> }) => ({ edits: [{ path: "out.md", by: "x", what: "그림", next: () => `${f.docs["d1"]!.body}\n${f.bundled["b.txt"]}` }] }),
+} as unknown as NeuronModule;
 const draw = { modules: [mod], agents: {} };
 const bundled = { read: (p: string) => (p === "package.json" ? JSON.stringify({ version: "9.9.9" }) : p === "b.txt" ? "꾸러미" : null), list: () => [] };
 const head = (id: string, body: string): ItemOut => ({ id, kind: "doc", line: "제목", body: { revision: 1, body } });
@@ -32,12 +32,12 @@ const via = (items: ItemOut[]) => async (req: RenderRequest) => {
 
 describe("renderOn", () => {
   it("서버가 자기 항목으로 그린 것이 지금 원천으로 그린 것과 같으면 다름 0이고, 문서·꾸러미 파일은 서버가 채운다", async () => {
-    const r = await renderDiffServer({} as DnaConfig, ports(doc("a\nb")), orgPrint(ORG, sha256Hex), via([head("d1", "a\nb")]), [], draw);
+    const r = await renderDiffServer({} as NeuronConfig, ports(doc("a\nb")), orgPrint(ORG, sha256Hex), via([head("d1", "a\nb")]), [], draw);
     expect(r).toMatchObject({ ok: true, differ: [], onlyNow: [], onlyNeuron: [], judgeDiffer: [] });
     expect(r.ok && r.same === r.files && r.files > 0 && /^[0-9a-f]{64}$/.test(String((r as { id?: string }).id))).toBe(true);
   });
   it("neuron 항목 글이 다르면 그 글을 싣는 파일이 다름으로 나온다", async () => {
-    expect(await renderDiffServer({} as DnaConfig, ports(doc("a\nb")), orgPrint(ORG, sha256Hex), via([head("d1", "a\nc")]), [], draw)).toMatchObject({ ok: true, differ: [{ path: "out.md", first: { now: "b", neuron: "c" } }] });
+    expect(await renderDiffServer({} as NeuronConfig, ports(doc("a\nb")), orgPrint(ORG, sha256Hex), via([head("d1", "a\nc")]), [], draw)).toMatchObject({ ok: true, differ: [{ path: "out.md", first: { now: "b", neuron: "c" } }] });
   });
   it("같은 입력이면 같은 판 id다(저장하지 않고 내용에서 계산한다)", () => {
     const req = { version: "9.9.9", org: orgPrint(ORG, sha256Hex), config: {}, facts: { files: {}, remote: {}, secrets: {} } };
@@ -50,7 +50,7 @@ describe("renderOn", () => {
     expect(renderOn({ ...req, version: "9.9.9", org: orgPrint({ name: "p" }, sha256Hex) }, place([]))).toMatchObject({ ok: false, skipped: "org" });
   });
   it("서버가 못 읽은 문서가 있으면 그리지 않고 그 목록을 준다(자리 쪽은 neuron 못 읽음으로 받는다)", async () => {
-    const r = await renderDiffServer({} as DnaConfig, ports(doc("a")), orgPrint(ORG, sha256Hex), via([]), [], draw);
+    const r = await renderDiffServer({} as NeuronConfig, ports(doc("a")), orgPrint(ORG, sha256Hex), via([]), [], draw);
     expect(r).toMatchObject({ ok: false, unreadNow: [] });
     expect(!r.ok && "unreadNeuron" in r && r.unreadNeuron.join()).toContain("d1");
   });

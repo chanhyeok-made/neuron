@@ -12,11 +12,11 @@ import { hranaGate, type HranaGate } from "../../source/adapters/__fixtures__/hr
 import { SQL_SOURCE } from "../adapters/builtin-sources";
 import type { SourceAdmin, SourceStore } from "../domain/source-schema";
 import { ORG } from "../../contracts/org";
-import { dnaPlacesOf, DNA_SPACE } from "../modules/intent";
+import { neuronPlacesOf, NEURON_SPACE } from "../modules/intent";
 import type { InitTrail, InitTrails } from "../ports";
 import { initOnSource } from "./init-source";
 
-const PLACES = dnaPlacesOf(ORG.home.source?.kind as string | undefined);
+const PLACES = neuronPlacesOf(ORG.home.source?.kind as string | undefined);
 const KEY = "tok";
 const gates: HranaGate[] = [];
 afterEach(async () => { for (const g of gates.splice(0)) await g.close(); });
@@ -33,7 +33,7 @@ async function world() {
   db.prepare("DELETE FROM dna_docs").run();
   let n = 0;
   const seed = (id: string, title: string) => db.prepare("INSERT INTO dna_docs (id, parent, ord, doc) VALUES (?, NULL, ?, ?)").run(id, `0-seed-${n}`, JSON.stringify({ id, parent: null, title, body: "", revision: 1, created: new Date().toISOString(), order: `0-seed-${n++}`, fields: [], values: {} }));
-  seed(DNA_SPACE, "DNA");
+  seed(NEURON_SPACE, "DNA");
   seed(PLACES.proposals, "dna 제안");
   seed(PLACES.projects, "프로젝트 목록");
   seed(PLACES.inbox, "dna 제보");

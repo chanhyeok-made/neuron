@@ -7,17 +7,17 @@ import { describe, expect, it } from "vitest";
 import { ORG } from "../../contracts/org";
 import { memoryAdmin, memorySource } from "../adapters/memory-source";
 import type { SourceAdmin, SourceStore } from "../domain/source-schema";
-import { dnaPlacesOf, DNA_SPACE } from "../modules/intent";
+import { neuronPlacesOf, NEURON_SPACE } from "../modules/intent";
 import type { InitTrail, InitTrails, KeySink } from "../ports";
 import { REQUIRED_PARTS } from "./init";
 import { initOnSource } from "./init-source";
 
-const dna = dnaPlacesOf(ORG.home.source?.kind as string | undefined);
+const dna = neuronPlacesOf(ORG.home.source?.kind as string | undefined);
 
 /** 원천 하나(세우는 키와 프로젝트 키가 같은 집들을 본다)와 이 기기(자취·키 파일), 목록 행. 기기·원천은 다시 돌려도 그대로다 */
 function world() {
   const admin = memoryAdmin({
-    adds: [dna.proposals, DNA_SPACE],
+    adds: [dna.proposals, NEURON_SPACE],
     issuer: { grants: [{ ref: "*", can: ["read", "add", "write"] }, { ref: dna.proposals, can: ["read", "add"] }, { ref: dna.inbox, can: ["read", "add", "write"], doc: true }, { ref: dna.projects, can: ["read", "add", "write"], doc: true }, ...(dna.globals ?? []).map((ref) => ({ ref, can: ["read"] as const, doc: true as const }))] },
   });
   const sources = new Map<string, ReturnType<typeof memorySource>>();

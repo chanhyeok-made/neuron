@@ -6,9 +6,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { DECLARATION_IMPORT, LAUNCH_PACKAGE, LAUNCHER_FILE, PACKAGE_DIR_ENV, SESSION_LAUNCHER_FILE } from "./pin";
-import { authFailed, isDnaPackageName, launcherScript } from "./launcher";
-import { DNA_REGISTRY } from "./update";
-import { DNA_PACKAGE, PRODUCT } from "../../contracts/dna-package";
+import { authFailed, isNeuronPackageName, launcherScript } from "./launcher";
+import { NEURON_REGISTRY } from "./update";
+import { NEURON_PACKAGE, PRODUCT } from "../../contracts/neuron-package";
 
 const made: string[] = [];
 afterEach(() => { for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -43,7 +43,7 @@ function installed(root: string, name: string, version: string, bins: readonly s
 
 describe("실행기", () => {
   it(".npmrc 없는 자리(저장소 없는 자리)에서도 레지스트리 자리를 npm에 인자로 넘긴다", () => {
-    expect(place(null).run("prepare").stdout).toContain(`npm exec --yes --${DNA_REGISTRY!.scope}:registry=${DNA_REGISTRY!.url} --package=${LAUNCH_PACKAGE}@latest -- ${PRODUCT} prepare`);
+    expect(place(null).run("prepare").stdout).toContain(`npm exec --yes --${NEURON_REGISTRY!.scope}:registry=${NEURON_REGISTRY!.url} --package=${LAUNCH_PACKAGE}@latest -- ${PRODUCT} prepare`);
   });
 
   it("고정한 판이 판 모양이 아니면 짐작하지 않고 멈춘다", () => {
@@ -57,7 +57,7 @@ describe("실행기", () => {
     const pkgRoot = mkdtempSync(join(tmpdir(), "dna-pkg-"));
     made.push(pkgRoot);
     const p = place("0.200.0");
-    p.env[PACKAGE_DIR_ENV] = installed(pkgRoot, `${DNA_REGISTRY!.scope}/other`, "0.200.0");
+    p.env[PACKAGE_DIR_ENV] = installed(pkgRoot, `${NEURON_REGISTRY!.scope}/other`, "0.200.0");
     const r = p.run("check");
     expect([r.status, r.stdout.includes("npm")]).toEqual([2, false]);
   });
@@ -82,17 +82,17 @@ describe("실행기", () => {
 
   it("고정하지 않으면 최신 판을 받아 자리에서 띄운다(깔린 dna는 쓰지 않는다)", () => {
     const p = place(null);
-    installed(p.root, DNA_PACKAGE, "0.199.0");
+    installed(p.root, NEURON_PACKAGE, "0.199.0");
     const r = p.run("apply");
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain(`npm exec --yes --${DNA_REGISTRY!.scope}:registry=${DNA_REGISTRY!.url} --package=${LAUNCH_PACKAGE}@latest -- ${PRODUCT} apply`);
+    expect(r.stdout).toContain(`npm exec --yes --${NEURON_REGISTRY!.scope}:registry=${NEURON_REGISTRY!.url} --package=${LAUNCH_PACKAGE}@latest -- ${PRODUCT} apply`);
     expect(r.stdout).toContain(`cwd ${p.root}`);
   });
 
   it("고정한 판이 이 자리에 깔려 있으면 그것을 자리에서 띄우고, 없으면 그 판을 받는다(새 이름으로 깔린 것도 본다)", () => {
     const p = place("0.430.0");
-    expect(p.run("plan").stdout).toContain(`npm exec --yes --${DNA_REGISTRY!.scope}:registry=${DNA_REGISTRY!.url} --package=${LAUNCH_PACKAGE}@0.430.0 -- dna plan`);
-    installed(p.root, DNA_PACKAGE, "0.199.0");
+    expect(p.run("plan").stdout).toContain(`npm exec --yes --${NEURON_REGISTRY!.scope}:registry=${NEURON_REGISTRY!.url} --package=${LAUNCH_PACKAGE}@0.430.0 -- dna plan`);
+    installed(p.root, NEURON_PACKAGE, "0.199.0");
     expect(p.run("plan").stdout).toContain(`--package=${LAUNCH_PACKAGE}@0.430.0`);
     // 명령을 새 이름으로 부르는 것은 그 이름이 난 판(0.437.0)부터다
     expect(place("0.437.0").run("plan").stdout).toContain(`--package=${LAUNCH_PACKAGE}@0.437.0 -- ${PRODUCT} plan`);
@@ -103,7 +103,7 @@ describe("실행기", () => {
   it("이름을 바꾸기 전 판(0.430.0 앞)을 고정했으면 그 판이 난 옛 이름으로 받고 옛 명령을 부른다: 새 이름엔 그 판이 없다(대화 093e48122cf9ce5c4602 차례 1)", () => {
     const p = place("0.416.0");
     const r = p.run("check");
-    expect(r.stdout).toContain(`--package=${DNA_REGISTRY!.scope}/dna@0.416.0 -- dna check`);
+    expect(r.stdout).toContain(`--package=${NEURON_REGISTRY!.scope}/dna@0.416.0 -- dna check`);
     expect(r.stdout).not.toContain(`--package=${LAUNCH_PACKAGE}@`);
     expect(place(null).run("check").stdout).toContain(`--package=${LAUNCH_PACKAGE}@latest -- ${PRODUCT} check`);
   });
@@ -116,7 +116,7 @@ describe("실행기", () => {
 
   it("이 자리가 dna 꾸러미 자신이면 의존성이 깔렸을 때 자리의 코드로 돈다", () => {
     const p = place(null);
-    writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: DNA_PACKAGE, version: "0.1.0" }));
+    writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: NEURON_PACKAGE, version: "0.1.0" }));
     mkdirSync(join(p.root, "bin"));
     writeFileSync(join(p.root, "bin/neuron.mjs"), `console.log("self " + process.argv.slice(2).join(" "));`);
     // 의존성이 아직 없는 일터(세션 생성기의 새 worktree): 자리의 코드는 못 도니 최신 판으로 띄우고 그렇다고 알린다
@@ -131,7 +131,7 @@ describe("실행기", () => {
 
   it("dna 자리에 의존성이 있으면 받은 꾸러미(DNA_PACKAGE_DIR)·고정한 판(DNA_VERSION)보다 자리의 코드가 먼저고, 의존성이 없으면 받은 꾸러미로 띄운다(전화 대화 6b030d757eaf28ccc22b 차례 21)", () => {
     const p = place("0.200.0");
-    writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: DNA_PACKAGE, version: "0.1.0" }));
+    writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: NEURON_PACKAGE, version: "0.1.0" }));
     mkdirSync(join(p.root, "bin"));
     writeFileSync(join(p.root, "bin/neuron.mjs"), `console.log("self " + process.argv.slice(2).join(" "));`);
     const pkgRoot = mkdtempSync(join(tmpdir(), "dna-pkg-"));
@@ -149,7 +149,7 @@ describe("실행기", () => {
 
   it("dna 자리라도 세션 준비(prepare)는 자리의 코드로 돌리지 않고 받은 꾸러미로 짓는다(옛 가지 일터가 입구를 옛 판으로 다시 지음, 2026-11-18 대화 d0cc543f261c769df3b4)", () => {
     const p = place("0.200.0");
-    writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: DNA_PACKAGE, version: "0.1.0" }));
+    writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: NEURON_PACKAGE, version: "0.1.0" }));
     mkdirSync(join(p.root, "bin"));
     writeFileSync(join(p.root, "bin/neuron.mjs"), `console.log("self " + process.argv.slice(2).join(" "));`);
     mkdirSync(join(p.root, "node_modules", "tsx"), { recursive: true });
@@ -162,7 +162,7 @@ describe("실행기", () => {
     expect([prep.stdout.trim(), prep.stderr]).toEqual([`installed 0.200.0 bin/neuron.mjs prepare --hook cwd ${p.root}`, ""]);
     // 받은 꾸러미가 없으면 고정한 판을 받는다(자리의 코드로 돌아가지 않는다)
     delete p.env[PACKAGE_DIR_ENV];
-    expect(p.run("prepare").stdout).toContain(`--package=${DNA_REGISTRY!.scope}/dna@0.200.0 -- dna prepare`);
+    expect(p.run("prepare").stdout).toContain(`--package=${NEURON_REGISTRY!.scope}/dna@0.200.0 -- dna prepare`);
     expect(p.run("check").stdout.trim()).toBe("self check");
   });
 
@@ -178,7 +178,7 @@ describe("실행기", () => {
 
   it("dna 자리라도 훅이 부르는 세션 사본은 자리의 코드로 돌지 않고 준비와 같은 받은 꾸러미로 돈다: 옛 가지 일터가 새 판이 적은 훅 깃발을 몰라 1로 끝났다(2026-12-17 전화 대화 49c88730ad76210388cf)", () => {
     const p = place("0.200.0");
-    writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: DNA_PACKAGE, version: "0.1.0" }));
+    writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: NEURON_PACKAGE, version: "0.1.0" }));
     mkdirSync(join(p.root, "bin"));
     writeFileSync(join(p.root, "bin/neuron.mjs"), `console.log("self " + process.argv.slice(2).join(" "));`);
     mkdirSync(join(p.root, "node_modules", "tsx"), { recursive: true });
@@ -243,8 +243,8 @@ describe("실행기", () => {
 
   it("dna의 종료 코드를 그대로 돌려준다", () => {
     const p = place("0.200.0");
-    installed(p.root, DNA_PACKAGE, "0.200.0");
-    writeFileSync(join(p.root, `node_modules/${DNA_PACKAGE}/bin/neuron.mjs`), "process.exit(3)");
+    installed(p.root, NEURON_PACKAGE, "0.200.0");
+    writeFileSync(join(p.root, `node_modules/${NEURON_PACKAGE}/bin/neuron.mjs`), "process.exit(3)");
     expect(p.run("check").status).toBe(3);
   });
 
@@ -271,17 +271,17 @@ import { npmUserConfig } from "./launcher";
 
 describe("받기 토큰을 npm에 넘기는 사용자 설정(저장소 .npmrc가 없는 자리)", () => {
   it("토큰 환경 변수가 있으면 그 이름만 가리키는 설정을 만든다(값은 쓰지 않는다)", () => {
-    const r = npmUserConfig(DNA_REGISTRY!, { DNA_NPM_TOKEN: "secret-value" });
+    const r = npmUserConfig(NEURON_REGISTRY!, { DNA_NPM_TOKEN: "secret-value" });
     expect(r?.text).toContain("_authToken=${DNA_NPM_TOKEN}");
-    expect(r?.text).toContain(`${DNA_REGISTRY!.scope}:registry=${DNA_REGISTRY!.url}`);
+    expect(r?.text).toContain(`${NEURON_REGISTRY!.scope}:registry=${NEURON_REGISTRY!.url}`);
     expect(JSON.stringify(r)).not.toContain("secret-value");
   });
   it("토큰이 없거나 사용자 설정을 이미 정했으면 건드리지 않는다", () => {
-    expect(npmUserConfig(DNA_REGISTRY!, {})).toBeNull();
-    expect(npmUserConfig(DNA_REGISTRY!, { NPM_CONFIG_USERCONFIG: "/x", DNA_NPM_TOKEN: "t" })).toBeNull();
+    expect(npmUserConfig(NEURON_REGISTRY!, {})).toBeNull();
+    expect(npmUserConfig(NEURON_REGISTRY!, { NPM_CONFIG_USERCONFIG: "/x", DNA_NPM_TOKEN: "t" })).toBeNull();
   });
   it("실행기 글에 실린다", () => {
-    expect(launcherScript()).toContain("npmUserConfig(DNA_REGISTRY, env)");
+    expect(launcherScript()).toContain("npmUserConfig(NEURON_REGISTRY, env)");
   });
   it("npm이 끝나면(실패로 끝나도) 그 한 번의 사용자 설정 폴더를 남기지 않는다(meadow 2026-11-14: 임시 폴더에 dna-npmrc-* 2711개)", () => {
     for (const code of [0, 1]) {
@@ -299,7 +299,7 @@ describe("받기 토큰을 npm에 넘기는 사용자 설정(저장소 .npmrc가
 
 describe("받은 꾸러미 이름 알아보기", () => {
   it("준 조직 값이 모르는 받는 이름(<범위>/<제품>-<접미>)도 받고, 제품 이름이 아닌 꾸러미는 막는다(2026-12-23 회사 Mac, 대화 16cac9ff149e48c89325 차례 25)", () => {
-    const of = (n: string) => isDnaPackageName(n, ["frame-own"], "neuron");
+    const of = (n: string) => isNeuronPackageName(n, ["frame-own"], "neuron");
     expect(["frame-own", "neuron", "@o/neuron", "@o/neuron-acme", "@o/neuron-", "@o/neuronx", "@o/other", "neuron-acme"].map(of))
       .toEqual([true, true, true, true, false, false, false, false]);
   });

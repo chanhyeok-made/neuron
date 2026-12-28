@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { missingSkills, parseShelf, shelfProblems, SHELF_INDEX, skillHead } from "../../contracts/skills";
 import { compose } from "../compose";
 import { AGENTS } from "../../__fixtures__/example-assembly";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { SHELF_MARK, skillPlacement } from "../domain/skill-files";
 import { skillsModule } from "./skills";
 
@@ -16,12 +16,12 @@ const OWNER = "0000000000000b07";
 const shelfJson = JSON.stringify({ format: 1, skills: { "make-logo": { owner: OWNER, license: "MIT", rev: 2, hash: HASH }, other: { owner: OWNER, license: "MIT", rev: 1, hash: HASH } } });
 const skillMd = (name: string) => `---\nname: ${name}\ndescription: 로고를 만들 때\n---\n\n본문\n`;
 const bundled = { [SHELF_INDEX]: shelfJson, "skills/make-logo/SKILL.md": skillMd("make-logo"), "skills/make-logo/rules/color.md": "색\n", "skills/other/SKILL.md": skillMd("other") };
-const facts = (c: DnaConfig, listed: Record<string, string[]> = {}) => {
+const facts = (c: NeuronConfig, listed: Record<string, string[]> = {}) => {
   const dirs = skillsModule.wants!(c).bundledDirs ?? [];
   const bundledListed = Object.fromEntries(dirs.map((d) => [d, Object.keys(bundled).filter((p) => p.startsWith(`${d}/`))]));
   return { docs: {}, docErrors: {}, files: {}, listed, bundled, bundledListed, remote: {}, secrets: {}, tools: [] } as never;
 };
-const c: DnaConfig = { project: { name: "logoer" }, skills: ["make-logo"] };
+const c: NeuronConfig = { project: { name: "logoer" }, skills: ["make-logo"] };
 const only = [skillsModule];
 
 describe("스킬 선반 모듈", () => {
@@ -44,7 +44,7 @@ describe("스킬 선반 모듈", () => {
     expect(skillsModule.enabled(c)).toBe(true);
   });
   it("선반에 없는 이름은 막는다(조용히 빼지 않는다)", () => {
-    const bad: DnaConfig = { ...c, skills: ["make-logo", "nope"] };
+    const bad: NeuronConfig = { ...c, skills: ["make-logo", "nope"] };
     const out = compose(bad, facts(bad), only, AGENTS);
     expect(out.needs.filter((n) => n.blocks).map((n) => n.say).join()).toContain("nope");
   });

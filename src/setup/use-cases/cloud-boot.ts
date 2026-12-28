@@ -5,7 +5,7 @@
  * 같은 때 여러 훅(기다리는 것과 따로 도는 것)이 함께 오면 하나만 세우고 나머지는 기다린다. 세우지 못하면 세션 시작에 한 번 까닭을 알린다
  * @intent rule:dna.one-click@3 principle:data.fail-loudly@1
  */
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { sessionConfigOf } from "../../contracts/session-config";
 import { AGENT_FILE, INSTALL_HOOKS_MODE } from "../domain/agent-cli";
 import { BOOT_FAILED_FILE } from "../domain/cloud-boot";
@@ -15,7 +15,7 @@ import { LAUNCHER_FILE } from "../domain/pin";
 import { PLACE_ENTRIES, PLACE_MARKERS, placeFileOf } from "../../contracts/place";
 import { SESSION_DIR_ENV } from "../domain/session-files";
 import type { BootIo } from "../ports";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 const join = (...p: string[]) => p.join("/").replace(/\/+/g, "/");
 /** 자리 안의 파일(자리 기준 상대 경로): 자리 폴더 이름이 판마다 달라 새 이름부터 있는 것을 찾는다 */
@@ -63,7 +63,7 @@ export function cloudBoot(args: readonly string[], io: BootIo): number {
     const r = io.handOff(self, args, io.input);
     // 한 자리라도 못 세웠으면 다른 자리가 세워졌어도 세션 시작 글에 그 까닭을 함께 싣는다(조용히 묻히지 않게, review F4)
     const partial = mine && problems.length > 0 && event === "SessionStart" && bg !== "async" && r.status === 0;
-    io.out(partial ? (mergeHookOutputs(event, [{ code: 0, out: r.stdout, err: "" }, { code: 0, out: `${PRODUCT}을 일부 자리에 세우지 못했어요(그 자리엔 ${PRODUCT} 맥락·훅이 없어요): ${problems.join("; ")}. 그 자리에서 \`${DNA_CLI} prepare\`로 다시 세우고, 안 되면 사람에게 알려요`, err: "" }]) ?? "") : r.stdout);
+    io.out(partial ? (mergeHookOutputs(event, [{ code: 0, out: r.stdout, err: "" }, { code: 0, out: `${PRODUCT}을 일부 자리에 세우지 못했어요(그 자리엔 ${PRODUCT} 맥락·훅이 없어요): ${problems.join("; ")}. 그 자리에서 \`${NEURON_CLI} prepare\`로 다시 세우고, 안 되면 사람에게 알려요`, err: "" }]) ?? "") : r.stdout);
     io.err(r.stderr);
     return r.status ?? 1;
   }

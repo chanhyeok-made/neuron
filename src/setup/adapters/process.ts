@@ -1,11 +1,11 @@
 /** Releases·Shell 포트를 node:child_process로. 레지스트리 인증은 저장소 .npmrc의 dna 구간(토큰은 환경 변수)이 한다 */
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { DNA_REGISTRY, NO_REGISTRY } from "../domain/update";
+import { NEURON_REGISTRY, NO_REGISTRY } from "../domain/update";
 import { sinkAnswerOf } from "../domain/key-sink";
 import { repoOfUrl } from "../../contracts/repo";
 import type { KeySink, Releases, Shell } from "../ports";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 const run = (root: string, cmd: string, args: readonly string[], timeout = 600_000, input?: string) =>
   new Promise<{ ok: boolean; out: string; stdout: string; code?: number }>((done) => {
@@ -20,7 +20,7 @@ const run = (root: string, cmd: string, args: readonly string[], timeout = 600_0
  */
 export const registryReleases = (root: string): Releases => {
   let got: Promise<{ ok: true; time: Record<string, string> } | { ok: false; error: string }> | null = null;
-  const reg = DNA_REGISTRY;
+  const reg = NEURON_REGISTRY;
   const read = () => (got ??= !reg ? Promise.resolve({ ok: false as const, error: NO_REGISTRY }) : run(root, "npm", ["view", reg.name, "time", "--json"], 60_000).then((r) => {
     if (!r.ok) return { ok: false as const, error: `${PRODUCT} 판 목록을 못 읽었어요(${reg.url}, 토큰 ${reg.tokenEnv}·.npmrc를 봐요): ${r.out.split("\n").filter(Boolean).at(-1) ?? ""}` };
     try { return { ok: true as const, time: JSON.parse(r.stdout) as Record<string, string> }; } catch { return { ok: false as const, error: `${PRODUCT} 판 목록을 읽지 못했어요: ${r.out.slice(0, 200)}` }; }

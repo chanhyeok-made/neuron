@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { HOOKS_LAYER } from "../domain/judges";
 import { compose } from "../compose";
 import { workToolOf, worklogModule } from "./worklog";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { EXAMPLE_SOURCES } from "../../__fixtures__/example-assembly";
 import { memorySource } from "../adapters/memory-source";
 import { projectFromParts, withProjectParts } from "../domain/project-pack";
@@ -27,7 +27,7 @@ describe("할 일 줄의 정본은 프로젝트 DB의 작업 기록 행", () => 
     if (!after.ok) throw new Error(after.error);
     const found = projectFromParts(after.parts);
     expect(found.worklog).toMatchObject({ docs: { id: w.ref }, tasks: false });
-    const declared = { project: { name: "x" }, intent: { source: {}, dir: "d", docs: [] }, worklog: { calendar: { name: "c", id: "c" }, tasks: true } } as unknown as DnaConfig;
+    const declared = { project: { name: "x" }, intent: { source: {}, dir: "d", docs: [] }, worklog: { calendar: { name: "c", id: "c" }, tasks: true } } as unknown as NeuronConfig;
     const { config, stale } = withProjectParts(declared, found);
     expect(config.worklog?.tasks).toBe(false);
     expect(stale).toContain("worklog.tasks");
@@ -35,8 +35,8 @@ describe("할 일 줄의 정본은 프로젝트 DB의 작업 기록 행", () => 
 });
 
 describe("작업 문서를 쓰는 도구가 없는 원천(파일 원천, SourceKind.workTool 없음)", () => {
-  const file = { project: { name: "x" }, intent: { source: { kind: "file", origin: "/tmp/acme" }, dir: ".dna/intents", docs: [], home: "h", space: "s" } } as unknown as DnaConfig;
-  const withPart: DnaConfig = { ...file, worklog: { docs: { name: "x 작업 기록", id: "docs-1" }, tasks: false } };
+  const file = { project: { name: "x" }, intent: { source: { kind: "file", origin: "/tmp/acme" }, dir: ".dna/intents", docs: [], home: "h", space: "s" } } as unknown as NeuronConfig;
+  const withPart: NeuronConfig = { ...file, worklog: { docs: { name: "x 작업 기록", id: "docs-1" }, tasks: false } };
   const facts = { remote: {}, files: {}, secrets: {}, spaces: {} } as never;
   it("작업 기록 자리가 있어도 원천 구현의 훅 묶음·작업 기록 키·도구를 바라지 않고, 한 일을 남길 곳만 한 절로 알린다", () => {
     expect(worklogModule.wants!(withPart)).toEqual({});

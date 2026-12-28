@@ -9,7 +9,7 @@
 import type { ShelfSkill } from "../../contracts/skills";
 import type { FileEdit } from "./edit";
 import type { Need } from "./module";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** dna가 둔 스킬 폴더의 표(이 파일이 있는 폴더만 dna 몫이다) */
 export const SHELF_MARK = ".dna-shelf";

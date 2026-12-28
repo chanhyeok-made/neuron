@@ -4,12 +4,12 @@
  * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1
  */
 import { describe, expect, it } from "vitest";
-import { keyShapeGaps, keySpaceOf, keyWants, repoKeyOrder, repoKeyWants, setupKeyOrder, standingKeyOrder, type DnaPlaces } from "../domain/key-shape";
+import { keyShapeGaps, keySpaceOf, keyWants, repoKeyOrder, repoKeyWants, setupKeyOrder, standingKeyOrder, type NeuronPlaces } from "../domain/key-shape";
 import { ikieKeyView } from "../../source/adapters/ikie-key";
 import type { Can } from "../../contracts/source";
 import { IKIE_KEY_BODIES, IKIE_KEY_FIX, ikieAdmin, ikieKeyShapeOf, ikieMintGaps, type IkieApi, type IssuerAccess, type KeyMint } from "./ikie-setup";
 
-const dna: DnaPlaces = { proposals: "dna-cal", proposalsPart: false, inbox: "dna-inbox", projects: "dna-projects" };
+const dna: NeuronPlaces = { proposals: "dna-cal", proposalsPart: false, inbox: "dna-inbox", projects: "dna-projects" };
 const W = { items: "write", docs: "write", propose: "write" };
 const master: IssuerAccess = { all: W, picked: [{ id: "work", ...W }], docs: [{ id: "dna-inbox", access: "write" }, { id: "dna-projects", access: "write" }], makeSpace: W, makeKeys: true };
 
@@ -21,7 +21,7 @@ describe("ikie 키 요청 몸", () => {
     expect(body.docs).toContainEqual({ id: "dna-projects", access: "write" });
   });
   it("설정 키가 문서 하나씩 준 줄이 없어도 고른 문서는 빠졌다고 막지 않는다: 닿나는 ikie가 문서 사실로 본다(모든 캘린더 문서 쓰기로 읽히던 전역 문서 셋을 막았다, 2026-11-22)", () => {
-    const withGlobals: DnaPlaces = { ...dna, globals: ["meta-doc", "principles-doc"], space: "dna-space" };
+    const withGlobals: NeuronPlaces = { ...dna, globals: ["meta-doc", "principles-doc"], space: "dna-space" };
     const child = ikieKeyShapeOf(repoKeyOrder("x", "x", 365, "work", withGlobals));
     expect(child.docs).toContainEqual({ id: "meta-doc", access: "read" });
     expect(ikieMintGaps({ ...master, docs: [] }, child)).toEqual([]);

@@ -2,7 +2,7 @@
 
 주인 지도는 제품마다 주인 에이전트 하나를 적은 표예요. 이 글은 그 표를 읽는 계약이에요: 칸 이름, 뜻, 판, 읽는 길.
 
-주인 지도는 dna 안에서 따로 선 단위예요(폴더 `src/directory`, 꾸러미 `<범위>/<제품>-directory`, 범위는 조직 값 `registry.scope`, 제품 이름은 `src/contracts/dna-package.json`의 `product`). 지시 글 생성기·훅·의도 사본을 모르고, dna를 깔지 않은 곳에서도 읽혀요. 기계가 읽는 계약의 정본은 `src/directory/contract.ts`이고, 이 글은 그 계약을 사람이 읽게 옮긴 것이에요.
+주인 지도는 dna 안에서 따로 선 단위예요(폴더 `src/directory`, 꾸러미 `<범위>/<제품>-directory`, 범위는 조직 값 `registry.scope`, 제품 이름은 `src/contracts/neuron-package.json`의 `product`). 지시 글 생성기·훅·의도 사본을 모르고, dna를 깔지 않은 곳에서도 읽혀요. 기계가 읽는 계약의 정본은 `src/directory/contract.ts`이고, 이 글은 그 계약을 사람이 읽게 옮긴 것이에요.
 
 ## 어디에 있나
 

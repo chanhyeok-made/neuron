@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { snapshotOf } from "../../intent/format";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import { planEdits } from "./edit";
 import type { Facts } from "./facts";
 import { alwaysLoaded, contextSection, contextsOf, pathRuleOf, pathsOf } from "./context-load";
@@ -97,7 +97,7 @@ describe("맥락 고르기", () => {
 });
 
 describe("intent 모듈의 맥락", () => {
-  const c: DnaConfig = {
+  const c: NeuronConfig = {
     project: { name: "t" },
     agents: ["claude", "agents-md"],
     intent: { source: { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" }, dir: "intents", docs: [{ topic: "ctx", doc: "doc-1" }], code: { roots: ["src"], test: "\\.test\\.ts$" }, contexts: ["ctx"] },
@@ -153,7 +153,7 @@ describe("스펙·안내도 실리는 때로 싣는다", () => {
 
 실리는 때가 없어 지시에 싣지 않아요.
 `;
-  const c: DnaConfig = {
+  const c: NeuronConfig = {
     project: { name: "t" },
     agents: ["claude", "agents-md"],
     intent: { source: { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" }, dir: "intents", docs: [{ topic: "screens", doc: "doc-s", layer: "spec" }], code: { roots: ["src"], test: "\\.test\\.ts$" } },
@@ -201,7 +201,7 @@ describe("프로젝트 규칙도 실리는 때를 적은 행은 색인으로", (
 
 올리기 전에 검사를 돌려요.
 `;
-  const c: DnaConfig = {
+  const c: NeuronConfig = {
     project: { name: "t" },
     agents: ["claude", "agents-md"],
     intent: { source: { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" }, dir: "intents", docs: [{ topic: "rules", doc: "doc-r" }], agentRules: ["rules"], code: { roots: ["src"], test: "\\.test\\.ts$" } },

@@ -4,11 +4,11 @@
  */
 import { describe, expect, it } from "vitest";
 import { compose } from "../compose";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import type { Facts } from "../domain/facts";
 import type { Shell } from "../ports";
 import { isStandIn, putSecrets, secretsIncomplete, secretsLine } from "./secrets";
-import { DNA_APP } from "../../contracts/dna-app";
+import { NEURON_APP } from "../../contracts/neuron-app";
 
 type Call = { args: readonly string[]; input?: string };
 /** have: 저장소 비밀, envs: 환경 이름 → { 비밀, 묶였나, 가지 규칙 } (없는 환경은 404) */
@@ -47,12 +47,12 @@ describe("dna secrets", () => {
   it("App 번호는 비밀이 아니라 dna가 정본을 쥐고, 환경 변수 없이 넣는다", async () => {
     const g = gh([]);
     expect(await putSecrets(g.shell, "o/r", ["DNA_APP_ID"], {})).toMatchObject({ set: ["DNA_APP_ID"], missing: [] });
-    expect(g.calls.find((c) => c.args[1] === "set")?.input).toBe(DNA_APP!.id);
+    expect(g.calls.find((c) => c.args[1] === "set")?.input).toBe(NEURON_APP!.id);
   });
   it("App 비밀은 저장소 비밀이 아니라 환경 dna-app에 넣고, 넣기 전에 환경을 만들어 기본 가지 하나로 묶는다", async () => {
     const g = gh([]);
     const r = await putSecrets(g.shell, "o/r", ["DNA_APP_ID", "DNA_APP_KEY", "X"], { DNA_APP_KEY: "pem", X: "v" });
-    expect(r).toMatchObject({ ok: true, set: ["DNA_APP_ID", "DNA_APP_KEY", "X"], missing: [], environments: [{ name: DNA_APP!.environment, branch: "main", bound: true, others: [] }] });
+    expect(r).toMatchObject({ ok: true, set: ["DNA_APP_ID", "DNA_APP_KEY", "X"], missing: [], environments: [{ name: NEURON_APP!.environment, branch: "main", bound: true, others: [] }] });
     const at = (pred: (c: Call) => boolean) => g.calls.findIndex(pred);
     const put = at((c) => c.args.includes("PUT"));
     expect(JSON.parse(g.calls[put]!.input!)).toEqual({ deployment_branch_policy: { protected_branches: false, custom_branch_policies: true } });
@@ -104,7 +104,7 @@ describe("dna secrets", () => {
   });
   it("넣을 이름은 선언에서 나온다: check가 바라는 비밀 + dna를 받는 토큰(CI의 check를 켠 저장소만)", () => {
     const facts = { docs: {}, docErrors: {}, files: {}, remote: {}, secrets: {}, tools: {} } as unknown as Facts;
-    const c = (ci: DnaConfig["ci"]): DnaConfig => ({ project: { name: "x" }, ...(ci ? { ci } : {}), metrics: {} }) as DnaConfig;
+    const c = (ci: NeuronConfig["ci"]): NeuronConfig => ({ project: { name: "x" }, ...(ci ? { ci } : {}), metrics: {} }) as NeuronConfig;
     expect(compose(c({ provider: "github", check: true }), facts).secrets).toEqual(["DNA_NPM_TOKEN"]);
     expect(compose(c({ provider: "github" }), facts).secrets).toEqual([]);
     expect(compose(c(undefined), facts).secrets).toEqual([]);

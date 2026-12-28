@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { copyModule } from "../modules/copy";
 import { COPY_LIST, copyClosure, copyDirs, copyFiles, copyListOf, copyProblems, importsOf } from "./copy";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import type { Facts } from "./facts";
 
 const root = join(__dirname, "..", "..", "..");
@@ -16,7 +16,7 @@ describe("사본(copy)", () => {
   it("제보 명세(neuron-tools/feedback)는 조직 값 없이 옮겨진다: 상대 가져오기만 있고 contracts/org는 들지 않는다", () => {
     const c = copyClosure("neuron-tools/feedback", packaged("neuron-tools/feedback"));
     expect(c.problems).toEqual([]);
-    expect(c.files).toEqual(["src/contracts/cli-name.ts", "src/contracts/dna-package.json", "src/contracts/dna-package.ts", "src/contracts/feedback.ts", "src/contracts/fields.ts", "src/contracts/place.ts", "src/feedback/index.ts", "src/feedback/ports.ts", "src/feedback/use-cases.ts"]);
+    expect(c.files).toEqual(["src/contracts/cli-name.ts", "src/contracts/feedback.ts", "src/contracts/fields.ts", "src/contracts/neuron-package.json", "src/contracts/neuron-package.ts", "src/contracts/place.ts", "src/feedback/index.ts", "src/feedback/ports.ts", "src/feedback/use-cases.ts"]);
     expect(c.files.some((f) => /contracts\/org/.test(f))).toBe(false);
   });
 
@@ -52,7 +52,7 @@ describe("사본(copy)", () => {
 });
 
 describe("사본 모듈", () => {
-  const config = { project: { name: "x" }, copy: { dir: "lib/dna", paths: ["neuron-tools/feedback"] } } as unknown as DnaConfig;
+  const config = { project: { name: "x" }, copy: { dir: "lib/dna", paths: ["neuron-tools/feedback"] } } as unknown as NeuronConfig;
   const facts = (files: Record<string, string | null>): Facts => ({ files, remote: {}, secrets: {}, tools: [], bundled: packaged("neuron-tools/feedback") } as unknown as Facts);
 
   it("사본과 목록을 쓰고, 목록에 있었는데 빠진 사본만 지운다(손으로 둔 파일은 목록에 없어 그대로)", () => {

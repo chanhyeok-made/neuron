@@ -61,7 +61,7 @@ type SubId = keyof typeof SUBPACKAGES;
 /** 꾸러미가 내는 명령: 꼬리(owner·floor) → 원본 입구 */
 export const subpackageBins = (id: SubId): Readonly<Record<string, string>> => (SUBPACKAGES[id] as { bin?: Readonly<Record<string, string>> }).bin ?? {};
 
-/** 꾸러미 이름을 짓는 값: 범위(@이름, 조직 값 registry.scope)와 제품 이름(틀 자신의 이름 contracts/dna-package). 부르는 쪽이 준다(꾸러미 표는 조직도 제 이름도 모른다) */
+/** 꾸러미 이름을 짓는 값: 범위(@이름, 조직 값 registry.scope)와 제품 이름(틀 자신의 이름 contracts/neuron-package). 부르는 쪽이 준다(꾸러미 표는 조직도 제 이름도 모른다) */
 export type Naming = { readonly scope: string; readonly product: string };
 
 /**

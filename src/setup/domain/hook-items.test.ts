@@ -1,6 +1,6 @@
 /** 훅을 항목으로(걸음 6a): 판정 8개의 when 식이 모듈 표와 모든 사실 조합에서 같고, 경계 확인과 승인·pin 빼기가 맞다 @intent principle:code.side-by-side@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 */
 import { describe, expect, it } from "vitest";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import { checkHookApproval, checkHookItem, compareJudgeTables, compareToolHooks, drawHookItems, HOOK_SHADOW_FILE, type HookItem, hookShadowEdits, JUDGE_ITEMS, judgeTableOfItems, shadowTableOf } from "./hook-items";
 import type { Hook } from "./setup";
 import { hookIdOf } from "./hook-dispatch";
@@ -20,7 +20,7 @@ describe("판정 8개: 항목 표와 모듈 표", () => {
         ...(on(2) ? { worklog: {} } : {}),
         ...(on(3) ? { intent: { ...(on(4) ? { home: "h" } : {}) } } : {}),
         ...(on(5) ? { guards: false } : {}),
-      } as unknown as DnaConfig;
+      } as unknown as NeuronConfig;
       const m = { pathRules: on(6) ? 2 : 0, workTool: on(7), phone: on(8) };
       const modules = judgeNeeds({ config: c, made: m });
       expect(compareJudgeTables(modules, judgeTableOfItems(JUDGE_ITEMS, c, m))).toEqual({ onlyModules: [], onlyItems: [] });
@@ -30,7 +30,7 @@ describe("판정 8개: 항목 표와 모듈 표", () => {
     expect(both).toBeGreaterThan(400);
   });
   it("항목 하나가 빠지면 모듈만 쪽에 그 판정의 때가 나온다", () => {
-    const c = { intent: {} } as unknown as DnaConfig, m = { pathRules: 0, workTool: false, phone: false };
+    const c = { intent: {} } as unknown as NeuronConfig, m = { pathRules: 0, workTool: false, phone: false };
     const less = JUDGE_ITEMS.filter((i) => i.id !== "hook:judge.one-project.stop");
     expect(compareJudgeTables(judgeNeeds({ config: c, made: m }), judgeTableOfItems(less, c, m))).toEqual({ onlyModules: ["one-project stop"], onlyItems: [] });
   });
@@ -56,7 +56,7 @@ describe("종류 hook 경계 확인", () => {
 });
 
 describe("그리기: 승인·pin", () => {
-  const c = {} as DnaConfig, m = { pathRules: 0, workTool: false, phone: false };
+  const c = {} as NeuronConfig, m = { pathRules: 0, workTool: false, phone: false };
   const tool = (id: string, onFail: "block" | "open"): HookItem => ({ id, moment: "stop", call: { command: "h.sh" }, pin: { "h.sh": SHA }, onFail, mayBlock: true });
   it("승인 없는 것과 pin이 다른 것은 빼고, block이면 멈출 까닭으로 낸다", () => {
     const items = [tool("a", "block"), tool("b", "open"), tool("c", "block"), tool("d", "open")];
@@ -74,7 +74,7 @@ describe("그리기: 승인·pin", () => {
     expect(drawHookItems([tool("a", "open")], c, m, bumped).drawn.map((i) => i.id)).toEqual(["a"]);
   });
   it("꾸러미 안 판정(builtin)은 승인 없이 그리고, when이 거짓이면 그리지도 빼지도 않는다", () => {
-    const r = drawHookItems([{ id: "j", moment: "stop", call: { builtin: "turn-end" }, onFail: "open", mayBlock: true, when: "intent" }, { ...tool("t", "block"), when: "phone" }], { intent: {} } as unknown as DnaConfig, m, []);
+    const r = drawHookItems([{ id: "j", moment: "stop", call: { builtin: "turn-end" }, onFail: "open", mayBlock: true, when: "intent" }, { ...tool("t", "block"), when: "phone" }], { intent: {} } as unknown as NeuronConfig, m, []);
     expect(r).toEqual({ drawn: [expect.objectContaining({ id: "j" })], excluded: [] });
   });
 });
@@ -102,8 +102,8 @@ describe("그림자 표(걸음 6b)", () => {
   });
   it("하네스 입구(intent)가 있는 자리만 세션 파일로 만든다", () => {
     const m = { pathRules: 0, workTool: false, phone: false };
-    expect(hookShadowEdits({} as DnaConfig, [], m)).toEqual([]);
-    const edits = hookShadowEdits({ intent: {} } as unknown as DnaConfig, [{ by: "agent", judge: "one-project", event: "stop", run: ".neuron/agent.mjs end" }, { by: "agent", judge: "path-rules", event: "stop", run: ".neuron/agent.mjs paths" }], m);
+    expect(hookShadowEdits({} as NeuronConfig, [], m)).toEqual([]);
+    const edits = hookShadowEdits({ intent: {} } as unknown as NeuronConfig, [{ by: "agent", judge: "one-project", event: "stop", run: ".neuron/agent.mjs end" }, { by: "agent", judge: "path-rules", event: "stop", run: ".neuron/agent.mjs paths" }], m);
     const file = edits.find((e) => e.path === HOOK_SHADOW_FILE)!;
     expect(file).toMatchObject({ at: "session", serves: "guard" });
     // 경로 규칙 0인 자리: 경로 규칙 훅은 옛 표에 있어도 판정이 꺼져 싣지 않는다(다름으로 세지 않는다)
@@ -114,7 +114,7 @@ describe("그림자 표(걸음 6b)", () => {
 
 describe("도구 묶음 훅 나란히(걸음 6c)", () => {
   // @intent principle:code.side-by-side@1 principle:code.checked-at-boundary@1
-  const c = {} as DnaConfig, m = { pathRules: 0, workTool: false, phone: false };
+  const c = {} as NeuronConfig, m = { pathRules: 0, workTool: false, phone: false };
   const pack = { by: "worklog", dir: ".neuron/tool", files: ["tool-hook.sh", "tool-hook.mjs"] };
   const old: Hook[] = [
     { by: "worklog", judge: "worklog", event: "stop", run: ".neuron/tool/tool-hook.sh stop", timeoutSec: 30 },
@@ -146,7 +146,7 @@ describe("도구 묶음 훅 나란히(걸음 6c)", () => {
     });
   });
   it("그림자 표 파일: 받은 항목 수나 못 받은 까닭을 남기고, 묶음 항목이 없으면 도구 줄을 싣지 않는다", () => {
-    const ci = { intent: {}, worklog: {} } as unknown as DnaConfig;
+    const ci = { intent: {}, worklog: {} } as unknown as NeuronConfig;
     const tableOf = (items: Parameters<typeof hookShadowEdits>[3]) => JSON.parse((hookShadowEdits(ci, old, m, items).find((e) => e.path === HOOK_SHADOW_FILE)!.next as (x: null) => string)(null));
     expect(tableOf({ items: { missed: "늦음" }, pack }).tool).toEqual({ missed: "늦음" });
     const none = tableOf({ items: [], pack });

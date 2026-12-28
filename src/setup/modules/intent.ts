@@ -15,25 +15,25 @@ import { DECLARED_LAYERS, declaredLayer, type Layer, legacyRoleMoves } from "../
 import { intentsOfRows, renderIntents, type RowIntent, type RowLike } from "../../intent/rows";
 import { changeDrift, driftLines, entriesOfRows } from "../../intent/changes";
 import { type QualityDoc, qualityFindings } from "../../intent/quality";
-import { type DnaConfig, worklogTasks } from "../domain/config";
+import { type NeuronConfig, worklogTasks } from "../domain/config";
 import { productSpaceOf, type Facts, type SourceDoc } from "../domain/facts";
 import { declarationEdit, type FileEdit } from "../domain/edit";
-import type { Contribution, DnaModule, Need } from "../domain/module";
+import type { Contribution, NeuronModule, Need } from "../domain/module";
 import type { PathRule, Section } from "../domain/setup";
 import { notDatabase, shapeNeeds } from "../domain/source-shape";
-import { DNA_PROJECT_LIST } from "../../contracts/org";
+import { NEURON_PROJECT_LIST } from "../../contracts/org";
 import { FOREIGN_INTENT_SCHEMA, PART_SCHEMAS, type KeyView, type KeyWant } from "../domain/source-schema";
 import { AGENT_FILE, SHOW_COMMAND } from "../domain/agent-cli";
 import { contextItems, contextSection, contextsOf, pathRuleOf } from "../domain/context-load";
 import { type ContextBundle, mergeBundles, type ShelfMemory, type ShelfOrigin } from "../domain/context-bundle";
 import { shelfSection } from "../domain/shelf";
 import { vocabOf } from "../domain/vocab";
-import { type DnaPlaces, keyShapeGaps, keyWants, overreadSay, REKEY_WAY } from "../domain/key-shape";
+import { type NeuronPlaces, keyShapeGaps, keyWants, overreadSay, REKEY_WAY } from "../domain/key-shape";
 import { declaredWants } from "../domain/doc-grants";
-import { DNA_FEEDBACK_INBOX, DNA_INBOX } from "../../contracts/org";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_FEEDBACK_INBOX, NEURON_INBOX } from "../../contracts/org";
+import { NEURON_CLI } from "../../contracts/cli";
 import { ignoreSessionFiles } from "../domain/session-files";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 원칙 문서의 글에서 지시에 실을 부분: 문서 끝의 함께 보기·차례 링크(--- 아래), 속성 줄, "안 씀" 의도는 뺀다(format.ts agentText) */
 export const principleText = agentText;
@@ -45,26 +45,26 @@ export const nested = (body: string) => body.replace(/^(#{2,5}) /gm, "#$1 ");
  * 사람 말 판정(contracts/said)의 늘 실리는 한 줄: 말한 그때 넣는 길만 적고, 남의 층·규칙 아님의 길은 명령이 알린다(principle:meta.lean-context). 빠뜨린 것은 끝 훅이 찾는다
  * @intent principle:meta.lean-context@2 principle:meta.check-over-memory@2
  */
-export const SAID_HOW = "- 사람이 원칙·역할·규칙으로 읽히는 말을 하면 그 자리에서 넣거나 제안하고 `--said <대화>#<차례>`를 달아요(남의 층·규칙 아님은 `" + DNA_CLI + " said <대화>#<차례>`가 길을 알려요).";
+export const SAID_HOW = "- 사람이 원칙·역할·규칙으로 읽히는 말을 하면 그 자리에서 넣거나 제안하고 `--said <대화>#<차례>`를 달아요(남의 층·규칙 아님은 `" + NEURON_CLI + " said <대화>#<차례>`가 길을 알려요).";
 /** 의도 절의 머리 줄들. 사람 말을 가리키는 길(--said <대화>#<차례>)은 전화망의 대화를 가리켜서, 전화망이 없는 조직엔 싣지 않는다(조정 대화 6480ba3499862d705631 차례 8의 48) */
 export const howOf = (org: Pick<Org, "phone"> = ORG) => [
   "원칙·개념·명령·규칙은 원천 문서(사본은 아래 폴더)에 id와 판으로 있어요. 뜻이 바뀌면 원천에서 판을 올리고 id는 바꾸지 않아요.",
   "- 코드·시험이 의도를 구현하면 주석에 `@intent <id>@<판>`을 달아요(여럿은 띄어 써요).",
-  "- 고치기 전에 `" + DNA_CLI + " intent impact <id>`로 그 의도에 기대는 의도와 구현한 곳을 봐요. 판이 어긋난 표시는 `" + DNA_CLI + " intent check`가 \"다시 볼 것\"으로 알려요.",
+  "- 고치기 전에 `" + NEURON_CLI + " intent impact <id>`로 그 의도에 기대는 의도와 구현한 곳을 봐요. 판이 어긋난 표시는 `" + NEURON_CLI + " intent check`가 \"다시 볼 것\"으로 알려요.",
   ...(org.phone ? [SAID_HOW] : []),
 ].join("\n");
 
 /** 전역 문서(메타·전역 원칙)의 주인이 아닌 저장소: 고칠 것은 제안함으로(rule:dna.propose-inbox의 명령은 원칙 글이 아니라 여기에 둔다, meta.no-lower-names) */
-export const PROPOSE_HOW = "- 메타 규칙·전역 원칙에서 고칠 것은 이 저장소에서 고치지 않고 `" + DNA_CLI + " propose \"<제목>\" --link <근거 주소> --notes \"<무엇을 왜>\"`로 제안해요.";
+export const PROPOSE_HOW = "- 메타 규칙·전역 원칙에서 고칠 것은 이 저장소에서 고치지 않고 `" + NEURON_CLI + " propose \"<제목>\" --link <근거 주소> --notes \"<무엇을 왜>\"`로 제안해요.";
 
 /** 원칙을 색인으로 실을 때(context.split) 전문을 읽는 때와 길 */
 
 /** 원천 의도를 바꾸는 길(주인인 원천이 있는 저장소): 손으로 고치지 않고 명령으로 바꿔 바뀐 기록을 남긴다. 전역 문서는 허락 글까지 */
 // 전역 문서의 허락은 전화망의 허락 글로만 확인한다(intent-change.ts approvalFor): 전화망이 없는 조직엔 부탁할 전화도 줄 대화 id도 없어, 그 길을 쓰라고 하지 않고 사람에게 넘기라고 한다(조정 대화 6480ba3499862d705631 차례 7)
-export const CHANGE_HOW = (global: boolean, org: Pick<Org, "phone" | "people"> = ORG) => "- 원천 의도는 `" + DNA_CLI + " intent add <주제> <id> | edit <id> | retire <id>`로 바꿔요(`--why`에 까닭·맥락, `--link`에 근거). 무엇이(전·뒤)·왜·누가 허락했나가 바뀐 기록에 남아요. 지우기는 행을 남기고 안 씀으로 둬요. 앱에서 바뀐 것은 `intent record <id>`로 뒤에 적어요" + (!global ? "." : org.phone ? ". 메타·전역 원칙은 먼저 전화 ask_approval로 " + org.people.approver + "에게 허락을 부탁하고(무엇을에 의도 id), 받은 허락 글을 `--approval <대화 id>#<차례>`로 줘요." : ". 메타·전역 원칙은 " + org.people.approver + "의 허락이 있어야 바꾸는데, 이 조직엔 허락을 받아 확인하는 길이 없어요: 바꿀 것은 " + org.people.approver + "에게 넘겨요.");
+export const CHANGE_HOW = (global: boolean, org: Pick<Org, "phone" | "people"> = ORG) => "- 원천 의도는 `" + NEURON_CLI + " intent add <주제> <id> | edit <id> | retire <id>`로 바꿔요(`--why`에 까닭·맥락, `--link`에 근거). 무엇이(전·뒤)·왜·누가 허락했나가 바뀐 기록에 남아요. 지우기는 행을 남기고 안 씀으로 둬요. 앱에서 바뀐 것은 `intent record <id>`로 뒤에 적어요" + (!global ? "." : org.phone ? ". 메타·전역 원칙은 먼저 전화 ask_approval로 " + org.people.approver + "에게 허락을 부탁하고(무엇을에 의도 id), 받은 허락 글을 `--approval <대화 id>#<차례>`로 줘요." : ". 메타·전역 원칙은 " + org.people.approver + "의 허락이 있어야 바꾸는데, 이 조직엔 허락을 받아 확인하는 길이 없어요: 바꿀 것은 " + org.people.approver + "에게 넘겨요.");
 export const INDEX_HOW = `- 아래 원칙은 굵은 문장과 id만(메타 규칙은 한 줄까지) 실려요. 고치는 코드가 그 원칙에 닿으면(괄호는 적용 조건) 먼저 \`${SHOW_COMMAND}\`로 전문을 읽어요(${PRODUCT}이 깔리지 않은 세션에서도 돌아요).`;
 
-type I = NonNullable<DnaConfig["intent"]>;
+type I = NonNullable<NeuronConfig["intent"]>;
 const snapshotPath = (i: I, topic: string) => `${i.dir}/${topic}.md`;
 
 /**
@@ -73,16 +73,16 @@ const snapshotPath = (i: I, topic: string) => `${i.dir}/${topic}.md`;
  */
 /** 원천 키가 끝나기 이만큼 전부터 check·plan이 사람 할 일로 알린다(원천이 7일 전에 알림을 보내는 것보다 먼저, 금고·사본을 바꿀 틈) */
 export const KEY_WARN_DAYS = 14;
-export { DNA_INBOX };
+export { NEURON_INBOX };
 /** dna 자신의 제품 공간(DNA): 이 공간의 키는 dna 몫 자리를 따로 갖지 않는다(keyShapeGaps owner). 이식한 저장소의 키는 제안함 자리나 이 공간에 넣기가 있어야 `npx dna propose`가 된다(init이 본다) */
-export const DNA_SPACE = ORG.home.space;
+export const NEURON_SPACE = ORG.home.space;
 /**
  * dna 몫의 자리(순수, 원천 종류마다): 키가 제안함 권한을 받는 자리(종류의 제안함 모습 keyRef), dna 제보함, 프로젝트 목록.
  * 프로젝트 키·설정 키 주문과 check의 키 모양이 같이 본다. 종류는 이 저장소 원천 선언의 종류(dna 집과 같은 원천이다)
  * @intent principle:code.same-check@1 rule:dna.abstract-first@1
  */
-export function dnaPlacesOf(kind: string | undefined): DnaPlaces {
-  return dnaPlacesAt(kind, ORG.home);
+export function neuronPlacesOf(kind: string | undefined): NeuronPlaces {
+  return neuronPlacesAt(kind, ORG.home);
 }
 /**
  * 이 자리 키와 프로젝트 키 모양의 어긋남(check의 키 모양 검사와 `project-key check`가 같이 쓴다): 제품 공간이 dna 공간이면 dna 자신(owner),
@@ -90,12 +90,12 @@ export function dnaPlacesOf(kind: string | undefined): DnaPlaces {
  * @intent principle:code.same-check@1 principle:meta.one-source@3
  */
 export function repoKeyGaps(space: string, work: string | undefined, kind: string | undefined, k: KeyView, declared: readonly KeyWant[] = []): ReturnType<typeof keyShapeGaps> {
-  const owner = space === DNA_SPACE;
+  const owner = space === NEURON_SPACE;
   // 선언한 권한(목록 칸 "받는 문서"의 자리 줄, domain doc-grants declaredWants): 모양 밖이지만 까닭·허락과 함께 남긴 것이라 넘침으로 알리지 않고, 키에 없으면 빠진 것으로 본다
-  return keyShapeGaps([...keyWants({ space, work, dna: dnaPlacesOf(kind), owner }), ...declared], k, owner ? [] : [{ ref: DNA_SPACE, name: `${PRODUCT} 공간` }]);
+  return keyShapeGaps([...keyWants({ space, work, dna: neuronPlacesOf(kind), owner }), ...declared], k, owner ? [] : [{ ref: NEURON_SPACE, name: `${PRODUCT} 공간` }]);
 }
 /** dna 몫의 자리(순수): 집 하나(이 꾸러미의 집이 아니어도, 예: `dna home new`가 세운 집)에서 */
-export function dnaPlacesAt(kind: string | undefined, home: Pick<Org["home"], "proposals" | "feedback" | "projects"> & Partial<Pick<Org["home"], "meta" | "principles" | "rules" | "space" | "addsInStore">>): DnaPlaces {
+export function neuronPlacesAt(kind: string | undefined, home: Pick<Org["home"], "proposals" | "feedback" | "projects"> & Partial<Pick<Org["home"], "meta" | "principles" | "rules" | "space" | "addsInStore">>): NeuronPlaces {
   const box = sources().proposalBoxOf(kind, home);
   // 전역 문서(메타·전역 원칙): 모든 프로젝트의 지시 글에 실려 문서 하나씩 읽는다. dna 공간 읽기를 닫은 뒤(0.424.0) 좁힌 키가 이 문서들을 못 읽었다(전화 대화 ac7cf63f7ce93a3a9aab 차례 16)
   const globals = [...(home.meta ? [home.meta.doc] : []), ...(home.principles ?? []).map((p) => p.doc)];
@@ -194,7 +194,7 @@ const orgRulesText = (body: string, topic: string, i: I) => {
   const at = body.search(/^##\s/m);
   const rules = at > 0 ? body.slice(at) : body;
   const owner = ORG_RULE_DOCS.find((x) => x.topic === topic)?.owner;
-  const how = i.owns?.includes(topic) ? `조직 규칙은 이 저장소가 주인이에요. \`${DNA_CLI} intent edit <id>\`로만 바꿔요.` : owner && `조직 규칙은 이 저장소에서 바꾸지 않고 주인(${owner})에게 부탁해요.`;
+  const how = i.owns?.includes(topic) ? `조직 규칙은 이 저장소가 주인이에요. \`${NEURON_CLI} intent edit <id>\`로만 바꿔요.` : owner && `조직 규칙은 이 저장소에서 바꾸지 않고 주인(${owner})에게 부탁해요.`;
   return how ? `${how}\n\n${rules}` : rules;
 };
 
@@ -224,14 +224,14 @@ export function sourceText(d: SourceDoc, previous?: string | null): { body: stri
  * 어긋나면 막는다(기억에 기대지 않는다): 앱에서 손으로 고친 것도 `intent record`로 까닭을 뒤에 적어야 지나간다. 기록을 선언하지 않은 저장소는 만들라고 알리기만 한다
  */
 export function changelogNeeds(i: I, f: Facts): Need[] {
-  if (!i.changelog) return editableOf(i).length ? [{ by: "intent", who: "agent", say: `이 저장소가 고치는 원천(${editableOf(i).map((d) => d.topic).join(", ")})의 바뀐 기록이 없어요: \`${DNA_CLI} intent log init\`으로 .dna 아래에 기록 데이터베이스를 만들고, 그 뒤로 의도는 \`${DNA_CLI} intent add|edit|retire\`로 바꿔요(무엇이·왜·누가 허락했나가 남아요)` }] : [];
+  if (!i.changelog) return editableOf(i).length ? [{ by: "intent", who: "agent", say: `이 저장소가 고치는 원천(${editableOf(i).map((d) => d.topic).join(", ")})의 바뀐 기록이 없어요: \`${NEURON_CLI} intent log init\`으로 .dna 아래에 기록 데이터베이스를 만들고, 그 뒤로 의도는 \`${NEURON_CLI} intent add|edit|retire\`로 바꿔요(무엇이·왜·누가 허락했나가 남아요)` }] : [];
   const log = f.docs[i.changelog];
   if (!log?.rows) return f.docErrors[i.changelog] ? [{ by: "intent", who: "agent", say: `바뀐 기록 ${i.changelog}를 읽지 못했어요(${f.docErrors[i.changelog]}): 원천과 맞대 보지 못했어요` }] : [];
   const { entries, problems } = entriesOfRows(log.rows as unknown as RowLike[]);
   const docs = editableOf(i).flatMap(({ topic, doc }) => { const d = f.docs[doc]; return d?.rows ? [{ doc, topic, intents: intentsOfRows(d.rows).intents }] : []; });
   return [
     ...problems.map((p) => ({ by: "intent", who: "agent" as const, say: `바뀐 기록 ${i.changelog}: ${p}` })),
-    ...driftLines(changeDrift(docs, entries), DNA_CLI).map((say) => ({ by: "intent", who: "agent" as const, say: `바뀐 기록: ${say} (rule:dna.intent-changes)`, blocks: true as const })),
+    ...driftLines(changeDrift(docs, entries), NEURON_CLI).map((say) => ({ by: "intent", who: "agent" as const, say: `바뀐 기록: ${say} (rule:dna.intent-changes)`, blocks: true as const })),
   ];
 }
 
@@ -262,7 +262,7 @@ export function silentEdits(copy: string, source: string): string[] {
  * 이 저장소가 고치는 dna 데이터베이스(공통 칸을 둘 곳): 선언한 원천 가운데 전역 문서가 아니거나 주인인 것, 제보함, 메모리.
  * 허락 문서는 사람이 만든 것이라 넣지 않는다. `dna fields`와 check가 같은 목록을 본다
  */
-export function dnaDatabasesOf(c: DnaConfig): string[] {
+export function neuronDatabasesOf(c: NeuronConfig): string[] {
   const i = c.intent;
   const intents = i ? docsOf(i).filter((d) => !isGlobal(d.doc) || i.owns?.includes(d.topic)).map((d) => d.doc) : [];
   return [...new Set([...intents, ...(c.feedback ? [c.feedback.inbox] : []), ...(c.session?.memory ? [c.session.memory.doc] : [])])];
@@ -274,7 +274,7 @@ export const HOME_MISSING = `intent.home이 없어요: 원천에 .dna 문서를 
  * .dna 자리 검사: 이 저장소가 원천에서 읽고 쓰는 문서(전역 문서 말고 선언한 원천·제보함·메모리)는 모두 .dna 바로 아래에 있다.
  * .dna는 프로젝트 DB여도 되고(행이 곧 부분, v0.215.0) 옛 문서여도 된다. 그 안의 모르는 자리는 프로젝트 DB 대조가 본다. 행 글이 바깥 문서를 링크로 가리키는 것은 막지 않는다(자리만 본다). 2026-11-03 공간마다 dna 몫과 그냥 문서가 섞여 헷갈린 일
  */
-export function homeProblems(c: DnaConfig, f: Facts): string[] {
+export function homeProblems(c: NeuronConfig, f: Facts): string[] {
   const i = c.intent!;
   const own = [...docsOf(i).map((d) => d.doc).filter((d) => !isGlobal(d)), ...(c.feedback ? [c.feedback.inbox] : []), ...(c.session?.memory ? [c.session.memory.doc] : []), ...(c.permissions ? [c.permissions.doc] : [])];
   if (!own.length) return [];
@@ -297,7 +297,7 @@ export function homeProblems(c: DnaConfig, f: Facts): string[] {
  * 2026-11-04 v0.31.0 전에 만든 원천이 개인 공간에 남아 있었고 아무 검사도 몰랐다(제보 41ff315a). 원천이 공간을 알려 주지 않으면 보지 않는다.
  * 선언이 없으면 키가 묶인 공간을 쓴다: 2026-11-06 이식한 저장소 일곱 곳 모두에 "intent.space가 없어요" 에이전트 할 일이 떠 있었고 새 판 PR은 혼자 합쳐져 받을 에이전트가 없었다
  */
-export function spaceNeeds(c: DnaConfig, f: Facts): Need[] {
+export function spaceNeeds(c: NeuronConfig, f: Facts): Need[] {
   const i = c.intent!;
   // 키 없이 도는 원천(keyEnv 없음)은 키가 묶인 공간이 없다: 선언과 원천이 놓인 곳만 본다
   const keyEnv = i.source.keyEnv;
@@ -333,7 +333,7 @@ export function spaceNeeds(c: DnaConfig, f: Facts): Need[] {
  * 막을 때는 다시 받는 길(project-key 몸 → 키 요청 → 사본 바꾸기)을 말한다: "키 권한에서 맞춰요"만 적어 받는 저장소가 누가 어떻게 맞추나를 다시 물었다(2026-11-22 한 소비 저장소, 전화 대화 62248189c9ccb64abb9a 차례 1)
  * @intent rule:dna.one-click@3 principle:code.same-check@1
  */
-export function keyNeeds(c: DnaConfig, f: Facts): Need[] {
+export function keyNeeds(c: NeuronConfig, f: Facts): Need[] {
   const i = c.intent!;
   // 키 없이 도는 원천은 잴 키 모양이 없다
   if (!i.source.keyEnv) return [];
@@ -350,7 +350,7 @@ export function keyNeeds(c: DnaConfig, f: Facts): Need[] {
   if (!missing.length && !extra.length && !overread) return [];
   const who = `원천 키 ${i.source.keyEnv}${k.name ? `(${k.name})` : ""}`;
   const stranger = !k.grants.some((g) => g.ref === space) ? ` 이 키는 제품 공간(${space})에 아무 권한이 없어요: 다른 저장소의 키가 붙었으면 환경·비밀의 키를 이 저장소 키로 바꿔요.` : "";
-  return [{ by: "intent", who: "human", say: `${who}가 저장소 키 모양과 달라요.${missing.length ? ` 빠진 것: ${missing.join(", ")}.` : ""}${extra.length ? ` 넘치는 것: ${extra.join(", ")}.` : ""}${overreadSay(overread).map((l) => ` ${l}`).join("")}${stranger} ${missing.length ? `빠진 것이 있어 check가 막아요: 이 저장소 키면 이 자리에서 다시 받고(${REKEY_WAY}), 금고 원본과 사본(Actions 비밀 등)을 바꿔요. 받은 뒤 \`${DNA_CLI} project-key check\`로 재요` : `이 저장소 키면 ${sources().sourceKindOf(i.source.kind).label}의 키 권한에서 맞춰요`}`, ...(missing.length ? { blocks: true as const } : {}), ...(missingAt?.length === 1 ? { key: keyGapKey(missingAt[0]!) } : {}) }];
+  return [{ by: "intent", who: "human", say: `${who}가 저장소 키 모양과 달라요.${missing.length ? ` 빠진 것: ${missing.join(", ")}.` : ""}${extra.length ? ` 넘치는 것: ${extra.join(", ")}.` : ""}${overreadSay(overread).map((l) => ` ${l}`).join("")}${stranger} ${missing.length ? `빠진 것이 있어 check가 막아요: 이 저장소 키면 이 자리에서 다시 받고(${REKEY_WAY}), 금고 원본과 사본(Actions 비밀 등)을 바꿔요. 받은 뒤 \`${NEURON_CLI} project-key check\`로 재요` : `이 저장소 키면 ${sources().sourceKindOf(i.source.kind).label}의 키 권한에서 맞춰요`}`, ...(missing.length ? { blocks: true as const } : {}), ...(missingAt?.length === 1 ? { key: keyGapKey(missingAt[0]!) } : {}) }];
 }
 /**
  * 키 모양 빠짐의 지적 자리(순수): 빠진 바람(이름)이 하나일 때만 단다. 새 판이 dna 몫 자리를 옮기면(제안함, 0.627.0) 모든 이식한 저장소 키에 그 자리가 빠져
@@ -360,7 +360,7 @@ export function keyNeeds(c: DnaConfig, f: Facts): Need[] {
  */
 export const keyGapKey = (name: string) => `key:${name}:`;
 
-export const intentModule: DnaModule = {
+export const intentModule: NeuronModule = {
   id: "intent",
   enabled: (c) => !!c.intent,
   problems(c) {
@@ -415,7 +415,7 @@ export const intentModule: DnaModule = {
       ...(ci && neuron ? [{ feature: "원천(CI가 neuron에서 읽기)", kind: "secret" as const, env: NEURON_KEY_ENV, host: new URL(neuron.url).host, places: ["ci" as const] }] : []),
     ];
   },
-  contribute(c: DnaConfig, f: Facts): Contribution {
+  contribute(c: NeuronConfig, f: Facts): Contribution {
     const i = c.intent!;
     const needs: Need[] = [];
     const needsKey = needsSourceKey(i);
@@ -454,7 +454,7 @@ export const intentModule: DnaModule = {
       const where = `원천 문서 ${topic}(${doc})`;
       // 칸 모양: dna가 만든 데이터베이스는 부분 스키마(공통 칸까지), 남의 문서(전역 원칙 등)는 의도 칸만
       for (const p of t.problems) needs.push({ by: "intent", who: "agent", say: `${where}: ${p}` });
-      const ours = dnaDatabasesOf(c).includes(doc);
+      const ours = neuronDatabasesOf(c).includes(doc);
       if (d.fields) needs.push(...shapeNeeds("intent", where, ours ? PART_SCHEMAS.rules : FOREIGN_INTENT_SCHEMA, d.fields, ours));
       const before = previousOf(i, f, topic, doc);
       const silent = before ? silentEdits(before, t.body) : [];
@@ -584,7 +584,7 @@ export const intentModule: DnaModule = {
     });
     // 경로 규칙을 모두 모은 뒤에 이름이 겹치는지 본다(프로젝트 규칙의 경로 행도 경로 규칙이 된다)
     const inlined = [...inline([META_DOC.topic], "meta", "메타 규칙"), ...inline([...topicsAt("principle"), ...topicsAt("product-principle")], "principles", "원칙"), ...inline(topicsAt("org-rule"), "org-rules", "조직 규칙"), ...inline(topicsAt("rule"), "rules", "프로젝트 규칙")];
-    for (const x of excludes.filter((y) => !excludedFound.has(y.id))) needs.push({ by: "intent", who: "agent", say: `빼기 줄의 ${x.id}는 이 자리의 조직 규칙에 없어요: 조직 규칙 id인지 보고 그 줄을 고치거나 지워요(${DNA_CLI} receive)` });
+    for (const x of excludes.filter((y) => !excludedFound.has(y.id))) needs.push({ by: "intent", who: "agent", say: `빼기 줄의 ${x.id}는 이 자리의 조직 규칙에 없어요: 조직 규칙 id인지 보고 그 줄을 고치거나 지워요(${NEURON_CLI} receive)` });
     const names = pathRules.map((r) => r.name);
     for (const n of new Set(names.filter((x, k) => names.indexOf(x) !== k))) needs.push({ by: "intent", who: "agent", say: `경로로 싣는 의도 둘이 같은 이름 ${n}이 돼요(종류를 뺀 id): 한쪽 id의 이름을 바꿔요` });
     // 받은 선반: 줄의 깊이대로 선반마다 제 절에 싣는다(메타·원칙 절은 받는 줄을 읽지 않는다). 실은 의도는 묶음에 들어 상한·--loads가 센다
@@ -598,7 +598,7 @@ export const intentModule: DnaModule = {
       if (sh.vocab && !vd?.rows) needs.push({ by: "intent", who: "agent", say: `받은 선반 ${sh.name}의 분류 표(${sh.vocab})를 읽지 못해 위 낱말을 펼치지 않았어요${f.docErrors[sh.vocab] ? `(${f.docErrors[sh.vocab]})` : ""}` });
       const vocab = vd?.rows ? vocabOf(vd.rows) : undefined;
       for (const p of vocab?.problems ?? []) needs.push({ by: "intent", who: "agent", say: `받은 선반 ${sh.name}의 분류 표: ${p}` });
-      const r = shelfSection({ shelf: sh, docs, ...(sh.memory && m?.rows ? { memory: { doc: sh.memory, rows: m.rows } } : {}), lines: sh.lines, ...(i.when ? { when: new Set(i.when) } : {}), show: SHOW_COMMAND, showRow: `${DNA_CLI} shelf show "${sh.name}"`, ...(vocab ? { vocab: vocab.vocab } : {}) });
+      const r = shelfSection({ shelf: sh, docs, ...(sh.memory && m?.rows ? { memory: { doc: sh.memory, rows: m.rows } } : {}), lines: sh.lines, ...(i.when ? { when: new Set(i.when) } : {}), show: SHOW_COMMAND, showRow: `${NEURON_CLI} shelf show "${sh.name}"`, ...(vocab ? { vocab: vocab.vocab } : {}) });
       for (const p of r.problems) needs.push({ by: "intent", who: "agent", say: p, blocks: true });
       const origin = (x: { depth: ShelfOrigin["depth"]; why?: string }): ShelfOrigin => ({ shelf: sh.name, depth: x.depth, ...(x.why ? { why: x.why } : {}) });
       parts.push({ always: r.items.filter((x) => x.how === "full").map((x) => ({ id: x.id, from: x.from, how: x.how, shelf: origin(x) })), onCall: r.items.filter((x) => x.how === "index").map((x) => ({ id: x.id, from: x.from, how: x.how, shelf: origin(x) })) });

@@ -7,7 +7,7 @@
  */
 import { liveMemory, memoryAddedAt, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX, type MemoryRow } from "../../contracts/memory";
 import { DROP_HEAD, MISSED_HEAD, MISSED_WHY, VOCAB_AXES, VOCAB_FIELDS } from "../../contracts/vocab";
-import { DNA_CLI } from "../../contracts/cli-name";
+import { NEURON_CLI } from "../../contracts/cli-name";
 import type { FoundPart, Result, SourceStore } from "../../contracts/source";
 import { conditionsOf } from "../../intent/format";
 import { refLine } from "../domain/shelf";
@@ -20,7 +20,7 @@ export function learnShelf(all: readonly ProjectRecord[], ask: string | undefine
   if (ask) return shelfAsked(all, ask);
   const shelves = all.filter((p) => p.kind === "shelf");
   if (shelves.length === 1) return { ok: true, shelf: shelves[0]! };
-  return { ok: false, error: shelves.length ? `선반이 ${shelves.length}개예요(${shelves.map((s) => s.name).join(", ")}): --shelf <선반>으로 골라요` : `선반이 없어요: \`${DNA_CLI} shelf new <이름>\`로 세워요` };
+  return { ok: false, error: shelves.length ? `선반이 ${shelves.length}개예요(${shelves.map((s) => s.name).join(", ")}): --shelf <선반>으로 골라요` : `선반이 없어요: \`${NEURON_CLI} shelf new <이름>\`로 세워요` };
 }
 
 /** 선반에서 배움이 쓰는 부분: 메모리 하나(꼭), 분류 표 하나(없을 수 있다: 옛 선반) */
@@ -33,7 +33,7 @@ export function learnParts(parts: readonly FoundPart[], shelf: string): Result<{
 
 /** 분류 표 읽기: 문제가 있으면 싣기처럼 알리기만 하지 않고 멈춘다(틀린 표로 쓰면 틀린 태그가 쌓인다) */
 async function vocabAt(store: SourceStore, ref: string | undefined, shelf: string): Promise<Result<{ vocab: Vocab }>> {
-  if (!ref) return { ok: false, error: `선반 ${shelf}에 분류 표가 없어요: 표 주인이 \`${DNA_CLI} learn word add "${shelf}" <낱말> --axis <영역|관심>\`로 첫 낱말을 넣으면 생겨요` };
+  if (!ref) return { ok: false, error: `선반 ${shelf}에 분류 표가 없어요: 표 주인이 \`${NEURON_CLI} learn word add "${shelf}" <낱말> --axis <영역|관심>\`로 첫 낱말을 넣으면 생겨요` };
   const rows = await store.rows(ref);
   if (!rows.ok) return { ok: false, error: `선반 ${shelf}의 분류 표를 읽지 못했어요: ${rows.error}` };
   const v = vocabOf(rows.rows);
@@ -59,7 +59,7 @@ export async function learnAdd(store: SourceStore, at: { memory: string; vocab?:
   const t = tagsChecked(v.vocab, tags);
   if (!t.ok) {
     const say = t.unknown.map((u) => `"${u.tag}"${u.near ? `(가까운 낱말: ${u.near})` : ""}`).join(", ");
-    return { ok: false, error: `분류 표에 없는 태그예요: ${say}. 표의 낱말로 바꾸거나(\`${DNA_CLI} learn words "${shelf}"\`), 이 낱말을 쓸 배움이 둘 이상이면 \`${DNA_CLI} propose "분류 표 낱말 <낱말>: <뜻 한 줄>" --link <근거> --notes "<축, 위 낱말, 쓸 배움>"\`로 제안해요` };
+    return { ok: false, error: `분류 표에 없는 태그예요: ${say}. 표의 낱말로 바꾸거나(\`${NEURON_CLI} learn words "${shelf}"\`), 이 낱말을 쓸 배움이 둘 이상이면 \`${NEURON_CLI} propose "분류 표 낱말 <낱말>: <뜻 한 줄>" --link <근거> --notes "<축, 위 낱말, 쓸 배움>"\`로 제안해요` };
   }
   // 빠진 칸만 더한다: 덧붙이기만 하는 키(표 주인이 아닌 에이전트)는 칸을 더하지 못하니, 칸이 있으면 부르지 않는다
   const seen = await store.fields(at.memory);

@@ -6,7 +6,7 @@
  * @intent principle:code.one-implementation@1 rule:dna.checks-guard@1 principle:data.facts-only@3
  */
 import type { Finding } from "../../contracts/layer";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 예전 기준선 파일(빚을 저장하던 곳): apply가 걷는다 */
 export const OLD_BASELINE_FILE = ".dna/baseline.json";

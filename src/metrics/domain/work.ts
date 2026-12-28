@@ -5,13 +5,13 @@
  * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 rule:dna.fix-generator@1
  */
 import { type EventDraft, type LeakCause, type Shape, UNKNOWN_RULE } from "./event";
-import { DNA_CLI } from "../../contracts/cli";
-import { PRODUCT } from "../../contracts/dna-package";
+import { NEURON_CLI } from "../../contracts/cli";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 스크립트에 옮겨 실을 때 함께 싣는 이름(이 파일 이름으로 둔다) */
 const UNKNOWN = UNKNOWN_RULE;
 // 입구 스크립트에 함수째 실리므로 가져온 이름 대신 값으로 싣는 이름(WORK_NAMES)
-const CLI = DNA_CLI;
+const CLI = NEURON_CLI;
 
 /** 세션 기록 한 줄: 규칙 글이 실림(Claude InstructionsLoaded) · 색인에서 본문을 연 때(재기 훅) · 교정 묻기 훅이 물은 때(예전 판) · 샌 것(`dna leak`, of는 샌 때: 지킴 장치가 막은 순간이나 --at) · 돌아본 때(그 앞은 지난 일) · 지시 글 재기를 돌린 때(`dna eval`: 끝 훅 learn이 보고했나 묻는다) */
 export type WorkLine =

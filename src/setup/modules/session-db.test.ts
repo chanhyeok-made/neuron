@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bundleBasis, bundleProblems, DREAM_WHY, dreamQueue, foldDue, foldHints, MEMORY_FOLD_AT, MEMORY_MAX, membersOf, memoryIndex, memoryLine, sameFact, similarFact } from "../../contracts/memory";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import type { Facts } from "../domain/facts";
 import { MIGRATE_COMMAND, memoryNeeds, sessionModule } from "./session";
 import { START_LEDGER_ENV, startWasteOf } from "../../contracts/start-waste";
@@ -27,7 +27,7 @@ const NEURON_DRAW = /"draw":\{[^{}]*\}/, NO_NEURON = '"draw":null';
 
 const DB = "52f2af86-a319-4ae4-8dd3-f709747afad2";
 const source = { origin: "http://127.0.0.1:1", originEnv: "SESSION_TEST_ORIGIN", docPath: "/agent/docs/{id}", header: "x-key", keyEnv: "SESSION_TEST_KEY" };
-const config: DnaConfig = { project: { name: "svc" }, intent: { source, dir: "intents", docs: [] } as never, session: { memory: { doc: DB } } };
+const config: NeuronConfig = { project: { name: "svc" }, intent: { source, dir: "intents", docs: [] } as never, session: { memory: { doc: DB } } };
 
 type Row = { id: string; title: string; body: string; values: Record<string, string | string[]> };
 /** 가짜 원천: 칸(id·선택지 id)과 행을 기억한다. 값은 원천처럼 칸 id → 값(선택은 선택지 id)으로 낸다 */

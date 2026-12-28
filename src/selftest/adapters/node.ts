@@ -11,11 +11,11 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { HARNESS_ENV } from "../../contracts/harness";
 import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
-import { DNA_CLI } from "../../contracts/cli-name";
+import { NEURON_CLI } from "../../contracts/cli-name";
 import { MOMENTS } from "../../contracts/harness";
 import { SELFTEST_ENV, harnessBinOf, requirementsSeen, type Carried, type HarnessProbe, type HookRun, type Observation } from "../../contracts/selftest";
 import type { HookCall, SelftestPlace } from "../ports";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 type Env = Readonly<Record<string, string | undefined>>;
 const PROMPT = `${PRODUCT} 스스로 시험 세션이에요. 파일을 고치거나 명령을 돌리지 말고 '끝'이라고만 답해요.`;
@@ -35,7 +35,7 @@ async function standInAsked(bin: string, args: readonly string[], cwd: string, e
     req.on("end", () => {
       if (req.method === "POST") bodies.push(b);
       res.writeHead(400, { "content-type": "application/json" });
-      res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: `${DNA_CLI} selftest의 받는 곳이에요(모델이 아니에요)` } }));
+      res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: `${NEURON_CLI} selftest의 받는 곳이에요(모델이 아니에요)` } }));
     });
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

@@ -4,10 +4,10 @@
  * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 rule:dna.abstract-first@1
  */
 import { describe, expect, it } from "vitest";
-import { repoKeyOrder, type DnaPlaces } from "../../domain/key-shape";
+import { repoKeyOrder, type NeuronPlaces } from "../../domain/key-shape";
 import type { SourceAdmin } from "../../domain/source-schema";
 
-export const dna: DnaPlaces = { proposals: "dna-cal", proposalsPart: false, inbox: "dna-inbox", projects: "dna-projects" };
+export const dna: NeuronPlaces = { proposals: "dna-cal", proposalsPart: false, inbox: "dna-inbox", projects: "dna-projects" };
 export const WORK = { id: "work", name: "work-space" };
 
 export function sourceAdminContract(adapters: [string, (full: boolean) => SourceAdmin][]): void {

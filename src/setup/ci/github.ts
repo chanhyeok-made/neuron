@@ -1,21 +1,21 @@
 /**
  * CI 출력(순수): 저장소에 워크플로를 심지 않는다. 세션과 CI는 늘 최신 판을 받아 돌아 판마다 맞추는 PR이 없고,
- * 만든 파일의 어긋남은 그 저장소가 원하면 제 바닥(floor)의 검사 하나로 본다(DNA_CLI check). 바닥에 넣지 않은 저장소의 PR에서는 보지 않는다: 이것이 잃는 것이다.
+ * 만든 파일의 어긋남은 그 저장소가 원하면 제 바닥(floor)의 검사 하나로 본다(NEURON_CLI check). 바닥에 넣지 않은 저장소의 PR에서는 보지 않는다: 이것이 잃는 것이다.
  * 선언이 ci.check: true로 켠 저장소에만 dna.yml(PR마다 check)을 만들고, 예전 판이 심은 워크플로 둘과 만든 파일 목록은 apply가 걷는다
  * (사람 결정 2026-12-26: 꼭 필요한 검사만 남긴다, 이 도구는 저장소마다 깔릴 까닭이 없다. 대화 541f668c652b1c260997 차례 1~4)
  * @intent principle:meta.layers@1
  */
-import { type DnaConfig, PASSED_ENV } from "../domain/config";
+import { type NeuronConfig, PASSED_ENV } from "../domain/config";
 import type { FileEdit } from "../domain/edit";
 import type { Need } from "../domain/module";
 import { VAULT_NPM_READ } from "../domain/places";
 import type { Requirement } from "../domain/requirement";
-import { DNA_CLI } from "../../contracts/cli";
-import { DNA_STAMP } from "../domain/stamp";
+import { NEURON_CLI } from "../../contracts/cli";
+import { NEURON_STAMP } from "../domain/stamp";
 import { CI_FILE } from "../domain/planted";
 import { MADE_FILE } from "../../contracts/made-files";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** dna가 만드는 check 워크플로의 이름 */
 export const CHECK_NAME = "dna";
@@ -30,7 +30,7 @@ const RUNS_ON = `    runs-on: \${{ vars.${RUNNER_VAR} || '${DEFAULT_LINUX_RUNNER
 /** 잡이 멈추면 GitHub 기본 6시간까지 돈다(비용 한도를 한 번에 태운다). dna 잡은 몇 분이면 끝난다 */
 export const JOB_TIMEOUT_MINUTES = 10;
 
-const HEAD = `# ${PRODUCT}이 만든다` + DNA_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "을 고쳐 `" + DNA_CLI + " apply`";
+const HEAD = `# ${PRODUCT}이 만든다` + NEURON_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "을 고쳐 `" + NEURON_CLI + " apply`";
 
 /** 비공개 dna를 받는 읽기 토큰(레지스트리, .npmrc의 dna 구간이 읽는다): 일 전체가 아니라 레지스트리를 읽는 단계에만 준다 */
 const TOKEN = "DNA_NPM_TOKEN";
@@ -74,21 +74,21 @@ const ciRanStep = [
   `      - name: ${PRODUCT} 재기(일의 끝)`,
   "        if: always()",
   "        continue-on-error: true",
-  `        run: ${DNA_CLI} ci check --outcome \${{ job.status }}`,
+  `        run: ${NEURON_CLI} ci check --outcome \${{ job.status }}`,
   ...tokenEnv,
 ];
 const secretEnv = (secrets: readonly string[]) => (secrets.length ? ["        env:", ...secrets.map((k) => `          ${k}: \${{ secrets.${k} }}`)] : []);
 
 /** 저장소에 check 워크플로를 두나: 선언이 켠 것만 */
-const checks = (ci: DnaConfig["ci"]): boolean => ci?.provider === "github" && ci.check === true;
+const checks = (ci: NeuronConfig["ci"]): boolean => ci?.provider === "github" && ci.check === true;
 
 /** CI 자신이 바라는 저장소 비밀: 꾸러미를 받는 토큰. 모듈이 check에 바라는 것은 모듈의 requires가 낸다 */
-export function ciRequirements(ci: DnaConfig["ci"]): Requirement[] {
+export function ciRequirements(ci: NeuronConfig["ci"]): Requirement[] {
   return checks(ci) ? [{ feature: "꾸러미 받기", kind: "secret", env: TOKEN, ...(VAULT_NPM_READ ? { vault: VAULT_NPM_READ } : {}), places: ["ci"] }] : [];
 }
 
 /** 이 선언의 CI가 읽는 저장소 비밀(모듈이 check에 바라는 것 + CI 자신의 것). dna secrets가 이 목록으로 넣는다 */
-export function repoSecretsOf(ci: DnaConfig["ci"], secrets: readonly string[]): string[] {
+export function repoSecretsOf(ci: NeuronConfig["ci"], secrets: readonly string[]): string[] {
   const own = ciRequirements(ci).flatMap((r) => (r.kind === "secret" ? [r.env] : []));
   return own.length ? [...new Set([...secrets, ...own])] : [];
 }
@@ -97,7 +97,7 @@ export function repoSecretsOf(ci: DnaConfig["ci"], secrets: readonly string[]): 
  * planted: 이 도구가 심은 워크플로의 길(plantedWorkflows). 켜지 않은 것은 걷는다.
  * has: 이 환경에 그 비밀이 있나(CI 일이 넘긴 것). 있는 비밀은 할 일로 띄우지 않는다(2026-11-02 비밀이 있는 한 저장소의 새 판 PR에 "넣어요"가 뜬 일)
  */
-export function githubCi(ci: DnaConfig["ci"], secrets: readonly string[], has: (name: string) => boolean = () => false, planted: readonly string[] = [], packageJson = true): { edits: FileEdit[]; needs: Need[] } {
+export function githubCi(ci: NeuronConfig["ci"], secrets: readonly string[], has: (name: string) => boolean = () => false, planted: readonly string[] = [], packageJson = true): { edits: FileEdit[]; needs: Need[] } {
   const on = checks(ci);
   const gone = planted.filter((p) => !(on && p === CI_FILE));
   // 만든 파일 목록은 새 판 PR을 가르던 것이라 그 PR과 함께 걷는다
@@ -123,7 +123,7 @@ export function githubCi(ci: DnaConfig["ci"], secrets: readonly string[], has: (
     "    steps:",
     ...setupSteps(node, packageJson),
     "      # 실행기: 비공개 레지스트리의 최신 판으로 띄운다(늘 최신 판)",
-    `      - run: ${DNA_CLI} check`,
+    `      - run: ${NEURON_CLI} check`,
     ...secretEnv([...new Set([TOKEN, ...secrets])]),
     ...ciRanStep,
     "",

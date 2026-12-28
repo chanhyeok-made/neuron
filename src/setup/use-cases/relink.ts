@@ -5,7 +5,7 @@
  * 후보는 알리기만 하고(같은 제목의 옛 사본일 수 있다) 잇는 문서는 부르는 쪽이 id로 고른다. 쓰기는 그 자리 주인의 권한으로만 된다(rule:dna.key-no-fallback)
  * @intent principle:data.no-loss@2 principle:data.fail-loudly@1
  */
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { DOC_KIND, MEMORY_BOOK_KIND, type DocHeadBody, type ItemOut } from "../domain/neuron-rows";
 import type { PartId } from "../domain/source-schema";
 import type { NeuronStore } from "../ports";
@@ -27,7 +27,7 @@ export function lostParts(heads: readonly ItemOut[], home: string, name: string,
 /** 후보 알림: 그대로 부를 명령까지. 한 부분에 후보가 여럿이면 하나를 고르라고 한다 */
 export function lostSay(lost: readonly PartAt[]): string {
   const twice = [...new Set(lost.filter((x) => lost.some((y) => y.part === x.part && y.ref !== x.ref)).map((x) => x.part))];
-  return `위 문서를 잃은 옛 부분이 있어요: \`${DNA_CLI} project relink ${lost.map((x) => `${x.part}=${x.ref}`).join(" ")}\`로 다시 이어요(먼저 \`${DNA_CLI} source rows <id>\`로 내용을 봐요)${twice.length ? `. ${twice.join(", ")}는 후보가 여럿이라 하나만 남겨요` : ""}`;
+  return `위 문서를 잃은 옛 부분이 있어요: \`${NEURON_CLI} project relink ${lost.map((x) => `${x.part}=${x.ref}`).join(" ")}\`로 다시 이어요(먼저 \`${NEURON_CLI} source rows <id>\`로 내용을 봐요)${twice.length ? `. ${twice.join(", ")}는 후보가 여럿이라 하나만 남겨요` : ""}`;
 }
 
 export async function findLost(store: Heads, home: string, name: string, labels: PartLabels): Promise<PartAt[]> {

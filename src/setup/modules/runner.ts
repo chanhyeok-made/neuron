@@ -6,13 +6,13 @@
  * - check: GitHub macOS 러너를 쓰는 잡과 시간 한도 없는 자체 러너 잡을 막는다(기억보다 검사)
  * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1
  */
-import type { DnaConfig } from "../domain/config";
-import type { Contribution, DnaModule } from "../domain/module";
-import { DNA_CLI } from "../../contracts/cli";
-import { DNA_STAMP } from "../domain/stamp";
+import type { NeuronConfig } from "../domain/config";
+import type { Contribution, NeuronModule } from "../domain/module";
+import { NEURON_CLI } from "../../contracts/cli";
+import { NEURON_STAMP } from "../domain/stamp";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
 import { PLACE_DIR } from "../../contracts/place";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 import { ORG } from "../../contracts/org";
 import type { MacDesk } from "../../contracts/org-shape";
 
@@ -30,7 +30,7 @@ export const NOT_RUN = 75;
 /** GitHub macOS 러너를 일부러 쓰는 잡: runs-on 줄이나 그 바로 위 줄에 이 표시와 까닭을 적는다 */
 export const HOSTED_MAC_MARK = "dna: hosted-mac";
 
-const HEAD = `# ${PRODUCT}이 만든다` + DNA_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "의 runner를 고쳐 `" + DNA_CLI + " apply`";
+const HEAD = `# ${PRODUCT}이 만든다` + NEURON_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "의 runner를 고쳐 `" + NEURON_CLI + " apply`";
 
 // slot.sh의 줄 서는 부분(perl: macOS에 늘 있다. 러너 계정에는 node가 없을 수 있다). sh의 홑따옴표 안에 실리므로 홑따옴표를 쓰지 않는다
 const DESK_PERL = String.raw`
@@ -272,7 +272,7 @@ export function runnerFindings(file: string, text: string, label: string): Runne
   return out;
 }
 
-export const runnerModule: DnaModule = {
+export const runnerModule: NeuronModule = {
   id: "runner",
   enabled: (c) => !!c.runner?.mac,
   problems(c) {
@@ -282,12 +282,12 @@ export const runnerModule: DnaModule = {
     if (m.cacheDays !== undefined && !(Number.isInteger(m.cacheDays) && m.cacheDays >= 1)) out.push("runner.mac.cacheDays는 1 이상의 정수예요");
     return out;
   },
-  contribute(c: DnaConfig): Contribution {
+  contribute(c: NeuronConfig): Contribution {
     const m = c.runner!.mac;
     const desk = ORG.macDesk;
     const days = m.cacheDays ?? DEFAULT_CACHE_DAYS;
     const body = [
-      `macOS가 필요한 잡은 GitHub macOS 러너(Linux의 10배) 대신 Mac 자체 러너에서 돌려요: \`runs-on: [self-hosted, ${m.label}]\`와 \`timeout-minutes\`. \`${DNA_CLI} check\`가 둘을 봐요.`,
+      `macOS가 필요한 잡은 GitHub macOS 러너(Linux의 10배) 대신 Mac 자체 러너에서 돌려요: \`runs-on: [self-hosted, ${m.label}]\`와 \`timeout-minutes\`. \`${NEURON_CLI} check\`가 둘을 봐요.`,
       ...(desk ? [`- 무거운 명령(xcodebuild·시험)은 \`${SLOT_FILE} -- <명령>\`으로 감싸 이 Mac의 무거운 일 문에 줄 세워요: 세션·다른 저장소 러너와 한 줄이에요. 끝 코드 ${NOT_RUN}는 칸을 못 받아 시작하지 않은 것이에요(까닭은 stderr).`] : []),
       `- 캐시는 \`${CACHE_FILE} restore|save <키> <경로>\`로 Mac에 둬요(APFS 복제). ${days}일 쓰지 않은 것은 지워져요.`,
       `- 러너마다 러너 폴더의 \`.env\`에 \`ACTIONS_RUNNER_HOOK_JOB_STARTED\`·\`ACTIONS_RUNNER_HOOK_JOB_COMPLETED\`로 \`${CLEAN_FILE}\`을(러너 사용자가 읽는 자리에 둔 사본) 걸어요: 취소된 잡이 남긴 xcodebuild·시뮬레이터를 다음 잡 앞에 걷어요.`,

@@ -4,7 +4,7 @@ import { CONTRACTS_FILE, type ContractsJson, contractsDeclProblems, pushersDeclP
 import { PRODUCTS_JSON, productsJsonOf, productsOfRows } from "../../directory";
 import { compose } from "../compose";
 import { planEdits } from "../domain/edit";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { contractsModule } from "./contracts";
 
 const TABLE = "16895883-1546-40a1-8f84-ffbab39fef1a";
@@ -14,7 +14,7 @@ const rows = [
   { id: "r-grav", title: "goalbook", values: { 주인: "g1", "속한 프로젝트": "goalbook", "기대는 제품": "전화망" } },
 ];
 const table = () => { const j = productsJsonOf(TABLE, 3, productsOfRows(rows)); if (!j.ok) throw new Error(j.problems.join()); return j.json; };
-const c = (contracts: Record<string, string[]>, name = "post-box"): DnaConfig => ({ project: { name }, contracts });
+const c = (contracts: Record<string, string[]>, name = "post-box"): NeuronConfig => ({ project: { name }, contracts });
 const facts = (files: string[], bundled: string | null = renderJson(table())) => ({ bundled: { [PRODUCTS_JSON]: bundled }, listed: { ".": files } }) as never;
 
 describe("계약 선언 모듈", () => {
@@ -53,7 +53,7 @@ describe("계약 선언 모듈", () => {
 
 describe("맡는 길(owns)", () => {
   const files = ["src/protocol/a.ts", "src/core/b.ts", "listen/seat.mjs", "test/contract/x.test.mjs", "test/seat.test.mjs", "package.json"];
-  const cc = (contracts: Record<string, unknown>) => ({ project: { name: "post-box" }, contracts }) as unknown as DnaConfig;
+  const cc = (contracts: Record<string, unknown>) => ({ project: { name: "post-box" }, contracts }) as unknown as NeuronConfig;
   const json = (contracts: Record<string, unknown>) => {
     const out = contractsModule.contribute(cc(contracts), facts(files));
     const e = out.edits?.find((x) => x.path === CONTRACTS_FILE);
@@ -99,7 +99,7 @@ describe("미리 허락한 손(pushers)", () => {
   const files = ["src/protocol/a.ts", "package.json", "CHANGELOG.md"];
   const base = { project: { name: "post-box" }, contracts: { 전화망: { owns: ["src/**"] } } };
   const composed = (c: Record<string, unknown>, more: Record<string, unknown> = {}) =>
-    compose(c as unknown as DnaConfig, { docs: {}, docErrors: {}, files: {}, remote: {}, secrets: {}, ...(facts(files) as object), ...more } as never);
+    compose(c as unknown as NeuronConfig, { docs: {}, docErrors: {}, files: {}, remote: {}, secrets: {}, ...(facts(files) as object), ...more } as never);
   const contractsOf = (r: ReturnType<typeof composed>, current: string | null = null) => {
     const ch = planEdits(r.edits, (p) => (p === CONTRACTS_FILE ? current : null)).find((x) => x.path === CONTRACTS_FILE);
     return JSON.parse(ch!.text) as ContractsJson;
@@ -126,6 +126,6 @@ describe("미리 허락한 손(pushers)", () => {
     expect(pushersDeclProblems({ "dna-update": { paths: ["package.json"] } })).toEqual([]);
   });
   it("손만 적고 계약이 없으면 막는다", () => {
-    expect(contractsModule.problems!({ project: { name: "x" }, pushers: { bot: { actor: 7, paths: ["a"] } } } as DnaConfig, [])).toHaveLength(1);
+    expect(contractsModule.problems!({ project: { name: "x" }, pushers: { bot: { actor: 7, paths: ["a"] } } } as NeuronConfig, [])).toHaveLength(1);
   });
 });

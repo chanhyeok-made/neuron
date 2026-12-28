@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { type DoorPick, pickDoor, type TableRead } from "./contracts/door";
 import { layerTablePaths } from "./framework-names";
-import { PRODUCT } from "./contracts/dna-package";
+import { PRODUCT } from "./contracts/neuron-package";
 
 /** 이 꾸러미의 뿌리(src의 위) */
 export const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));

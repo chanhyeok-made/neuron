@@ -10,10 +10,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HOOK_DEADLINE_ENV } from "../domain/hook-io";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { DECLARATION_IMPORT, LAUNCHER_FILE } from "../domain/pin";
 import { MEMORY_MAX, REMEMBER_COMMAND, SESSION_FILE, sessionModule } from "./session";
-import { DNA_INBOX } from "../../contracts/org";
+import { NEURON_INBOX } from "../../contracts/org";
 import { PLACE_MARKER } from "../../contracts/place";
 import { assembly } from "../../assembly";
 import { keyNameOf, sourceKindOf, sourceOriginEnv, sourceWireOf } from "../../__fixtures__/example-assembly";
@@ -24,8 +24,8 @@ const DOC = "52f2af86-a319-4ae4-8dd3-f709747afad2";
 const PROBE = "0b9f2c1e-6a77-4d1c-9c55-1f0f3c2a9e10";
 const INBOX_RO = "6c1d0a52-3b8e-4f1a-9d2c-7e5f4a3b2c10", INBOX_RW = "6c1d0a52-3b8e-4f1a-9d2c-7e5f4a3b2c11";
 const source = { origin: "http://127.0.0.1:1", originEnv: "SESSION_TEST_ORIGIN", docPath: "/agent/docs/{id}", header: "x-key", keyEnv: "SESSION_TEST_KEY" };
-const base: DnaConfig = { project: { name: "svc" }, intent: { source, dir: "intents", docs: [] } as never };
-const full: DnaConfig = { ...base, session: { memory: { doc: DOC }, brief: { path: "/agent/brief" } } };
+const base: NeuronConfig = { project: { name: "svc" }, intent: { source, dir: "intents", docs: [] } as never };
+const full: NeuronConfig = { ...base, session: { memory: { doc: DOC }, brief: { path: "/agent/brief" } } };
 /** 기본 원천 종류(선언이 kind를 비운 것)의 원천 길·기본 주소·기기 키 파일 이름: 만든 스크립트가 그 종류로 돈다 */
 const WIRE = sourceWireOf(undefined);
 const KIND_ORIGIN = (sourceKindOf(undefined).resolve({}) as { ok: true; source: { origin: string } }).source.origin;
@@ -83,7 +83,7 @@ describe("만든 세션 스크립트", () => {
     if (req.url === `/api/v1/docs/${INBOX_RW}?children=false`) return res.end(JSON.stringify({ editable: true }));
     if (req.url === "/api/v1/agent/key") return res.end(JSON.stringify({ name: "다른 저장소 쓰기" }));
     if (req.url === "/agent/brief") return res.end("하는 중: 세션 잇기");
-    if (req.url === `/api/v1/docs/${DNA_INBOX}/rows?where=${encodeURIComponent(JSON.stringify({ 상태: "열림" }))}`) return res.end(JSON.stringify({ rows: [{ id: "p1", title: "제안 하나" }] }));
+    if (req.url === `/api/v1/docs/${NEURON_INBOX}/rows?where=${encodeURIComponent(JSON.stringify({ 상태: "열림" }))}`) return res.end(JSON.stringify({ rows: [{ id: "p1", title: "제안 하나" }] }));
     if (req.url === `/api/v1/docs/${DOC}/append`) return res.end("{}");
     res.statusCode = 404;
     res.end();
@@ -113,7 +113,7 @@ describe("만든 세션 스크립트", () => {
   });
   it("start: 기본 원천 종류의 기본 주소를 적은 선언은 originEnv가 없어도 그 종류가 바꿔 받는 변수(자리 창구)로 원천에 닿는다", async () => {
     const kinded = join(dir, "kinded.mjs");
-    const decl: DnaConfig = { ...full, intent: { ...full.intent!, source: { ...source, origin: KIND_ORIGIN, originEnv: undefined } } as never };
+    const decl: NeuronConfig = { ...full, intent: { ...full.intent!, source: { ...source, origin: KIND_ORIGIN, originEnv: undefined } } as never };
     const originEnv = sourceOriginEnv(decl.intent!.source)!;
     expect(originEnv).toBeTruthy();
     writeFileSync(kinded, sessionModule.contribute(decl, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
@@ -140,7 +140,7 @@ describe("만든 세션 스크립트", () => {
     expect(JSON.parse(r.out).hookSpecificOutput.additionalContext).toContain("열린 제안 1개예요");
     got.length = 0;
     await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" });
-    expect(got.some((g) => g.url.includes(DNA_INBOX))).toBe(false);
+    expect(got.some((g) => g.url.includes(NEURON_INBOX))).toBe(false);
   });
   it("start: 세션 프로젝트가 이 자리가 아니면 이 자리의 메모리·알림을 싣지 않는다(저장소 둘이 붙은 스레드, 도식 8a)", async () => {
     const env = { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" };
@@ -280,7 +280,7 @@ describe("만든 세션 스크립트", () => {
     expect(JSON.parse(keysOnly.out).hookSpecificOutput.additionalContext).toContain("KEY_SVC에 둔다고 했는데 비었어요");
   });
   it("키 없음: 키가 환경에 없어도 인증 없이 보내 네트워크 시크릿(프록시)이 붙인 인증으로 읽는다", async () => {
-    const read: DnaConfig = { ...base, session: { memory: { doc: DOC } } };
+    const read: NeuronConfig = { ...base, session: { memory: { doc: DOC } } };
     const proxied = join(dir, "proxied.mjs");
     const made = sessionModule.contribute(read, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON);
     const withProxy = made.replace(/\{ authorization: "Bearer " \+ at\.key \} : \{\}/, '{ authorization: "Bearer " + at.key } : { "x-proxy": "on" }'); // 원천 길(기본 원천의 보내기)이 키 없이 보낼 때 프록시가 머리를 붙인다
@@ -303,7 +303,7 @@ describe("만든 세션 스크립트", () => {
     expect(ctx).toContain("다른 연결로 돌아 읽지 않아요");
   });
   it("원천 머리: 키 없이 도는데 원천 문서가 401이면 네트워크 시크릿에 그 머리를 더하라고 한 줄 넣고, 키가 있으면 묻지 않는다", async () => {
-    const probed: DnaConfig = { ...base, intent: { ...base.intent!, docs: [{ topic: "rules", doc: PROBE }] }, session: { brief: { path: "/agent/brief" } } };
+    const probed: NeuronConfig = { ...base, intent: { ...base.intent!, docs: [{ topic: "rules", doc: PROBE }] }, session: { brief: { path: "/agent/brief" } } };
     const file = join(dir, "probe.mjs");
     writeFileSync(file, sessionModule.contribute(probed, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
     const go = (env: Record<string, string>) => new Promise<string>((done) => {
@@ -358,7 +358,7 @@ describe("만든 세션 스크립트", () => {
     const proxy = createServer((req, res) => { inner.emit("request", req, res); }).on("connect", (req, sock) => { expect(req.url).toBe("docs.invalid:80"); sock.write("HTTP/1.1 200 Connection Established\r\n\r\n"); inner.emit("connection", sock); });
     await new Promise<void>((r) => proxy.listen(0, "127.0.0.1", r));
     const at = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
-    const read: DnaConfig = { ...base, session: { memory: { doc: DOC } } };
+    const read: NeuronConfig = { ...base, session: { memory: { doc: DOC } } };
     const viaProxy = join(dir, "via-proxy.mjs");
     writeFileSync(viaProxy, sessionModule.contribute(read, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
     const p = spawn(process.execPath, [viaProxy, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: "http://docs.invalid", HTTPS_PROXY: at, HTTP_PROXY: at }, stdio: ["ignore", "pipe", "pipe"] });

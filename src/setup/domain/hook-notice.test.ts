@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { checkHookItem, drawHookItems } from "./hook-items";
 import { approvalsWanted, askRecordId, NOTICE_ITEMS } from "./hook-notice";
 import { noticeHookApprovals } from "../use-cases/hook-notice";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 
 const SHA = "a".repeat(64);
 const cmd = (id: string) => ({ id, kind: "hook", body: { moment: "stop", call: { command: "x.sh" }, pin: { "x.sh": SHA }, onFail: "open", mayBlock: true } });
@@ -24,7 +24,7 @@ describe("부탁할 항목", () => {
     expect(checkHookItem("n", { ...notice.body, when: "intent" })).toMatchObject({ ok: false });
     const r = checkHookItem(notice.id, notice.body);
     expect(r.ok).toBe(true);
-    expect(drawHookItems([...NOTICE_ITEMS], {} as DnaConfig, { pathRules: 0, workTool: false, phone: true }, []).drawn).toEqual([]);
+    expect(drawHookItems([...NOTICE_ITEMS], {} as NeuronConfig, { pathRules: 0, workTool: false, phone: true }, []).drawn).toEqual([]);
   });
 });
 

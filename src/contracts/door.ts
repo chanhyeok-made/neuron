@@ -5,8 +5,8 @@
  * 문의 길은 그 층 폴더 안의 .ts 파일이다: entry는 기본 내보내기로 입구(CliEntry)를, config는 선언 파일의 문(defineConfig)을 낸다
  * @intent principle:data.fail-loudly@1 principle:meta.layers@4 rule:dna.abstract-first@1 principle:meta.one-source@3
  */
-import { DNA_PACKAGE } from "./dna-package";
-import { PRODUCT } from "./dna-package";
+import { NEURON_PACKAGE } from "./neuron-package";
+import { PRODUCT } from "./neuron-package";
 
 /** 층 표의 door 칸: 명령의 입구 모듈(기본 내보내기 CliEntry)과 선언 파일의 문 모듈(defineConfig) */
 export type DoorDecl = { readonly entry: string; readonly config: string };
@@ -18,7 +18,7 @@ export type DoorPick = { readonly ok: true; readonly from: string | null; readon
 /** 보기 문: 틀만 받은 트리(층 표 없음)가 도는 문. 조직 값을 주지 않은 상태(입구 기본값 null)로 열고, 싱크·원천은 준 것에만 닿는다 */
 export const EXAMPLE_DOOR: DoorDecl = { entry: "src/example/entry.ts", config: "src/example/index.ts" };
 /** 문이 고른 것을 사람이 읽는 한 줄로 명령(cli)에 넘기는 자리(전역 하나): 점검(selftest)이 맨 앞에 보인다 */
-export const DOOR_PICKED_SLOT = `${DNA_PACKAGE}.door-picked`;
+export const DOOR_PICKED_SLOT = `${NEURON_PACKAGE}.door-picked`;
 
 const layerDir = (path: string) => path.replace(/\/frame\.json$/, "/");
 const doorPathOk = (dir: string, p: unknown): p is string =>

@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import { cloudSetupText } from "./cloud-boot";
 import { requirementsOf } from "../compose";
 import { ORG } from "../../contracts/org";
@@ -16,10 +16,10 @@ import { workToolOf } from "../modules/worklog";
 import { cloudEnvOf as fromRequirements, cloudEnvText, deviceEnvText } from "./places";
 
 /** 선언 → 켠 기능의 requires → 클라우드 칸(dna env와 같은 길) */
-const cloudEnvOf = (c: DnaConfig) => fromRequirements(requirementsOf(c), gzip64, HARNESS_SCRIPTS);
+const cloudEnvOf = (c: NeuronConfig) => fromRequirements(requirementsOf(c), gzip64, HARNESS_SCRIPTS);
 
-const base = { project: { name: "demo" } } as unknown as DnaConfig;
-const withSource = { ...base, intent: { dir: "intents", docs: [], source: { origin: "https://docs.example", docPath: "/d/{id}", header: "x-docs-key", keyEnv: "DOCS_KEY" } }, metrics: {} } as unknown as DnaConfig;
+const base = { project: { name: "demo" } } as unknown as NeuronConfig;
+const withSource = { ...base, intent: { dir: "intents", docs: [], source: { origin: "https://docs.example", docPath: "/d/{id}", header: "x-docs-key", keyEnv: "DOCS_KEY" } }, metrics: {} } as unknown as NeuronConfig;
 /** 이 판 조직 값이 고른 것: 기본 원천 종류의 키 이름(금고 항목)과 재기 호스트 */
 const VAULT = keyNameOf(undefined, "demo")!;
 const METRICS_HOST = new URL(ORG.metrics!.host).host;
@@ -44,10 +44,10 @@ describe("사본 자리: 클라우드 환경", () => {
     expect(t).toContain("  DNA_PROJECT(선택): ");
   });
   it("작업 기록의 도구 역할은 기기 몫이라 클라우드 환경 칸에 없다(클라우드는 접었고, 꽂는 법은 세션 생성기 몫)", () => {
-    expect(cloudEnvOf({ ...withSource, worklog: {} } as DnaConfig).tools).toEqual([]);
+    expect(cloudEnvOf({ ...withSource, worklog: {} } as NeuronConfig).tools).toEqual([]);
   });
   it("기기 글은 자리마다 prepare·install-hooks 한 줄(Codex 훅 믿기 허락)과 기기에 둘 비밀·도구를 적는다", () => {
-    const t = deviceEnvText(requirementsOf({ ...withSource, worklog: {} } as DnaConfig));
+    const t = deviceEnvText(requirementsOf({ ...withSource, worklog: {} } as NeuronConfig));
     expect(t).toContain("node .neuron/neuron.mjs prepare && node .neuron/agent.mjs install-hooks");
     expect(t).toContain("  DNA_NPM_TOKEN: 셸 환경(~/.zshenv 등) = {{vault:dna-npm-read}}");
     expect(t).toContain(`  도구 역할 ${workToolOf(withSource)}: 세션 생성기가 꽂아요`);

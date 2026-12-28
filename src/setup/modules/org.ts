@@ -12,12 +12,12 @@
  * 주인 지도(제품 표)는 src/directory가 정하고 여기는 찾는 명령만 가리킨다. 늘 싣는 글이라 꼭 필요한 것만 짧게(meta.lean-context)
  * @intent concept:product@2 principle:meta.lean-context@2 principle:meta.one-project@3 principle:meta.one-source@3
  */
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { lineQuestion } from "../../contracts/framework-line";
 import { type Org, ORG } from "../../contracts/org";
-import type { DnaConfig } from "../domain/config";
-import type { DnaModule } from "../domain/module";
-import { PRODUCT } from "../../contracts/dna-package";
+import type { NeuronConfig } from "../domain/config";
+import type { NeuronModule } from "../domain/module";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /**
  * 선언이 켠 기능 가운데 조직 값이 비운 칸(재기 싱크·레지스트리)에 기대는 것(순수): 틀린 곳마다 한 줄. 비면 맞다.
@@ -25,7 +25,7 @@ import { PRODUCT } from "../../contracts/dna-package";
  * 지어낸 값이나 남의 조직 값으로 조용히 돌지 않게(principle:data.fail-loudly). phone은 선언이 켜는 기능이 없어 여기 없다(dna 저장소의 받는 번호 올리기만 읽는다).
  * @intent principle:data.fail-loudly@1
  */
-export function orgGaps(c: DnaConfig, org: Pick<Org, "metrics" | "registry"> = ORG): string[] {
+export function orgGaps(c: NeuronConfig, org: Pick<Org, "metrics" | "registry"> = ORG): string[] {
   const out: string[] = [];
   // CI는 dna 꾸러미를 레지스트리에서 받는다(받은 꾸러미 폴더가 없다): 레지스트리가 없는 조직의 CI는 dna를 받지 못해 빨갛다
   if (c.ci?.check && !org.registry) out.push(`선언이 ci.check(CI의 검사)를 켰는데 조직 값에 registry(${PRODUCT} 꾸러미를 받는 곳)가 없어요: CI는 ${PRODUCT}을 레지스트리에서 받아요. 선언에서 ci.check를 빼거나 조직 값에 registry를 줘요`);
@@ -43,7 +43,7 @@ export function orgLines(org: Pick<Org, "ways" | "phone" | "people"> = ORG): str
     ...(org.ways ?? []).map((w) => `- ${w}`),
     ...(org.phone ? [
       `- 막히면 이 차례로 가요: 내 제품이면 끝까지(세션 도구에 없으면 내 제품에 도구를 더하는 것까지) → 남의 제품이면 주인에게 직접(무엇·왜·끝난 기준) → 주인을 모르거나 주인끼리 안 맞으면 조정(${org.people.coordinator}) → 사람 계정으로만 되는 손일은 비서(\`owner 비서\`)에게 먼저(무엇·왜·끝난 기준) → 사람에게는 허락·결정과 비서도 못 하는 손일만.`,
-      `- 주인 찾기: \`${DNA_CLI} owner <말>\`. 나온 번호를 전화기 \`send\`의 \`to\`에 넣어요. 내 번호를 넣으면 내가 맡은 것과 기대 역할이 나와요.`,
+      `- 주인 찾기: \`${NEURON_CLI} owner <말>\`. 나온 번호를 전화기 \`send\`의 \`to\`에 넣어요. 내 번호를 넣으면 내가 맡은 것과 기대 역할이 나와요.`,
       "- 맡길 때는 풀이 말고 문제와 끝난 기준을 적어요. 어떻게 지을지는 받는 주인이 정해요.",
       `- 다른 제품이 쓰는 길·계약을 더하거나 바꿀 때는 합치기 전에 지금과 바뀐 뒤의 모양을 그 제품의 주인(\`owner\`로 찾기)과 조정에게 ask로 먼저 보여 주고 답을 받아 합쳐요. 받은 답은 그 PR이 계약 파일에 낸 바꿈이 그대로인 동안 유효해요(머리가 바뀌거나 main을 받아도). 그 바꿈이 달라지면 다시 받아요. 보는 쪽은 다섯을 물어요: 두 번째로 쓰는 쪽이 와도 이 코드를 안 고치나, 계약에 한쪽의 이름·사정이 들어 있나, 새 설정이 보이는 곳에 있나, 막으려는 것을 처음부터 주지 않을 수는 없나, 이것은 ${lineQuestion()}.`,
       "- 전화: 쓰는 법의 정본은 전화기 쪽이에요. 글 종류(kind)와 `need`의 뜻은 `send` 설명, 주제마다의 전문은 `read_guide`(기다리지 않기·깨움은 `phone.waiting`), 깨운 세션이 끝내기 전 남은 일·넘김은 자리가 넣는 깨움 글이에요.",
@@ -53,7 +53,7 @@ export function orgLines(org: Pick<Org, "ways" | "phone" | "people"> = ORG): str
 /** 이 실행의 조직 값으로 지은 줄들 */
 export const ORG_LINES: readonly string[] = orgLines();
 
-export const orgModule: DnaModule = {
+export const orgModule: NeuronModule = {
   id: "org",
   enabled: () => true,
   problems: (c) => orgGaps(c),

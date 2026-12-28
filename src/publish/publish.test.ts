@@ -157,37 +157,37 @@ function twoSources() {
   return { ...base, put, files, show, count, tail };
 }
 const ROOT_V1 = { "README.md": "뿌리 1\n", LICENSE: "apache\n", "app/a.ts": "export const s = 1;\n" };
-const DNA_V1 = { "dna/package.json": "{}\n", "dna/src/x.ts": "export const x = 1;\n" };
+const NEURON_V1 = { "dna/package.json": "{}\n", "dna/src/x.ts": "export const x = 1;\n" };
 
 describe("원본 둘이 한 대상의 폴더를 나눠 넣기", { timeout: 60_000 }, () => {
   it("빈 bare 저장소에 dna와 뿌리를 번갈아 넣으면 폴더가 서로를 지우지 않고 한 기록에 쌓이며, 꼬리에 원본마다 세 줄이 실린다", () => {
     const t = twoSources();
-    expect(t.put("dna", DNA_V1, { source: t.A })).toMatchObject({ ok: true, kind: "first" });
+    expect(t.put("dna", NEURON_V1, { source: t.A })).toMatchObject({ ok: true, kind: "first" });
     expect(t.files()).toEqual(["dna/package.json", "dna/src/x.ts"]);
     expect(t.put("base", ROOT_V1, { source: t.A })).toMatchObject({ ok: true, kind: "next" });
     expect(t.files()).toEqual(["LICENSE", "README.md", "app/a.ts", "dna/package.json", "dna/src/x.ts"]);
-    expect(t.put("dna", { ...DNA_V1, "dna/src/x.ts": "export const x = 2;\n" }, { source: t.B })).toMatchObject({ ok: true, kind: "next" });
+    expect(t.put("dna", { ...NEURON_V1, "dna/src/x.ts": "export const x = 2;\n" }, { source: t.B })).toMatchObject({ ok: true, kind: "next" });
     expect(t.put("base", { ...ROOT_V1, "README.md": "뿌리 2\n" }, { source: t.B })).toMatchObject({ ok: true, kind: "next" });
     expect(t.files()).toEqual(["LICENSE", "README.md", "app/a.ts", "dna/package.json", "dna/src/x.ts"]);
     expect([t.show("dna/src/x.ts"), t.show("README.md")]).toEqual(["export const x = 2;", "뿌리 2"]);
     expect(t.count()).toBe(4);
     expect(git(["--git-dir", t.target, "rev-list", "--max-parents=0", "main"]).split("\n")).toHaveLength(1);
-    const dnaTree = git(["--git-dir", t.target, "rev-parse", "main:dna"]);
+    const neuronTree = git(["--git-dir", t.target, "rev-parse", "main:dna"]);
     expect(t.tail().map(([k, v]) => `${k}: ${v.replace(/ [0-9a-f]{40}$/, (m) => (m.trim() === t.B ? " B" : " <트리>"))}`)).toEqual([
       "Source-Commit: base B", "Source-Tree: base <트리>", "Source-Paths: base .",
       "Source-Commit: dna B", "Source-Tree: dna <트리>", "Source-Paths: dna dna",
     ]);
     // dna의 Source-Tree는 맨 위 dna 항목 하나만 담은 트리다
-    const dnaLine = t.tail().find(([k, v]) => k === "Source-Tree" && v.startsWith("dna "))![1].split(" ")[1]!;
-    expect(execFileSync("git", ["--git-dir", t.target, "mktree"], { input: `040000 tree ${dnaTree}\tdna\n`, encoding: "utf8" }).trim()).toBe(dnaLine);
+    const neuronLine = t.tail().find(([k, v]) => k === "Source-Tree" && v.startsWith("dna "))![1].split(" ")[1]!;
+    expect(execFileSync("git", ["--git-dir", t.target, "mktree"], { input: `040000 tree ${neuronTree}\tdna\n`, encoding: "utf8" }).trim()).toBe(neuronLine);
     // 내 길이 같으면 넣지 않는다(원본 커밋이 바뀌어도)
-    expect(t.put("dna", { ...DNA_V1, "dna/src/x.ts": "export const x = 2;\n" }, { source: t.B })).toMatchObject({ ok: true, kind: "same" });
+    expect(t.put("dna", { ...NEURON_V1, "dna/src/x.ts": "export const x = 2;\n" }, { source: t.B })).toMatchObject({ ok: true, kind: "same" });
     expect(t.count()).toBe(4);
   });
 
   it("손 바뀜은 내 길에서만 본다: 남의 폴더가 손으로 바뀌어도 넣고, 내 폴더가 바뀌면 거절한다. 원본이 뒤로 가도 거절한다", () => {
     const t = twoSources();
-    t.put("dna", DNA_V1, { source: t.A });
+    t.put("dna", NEURON_V1, { source: t.A });
     t.put("base", ROOT_V1, { source: t.A });
     // 손이 dna/를 고치되 꼬리를 그대로 옮긴 커밋(꼬리만 보면 기계 커밋)
     const hand = join(t.root, "hand");
@@ -197,7 +197,7 @@ describe("원본 둘이 한 대상의 폴더를 나눠 넣기", { timeout: 60_00
     git(["-c", "user.name=h", "-c", "user.email=h@x", "commit", "-q", "-m", git(["log", "-1", "--format=%B"], hand)], hand);
     git(["push", "-q", "origin", "main"], hand);
     expect(t.put("base", { ...ROOT_V1, "README.md": "뿌리 2\n" }, { source: t.B })).toMatchObject({ ok: true, kind: "next" });
-    const r = t.put("dna", { ...DNA_V1, "dna/src/x.ts": "export const x = 3;\n" }, { source: t.B });
+    const r = t.put("dna", { ...NEURON_V1, "dna/src/x.ts": "export const x = 3;\n" }, { source: t.B });
     expect(r).toMatchObject({ ok: false, kind: "refused" });
     expect(!r.ok && r.error).toContain("dna의 길(dna)");
     expect(t.show("dna/src/x.ts")).toBe("손");
@@ -214,14 +214,14 @@ describe("원본 둘이 한 대상의 폴더를 나눠 넣기", { timeout: 60_00
 
   it("남의 길과 겹치면 실패한다: 같은 이름 길, 나머지 둘, 뿌리의 꺼낸 나무에 dna/, 맡지 않은 길, 남의 나머지에 이미 있는 길", () => {
     const t = twoSources();
-    t.put("dna", DNA_V1, { source: t.A });
+    t.put("dna", NEURON_V1, { source: t.A });
     t.put("base", ROOT_V1, { source: t.A });
     const fails = [
       t.put("base", { ...ROOT_V1, "dna/y.ts": "x\n" }, { source: t.B }),
       t.put("base", { "dna/package.json": "{}\n" }, { source: t.B, own: ["dna"] }),
-      t.put("dna", { ...DNA_V1, "x.md": "x\n" }, { source: t.B, own: ["dna", "."] }),
-      t.put("dna", { ...DNA_V1, "app/b.ts": "x\n" }, { source: t.B }),
-      t.put("dna", { ...DNA_V1, "README.md": "x\n" }, { source: t.B, own: ["dna", "README.md"] }),
+      t.put("dna", { ...NEURON_V1, "x.md": "x\n" }, { source: t.B, own: ["dna", "."] }),
+      t.put("dna", { ...NEURON_V1, "app/b.ts": "x\n" }, { source: t.B }),
+      t.put("dna", { ...NEURON_V1, "README.md": "x\n" }, { source: t.B, own: ["dna", "README.md"] }),
       t.put("dna", { "dna/a": "x\n" }, { source: t.B, own: ["dna/src"] }),
     ];
     expect(fails.map((r) => (r.ok ? r.kind : r.kind))).toEqual(["failed", "failed", "failed", "failed", "failed", "failed"]);
@@ -235,7 +235,7 @@ describe("원본 둘이 한 대상의 폴더를 나눠 넣기", { timeout: 60_00
   it("그새 다른 원본의 기계 커밋이 앞서 나가면 새 머리 위에 다시 짜서 둘 다 남는다", () => {
     const t = twoSources();
     t.put("base", ROOT_V1, { source: t.A });
-    const r = t.put("dna", DNA_V1, { source: t.A }, () => { t.put("base", { ...ROOT_V1, "README.md": "그새\n" }, { source: t.B }); });
+    const r = t.put("dna", NEURON_V1, { source: t.A }, () => { t.put("base", { ...ROOT_V1, "README.md": "그새\n" }, { source: t.B }); });
     expect(r).toMatchObject({ ok: true, kind: "next", rebuilt: 1 });
     expect([t.show("README.md"), t.files().includes("dna/src/x.ts")]).toEqual(["그새", true]);
     expect(t.count()).toBe(3);
@@ -247,9 +247,9 @@ describe("원본 둘이 한 대상의 폴더를 나눠 넣기", { timeout: 60_00
     writeFileSync(join(old.tree, "src", "a.ts"), "export const a = 9;\n");
     expect(old.run({ source: old.B, sourceName: "dna", own: ["."] })).toMatchObject({ ok: false, kind: "failed" });
     const t = twoSources();
-    t.put("dna", DNA_V1, { source: t.A });
+    t.put("dna", NEURON_V1, { source: t.A });
     expect(t.run({ source: t.B })).toMatchObject({ ok: false, kind: "failed" });
-    expect(t.put("dna", DNA_V1, { source: t.B, sourceName: "Bad Name" })).toMatchObject({ ok: false, kind: "failed" });
+    expect(t.put("dna", NEURON_V1, { source: t.B, sourceName: "Bad Name" })).toMatchObject({ ok: false, kind: "failed" });
   });
 
   it("꼬리가 다시 읽지 못할 길(빈칸·쉼표)은 넣기 전에 실패하고, 넣을 수 있는 길은 다음 넣기에서 다시 읽힌다", () => {

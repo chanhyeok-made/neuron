@@ -6,14 +6,14 @@
  */
 import type { ToolSpec } from "../../contracts/tool";
 import { compose } from "../compose";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { planEdits } from "../domain/edit";
 import { unreadable } from "../domain/facts";
 import { compareJudgeTables, compareToolHooks, JUDGE_ITEMS, judgeTableOfItems, type JudgeTableDiff, type ToolHookDiff } from "../domain/hook-items";
 import { worklogPackOf } from "../modules/worklog";
 import { type JudgeId, judgeNeeds, JUDGES } from "../domain/judges";
 import type { Hook } from "../domain/setup";
-import type { DnaModule } from "../domain/module";
+import type { NeuronModule } from "../domain/module";
 import { judgeMadeOf, MODULES } from "../modules";
 import type { DocSource, Ports } from "../ports";
 import { gatherFacts } from "./facts";
@@ -32,7 +32,7 @@ export type RenderDiff =
  */
 export type Drawn = { files: ReadonlyMap<string, string>; judges: ReadonlyMap<JudgeId, readonly string[]>; hookItems?: JudgeTableDiff };
 /** 순수: 자리와 서버(POST /v1/renders)가 같은 함수로 그린다(principle:code.one-implementation) */
-export function drawn(c: DnaConfig, facts: Parameters<typeof compose>[1], d: Draw = { modules: MODULES }): Drawn {
+export function drawn(c: NeuronConfig, facts: Parameters<typeof compose>[1], d: Draw = { modules: MODULES }): Drawn {
   const made = compose(c, facts, d.modules, d.agents);
   const files = new Map(planEdits(made.edits, () => null, null).filter((ch) => ch.kind !== "delete").map((ch) => [ch.path, ch.text]));
   const line = (h: Hook) => `${h.event} ${h.run}${h.async ? " async" : ""}${h.timeoutSec ? ` ${h.timeoutSec}s` : ""}`;
@@ -60,7 +60,7 @@ export function lineDiff(path: string, now: string, neuron: string): FileDiff {
 }
 
 /** 그리는 것: 모듈과 하네스 어댑터(기본은 조립의 것, 시험은 작은 것) */
-export type Draw = { modules: readonly DnaModule[]; agents?: Parameters<typeof compose>[3] };
+export type Draw = { modules: readonly NeuronModule[]; agents?: Parameters<typeof compose>[3] };
 
 /**
  * neuron 길의 원천: 문서 읽기(read·stamps)만 neuron에서, 키 사실(키 모습·남은 날·이름·고칠 수 있나·놓인 공간)은 지금 원천 키에서.
@@ -76,7 +76,7 @@ export function neuronPath(now: DocSource | null, neuron: DocSource): DocSource 
 /** neuron 항목 읽기(걸음 6c 도구 훅 나란히): 주면 도구 묶음 훅을 neuron의 종류 hook 항목과 견준다 */
 export type NeuronItems = () => Promise<readonly { id: string; kind: string; body: unknown }[]>;
 
-export async function renderDiff(c: DnaConfig, p: Ports, neuron: DocSource, tools: readonly ToolSpec[] = [], d: Draw = { modules: MODULES }, items?: NeuronItems): Promise<RenderDiff> {
+export async function renderDiff(c: NeuronConfig, p: Ports, neuron: DocSource, tools: readonly ToolSpec[] = [], d: Draw = { modules: MODULES }, items?: NeuronItems): Promise<RenderDiff> {
   const [fNow, fNeuron] = await Promise.all([gatherFacts(c, p, d.modules, tools), gatherFacts(c, { ...p, docs: (s) => neuronPath(p.docs(s), neuron) }, d.modules, tools)]);
   const unreadNow = unreadable(fNow), unreadNeuron = unreadable(fNeuron);
   if (unreadNow.length || unreadNeuron.length) return { ok: false, unreadNow, unreadNeuron };

@@ -7,7 +7,7 @@
  */
 import type { ProjectRecord } from "../../contracts/project";
 import type { PartId } from "../../contracts/source";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 남이 읽어도 되는 부분(규칙 쪽) */
 export const SHARED_PARTS: readonly PartId[] = ["rules", "principles", "context", "spec"];

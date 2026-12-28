@@ -6,11 +6,11 @@
  */
 import type { Moment, Need } from "../../contracts/harness";
 import type { Finding, Layer } from "../../contracts/layer";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import type { Hook } from "./setup";
 
 /** 판정 하나: 무엇을 지키나, 언제 켜지나(선언·만든 설정에서), 꼭 붙어야 할 때 */
-type JudgeDef = { say: string; on(c: DnaConfig, made: JudgeMade): boolean; moments: readonly Moment[] };
+type JudgeDef = { say: string; on(c: NeuronConfig, made: JudgeMade): boolean; moments: readonly Moment[] };
 /**
  * 판정이 켜지는지 보는 데 쓰는 만든 설정(경로 규칙이 있나 등). workTool: 원천에 작업 문서를 쓰는 도구가 붙나(원천 종류가 정한다, 작업 기록 모듈이 안다).
  * 없으면 작업 기록·작업 문서 신호 판정은 켜지지 않는다: 지킬 도구가 없다(파일 원천)
@@ -26,7 +26,7 @@ export type JudgeMade = {
  * 판정 목록(한 곳). 모듈이 낸 훅은 이 id 가운데 하나를 judge로 단다. 세우기(실행기 준비) 훅처럼 판정이 아닌 훅은 judge가 없다
  */
 /** 하네스 입구(agent 모듈)가 켜져 있나: 남의 자리·경로 규칙 판정은 그 입구의 훅이다. 턴 끝 시험 판정(turn-end)은 걷었다: 고칠 때 닿는 시험을 알리기만 하고 막음은 검사 바닥과 CI가 한다(domain/guard) */
-const entry = (c: DnaConfig) => !!c.intent;
+const entry = (c: NeuronConfig) => !!c.intent;
 
 export const JUDGES = {
   // 끝낼 때는 이 세션이 묶지 않고 더한 사실을 한 번 접게 한다(색인이 물금을 넘었을 때만, 전화 대화 d3cd1214e36d9cdc961c)
@@ -52,7 +52,7 @@ export type JudgeNeed = { judge: JudgeId; moments: readonly Moment[] };
 export type JudgeSeen = readonly { harness: string; provides: readonly Need[] }[];
 
 /** 요구(순수): 선언과 만든 설정으로 켜진 판정 */
-export function judgeNeeds(x: { config: DnaConfig; made: JudgeMade }): JudgeNeed[] {
+export function judgeNeeds(x: { config: NeuronConfig; made: JudgeMade }): JudgeNeed[] {
   return (Object.entries(JUDGES) as [JudgeId, JudgeDef][]).filter(([, d]) => d.on(x.config, x.made)).map(([judge, d]) => ({ judge, moments: d.moments }));
 }
 
@@ -77,7 +77,7 @@ export function compareJudges(need: readonly JudgeNeed[], hooks: readonly Hook[]
 }
 
 /** 4층(훅 판정): 요구는 켠 판정, 만들기는 모듈이 낸 훅(그대로), 보기는 하네스가 줄 수 있는 사실 */
-export const HOOKS_LAYER: Layer<{ config: DnaConfig; made: JudgeMade; hooks: readonly Hook[] }, JudgeNeed[], readonly Hook[], JudgeSeen> = {
+export const HOOKS_LAYER: Layer<{ config: NeuronConfig; made: JudgeMade; hooks: readonly Hook[] }, JudgeNeed[], readonly Hook[], JudgeSeen> = {
   id: "hooks",
   requires: judgeNeeds,
   build: (x) => x.hooks,

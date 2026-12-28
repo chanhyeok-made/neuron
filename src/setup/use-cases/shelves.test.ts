@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { Bundle, ProjectRecord, ProjectStore } from "../../contracts/project";
 import type { FoundPart, SourceStore } from "../../contracts/source";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { MEMORY_FIELDS, MEMORY_STATES } from "../../contracts/memory";
 import { changeReceives, newShelf, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./shelves";
 
@@ -15,7 +15,7 @@ const me: ProjectRecord = { id: "P", name: "helper", home: "H-P" };
 const list = (ps: ProjectRecord[], bundles?: Bundle[]): ProjectStore => ({ byHome: async () => ({ ok: true, project: null }), all: async () => ({ ok: true, projects: ps, ...(bundles ? { bundles } : {}) }) }) as unknown as ProjectStore;
 const parts: FoundPart[] = [{ part: "rules", ref: "R", topic: "rules" }, { part: "context", ref: "C", topic: "context" }, { part: "memory", ref: "M", topic: "memory" }, { part: "changelog", ref: "L", topic: "changelog" }] as FoundPart[];
 const storeOf = (ok: boolean) => () => ({ parts: async () => (ok ? { ok: true, parts, loose: [] } : { ok: false, error: "404" }) }) as unknown as SourceStore;
-const config = { project: { name: "helper", id: "P" }, intent: { source: { kind: "x", origin: "o" }, home: "H-P", docs: [{ topic: "own", doc: "O" }], owns: ["own", "meta"], changelog: "OL", dir: "intents" } } as unknown as DnaConfig;
+const config = { project: { name: "helper", id: "P" }, intent: { source: { kind: "x", origin: "o" }, home: "H-P", docs: [{ topic: "own", doc: "O" }], owns: ["own", "meta"], changelog: "OL", dir: "intents" } } as unknown as NeuronConfig;
 
 describe("withShelves", () => {
   it("받는 줄이 없거나 이 세션 번호의 줄이 아니면 선언 그대로(같은 객체)", async () => {
@@ -54,7 +54,7 @@ describe("withShelves 묶음", () => {
     const you: ProjectRecord = { id: "Q", name: "other", home: "H-Q", bundles: [{ bundle: B }] };
     const mine = { ...me, bundles: [{ bundle: B }] };
     const a = await withShelves(list([mine, you, shelf], [bundle]), storeOf(true), config, undefined);
-    const b = await withShelves(list([mine, you, shelf], [bundle]), storeOf(true), { ...config, project: { name: "other", id: "Q" } } as DnaConfig, undefined);
+    const b = await withShelves(list([mine, you, shelf], [bundle]), storeOf(true), { ...config, project: { name: "other", id: "Q" } } as NeuronConfig, undefined);
     expect(a.problems).toEqual([]);
     expect(a.config.intent!.excludes).toEqual([{ id: "rule:org.a", why: "x" }]);
     expect(a.config.intent!.shelves!.map((x) => x.lines)).toEqual([[{ shelf: S, depth: "index" }]]);

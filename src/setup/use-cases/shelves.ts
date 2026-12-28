@@ -8,8 +8,8 @@
 import { liveMemory, memoryDate, MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX, type MemoryRow } from "../../contracts/memory";
 import type { Bundle, BundleUse, ProjectRecord, ProjectStore, Receive, RuleExclude } from "../../contracts/project";
 import type { Result } from "../../contracts/source";
-import { DNA_CLI } from "../../contracts/cli-name";
-import type { DnaConfig, IntentShelf } from "../domain/config";
+import { NEURON_CLI } from "../../contracts/cli-name";
+import type { NeuronConfig, IntentShelf } from "../domain/config";
 import { projectFromParts, withProjectParts } from "../domain/project-pack";
 import { REKEY_WAY } from "../domain/key-shape";
 import { bundledLines, changedReceives } from "../domain/receives";
@@ -18,7 +18,7 @@ import { projectAsked } from "../domain/shared-rules";
 import type { SourceStore } from "../domain/source-schema";
 import { conditionsOf } from "../../intent/format";
 import { enablePart } from "./init";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 선반의 부분 사본 이름: 선반 행 id 앞 8자를 붙여 이 프로젝트의 사본과 겹치지 않게 한다 */
 export const shelfTopic = (shelf: string, topic: string) => `shelf-${shelf.slice(0, 8).toLowerCase()}-${topic}`;
@@ -26,7 +26,7 @@ export const shelfTopic = (shelf: string, topic: string) => `shelf-${shelf.slice
 /**
  * fatal: 이 자리를 세우지 않는다(세션 설정의 프로젝트가 선반). problems: 알리고 그 선반 없이 세운다(목록·키를 못 읽음, 틀린 칸)
  */
-export async function withShelves(projects: ProjectStore | null, storeOf: (home: string) => SourceStore | null, c: DnaConfig, number: string | undefined): Promise<{ config: DnaConfig; problems: string[]; fatal?: string }> {
+export async function withShelves(projects: ProjectStore | null, storeOf: (home: string) => SourceStore | null, c: NeuronConfig, number: string | undefined): Promise<{ config: NeuronConfig; problems: string[]; fatal?: string }> {
   const id = c.project.id;
   if (!c.intent || !id || !projects?.all) return { config: c, problems: [] };
   const all = await projects.all();
@@ -64,7 +64,7 @@ export const SHELF_PARTS = ["rules", "context", "memory", "changelog", "vocab"] 
 /** 목록에서 선반 하나(id나 이름). 선반이 아니면 짐작해 쓰지 않는다 */
 export function shelfAsked(all: readonly ProjectRecord[], ask: string): { ok: true; shelf: ProjectRecord } | { ok: false; error: string } {
   const s = projectAsked(all, ask);
-  if (!s) return { ok: false, error: `프로젝트 목록에 선반 "${ask}"가 없어요(\`${DNA_CLI} shelf\`로 선반 목록을 봐요)` };
+  if (!s) return { ok: false, error: `프로젝트 목록에 선반 "${ask}"가 없어요(\`${NEURON_CLI} shelf\`로 선반 목록을 봐요)` };
   if (s.kind !== "shelf") return { ok: false, error: `${s.name}(${s.id})는 선반이 아니라 프로젝트예요: 선반만 줘요` };
   return { ok: true, shelf: s };
 }
@@ -146,7 +146,7 @@ export async function changeReceives(p: { projects: ProjectStore }, callerId: st
 /** 아직 목록에 없는 묶음의 자리 id(판정에만 쓰고 쓰기 전에 받은 행 id로 바꾼다) */
 const NEW_BUNDLE = "new-bundle-pending";
 
-type I = NonNullable<DnaConfig["intent"]>;
+type I = NonNullable<NeuronConfig["intent"]>;
 
 /**
  * 선반의 의도 선언(순수, intent add|edit|retire --shelf): 이 자리 원천 설정에 선반의 부분만 얹는다. 이 프로젝트의 의도 문서·주인인 전역 문서는 빼서
@@ -155,8 +155,8 @@ type I = NonNullable<DnaConfig["intent"]>;
 export function shelfIntent(i: I, shelf: Pick<ProjectRecord, "id" | "name" | "home">, parts: Parameters<typeof projectFromParts>[0]): { ok: true; intent: I } | { ok: false; error: string } {
   const pack = projectFromParts(parts);
   if (pack.problems.length) return { ok: false, error: `선반 ${shelf.name}: ${pack.problems.join("; ")}` };
-  if (!pack.changelog) return { ok: false, error: `선반 ${shelf.name}에 바뀐 기록 부분이 없어요: \`${DNA_CLI} shelf new ${shelf.name}\`를 다시 불러 채워요` };
-  const bare = { project: { name: shelf.name, id: shelf.id }, intent: { ...i, home: shelf.home, docs: [], owns: [], shelves: undefined, changelog: undefined } } as unknown as DnaConfig;
+  if (!pack.changelog) return { ok: false, error: `선반 ${shelf.name}에 바뀐 기록 부분이 없어요: \`${NEURON_CLI} shelf new ${shelf.name}\`를 다시 불러 채워요` };
+  const bare = { project: { name: shelf.name, id: shelf.id }, intent: { ...i, home: shelf.home, docs: [], owns: [], shelves: undefined, changelog: undefined } } as unknown as NeuronConfig;
   return { ok: true, intent: withProjectParts(bare, pack).config.intent! };
 }
 

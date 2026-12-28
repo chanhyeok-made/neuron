@@ -6,9 +6,9 @@ import { cycleFindings, type Finding, findings, impact, mentionFindings, renderI
 import { type LintFinding, lintIntentDoc } from "../../intent/lint";
 import { intentShowOf, readSnapshot } from "../../intent/format";
 import { SHOW_COMMAND } from "../domain/agent-cli";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { pathsOf } from "../domain/context-load";
-import { dnaCopies } from "../domain/copy";
+import { neuronCopies } from "../domain/copy";
 import { declaredLayer, layerFindings } from "../../intent/layers";
 import { docsOf, layerOfTopic, ORG_RULE_DOCS, sourceText } from "../modules/intent";
 import type { Files, Ports } from "../ports";
@@ -19,8 +19,8 @@ type WithShelves = IntentConfig & { shelves?: readonly { docs: readonly { topic:
 function read(c: WithShelves, files: Files) {
   const snapshots = files.list(c.dir).filter((f) => f.endsWith(".md")).map((path) => ({ path, text: files.read(path) ?? "" }));
   const listed = c.code.roots.flatMap((r) => files.list(r));
-  // dna가 만든 사본의 표시는 dna 코드의 것이라 이 저장소의 구현으로 세지 않는다(domain/copy dnaCopies)
-  const copies = dnaCopies(listed, (path) => files.read(path));
+  // dna가 만든 사본의 표시는 dna 코드의 것이라 이 저장소의 구현으로 세지 않는다(domain/copy neuronCopies)
+  const copies = neuronCopies(listed, (path) => files.read(path));
   const code = listed.filter((f) => isCode(c, f) && !copies.has(f)).map((path) => ({ path, text: files.read(path) ?? "" }));
   const { intents, problems } = intentsOf(snapshots);
   // 에이전트가 지키는 규칙: 층이 저장소 규칙인 문서(docs의 layer, 옛 agentRules도 읽는다).
@@ -37,7 +37,7 @@ export type IntentReport = { count: number; problems: string[]; findings: Findin
  * 의도 검사: 표시·판(trace.ts)과 층(layers.ts). unread는 원천을 읽은 쪽(사실)이 넘긴 읽지 못한 문서 id: 있으면 "없는 의도" 판정을 하지 않는다
  * @intent rule:dna.seven-layers@2 principle:data.fail-loudly@1
  */
-export function checkIntents(c: NonNullable<DnaConfig["intent"]>, files: Files, unread: readonly string[] = []): IntentReport {
+export function checkIntents(c: NonNullable<NeuronConfig["intent"]>, files: Files, unread: readonly string[] = []): IntentReport {
   const { intents, problems, marks, byAgents } = read(c, files);
   const missed = docsOf(c).map((d) => d.doc).filter((doc) => unread.includes(doc));
   const topicOf = (file: string) => (file.startsWith(`${c.dir}/`) && file.endsWith(".md") ? file.slice(c.dir.length + 1, -3) : null);
@@ -102,7 +102,7 @@ export function intentImpact(c: IntentConfig, files: Files, id: string): string 
 /**
  * 원천 문서 하나를 지금 읽어 검사한다(원천에서 고친 바로 뒤에). 견줄 것: 이 저장소의 그 문서 사본(지난 판), 다른 사본의 의도
  */
-export async function lintDoc(c: NonNullable<DnaConfig["intent"]>, p: Ports, docId: string): Promise<{ ok: boolean; count: number; findings: LintFinding[]; error?: string }> {
+export async function lintDoc(c: NonNullable<NeuronConfig["intent"]>, p: Ports, docId: string): Promise<{ ok: boolean; count: number; findings: LintFinding[]; error?: string }> {
   const source = p.docs(c.source);
   if (!source) return { ok: false, count: 0, findings: [], error: `원천을 읽을 비밀 ${c.source.keyEnv}가 없어요` };
   const r = await source.read(docId);

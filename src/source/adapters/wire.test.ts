@@ -189,9 +189,9 @@ describe("SQL 원천 길: 입구 스크립트에 옮겨 실은 글만으로 Hran
     const dir = mkdtempSync(join(tmpdir(), prefix));
     return { dir, db: join(dir, "dna.db") };
   };
-  // 진짜 서버로 돌리기: DNA_SQL_LIVE_ORIGIN(·DNA_SQL_LIVE_KEY)을 주면 읽고 쓰기·동시 쓰기는 시험 창구 대신 그 서버(sqld·Turso)에 붙는다(그 DB에 시험 문서가 남는다).
+  // 진짜 서버로 돌리기: NEURON_SQL_LIVE_ORIGIN(·NEURON_SQL_LIVE_KEY)을 주면 읽고 쓰기·동시 쓰기는 시험 창구 대신 그 서버(sqld·Turso)에 붙는다(그 DB에 시험 문서가 남는다).
   // 창구만 꾸밀 수 있는 것(빈 DB·길 옮기기)은 늘 창구로 본다(2026-11-19 sqld 0.24.32에 처음 붙여 봄, 대화 76bf7680a066959c2b71)
-  const LIVE = process.env.DNA_SQL_LIVE_ORIGIN ? { origin: process.env.DNA_SQL_LIVE_ORIGIN, key: process.env.DNA_SQL_LIVE_KEY ?? "" } : null;
+  const LIVE = process.env.NEURON_SQL_LIVE_ORIGIN ? { origin: process.env.NEURON_SQL_LIVE_ORIGIN, key: process.env.NEURON_SQL_LIVE_KEY ?? "" } : null;
   async function gateOf(db: string): Promise<{ at: { where: string; key: string }; close(): Promise<void> }> {
     if (LIVE) return { at: { where: LIVE.origin, key: LIVE.key }, close: async () => {} };
     const g = await hranaGate(db, "tok");

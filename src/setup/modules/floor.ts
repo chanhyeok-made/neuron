@@ -4,13 +4,13 @@
  * @intent principle:meta.check-over-memory@2 principle:meta.lean-context@2
  */
 import { floorProblems } from "../../floor/contract";
-import type { DnaModule } from "../domain/module";
+import type { NeuronModule } from "../domain/module";
 
 import { FLOOR_COMMAND, floorDeclared } from "../domain/floor-door";
 
 export { FLOOR_COMMAND, floorDeclared };
 
-export const floorModule: DnaModule = {
+export const floorModule: NeuronModule = {
   id: "floor",
   enabled: floorDeclared,
   problems: (c) => floorProblems(c.floor),

@@ -7,38 +7,38 @@
  */
 import { assembly, sources } from "../../assembly";
 import { ignoreSessionFiles } from "../domain/session-files";
-import { type DnaConfig, worklogTasks } from "../domain/config";
+import { type NeuronConfig, worklogTasks } from "../domain/config";
 import { productSpaceOf, type Facts } from "../domain/facts";
-import type { Contribution, DnaModule, Need } from "../domain/module";
+import type { Contribution, NeuronModule, Need } from "../domain/module";
 import type { Hook, HookEvent } from "../domain/setup";
 import { ownOf } from "../../contracts/own";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import type { WorklogTool } from "../domain/worklog-tool";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /**
  * 작업 기록 부분이 없는 원천 프로젝트(저장소 없이 세운 자리 등): 할 일·문서 규칙은 없고 작업 문서 신호(docs·docs-stop)만 단다.
  * 신호는 열쇠와 대화(전화기의 대화 환경 변수)만 보는 세션 신호라 작업 기록 부분과 따로 돈다(묶음의 훅 스크립트: 키가 없으면 바로 끝난다). 예전엔 부분이 없으면 묶음을 통째로 안 깔아
  * 조정·인프라 주인 자리에서 문서를 고쳐도 신호가 0이었다(2026-11-16 전화 대화 88808df18635680b1219)
  */
-export const signalsOnly = (c: DnaConfig): boolean => !c.worklog && !!c.intent?.home && !!workToolOf(c);
+export const signalsOnly = (c: NeuronConfig): boolean => !c.worklog && !!c.intent?.home && !!workToolOf(c);
 /**
  * 작업 기록 도구의 역할 이름(원천 종류가 정한다, SourceKind.workTool): 없으면 그 원천에 작업 문서를 쓸 도구가 없어 훅 묶음·키·도구·지시 절을 달지 않는다.
  * 예전엔 원천 종류와 상관없이 작업 기록 훅 묶음과 원천 키 할 일을 내, 파일 원천 조직이 그 구현의 계정 없이 끝낼 수 없었다(대화 76bf7680a066959c2b71 차례 19)
  */
-export const workToolOf = (c: DnaConfig): string | null => sources().workToolOfKind(c.intent?.source.kind);
+export const workToolOf = (c: NeuronConfig): string | null => sources().workToolOfKind(c.intent?.source.kind);
 /** 원천 종류가 단 작업 기록 구현(작업 기록 도구가 없으면 null) */
-const toolOf = (c: DnaConfig): WorklogTool | null => sources().worklogToolOf(c.intent?.source.kind);
+const toolOf = (c: NeuronConfig): WorklogTool | null => sources().worklogToolOf(c.intent?.source.kind);
 /** 세션을 열 때 작업 기록 묶음이 글을 넣는 훅 표의 자리(세션 통로 검사가 읽는다): 작업 기록을 쓰지 않으면 null */
-export const worklogStartHook = (c: DnaConfig): string | null => { const t = c.worklog ? toolOf(c) : null; return t ? `${t.packDir}/${t.startFile}` : null; };
-const packFiles = (c: DnaConfig, t: WorklogTool): readonly string[] => (worklogTasks(c) || signalsOnly(c) ? t.packFiles : [...t.packFiles, ...t.docsPackFiles]);
+export const worklogStartHook = (c: NeuronConfig): string | null => { const t = c.worklog ? toolOf(c) : null; return t ? `${t.packDir}/${t.startFile}` : null; };
+const packFiles = (c: NeuronConfig, t: WorklogTool): readonly string[] => (worklogTasks(c) || signalsOnly(c) ? t.packFiles : [...t.packFiles, ...t.docsPackFiles]);
 /** 작업 기록 묶음의 자리와 파일(걸음 6c 나란히: 도구가 neuron에 낸 훅 항목 가운데 이 묶음의 것을 고른다) */
-export const worklogPackOf = (c: DnaConfig): { by: "worklog"; dir: string; files: readonly string[] } | null => { const t = toolOf(c); return t ? { by: "worklog", dir: t.packDir, files: packFiles(c, t) } : null; };
-const originOf = (c: DnaConfig, t: WorklogTool) => c.worklog?.origin ?? t.origin;
-const packUrl = (c: DnaConfig, t: WorklogTool, f: string) => `${originOf(c, t)}/agent/${f}`;
+export const worklogPackOf = (c: NeuronConfig): { by: "worklog"; dir: string; files: readonly string[] } | null => { const t = toolOf(c); return t ? { by: "worklog", dir: t.packDir, files: packFiles(c, t) } : null; };
+const originOf = (c: NeuronConfig, t: WorklogTool) => c.worklog?.origin ?? t.origin;
+const packUrl = (c: NeuronConfig, t: WorklogTool, f: string) => `${originOf(c, t)}/agent/${f}`;
 
 /** 받은 묶음(모두 받았을 때만) */
-function packOf(c: DnaConfig, t: WorklogTool, f: Facts): Record<string, string> | null {
+function packOf(c: NeuronConfig, t: WorklogTool, f: Facts): Record<string, string> | null {
   const got = packFiles(c, t).map((n) => [n, f.remote[packUrl(c, t, n)] ?? null] as const);
   return got.every(([, t]) => t !== null) ? (Object.fromEntries(got) as Record<string, string>) : null;
 }
@@ -48,7 +48,7 @@ function packOf(c: DnaConfig, t: WorklogTool, f: Facts): Record<string, string> 
  * 부모·공간 없이 만든 문서(개인 문서)는 key_scope로 막힌다. 2026-11-16 한 소비 저장소가 주간 재기 문서를 그렇게 만들다 막혔다(전화 대화 64336b31ba21a6f5ed2b)
  * @intent rule:dna.one-click@3
  */
-export function ownDocsLine(c: DnaConfig, f: Pick<Facts, "keySpaces">, t?: WorklogTool): string | null {
+export function ownDocsLine(c: NeuronConfig, f: Pick<Facts, "keySpaces">, t?: WorklogTool): string | null {
   const space = productSpaceOf(c.intent, f);
   if (t?.say.ownDocs) return t.say.ownDocs(space ?? null);
   return space ? `- 작업 문서 밖의 내 문서(재기·설계 글 등)는 제품 공간(${space})에 만들어요: create_doc에 spaceId(맨 위)나 그 공간 문서의 parentId를 줘요. 둘 다 없이 만들면 개인 문서라 원천 키가 막아요(key_scope).` : null;
@@ -89,7 +89,7 @@ export function packHooks(t: WorklogTool, hooksJson: string, env?: Hook["env"]):
   return { hooks, problems };
 }
 
-export const worklogModule: DnaModule = {
+export const worklogModule: NeuronModule = {
   id: "worklog",
   enabled: (c) => !!c.worklog || signalsOnly(c),
   // 작업 기록 도구는 세션마다 꽂혀 있어야 한다. 여기엔 바라는 도구 이름만 선언하고, 서버·신원으로 꽂는 것은 세션 생성기가 한다(2026-11-10 제보 10e998dc; 2026-11-07 Mac 자리에 없어 작업 기록을 못 남김)
@@ -100,7 +100,7 @@ export const worklogModule: DnaModule = {
     remote: packFiles(c, t).map((n) => packUrl(c, t, n)), files: [`${t.packDir}/${t.hooksFile}`], secrets: [t.keyEnv],
     ...(c.worklog?.docs && c.intent?.source && c.intent.space ? { docs: [{ source: c.intent.source, ids: [c.worklog.docs.id], owns: [c.worklog.docs.id], shallow: [c.worklog.docs.id] }] } : {}),
   }); },
-  contribute(c: DnaConfig, f: Facts): Contribution {
+  contribute(c: NeuronConfig, f: Facts): Contribution {
     const t = toolOf(c);
     if (!t) return noTool(c);
     if (signalsOnly(c)) return signals(c, t, f);
@@ -139,7 +139,7 @@ export const worklogModule: DnaModule = {
  * 할 일 줄을 쓰지 않는 선언(worklog.tasks false): 작업 문서만 쓰는 절, 그리고 열린 일을 부르는 절(글은 열린 일 도구 것, 조립의 openWork).
  * 작업 기록 훅 묶음은 할 일 규칙을 끈 채(tasksOffEnv) 달고, 작업 캘린더 알림은 없다
  */
-function docsOnly(c: DnaConfig, t: WorklogTool, needs: Need[], edits: Contribution["edits"], hooks: Hook[], ownDocs: string | null): Contribution {
+function docsOnly(c: NeuronConfig, t: WorklogTool, needs: Need[], edits: Contribution["edits"], hooks: Hook[], ownDocs: string | null): Contribution {
   const w = c.worklog!;
   const body = [
     t.say.docsFirst(w.docs ? `${w.docs.name}(${w.docs.id})` : null),
@@ -158,22 +158,22 @@ function docsOnly(c: DnaConfig, t: WorklogTool, needs: Need[], edits: Contributi
  * 묶음(worklog.docs)을 모르는 선언이면 남길 자리가 없어 PR 본문에 남기라고 한다
  * @intent rule:dna.worklog-bundle@1
  */
-export function noTool(c: DnaConfig): Contribution {
+export function noTool(c: NeuronConfig): Contribution {
   const label = sources().sourceKindOf(c.intent?.source.kind).label;
   const docs = c.worklog?.docs;
   const body = docs
     ? [
       `부탁 하나마다 작업 기록 묶음 ${docs.name}(${docs.id}) 아래에 작업 문서 하나를 두고, 무엇을 왜 했고 어떻게 끝났는지와 결과(PR·배포) 링크를 그 문서에 남겨요. 이 원천(${label})에는 따로 된 도구가 없어 ${PRODUCT} 명령으로 써요.`,
-      `- 일을 시작하기 전에 \`${DNA_CLI} worklog find [<말>]\`로 비슷한 일을 전에 한 기록이 있나 보고, \`${DNA_CLI} worklog show <id>\`로 읽어요.`,
-      `- 시작: \`${DNA_CLI} worklog new "<부탁>" --why "<까닭>"\`(만든 문서 id가 나와요).`,
-      `- 한 일·결과: \`${DNA_CLI} worklog note <id> "<한 일>" --link <PR·배포 주소>\`, 끝낼 때 \`--done\`을 붙여 어떻게 끝났는지 적어요.`,
+      `- 일을 시작하기 전에 \`${NEURON_CLI} worklog find [<말>]\`로 비슷한 일을 전에 한 기록이 있나 보고, \`${NEURON_CLI} worklog show <id>\`로 읽어요.`,
+      `- 시작: \`${NEURON_CLI} worklog new "<부탁>" --why "<까닭>"\`(만든 문서 id가 나와요).`,
+      `- 한 일·결과: \`${NEURON_CLI} worklog note <id> "<한 일>" --link <PR·배포 주소>\`, 끝낼 때 \`--done\`을 붙여 어떻게 끝났는지 적어요.`,
     ].join("\n")
     : `이 원천(${label})에는 작업 기록 묶음(worklog.docs)이 없어요. 부탁 하나마다 무엇을 왜 했고 어떻게 끝났는지를 PR 본문(PR이 없으면 커밋 글)에 남겨요.`;
   return { edits: [], needs: [], setup: { sections: [{ id: "worklog", title: "작업 기록", body }] } };
 }
 
 /** 작업 기록 부분이 없는 원천 프로젝트(signalsOnly): 묶음을 받아 작업 문서 신호 훅만 단다. 절·열쇠 알림은 없다(작업 기록을 쓰라고 하지 않는다) */
-function signals(c: DnaConfig, t: WorklogTool, f: Facts): Contribution {
+function signals(c: NeuronConfig, t: WorklogTool, f: Facts): Contribution {
   const pack = packOf(c, t, f);
   const needs: Need[] = pack ? [] : [{ by: "worklog", who: "agent", say: `${t.say.pack}(${t.origin}/agent/)을 받지 못했어요: 작업 문서 신호는 있는 파일로 돌아요` }];
   const edits = packEdits(c, t, pack, `${t.say.pack}(작업 문서 신호)`);
@@ -184,6 +184,6 @@ function signals(c: DnaConfig, t: WorklogTool, f: Facts): Contribution {
 }
 
 /** 받은 묶음을 dna 자리에 까는 고침(세울 때 받는다, 커밋하지 않는다: 정적 0) */
-function packEdits(c: DnaConfig, t: WorklogTool, pack: Record<string, string> | null, what: string): Contribution["edits"] {
+function packEdits(c: NeuronConfig, t: WorklogTool, pack: Record<string, string> | null, what: string): Contribution["edits"] {
   return [...(pack ? packFiles(c, t).map((name) => ({ path: `${t.packDir}/${name}`, by: "worklog", what, drift: "warn" as const, executable: name.endsWith(".sh"), at: "session" as const, serves: "guard" as const, next: () => ownOf(t.ownFiles ?? {}, name) ?? pack[name] ?? "" })) : []), ignoreSessionFiles("worklog", [`${t.packDir}/`])];
 }

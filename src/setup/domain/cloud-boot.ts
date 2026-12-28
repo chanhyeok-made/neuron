@@ -13,9 +13,9 @@ import { DEVICE_DISPATCH_FILE, deviceCommand, deviceSettingsOf } from "./device-
 import { DISPATCH_TIMEOUT } from "./hook-dispatch";
 import { LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, LAUNCH_PACKAGE, launchPackageOf, PIN_VERSION, readVersion, VERSION_ENV } from "./pin";
 import { registryArgs } from "./launcher";
-import { DNA_REGISTRY, NO_REGISTRY } from "./update";
+import { NEURON_REGISTRY, NO_REGISTRY } from "./update";
 import { deviceHomeOf, embedFunctions, embedValues, type CloudSeat, type HarnessScript, TAKE_NEW_ENV } from "./script";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 씨앗의 표시(판 표시가 없어 deviceRevOf가 0으로 읽는다: hoist가 늘 덮어쓴다) */
 export const CLOUD_BOOT_MARK = "dna-cloud-boot";
@@ -48,7 +48,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { argv, env, stdout, stderr } from 'node:process';
 ${TAKE_NEW_ENV}
-${embedValues({ DISPATCH_FILE: DEVICE_DISPATCH_FILE, SEATS: seats, PRODUCT, LAUNCH_PACKAGE, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, VERSION_ENV, PIN_VERSION, DNA_REGISTRY, NO_REGISTRY, BOOT_COMMAND, FAILED: BOOT_FAILED_FILE, MARK: CLOUD_BOOT_MARK, SEED_LOCK: SEED_LOCK_DIR, STALE_MS: SEED_LOCK_STALE_MS })}
+${embedValues({ DISPATCH_FILE: DEVICE_DISPATCH_FILE, SEATS: seats, PRODUCT, LAUNCH_PACKAGE, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, VERSION_ENV, PIN_VERSION, NEURON_REGISTRY, NO_REGISTRY, BOOT_COMMAND, FAILED: BOOT_FAILED_FILE, MARK: CLOUD_BOOT_MARK, SEED_LOCK: SEED_LOCK_DIR, STALE_MS: SEED_LOCK_STALE_MS })}
 ${embedFunctions([deviceCommand, deviceSettingsOf, deviceHomeOf, dispatchLinesOf, registryArgs, readVersion, launchPackageOf])}
 const home = deviceHomeOf(env, homedir()), self = join(home, DISPATCH_FILE), failed = join(home, FAILED);
 const [harness = "", event = "", bg = ""] = argv.slice(2);
@@ -82,11 +82,11 @@ if (!mine) {
 const want = readVersion(env[VERSION_ENV]);
 const pkgName = launchPackageOf(want.version, LAUNCH_PACKAGE, LAUNCH_BEFORE);
 let r;
-try { r = !DNA_REGISTRY ? { error: { message: NO_REGISTRY } } : "error" in want ? { error: { message: want.error } } : spawnSync("npm", ["exec", "--yes", ...registryArgs(DNA_REGISTRY), "--package=" + pkgName + "@" + (want.version ?? "latest"), "--", launchPackageOf(want.version, PRODUCT, LAUNCH_BIN_BEFORE), BOOT_COMMAND, ...argv.slice(2)], { env, input: raw, stdio: ["pipe", "inherit", "inherit"], timeout: 600000 }); } finally { rmSync(lock, { recursive: true, force: true }); }
+try { r = !NEURON_REGISTRY ? { error: { message: NO_REGISTRY } } : "error" in want ? { error: { message: want.error } } : spawnSync("npm", ["exec", "--yes", ...registryArgs(NEURON_REGISTRY), "--package=" + pkgName + "@" + (want.version ?? "latest"), "--", launchPackageOf(want.version, PRODUCT, LAUNCH_BIN_BEFORE), BOOT_COMMAND, ...argv.slice(2)], { env, input: raw, stdio: ["pipe", "inherit", "inherit"], timeout: 600000 }); } finally { rmSync(lock, { recursive: true, force: true }); }
 // 세웠으면 지난 실패 표시를 걷는다(남겨 두면 실패한 것처럼 보인다)
 if (r.status === 0) { if (real()) rmSync(failed, { force: true }); exit(0); }
 writeFileSync(failed, "레지스트리의 ${PRODUCT}을 부르지 못했어요(" + (r.error?.message ?? "끝난 코드 " + r.status) + ")\\n");
-if (event === "SessionStart" && bg !== "async") stdout.write("${PRODUCT}을 세우지 못했어요(이 세션엔 ${PRODUCT} 맥락·훅이 없어요): 레지스트리의 ${PRODUCT}(" + pkgName + ")를 부르지 못했어요(" + (r.error?.message ?? "끝난 코드 " + r.status) + ")" + (DNA_REGISTRY ? ". 환경의 " + new URL(DNA_REGISTRY.url).host + " 시크릿·도메인을 봐요" : "") + ". 사람에게 알려요\\n");
+if (event === "SessionStart" && bg !== "async") stdout.write("${PRODUCT}을 세우지 못했어요(이 세션엔 ${PRODUCT} 맥락·훅이 없어요): 레지스트리의 ${PRODUCT}(" + pkgName + ")를 부르지 못했어요(" + (r.error?.message ?? "끝난 코드 " + r.status) + ")" + (NEURON_REGISTRY ? ". 환경의 " + new URL(NEURON_REGISTRY.url).host + " 시크릿·도메인을 봐요" : "") + ". 사람에게 알려요\\n");
 exit(0);
 `;
 }

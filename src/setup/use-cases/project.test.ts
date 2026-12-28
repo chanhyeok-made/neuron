@@ -1,7 +1,7 @@
 /** @intent rule:dna.source-copy@1 */
 import { describe, expect, it } from "vitest";
 import { memorySource } from "../adapters/memory-source";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { PART_SCHEMAS } from "../domain/source-schema";
 import { bundlesOfRows, sourceProjects, projectsOfRows } from "../adapters/source-projects";
 import type { DocSource } from "../ports";
@@ -11,7 +11,7 @@ const config = {
   project: { name: "demo" },
   intent: { source: { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" }, dir: ".dna/intent", code: { roots: ["src"] }, docs: [{ topic: "series", doc: "s1", layer: "spec" }, { topic: "rules", doc: "r1", layer: "rule" }] },
   feedback: { inbox: "f1" },
-} as unknown as DnaConfig;
+} as unknown as NeuronConfig;
 
 describe("옛 .dna를 프로젝트 DB로 옮기기", () => {
   it("선언이 건 자리는 종류·사본 이름을 적고, 모르는 자리는 남기며, 다시 돌리면 할 것이 없다", async () => {
@@ -40,7 +40,7 @@ describe("원천의 프로젝트 + 저장소 선언", () => {
   it("세션 설정의 waive가 뺀 작업 기록은 걸지 않는다(선언에 worklog가 있어도)", async () => {
     const s = memorySource();
     await s.provision({ part: "worklog", rows: "row", fields: [] }, "작업 기록", "worklog");
-    const withWork = { ...config, worklog: { docs: { name: "w", id: "x" } } } as DnaConfig;
+    const withWork = { ...config, worklog: { docs: { name: "w", id: "x" } } } as NeuronConfig;
     expect((await withSourceProject(s, withWork)).config.worklog?.docs?.id).toBe("worklog-1");
     const { config: merged, problems } = await withSourceProject(s, withWork, [{ part: "worklog", why: "가둔 자리", approval: "e3644830e1f9efd4d5f3#21" }]);
     expect(problems).toEqual([]);
@@ -162,7 +162,7 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     expect(seat("demo")).toEqual([["rules-org"], undefined, undefined]);
     expect(seat("other")).toEqual([undefined, undefined, undefined]);
     // 저장소의 floor.json은 받은 그대로 검사 바닥이 되고, 없으면 바닥이 없다
-    const floor = { checks: { t: { why: "시험", run: "true" } } } as unknown as NonNullable<DnaConfig["floor"]>;
+    const floor = { checks: { t: { why: "시험", run: "true" } } } as unknown as NonNullable<NeuronConfig["floor"]>;
     expect([bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, {}, floor).floor, "floor" in bare]).toEqual([{ checks: { t: { why: "시험", run: "true" } } }, false]);
     // 전역 원칙은 저장소 없는 자리에도 실린다(init이 쓰는 선언과 같다, 메타는 늘)
     expect(bare.intent).toMatchObject({ source, home: "H1" });
@@ -187,19 +187,19 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     expect(bareDeclaration({ id: "P1", name: "demo", home: "H1" }, source, {}, undefined, roots).intent!.code.roots).toEqual(["deploy", "entry", "src", "test", "tools"]);
   });
   it("선언에 프로젝트 id를 잇는다: 목록에서 이 .dna를 가리키는 행. 이름이 어긋나면 알린다(목록이 정본)", async () => {
-    const declared = { ...config, intent: { ...config.intent!, home: "H1" } } as DnaConfig;
+    const declared = { ...config, intent: { ...config.intent!, home: "H1" } } as NeuronConfig;
     const r = await withProjectId(sourceProjects(listSource(listed), "L"), declared);
     expect(r.config.project.id).toBe("P1");
     expect(r.problems).toEqual([]);
     const renamed = await withProjectId(sourceProjects(listSource(listed), "L"), { ...declared, project: { name: "old" } });
     expect(renamed.problems.join()).toContain("목록이 정본");
-    const missing = await withProjectId(sourceProjects(listSource(listed), "L"), { ...declared, intent: { ...declared.intent!, home: "H9" } } as DnaConfig);
+    const missing = await withProjectId(sourceProjects(listSource(listed), "L"), { ...declared, intent: { ...declared.intent!, home: "H9" } } as NeuronConfig);
     expect(missing.config.project.id).toBeUndefined();
     expect(missing.problems.join()).toContain("행이 없어요");
     expect((await withProjectId(null, declared)).config).toBe(declared);
   });
   it("세션 설정이 준 프로젝트: .dna가 같으면 이 자리에 id를 잇고, 다르면 남의 자리라 그대로", () => {
-    const declared = { ...config, intent: { ...config.intent!, home: "H1" } } as DnaConfig;
+    const declared = { ...config, intent: { ...config.intent!, home: "H1" } } as NeuronConfig;
     expect(ownedBy(declared, { id: "P1", name: "demo", home: "H1" }).config.project.id).toBe("P1");
     expect(ownedBy(declared, { id: "P2", name: "other", home: "H2" }).config).toBe(declared);
   });
@@ -239,7 +239,7 @@ describe("빠진 필수 부분 알기·채우기", () => {
 
   it("선언이 건 작업 기록(dna 저장소처럼)은 빠진 것이 아니라 원천에 만들지 않는다", async () => {
     const s = await legacy();
-    const declared = { ...bare, worklog: { docs: { name: "작업 기록", id: "W0" } } } as DnaConfig;
+    const declared = { ...bare, worklog: { docs: { name: "작업 기록", id: "W0" } } } as NeuronConfig;
     expect((await withSourceProject(s, declared)).missing).toEqual([]);
     expect(await fillParts(s, declared)).toEqual({ ok: true, added: [], say: "빠진 필수 부분이 없어요" });
   });

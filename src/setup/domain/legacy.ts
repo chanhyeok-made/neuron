@@ -8,13 +8,13 @@
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 7d
  * @intent rule:dna.checks-guard@1 rule:dna.abstract-first@1
  */
-import { DNA_PACKAGE, PRODUCT } from "../../contracts/dna-package";
+import { NEURON_PACKAGE, PRODUCT } from "../../contracts/neuron-package";
 import { DECLARATION_FILES } from "../../contracts/declaration";
 import { ORG } from "../../contracts/org";
 import { CLI_EXPORTS, packageName, packageOf } from "../../packages";
 
 /** 선언의 dna 꾸러미 별칭(틀 자신의 꾸러미 이름): 제품 코드가 이 이름의 속 경로를 가져오면 옛 모양이다 */
-export const LEGACY_PACKAGE = DNA_PACKAGE;
+export const LEGACY_PACKAGE = NEURON_PACKAGE;
 const QUOTED = LEGACY_PACKAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
 const SKIP = /(?:^|\/)(?:node_modules|\.dna|\.neuron|dist|build|\.next)\//;

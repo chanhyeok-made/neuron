@@ -5,16 +5,16 @@
  * @intent rule:dna.one-click@3 principle:code.same-check@1 rule:dna.abstract-first@1
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { homeBlockOf, dnaHomeParts } from "../domain/dna-home";
+import { homeBlockOf, neuronHomeParts } from "../domain/neuron-home";
 import { keyShapeGaps, keyWants, repoKeyOrder, setupKeyOrder, standingKeyOrder } from "../domain/key-shape";
 import { httpIkieApi, ikieAdmin, ikieKeyShapeOf, IKIE_KEY_BODIES, type KeyShape } from "../adapters/ikie-setup";
 import { ikieKeyView } from "../../source/adapters/ikie-key";
-import { dnaPlacesAt, makeHome } from "./init";
+import { neuronPlacesAt, makeHome } from "./init";
 import { withGrants } from "../domain/doc-grants";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const parts = dnaHomeParts("acme", ["principles-code"]);
+const parts = neuronHomeParts("acme", ["principles-code"]);
 const home = homeBlockOf("acme-dna", parts.map((part, i) => ({ part, id: `${part.slot}-${i}` })));
 const W = { items: "write", docs: "write", propose: "none" };
 
@@ -23,7 +23,7 @@ const accessOf = (s: KeyShape) => ({ picked: s.calendars.map((c) => ({ ...c, nam
 const stub = (access: unknown) => vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ access })));
 
 describe("부분 집의 ikie 키", () => {
-  const places = dnaPlacesAt("ikie", home);
+  const places = neuronPlacesAt("ikie", home);
   it("dna 몫 자리: 제안함은 부분(문서 하나)이고 키도 그 문서에 건다", () => {
     expect(places).toEqual({ proposals: home.proposals, proposalsPart: true, inbox: home.feedback, projects: home.projects, globals: [home.meta.doc, ...home.principles.map((p) => p.doc)], space: home.space });
   });

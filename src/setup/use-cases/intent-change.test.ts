@@ -6,13 +6,13 @@ import { GLOBAL_APPROVERS, GLOBAL_DOCS } from "../modules/intent";
 import { PART_SCHEMAS } from "../domain/source-schema";
 import type { Approvals, DocSource, NoPhone, SourceWrites } from "../ports";
 import type { SourceDoc, SourceRow } from "../domain/facts";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 
 const GLOBAL = GLOBAL_DOCS[1]!.doc;
 const c = {
   source: { origin: "https://docs.invalid", docPath: "/d/{id}", header: "x", keyEnv: "K" }, dir: ".dna/intents", code: { roots: ["src"], test: "\\.test\\.ts$" },
   docs: [{ topic: "dna", doc: "rules", layer: "rule" }, { topic: "principles-data", doc: GLOBAL }], owns: ["dna", "principles-data"], changelog: "log",
-} as NonNullable<DnaConfig["intent"]>;
+} as NonNullable<NeuronConfig["intent"]>;
 const field = (name: string, type: "text" | "number" | "select" | "relation" = "text") => ({ name, type, required: false, unique: false, noDecrease: false });
 const FIELDS = [field("id"), field("종류", "select"), field("판", "number"), field("한 줄"), field("상태", "select"), field("옮긴 곳"), field("구체화하는 원칙", "relation")];
 

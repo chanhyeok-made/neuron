@@ -3,9 +3,9 @@
 // 선언은 ESM으로 읽힐 때만 맞다: package.json이 "type": "module"이면 <제품>.config.ts, 아니면(없거나 CJS) <제품>.config.mts(init이 고른다, 도식 8b)
 import { readFileSync } from "node:fs";
 
-// 선언이 가져오는 이름은 틀 자신의 이름 한 곳(src/contracts/dna-package.json의 product)에서 짓는다.
+// 선언이 가져오는 이름은 틀 자신의 이름 한 곳(src/contracts/neuron-package.json의 product)에서 짓는다.
 // 범위는 조직 값이라 여기서 모른다: 어느 범위든 "@<범위>/<제품>"이면 이 꾸러미로 푼다(풀리지 않을 때만이라 저장소에 깔린 것을 가리지 않는다)
-const { product } = JSON.parse(readFileSync(new URL("../src/contracts/dna-package.json", import.meta.url), "utf8"));
+const { product } = JSON.parse(readFileSync(new URL("../src/contracts/neuron-package.json", import.meta.url), "utf8"));
 const own = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).name;
 
 /** 가져오기 이름이 이 꾸러미의 이름이면 속 경로("" 또는 "/…"), 아니면 null */

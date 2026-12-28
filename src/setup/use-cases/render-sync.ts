@@ -4,13 +4,13 @@
  * 하나라도 못 읽으면 반쯤 들이지 않고 그 목록으로 멈춘다(빈 값을 없는 행으로 들이지 않게)
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
  */
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { HOOK_KIND } from "../domain/hook-items";
 import { newHookItems, PACKAGE_HOOK_ITEMS } from "../domain/hook-rows";
 import type { HeadRows, ItemOut, RowsDoc } from "../domain/neuron-rows";
 import { canon, DOC_ITEM_KINDS, DOC_KIND, type DocHeadBody, MEMORY_BOOK_KIND } from "../domain/neuron-rows";
 import { linksByFrom, memoryImports, type SyncPart, syncPlan } from "../domain/neuron-sync";
-import { DNA_PROJECT_LIST } from "../../contracts/org";
+import { NEURON_PROJECT_LIST } from "../../contracts/org";
 import { SHELF_KIND } from "../../contracts/project";
 import { intentRowsOf, PROJECT_LIST_FIELDS, type SourceStore } from "../domain/source-schema";
 import { projectFromParts } from "../domain/project-pack";
@@ -30,7 +30,7 @@ import type { DocSource, NeuronStore } from "../ports";
  * 쓰기 정본이 neuron으로 넘어간 뒤(걸음 8) 목록이 neuron에 없어 "문서가 없어요"로 막혔다(2026-12-19 제보 6b5ecd35, 대화 ad7bab48ade1cf00161f)
  * 같은 문서가 두 모양으로 걸리면(선언 오류) 어느 쪽도 고르지 않고 멈춘다
  */
-export function syncParts(c: DnaConfig, covered: (doc: string) => boolean = () => true): SyncPart[] {
+export function syncParts(c: NeuronConfig, covered: (doc: string) => boolean = () => true): SyncPart[] {
   const out: SyncPart[] = [];
   const add = (doc: string | undefined, kind: HeadRows) => {
     if (!doc) return;
@@ -44,7 +44,7 @@ export function syncParts(c: DnaConfig, covered: (doc: string) => boolean = () =
     for (const d of docsOf(i)) if (own.has(d.doc) || !covered(d.doc)) add(d.doc, intentRowsOf(layerOfTopic(i, d.topic)));
     add(i.home, "doc");
     add(i.changelog, "change");
-    if (ORG_RULE_DOCS.some((r) => own.has(r.doc))) add(DNA_PROJECT_LIST, "row");
+    if (ORG_RULE_DOCS.some((r) => own.has(r.doc))) add(NEURON_PROJECT_LIST, "row");
     for (const s of i.shelves ?? []) {
       for (const d of s.docs) add(d.doc, intentRowsOf(d.layer));
       add(s.memory, "memory");
@@ -79,9 +79,9 @@ async function readDoc(source: DocSource, id: string): Promise<RowsDoc | { error
  * 부분은 받는 자리와 같은 판정(SourceStore.parts → projectFromParts)으로 고른다. shelfAt은 선반 .dna 하나의 프로젝트 DB(문이 준다). 목록·선반을 못 읽으면 그 문서로 멈춘다
  */
 async function withListedShelves(parts: SyncPart[], list: DocSource, shelfAt: ((home: string) => SourceStore | null) | undefined): Promise<SyncPart[] | { doc: string; error: string }> {
-  if (!shelfAt || !parts.some((p) => p.doc === DNA_PROJECT_LIST)) return parts;
-  const d = await list.read(DNA_PROJECT_LIST, { fresh: true });
-  if (!d.ok) return { doc: DNA_PROJECT_LIST, error: d.error ?? "읽지 못함" };
+  if (!shelfAt || !parts.some((p) => p.doc === NEURON_PROJECT_LIST)) return parts;
+  const d = await list.read(NEURON_PROJECT_LIST, { fresh: true });
+  if (!d.ok) return { doc: NEURON_PROJECT_LIST, error: d.error ?? "읽지 못함" };
   const text = (r: { values: Readonly<Record<string, unknown>> }, f: string) => (typeof r.values[f] === "string" ? (r.values[f] as string).trim() : "");
   const homes = (d.rows ?? []).flatMap((r) => (!r.retired && text(r, PROJECT_LIST_FIELDS.kind) === SHELF_KIND && text(r, PROJECT_LIST_FIELDS.home) ? [text(r, PROJECT_LIST_FIELDS.home)] : []));
   const out = [...parts];
@@ -138,10 +138,10 @@ const sameItem = (a: ItemOut, b: ItemOut) => a.kind === b.kind && a.line === b.l
  * shelfAt: 선반 .dna 하나의 프로젝트 DB(withListedShelves, 프로젝트 목록을 들이는 자리만 쓴다).
  * 이미 있는 문서는 neuron이 정본이라 읽지도 쓰지도 않는다(선언의 원천으로 덮지 않는다, principle:data.no-loss. neuron에서 읽어 neuron에 되쓰면 관계 칸 모양이 달라 메모리 길이 400으로 멈췄다)
  */
-export async function renderSync(c: DnaConfig, source: DocSource, store: NeuronStore, bundled: (path: string) => string | null, declared?: DocSource, shelfAt?: (home: string) => SourceStore | null): Promise<SyncResult> {
+export async function renderSync(c: NeuronConfig, source: DocSource, store: NeuronStore, bundled: (path: string) => string | null, declared?: DocSource, shelfAt?: (home: string) => SourceStore | null): Promise<SyncResult> {
   const present = declared ? await store.items(DOC_ITEM_KINDS) : null;
   const had = present ? new Set(present.map((i) => i.id)) : null;
-  const all = await withListedShelves(syncParts(c, bundledCovers(bundled)), had?.has(DNA_PROJECT_LIST) ? source : (declared ?? source), shelfAt);
+  const all = await withListedShelves(syncParts(c, bundledCovers(bundled)), had?.has(NEURON_PROJECT_LIST) ? source : (declared ?? source), shelfAt);
   if (!Array.isArray(all)) return { ok: false, unread: [all] };
   const parts = had ? all.filter((p) => !had.has(p.doc)) : all;
   const parents = present && declared ? await lostParents(all, present, declared) : [];

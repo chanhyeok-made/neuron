@@ -5,7 +5,7 @@
 import { checkRuleOf, type FindingBody } from "../../contracts/layer";
 import type { Check } from "../../contracts/selftest";
 import type { ToolSpec } from "../../contracts/tool";
-import type { DnaConfig, DocSourceConfig } from "./config";
+import type { NeuronConfig, DocSourceConfig } from "./config";
 import type { FileEdit } from "./edit";
 import type { Facts } from "./facts";
 import type { Requirement } from "./requirement";
@@ -35,21 +35,21 @@ export type Contribution = {
   needs?: Need[];
 };
 
-export interface DnaModule {
+export interface NeuronModule {
   id: string;
   /** 선언에 이 모듈이 켜져 있나 */
-  enabled(c: DnaConfig): boolean;
+  enabled(c: NeuronConfig): boolean;
   /** 이 모듈이 맡은 칸의 검사(켜졌을 때만 부른다) */
-  problems?(c: DnaConfig, tools: readonly ToolSpec[]): string[];
-  wants?(c: DnaConfig): Wants;
+  problems?(c: NeuronConfig, tools: readonly ToolSpec[]): string[];
+  wants?(c: NeuronConfig): Wants;
   /** 이 기능이 장소(클라우드 환경·기기·CI)에 바라는 것(선언에서만 계산한다). CI 장소의 비밀은 CI 단계가 check에 넘긴다 */
-  requires?(c: DnaConfig): Requirement[];
-  contribute(c: DnaConfig, f: Facts): Contribution;
+  requires?(c: NeuronConfig): Requirement[];
+  contribute(c: NeuronConfig, f: Facts): Contribution;
   /** 이 모듈이 제대로 도는지 보는 스스로 시험 칸(dna selftest). 무엇을 볼지만 말하고 띄우는 법은 모른다 */
-  checks?(c: DnaConfig): Check[];
+  checks?(c: NeuronConfig): Check[];
   /**
    * check에서만: 바깥 원천이 저장소에 받아 둔 판보다 앞선 것을 저장소의 판으로 되돌린 사실.
    * 원천의 새 판은 새 판 받기 PR이 들여오고, 그 사이 다른 PR의 check는 저장소가 제 판과 맞는지만 본다
    */
-  pin?(c: DnaConfig, f: Facts): Facts;
+  pin?(c: NeuronConfig, f: Facts): Facts;
 }

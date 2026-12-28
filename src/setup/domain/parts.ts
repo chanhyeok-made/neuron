@@ -4,10 +4,10 @@
  * 원천이 무엇인지(문서 원천 등)는 모르고, 본 것은 계약(SeenField)으로만 받는다
  * @intent principle:code.declared-implemented@1 rule:dna.checks-guard@1 rule:dna.source-copy@1
  */
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import type { Finding, Layer, Level } from "../../contracts/layer";
 import { declaredLayer } from "../../intent/layers";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import { WAIVABLE_PARTS, type FoundPart, type PartId, type ProjectParts, type SeenField } from "./source-schema";
 
 /** 요구 하나: 이 부분이 있어야 하고, 없을 때의 무게와 까닭, 켜는 길 */
@@ -29,19 +29,19 @@ export type PartItem = { id: string; title: string; body: string };
 /** 행이 의도인 부분: 같은 의도가 두 부분에 있으면 안 된다(메모리·제보·허락의 행은 의도가 아니다) */
 export const INTENT_PARTS: readonly PartId[] = ["rules", "principles", "spec", "context", "guide"];
 
-const hasCode = (c: DnaConfig) => !!c.intent?.code?.roots?.length;
+const hasCode = (c: NeuronConfig) => !!c.intent?.code?.roots?.length;
 const need = (part: PartId, why: string, fix: string, rule: string): PartNeed => ({ part, level: "error", why, fix, rule });
 
 /**
  * 이 프로젝트의 요구(순수): 필수 부분과 조건부 필수(스펙은 코드가 있으면). 안내·제품 원칙·허락은 선택이라 요구하지 않는다(구성도 문서 14df4ee6 8절, 2026-11-09).
  * 작업 기록도 필수 부분이다(행 하나가 부탁 하나, contracts/worklog.ts). 원천 자리(.dna)가 없는 선언은 원천을 쓰지 않는 저장소라 요구하지 않는다
  */
-export function partNeeds(c: DnaConfig): PartRequires {
+export function partNeeds(c: NeuronConfig): PartRequires {
   return { needs: neededParts(c), name: c.project.name };
 }
-function neededParts(c: DnaConfig): PartNeed[] {
+function neededParts(c: NeuronConfig): PartNeed[] {
   if (!c.intent?.home) return [];
-  const make = `${DNA_CLI} project fill(원천 .dna 아래에 빠진 필수 부분을 만들어요. 새 저장소는 ${DNA_CLI} init이 만들어요)`;
+  const make = `${NEURON_CLI} project fill(원천 .dna 아래에 빠진 필수 부분을 만들어요. 새 저장소는 ${NEURON_CLI} init이 만들어요)`;
   return [
     need("rules", "프로젝트 규칙이 없어요: 이 저장소에서 일하는 방식이 메타 규칙에서 구체화되지 않아요", make, "rule:dna.seven-layers"),
     need("context", "맥락이 없어요: 제품·구조 설명과 저장소 자리(코드 뿌리·적용 조건)를 둘 곳이 없어요", make, "rule:dna.seven-layers"),
@@ -58,15 +58,15 @@ function neededParts(c: DnaConfig): PartNeed[] {
  * 그래서 세우기(prepare)가 시작 글에 알리고 project fill이 채운다
  * @intent principle:meta.check-over-memory@2
  */
-export function missingParts(c: DnaConfig, waived: readonly string[]): PartId[] {
+export function missingParts(c: NeuronConfig, waived: readonly string[]): PartId[] {
   const bound = partBindings(c);
   return neededParts(c).map((n) => n.part).filter((part) => !bound[part]?.length && !(WAIVABLE_PARTS.includes(part) && waived.includes(part)));
 }
 /** 빠진 필수 부분 알림 한 줄(시작 글·fill이 같은 글) */
-export const missingSay = (parts: readonly PartId[]): string => `이 프로젝트 DB에 필수 부분이 빠졌어요(${parts.join(", ")}): 그 기능 없이 돌아요. \`${DNA_CLI} project fill\`로 이 자리 원천 키로 채워요(빼야 하는 부분이면 까닭·허락과 함께 \`${DNA_CLI} <부분> waive\`)`;
+export const missingSay = (parts: readonly PartId[]): string => `이 프로젝트 DB에 필수 부분이 빠졌어요(${parts.join(", ")}): 그 기능 없이 돌아요. \`${NEURON_CLI} project fill\`로 이 자리 원천 키로 채워요(빼야 하는 부분이면 까닭·허락과 함께 \`${NEURON_CLI} <부분> waive\`)`;
 
 /** 선언이 부분마다 건 자리(순수) */
-export function partBindings(c: DnaConfig): PartBindings {
+export function partBindings(c: NeuronConfig): PartBindings {
   const i = c.intent;
   // 층은 docs의 layer 한 곳(옛 역할 목록은 layer가 없을 때만, declaredLayer). 전역 원칙(layer 없음, principles 목록)은 원천의 부분이 아니라 걸지 않는다
   const at = (layer: string) => (i ? i.docs.filter((d) => declaredLayer(i, d.topic) === layer).map((d) => d.doc) : []);
@@ -98,7 +98,7 @@ export function compareParts(req: PartRequires, bound: PartBindings, seen: PartS
   for (const n of req.needs) {
     if (bound[n.part]?.length) continue;
     const w = waived.get(n.part);
-    if (w) out.push({ layer: "parts", level: "note", say: `${n.part} 부분을 이 프로젝트에서 뺐어요(행 ${w.ref}, 뺀 까닭: ${w.waived})`, fix: `까닭이 끝나면(시험이 끝나 열쇠를 걷을 때 등) 되살려요: 프로젝트 DB 칸이면 ${DNA_CLI} ${n.part} waive --off, 세션 설정(자리 줄)의 waive면 그 항목을 지워요`, rule: n.rule, key: `parts:waived:${n.part}` });
+    if (w) out.push({ layer: "parts", level: "note", say: `${n.part} 부분을 이 프로젝트에서 뺐어요(행 ${w.ref}, 뺀 까닭: ${w.waived})`, fix: `까닭이 끝나면(시험이 끝나 열쇠를 걷을 때 등) 되살려요: 프로젝트 DB 칸이면 ${NEURON_CLI} ${n.part} waive --off, 세션 설정(자리 줄)의 waive면 그 항목을 지워요`, rule: n.rule, key: `parts:waived:${n.part}` });
     else out.push({ layer: "parts", level: n.level, say: n.why, fix: n.fix, rule: n.rule, key: `parts:${n.part}` });
   }
   for (const [part, refs] of Object.entries(bound) as [PartId, readonly string[]][]) {
@@ -106,10 +106,10 @@ export function compareParts(req: PartRequires, bound: PartBindings, seen: PartS
       const s = seen.at[ref];
       // 원천을 읽지 못한 자리(비밀이 없는 CI 등)는 모양을 말하지 않는다: 읽기 실패는 원천을 읽는 쪽이 알린다
       if (!s?.fields) continue;
-      if (part === "spec" && s.rows === 0) out.push({ layer: "parts", level: "error", say: `스펙 원천(${ref})에 행이 없어요: 코드가 구현하는 개념·사실·명령을 행으로 적어요`, fix: `첫 행: ${DNA_CLI} intent add <스펙 주제> concept:<이름> --title <제목> --text <글> --why <까닭>(init이 만든 저장소의 스펙 주제는 spec)`, rule: "principle:code.declared-implemented", key: `parts:spec-rows:${ref}` });
+      if (part === "spec" && s.rows === 0) out.push({ layer: "parts", level: "error", say: `스펙 원천(${ref})에 행이 없어요: 코드가 구현하는 개념·사실·명령을 행으로 적어요`, fix: `첫 행: ${NEURON_CLI} intent add <스펙 주제> concept:<이름> --title <제목> --text <글> --why <까닭>(init이 만든 저장소의 스펙 주제는 spec)`, rule: "principle:code.declared-implemented", key: `parts:spec-rows:${ref}` });
     }
   }
-  if (seen.found) out.push(...compareFound(bound, seen.found.parts), ...seen.found.loose.map((ref): Finding => ({ layer: "parts", level: "warn", say: `프로젝트 DB(.dna)의 ${ref}에 종류·이름이 비었어요: 부분으로 읽지 못해요`, fix: `${DNA_CLI} apply가 선언이 건 대로 적어요. 선언이 모르는 자리면 원천에서 종류·이름을 적거나 .dna 밖으로 옮겨요`, rule: "rule:dna.source-copy", key: `parts:loose:${ref}` })));
+  if (seen.found) out.push(...compareFound(bound, seen.found.parts), ...seen.found.loose.map((ref): Finding => ({ layer: "parts", level: "warn", say: `프로젝트 DB(.dna)의 ${ref}에 종류·이름이 비었어요: 부분으로 읽지 못해요`, fix: `${NEURON_CLI} apply가 선언이 건 대로 적어요. 선언이 모르는 자리면 원천에서 종류·이름을 적거나 .dna 밖으로 옮겨요`, rule: "rule:dna.source-copy", key: `parts:loose:${ref}` })));
   out.push(...compareOverlap(bound, seen.at));
   return out;
 }
@@ -155,7 +155,7 @@ export function compareOverlap(bound: PartBindings, at: PartSeen["at"]): Finding
 }
 
 /** 2층(원천의 부분): 요구·만들기·대조 */
-export const PARTS_LAYER: Layer<DnaConfig, PartRequires, PartBindings, PartSeen> = {
+export const PARTS_LAYER: Layer<NeuronConfig, PartRequires, PartBindings, PartSeen> = {
   id: "parts",
   requires: partNeeds,
   build: partBindings,

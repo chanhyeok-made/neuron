@@ -5,7 +5,7 @@ import { ORG } from "../../contracts/org";
 import { repoSecretsOf } from "../ci/github";
 import { requirementsOf } from "../compose";
 import { workToolOf } from "../modules/worklog";
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 import { mergeRequirements, type Requirement, requirementsAt, requirementsText, toolsMissing } from "./requirement";
 
 const ci = (r: Requirement[]) => requirementsAt(r, "ci").flatMap((x) => (x.kind === "secret" ? [x.env] : [])).sort();
@@ -27,10 +27,10 @@ describe("기능이 장소에 바라는 것", () => {
   });
 
   it("켜지 않은 기능은 아무것도 바라지 않는다(check를 켜지 않으면 CI 장소가 없다)", () => {
-    const base = { project: { name: "x" } } as unknown as DnaConfig;
+    const base = { project: { name: "x" } } as unknown as NeuronConfig;
     expect(ci(requirementsOf(base))).toEqual([]);
-    expect(ci(requirementsOf({ ...base, ci: { provider: "github", check: true } } as DnaConfig))).toEqual(["DNA_NPM_TOKEN"]);
-    expect(requirementsOf({ ...base, ci: { provider: "github" } } as DnaConfig).some((r) => r.places.includes("ci"))).toBe(false);
+    expect(ci(requirementsOf({ ...base, ci: { provider: "github", check: true } } as NeuronConfig))).toEqual(["DNA_NPM_TOKEN"]);
+    expect(requirementsOf({ ...base, ci: { provider: "github" } } as NeuronConfig).some((r) => r.places.includes("ci"))).toBe(false);
     expect(requirementsOf(base).map((r) => r.feature)).toEqual(["꾸러미 받기", "꾸러미 받기"]);
   });
 
@@ -41,7 +41,7 @@ describe("기능이 장소에 바라는 것", () => {
   });
 
   it("저장소 없는 자리(bare)는 클라우드 환경에 세션 설정의 프로젝트 id를 바란다(선택 아님), 저장소 자리는 여럿일 때만 이름", () => {
-    const of = (c: DnaConfig) => requirementsOf(c).find((r) => r.feature === "세션 프로젝트 주입");
+    const of = (c: NeuronConfig) => requirementsOf(c).find((r) => r.feature === "세션 프로젝트 주입");
     expect(of({ ...config, bare: true, project: { name: "x", id: "P1" } })).toEqual({ feature: "세션 프로젝트 주입", kind: "value", env: "DNA_SESSION_CONFIG", say: expect.stringMatching(/^\{"projectId":"P1"\}/), places: ["cloud"] });
     expect(of(config)).toMatchObject({ env: "DNA_PROJECT", optional: true });
   });
@@ -50,11 +50,11 @@ describe("기능이 장소에 바라는 것", () => {
     const rs = requirementsOf(config);
     expect(rs).toContainEqual(expect.objectContaining({ feature: "작업 기록", kind: "tool", role: workToolOf(config)!, places: ["device"] }));
     expect(requirementsText(rs)).toContain(`  작업 기록\n    기기: 도구 역할 ${workToolOf(config)}`);
-    const base = { project: { name: "x" } } as unknown as DnaConfig;
+    const base = { project: { name: "x" } } as unknown as NeuronConfig;
     expect(requirementsOf(base).some((r) => r.kind === "tool")).toBe(false);
   });
   it("할 일 줄을 쓰지 않으면(worklog.tasks false) 작업 기록 도구 연결에 할 일 줄을 끄는 머리글을 바라고, 쓰면 머리글이 없다", () => {
-    const tool = (c: DnaConfig) => requirementsOf(c).find((r) => r.kind === "tool" && r.role === workToolOf(c));
+    const tool = (c: NeuronConfig) => requirementsOf(c).find((r) => r.kind === "tool" && r.role === workToolOf(c));
     expect(tool({ ...config, worklog: { ...config.worklog, tasks: false } })).toMatchObject({ headers: { "x-worklog-tasks": "off" } });
     expect(tool({ ...config, worklog: { ...config.worklog, tasks: true } })).not.toHaveProperty("headers");
   });

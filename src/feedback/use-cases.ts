@@ -1,7 +1,7 @@
 /** 쓰임새: 제보 하나를 검사해 받는 함(제보 데이터베이스 id)에 행으로 낸다. 서비스 서버와 dna feedback 문이 같은 함수를 부른다 */
 import { FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, type FeedbackReport, type FeedbackState, reportProblems, reportRow } from "../contracts/feedback";
 import type { FeedbackInbox } from "./ports";
-import { DNA_CLI } from "../contracts/cli-name";
+import { NEURON_CLI } from "../contracts/cli-name";
 
 export async function sendFeedback(port: FeedbackInbox | null, inbox: string | undefined, r: Partial<FeedbackReport>): Promise<{ ok: true; id: string } | { ok: false; problems: string[] }> {
   const bad = reportProblems(r);
@@ -19,7 +19,7 @@ export async function setFeedbackState(port: FeedbackInbox | null, row: string, 
   return r.ok ? r : { ok: false, error: `${r.error}${scopeHint(r.error)}` };
 }
 /** 키 권한으로 막힌 답(403)이면 무엇을 고칠지 붙인다: 다른 권한으로 돌아가지 말고 키에 함 쓰기를 더한다 */
-const scopeHint = (error: string) => (/\b403\b|key_scope/.test(error) ? ": 이 키는 제보함에 쓸 권한이 없어요. 다른 권한으로 돌아가지 말고 키 권한에 제보함 쓰기를 더해요(`" + DNA_CLI + " check`도 알려요)" : "");
+const scopeHint = (error: string) => (/\b403\b|key_scope/.test(error) ? ": 이 키는 제보함에 쓸 권한이 없어요. 다른 권한으로 돌아가지 말고 키 권한에 제보함 쓰기를 더해요(`" + NEURON_CLI + " check`도 알려요)" : "");
 
 /** 제보함의 행 하나(원천에서 읽은 모양: 칸 이름 → 값) */
 export type InboxRow = { id: string; title: string; body: string; values: Readonly<Record<string, unknown>> };
@@ -42,7 +42,7 @@ export function openReports(rows: readonly InboxRow[], all = false): OpenReport[
 export function renderReports(rs: readonly OpenReport[]): string {
   if (!rs.length) return "처리할 제보가 없어요";
   const line = (r: OpenReport) => `- [${r.state}] ${r.title} (${[r.kind || "종류 없음", r.from || "보낸 곳 없음", r.at].filter(Boolean).join(", ")}) 행 ${r.id}${r.link ? ` ${r.link}` : ""}`;
-  return [...rs.map(line), "자세히: " + DNA_CLI + " feedback show <행 id>"].join("\n");
+  return [...rs.map(line), "자세히: " + NEURON_CLI + " feedback show <행 id>"].join("\n");
 }
 
 /** 제보 하나 자세히: 머리와 본문 전체. 행 id는 앞부분만 줘도 하나로 정해지면 찾는다 */
@@ -100,7 +100,7 @@ export function reportLeak(r: InboxRow, state: FeedbackState, why: { rule?: stri
   if (state !== "fixed") return why.rule === undefined ? { ok: true, leak: null } : { ok: false, error: `--rule은 고침(fixed)으로 닫을 때만 줘요` };
   if (why.rule === undefined) {
     if (!bug) return { ok: true, leak: null };
-    return { ok: false, error: `버그를 고침으로 닫을 때는 어느 규칙이 왜 샜나를 함께 적어요: ${DNA_CLI} feedback set ${r.id} fixed --link <고친 PR> --rule <규칙 id> --cause <missing|unfound|misread|ignored> [--fixed-at <고친 PR이 합쳐진 때>](규칙이 없었으면 --rule unknown --cause missing). 상태는 바꾸지 않았어요` };
+    return { ok: false, error: `버그를 고침으로 닫을 때는 어느 규칙이 왜 샜나를 함께 적어요: ${NEURON_CLI} feedback set ${r.id} fixed --link <고친 PR> --rule <규칙 id> --cause <missing|unfound|misread|ignored> [--fixed-at <고친 PR이 합쳐진 때>](규칙이 없었으면 --rule unknown --cause missing). 상태는 바꾸지 않았어요` };
   }
   if (!why.link) return { ok: false, error: "샌 줄의 반영한 곳이 없어요: --link <고친 PR>을 함께 줘요" };
   const at = createdIso(r.values[FEEDBACK_FIELDS.created]);

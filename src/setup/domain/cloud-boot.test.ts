@@ -16,10 +16,10 @@ import { registryArgs } from "./launcher";
 import { LAUNCH_PACKAGE } from "./pin";
 import { ORG } from "../../contracts/org";
 import { HARNESS_SCRIPTS } from "../../__fixtures__/example-assembly";
-import { DNA_REGISTRY } from "./update";
+import { NEURON_REGISTRY } from "./update";
 
 /** 시험 조립의 dna 입구(가짜 npm이 레지스트리 대신 부른다): 꾸러미의 입구(bin/neuron.mjs)와 같이 틀의 문만 부른다 */
-const DNA_ENTRY = fileURLToPath(new URL("../../__fixtures__/example-bin.mjs", import.meta.url));
+const NEURON_ENTRY = fileURLToPath(new URL("../../__fixtures__/example-bin.mjs", import.meta.url));
 
 /** 빈 기기 하나: 홈·하네스 설정 폴더·자리들을 담은 세션 폴더 */
 function machine() {
@@ -40,7 +40,7 @@ function machine() {
   const fakeNpm = (fails = false) => {
     const bin = join(w, "bin");
     mkdirSync(bin, { recursive: true });
-    writeFileSync(join(bin, "npm"), `#!/usr/bin/env node\nimport { appendFileSync } from "node:fs";\nimport { spawnSync } from "node:child_process";\nconst a = process.argv.slice(2);\nappendFileSync(${JSON.stringify(log)}, "npm " + a.join(" ") + "\\n");\n${fails ? "process.exit(1);" : `const r = spawnSync(process.execPath, [${JSON.stringify(DNA_ENTRY)}, ...a.slice(a.indexOf("--") + 2)], { stdio: "inherit" });\nprocess.exit(r.status ?? 1);`}\n`, { mode: 0o755 });
+    writeFileSync(join(bin, "npm"), `#!/usr/bin/env node\nimport { appendFileSync } from "node:fs";\nimport { spawnSync } from "node:child_process";\nconst a = process.argv.slice(2);\nappendFileSync(${JSON.stringify(log)}, "npm " + a.join(" ") + "\\n");\n${fails ? "process.exit(1);" : `const r = spawnSync(process.execPath, [${JSON.stringify(NEURON_ENTRY)}, ...a.slice(a.indexOf("--") + 2)], { stdio: "inherit" });\nprocess.exit(r.status ?? 1);`}\n`, { mode: 0o755 });
     return { ...env, PATH: `${bin}:${env.PATH}` };
   };
   return { w, home, conf, dir, log, env, place, hook, fakeNpm, done: () => rmSync(w, { recursive: true, force: true }) };
@@ -80,7 +80,7 @@ describe("클라우드 세우기", () => {
     expect(first.stdout).toBe(`real claude-code SessionStart ${JSON.stringify({ cwd: m.dir })}`);
     expect(m.hook("Stop", true, env).stdout).toContain("real claude-code Stop async");
     expect(readFileSync(m.log, "utf8").trim().split("\n")).toEqual([
-      `npm exec --yes ${registryArgs(DNA_REGISTRY!).join(" ")} --package=${LAUNCH_PACKAGE}@latest -- neuron boot claude-code SessionStart`,
+      `npm exec --yes ${registryArgs(NEURON_REGISTRY!).join(" ")} --package=${LAUNCH_PACKAGE}@latest -- neuron boot claude-code SessionStart`,
       "a prepare", "a install-hooks", "b prepare", "b install-hooks",
     ]);
     m.done();
@@ -111,7 +111,7 @@ describe("클라우드 세우기", () => {
     const env = { ...m.fakeNpm(true), DNA_VERSION: "0.300.1" };
     expect(spawnSync("sh", ["-c", cloudSetupText(gzip64, HARNESS_SCRIPTS)], { env }).status).toBe(0);
     m.hook("SessionStart", false, env);
-    expect(readFileSync(m.log, "utf8")).toContain(`--package=${DNA_REGISTRY!.scope}/dna@0.300.1 -- dna boot`);
+    expect(readFileSync(m.log, "utf8")).toContain(`--package=${NEURON_REGISTRY!.scope}/dna@0.300.1 -- dna boot`);
     m.hook("SessionStart", false, { ...env, DNA_VERSION: "0.430.0" });
     expect(readFileSync(m.log, "utf8")).toContain(`--package=${LAUNCH_PACKAGE}@0.430.0 -- dna boot`);
     rmSync(join(m.home, ".dna", BOOT_FAILED_FILE));

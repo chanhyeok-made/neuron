@@ -1,11 +1,11 @@
 /**
- * dna 집 세우기 계약(__fixtures__/dna-home-contract)을 ikie 흉내 원천으로 돌린다(관계 칸의 대상까지 본다)
+ * dna 집 세우기 계약(__fixtures__/neuron-home-contract)을 ikie 흉내 원천으로 돌린다(관계 칸의 대상까지 본다)
  * @intent rule:dna.one-click@3 rule:dna.abstract-first@1 principle:data.fail-loudly@1
  */
 import { ikieAdmin, type IkieApi, type IkieFieldInput } from "../adapters/ikie-setup";
 import { ikieSource } from "../adapters/ikie-source";
 import type { DocSource } from "../ports";
-import { dnaHomeContract, type Rig } from "./__fixtures__/dna-home-contract";
+import { neuronHomeContract, type Rig } from "./__fixtures__/neuron-home-contract";
 
 function ikie(): Rig {
   const spaces = new Set<string>(), saved = new Map<string, IkieFieldInput[]>();
@@ -22,4 +22,4 @@ function ikie(): Rig {
   return { admin: ikieAdmin(api), shapeAt: (space) => ikieSource({ home: space }, api, read), fieldsOf: (id) => saved.get(id) ?? [], kind: "ikie", targets: true };
 }
 
-dnaHomeContract([["ikie", ikie]]);
+neuronHomeContract([["ikie", ikie]]);

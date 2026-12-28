@@ -3,13 +3,13 @@
  * @intent rule:dna.one-click@3 rule:dna.source-copy@1
  */
 import { requirementsOf } from "../compose";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import type { Gzip64 } from "../domain/cloud-boot";
 import { type CloudEnv, cloudEnvOf } from "../domain/places";
 import type { HarnessScript } from "../domain/script";
 import type { Requirement } from "../domain/requirement";
 
-export function environmentOf(c: DnaConfig, gzip64: Gzip64, harnesses: readonly HarnessScript[]): { requirements: Requirement[]; cloud: CloudEnv } {
+export function environmentOf(c: NeuronConfig, gzip64: Gzip64, harnesses: readonly HarnessScript[]): { requirements: Requirement[]; cloud: CloudEnv } {
   const requirements = requirementsOf(c);
   return { requirements, cloud: cloudEnvOf(requirements, gzip64, harnesses) };
 }

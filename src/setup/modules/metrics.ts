@@ -5,15 +5,15 @@
  * @intent rule:dna.checks-guard@1 rule:dna.context-size@1 principle:code.api-compat@3
  */
 import { METRIC_SINK } from "../../metrics/domain/wire";
-import { type DnaConfig, metricsOf } from "../domain/config";
-import type { DnaModule } from "../domain/module";
+import { type NeuronConfig, metricsOf } from "../domain/config";
+import type { NeuronModule } from "../domain/module";
 import { PLACE_DIR } from "../../contracts/place";
 
 export const CORRECTION_FILE = `${PLACE_DIR}/metrics/correction.mjs`;
 
-export const metricsModule: DnaModule = {
+export const metricsModule: NeuronModule = {
   id: "metrics",
-  enabled: (c: DnaConfig) => !!c.metrics,
+  enabled: (c: NeuronConfig) => !!c.metrics,
   problems: () => [],
   wants: () => ({ secrets: [] }),
   // 조직 값에 재기 싱크(보낼 곳)가 없으면 재기를 켠 선언은 문에서 멈춘다(setup/modules/org orgGaps): 열 주소가 없다

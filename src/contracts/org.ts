@@ -10,7 +10,7 @@
  * @intent principle:meta.one-source@3 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import { waysOfGiven, type Org, ORG_DEFAULT_SLOT, ORG_SLOT, type OrgGiven, orgProblems } from "./org-shape";
-import { PRODUCT } from "./dna-package";
+import { PRODUCT } from "./neuron-package";
 
 export { DOOR_SLOT, ORG_CHANGE_ENV, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLOT, orgProblems, type Org, type OrgDoc, type OrgGiven } from "./org-shape";
 
@@ -41,8 +41,8 @@ function unsetStop(): never {
 export const ORG_FROM: string | null = given ? given.from : null;
 
 /** dna 제안함: dna 집의 제안 받는 곳. 이식한 저장소는 전역 문서를 고치지 않고 여기에 제안한다(dna propose). dna 세션 시작 글이 열린 제안 수를 싣는다 */
-export const DNA_INBOX = ORG.home.proposals;
+export const NEURON_INBOX = ORG.home.proposals;
 /** dna 프로젝트 목록의 자리(기본 원천 DNA 공간의 "프로젝트", 2026-11-09 설계 119070d6 판 7): 목록 어댑터가 읽고, 저장소 키 모양(key-shape)이 읽기 권한을 준다 */
-export const DNA_PROJECT_LIST = ORG.home.projects;
+export const NEURON_PROJECT_LIST = ORG.home.projects;
 /** dna 제보함: 이식한 저장소가 dna 자체의 문제를 `dna feedback --to dna`로 넣는 곳. 저장소 키는 이 데이터베이스에 넣기(append)만 받는다(2026-11-06 결정: dna 자체의 문제는 dna 쪽에 올린다). 제보 명세(contracts/feedback)는 조직을 몰라서 여기 둔다 */
-export const DNA_FEEDBACK_INBOX = ORG.home.feedback;
+export const NEURON_FEEDBACK_INBOX = ORG.home.feedback;

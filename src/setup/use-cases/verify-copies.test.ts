@@ -1,12 +1,12 @@
 /** check의 사본 손 고침·지울 날 막기 @intent principle:meta.check-over-memory@2 principle:meta.one-source@3 */
 import { describe, expect, it } from "vitest";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import type { Ports } from "../ports";
 import { CHECKS } from "./verify";
 import { snapshotOf } from "../../intent/format";
 
 const ports = (files: Record<string, string>) => ({ files: { read: (p: string) => files[p] ?? null, list: () => Object.keys(files) } }) as unknown as Ports;
-const c = { project: { name: "t" } } as DnaConfig;
+const c = { project: { name: "t" } } as NeuronConfig;
 
 describe("check의 사본 손 고침 막기", () => {
   const copies = CHECKS.find((v) => v.id === "copies")!;
@@ -42,7 +42,7 @@ describe("check의 꾸러미 사본(copy)", () => {
   it("copy가 가리키지 않는 사본 목록이 남으면 알린다(copy를 걷었거나 dir을 바꿨다)", () => {
     const files = { "lib/dna/dna-copy.json": list, "vendor/dna/dna-copy.json": list };
     expect(left.run(c, ports(files), {}).findings.map((f) => f.key)).toEqual(["copy-left:lib/dna/dna-copy.json", "copy-left:vendor/dna/dna-copy.json"]);
-    const now = { ...c, copy: { dir: "vendor/dna/", paths: ["neuron-tools/feedback"] } } as DnaConfig;
+    const now = { ...c, copy: { dir: "vendor/dna/", paths: ["neuron-tools/feedback"] } } as NeuronConfig;
     expect(left.run(now, ports(files), {}).findings).toMatchObject([{ level: "warn", key: "copy-left:lib/dna/dna-copy.json" }]);
   });
 });

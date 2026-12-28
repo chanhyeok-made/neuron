@@ -4,7 +4,7 @@
  * @intent principle:code.one-implementation@1 rule:dna.abstract-first@1 principle:data.fail-loudly@1
  */
 import { describe, expect, it } from "vitest";
-import type { DnaConfig } from "../../setup/domain/config";
+import type { NeuronConfig } from "../../setup/domain/config";
 import { AGENT_FILE } from "../../setup/domain/agent-cli";
 import { agentModule } from "../../setup/modules/agent";
 import { sessionScript } from "../../setup/modules/session";
@@ -67,7 +67,7 @@ describe("입구 스크립트는 원천 길을 실어 쓴다", () => {
   const carried = [...Object.values(IKIE_WIRE).map(String), JSON.stringify(IKIE_KEY_PROBE.call)];
   const ownPaths = (text: string) => carried.reduce((t, p) => t.split(p).join(""), text).match(/\/api\/v1[^"'`\s]*/g) ?? [];
   it("session.mjs: 실은 원천 길 밖에 ikie 길이 없다", () => {
-    const c: DnaConfig = { project: { name: "svc" }, intent: { source, dir: "intents", docs: [] } as never, session: { memory: { doc: "m" }, brief: { path: "/agent/brief" } } };
+    const c: NeuronConfig = { project: { name: "svc" }, intent: { source, dir: "intents", docs: [] } as never, session: { memory: { doc: "m" }, brief: { path: "/agent/brief" } } };
     const text = sessionScript(c);
     expect(text).toContain("const wire = { send: ikieSend");
     expect(ownPaths(text)).toEqual([]);

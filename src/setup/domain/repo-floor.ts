@@ -7,7 +7,7 @@
 import { DECLARATION_FILES } from "../../contracts/declaration";
 import { FLOOR_FILE } from "../../floor/contract";
 import { declaredKeys } from "./declaration-keys";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** dna를 쓰지 않는 저장소의 검사 바닥 선언(이름의 정본은 검사 바닥 계약) */
 export const FLOOR_JSON = FLOOR_FILE;

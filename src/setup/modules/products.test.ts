@@ -1,13 +1,13 @@
 /** 제품 표 모듈: 주인이 하나인 표만 꾸러미 사본으로 싣고, 아니면 막는다 @intent concept:product@2 principle:code.decisive-checks@1 */
 import { describe, expect, it } from "vitest";
 import { PRODUCT_SCHEMA, PRODUCTS_COPY, PRODUCTS_JSON } from "../../directory";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { PART_SCHEMAS } from "../domain/source-schema";
 import { withProducts } from "../use-cases/init";
 import { productsModule } from "./products";
 
 const TABLE = "9148730e-fd74-4b9e-9cb5-ba83d6d55969";
-const c: DnaConfig = { project: { name: "dna" }, products: { table: TABLE } };
+const c: NeuronConfig = { project: { name: "dna" }, products: { table: TABLE } };
 const seen = PART_SCHEMAS.products.fields.map((f) => ({ name: f.name, type: f.type, required: false, unique: false, noDecrease: false }));
 const facts = (rows: { id: string; title: string; body: string; values: Record<string, string> }[]) => ({ docs: { [TABLE]: { revision: 4, body: "", fields: seen, rows } } }) as never;
 const row = (title: string, values: Record<string, string>) => ({ id: title, title, body: "", values });

@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { ProjectRecord, ProjectStore } from "../../contracts/project";
 import type { SeenDoc } from "../domain/shared-rules";
 import { readerGaps } from "../domain/shared-rules";
-import { DNA_PRODUCT_TABLE } from "../../contracts/products";
-import { DNA_SHARED_DOCS } from "./init";
+import { NEURON_PRODUCT_TABLE } from "../../contracts/products";
+import { NEURON_SHARED_DOCS } from "./init";
 import { changeGrants, emptySay, readerState, readRules, renderRead, type GrantsLog, type RulesPorts } from "./rules";
 
 const mailbox: ProjectRecord = { id: "PM", name: "post-box", home: "HM" };
@@ -74,14 +74,14 @@ describe("dna rules(쓰임새)", () => {
   });
 });
 
-describe("dna 몫의 공용 자리(DNA_SHARED_DOCS)", () => {
+describe("dna 몫의 공용 자리(NEURON_SHARED_DOCS)", () => {
   // 2026-11-13: 제품 표 쓰기를 가진 키가 "칸에 없는 읽기"로 떠 자리 준비가 막힘으로 보였다(전화 대화 c31a4ac1a93baab55221)
   it("제품 표·제보함·목록은 읽는 프로젝트 판정에서 빠진다", () => {
     const dna: ProjectRecord = { id: "PD", name: "acme-dna", home: "HD" };
     const coord: ProjectRecord = { id: "PC", name: "pat", home: "HC" };
-    const held: SeenDoc[] = [{ id: DNA_PRODUCT_TABLE, title: "제품 표 · acme-dna", access: "write", parent: "HD" }];
+    const held: SeenDoc[] = [{ id: NEURON_PRODUCT_TABLE, title: "제품 표 · acme-dna", access: "write", parent: "HD" }];
     expect(readerGaps(coord, [dna, coord], held).extra).toEqual(['acme-dna의 제품 표 · acme-dna(write): "읽는 프로젝트"에 없어요']);
-    expect(readerGaps(coord, [dna, coord], held.filter((d) => !DNA_SHARED_DOCS.includes(d.id)))).toEqual({ missing: [], extra: [] });
+    expect(readerGaps(coord, [dna, coord], held.filter((d) => !NEURON_SHARED_DOCS.includes(d.id)))).toEqual({ missing: [], extra: [] });
   });
 });
 

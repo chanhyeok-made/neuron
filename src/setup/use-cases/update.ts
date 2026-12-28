@@ -9,8 +9,8 @@ import { installsOf, LOCK_RESYNC, needsLockResync, versionOf } from "../domain/u
 import { rescopeDeclaration } from "../domain/declaration-move";
 import { DECLARATION_IMPORT, LAUNCHER_FILE } from "../domain/pin";
 import type { UpdatePorts } from "../ports";
-import { DNA_CLI } from "../../contracts/cli";
-import { PRODUCT } from "../../contracts/dna-package";
+import { NEURON_CLI } from "../../contracts/cli";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 export type UpdateResult = {
   ok: boolean;
@@ -78,10 +78,10 @@ export function latestTag(tags: readonly string[]): string | null {
  */
 export const UPDATE_PRS_STOPPED: UpdateResult = {
   ok: true, changed: false, body: "", log: "",
-  title: `새 판 PR은 더 열지 않아요. 만든 파일을 맞출 일이 있으면 ${DNA_CLI} update를 손으로 돌려요`,
+  title: `새 판 PR은 더 열지 않아요. 만든 파일을 맞출 일이 있으면 ${NEURON_CLI} update를 손으로 돌려요`,
 };
 
-export async function updateDna(p: UpdatePorts): Promise<UpdateResult> {
+export async function updateNeuron(p: UpdatePorts): Promise<UpdateResult> {
   const tags = await p.releases.tags();
   if (!tags.ok) return { ok: false, changed: false, title: tags.error, body: "", log: "" };
   const to = latestTag(tags.tags);
@@ -118,7 +118,7 @@ export async function updateDna(p: UpdatePorts): Promise<UpdateResult> {
     `## check ${check.ok ? "맞아요" : "어긋났어요: 합치기 전에 고쳐요"}`,
     { out: check.out },
     "",
-    "만든 파일은 손으로 고치지 않아요. 어긋난 곳은 선언이나 원천 문서를 고치고 `" + DNA_CLI + " apply`해요.",
+    "만든 파일은 손으로 고치지 않아요. 어긋난 곳은 선언이나 원천 문서를 고치고 `" + NEURON_CLI + " apply`해요.",
   ]);
   return { ok: true, changed: true, to, title: `dna ${to}로 맞추기`, ...text };
 }

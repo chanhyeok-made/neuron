@@ -3,10 +3,10 @@
  * 환경을 선언하지 않은 일은 저장소 비밀로 열쇠를 받고, 같은 저장소 PR 가지의 워크플로도 그렇게 한다(2026-11-14 대화 e0bde31f4249057fceb7).
  * dna가 만드는 워크플로와 이 저장소가 손으로 둔 워크플로를 같은 판정으로 본다
  */
-import { DNA_APP } from "../../contracts/dna-app";
+import { NEURON_APP } from "../../contracts/neuron-app";
 
 export function jobsReadingAppKeyOutsideEnvironment(yml: string): string[] {
-  const env = DNA_APP?.environment;
+  const env = NEURON_APP?.environment;
   const lines = yml.split("\n");
   const start = lines.findIndex((l) => /^jobs:\s*$/.test(l));
   if (start < 0) return [];

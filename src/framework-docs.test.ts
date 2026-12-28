@@ -1,6 +1,6 @@
 /**
  * 틀의 바깥 글(docs/ 아래): 코드에서 나오는 구간은 코드와 글자째 같고, 글이 가리키는 저장소 경로·다른 글은 있다.
- * 선언 레퍼런스의 칸 목록은 선언의 모양(DnaConfig)에서 타입 검사기로 뽑은 칸과 같아야 한다.
+ * 선언 레퍼런스의 칸 목록은 선언의 모양(NeuronConfig)에서 타입 검사기로 뽑은 칸과 같아야 한다.
  * 이 시험은 우리 층(조직 값·제품 표·우리 층 표)을 읽지 않아 공개 트리에서도 돈다. 공개될 글이 우리 층의 이름을 부르지 않는지는 우리 층의 시험(src/our/docs-names.test.ts)이 본다
  * (조정 대화 db1ba94f22412fb1663d 차례 4, 6cd37f173d0708d046e1 차례 1: 공개 트리에서 빠질 파일에서 이름을 받지 않는다)
  * @guards docs
@@ -33,7 +33,7 @@ describe("틀의 바깥 글", () => {
 });
 
 /**
- * 선언의 칸(타입 검사기로): DnaConfig에서 맨 위 칸과 그 아래 객체 칸을 점 경로로. 안 쓰게 된 칸(@deprecated·@until, 같은 줄 주석도)은 뺀다.
+ * 선언의 칸(타입 검사기로): NeuronConfig에서 맨 위 칸과 그 아래 객체 칸을 점 경로로. 안 쓰게 된 칸(@deprecated·@until, 같은 줄 주석도)은 뺀다.
  * 배열·Record(아무 이름 칸)·함수는 들어가지 않고, 원천 설정(intent.source)은 종류마다 칸이 달라 그 종류가 읽으니 들어가지 않는다
  */
 function declaredKeys(): string[] {
@@ -41,8 +41,8 @@ function declaredKeys(): string[] {
   const program = ts.createProgram([file], { strict: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, noEmit: true, skipLibCheck: true });
   const checker = program.getTypeChecker();
   const sf = program.getSourceFile(file)!;
-  const alias = sf.statements.find((s): s is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(s) && s.name.text === "DnaConfig");
-  if (!alias) throw new Error("config.ts에 DnaConfig가 없어요");
+  const alias = sf.statements.find((s): s is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(s) && s.name.text === "NeuronConfig");
+  if (!alias) throw new Error("config.ts에 NeuronConfig가 없어요");
   const leaving = (p: ts.Symbol) => (p.declarations ?? []).some((d) => /@(deprecated|until)\b/.test(d.getSourceFile().text.slice(d.pos, d.getStart())));
   const out: string[] = [];
   const walk = (t: ts.Type, prefix: string) => {
@@ -64,7 +64,7 @@ function declaredKeys(): string[] {
 }
 
 describe("선언 레퍼런스", () => {
-  it("글의 칸 목록은 선언의 모양(DnaConfig)과 같다(빠진 칸도, 없는 칸도 없다)", () => {
+  it("글의 칸 목록은 선언의 모양(NeuronConfig)과 같다(빠진 칸도, 없는 칸도 없다)", () => {
     const keys = declaredKeys();
     expect(keys).toContain("project.name");
     expect(keys).not.toContain("agents");

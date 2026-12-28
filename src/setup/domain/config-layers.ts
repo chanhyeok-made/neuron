@@ -5,14 +5,14 @@
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 3(2026-11-07)
  * @intent rule:dna.seven-layers@2 rule:dna.checks-guard@1 rule:dna.abstract-first@1
  */
-import type { DnaConfig } from "./config";
+import type { NeuronConfig } from "./config";
 
 export type ConfigLayer = "project" | "place";
 
-type IntentKeys = keyof Required<NonNullable<DnaConfig["intent"]>>;
+type IntentKeys = keyof Required<NonNullable<NeuronConfig["intent"]>>;
 
 /** 맨 위 칸마다 층(intent는 안쪽 칸마다). Required로 선택 칸까지 모두 적게 한다 */
-export const CONFIG_LAYERS: { readonly [K in Exclude<keyof Required<DnaConfig>, "intent">]: ConfigLayer } & { readonly intent: { readonly [K in IntentKeys]: ConfigLayer } } = {
+export const CONFIG_LAYERS: { readonly [K in Exclude<keyof Required<NeuronConfig>, "intent">]: ConfigLayer } & { readonly intent: { readonly [K in IntentKeys]: ConfigLayer } } = {
   project: "project",
   intent: {
     source: "project",
@@ -64,7 +64,7 @@ export const CONFIG_LAYERS: { readonly [K in Exclude<keyof Required<DnaConfig>, 
 type Part = Record<string, unknown>;
 
 /** 선언을 두 층으로 가른다. 값은 그대로 옮기고(복사하지 않음), 빈 층의 intent는 빼고, 표에 없는 칸은 실패로 알린다 */
-export function splitConfig(c: DnaConfig): { project: Part; place: Part; unknown: string[] } {
+export function splitConfig(c: NeuronConfig): { project: Part; place: Part; unknown: string[] } {
   const project: Part = {};
   const place: Part = {};
   const unknown: string[] = [];
@@ -89,7 +89,7 @@ export function splitConfig(c: DnaConfig): { project: Part; place: Part; unknown
 }
 
 /** 두 층을 다시 한 선언으로(가르기의 역): 뒤 단계에서 원천의 프로젝트 팩과 저장소의 자리 선언을 합쳐 지금 모듈에 넘길 때 쓴다 */
-export function joinConfig(project: Part, place: Part): DnaConfig {
+export function joinConfig(project: Part, place: Part): NeuronConfig {
   const intent = project.intent || place.intent ? { ...(project.intent as Part), ...(place.intent as Part) } : undefined;
-  return { ...project, ...place, ...(intent ? { intent } : {}) } as DnaConfig;
+  return { ...project, ...place, ...(intent ? { intent } : {}) } as NeuronConfig;
 }

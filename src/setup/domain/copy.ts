@@ -6,9 +6,9 @@
  * 조정 전화 대화 fe13082b699a76347238 차례 5·6(한 소비 저장소 빌드가 tools 꾸러미(dna-tools)의 feedback 하나 때문에 읽기 토큰을 받던 일)
  * @intent principle:meta.one-source@3 principle:data.fail-loudly@1
  */
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 import { SUBPACKAGES, unscopedName } from "../../packages";
 import { PLACE_DIRS } from "../../contracts/place";
 
@@ -89,7 +89,7 @@ export function copyClosure(name: string, files: Readonly<Record<string, string 
 }
 
 /** 사본 파일의 머리 주석(.ts·.mjs만, JSON은 주석이 없어 그대로) */
-const headOf = (from: string) => `// ${PRODUCT}이 만든 사본(꾸러미의 ${from}). 고치지 말고 ${PRODUCT} 원본을 고치거나 ${DECLARATION_LABEL}의 copy를 고쳐 \`${DNA_CLI} apply\`\n`;
+const headOf = (from: string) => `// ${PRODUCT}이 만든 사본(꾸러미의 ${from}). 고치지 말고 ${PRODUCT} 원본을 고치거나 ${DECLARATION_LABEL}의 copy를 고쳐 \`${NEURON_CLI} apply\`\n`;
 const commentable = (p: string) => /\.(ts|mts|mjs|js)$/.test(p);
 
 /** 사본 파일 하나: 저장소 경로와 글 */
@@ -125,7 +125,7 @@ export function copyFiles(c: CopyDecl, files: Readonly<Record<string, string | n
 export const COPY_LIST = "dna-copy.json";
 
 export function copyListOf(files: readonly CopyFile[]): string {
-  return `${JSON.stringify({ note: `${PRODUCT}이 만든 사본 목록이에요. 고치지 말고 ${DECLARATION_LABEL}의 copy를 고쳐 \`${DNA_CLI} apply\``, files: files.map((f) => f.path) }, null, 2)}\n`;
+  return `${JSON.stringify({ note: `${PRODUCT}이 만든 사본 목록이에요. 고치지 말고 ${DECLARATION_LABEL}의 copy를 고쳐 \`${NEURON_CLI} apply\``, files: files.map((f) => f.path) }, null, 2)}\n`;
 }
 
 /** 목록 파일에 적힌 사본 경로(없거나 모양이 틀리면 빈 목록: 지울 것을 짐작하지 않는다) */
@@ -143,7 +143,7 @@ export function listedCopies(text: string | null): string[] {
  * 글을 고치지 않고 스캔에서 빼는 까닭: 사본은 원본 그대로여야 check가 손으로 고친 것을 잡는다. 조정 대화 fe13082b699a76347238(대화 1fa5dcb251ba0d54a165 차례 10)
  * @intent principle:meta.fix-at-source@5 principle:meta.one-source@3
  */
-export function dnaCopies(paths: readonly string[], read: (path: string) => string | null): Set<string> {
+export function neuronCopies(paths: readonly string[], read: (path: string) => string | null): Set<string> {
   const lists = paths.filter((p) => p === COPY_LIST || p.endsWith(`/${COPY_LIST}`));
   return new Set(lists.flatMap((l) => [l, ...listedCopies(read(l))]));
 }

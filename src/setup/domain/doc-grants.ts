@@ -15,7 +15,7 @@ import { DOC_ACCESS, GRANT_SCOPE_WORD, PLACE_ACCESS, type DocAccess, type DocGra
 import type { Can, KeyWant } from "../../contracts/source";
 import { type Approved, approvedLines, CHANGE_FIELDS, CHANGE_OPS, type ChangeEntry } from "../../intent/changes";
 import { textPrint } from "../../intent/format";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 const HEAD = /^([0-9A-Za-z][0-9A-Za-z-]{7,63}):([a-z][a-z-]*)$/;
 const APPROVAL = /^[A-Za-z0-9]{20}#\d+$/;

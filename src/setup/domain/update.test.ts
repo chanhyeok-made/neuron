@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 import { ORG } from "../../contracts/org";
 import { DECLARATION_IMPORT, LAUNCH_PACKAGE } from "./pin";
-import { installsOf, NPMRC_END, npmrcBlock, missingDna, saveFlag, specOf, staleDna, withNpmrc } from "./update";
+import { installsOf, NPMRC_END, npmrcBlock, missingNeuron, saveFlag, specOf, staleNeuron, withNpmrc } from "./update";
 
 const pkg = (field: string, spec: string) => JSON.stringify({ [field]: { [DECLARATION_IMPORT]: spec } });
 
@@ -23,31 +23,31 @@ describe("dna 판 올리기(pull)", () => {
   });
 });
 
-describe("staleDna", () => {
+describe("staleNeuron", () => {
   const pin = (spec: string, field = "devDependencies") => JSON.stringify({ [field]: { [DECLARATION_IMPORT]: spec } });
   it("깔린 판이 기본 가지가 건 판보다 낮으면 둘을 돌려준다", () => {
-    expect(staleDna("0.74.0", pin("npm:@acme/dna@0.97.0"))).toEqual({ have: "0.74.0", want: "0.97.0" });
-    expect(staleDna("0.9.9", pin("github:acme-org/acme-dna#v0.10.0", "dependencies"))).toEqual({ have: "0.9.9", want: "0.10.0" });
+    expect(staleNeuron("0.74.0", pin("npm:@acme/dna@0.97.0"))).toEqual({ have: "0.74.0", want: "0.97.0" });
+    expect(staleNeuron("0.9.9", pin("github:acme-org/acme-dna#v0.10.0", "dependencies"))).toEqual({ have: "0.9.9", want: "0.10.0" });
   });
   it("같거나 높거나 판으로 못 읽으면 null", () => {
-    expect(staleDna("0.97.0", pin("npm:@acme/dna@^0.97.0"))).toBeNull();
-    expect(staleDna("1.0.0", pin("npm:@acme/dna@0.97.0"))).toBeNull();
-    expect(staleDna(null, pin("npm:@acme/dna@0.97.0"))).toBeNull();
-    expect(staleDna("0.74.0", pin("file:"))).toBeNull();
-    expect(staleDna("0.74.0", "{}")).toBeNull();
-    expect(staleDna("0.74.0", null)).toBeNull();
+    expect(staleNeuron("0.97.0", pin("npm:@acme/dna@^0.97.0"))).toBeNull();
+    expect(staleNeuron("1.0.0", pin("npm:@acme/dna@0.97.0"))).toBeNull();
+    expect(staleNeuron(null, pin("npm:@acme/dna@0.97.0"))).toBeNull();
+    expect(staleNeuron("0.74.0", pin("file:"))).toBeNull();
+    expect(staleNeuron("0.74.0", "{}")).toBeNull();
+    expect(staleNeuron("0.74.0", null)).toBeNull();
   });
 });
 
-describe("missingDna", () => {
+describe("missingNeuron", () => {
   const pkg = (spec?: string) => JSON.stringify({ devDependencies: spec ? { [DECLARATION_IMPORT]: spec } : { vitest: "1" } });
   it("걸었는데 깔리지 않았으면 건 판(2026-11-06 클라우드 스레드: node_modules가 없어 npx dna가 안 돌았다)", () => {
-    expect(missingDna(null, pkg("npm:@acme/dna@0.99.0"))).toBe("0.99.0");
+    expect(missingNeuron(null, pkg("npm:@acme/dna@0.99.0"))).toBe("0.99.0");
   });
   it("깔렸거나, 걸지 않았거나(dna 자신), package.json이 없으면 null", () => {
-    expect(missingDna("0.99.0", pkg("npm:@acme/dna@0.99.0"))).toBeNull();
-    expect(missingDna(null, pkg())).toBeNull();
-    expect(missingDna(null, null)).toBeNull();
+    expect(missingNeuron("0.99.0", pkg("npm:@acme/dna@0.99.0"))).toBeNull();
+    expect(missingNeuron(null, pkg())).toBeNull();
+    expect(missingNeuron(null, null)).toBeNull();
   });
 });
 

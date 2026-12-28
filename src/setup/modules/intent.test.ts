@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { readFileSync } from "node:fs";
-import { CHANGE_HOW, dnaPlacesOf, docsOf, GLOBAL_DOCS, HOME_MISSING, homeProblems, intentModule, keyGapKey, keyNeeds, META_DOC, repoKeyGaps, spaceNeeds } from "./intent";
-import { DNA_FEEDBACK_INBOX, ORG } from "../../contracts/org";
-import { DNA_PROJECT_LIST } from "../../contracts/org";
+import { CHANGE_HOW, neuronPlacesOf, docsOf, GLOBAL_DOCS, HOME_MISSING, homeProblems, intentModule, keyGapKey, keyNeeds, META_DOC, repoKeyGaps, spaceNeeds } from "./intent";
+import { NEURON_FEEDBACK_INBOX, ORG } from "../../contracts/org";
+import { NEURON_PROJECT_LIST } from "../../contracts/org";
 import { declaredWants } from "../domain/doc-grants";
 import { gate } from "../domain/gate";
 import { needFindings } from "../domain/module";
 
-type I = NonNullable<DnaConfig["intent"]>;
+type I = NonNullable<NeuronConfig["intent"]>;
 const cfg = (docs: I["docs"]): I => ({ source: { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" }, dir: "intents", docs, code: { roots: ["src"], test: "\\.test\\.ts$" } });
 
 describe("적용 조건(intent.when)", () => {
@@ -16,11 +16,11 @@ describe("적용 조건(intent.when)", () => {
     const { intentModule } = await import("./intent");
     const body = "- **서버가 판단한다.** 글 `principle:code.server-judges` · 판 1\n  - 적용 조건: 서버, 클라이언트 앱";
     const f = { secrets: {}, docs: { [GLOBAL_DOCS[2]!.doc]: { revision: 1, body } }, docErrors: {}, bundled: {}, files: {} } as never;
-    const says = (when: string[]) => intentModule.contribute({ project: { name: "x" }, intent: { ...cfg([{ topic: GLOBAL_DOCS[2]!.topic, doc: GLOBAL_DOCS[2]!.doc }]), when } } as DnaConfig, f).needs!.map((n) => n.say).filter((s) => s.includes("intent.when"));
+    const says = (when: string[]) => intentModule.contribute({ project: { name: "x" }, intent: { ...cfg([{ topic: GLOBAL_DOCS[2]!.topic, doc: GLOBAL_DOCS[2]!.doc }]), when } } as NeuronConfig, f).needs!.map((n) => n.say).filter((s) => s.includes("intent.when"));
     expect(says(["서버"])).toEqual([]);
     expect(says(["섭"])).toEqual([expect.stringContaining('"섭"는 어느 원천의 적용 조건에도 없어요(있는 것: 서버, 클라이언트 앱)')]);
     // 지시 글에도 한 줄(세션 설정 when의 오타가 조용히 지나가지 않게, 이식 저장소 2026-11-14)
-    const body2 = (when: string[]) => intentModule.contribute({ project: { name: "x" }, intent: { ...cfg([{ topic: GLOBAL_DOCS[2]!.topic, doc: GLOBAL_DOCS[2]!.doc }]), when } } as DnaConfig, f).setup!.sections!.find((x) => x.id === "intent")!.body;
+    const body2 = (when: string[]) => intentModule.contribute({ project: { name: "x" }, intent: { ...cfg([{ topic: GLOBAL_DOCS[2]!.topic, doc: GLOBAL_DOCS[2]!.doc }]), when } } as NeuronConfig, f).setup!.sections!.find((x) => x.id === "intent")!.body;
     expect(body2(["섭"])).toContain('적용 조건 "섭"는 어느 원천 행에도 없어요');
     expect(body2(["서버"])).not.toContain("어느 원천 행에도 없어요");
   });
@@ -30,7 +30,7 @@ describe("꾸러미 사본 자리", () => {
   it("주인 저장소의 intent.dir가 꾸러미 사본 자리와 같으면 사본마다가 아니라 한 번 막고, 다르면 꾸러미 사본을 세운다", () => {
     const owned = GLOBAL_DOCS.slice(0, 2);
     const f = { secrets: {}, docs: Object.fromEntries(owned.map((g) => [g.doc, { revision: 1, body: "" }])), docErrors: {}, bundled: {}, files: {} } as never;
-    const run = (dir: string) => intentModule.contribute({ project: { name: "x" }, intent: { ...cfg(owned.map((g) => ({ topic: g.topic, doc: g.doc }))), dir, owns: owned.map((g) => g.topic) } } as DnaConfig, f);
+    const run = (dir: string) => intentModule.contribute({ project: { name: "x" }, intent: { ...cfg(owned.map((g) => ({ topic: g.topic, doc: g.doc }))), dir, owns: owned.map((g) => g.topic) } } as NeuronConfig, f);
     const clash = run("intents");
     expect(clash.needs!.filter((n) => n.say.includes("꾸러미 사본 자리"))).toEqual([expect.objectContaining({ blocks: true })]);
     expect(clash.edits!.filter((e) => e.what.startsWith("꾸러미 사본"))).toEqual([]);
@@ -95,12 +95,12 @@ describe("층과 초안(meta.layers 판 3)", () => {
     const { layerOfTopic, intentModule } = await import("./intent");
     const i: I = { ...cfg([{ topic: "product", doc: "pp", layer: "product-principle" }, { topic: "stray", doc: "st", layer: "product-principle" }, { topic: "wrong", doc: "w", layer: "spec" }]), principles: ["product", "wrong"] };
     expect(["product", "stray"].map((t) => layerOfTopic(i, t))).toEqual(["product-principle", "product-principle"]);
-    expect(intentModule.problems!({ project: { name: "x" }, intent: i } as DnaConfig, {} as never)).toEqual(["intent.docs wrong: layer spec가 역할(principles에는 product-principle만)과 달라요"]);
+    expect(intentModule.problems!({ project: { name: "x" }, intent: i } as NeuronConfig, {} as never)).toEqual(["intent.docs wrong: layer spec가 역할(principles에는 product-principle만)과 달라요"]);
   });
 
   it("선언한 층이 틀리거나 역할과 다르면 선언 문제", async () => {
     const { intentModule } = await import("./intent");
-    const c = { project: { name: "x" }, intent: { ...cfg([{ topic: "rules", doc: "r", layer: "spec" }, { topic: "a", doc: "a", layer: "meta" }]), agentRules: ["rules"] } } as DnaConfig;
+    const c = { project: { name: "x" }, intent: { ...cfg([{ topic: "rules", doc: "r", layer: "spec" }, { topic: "a", doc: "a", layer: "meta" }]), agentRules: ["rules"] } } as NeuronConfig;
     expect(intentModule.problems!(c, {} as never)).toEqual(["intent.docs rules: layer spec가 역할(rule)과 달라요", "intent.docs a: layer는 product-principle·spec·guide·rule·context 가운데 하나예요(메타·전역 원칙은 neuron이 정해요)"]);
   });
 
@@ -141,7 +141,7 @@ describe("층과 초안(meta.layers 판 3)", () => {
 });
 
 describe("제품 공간(intent.space)", () => {
-  const config = (space?: string): DnaConfig => ({ project: { name: "x" }, intent: { ...cfg([{ topic: "rules", doc: "rules-db" }]), owns: ["rules"], ...(space ? { space } : {}) } }) as DnaConfig;
+  const config = (space?: string): NeuronConfig => ({ project: { name: "x" }, intent: { ...cfg([{ topic: "rules", doc: "rules-db" }]), owns: ["rules"], ...(space ? { space } : {}) } }) as NeuronConfig;
   const facts = (spaces?: Record<string, string>) => ({ secrets: {}, docErrors: {}, files: {}, remote: {}, tools: [], docs: {}, ...(spaces ? { spaces } : {}) }) as never;
 
   it("주인인 원천이 제품 공간에 있거나 원천이 공간을 알려 주지 않으면 조용하다", () => {
@@ -185,19 +185,19 @@ describe("제품 공간(intent.space)", () => {
 
   it("빠진 권한만 check를 막고, 넘치는 권한은 알리기만 한다(쓸 때가 돼서야 알게 되지 않게, 2026-11-08 dna 제보함 넣기가 빠진 키)", () => {
     const k = cfg([]).source.keyEnv!;
-    const calendar = dnaPlacesOf(cfg([]).source.kind).proposals;
+    const calendar = neuronPlacesOf(cfg([]).source.kind).proposals;
     const key = (docs: object[]) => ({ ...(facts({}) as object), keyViews: { [k]: { name: "키", grants: [{ ref: calendar, name: "DNA", can: ["read", "add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: "other", name: "other", can: ["write"] }, ...docs] } } }) as never;
-    const globals = (dnaPlacesOf(cfg([]).source.kind).globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }));
-    const extraOnly = keyNeeds(config("prod"), key([{ ref: DNA_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: DNA_PROJECT_LIST, can: ["read"], doc: true }, ...globals]));
+    const globals = (neuronPlacesOf(cfg([]).source.kind).globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }));
+    const extraOnly = keyNeeds(config("prod"), key([{ ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...globals]));
     expect(extraOnly).toEqual([{ by: "intent", who: "human", say: expect.stringContaining("넘치는 것: other 쓰기") }]);
     expect(keyNeeds(config("prod"), key([]))).toEqual([{ by: "intent", who: "human", blocks: true, say: expect.stringContaining("빠진 것: 제보함(") }]);
   });
 
   it("새 판이 옮긴 dna 몫 자리 하나만 빠지면 지적 자리(key)를 달아 검사 문이 유예 동안 알리기만 한다(0.627.0 제안함 옮김, 전화 대화 a40dbf3f9371b723bc03)", () => {
     const k = cfg([]).source.keyEnv!;
-    const places = dnaPlacesOf(cfg([]).source.kind);
+    const places = neuronPlacesOf(cfg([]).source.kind);
     const globals = (places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }));
-    const grants = [{ ref: "prod", name: "prod", can: ["write"] }, { ref: DNA_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: DNA_PROJECT_LIST, can: ["read"], doc: true }, ...globals];
+    const grants = [{ ref: "prod", name: "prod", can: ["write"] }, { ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...globals];
     const needs = keyNeeds(config("prod"), { ...(facts({}) as object), keyViews: { [k]: { name: "키", grants } } } as never);
     expect(needs).toEqual([{ by: "intent", who: "human", blocks: true, key: keyGapKey("제안함"), say: expect.stringContaining("빠진 것: 제안함(") }]);
     const table = { [keyGapKey("제안함")]: "2026-12-19" };
@@ -205,27 +205,27 @@ describe("제품 공간(intent.space)", () => {
     expect(gate(findings, "2026-12-20", table).blocks).toBe(false);
     expect(gate(findings, "2027-01-03", table).blocks).toBe(true);
     // 다른 자리도 함께 빠지면 지적 자리를 달지 않아 바로 막는다
-    const two = keyNeeds(config("prod"), { ...(facts({}) as object), keyViews: { [k]: { name: "키", grants: grants.filter((g) => g.ref !== DNA_PROJECT_LIST) } } } as never);
+    const two = keyNeeds(config("prod"), { ...(facts({}) as object), keyViews: { [k]: { name: "키", grants: grants.filter((g) => g.ref !== NEURON_PROJECT_LIST) } } } as never);
     expect(two[0]?.key).toBeUndefined();
     expect(gate(needFindings(two).map((f) => ({ ...f, layer: "intent" })), "2026-12-20", table).blocks).toBe(true);
   });
 
   it("선언 없는 자리는 .dna가 놓인 공간으로 모양을 재고, 목록 칸 \"받는 문서\"의 선언은 넘침으로 세지 않는다(전화 대화 962b7670eada60672068 차례 37)", () => {
     const k = cfg([]).source.keyEnv!;
-    const places = dnaPlacesOf(cfg([]).source.kind);
-    const grants = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: "lab", name: "lab", can: ["read", "write"] }, { ref: DNA_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: DNA_PROJECT_LIST, can: ["read"], doc: true }, ...(places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }))];
+    const places = neuronPlacesOf(cfg([]).source.kind);
+    const grants = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: "lab", name: "lab", can: ["read", "write"] }, { ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...(places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }))];
     // 키의 공간(keySpaces)을 모른다(선언한 권한으로 문서 쓰는 공간이 둘이 된 키): .dna가 놓인 공간(placed)이 제품 공간이다
     const f = { ...(facts({}) as object), placed: { home: "prod" }, keyViews: { [k]: { name: "키", grants } } } as never;
-    const bare = (more: object) => ({ project: { name: "x", ...more }, bare: true, intent: { ...cfg([]), home: "home" } }) as unknown as DnaConfig;
+    const bare = (more: object) => ({ project: { name: "x", ...more }, bare: true, intent: { ...cfg([]), home: "home" } }) as unknown as NeuronConfig;
     expect(keyNeeds(bare({}), f)).toEqual([{ by: "intent", who: "human", say: expect.stringContaining("넘치는 것: lab 쓰기") }]);
     expect(keyNeeds(bare({ grants: [{ id: "lab", access: "write", at: "space", why: "실험", approval: "00000000000000000000#1" }] }), f)).toEqual([]);
   });
 
   it("전역 문서(메타·전역 원칙)는 문서 하나씩 읽어야 하고, 옛 키의 dna 공간 읽기로도 빠진 것은 아니다(0.424.0이 공간 읽기를 닫아 좁힌 키가 404로 못 읽음, 전화 대화 ac7cf63f7ce93a3a9aab 차례 16)", () => {
     const k = cfg([]).source.keyEnv!;
-    const places = dnaPlacesOf(cfg([]).source.kind);
+    const places = neuronPlacesOf(cfg([]).source.kind);
     expect(places.globals).toEqual([META_DOC.doc, ...ORG.home.principles.map((p) => p.doc)]);
-    const base = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: DNA_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: DNA_PROJECT_LIST, can: ["read"], doc: true }];
+    const base = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }];
     const key = (more: object[]) => ({ ...(facts({}) as object), keyViews: { [k]: { name: "키", grants: [...base, ...more] } } }) as never;
     expect(keyNeeds(config("prod"), key([]))).toEqual([{ by: "intent", who: "human", blocks: true, key: keyGapKey("전역 문서"), say: expect.stringContaining(`빠진 것: 전역 문서(${META_DOC.doc}) 읽기`) }]);
     expect(keyNeeds(config("prod"), key(places.globals!.map((ref) => ({ ref, can: ["read"], doc: true }))))).toEqual([]);
@@ -235,8 +235,8 @@ describe("제품 공간(intent.space)", () => {
 
   it("선언한 권한(목록 칸 \"받는 문서\"의 자리 줄)은 모양 밖이어도 넘침으로 세지 않고, 키에 없으면 빠진 것이며, 선언하지 않은 넘침은 그대로 알린다(전화 대화 962b7670eada60672068 차례 24)", () => {
     const kind = cfg([]).source.kind;
-    const places = dnaPlacesOf(kind);
-    const base = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["read", "write"] }, { ref: DNA_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: DNA_PROJECT_LIST, can: ["read"], doc: true }, ...(places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }))];
+    const places = neuronPlacesOf(kind);
+    const base = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["read", "write"] }, { ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...(places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }))];
     const view = (more: object[]) => ({ name: "키", grants: [...base, ...more] }) as never;
     const line = (id: string, access: string, at: "calendar" | "space") => ({ id, access, at, why: "사람이 남김", approval: "751d164e83e37c0be961#22" }) as never;
     const shared = { ref: "lab", name: "실험실", can: ["read", "write"], part: true };
@@ -270,7 +270,7 @@ describe("제품 공간(intent.space)", () => {
 describe(".dna 자리(intent.home)", () => {
   const rules = { topic: "rules", doc: "rules-db" };
   const principles = { topic: "principles-data", doc: GLOBAL_DOCS[1]!.doc };
-  const config = (home?: string): DnaConfig => ({ project: { name: "x" }, intent: { ...cfg([principles, rules]), ...(home ? { home } : {}) }, feedback: { inbox: "inbox" } }) as DnaConfig;
+  const config = (home?: string): NeuronConfig => ({ project: { name: "x" }, intent: { ...cfg([principles, rules]), ...(home ? { home } : {}) }, feedback: { inbox: "inbox" } }) as NeuronConfig;
   const facts = (children: string[], extra: object = {}) => ({ secrets: {}, docErrors: {}, files: {}, remote: {}, tools: [], docs: { home: { revision: 1, body: "", children }, ...extra } }) as never;
 
   it("선언한 원천·제보함이 .dna 바로 아래에 있고 다른 것이 없으면 조용하다(전역 문서는 DNA 공간에 있어 보지 않는다)", () => {
@@ -297,7 +297,7 @@ describe(".dna 자리(intent.home)", () => {
   });
 
   it("전역 문서만 읽는 저장소는 .dna가 없어도 된다", () => {
-    const only = { project: { name: "x" }, intent: cfg([principles]) } as DnaConfig;
+    const only = { project: { name: "x" }, intent: cfg([principles]) } as NeuronConfig;
     expect(homeProblems(only, facts([]))).toEqual([]);
   });
 });
@@ -305,7 +305,7 @@ describe(".dna 자리(intent.home)", () => {
 describe("적용 조건이 있는 원칙의 경로 규칙(whenPaths)", () => {
   const principles = { topic: "principles-data", doc: GLOBAL_DOCS[1]!.doc };
   const snapshot = readFileSync(new URL("./__fixtures__/principles-data.md", import.meta.url), "utf8");
-  const run = (whenPaths?: Record<string, string[]>) => intentModule.contribute({ project: { name: "x" }, intent: { ...cfg([principles]), principles: ["principles-data"], ...(whenPaths ? { whenPaths } : {}) } } as DnaConfig, { secrets: {}, docErrors: {}, files: { "intents/principles-data.md": snapshot }, remote: {}, tools: [], docs: {} } as never);
+  const run = (whenPaths?: Record<string, string[]>) => intentModule.contribute({ project: { name: "x" }, intent: { ...cfg([principles]), principles: ["principles-data"], ...(whenPaths ? { whenPaths } : {}) } } as NeuronConfig, { secrets: {}, docErrors: {}, files: { "intents/principles-data.md": snapshot }, remote: {}, tools: [], docs: {} } as never);
   it("저장소가 조건의 자리를 적으면 그 원칙 전문이 그 경로로 싣는 경로 규칙이 된다", () => {
     const r = run({ "DB 마이그레이션": ["db/**"] }).setup!.pathRules!.find((x) => x.name === "data.safe-migrations");
     expect(r?.paths).toEqual(["db/**"]);
@@ -315,7 +315,7 @@ describe("적용 조건이 있는 원칙의 경로 규칙(whenPaths)", () => {
     expect(run().setup!.pathRules!.some((x) => x.name.startsWith("data."))).toBe(false);
   });
   it("자리는 글롭 목록이어야 한다", () => {
-    expect(intentModule.problems!({ project: { name: "x" }, intent: { ...cfg([principles]), principles: ["principles-data"], whenPaths: { "DB 마이그레이션": [] } } } as DnaConfig, [])).toContain('intent.whenPaths.DB 마이그레이션는 글롭 목록이에요(예: ["db/**"])');
+    expect(intentModule.problems!({ project: { name: "x" }, intent: { ...cfg([principles]), principles: ["principles-data"], whenPaths: { "DB 마이그레이션": [] } } } as NeuronConfig, [])).toContain('intent.whenPaths.DB 마이그레이션는 글롭 목록이에요(예: ["db/**"])');
   });
 });
 

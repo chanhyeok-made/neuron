@@ -1,6 +1,6 @@
 import { hookRoot } from "../domain/hook-settings";
 import { SUPPLIER_RUNNER } from "../domain/hook-suppliers";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 /**
  * 에이전트 입구(.dna/agent.mjs): 저장소에 실린, 의존성 없이 node만으로 도는 스크립트 하나. 에이전트와 훅이 같은 파일을 부른다(2026-11-04, 임시 길을 공식 입구로).
  * - 에이전트: show(색인으로 실린 의도의 전문) · leak(샌 규칙 적기) · review(작업 단위 돌아보기). dna를 깔 수 없는 세션에서도 같다(dna는 비공개 꾸러미)
@@ -19,7 +19,7 @@ import { capped, deliver, enqueue, sendDue, SPOOL, unsentLines } from "../../met
 import { COUNT_FIELDS, METRIC_SINK } from "../../metrics/domain/wire";
 import { WORK_DIR, WORK_FUNCTIONS, WORK_NAMES } from "../../metrics/domain/work";
 import { AGENT_ROOT_LINE, MODE_MOMENTS, AGENT_FILE, AGENT_MODES, BOOT_COMMAND, BOOT_ENV, CROSS_PLACE_MODES, PROJECT_ENV, REQUEST_COMMAND, SESSION_DIR, USE_COMMAND, DEVICE_KEY_COMMAND, HOIST_MODE, INSTALL_HOOKS_JSON_FLAG, INSTALL_HOOKS_MODE, HOOK_MODES, LEAK_COMMAND, OLD_AGENT_FILES, REVIEW_COMMAND, SHOW_COMMAND, } from "../domain/agent-cli";
-import { type DnaConfig, metricsOf } from "../domain/config";
+import { type NeuronConfig, metricsOf } from "../domain/config";
 import { GUARD_FUNCTIONS } from "../domain/guard";
 import { FLOOR_COMMAND, floorDeclared } from "../domain/floor-door";
 import { globHits, globMatches, globRegex } from "../domain/glob";
@@ -32,13 +32,13 @@ import { HOOK_LOOP_FUNCTIONS, HOOK_LOOP_RUNTIME } from "../domain/hook-loop";
 import { DEVICE_DISPATCH_FILE, DEVICE_DISPATCH_REV, deviceCommand, deviceDispatcherScript, deviceRevOf, deviceSettingsOf, PLACE_HOOKS_MARK, PLACE_HOOKS_MODE, PLACE_INLINE_MARK, placeTableLine } from "../domain/device-dispatch";
 import { CLAUDE_EVENTS } from "../domain/hook-settings";
 import type { Facts } from "../domain/facts";
-import type { DnaModule } from "../domain/module";
+import type { NeuronModule } from "../domain/module";
 import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
 import { SELFTEST_ENV } from "../../contracts/selftest";
 import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, TAKE_NEW_ENV, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, HOOK_RAW_GLOBAL, wireFunctions, wireRuntime } from "../domain/script";
 import { builtCommitOf, LAUNCHER_FILE, runsFromSource } from "../domain/pin";
-import { DNA_STAMP } from "../domain/stamp";
+import { NEURON_STAMP } from "../domain/stamp";
 import { ownOf } from "../../contracts/own";
 import { ORG } from "../../contracts/org";
 import type { Org } from "../../contracts/org-shape";
@@ -46,7 +46,7 @@ import { PLACE_DIRS, PLACE_ENTRIES, PLACE_MARKERS, placeFileOf } from "../../con
 import { VERDICT_FUNCTIONS } from "../../session/domain/verdicts";
 import { HOOK_IO_FUNCTIONS } from "../domain/hook-io";
 import { FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, reportProblems, reportRow } from "../../contracts/feedback";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { drawRuntime, neuronDrawConf } from "../domain/neuron-draw";
 import { NEURON_READ_MS } from "../domain/session-start";
 import { factsOfJson, FRESH_CONTEXT_STARTS, HARNESS_ENV, harnessOf, mergeResults, MOMENTS } from "../../contracts/harness";
@@ -70,7 +70,7 @@ export const BOOT_SAY = `세션 시작 글(훅이 넣는 프로젝트 메모리�
 
 
 /** 만든 스크립트의 글(순수 층이라 글로만 든다: 바깥 이름은 따옴표·globalThis로 적어 층 검사가 이 모듈의 가져오기로 읽지 않게) */
-function agentScript(c: DnaConfig, f: Facts): string {
+function agentScript(c: NeuronConfig, f: Facts): string {
   const m = metricsOf(c);
   // 받은함에 넣고 읽는 요청도 같은 종류가 고른다(스크립트는 원천의 길·몸·답 모양을 모른다)
   const wireAt = c.intent?.source ? sources().sourceWireOf(c.intent.source.kind) : undefined;
@@ -151,7 +151,7 @@ function agentScript(c: DnaConfig, f: Facts): string {
   const shadowed = assembly().harnesses.scripts.flatMap((h) => Object.entries(h.conf)).filter(([k, v]) => (conf as Record<string, unknown>)[k] !== v).map(([k]) => k);
   if (shadowed.length) throw new Error(`하네스 입구 설정 칸이 틀의 칸과 겹쳐요(${shadowed.join(", ")}): 하네스 id를 다른 이름으로 지어요`);
   return `#!/usr/bin/env node
-// ${PRODUCT}이 만든다${DNA_STAMP}. 고치지 말고 ${PRODUCT}을 고쳐요(자리를 세울 때 다시 만들어요)
+// ${PRODUCT}이 만든다${NEURON_STAMP}. 고치지 말고 ${PRODUCT}을 고쳐요(자리를 세울 때 다시 만들어요)
 // ${PLACE_HOOKS_MARK}: 기기 디스패처가 이 자리 훅을 \`${PLACE_HOOKS_MODE} <하네스> <때> [async]\`로 부른다
 // ${PLACE_INLINE_MARK}: 기기 디스패처가 이 입구를 같은 프로세스에서 불러도 된다(argv·환경·cwd를 맞추고 훅 입력은 전역 ${HOOK_RAW_GLOBAL}으로 넘긴다)
 // ${KEEP_PLACE_MARK}: 세션 설정에 keepPlace가 있으면 이 입구(install-hooks·하네스 훅)는 일터 아래에 아무것도 쓰지 않는다(contracts/session-config)
@@ -219,7 +219,7 @@ const repoOf = () => {
   return r;
 };
 // 사건의 ${PRODUCT} 판: 이 파일을 만든 판(머리의 만든 판 표시와 같은 자리표, domain/stamp). 자리의 package.json에 건 판은 이 파일을 만든 판이 아니라(새 판 받기 PR 전의 가지·옛 의존성) 쓰지 않는다. 모르면 싣지 않는다
-const BUILT = "${DNA_STAMP}";
+const BUILT = "${NEURON_STAMP}";
 const dna = /\\d+\\.\\d+\\.\\d+[\\w.+-]*/.exec(BUILT)?.[0];
 const fits = (pattern, v) => typeof v === "string" && new RegExp(pattern).test(v);
 // 넘겨받은 추적(일감의 trace:span)과 에이전트 id: 환경 변수, 없으면 세션 설정의 agentId(모양만 본다)
@@ -686,7 +686,7 @@ function said(f) {
     // 알린 표시가 다시 막지 않게 하는 고리 막기다. 표시를 못 쓰면 다시 부른 끝내기(again)에선 막지 않는다(표시 없이 막으면 끝없이 막는다)
     try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify({ settled: local.settled, nudged: [...new Set([...local.nudged, ...seqs])] })); } catch { if (f.again) continue; }
     queue(seqs.map((s) => stamp({ kind: "said.nudged", said: conv + "#" + s })));
-    reasons.push(saidNudgeText(conv, seqs, ${JSON.stringify(DNA_CLI)}));
+    reasons.push(saidNudgeText(conv, seqs, ${JSON.stringify(NEURON_CLI)}));
   }
   if (reasons.length) return { kind: "block", reason: reasons.join("\\n") };
 }
@@ -715,7 +715,7 @@ function askLearn() {
   try { made = execFileSync("git", ["log", "--first-parent", "--no-merges", "--since=" + base.at, "--format=%H", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: hookWait(5000) }).trim(); } catch { return; }
   if (!made) return;
   work({ t: "learn-asked", at: new Clock().toISOString(), root });
-  return '이 세션에서 커밋했어요. 다른 에이전트도 다시 겪을 배움(증상과 원인, 다음에 열 때)이 있으면 끝내기 전에 한 줄 남겨요: ${DNA_CLI} learn add "<무엇>" --open "<열 때: 증상 / 짓는 일>" --tags <낱말,…> --basis <PR·문서 주소>(낱말은 ${DNA_CLI} learn words). 선반에 있던 배움을 못 보고 다시 겪었으면 ${DNA_CLI} learn missed <행 id> --why "<까닭>"으로 남겨요. 없으면 그대로 끝내요(세션에 한 번 물어요)';
+  return '이 세션에서 커밋했어요. 다른 에이전트도 다시 겪을 배움(증상과 원인, 다음에 열 때)이 있으면 끝내기 전에 한 줄 남겨요: ${NEURON_CLI} learn add "<무엇>" --open "<열 때: 증상 / 짓는 일>" --tags <낱말,…> --basis <PR·문서 주소>(낱말은 ${NEURON_CLI} learn words). 선반에 있던 배움을 못 보고 다시 겪었으면 ${NEURON_CLI} learn missed <행 id> --why "<까닭>"으로 남겨요. 없으면 그대로 끝내요(세션에 한 번 물어요)';
 }
 // 받은 작업 요청(이 자리 주인 받은함의 새 작업 요청): 세션 프로젝트가 이 자리일 때만 읽는다. 못 읽으면 조용히 비운다(시작을 막지 않는다)
 async function received() {
@@ -738,7 +738,7 @@ async function received() {
     return r.error ? [] : (wire.rowsOf(r.json) ?? []).map((x) => x.title);
   } catch { return []; }
 }
-const receivedSay = (titles) => C.project + " 받은함에 새 작업 요청 " + titles.length + "개가 있어요(남의 세션이 맡긴 일): " + titles.slice(0, 5).map((t) => "「" + t + "」").join(", ") + (titles.length > 5 ? " 외" : "") + ". 보기: ${DNA_CLI} feedback list";
+const receivedSay = (titles) => C.project + " 받은함에 새 작업 요청 " + titles.length + "개가 있어요(남의 세션이 맡긴 일): " + titles.slice(0, 5).map((t) => "「" + t + "」").join(", ") + (titles.length > 5 ? " 외" : "") + ". 보기: ${NEURON_CLI} feedback list";
 // 세션 열 때(Claude SessionStart): 환경이 이 자리의 프로젝트를 주입했으면 받은 요청을 싣는다
 // 문(scope project 훅 앞): 이 자리가 세션 프로젝트이거나 프로젝트가 정해지지 않았으면 뒤 명령을 같은 입력으로 돌리고 그 종료 코드로 끝난다
 // 시작 훅 증거(contracts/start-proof): 띄운 쪽이 파일 자리를 주었고 이 자리의 기다리는 시작 훅이 모두 끝까지 돌았을 때만 쓴다.
@@ -880,7 +880,7 @@ async function judged(name, moment, f) {
   // 판정이 죽으면 막지 않고(지킴의 버그가 일을 멈추지 않게) 지나간 것을 세션에 알린다: 조용히 통과하지 않는다
   // 끝(stop)에 싣는 글은 세션을 다시 잇는다: 같은 지킴이 같은 까닭(원천에 못 닿음 등)으로 끝마다 죽으면 알림이 끝없이 세션을 깨운다(원천 확인표가 막힌 동안 한 세션을 7번 깨웠다). 끝에서는 세션마다 지킴 하나에 한 번만 알리고, 표시를 못 쓰면 알리지 않는다(죽음은 hook.ran crashed로 남는다)
   const quiet = crashed && moment === "stop" && !firstCrashNote(name);
-  const shown = crashed && !quiet ? { kind: "context", text: "${PRODUCT} 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요" + (why ? "(까닭: " + why + ")" : "") + ". 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 ${PRODUCT}에 제보해요(${DNA_CLI} feedback --to ${PRODUCT})" } : result;
+  const shown = crashed && !quiet ? { kind: "context", text: "${PRODUCT} 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요" + (why ? "(까닭: " + why + ")" : "") + ". 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 ${PRODUCT}에 제보해요(${NEURON_CLI} feedback --to ${PRODUCT})" } : result;
   try { out = H.outputOf(moment, shown) || null; } catch { crashed ??= "output"; }
   const verdict = result.kind === "block" ? "block" : result.kind === "context" ? "note" : "none";
   const line = [stamp({ kind: "hook.ran", hook: C.shape.types.hook.of.includes(moment) ? moment : "other", verdict, judges: [name], ms: Clock.now() - t0, ...(crashed ? { crashed } : {}), ...(moment === "stop" && f?.again === true ? { again: true } : {}), ...turnTrace() })];
@@ -937,7 +937,7 @@ async function entryCrashed(e) {
   try { queue([stamp({ kind: "hook.ran", hook: moment && C.shape.types.hook.of.includes(moment) ? moment : "other", verdict: "none", judges: [hz ? "place-hooks" : /^[a-z][a-z0-9.-]{0,60}$/.test(mode ?? "") ? mode : "other"], crashed: "entry", ...turnTrace() })]); } catch {}
   if (starting && hz.splitsAsync) markStartDone();
   if (starting && !proofTried) try { await proveStart(argv[3], [{ hook: "place-hooks", code: null }]); } catch {}
-  if (starting && !spoke) try { const o = runtimeOf(argv[3], HARNESS_TABLE).outputOf("session-start", { kind: "context", text: "${PRODUCT} 자리 훅이 예외로 멈춰 이 자리(" + C.project + ")의 시작 글을 싣지 못했어요(" + String(e?.message ?? e).split("\\n")[0].slice(0, 200) + "). 세션은 막지 않았어요: 되풀이되면 ${PRODUCT}에 제보해요(${DNA_CLI} feedback --to ${PRODUCT})" }); if (o) say(o); } catch {}
+  if (starting && !spoke) try { const o = runtimeOf(argv[3], HARNESS_TABLE).outputOf("session-start", { kind: "context", text: "${PRODUCT} 자리 훅이 예외로 멈춰 이 자리(" + C.project + ")의 시작 글을 싣지 못했어요(" + String(e?.message ?? e).split("\\n")[0].slice(0, 200) + "). 세션은 막지 않았어요: 되풀이되면 ${PRODUCT}에 제보해요(${NEURON_CLI} feedback --to ${PRODUCT})" }); if (o) say(o); } catch {}
 }
 if (hook) {
   try {
@@ -988,7 +988,7 @@ exit(0);
 }
 
 /** 닿는 시험 알리기 설정(끄면 null): 검사 바닥을 선언한 저장소는 그 한 문(같은 입력이면 다시 안 돎)을, 아니면 고른 시험을 붙인 시험 명령을 알린다 */
-const guardsConf = (c: DnaConfig) => (c.guards === false ? null : { run: c.guards?.run ?? null, floor: floorDeclared(c) ? FLOOR_COMMAND : null });
+const guardsConf = (c: NeuronConfig) => (c.guards === false ? null : { run: c.guards?.run ?? null, floor: floorDeclared(c) ? FLOOR_COMMAND : null });
 
 /** 세션 프록시 다시 돌기는 보낼 곳이 있을 때만 */
 const C_PROXY = (on: boolean) => (on ? PROXY_RESPAWN : "");
@@ -1001,10 +1001,10 @@ const OPENED_PROBE_RULE = "principle:meta.one-source";
 /** 의도의 전문(intent/format intentShowOf)에 늘 드는 글: id 다음의 판 표시 */
 const SHOW_MARK = "` · 판 ";
 
-export const agentModule: DnaModule = {
+export const agentModule: NeuronModule = {
   id: "agent",
   // 의도를 켠 저장소면 선언 없이 켜진다(원클릭): 훅은 하네스 어댑터가 줄 수 있는 사실만큼, 보내기는 재기(metrics)를 켰을 때만
-  enabled: (c: DnaConfig) => !!c.intent,
+  enabled: (c: NeuronConfig) => !!c.intent,
   // 돌고 있는 dna 꾸러미 자신의 package.json: 입구가 세션 시작에 지어진 커밋(builtCommitOf)을 낸다
   wants: () => ({ bundled: ["package.json"] }),
   checks: (c) => [
@@ -1052,7 +1052,7 @@ export const agentModule: DnaModule = {
  * - inbox(세션 열 때 받은 작업 요청)는 전화가 아니라 그 조직 원천의 제보함(선언의 feedback.inbox)을 읽는다: 파일 원천에서도 돌아 제보함을 둔 선언에만 단다
  * (조정 대화 6480ba3499862d705631 차례 17의 59)
  */
-function agentHooks(c: DnaConfig, org: Pick<Org, "phone"> = ORG): Hook[] {
+function agentHooks(c: NeuronConfig, org: Pick<Org, "phone"> = ORG): Hook[] {
   const run = (mode: string) => `${AGENT_FILE} ${mode}`;
   return [
     { by: "agent", event: "session-start" as const, run: run("start"), async: true, timeoutSec: 15 },

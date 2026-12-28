@@ -1,4 +1,4 @@
-import { PRODUCT } from "./dna-package";
+import { PRODUCT } from "./neuron-package";
 /**
  * 스킬 선반의 계약(순수, 모양만): 에이전트가 역할에 맞는 스킬을 스스로 갖게, 스킬의 정본을 한 곳(dna 꾸러미의 skills/)에 두고 제품이 받을 것을 선언한다.
  * 부탁: 조정 전화 대화 77e46da3fc27fd588733(2026-11-13, 허락 06:25Z). 배경: 한 소비 저장소의 remotion 스킬이 일터 하나에만 있어 다른 대화의 세션이 못 썼다.

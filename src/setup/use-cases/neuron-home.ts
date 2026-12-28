@@ -6,9 +6,9 @@
  */
 import type { Org } from "../../contracts/org";
 import type { Result, SourceAdmin, SourceStore } from "../domain/source-schema";
-import { dnaHomeParts, homeBlockOf, type HomePart } from "../domain/dna-home";
+import { neuronHomeParts, homeBlockOf, type HomePart } from "../domain/neuron-home";
 
-export async function newDnaHome(admin: SourceAdmin, shapeAt: (space: string) => Pick<SourceStore, "addFields">, name: string, topics: readonly string[]): Promise<Result<{ home: Org["home"]; made: boolean }>> {
+export async function newNeuronHome(admin: SourceAdmin, shapeAt: (space: string) => Pick<SourceStore, "addFields">, name: string, topics: readonly string[]): Promise<Result<{ home: Org["home"]; made: boolean }>> {
   if (!name.trim()) return { ok: false, error: "dna 집 이름이 비었어요" };
   if (!topics.length) return { ok: false, error: "전역 원칙 주제가 없어요(principles-data 같은 이름을 하나 이상)" };
   const st = await admin.standing();
@@ -26,7 +26,7 @@ export async function newDnaHome(admin: SourceAdmin, shapeAt: (space: string) =>
   }
   const made: { part: HomePart; id: string }[] = [];
   const say = (what: string, error: string) => ({ ok: false as const, error: `${what}: ${error}${made.length ? ` (공간 ${space}에 만든 것: ${made.map((m) => `${m.part.title} ${m.id}`).join(", ")})` : ""}` });
-  for (const part of dnaHomeParts(name, topics)) {
+  for (const part of neuronHomeParts(name, topics)) {
     const doc = await admin.addTop(space, part.title, part.body);
     if (!doc.ok) return say(`${part.title}을 만들지 못했어요`, doc.error);
     made.push({ part, id: doc.id });

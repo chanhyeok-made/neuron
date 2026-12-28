@@ -9,10 +9,10 @@
  */
 import { ORG } from "./org";
 
-export type DnaApp = { readonly id: string; readonly keyVault: string; readonly actor: number; readonly environment: string };
+export type NeuronApp = { readonly id: string; readonly keyVault: string; readonly actor: number; readonly environment: string };
 /** 이 조직의 App. 조직 값에 app이 없으면 null */
-export const DNA_APP: DnaApp | null = ORG.app ? { id: ORG.app.id, keyVault: ORG.app.keyVault, actor: ORG.app.actor, environment: ORG.app.environment } : null;
+export const NEURON_APP: NeuronApp | null = ORG.app ? { id: ORG.app.id, keyVault: ORG.app.keyVault, actor: ORG.app.actor, environment: ORG.app.environment } : null;
 /** CI 비밀 가운데 비밀이 아닌 정해진 값: dna secrets가 환경 변수 없이 넣는다 */
-export const CI_FIXED_SECRETS: Readonly<Record<string, string>> = DNA_APP ? { DNA_APP_ID: DNA_APP.id } : {};
+export const CI_FIXED_SECRETS: Readonly<Record<string, string>> = NEURON_APP ? { DNA_APP_ID: NEURON_APP.id } : {};
 /** 저장소 비밀이 아니라 GitHub 환경(기본 가지만 받는)에 두는 CI 비밀: 이름 → 환경. dna secrets가 이 자리에 넣고, 이 비밀을 읽는 일은 그 환경을 선언한다 */
-export const ENVIRONMENT_SECRETS: Readonly<Record<string, string>> = DNA_APP ? { DNA_APP_ID: DNA_APP.environment, DNA_APP_KEY: DNA_APP.environment } : {};
+export const ENVIRONMENT_SECRETS: Readonly<Record<string, string>> = NEURON_APP ? { DNA_APP_ID: NEURON_APP.environment, DNA_APP_KEY: NEURON_APP.environment } : {};

@@ -4,7 +4,7 @@
 import type { Need } from "../../contracts/harness";
 import type { Hook, HookEvent } from "./setup";
 import type { Json } from "./text";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { PLACE_DIRS, PLACE_MARKERS } from "../../contracts/place";
 
 import { CLAUDE_EVENTS, HOOK_BUDGET_ENV, HOOK_DEFAULT_SEC, HOOK_FIRST_ENV, HOOK_RESERVE_MS } from "./hook-io";
@@ -25,7 +25,7 @@ const escaped = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** 기기 dna 자리의 폴더 이름(dnaHomeOf의 기본 자리): 기기 디스패처 줄이 부른다. 이미 적힌 옛 자리 폴더의 훅 줄도 이것으로 알아보고 걷는다 */
 const DEVICE_HOME_DIR = ".dna";
 /** dna가 세운 훅 명령의 표시: 모든 훅은 자리 폴더(contracts/place PLACE_DIRS)나 기기 홈(DEVICE_HOME_DIR) 아래 스크립트, 아니면 dna 명령을 부른다 */
-export const MANAGED = new RegExp(`/(?:${[...PLACE_DIRS, DEVICE_HOME_DIR].map(escaped).join("|")})/|^(?:${[...new Set([DNA_CLI, ...PLACE_MARKERS.map((m) => `node ${m}`)])].map(escaped).join("|")}) |^npx dna `);
+export const MANAGED = new RegExp(`/(?:${[...PLACE_DIRS, DEVICE_HOME_DIR].map(escaped).join("|")})/|^(?:${[...new Set([NEURON_CLI, ...PLACE_MARKERS.map((m) => `node ${m}`)])].map(escaped).join("|")}) |^npx dna `);
 /**
  * 저장소 훅 앞에 붙는 건너뛰기: 사용자 설정에 이 저장소 자리로 옮긴 훅(dna hoist)이 있으면 그쪽이 돌므로 저장소 훅은 건너뛴다.
  * 옮긴 훅은 늘 돈다: 클라우드 프로젝트 스레드처럼 세션이 저장소 자리에서 떠도 저장소 설정을 읽지 않는 세션이 있어, 옮긴 훅이 "저장소 자리면 건너뛴다"를 쓰면 훅이 하나도 돌지 않았다(2026-11-06 한 소비 저장소).

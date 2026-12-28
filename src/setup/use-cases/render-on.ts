@@ -8,7 +8,7 @@
  */
 import { type RenderDrawn, type RenderRequest, type RenderResponse, renderResponseIn, SERVER_FILLED } from "../../contracts/render";
 import type { ToolSpec } from "../../contracts/tool";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { type Facts, type SourceDoc, unreadable } from "../domain/facts";
 import { docOfNeuron, type ItemOut, type LinkOut } from "../domain/neuron-rows";
 import { MODULES } from "../modules";
@@ -51,7 +51,7 @@ function drawnOut(version: string, g: Drawn, hash: Hash): RenderDrawn {
 export function renderOn(req: RenderRequest, at: RenderPlace): RenderResponse {
   if (req.version !== at.version) return { ok: false, skipped: "version", mine: at.version, yours: req.version };
   if (req.org !== at.org) return { ok: false, skipped: "org", mine: at.org, yours: req.org };
-  const c = req.config as unknown as DnaConfig, d = at.draw ?? { modules: MODULES };
+  const c = req.config as unknown as NeuronConfig, d = at.draw ?? { modules: MODULES };
   const wants = wantsOf(c, d.modules);
   const docs: Record<string, SourceDoc> = {}, docErrors: Record<string, string> = {};
   for (const id of new Set(wants.flatMap((w) => (w.docs ?? []).flatMap((x) => x.ids)))) {
@@ -73,7 +73,7 @@ export type ServerDiff = (RenderDiff & { id?: string }) | { ok: false; skipped: 
  * 자리 쪽(render diff --server): 지금 길(이 자리 원천)로 모은 사실로 그리고, 같은 사실에서 문서·꾸러미 파일·도구를 뺀 자리 사실을 서버에 보내 그린 것과 견준다.
  * org는 자리의 조직 값 지문(orgPrint). post는 요청 본문을 보내고 응답 JSON을 돌려준다(HTTP는 부르는 쪽 어댑터). 응답 모양이 틀리면 멈춘다
  */
-export async function renderDiffServer(c: DnaConfig, p: Ports, org: string, post: (req: RenderRequest) => Promise<unknown>, tools: readonly ToolSpec[] = [], d: Draw = { modules: MODULES }): Promise<ServerDiff> {
+export async function renderDiffServer(c: NeuronConfig, p: Ports, org: string, post: (req: RenderRequest) => Promise<unknown>, tools: readonly ToolSpec[] = [], d: Draw = { modules: MODULES }): Promise<ServerDiff> {
   const f = await gatherFacts(c, p, d.modules, tools);
   const unreadNow = unreadable(f);
   if (unreadNow.length) return { ok: false, unreadNow, unreadNeuron: [] };

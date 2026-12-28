@@ -3,7 +3,7 @@
  * 예전엔 자리 파일(.dna/pin.json)에 판을 박았다: apply가 그 파일을 걷는다(OLD_PIN_FILE).
  * @intent principle:data.fail-loudly@1 rule:dna.abstract-first@1
  */
-import { DNA_PACKAGE, FORMER_PRODUCT, PRODUCT, PRODUCT_SINCE } from "../../contracts/dna-package";
+import { NEURON_PACKAGE, FORMER_PRODUCT, PRODUCT, PRODUCT_SINCE } from "../../contracts/neuron-package";
 import { ORG } from "../../contracts/org";
 import { PLACE_DIR, PLACE_MARKER } from "../../contracts/place";
 import { packageName } from "../../packages";
@@ -25,7 +25,7 @@ const PRODUCT_PACKAGE: string | null = ORG.registry ? packageName({ scope: ORG.r
  * 레지스트리가 없는 조직은 받지 않으니 틀 자신의 이름(받은 꾸러미 폴더의 이름을 맞춰 보는 데만 쓴다).
  * 받는 이름을 따로 두는 까닭: 제품 이름(<범위>/<제품>)은 공개 트리로 낼 이름이라, 조직 값을 실은 꾸러미는 다른 이름으로 받는다(조정 대화 eea21ff6cffb11cbcfe2 차례 9·11)
  */
-export const LAUNCH_PACKAGE: string = ORG.registry?.launch?.name ?? PRODUCT_PACKAGE ?? DNA_PACKAGE;
+export const LAUNCH_PACKAGE: string = ORG.registry?.launch?.name ?? PRODUCT_PACKAGE ?? NEURON_PACKAGE;
 /**
  * 선언(<제품>.config.ts)이 가져오는 이름과 저장소 package.json에 거는 이름: 범위와 제품 이름 값에서 짓는다(레지스트리가 없는 조직은 제품 이름 그대로).
  * 받는 이름이 따로 있어도 이 이름은 그대로다: package.json이 이 이름을 받는 꾸러미의 별칭으로 건다(PINNED_DEPENDENCIES).
@@ -50,7 +50,7 @@ export const LAUNCH_BIN_BEFORE: readonly { readonly version: string; readonly na
 /** 받은 꾸러미 안의 명령 입구: `bin/<제품>.mjs`. 실행기는 꾸러미 폴더(DNA_PACKAGE_DIR)에 있는 첫 것을 띄운다 */
 export const BIN_FILES: readonly string[] = [`bin/${PRODUCT}.mjs`];
 /** 깔린 dna 꾸러미 자리로 받는 이름(node_modules 이름·받은 꾸러미 폴더의 package.json name): 틀 자신의 이름(소스 폴더), 받는 이름, 제품 이름(받는 이름을 떼기 전 판) */
-export const INSTALLED_NAMES: readonly string[] = [...new Set([DNA_PACKAGE, LAUNCH_PACKAGE, ...(PRODUCT_PACKAGE ? [PRODUCT_PACKAGE] : [])])];
+export const INSTALLED_NAMES: readonly string[] = [...new Set([NEURON_PACKAGE, LAUNCH_PACKAGE, ...(PRODUCT_PACKAGE ? [PRODUCT_PACKAGE] : [])])];
 /** 세션 생성기가 dna 판을 고정할 때 주는 환경 변수(정확한 판 X.Y.Z). 없으면 최신 판 */
 export const VERSION_ENV = "DNA_VERSION";
 /**

@@ -11,11 +11,11 @@ import { PRODUCTS_COPY, PRODUCTS_JSON, productProblems, productsJsonOf, products
 import { snapshotOf } from "../../intent/format";
 import { PART_SCHEMAS } from "../domain/source-schema";
 import type { Facts } from "../domain/facts";
-import type { DnaModule, Need } from "../domain/module";
+import type { NeuronModule, Need } from "../domain/module";
 import { notDatabase, shapeNeeds } from "../domain/source-shape";
 
 
-export const productsModule: DnaModule = {
+export const productsModule: NeuronModule = {
   id: "products",
   enabled: (c) => !!c.products,
   problems: (c) => (isSourceRef(c.products!.table) ? [] : ["products.table은 원천의 제품 표 데이터베이스 id예요"]),

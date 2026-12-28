@@ -8,7 +8,7 @@
  * 사본이 낡은 것을 아무도 모르는 일이 없게(2026-11-12 조정): 원천을 고친 뒤 다음 띄우기에 반영되기까지의 상한이 아래 숫자이고(README·`dna env`·시작 글에 보인다),
  * 사본으로 세우면 시작 글에 그 나이를 늘 싣고, `--fresh`(prepare·requires)는 사본을 쓰지 않고 지금 원천에서 읽는다(막히면 그래도 사본으로 연다)
  */
-import { DNA_CLI } from "../../contracts/cli-name";
+import { NEURON_CLI } from "../../contracts/cli-name";
 
 /** 기기 자리(DNA_HOME) 아래 원천 사본 자리 폴더: 그 아래 자리마다(snapshotSeed의 해시) 한 폴더. dna 명령의 사본과 세션 잇기의 메모리 사본이 함께 쓴다 */
 export const SNAPSHOT_DIR = "source";
@@ -78,7 +78,7 @@ export const PAST_DEADLINE = "원천이 훅 기한 안에 답하지 않음";
 
 const minutes = (ms: number) => `${Math.round(ms / 60_000)}분`;
 /** 사본을 쓰는 상한 한 줄(README·dna env·시작 글이 같은 글을 쓴다) */
-export const SNAPSHOT_BOUND_SAY = `원천 사본은 프로젝트 목록·프로젝트 DB ${minutes(SNAPSHOT_FRESH.stable)}, 글 ${minutes(SNAPSHOT_FRESH.content)}까지 써요. 바로 받으려면 \`${DNA_CLI} prepare --fresh\``;
+export const SNAPSHOT_BOUND_SAY = `원천 사본은 프로젝트 목록·프로젝트 DB ${minutes(SNAPSHOT_FRESH.stable)}, 글 ${minutes(SNAPSHOT_FRESH.content)}까지 써요. 바로 받으려면 \`${NEURON_CLI} prepare --fresh\``;
 /** 사본의 나이 한 마디(순수, 세션 잇기 스크립트에도 옮겨 싣는다): 2분 아래는 초, 2시간 아래는 분, 그 위는 시간 */
 export function agoOf(ms: number): string {
   return ms < 120_000 ? `${Math.max(0, Math.round(ms / 1000))}초` : ms < 7_200_000 ? `${Math.round(ms / 60_000)}분` : `${Math.round(ms / 3_600_000)}시간`;

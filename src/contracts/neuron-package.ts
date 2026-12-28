@@ -5,9 +5,9 @@
  * 우리 층 표(src/our/frame.json)의 남긴 이름 o1(own)이다. 공개 이름을 정하면 그 한 줄만 바꾼다
  * @intent principle:meta.one-source@3 principle:code.api-compat@3
  */
-import own from "./dna-package.json" with { type: "json" };
+import own from "./neuron-package.json" with { type: "json" };
 
-export const DNA_PACKAGE: string = own.name;
+export const NEURON_PACKAGE: string = own.name;
 /** 레지스트리에 내는 꾸러미 이름의 제품 몫: 접미 없는 `<범위>/<제품>`은 깔면 도는 것, 틀만은 `<범위>/<제품>-frame`(꾸러미 표 packages.ts가 이름을 짓는다) */
 export const PRODUCT: string = own.product;
 /**

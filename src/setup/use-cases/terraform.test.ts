@@ -215,15 +215,15 @@ describe("세우기", () => {
   });
   it("입구(.neuron/agent.mjs)는 만든 판을 머리와 사건의 dna 칸 자리에 함께 적고, 판을 모르면 dna 칸을 싣지 않는다(자리 package.json에 건 판으로 짐작하지 않는다)", async () => {
     const at = (v: string | null) => (p: Ports): Ports => ({ ...p, bundled: { read: (x) => (x === "package.json" && v ? JSON.stringify({ version: v }) : null) } });
-    const dnaOf = (text: string) => { const built = /^const BUILT = (".*");$/m.exec(text)![1]!; const line = /^const dna = (.*);$/m.exec(text)![1]!; return new Function("BUILT", "return " + line)(JSON.parse(built)) as string | undefined; };
+    const neuronOf = (text: string) => { const built = /^const BUILT = (".*");$/m.exec(text)![1]!; const line = /^const dna = (.*);$/m.exec(text)![1]!; return new Function("BUILT", "return " + line)(JSON.parse(built)) as string | undefined; };
     const made = memory();
     await prepareProject(config, at("0.200.0")(ports(made, docs(1))), {});
     const agent = made.all[".neuron/agent.mjs"]!;
     expect(agent).toContain("neuron이 만든다 (dna 0.200.0).");
-    expect(dnaOf(agent)).toBe("0.200.0");
+    expect(neuronOf(agent)).toBe("0.200.0");
     const unknown = memory();
     await prepareProject(config, at(null)(ports(unknown, docs(1))), {});
-    expect(dnaOf(unknown.all[".neuron/agent.mjs"]!)).toBeUndefined();
+    expect(neuronOf(unknown.all[".neuron/agent.mjs"]!)).toBeUndefined();
   });
   it("저장소 없는 자리(bare)는 커밋할 곳이 없어 prepare가 실행기도 세우고, 저장소 자리는 실행기를 세션 몫으로 세우지 않는다", async () => {
     const at = (p: Ports): Ports => ({ ...p, bundled: { read: (x) => (x === "package.json" ? JSON.stringify({ version: "0.200.0" }) : null) } });

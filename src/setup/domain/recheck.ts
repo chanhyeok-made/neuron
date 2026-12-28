@@ -5,9 +5,9 @@
  * @intent rule:dna.versions@1 rule:dna.checks-guard@1 principle:data.facts-only@3
  */
 import type { FindingBody } from "../../contracts/layer";
-import { DNA_CLI } from "../../contracts/cli";
+import { NEURON_CLI } from "../../contracts/cli";
 import { PLACE_DIR } from "../../contracts/place";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 export const RECHECK_FILE = `${PLACE_DIR}/recheck.json`;
 /** 열린 채로 이만큼 지나면 check가 막는다 */
@@ -37,7 +37,7 @@ export function readRechecks(text: string | null): Rechecks {
 }
 
 export const renderRechecks = (r: Rechecks): string =>
-  `${JSON.stringify({ note: `${PRODUCT}이 만든 다시 볼 것: 가리키는 의도의 판이 오른 일. 확인하면 \`` + DNA_CLI + " recheck <from> [<to>]`로 닫거나 가리키는 의도의 판을 올려요. 손으로 고치지 않아요", open: Object.fromEntries(Object.entries(r).sort(([a], [z]) => a.localeCompare(z))) }, null, 2)}\n`;
+  `${JSON.stringify({ note: `${PRODUCT}이 만든 다시 볼 것: 가리키는 의도의 판이 오른 일. 확인하면 \`` + NEURON_CLI + " recheck <from> [<to>]`로 닫거나 가리키는 의도의 판을 올려요. 손으로 고치지 않아요", open: Object.fromEntries(Object.entries(r).sort(([a], [z]) => a.localeCompare(z))) }, null, 2)}\n`;
 
 export type RecheckStep = { next: Rechecks; added: (Recheck & { key: string })[]; closed: (Recheck & { key: string; why: string })[] };
 
@@ -83,7 +83,7 @@ export function confirmRechecks(open: Rechecks, from: string, to?: string): { ne
 
 const days = (a: string, b: string) => Math.floor((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
-export const recheckSay = (r: Recheck) => `다시 볼 것 ${r.from}: ${r.relation ? `"${r.relation}" ` : ""}${r.to}가 판 ${r.was}→${r.rev}로 바뀌었어요(${r.since}). 확인하면 \`${DNA_CLI} recheck ${r.from} ${r.to}\``;
+export const recheckSay = (r: Recheck) => `다시 볼 것 ${r.from}: ${r.relation ? `"${r.relation}" ` : ""}${r.to}가 판 ${r.was}→${r.rev}로 바뀌었어요(${r.since}). 확인하면 \`${NEURON_CLI} recheck ${r.from} ${r.to}\``;
 
 /** check: 열린 것은 알리고, grace일을 넘긴 것은 막는다 */
 export function recheckFindings(open: Rechecks, today: string, grace = RECHECK_GRACE_DAYS): FindingBody[] {

@@ -1,10 +1,10 @@
 /** 조직 원천을 받는 저장소의 읽기·쓰기 경계. @intent principle:meta.layers@4 principle:meta.one-source@3 */
 import { describe, expect, it, vi } from "vitest";
-import type { DnaConfig } from "../domain/config";
+import type { NeuronConfig } from "../domain/config";
 import { snapshotOf } from "../../intent/format";
 import { checkIntents } from "../use-cases/intent";
 import { keyWants } from "../domain/key-shape";
-import { dnaPlacesOf, docsOf, editableOf, intentModule, isGlobalPrinciple, layerOfTopic, META_DOC } from "./intent";
+import { neuronPlacesOf, docsOf, editableOf, intentModule, isGlobalPrinciple, layerOfTopic, META_DOC } from "./intent";
 import { propose, proposalsReadGate } from "../use-cases/propose";
 
 vi.mock("../../contracts/org", async (original) => {
@@ -12,7 +12,7 @@ vi.mock("../../contracts/org", async (original) => {
   return { ...m, ORG: m.orgOf({ ...m.ORG, home: { ...m.ORG.home, rules: [{ topic: "team-rules", doc: "team-source", owner: "team-owner" }] } }) };
 });
 
-const config = (): DnaConfig => ({ project: { name: "consumer" }, intent: { source: { origin: "https://source.example", docPath: "/docs/{id}", header: "key", keyEnv: "KEY" }, dir: ".dna/intents", docs: [], code: { roots: ["src"], test: "test" } } });
+const config = (): NeuronConfig => ({ project: { name: "consumer" }, intent: { source: { origin: "https://source.example", docPath: "/docs/{id}", header: "key", keyEnv: "KEY" }, dir: ".dna/intents", docs: [], code: { roots: ["src"], test: "test" } } });
 const body = "## 공용 작업 규칙\n`rule:team.review` · 판 1\n\n결과와 근거를 함께 남겨요.\n";
 
 describe("조직 규칙", () => {
@@ -20,7 +20,7 @@ describe("조직 규칙", () => {
   it("빼기 줄의 조직 규칙은 그 자리의 조직 규칙 절에서 빠지고 까닭이 한 줄 남으며, 없는 id는 알리고, 빼기가 없으면 글이 그대로다", () => {
     const two = `## 규칙\n\n### 공용 작업 규칙\n\`rule:team.review\` · 판 1\n\n결과와 근거를 함께 남겨요.\n\n### 둘째 규칙\n\`rule:team.effort\` · 판 1\n\nhigh를 쓰지 않아요.\n`;
     const facts = { secrets: {}, docs: {}, docErrors: {}, bundled: { "intents/team-rules.md": snapshotOf("team-source", 1, two) }, files: {} } as never;
-    const org = (c: DnaConfig) => { const r = intentModule.contribute(c, facts); return { body: r.setup!.sections!.find((x) => x.id === "org-rules-team-rules")!.body, needs: (r.needs ?? []).map((n) => n.say) }; };
+    const org = (c: NeuronConfig) => { const r = intentModule.contribute(c, facts); return { body: r.setup!.sections!.find((x) => x.id === "org-rules-team-rules")!.body, needs: (r.needs ?? []).map((n) => n.say) }; };
     const plain = org(config());
     expect(plain.body).toContain("high를 쓰지 않아요.");
     const c = config();
@@ -73,7 +73,7 @@ describe("조직 규칙", () => {
 
   // @intent principle:meta.one-project@3
   it("소비 키는 조직 원천 문서를 문서 하나 읽기로만 바라고, 소유 선언이 있어도 그 문서 쓰기를 바라지 않는다", () => {
-    const places = dnaPlacesOf(undefined);
+    const places = neuronPlacesOf(undefined);
     expect(places.orgRules).toEqual(["team-source"]);
     expect(places.globals).not.toContain("team-source");
     for (const space of ["consumer-space", "owner-space"]) {
@@ -98,7 +98,7 @@ describe("조직 규칙", () => {
 
   it("꾸러미(메타의 주인)가 조직 규칙 사본을 싣고, dna가 아닌 주인 저장소에는 꾸러미 사본을 쓰지 않는다", () => {
     const facts = { secrets: {}, docs: { "team-source": { revision: 2, body } }, docErrors: {}, bundled: {}, files: {} } as never;
-    const copies = (c: DnaConfig) => intentModule.contribute(c, facts).edits!.filter((e) => e.what.startsWith("꾸러미 사본")).map((e) => e.path);
+    const copies = (c: NeuronConfig) => intentModule.contribute(c, facts).edits!.filter((e) => e.what.startsWith("꾸러미 사본")).map((e) => e.path);
     const owner = config();
     owner.project.name = "team-owner";
     owner.intent!.owns = ["team-rules"];

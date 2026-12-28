@@ -4,11 +4,11 @@
  */
 import { isSourceRef } from "../../contracts/source";
 import { permissionsSchemaProblems, readPermissions } from "../../contracts/permissions";
-import type { DnaModule, Need } from "../domain/module";
+import type { NeuronModule, Need } from "../domain/module";
 import { notDatabase } from "../domain/source-shape";
 
 
-export const permissionsModule: DnaModule = {
+export const permissionsModule: NeuronModule = {
   id: "permissions",
   enabled: (c) => !!c.permissions,
   problems: (c) => [...(isSourceRef(c.permissions!.doc) ? [] : ["permissions.doc은 원천의 허락 데이터베이스 id예요"]), ...(c.intent?.source ? [] : ["permissions는 원천을 읽는 곳(intent.source)이 있어야 해요"])],

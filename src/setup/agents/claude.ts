@@ -4,7 +4,7 @@
  * 커밋한 CLAUDE.md는 사람이 쓴 것만 남긴다(예전 판의 dna 구간은 걷는다).
  * 커밋한 .claude/settings.json은 사람 것만 남긴다: 예전 판이 단 dna 훅(명령으로 알아본다, MANAGED)과 dna 허락을 걷고, 남은 것이 없으면 지운다(정적 0, ikie 9c9ab32c)
  */
-import { type AgentAdapter, type AgentId, type AgentSetup, alwaysLoaded, DNA_CLI, dropBlock, editJson, type FileEdit, handWritten, type HookShape, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, type PathRule, renderSections, retireInstructions, type Section, setBlock, settingsHooks, sharedSectionsOf, skillPlacement } from "../../frame";
+import { type AgentAdapter, type AgentId, type AgentSetup, alwaysLoaded, NEURON_CLI, dropBlock, editJson, type FileEdit, handWritten, type HookShape, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, type PathRule, renderSections, retireInstructions, type Section, setBlock, settingsHooks, sharedSectionsOf, skillPlacement } from "../../frame";
 import { PRODUCT } from "../../frame";
 export { MANAGED, settingsHooks } from "../../frame";
 import { CLAUDE_LOCAL, CLAUDE_SETTINGS_LOCAL } from "../domain/harness/claude-code";
@@ -52,7 +52,7 @@ export const OLD_RULES_DIR = ".claude/rules/dna";
 /** 경로 규칙 하나의 Claude 규칙 파일(paths 머리말 + 전문) */
 export function ruleFile(r: PathRule): string {
   const paths = r.paths.map((p) => `  - ${JSON.stringify(p)}`).join("\n");
-  return `---\npaths:\n${paths}\n---\n<!-- ${PRODUCT}이 원천 문서 ${r.doc} · 판 ${r.rev}에서 만들어요. 손으로 고치지 않아요: 원천에서 고치고 \`${DNA_CLI} apply\` -->\n\n${r.body}\n`;
+  return `---\npaths:\n${paths}\n---\n<!-- ${PRODUCT}이 원천 문서 ${r.doc} · 판 ${r.rev}에서 만들어요. 손으로 고치지 않아요: 원천에서 고치고 \`${NEURON_CLI} apply\` -->\n\n${r.body}\n`;
 }
 
 /** 경로 규칙 파일들과, 폴더에 남은(가운데 설정에서 사라진) 파일 지우기 */

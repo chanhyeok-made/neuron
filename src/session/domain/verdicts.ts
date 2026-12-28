@@ -7,7 +7,7 @@
  */
 
 import type { SessionConfigRead } from "../../contracts/session-config";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 프로젝트를 건네는 쪽. 차례가 곧 우선순위다: 사람이 명시한 것 → 에이전트에 할당한 것 → 환경이 선언한 것 → 세션 폴더 */
 export const INJECTORS = ["explicit", "config", "env", "folder"] as const;

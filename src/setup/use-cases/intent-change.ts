@@ -6,22 +6,22 @@
 import { type Approved, approvalOf, type Heard, approvalRef, changeDrift, changeRow, type ChangeEntry, type ChangeRequest, type DocIntents, driftLines, entriesOfRows, lastEntries, planChange, seedEntries, type SourceIntent } from "../../intent/changes";
 import { INTENT_FIELDS, intentsOfRows, type RowIntent, type RowLike } from "../../intent/rows";
 import { INTENT_KINDS, INTENT_RELATIONS, type IntentRelation } from "../../intent/vocabulary";
-import { DNA_CLI } from "../../contracts/cli";
-import type { DnaConfig } from "../domain/config";
+import { NEURON_CLI } from "../../contracts/cli";
+import type { NeuronConfig } from "../domain/config";
 import type { SourceDoc } from "../domain/facts";
 import { docsOf, editableOf, GLOBAL_APPROVERS, isGlobalPrinciple } from "../modules/intent";
 import type { Approvals, DocSource, NoPhone, SourceStore, SourceWrites } from "../ports";
 import { type FieldDef, PART_SCHEMAS } from "../domain/source-schema";
-import { PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/neuron-package";
 
-type I = NonNullable<DnaConfig["intent"]>;
+type I = NonNullable<NeuronConfig["intent"]>;
 export type { IntentRelation };
 export type IntentChangePorts = { docs: DocSource; writes: SourceWrites | null; approvals: Approvals | NoPhone };
 /** direct: 허락할 사람 본인이 화면에서 직접 바꾸는 때(부르는 쪽 서버가 그 사람임을 확인하고 준다, 명령은 주지 않는다) */
 export type ChangeArgs = { why?: string; link?: string; approval?: string; by?: string; heard?: Heard; direct?: { by: string; at: string } };
 type Out = { ok: boolean; lines: string[] };
 
-export const NO_CHANGELOG = `바뀐 기록 데이터베이스가 없어요: \`${DNA_CLI} intent log init\`으로 .dna 아래에 만들어요(프로젝트 DB에 바뀐 기록으로 적혀 ${PRODUCT}이 찾아요, 선언 없는 자리에서도 돼요)`;
+export const NO_CHANGELOG = `바뀐 기록 데이터베이스가 없어요: \`${NEURON_CLI} intent log init\`으로 .dna 아래에 만들어요(프로젝트 DB에 바뀐 기록으로 적혀 ${PRODUCT}이 찾아요, 선언 없는 자리에서도 돼요)`;
 
 /** 원천 문서 하나의 의도(행 id·글 판까지). 모양이 틀린 행은 빼고 problems로 */
 function intentsOfDoc(doc: string, topic: string, d: SourceDoc): { intents: SourceIntent[]; problems: string[] } {
@@ -159,7 +159,7 @@ export async function changeIntent(c: I, p: IntentChangePorts, req: ChangeReques
   // 쓴 뒤 바뀐 문서를 새로 읽어 기기 사본을 고친다: 쓰기 전에 읽은 사본이 남으면 띄우는 길(prepare)이 사본을 믿는 동안 방금 쓴 것을 못 본다
   // (2026-11-13 한 소비 저장소: 일곱 줄을 차례로 더한 뒤 곧바로 prepare하니 마지막 줄이 빠졌다, 대화 5b8b5b4f). 다시 읽기가 실패해도 쓴 것은 그대로라 막지 않는다
   await Promise.all([...(write ? [target.doc] : []), c.changelog!].map((id) => p.docs.read(id, { fresh: true }).catch(() => null)));
-  if (write) lines.push(`사본은 \`${DNA_CLI} apply\`로 받아요`);
+  if (write) lines.push(`사본은 \`${NEURON_CLI} apply\`로 받아요`);
   return { ok: true, lines };
 }
 
@@ -173,7 +173,7 @@ export async function intentLog(c: I, docs: DocSource, id?: string): Promise<Out
   const shown = rows.map((r, k) => ({ r, e: entries[k] })).filter((x) => x.e && (!id || x.e.intent === id));
   const lines = (id ? shown : shown.slice(-20)).map(({ r, e }) => `- ${r.title} · ${e!.why.split("\n")[0]}${e!.approval ? ` · 허락 ${e!.approval}` : ""} (행 ${r.id})`);
   const drift = changeDrift(s.sources.map((x) => ({ doc: x.doc, topic: x.topic, intents: s.now.filter((y) => y.doc === x.doc) })), entries);
-  const off = driftLines(drift, DNA_CLI).filter((l) => !id || l.includes(id));
+  const off = driftLines(drift, NEURON_CLI).filter((l) => !id || l.includes(id));
   return { ok: true, lines: [...(lines.length ? lines : ["기록이 없어요"]), ...problems, ...(off.length ? ["", "원천과 기록이 어긋난 곳:", ...off.map((l) => `- ${l}`)] : []), ...(s.failed.length ? [`읽지 못한 원천: ${s.failed.join("; ")}`] : [])] };
 }
 
@@ -188,7 +188,7 @@ export async function initLog(c: I, docs: DocSource, writes: SourceWrites | null
     if (!c.home || !source) return { ok: false, lines: ["intent.home(.dna 자리)이 없어요: 기록 데이터베이스를 둘 곳이에요"] };
     const made = await source.provision(PART_SCHEMAS.changelog, name, "changelog");
     if (!made.ok) return { ok: false, lines: [`기록 데이터베이스를 만들지 못했어요: ${made.error}`] };
-    return { ok: true, id: made.ref, lines: [`기록 데이터베이스를 만들었어요: ${made.ref}(.dna 아래 바뀐 기록). 이제 \`${DNA_CLI} intent add|edit|retire\`가 돼요. 이미 있는 의도는 \`${DNA_CLI} intent log seed --why "<까닭>"\`으로 처음 기록해요`] };
+    return { ok: true, id: made.ref, lines: [`기록 데이터베이스를 만들었어요: ${made.ref}(.dna 아래 바뀐 기록). 이제 \`${NEURON_CLI} intent add|edit|retire\`가 돼요. 이미 있는 의도는 \`${NEURON_CLI} intent log seed --why "<까닭>"\`으로 처음 기록해요`] };
   }
   const d = await docs.read(id, { fresh: true, rows: false });
   const have = new Set(d.ok ? (d.fields ?? []).map((f) => f.name) : []);

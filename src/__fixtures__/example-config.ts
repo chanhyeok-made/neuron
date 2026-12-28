@@ -2,11 +2,11 @@
  * 시험 받침: 칸을 고루 채운 보기 선언(중립 값). 선언의 칸을 가르는 시험과 기능이 바라는 것을 세는 시험이 "칸이 다 찬 선언"으로 쓴다.
  * 우리 저장소의 선언은 우리 층이라 공개 트리에 없다: 그 선언 자체를 보는 시험은 src/our에 둔다
  */
-import type { DnaConfig } from "../frame";
+import type { NeuronConfig } from "../frame";
 
 const id = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 
-export const EXAMPLE_CONFIG: DnaConfig = {
+export const EXAMPLE_CONFIG: NeuronConfig = {
   project: { name: "example-dna", about: "보기 프로젝트" },
   context: { split: true },
   intent: {
@@ -33,4 +33,4 @@ export const EXAMPLE_CONFIG: DnaConfig = {
   products: { table: id(13) },
   contracts: { example: ["src/contracts/harness.ts"] },
   floor: { checks: { typecheck: { run: "npx --no-install tsc", needs: { node_modules: "npm ci" }, paths: ["src/**"] } } },
-} as DnaConfig;
+} as NeuronConfig;
