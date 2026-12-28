@@ -13,14 +13,15 @@ const UNKNOWN = UNKNOWN_RULE;
 // 입구 스크립트에 함수째 실리므로 가져온 이름 대신 값으로 싣는 이름(WORK_NAMES)
 const CLI = DNA_CLI;
 
-/** 세션 기록 한 줄: 규칙 글이 실림(Claude InstructionsLoaded) · 색인에서 본문을 연 때(재기 훅) · 교정 묻기 훅이 물은 때(예전 판) · 샌 것(`dna leak`, of는 샌 때: 지킴 장치가 막은 순간이나 --at) · 돌아본 때(그 앞은 지난 일) */
+/** 세션 기록 한 줄: 규칙 글이 실림(Claude InstructionsLoaded) · 색인에서 본문을 연 때(재기 훅) · 교정 묻기 훅이 물은 때(예전 판) · 샌 것(`dna leak`, of는 샌 때: 지킴 장치가 막은 순간이나 --at) · 돌아본 때(그 앞은 지난 일) · 지시 글 재기를 돌린 때(`dna eval`: 끝 훅 learn이 보고했나 묻는다) */
 export type WorkLine =
   | { t: "loaded"; at: string; file: string; reason: string; trigger?: string }
   | { t: "asked"; at: string }
   | { t: "opened"; at: string; rule: string }
   | { t: "leaked"; at: string; rule: string; cause: LeakCause; of?: string }
   | { t: "reviewed"; at: string }
-  | { t: "reminded"; at: string };
+  | { t: "reminded"; at: string }
+  | { t: "eval"; at: string; about: string; model: string };
 
 /** 세션 기록을 두는 곳(기기의 임시 폴더 아래)과 파일 이름: 세션 id에서 글자만 남긴다 */
 export const WORK_DIR = "dna-work";
@@ -38,7 +39,7 @@ export function workLinesOf(text: string): WorkLine[] {
     if (!l.trim()) return [];
     try {
       const x = JSON.parse(l) as WorkLine;
-      return x && (x.t === "loaded" || x.t === "asked" || x.t === "opened" || x.t === "leaked" || x.t === "reviewed" || x.t === "reminded") ? [x] : [];
+      return x && (x.t === "loaded" || x.t === "asked" || x.t === "opened" || x.t === "leaked" || x.t === "reviewed" || x.t === "reminded" || x.t === "eval") ? [x] : [];
     } catch { return []; }
   });
 }

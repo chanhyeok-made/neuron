@@ -39,15 +39,15 @@ async function once(model: EvalModel, system: string, tools: readonly EvalTool[]
   return { transcript: { calls, reply, steps: max, stop: "step_limit" }, usage, infrastructure: null };
 }
 
-/** 일을 size개씩 나란히 돌린다(차례는 받은 차례 그대로 돌려준다) */
-async function pool<T>(jobs: readonly (() => Promise<T>)[], size: number): Promise<T[]> {
+/** 일을 size개씩 나란히 돌린다(차례는 받은 차례 그대로 돌려준다). full이 참이 되면 새 일을 시작하지 않고 도는 일만 끝까지 받는다: 돌려준 수가 적으면 나머지는 돌리지 않은 것이다 */
+async function pool<T>(jobs: readonly (() => Promise<T>)[], size: number, full: () => boolean): Promise<T[]> {
   const out: T[] = [];
   let next = 0;
-  await Promise.all(Array.from({ length: Math.min(size, jobs.length) }, async () => { while (next < jobs.length) { const i = next++; out[i] = await jobs[i]!(); } }));
+  await Promise.all(Array.from({ length: Math.min(size, jobs.length) }, async () => { while (next < jobs.length && !full()) { const i = next++; out[i] = await jobs[i]!(); } }));
   return out;
 }
 
-export async function runEval(model: EvalModel, suite: EvalSuite, variants: readonly Variant[], opts: { runs: number; concurrency?: number; only?: readonly string[]; say?: (line: string) => void }): Promise<EvalReport> {
+export async function runEval(model: EvalModel, suite: EvalSuite, variants: readonly Variant[], opts: { runs: number; concurrency?: number; only?: readonly string[]; maxUsd?: number; begin?: () => void; say?: (line: string) => void }): Promise<EvalReport> {
   const say = opts.say ?? (() => {});
   const scenarios = suite.scenarios.filter((s) => !opts.only?.length || opts.only.includes(s.id));
   const missing = (opts.only ?? []).filter((id) => !suite.scenarios.some((s) => s.id === id));
@@ -60,8 +60,11 @@ export async function runEval(model: EvalModel, suite: EvalSuite, variants: read
     if (problems.length) throw new Error(`${v.label} 판의 build: ${problems.join("; ")}`);
     return { variant: v, ...b };
   });
-  const jobs = built.flatMap((b) => scenarios.flatMap((s) => Array.from({ length: opts.runs }, (_, i) => async (): Promise<EvalRun> => {
+  let spent = 0;
+  // 번 → 시나리오 → 판 차례: 돈 상한에 닿아 멈춰도 두 판이 고르게 돌아 견줄 수 있다
+  const jobs = Array.from({ length: opts.runs }, (_, i) => i).flatMap((i) => scenarios.flatMap((s) => built.map((b) => async (): Promise<EvalRun> => {
     const r = await once(model, b.system, b.tools, s);
+    spent += r.usage.reduce((sum, u) => sum + (u.costUsd ?? 0), 0);
     let failures: readonly string[] = [];
     let infrastructure = r.infrastructure;
     if (r.transcript) try { failures = s.check(r.transcript); } catch (e) { infrastructure = `채점이 던졌어요: ${why(e)}`; }
@@ -69,6 +72,10 @@ export async function runEval(model: EvalModel, suite: EvalSuite, variants: read
     return { variant: b.variant.label, scenario: s.id, run: i + 1, failures, infrastructure, usage: r.usage, transcript: r.transcript };
   })));
   say(`${model.name}로 ${jobs.length}번 돌려요(판 ${variants.length} × 시나리오 ${scenarios.length} × ${opts.runs}번)`);
-  const results = await pool(jobs, opts.concurrency ?? EVAL_DEFAULTS.concurrency);
-  return reportOf(suite.about, model.name, opts.runs, variants.map((v) => v.label), scenarios.map((s) => s.id), results);
+  // 여기부터 돈을 쓴다
+  opts.begin?.();
+  const max = opts.maxUsd;
+  const results = await pool(jobs, opts.concurrency ?? EVAL_DEFAULTS.concurrency, () => max !== undefined && spent >= max);
+  const unrun = jobs.length - results.length;
+  return reportOf(suite.about, model.name, opts.runs, variants.map((v) => v.label), scenarios.map((s) => s.id), results, max !== undefined && unrun > 0 ? { maxUsd: max, unrun } : null);
 }

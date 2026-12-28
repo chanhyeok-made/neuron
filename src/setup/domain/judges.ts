@@ -42,7 +42,7 @@ export const JUDGES = {
   said: { say: "사람 말 판정 없는 후보 알리기", on: (c, m) => entry(c) && m.phone, moments: ["stop"] },
   // 남길 배움 묻기(선반 배움, 설계 694c2a01 5절): 이 세션이 이 자리에 커밋했으면 끝낼 때 한 번 "다른 에이전트도 다시 겪을 배움"을 묻는다. 배움이 있었나는 딱 갈리지 않아 막는 검사는 두지 않고 한 번만 묻는다(principle:code.decisive-checks).
   // 배움은 조직 원천(neuron)의 선반에 쓰고 그 길은 전화망 확인표로 가니, 전화망이 없는 조직엔 켜지 않는다
-  learn: { say: "남길 배움 묻기(커밋한 세션을 끝낼 때 한 번)", on: (c, m) => entry(c) && m.phone, moments: ["stop"] },
+  learn: { say: "남길 배움 묻기(커밋한 세션을 끝낼 때 한 번)와 재기 보고 묻기(재기를 돌린 세션)", on: (c, m) => entry(c) && m.phone, moments: ["stop"] },
 } as const satisfies Record<string, JudgeDef>;
 export type JudgeId = keyof typeof JUDGES;
 

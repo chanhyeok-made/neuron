@@ -1,6 +1,6 @@
 /** 지시 글 재기 돌리기: 가짜 모델로 주고받기·가짜 도구 받아 적기·채점·인프라 가두기를 본다(돈 없이) */
 import { describe, expect, it } from "vitest";
-import type { EvalSuite } from "../domain/eval";
+import { type EvalSuite, renderReport } from "../domain/eval";
 import type { EvalModel, ModelTurn } from "../ports";
 import { runEval } from "./run";
 
@@ -38,6 +38,13 @@ describe("runEval", () => {
     const r = await runEval(model({ throwOn: "그냥" }), suite, [{ label: "전", text: "필요하면 남겨요" }], { runs: 2 });
     expect(r.rows.map((x) => [x.scenario, x.rates[0]!.graded, x.rates[0]!.infrastructure])).toEqual([["keep", 2, 0], ["skip", 0, 2]]);
     expect(r.results.find((x) => x.scenario === "skip")!.infrastructure).toBe("모델 부르기 1번째: HTTP 500");
+  });
+  it("쓴 돈이 상한에 닿으면 새 번을 시작하지 않고, 두 판이 고르게 돈 채 돌리지 않은 수를 보고한다", async () => {
+    // 번 하나에 $0.0001. 두 판 × 시나리오 하나 × 10번 가운데 네 번에서 멈춘다
+    const r = await runEval(model(), suite, [{ label: "전", text: "짧게" }, { label: "뒤", text: "길게" }], { runs: 10, only: ["skip"], concurrency: 1, maxUsd: 0.0004 });
+    expect(r.rows[0]!.rates.map((x) => x.graded)).toEqual([2, 2]);
+    expect(r.capped).toEqual({ maxUsd: 0.0004, unrun: 16 });
+    expect(renderReport(r)).toContain("돈 상한 $0.0004에 닿아 16번을 돌리지 않았어요");
   });
   it("걸음 상한에 닿으면 step_limit으로 끝내고 채점한다", async () => {
     const loop: EvalModel = { name: "loop", turn: async () => ({ text: "", calls: [{ id: "x", tool: "nope", input: {} }], usage }) };

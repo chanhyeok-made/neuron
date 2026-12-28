@@ -51,9 +51,11 @@ export type EvalSuite = {
   readonly scenarios: readonly EvalScenario[];
   readonly runs?: number;
   readonly model?: string;
+  /** 재기 한 번에 쓸 돈의 상한($). 명령의 --max-usd가 이긴다(기본 EVAL_DEFAULTS.maxUsd) */
+  readonly maxUsd?: number;
 };
 
-export const EVAL_DEFAULTS = { runs: 3, maxSteps: 6, concurrency: 4 } as const;
+export const EVAL_DEFAULTS = { runs: 3, maxSteps: 6, concurrency: 4, maxUsd: 1 } as const;
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 
@@ -65,6 +67,7 @@ export function suiteProblems(x: unknown): string[] {
   if (typeof x.build !== "function") out.push("build(재는 글 → { system, tools })가 함수가 아니에요");
   if (x.runs !== undefined && !(Number.isInteger(x.runs) && (x.runs as number) > 0)) out.push("runs는 1 이상의 정수예요");
   if (x.model !== undefined && (typeof x.model !== "string" || !x.model)) out.push("model은 빈 글이 아니어야 해요");
+  if (x.maxUsd !== undefined && !(typeof x.maxUsd === "number" && Number.isFinite(x.maxUsd) && x.maxUsd > 0)) out.push("maxUsd는 0보다 큰 수예요");
   if (!Array.isArray(x.scenarios) || !x.scenarios.length) out.push("scenarios가 비었어요(하나 이상)");
   else {
     const ids = new Set<string>();
@@ -160,10 +163,12 @@ export type EvalReport = {
   readonly rows: readonly { readonly scenario: string; readonly rates: readonly Rate[]; readonly apart: boolean }[];
   readonly total: { readonly rates: readonly Rate[]; readonly apart: boolean };
   readonly spent: { readonly byVariant: readonly Spent[]; readonly all: Spent };
+  /** 돈 상한에 닿아 돌리지 않은 번의 수와 그 상한. null이면 다 돌렸다 */
+  readonly capped: { readonly maxUsd: number; readonly unrun: number } | null;
   readonly results: readonly EvalRun[];
 };
 
-export function reportOf(about: string, model: string, runs: number, variants: readonly string[], scenarios: readonly string[], results: readonly EvalRun[]): EvalReport {
+export function reportOf(about: string, model: string, runs: number, variants: readonly string[], scenarios: readonly string[], results: readonly EvalRun[], capped: EvalReport["capped"] = null): EvalReport {
   const pick = (v: string, s?: string) => results.filter((r) => r.variant === v && (s === undefined || r.scenario === s));
   const rowOf = (s?: string) => {
     const rates = variants.map((v) => rateOf(pick(v, s)));
@@ -174,6 +179,7 @@ export function reportOf(about: string, model: string, runs: number, variants: r
     rows: scenarios.map((s) => ({ scenario: s, ...rowOf(s) })),
     total: rowOf(),
     spent: { byVariant: variants.map((v) => spentOf(pick(v))), all: spentOf(results) },
+    capped,
     results,
   };
 }
@@ -203,6 +209,7 @@ export function renderReport(r: EvalReport): string {
     "",
     ...r.variants.map((v, i) => spentLine(v, r.spent.byVariant[i]!)),
     spentLine("모두", r.spent.all),
+    ...(r.capped ? [`돈 상한 $${r.capped.maxUsd}에 닿아 ${r.capped.unrun}번을 돌리지 않았어요: 칸마다 채점한 수가 다를 수 있어요`] : []),
     ...(failed.length ? ["", "실패:", ...failed] : []),
     ...(broken.length ? ["", "인프라(채점하지 않음):", ...broken] : []),
   ].join("\n");

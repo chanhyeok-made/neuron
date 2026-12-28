@@ -520,8 +520,15 @@ if (words[0] === "eval") {
   const runs = num(opt("runs"), "runs") ?? s.runs ?? EVAL_DEFAULTS.runs;
   const concurrency = num(opt("concurrency"), "concurrency");
   const only = opt("only")?.split(",").map((x) => x.trim()).filter(Boolean);
+  const maxText = opt("max-usd");
+  const maxUsd = maxText === undefined ? s.maxUsd ?? EVAL_DEFAULTS.maxUsd : Number(maxText);
+  if (!(Number.isFinite(maxUsd) && maxUsd > 0)) fail(`--max-usd는 0보다 큰 수예요: ${maxText}`);
+  // 끝 훅(learn)이 보고했나 물을 수 있게, 돈을 쓰기 직전에 이 세션의 작업 단위 기록에 적는다(도중에 멈춰도 남는다). 세션을 모르면 남의 기록에 적지 않는다
+  const begin = () => {
+    if (sessionIdOf(process.env, harnessTable())) appendFileSync(workFile(), `${JSON.stringify({ t: "eval", at: new Date().toISOString(), about: s.about, model: spec } satisfies WorkLine)}\n`);
+  };
   try {
-    const report = await runEval(model, s, variants, { runs, ...(concurrency ? { concurrency } : {}), ...(only ? { only } : {}), say: (l) => console.error(l) });
+    const report = await runEval(model, s, variants, { runs, maxUsd, begin, ...(concurrency ? { concurrency } : {}), ...(only ? { only } : {}), say: (l) => console.error(l) });
     const out = opt("out");
     if (out) { writeFileSync(resolve(out), `${JSON.stringify(report, null, 2)}\n`); console.error(`부름마다의 글(transcript)까지 ${out}에 남겼어요`); }
     writeSync(1, `${has("json") ? JSON.stringify(report) : renderEval(report)}\n`);

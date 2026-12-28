@@ -6,7 +6,7 @@
  */
 import { FLOOR_COMMAND } from "./setup/modules/floor";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -1554,6 +1554,16 @@ process.exit(2);
     expect(b?.reason).toContain("learn add");
     // 세션에 한 번만 묻는다
     expect(await learn()).toBeNull();
+    // 재기를 돌렸으면(명령이 적은 eval 줄) 보고를 묻고, 새로 돌리기 전에는 다시 묻지 않는다
+    const ran = (about: string) => appendFileSync(join(r.tmp, "dna-work", "l1.jsonl"), `${JSON.stringify({ t: "eval", at: "2026-12-28T00:00:00Z", about, model: "m:x" })}\n`);
+    ran("첫 물음");
+    const first = await learn();
+    expect(first?.decision).toBe("block");
+    expect(first?.reason).toContain("1번 돌렸어요(첫 물음, m:x)");
+    expect(first?.reason).not.toContain("learn add");
+    expect(await learn()).toBeNull();
+    ran("둘째 물음");
+    expect((await learn())?.reason).toContain("1번 돌렸어요(둘째 물음, m:x)");
   });
 
   it("끝낼 때 경로 규칙(paths): 고친 파일이 닿은 규칙을 읽지 않았으면 규칙마다 한 번 막는다. 이어 가는 끝(stop_hook_active)도 건너뛰지 않고, 고리는 leaked 줄이 막는다", async () => {

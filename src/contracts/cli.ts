@@ -51,8 +51,8 @@ export const CLI_COMMANDS = {
   requires: { options: [], flags: ["json", "tools", "fresh"] },
   // tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json]: 시험 정리(느린 시험·홀로 못 서는 시험·덮는데 못 잡는 시험)
   tests: { options: ["runner", "scheme", "destination", "over", "seeds", "mutation"], flags: ["json", "all", "no-recheck"] },
-  // eval <묶음 파일> [--before <글 파일|git:<ref>:<경로>>] [--after <…>] [--runs N] [--model <모델 id>] [--only id,id] [--concurrency N] [--out <JSON 파일>] [--json]: 지시 글 재기(재는 글의 전·뒤 판을 진짜 모델 시나리오로, evals/)
-  eval: { options: ["before", "after", "runs", "model", "only", "concurrency", "out"], flags: ["json"] },
+  // eval <묶음 파일> [--before <글 파일|git:<ref>:<경로>>] [--after <…>] [--runs N] [--model <모델 id>] [--only id,id] [--concurrency N] [--max-usd <달러>] [--out <JSON 파일>] [--json]: 지시 글 재기(재는 글의 전·뒤 판을 진짜 모델 시나리오로, evals/)
+  eval: { options: ["before", "after", "runs", "model", "only", "concurrency", "max-usd", "out"], flags: ["json"] },
   // floor [--all] [--again] [--ci [--changed]] [--report <파일>]: 검사 바닥 한 문(바뀐 경로로 검사를 고르고 같은 입력으로 통과한 검사는 다시 돌지 않고, 같은 입력으로 막힌 검사는 지난 실패를 보인다: --again이면 다시 돈다). --all은 모든 검사를 고르고, --ci는 모든 검사를 통과 기록 없이 돌린다(--changed면 바뀐 경로로 고른다). --only·--except는 검사를 여러 일에 나눌 때 이 판이 맡을 검사. --report는 검사별 결과 JSON, --plan은 돌리지 않고 고를 검사 JSON(src/floor)
   floor: { options: ["report", "only", "except"], flags: ["all", "again", "ci", "changed", "plan"] },
   // publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch main] [--title <커밋 제목>]: 꺼낸 공개 트리를 대상 저장소의 새 커밋으로 넣기(src/publish, docs/publish.md)

@@ -695,6 +695,19 @@ function said(f) {
 // @intent principle:code.decisive-checks@1
 async function learn() {
   if (!session) return;
+  const reasons = [askReport(), askLearn()].filter(Boolean);
+  if (reasons.length) return { kind: "block", reason: reasons.join("\\n") };
+}
+// 이 세션이 지시 글 재기를 돌렸으면(명령이 적은 eval 줄) 과정과 결과를 사람에게 보고했나 묻는다. 물은 뒤 새로 돌렸을 때만 다시 묻는다.
+// 보냈는지는 여기서 알 수 없어(전화망을 부르지 않는다) 확인하지 않고 묻기만 한다
+function askReport() {
+  const lines = workLines();
+  const ran = lines.slice(lines.map((l) => l.t).lastIndexOf("report-asked") + 1).filter((l) => l.t === "eval");
+  if (!ran.length) return;
+  work({ t: "report-asked", at: new Clock().toISOString() });
+  return "이 세션에서 돈을 쓰는 재기를 " + ran.length + "번 돌렸어요(" + [...new Set(ran.map((l) => l.about + ", " + l.model))].join(" / ") + "). 물음 하나가 끝났으면 " + ${JSON.stringify(ORG.people.approver)} + "에게 보고 하나를 보내요: 무엇을 정하려 했나, 어떻게 돌렸나(모델·견준 것·번 수), 결과, 그래서 무엇을 하나, 쓴 돈. 이미 보냈으면 그대로 끝내고, 물음이 아직 안 끝났으면 보고가 남았다고 작업 기록에 적어요";
+}
+function askLearn() {
   const lines = workLines();
   const base = lines.find((l) => l.t === "started" && l.root === root && typeof l.at === "string");
   if (!base || lines.some((l) => l.t === "learn-asked" && l.root === root)) return;
@@ -702,7 +715,7 @@ async function learn() {
   try { made = execFileSync("git", ["log", "--first-parent", "--no-merges", "--since=" + base.at, "--format=%H", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: hookWait(5000) }).trim(); } catch { return; }
   if (!made) return;
   work({ t: "learn-asked", at: new Clock().toISOString(), root });
-  return { kind: "block", reason: '이 세션에서 커밋했어요. 다른 에이전트도 다시 겪을 배움(증상과 원인, 다음에 열 때)이 있으면 끝내기 전에 한 줄 남겨요: ${DNA_CLI} learn add "<무엇>" --open "<열 때: 증상 / 짓는 일>" --tags <낱말,…> --basis <PR·문서 주소>(낱말은 ${DNA_CLI} learn words). 선반에 있던 배움을 못 보고 다시 겪었으면 ${DNA_CLI} learn missed <행 id> --why "<까닭>"으로 남겨요. 없으면 그대로 끝내요(세션에 한 번 물어요)' };
+  return '이 세션에서 커밋했어요. 다른 에이전트도 다시 겪을 배움(증상과 원인, 다음에 열 때)이 있으면 끝내기 전에 한 줄 남겨요: ${DNA_CLI} learn add "<무엇>" --open "<열 때: 증상 / 짓는 일>" --tags <낱말,…> --basis <PR·문서 주소>(낱말은 ${DNA_CLI} learn words). 선반에 있던 배움을 못 보고 다시 겪었으면 ${DNA_CLI} learn missed <행 id> --why "<까닭>"으로 남겨요. 없으면 그대로 끝내요(세션에 한 번 물어요)';
 }
 // 받은 작업 요청(이 자리 주인 받은함의 새 작업 요청): 세션 프로젝트가 이 자리일 때만 읽는다. 못 읽으면 조용히 비운다(시작을 막지 않는다)
 async function received() {
