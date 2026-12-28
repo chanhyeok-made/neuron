@@ -67,14 +67,15 @@ it("JSON 글 목록은 사본을 둬도 항목을 쓰면 새로 짓는다(옛 �
   expect(JSON.parse((await d.listItemsJson(org)).text).some((i: { id: string }) => i.id === "doc:c")).toBe(true);
 });
 
-it("데우기는 항목이 있는 조직마다 전체 목록을 지어 두고, 다음 부름은 그 사본을 그대로 받는다(새 파드의 첫 부름이 짓지 않게)", async () => {
+it("데우기는 조직마다 문서로 읽는 종류만 지어 두고(그 밖은 부를 때 받는다), 다음 부름은 그 사본을 그대로 받는다", async () => {
   await d.createOrg("org-b");
   await d.putItem({ org: "org-b" }, { id: "rule:b", kind: "rule" });
   await d.createOrg("org-empty");
   const warmed = await d.warmItems();
-  expect(warmed.map((j) => JSON.parse(j.text).length)).toEqual([6, 1]);
-  expect(await d.listItemsJson(org)).toBe(warmed[0]);
-  expect(await d.listItemsJson({ org: "org-b" })).toBe(warmed[1]);
+  expect(warmed.map((j) => (JSON.parse(j.text) as { id: string }[]).map((i) => i.id).sort())).toEqual([["doc:b", "doc:c", "rule:z"], ["rule:b"]]);
+  const { DOC_ITEM_KINDS } = await import("../../src/setup/domain/neuron-rows");
+  expect(await d.listItemsJson(org, DOC_ITEM_KINDS)).toBe(warmed[0]);
+  expect(await d.docItems(org)).toEqual(JSON.parse(warmed[0]!.text));
 });
 
 it("판 붙은 사본: 같은 판은 한 번만 짓고(함께 불러도), 판이 바뀌면 다시, 실패는 두지 않고, max를 넘으면 오래 안 쓴 것부터 버린다", async () => {
@@ -109,17 +110,17 @@ it("판 붙은 사본: 무게 합이 위를 넘으면 수 안이어도 오래 �
   expect([c.size(), c.weight()]).toEqual([1, 20]);
 });
 
-it("조각 모음은 (id, rev)가 바뀐 행만 다시 받고, 없어진 행은 빼고, 함께 온 새로 보기는 다음 한 번을 나눠 받는다", async () => {
-  let rows = [{ id: "a", kind: "doc", rev: 1 }, { id: "b", kind: "memory", rev: 1 }];
+it("조각 모음은 (id, 판)이 바뀐 행만 다시 받고, 없어진 행은 빼고, 함께 온 새로 보기는 다음 한 번을 나눠 받는다", async () => {
+  let rows = [{ id: "a", kind: "doc", v: "1" }, { id: "b", kind: "memory", v: "1" }];
   const asked: (readonly string[] | undefined)[] = [];
-  const pc = itemPieces(async (_org, ids) => {
-    asked.push(ids);
-    await new Promise((ok) => setTimeout(ok, 5));
-    return ids ? { ids: [], rows: rows.filter((r) => ids.includes(r.id)).map((r) => ({ ...r, j: `"${r.id}${r.rev}"` })) } : { ids: rows.map(({ id, rev }) => ({ id, rev })), rows: [] };
+  const wait = () => new Promise((ok) => setTimeout(ok, 5));
+  const pc = itemPieces({
+    heads: async (_org, kinds) => { asked.push(undefined); await wait(); return rows.filter((r) => !kinds.length || kinds.includes(r.kind)); },
+    rows: async (_org, want) => { asked.push(want.map((w) => w.id)); await wait(); return rows.filter((r) => want.some((w) => w.id === r.id)).map((r) => ({ ...r, j: `"${r.id}${r.v}"` })); },
   });
   const first = await pc.fresh("o");
-  expect([first.text(), first.text(["memory"])]).toEqual(['["a1","b1"]', '["b1"]']);
-  rows = [{ id: "a", kind: "doc", rev: 2 }, { id: "c", kind: "doc", rev: 1 }];
+  expect([first.text(), (await pc.fresh("o", ["memory"])).text()]).toEqual(['["a1","b1"]', '["b1"]']);
+  rows = [{ id: "a", kind: "doc", v: "2" }, { id: "c", kind: "doc", v: "1" }];
   asked.length = 0;
   const [x, y, z] = await Promise.all([pc.fresh("o"), pc.fresh("o"), pc.fresh("o")]);
   expect(x.text()).toBe('["a2","c1"]');
@@ -131,13 +132,11 @@ it("조각 모음은 (id, rev)가 바뀐 행만 다시 받고, 없어진 행은 
 });
 
 it("조각 끝은 id로 정해, 항목 하나를 바꾸면 그 조각 하나만 키가 바뀐다", async () => {
-  let rows = Array.from({ length: 300 }, (_, i) => ({ id: `m${String(i).padStart(3, "0")}`, kind: "memory", rev: 1 }));
-  const pc = itemPieces(async (_org, ids) => ids
-    ? { ids: [], rows: rows.filter((r) => ids.includes(r.id)).map((r) => ({ ...r, j: `"${r.id}${r.rev}"` })) }
-    : { ids: rows.map(({ id, rev }) => ({ id, rev })), rows: [] });
+  let rows = Array.from({ length: 300 }, (_, i) => ({ id: `m${String(i).padStart(3, "0")}`, kind: "memory", v: "1" }));
+  const pc = itemPieces({ heads: async () => rows, rows: async (_org, want) => { const ids = new Set(want.map((w) => w.id)); return rows.filter((r) => ids.has(r.id)).map((r) => ({ ...r, j: `"${r.id}${r.v}"` })); } });
   const before = (await pc.fresh("o")).parts();
   expect(before.length).toBeGreaterThan(3);
-  rows = rows.map((r) => (r.id === "m150" ? { ...r, rev: 2 } : r)).concat([{ id: "m0005", kind: "memory", rev: 1 }]).sort((a, b) => (a.id < b.id ? -1 : 1));
+  rows = rows.map((r) => (r.id === "m150" ? { ...r, v: "2" } : r)).concat([{ id: "m0005", kind: "memory", v: "1" }]).sort((a, b) => (a.id < b.id ? -1 : 1));
   const after = (await pc.fresh("o")).parts();
   const old = new Set(before.map((p) => p.key));
   expect(after.filter((p) => !old.has(p.key)).length).toBe(2);

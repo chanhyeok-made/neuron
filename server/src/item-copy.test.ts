@@ -1,4 +1,5 @@
 /** 항목 줄 사본: 안 바뀐 줄의 본문은 다시 받지 않고, 바뀐 줄은 늘 지금 것이다 @intent principle:code.only-changed@1 */
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
 import { door } from "./door";
@@ -36,11 +37,12 @@ it("큰 데이터베이스를 다시 읽어도 바뀐 줄의 본문만 받고, �
   expect(first).toBeGreaterThanOrEqual(20);
   expect(await read()).toHaveLength(20);
   const again = bodies;
-  // 머리 한 줄처럼 하나씩 읽는 것만 남는다: 줄 20개의 본문은 오지 않는다
-  expect(again).toBeLessThan(5);
+  // 머리처럼 하나씩 읽는 줄도 본문이 오지 않는다
+  expect(again).toBe(0);
   expect((await d.store(c, { op: "setText", row: ROW(3), body: "새 글" })).json).not.toHaveProperty("error");
   expect((await read()).find((r) => r.id === ROW(3))?.body).toBe("새 글");
-  expect(bodies).toBe(again + 1);
+  // 바뀐 줄은 쓰는 거래가 이미 읽어 두었다
+  expect(bodies).toBe(0);
 });
 
 it("되돌려진 쓰기 안에서 읽은 글은, 뒤에 같은 rev를 단 다른 글에 섞이지 않는다", async () => {
@@ -83,4 +85,54 @@ it("판 목록은 바뀐 묶음만 다시 받고, 고침·되돌림·빠짐 뒤�
   expect(got).toBeLessThan(20);
   await inOrg((s) => remove(s, 9));
   expect(await ids()).toEqual(all.filter((id) => id !== ROW(9)));
+});
+
+it("판 목록은 그대로면 지문도 0줄이고, 빈 답과 그대로를 섞지 않는다", async () => {
+  const heads = itemHeads();
+  let got = 0;
+  const count = (s: Sql): Sql => ({ ...s, query: async <T>(text: string, params?: readonly unknown[]) => { const r = await s.query<T>(text, params); got += r.length; return r; } });
+  const inOrg = <T>(fn: (s: Sql) => Promise<T>) => app.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [c.org]); return fn(s); });
+  const read = async () => { got = 0; return (await inOrg((s) => heads.read(count(s), c.org, "org_id = $1 and kind = $2", ["cue"]))).map((h) => h.id); };
+  const kind = (id: string, k: string) => inOrg((s) => s.query("update items set kind = $3, rev = rev + 1 where org_id = $1 and id = $2", [c.org, id, k]));
+  expect(await read()).toEqual([]);
+  expect(await read()).toEqual([]);
+  await kind(ROW(1), "cue");
+  await kind(ROW(2), "cue");
+  expect(await read()).toEqual([ROW(1), ROW(2)]);
+  expect(await read()).toEqual([ROW(1), ROW(2)]);
+  expect(got).toBe(0);
+  await kind(ROW(1), "row");
+  await kind(ROW(2), "row");
+  expect(await read()).toEqual([]);
+  await kind(ROW(1), "cue");
+  expect(await read()).toEqual([ROW(1)]);
+  await kind(ROW(1), "row");
+});
+
+it("데운 뒤에는 목록·문서·항목 하나·쓰기 앞 읽기가 바뀐 줄의 본문만 받고, 같은 줄을 길마다 따로 받지 않는다", async () => {
+  const d = door(app), ask = { op: "read", ref: DB, rows: true };
+  const wire = async () => JSON.parse((await d.listItemsJson(c, ["row", "doc"])).text) as { id: string; line: string }[];
+  const count = async (fn: () => Promise<unknown>) => { bodies = 0; await fn(); return bodies; };
+  const items = (await wire()).length;
+  expect(await count(() => d.store(c, ask))).toBe(0);
+  expect(await count(() => d.getItem(c, ROW(4)))).toBe(0);
+  expect(await count(() => d.docItems(c))).toBe(0);
+  const text = await wire();
+  expect(text).toEqual(JSON.parse(JSON.stringify(await d.listItems(c, ["doc", "row"]))));
+  // 고치는 쓰기도 앞 글은 사본에서 본다. 고친 줄은 다음 읽기가 한 번만 받는다
+  expect(await count(() => d.putItem(c, { id: ROW(4), kind: "row", line: "고친 \"줄\"", body: { doc: DB, body: "é\n", revision: 2, order: 4, values: {} } }))).toBe(0);
+  expect(await count(async () => { await wire(); await d.store(c, ask); await d.getItem(c, ROW(4)); })).toBe(1);
+  const after = await wire();
+  expect(after).toHaveLength(items);
+  expect(after.find((i) => i.id === ROW(4))?.line).toBe("고친 \"줄\"");
+});
+
+it("색인의 글 지문은 글의 md5이고(달랄 때만), 묶음 판의 머리는 몸 없이 온다", async () => {
+  const d = door(app), text = "한글 \"글\"\n";
+  await d.putItem(c, { id: "file:a", kind: "file", line: "a.md", body: { path: "a.md", text } });
+  expect(await d.index(c, "file", true)).toEqual([{ id: "file:a", kind: "file", line: "a.md", rev: 1, source: null, state: null, print: createHash("md5").update(text, "utf8").digest("hex") }]);
+  expect((await d.index(c, "file"))[0]).not.toHaveProperty("print");
+  expect(await d.publishBundle(c, "b", { pick: { ids: ["file:a"] }, note: "" })).toMatchObject({ ok: true, version: 1 });
+  expect(await d.bundleHeads(c, "b", 1)).toEqual({ ok: true, items: [{ id: "file:a", rev: 1 }] });
+  expect(await d.bundleHeads(c, "b", 2)).toEqual({ ok: false, blocked: true });
 });

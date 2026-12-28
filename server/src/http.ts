@@ -372,7 +372,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (typeof v === "string") return send(res, 400, { error: v });
         // 주입 요청을 센다(플랜 한도): 세기가 실패해도 그리기는 그대로 준다(한 부분의 실패는 그 안에)
         await d.countRender(caller).catch((e: unknown) => console.error(`neuron: 주입 요청을 세지 못했어요(${caller.org}): ${e instanceof Error ? e.message : String(e)}`));
-        const [items, links, files] = await Promise.all([d.listItems(caller), d.links(caller), d.renderFiles(caller)]);
+        const [items, links, files] = await Promise.all([d.docItems(caller), d.links(caller), d.renderFiles(caller)]);
         const drawn = render(v, items, links, files);
         // 못 그린 것(unread)을 센다: 세기가 실패해도 그리기는 그대로 준다
         if (drawn.fill) await d.countFill(caller, drawn.fill).catch((e: unknown) => console.error(`neuron: 그리기 채우기를 세지 못했어요(${caller.org}): ${e instanceof Error ? e.message : String(e)}`));
@@ -561,6 +561,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
           return send(res, r.ok ? 201 : blockedCode(r), r);
         }
         if (id && bu[2] && bu[2] !== "publish" && req.method === "GET") {
+          if (url.searchParams.get("heads") === "1") { const h = await d.bundleHeads(caller, id, Number(bu[2]), from); return send(res, h.ok ? 200 : 403, h); }
           const r = await d.bundleVersion(caller, id, Number(bu[2]), from);
           return send(res, r.ok ? 200 : 403, r.ok ? r.copy : r);
         }
@@ -668,7 +669,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
         const kind = url.searchParams.get("kind") ?? undefined;
         if (kind !== undefined && !ID.test(kind)) return send(res, 400, { error: `종류 모양이 아니에요: ${kind}` });
-        return send(res, 200, { lines: await d.index(caller, kind) });
+        return send(res, 200, { lines: await d.index(caller, kind, url.searchParams.get("print") === "1") });
       }
       const m = /^\/v1\/items(?:\/([^/]+))?$/.exec(url.pathname);
       if (!m) return send(res, 404, { error: "없는 길이에요" });

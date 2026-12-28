@@ -11,7 +11,6 @@ import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } f
 import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, OPEN_ADD, OPEN_MARK, OWNER_MARK, type OwnerAt, ownerRefusal, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { type CopyRow, itemCopy } from "./item-copy";
-import { itemHeads } from "./item-heads";
 import { lockItemWrites } from "./item-lock";
 import type { Written } from "./watch";
 import type { WireAnswer } from "../../src/contracts/source";
@@ -44,7 +43,7 @@ export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev
  * 색인 한 줄. 항목 칸 둘은 아직 body 안의 이름으로 둔다(설계 판 2의 항목 칸 출처·상태, 걸음 1b에서 칸으로 올린다):
  * source = 어디서 왔나(저장소·커밋·경로·라이선스·저작권 표시), state = "off"면 켜지지 않은 것(실행되는 것은 승인 정책을 지나야 켠다)
  */
-export type IndexLine = { id: string; kind: string; line: string; rev: number; source: unknown; state: string | null };
+export type IndexLine = { id: string; kind: string; line: string; rev: number; source: unknown; state: string | null; /** 글(body.text)의 md5: 달라고 할 때만 */ print?: string | null };
 export type Got ={ ok: true; item: Item } | { ok: false; blocked: true };
 /** 관계 줄 하나: 관계 이름과 어디로(id), 기대는 판(rev, 없으면 판을 따지지 않음). 틀은 관계 이름의 뜻을 모른다 */
 export type Link = { name: string; to: string; rev: number | null };
@@ -144,76 +143,80 @@ export type ItemsJson = { readonly text: string; readonly parts: readonly { key:
 const PART_EVERY = 32;
 const partEnd = (id: string) => { let h = 0x811c9dc5; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193); return (h >>> 0) % PART_EVERY === 0; };
 
-/** 항목 하나의 JSON 조각(listItems의 itemOf와 같은 칸 이름): Postgres가 짓는다 */
-const PIECE_SQL = "json_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', scope_id, 'rev', rev)::text";
 /**
- * 조직 항목 JSON 조각 모음: 조각을 (id, rev)로 두고, 새로 볼 때마다 조직의 (id, rev) 목록(item-heads.ts가 바뀐 묶음만 받는다)만 견주어 바뀐 행만 다시 받는다.
- * 항목을 쓰면 rev가 늘 오르니(쓰는 길 셋 모두 rev = rev + 1) 목록이 같으면 조각도 같다. 바뀐 기록 번호(seq)로 판을 잡으면 번호가 커밋 차례와
- * 어긋날 때(번호 10이 11보다 늦게 커밋) 10을 영영 놓친다(2026-12-15 #815의 빈틈): 행의 rev는 그렇지 않다.
- * 판이 바뀐 뒤 첫 부름이 10MB 전체를 다시 짓던 것(운영 05:23Z·05:40Z 1초 넘음)을 바뀐 행만 받게 줄인다. 같은 조직의 새로 보기는 한 줄로 서고,
- * 기다리는 동안 온 부름은 다음 한 번을 나눠 받는다
+ * 조직 항목 JSON 조각 모음: 조각을 (id, 판 표시)로 두고, 새로 볼 때마다 판 목록(item-heads.ts가 바뀐 묶음만 받는다)만 견주어 바뀐 행만 다시 받는다.
+ * 항목을 쓰면 판 표시가 늘 바뀌니 목록이 같으면 조각도 같다. 바뀐 기록 번호(seq)로 판을 잡으면 번호가 커밋 차례와
+ * 어긋날 때(번호 10이 11보다 늦게 커밋) 10을 영영 놓친다(2026-12-15 #815의 빈틈): 행의 판 표시는 그렇지 않다.
+ * 판이 바뀐 뒤 첫 부름이 10MB 전체를 다시 짓던 것(운영 05:23Z·05:40Z 1초 넘음)을 바뀐 행만 받게 줄인다. 같은 모음의 새로 보기는 한 줄로 서고,
+ * 기다리는 동안 온 부름은 다음 한 번을 나눠 받는다. 모음은 조직과 부르는 종류 묶음마다 하나다: 조직 전체로 두면 아무도 부르지 않는 종류(대화 맥락·파일, 약 5.7M자)까지
+ * 새 파드마다 받았다(2026-12-28)
  */
 type See = (id: string, scope: string | null) => boolean;
-export function itemPieces(read: (org: string, ids?: readonly string[]) => Promise<{ ids: { id: string; rev: number }[]; rows: { id: string; kind: string; rev: number; j: string; scope?: string | null }[] }>) {
-  type Org = { pieces: Map<string, { kind: string; rev: number; j: string; scope: string | null }>; order: string[]; gen: number; books?: { gen: number; ids: string[] }; running?: Promise<void>; queued?: Promise<void> };
+type PieceHead = { readonly id: string; readonly v: string };
+type PieceRow = PieceHead & { readonly kind: string; readonly j: string; readonly scope?: string | null };
+export type PieceSource = { heads(org: string, kinds: readonly string[]): Promise<readonly PieceHead[]>; rows(org: string, want: readonly PieceHead[]): Promise<readonly PieceRow[]> };
+export function itemPieces(read: PieceSource, max = ITEMS_JSON_CACHE_MAX) {
+  type Org = { pieces: Map<string, PieceRow>; order: string[]; gen: number; books?: { gen: number; ids: string[] }; running?: Promise<void>; queued?: Promise<void> };
   const orgs = new Map<string, Org>();
-  const refresh = async (org: string, o: Org) => {
-    const { ids } = await read(org);
-    const stale = ids.filter(({ id, rev }) => o.pieces.get(id)?.rev !== rev).map(({ id }) => id);
+  let gens = 0;
+  const refresh = async (org: string, kinds: readonly string[], o: Org) => {
+    const ids = await read.heads(org, kinds);
+    const stale = ids.filter(({ id, v }) => o.pieces.get(id)?.v !== v);
     const keep = new Set(ids.map(({ id }) => id));
     const gone = [...o.pieces.keys()].filter((id) => !keep.has(id));
     const order = ids.map(({ id }) => id);
     const changedOrder = order.length !== o.order.length || order.some((id, i) => id !== o.order[i]);
     if (!stale.length && !gone.length && !changedOrder) return;
-    const { rows } = stale.length ? await read(org, stale) : { rows: [] };
+    const rows = stale.length ? await read.rows(org, stale) : [];
     for (const id of gone) o.pieces.delete(id);
-    for (const r of rows) o.pieces.set(r.id, { kind: r.kind, rev: r.rev, j: r.j, scope: r.scope ?? null });
+    for (const r of rows) o.pieces.set(r.id, r);
     // 두 읽기 사이에 지워진 행은 조각이 없다: 목록에서 뺀다(다음 새로 보기가 다시 맞춘다)
     o.order = order.filter((id) => o.pieces.has(id));
-    o.gen++;
+    o.gen = ++gens;
   };
-  const start = (org: string, o: Org): Promise<void> => {
-    const p = refresh(org, o).finally(() => { if (o.running === p) o.running = undefined; });
+  const start = (org: string, kinds: readonly string[], o: Org): Promise<void> => {
+    const p = refresh(org, kinds, o).finally(() => { if (o.running === p) o.running = undefined; });
     o.running = p;
     return p;
   };
   return {
-    /** 새로 본 뒤의 조각 모음(같은 조직의 새로 보기는 한 줄로) */
+    /** 새로 본 뒤의 조각 모음(같은 모음의 새로 보기는 한 줄로). kinds를 비우면 모든 종류 */
     /** see: 부르는 쪽이 볼 수 있는 항목인가(id, 범위). 없으면 모두 */
     /** books: 이 판에 있는 번호 책 id(겹치지 않게, 차례대로). 볼 수 있는 책이 같은 부르는 쪽은 같은 목록을 받는다(사본 열쇠는 이것으로) */
-    async fresh(org: string): Promise<{ gen: number; books: readonly string[]; text: (kinds?: readonly string[], see?: See) => string; parts: (kinds?: readonly string[], see?: See) => { key: string; text: string }[] }> {
-      let o = orgs.get(org);
-      if (!o) { o = { pieces: new Map(), order: [], gen: 0 }; orgs.set(org, o); }
-      const cur = o;
+    async fresh(org: string, only?: readonly string[]): Promise<{ gen: number; books: readonly string[]; text: (see?: See) => string; parts: (see?: See) => { key: string; text: string }[] }> {
+      const kinds = [...new Set(only ?? [])].sort(), key = JSON.stringify([org, kinds]);
+      // 세대는 모음을 버렸다 다시 지어도 겹치지 않게 모두가 하나를 센다(글 사본이 세대를 판으로 쓴다)
+      const cur: Org = orgs.get(key) ?? { pieces: new Map(), order: [], gen: ++gens };
+      orgs.delete(key);
+      orgs.set(key, cur);
+      while (orgs.size > max) orgs.delete(orgs.keys().next().value!);
       if (cur.queued) await cur.queued;
       else if (cur.running) {
-        const q: Promise<void> = cur.running.catch(() => {}).then(() => { if (cur.queued === q) cur.queued = undefined; return start(org, cur); });
+        const q: Promise<void> = cur.running.catch(() => {}).then(() => { if (cur.queued === q) cur.queued = undefined; return start(org, kinds, cur); });
         cur.queued = q;
         await q;
-      } else await start(org, cur);
+      } else await start(org, kinds, cur);
       const gen = cur.gen, order = cur.order, pieces = cur.pieces;
       if (cur.books?.gen !== gen) {
         const set = new Set<string>();
-        for (const id of order) { const b = numberBookOf(id, pieces.get(id)?.scope); if (b !== null) set.add(b); }
+        for (const id of order) { const b = numberBookOf(id, pieces.get(id)?.scope ?? null); if (b !== null) set.add(b); }
         cur.books = { gen, ids: [...set].sort() };
       }
       return {
         gen,
         books: cur.books.ids,
-        text: (kinds, see) => {
-          const want = kinds?.length ? new Set(kinds) : undefined;
+        text: (see) => {
           const parts: string[] = [];
-          for (const id of order) { const p = pieces.get(id); if (p && (!want || want.has(p.kind)) && (!see || see(id, p.scope))) parts.push(p.j); }
+          for (const id of order) { const p = pieces.get(id); if (p && (!see || see(id, p.scope ?? null))) parts.push(p.j); }
           return `[${parts.join(",")}]`;
         },
-        parts: (kinds, see) => {
-          const want = kinds?.length ? new Set(kinds) : undefined;
+        parts: (see) => {
           const out: { key: string; text: string }[] = [];
           let keys: string[] = [], texts: string[] = [];
           const close = () => { if (texts.length) out.push({ key: keys.join(","), text: texts.join(",") }); keys = []; texts = []; };
           for (const id of order) {
             const p = pieces.get(id);
-            if (p && (!want || want.has(p.kind)) && (!see || see(id, p.scope))) { keys.push(`${id}@${p.rev}`); texts.push(p.j); }
+            if (p && (!see || see(id, p.scope ?? null))) { keys.push(`${id}@${p.v}`); texts.push(p.j); }
             if (partEnd(id)) close();
           }
           close();
@@ -261,31 +264,34 @@ const metered = (s: Sql, m: QueryMeter): Sql => ({
   },
 });
 
-const STORE_COLS = "id, kind, line, body, scope_id, rev";
 /**
  * 원천 읽기(op=read)가 몸의 길로 찾는 조건. 몸의 길은 저장 생성 칸(022)으로 찾는다: 앱 역할은 행 보안 아래라
  * jsonb 함수(->>) 조건은 색인 조건이 못 되고 조직 항목을 모두 훑는다(운영 DB 로그 1줄 찾기 200~250ms, 2026-12-25).
- * 시험(floor.test)이 앱 역할로 이 조건의 계획을 본다. 여러 줄을 읽는 것은 줄 사본(item-copy.ts)으로 바뀐 줄만 받는다
+ * 시험(floor.test)이 앱 역할로 이 조건의 계획을 본다. 읽기는 모두 줄 사본(item-copy.ts)으로 바뀐 줄만 받는다
  */
 export const STORE_READ_WHERE = {
-  byRowId: "org_id = $1 and body_row_id = $2 and kind = any($3::text[])",
   byStoreIds: "org_id = $1 and ((id = any($2::text[]) and kind = any($3::text[])) or (body_row_id = any($2::text[]) and kind = any($4::text[])))",
   under: `org_id = $1 and kind = any($3::text[])
              and (body_parent = $2 or body_doc = $2 or body_row_doc = $2 or (kind = $4 and scope_id = $2))`,
 } as const;
 
+/** 종류로 고르는 조건(비우면 조직 모두): 차례가 달라도 같은 묶음이면 판 목록을 같이 쓴다 */
+const ofKinds = (kinds?: readonly string[]): [string, readonly unknown[]] =>
+  kinds?.length ? ["org_id = $1 and kind = any($2::text[])", [[...new Set(kinds)].sort()]] : ["org_id = $1", []];
+
 export function door(sql: Sql, opts: DoorOpts = {}) {
-  /** 여러 줄을 본문째 읽는 길이 함께 쓰는 줄 사본: 바뀐 줄만 DB에서 받는다 */
+  /** 항목을 본문째 읽는 길이 모두 함께 쓰는 줄 사본: 바뀐 줄만 DB에서 받는다 */
   const copy = itemCopy();
-  /** 조직 전체의 판 목록(항목 JSON 조각이 견준다): 바뀐 묶음만 DB에서 받는다 */
-  const heads = itemHeads();
+  /** 항목 하나. 본문은 사본과 판이 다를 때만 온다(잠금을 잡은 거래 안에서도 볼 줄과 판은 DB가 그 자리에서 정한다) */
+  const rowAt = async (s: Sql, org: string, id: string): Promise<Row | undefined> => (await copy.rows(s, org, "org_id = $1 and id = $2", [id]))[0];
   const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX, { of: itemsJsonChars, max: ITEMS_JSON_CACHE_CHARS });
-  const pieces = itemPieces(async (org, ids) => asOrg(org, async (s) => ids
-    ? { ids: [], rows: await s.query<{ id: string; kind: string; rev: number; j: string; scope: string | null }>(`select id, kind, rev, scope_id as scope, ${PIECE_SQL} as j from items where org_id = $1 and id = any($2::text[])`, [org, [...ids]]) }
-    : { ids: await heads.read(s, org, "org_id = $1", []), rows: [] }));
+  const pieces = itemPieces({
+    heads: (org, kinds) => asOrg(org, (s) => copy.heads(s, org, ...ofKinds(kinds))),
+    rows: (org, want) => asOrg(org, (s) => copy.pieces(s, org, want)),
+  });
   /** 항목 목록 글 사본: 볼 수 있는 책(visible, 모두면 "*")과 종류로 나눈다. 부를 때(listItemsJson)와 데울 때(warmItems)가 같은 열쇠를 쓴다 */
   const itemsJsonOf = (org: string, now: Awaited<ReturnType<typeof pieces.fresh>>, kinds: readonly string[] | undefined, visible: "*" | readonly string[], see: ((id: string, scope: string | null) => boolean) | undefined) =>
-    itemsJsonCache.get(JSON.stringify([org, [...(kinds ?? [])].sort(), visible]), String(now.gen), async () => { let text: string | undefined; return { get text() { return text ??= now.text(kinds, see); }, parts: now.parts(kinds, see) }; });
+    itemsJsonCache.get(JSON.stringify([org, [...(kinds ?? [])].sort(), visible]), String(now.gen), async () => { let text: string | undefined; return { get text() { return text ??= now.text(see); }, parts: now.parts(see) }; });
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
     sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
   /** 부르는 쪽이 이 항목을 볼 수 있나(번호 책 판정 itemAccess 한 곳). 공용 길은 모두 이것으로 거른다 */
@@ -312,7 +318,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     const seen = new Set<string>();
     while (id && !seen.has(id) && seen.size < 32) {
       seen.add(id);
-      const [r] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [org, id]);
+      const r = await rowAt(s, org, id);
       if (!r) break;
       top ??= r;
       const o = markOf(r.body, OWNER_MARK);
@@ -357,7 +363,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const why = approvalWriterProblem(it.body, c, approver ?? null);
       if (why) throw new Refused(why);
     }
-    const [before] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, it.id]);
+    const before = await rowAt(s, c.org, it.id);
     // 있던 행이 번호 책에 있으면(범위 칸을 비워 보내도 범위는 남는다) 그 책의 판정을 따르고, 범위를 말하지 않으면 있던 범위가 남는다(아래 coalesce):
     // 그 결과가 번호 책 경계를 넘으면 막는다. 쓰기 전에 막아 아무것도 바꾸지 않는다(쓸 수 있나 묻기와 같은 판정)
     const refused = writeRefusal(c, it.id, before ? { scope: before.scope_id } : null, it.scope ?? c.scope);
@@ -382,7 +388,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     const key = (l: Link) => `${l.name}\u0000${l.to}`;
     const want = new Map(links.map((l) => [key(l), l]));
     if (want.size !== links.length) throw new Error(`같은 관계 줄이 두 번 있어요: ${from}`);
-    const [f] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, from]);
+    const f = await rowAt(s, c.org, from);
     if (!f || !sees(c)(from, f.scope_id)) return { ok: false, blocked: true } as const;
     // 관계 줄도 그 항목의 몫이다: 남의 주인 자리 항목의 줄은 바꾸지 않는다(항목 쓰기와 같은 판정)
     // 같은 거래에서 방금 그 항목을 쓴 길(원천 요청의 put)은 쓰기 때 이미 판정했다(열어 둔 문으로 더한 새 행의 줄도 그 쓰기의 몫이다)
@@ -434,36 +440,31 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
    */
   const itemsPort = (s: Sql, c: Caller, DOC_ITEM_KINDS: readonly string[], why: string, written: Set<string>): ItemsPort => {
     const see = sees(c);
-    const cols = STORE_COLS;
     // 문 열쇠는 그 문서와 바로 아래 행만 본다(부모 사슬 한 칸)
     const door = c.door;
     const inDoor = (r: { id: string; kind: string; body: unknown; scope_id: string | null }) => door === undefined || r.id === door || parentOfRow(r.kind, r.body, r.scope_id) === door;
     const out = (rows: readonly Row[]): ItemOut[] => rows.filter((r) => see(r.id, r.scope_id) && inDoor(r)).map((r) => ({ id: r.id, kind: r.kind, line: r.line, body: r.body, scope: r.scope_id }));
-    const one = async (q: string, v: unknown[]) => out(await s.query<Row>(q, v))[0];
     // 문 열쇠의 쓰기: 그 문서 바로 아래의 새 행만, 관계 줄 없이(있던 행·문서 자체·다른 자리는 막는다)
     const doorRefusal = async (it: ItemOut, links: readonly unknown[] | null) => {
       if (parentOfRow(it.kind, it.body, it.scope ?? null) !== door || it.id === door || (links !== null && links.length > 0)) return true;
       return (await s.query("select 1 from items where org_id = $1 and id = $2", [c.org, it.id])).length > 0;
     };
+    // 원천 id로: 항목 id 그대로가 먼저, 아니면 의도 항목의 원천 행 id(몸의 row.id)
+    const byStoreIds = async (ids: readonly string[]): Promise<ItemOut[]> => {
+      if (!ids.length) return [];
+      const rows = out(await copy.rows(s, c.org, STORE_READ_WHERE.byStoreIds, [[...ids], DOC_ITEM_KINDS, INTENT_ITEM_KINDS]));
+      const byId = new Map(rows.filter((r) => DOC_ITEM_KINDS.includes(r.kind)).map((r) => [r.id, r] as const));
+      const byRow = new Map(rows.filter((r) => INTENT_ITEM_KINDS.includes(r.kind)).map((r) => [(r.body as { row?: { id?: string } } | null)?.row?.id, r] as const));
+      return ids.flatMap((id) => { const r = byId.get(id) ?? byRow.get(id); return r ? [r] : []; });
+    };
     return {
-      item: (id) => one(`select ${cols} from items where org_id = $1 and id = $2`, [c.org, id]),
-      // 원천 id: 항목 id 그대로가 먼저, 아니면 의도 항목의 원천 행 id(몸의 row.id)
-      byStoreId: async (id) => (await one(`select ${cols} from items where org_id = $1 and id = $2 and kind = any($3::text[])`, [c.org, id, DOC_ITEM_KINDS]))
-        ?? one(`select ${cols} from items where ${STORE_READ_WHERE.byRowId}`, [c.org, id, INTENT_ITEM_KINDS]),
+      item: async (id) => { const r = await rowAt(s, c.org, id); return r ? out([r])[0] : undefined; },
+      byStoreId: async (id) => (await byStoreIds([id]))[0],
       itemsOf: async (ids) => (ids.length ? out(await copy.rows(s, c.org, "org_id = $1 and id = any($2::text[])", [[...ids]])) : []),
-      byStoreIds: async (ids) => {
-        if (!ids.length) return [];
-        const rows = out(await copy.rows(s, c.org,
-          STORE_READ_WHERE.byStoreIds,
-          [[...ids], DOC_ITEM_KINDS, INTENT_ITEM_KINDS]));
-        // byStoreId와 같은 차례: 항목 id가 맞는 것이 먼저, 아니면 의도 항목의 원천 행 id
-        const byId = new Map(rows.filter((r) => DOC_ITEM_KINDS.includes(r.kind)).map((r) => [r.id, r] as const));
-        const byRow = new Map(rows.filter((r) => INTENT_ITEM_KINDS.includes(r.kind)).map((r) => [(r.body as { row?: { id?: string } } | null)?.row?.id, r] as const));
-        return ids.flatMap((id) => { const r = byId.get(id) ?? byRow.get(id); return r ? [r] : []; });
-      },
+      byStoreIds,
       under: async (parent) => out(await copy.set(s, c.org,
         STORE_READ_WHERE.under, [parent, DOC_ITEM_KINDS, MEMORY_KIND])),
-      docs: async () => out(await copy.set(s, c.org, "org_id = $1 and kind = any($2::text[])", [DOC_ITEM_KINDS])),
+      docs: async () => out(await copy.set(s, c.org, ...ofKinds(DOC_ITEM_KINDS))),
       links: async (from) => {
         if (!from.length) return [];
         const rows = await s.query<{ from_id: string; name: string; to_id: string; to_rev: number | null }>(`select from_id, name, to_id, to_rev from links where org_id = $1 and from_id = any($2::text[]) order by from_id, ${LINK_RANK}`, [c.org, [...from]]);
@@ -484,7 +485,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       writable: async (it) => {
         if (c.readOnly || writeRefusal(c, it.id, { scope: it.scope ?? null }, it.scope ?? c.scope) !== null) return false;
         if (door !== undefined) return !(await doorRefusal(it, null));
-        const [before] = await s.query<Row>(`select ${cols} from items where org_id = $1 and id = $2`, [c.org, it.id]);
+        const before = await rowAt(s, c.org, it.id);
         return (await ownerDenied(s, c, { kind: it.kind, body: it.body, scope: it.scope ?? null }, before)) === null;
       },
       // 읽기만 허락한 확인표(scope read)는 쓰기 할 일을 시작하지 못한다(쓰기는 모두 잠금 tx 안에서 put으로 간다)
@@ -497,7 +498,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
    * @intent principle:code.same-check@1 principle:code.server-judges@1
    */
   const intentAt = async (s: Sql, c: Caller, id: string) => {
-    const [r] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, id]);
+    const r = await rowAt(s, c.org, id);
     if (!r || !sees(c)(r.id, r.scope_id)) return null;
     const b = (r.body ?? {}) as { attrs?: Record<string, string>; row?: { doc?: string } };
     const doc = INTENT_ITEM_KINDS.includes(r.kind) ? b.row?.doc : undefined;
@@ -840,7 +841,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return put;
     },
     async getItem(c: Caller, id: string): Promise<Got> {
-      const [r] = await asOrg(c.org, (s) => s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, id]));
+      const r = await asOrg(c.org, (s) => rowAt(s, c.org, id));
       // 볼 수 없는 번호 책 행은 없는 행과 같게 답한다(있는지도 알리지 않는다)
       return r && sees(c)(r.id, r.scope_id) ? { ok: true, item: itemOf(r) } : { ok: false, blocked: true };
     },
@@ -966,7 +967,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         await lockItemWrites(s, c.org);
         const notOwner = refusedAt(c, book, await bookOwnerDenied(s, c, book));
         if (notOwner) return { ok: false, blocked: true, reason: notOwner } as const;
-        const [head] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, book]);
+        const head = await rowAt(s, c.org, book);
         if (head && head.kind !== MEMORY_BOOK_KIND) return { ok: false, blocked: true, reason: `id ${book}는 메모리 책이 아니에요` } as const;
         await s.query("insert into scopes(org_id, id, parent_id, owner) values ($1, $2, null, null) on conflict (org_id, id) do nothing", [c.org, book]);
         const [{ now }] = await s.query<{ now: string }>("select to_char(now() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as now") as [{ now: string }];
@@ -1036,16 +1037,16 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     },
     /**
      * 색인(늘 싣는 쪽): 본문 없이 id·종류·한 줄·판과, 항목 칸 둘(출처 body.source, 상태 body.state)만 준다. 전문은 getItem으로 하나씩.
-     * 종류를 모른다: 어느 종류든 같은 길이고, kind를 주면 그 종류만
+     * 종류를 모른다: 어느 종류든 같은 길이고, kind를 주면 그 종류만. print를 주면 몸의 글(body.text) 지문(md5)도 준다: 글이 같은지 보려고 글을 모두 받지 않게
      * @intent principle:meta.lean-context@1 principle:code.one-engine@1
      */
-    async index(c: Caller, kind?: string): Promise<IndexLine[]> {
-      const rows = await asOrg(c.org, (s) => s.query<{ id: string; kind: string; line: string; rev: number; source: unknown; state: unknown; scope_id: string | null }>(
-        `select id, kind, line, rev, body->'source' as source, body->>'state' as state, scope_id from items where org_id = $1 and ($2::text is null or kind = $2) order by kind, id`,
+    async index(c: Caller, kind?: string, print = false): Promise<IndexLine[]> {
+      const rows = await asOrg(c.org, (s) => s.query<{ id: string; kind: string; line: string; rev: number; source: unknown; state: unknown; scope_id: string | null; print?: string | null }>(
+        `select id, kind, line, rev, body->'source' as source, body->>'state' as state, scope_id${print ? ", md5(body->>'text') as print" : ""} from items where org_id = $1 and ($2::text is null or kind = $2) order by kind, id`,
         [c.org, kind ?? null],
       ));
       const see = sees(c);
-      return rows.filter((r) => see(r.id, r.scope_id)).map((r) => ({ id: r.id, kind: r.kind, line: r.line, rev: r.rev, source: r.source ?? null, state: typeof r.state === "string" ? r.state : null }));
+      return rows.filter((r) => see(r.id, r.scope_id)).map((r) => ({ id: r.id, kind: r.kind, line: r.line, rev: r.rev, source: r.source ?? null, state: typeof r.state === "string" ? r.state : null, ...(print ? { print: r.print ?? null } : {}) }));
     },
     /**
      * 한 항목에서 나가는 관계 줄을 통째로 바꾼다(원천의 관계 칸이 정본: 들일 때마다 그 칸 그대로). 바뀐 것이 있을 때만 바뀐 기록 한 줄.
@@ -1098,7 +1099,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           e.op === "retire" ? { op: "retire", id } : { op: "edit", id, ...e.patch },
           { why: e.why, ...(e.link ? { link: e.link } : {}), by: `${c.who}(neuron 웹)`, ...(at.global ? { direct: { by: c.who!, at: new Date().toISOString() } } : {}) });
         if (!r.ok) throw new Refused(r.lines.join("\n"));
-        const [row] = await s.query<Row>("select id, kind, line, body, scope_id, rev from items where org_id = $1 and id = $2", [c.org, id]);
+        const row = await rowAt(s, c.org, id);
         return { ok: true, item: itemOf(row!) } as const;
       });
       if (written.size) opts.onWritten?.({ org: c.org, docs: [...written] });
@@ -1269,6 +1270,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         return bs.map((b) => ({ id: b.id, line: b.line, createdAt: new Date(b.created_at).toISOString(), versions: vs.filter((v) => v.bundle_id === b.id).map((v) => ({ version: v.version, note: v.note, ...(from === c.org ? { by: v.by } : {}), publishedAt: new Date(v.published_at).toISOString(), count: v.count })) }));
       });
     },
+    /** 판 하나에 든 항목의 id와 판만(없는 묶음·판이면 막힘): 지금 항목과 같은지 보는 데 몸은 들지 않는다 */
+    async bundleHeads(c: Caller, bundle: string, version: number, from = c.org): Promise<{ ok: true; items: { id: string; rev: number }[] } | { ok: false; blocked: true }> {
+      return asOrg(c.org, async (s) => {
+        const items = await s.query<{ id: string; rev: number }>("select item_id as id, rev from bundle_items where org_id = $1 and bundle_id = $2 and version = $3 order by item_id", [from, bundle, version]);
+        return items.length ? { ok: true, items } as const : { ok: false, blocked: true } as const;
+      });
+    },
     /** 판 하나의 사본(항목 몸까지). from을 비우면 제 조직의 묶음. 없으면 막힘 */
     async bundleVersion(c: Caller, bundle: string, version: number, from = c.org): Promise<{ ok: true; copy: BundleCopy } | { ok: false; blocked: true }> {
       return asOrg(c.org, async (s) => {
@@ -1322,7 +1330,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       return asOrg(c.org, async (s) => {
         // 볼 수 없는 번호 책의 파일 항목은 그리기 입력에 넣지 않는다(공용 길과 같은 판정)
         const see = sees(c);
-        const own = (await s.query<{ id: string; kind: string; body: Record<string, unknown>; scope_id: string | null }>("select id, kind, body, scope_id from items where org_id = $1 and kind = $2 order by id", [c.org, FILE_KIND]))
+        const own = (await copy.set(s, c.org, ...ofKinds([FILE_KIND])))
           .filter((r) => see(r.id, r.scope_id)).map(({ id, kind, body }) => ({ id, kind, body }));
         const sources: FileSource[] = [{ at: "제 조직", items: own }];
         for (const r of await receiptsIn(s, c.org)) {
@@ -1456,27 +1464,32 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     /** 항목 모두(몸까지). kinds를 주면 그 종류만(자리가 시작 때 훅 항목만 받는다, 걸음 6c) */
     async listItems(c: Caller, kinds?: readonly string[]): Promise<Item[]> {
       const see = sees(c);
-      return (await asOrg(c.org, (s) => copy.set(s, c.org, "org_id = $1 and ($2::text[] is null or kind = any($2::text[]))", [kinds?.length ? [...kinds] : null]))).filter((r) => see(r.id, r.scope_id)).map(itemOf);
+      return (await asOrg(c.org, (s) => copy.set(s, c.org, ...ofKinds(kinds)))).filter((r) => see(r.id, r.scope_id)).map(itemOf);
+    },
+    /** 문서 되읽기(docOfNeuron)에 드는 항목 모두: 서버 그리기가 쓴다. 파일·대화 맥락은 문서가 아니라 읽지 않는다 */
+    async docItems(c: Caller): Promise<Item[]> {
+      return this.listItems(c, (await storeEngine()).docKinds);
     },
     /**
-     * listItems와 같은 항목 목록을 JSON 글(배열)로: 조각은 Postgres가 짓고(itemPieces, 바뀐 행만), 잇기는 판마다 한 번(글은 부를 때, 조각은 늘). 조직 항목은 10MB까지 커서, 행마다 몸을 JS로 풀고 다시 묶으면
+     * listItems와 같은 항목 목록을 JSON 글(배열)로: 조각은 받은 몸 글을 풀지 않고 잇고(itemPieces, 바뀐 행만), 잇기는 판마다 한 번(글은 부를 때, 조각은 늘). 조직 항목은 10MB까지 커서, 행마다 몸을 JS로 풀고 다시 묶으면
      * 그동안 이벤트 루프가 막혀 같은 때의 다른 길까지 1초를 넘었다(운영 지연 재기 2026-12-13~14). 칸 이름은 itemOf와 같다
      */
     async listItemsJson(c: Caller, kinds?: readonly string[]): Promise<ItemsJson> {
       // 부르는 쪽마다 다른 것은 볼 수 있는 번호 책뿐이라(itemAccess는 책 하나로 정해진다) 사본은 볼 수 있는 책 목록으로 나눈다. 부르는 쪽(대화)마다 나누면
       // 세션마다 10MB 사본을 새로 지어 메모리가 넘쳐 파드가 잇달아 다시 떴다(운영 2026-12-16 09:55Z~10:56Z, 고장 대화 4f803620b2610b711818)
-      const now = await pieces.fresh(c.org);
+      const now = await pieces.fresh(c.org, kinds);
       const visible = now.books.filter((b) => itemAccess(c, b, b) === null);
       return itemsJsonOf(c.org, now, kinds, visible.length === now.books.length ? "*" : visible, visible.length === now.books.length ? undefined : sees(c));
     },
     /**
-     * 데우기: 항목이 있는 조직마다 조각을 읽고 모두 보이는 전체 목록 글(종류 없이)을 지어 둔다. 새 파드는 이것을 마친 뒤에 받는다:
+     * 데우기: 항목이 있는 조직마다 문서 종류의 조각을 읽고 모두 보이는 목록 글을 지어 둔다(세션 시작이 부르는 그 목록이다. 종류 없이 부르는 쪽은 7일 동안 없었다, 2026-12-28). 새 파드는 이것을 마친 뒤에 받는다:
      * 배포 직후 첫 GET /v1/items가 DB 읽기와 첫 짓기로 1초를 넘었다(운영 2026-12-17 16:42Z, 배포는 하루 16번)
      */
     async warmItems(): Promise<ItemsJson[]> {
       const orgs = await sql.tx((s) => s.query<{ org: string }>("select neuron_item_orgs() as org"));
+      const { docKinds } = await storeEngine();
       const out: ItemsJson[] = [];
-      for (const { org } of orgs) out.push(await itemsJsonOf(org, await pieces.fresh(org), undefined, "*", undefined));
+      for (const { org } of orgs) out.push(await itemsJsonOf(org, await pieces.fresh(org, docKinds), docKinds, "*", undefined));
       return out;
     },
   };

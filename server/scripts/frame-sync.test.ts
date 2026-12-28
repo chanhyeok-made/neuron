@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { newHookItems, PACKAGE_HOOK_ITEMS } from "../../src/setup/domain/hook-rows";
-import { fileItemId, frameCurrent, inFrame, planSync } from "./frame-sync";
+import { fileItemId, frameCurrent, inFrame, planSync, printOf, retiredOf } from "./frame-sync";
 
-const item = (path: string, text: string, kind = "file", rev = 1) => ({ id: fileItemId(path)!, kind, line: path, body: { path, text }, rev });
+const item = (path: string, text: string, kind = "file", rev = 1) => ({ id: fileItemId(path)!, kind, line: path, print: printOf(text), rev });
 
 test("경로를 항목 id로: 소문자, / → :, _ → -", () => {
   expect(fileItemId("skills/hallmark/references/Gates_x.md")).toBe("file:skills:hallmark:references:gates-x.md");
@@ -21,7 +21,8 @@ test("같은 것은 쓰지 않고, 바뀐 것·새 것은 쓰고, main에서 지
   );
   expect(plan.same).toBe(1);
   expect(plan.puts.map((p) => [p.id, p.kind])).toEqual([["file:intents:code.md", "file"], ["file:skills:x:skill.md", "file"], ["file:skills:back.md", "file"]]);
-  expect(plan.retires).toEqual([{ id: "file:skills:gone.md", kind: "file-retired", line: "skills/gone.md", body: { path: "skills/gone.md", text: "g" } }]);
+  expect(plan.retires).toEqual(["file:skills:gone.md"]);
+  expect(retiredOf({ id: "file:skills:gone.md", line: "skills/gone.md", body: { path: "skills/gone.md", text: "g" } })).toEqual({ id: "file:skills:gone.md", kind: "file-retired", line: "skills/gone.md", body: { path: "skills/gone.md", text: "g" } });
   expect(plan.frame).toEqual(["file:intents:code.md", "file:intents:meta.md", "file:skills:back.md", "file:skills:x:skill.md"]);
 });
 

@@ -100,7 +100,6 @@ describe.each(ENGINES.map((e) => [e.name, e] as const))("엔진 %s", (_name, eng
       return (await s.query<{ "QUERY PLAN": string }>(`explain ${text}`, params)).map((r) => r["QUERY PLAN"]).join("\n");
     });
     it.each([
-      ["byRowId", ["org-a", "r1", ["rule"]]],
       ["byStoreIds", ["org-a", ["r1", "d1"], ["doc"], ["rule"]]],
       ["under", ["org-a", "d1", ["doc"], "memory"]],
     ] as const)("%s: 몸의 길이 거름이 아니라 색인 조건이다", async (name, params) => {
