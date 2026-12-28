@@ -29,7 +29,7 @@ export const REVIEW_COMMAND = `node ${AGENT_FILE} review`;
 /** 저장소 위 폴더에서 연 세션(저장소의 훅이 돌지 않는다)이 시작 훅을 손으로 돌리는 명령 */
 export const BOOT_COMMAND = `node ${AGENT_FILE} boot`;
 /** boot가 시작 훅에 밝히는 것: 하네스가 이 자리의 지시 파일을 읽지 않은 세션이다(저장소 위에서 떴다). 그러면 세우기(prepare --hook)가 바뀌었든 아니든 지시 글을 시작 글로 싣는다 */
-export const BOOT_ENV = "DNA_BOOT";
+export const BOOT_ENV = "NEURON_BOOT";
 /** 이 기기에 원천 키 파일을 두는 명령(값은 표준 입력으로 받아 명령 글·세션에 남지 않게) */
 export const DEVICE_KEY_COMMAND = `node ${AGENT_FILE} key`;
 /** 클라우드 환경의 설정 스크립트가 저장소마다 부르는 명령: 저장소 훅을 사용자 설정에 올려 위 폴더에서 뜬 세션에서도 돌게 한다. 훅만 올리고 지시 글은 prepare가 맡는다(에이전트가 부르지 않아 지시 글엔 싣지 않는다) */

@@ -42,7 +42,7 @@ export default {
       probe: {
         id: "toy",
         bin: "toy",
-        binEnv: "DNA_TOY_BIN",
+        binEnv: "NEURON_TOY_BIN",
         launch: (prompt) => ["-p", prompt],
         instructionFiles: ["TOY.md"],
         userHooks: (env, home) => [`${env[DIR_ENV] || `${home}/.toy`}/hooks`],

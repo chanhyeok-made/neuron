@@ -251,13 +251,13 @@ describe("미리 받기는 정한 키로만", () => {
   for (const h of harnessIds()) it(`keepPlace가 있으면 ${h} 세션의 prepare → install-hooks → 시작 훅이 일터 아래에 아무것도 쓰지 않고, 없으면 다시 세운다`, async () => {
     let rule = "처음 규칙이에요.";
     const p = await place((_k, url) => (url.includes("doc-1") ? { status: 200, body: { title: "규칙", body: rule + "\n", revision: rule.startsWith("바뀐") ? 2 : 1 } } : ok(url)));
-    const env = { ...p.env, GROK_HOME: join(p.home, "grok"), GEMINI_CLI_HOME: join(p.home, "gemini"), PI_CODING_AGENT_DIR: join(p.home, "pi"), CODEX_HOME: join(p.home, "codex"), DNA_CODEX_SYSTEM_DIR: join(p.home, "etc-codex"), DNA_CODEX_BIN: CODEX_TRUST, TMPDIR: realpathSync(mkdtempSync(join(tmpdir(), "dna-keep-tmp-"))), DNA_HARNESS: h, [PACKAGE_DIR_ENV]: join(p.home, "pkg") };
+    const env = { ...p.env, GROK_HOME: join(p.home, "grok"), GEMINI_CLI_HOME: join(p.home, "gemini"), PI_CODING_AGENT_DIR: join(p.home, "pi"), CODEX_HOME: join(p.home, "codex"), NEURON_CODEX_SYSTEM_DIR: join(p.home, "etc-codex"), NEURON_CODEX_BIN: CODEX_TRUST, TMPDIR: realpathSync(mkdtempSync(join(tmpdir(), "dna-keep-tmp-"))), DNA_HARNESS: h, [PACKAGE_DIR_ENV]: join(p.home, "pkg") };
     // 시작 훅의 prepare --hook은 자리 실행기로 받은 꾸러미를 띄운다: 그 꾸러미가 시험 조립의 입구다(레지스트리에 가지 않는다)
     const pkg = join(p.home, "pkg");
     mkdirSync(join(pkg, "bin"), { recursive: true });
     writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: LAUNCH_PACKAGE, version: "0.0.0" }));
     writeFileSync(join(pkg, "bin", "neuron.mjs"), `await import(${JSON.stringify(pathToFileURL(BIN).href)});\n`);
-    writeFileSync(env.DNA_CODEX_SYSTEM_DIR, "시스템 층에는 쓸 수 없음");
+    writeFileSync(env.NEURON_CODEX_SYSTEM_DIR, "시스템 층에는 쓸 수 없음");
     expect(spawnSync("git", ["init", "-q"], { cwd: p.repo }).status).toBe(0);
     const session = (keep: boolean) => JSON.stringify({ project: "demo", harness: h, ...(keep ? { keepPlace: true } : {}) });
     // 가짜 원천이 이 과정 안에 있어서 동기로 부르면 답하지 못한다

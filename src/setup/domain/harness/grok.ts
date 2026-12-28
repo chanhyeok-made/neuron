@@ -23,7 +23,7 @@ import { PRODUCT } from "../../../frame";
 /** 맞춘 Grok 판: 훅 자리·때·입력 모양과 지시 파일 읽기는 이 판의 문서·실행 파일과 grok inspect로 맞췄다(2026-11-29) */
 export const GROK_MATCHED_VERSION = "1.0.92";
 /** 세션 생성기가 grok 실행 파일 경로를 밝혀 넘기는 환경 변수 */
-export const GROK_BIN_ENV = "DNA_GROK_BIN";
+export const GROK_BIN_ENV = "NEURON_GROK_BIN";
 /** Grok 설정 폴더(Grok이 읽는 환경 변수): 자리(lattice)가 칸마다 준다. neuron은 이것만 읽고, 없으면 짐작하지 않고 올리지 않는다 */
 export const GROK_DIR_ENV = "GROK_HOME";
 /** Grok 설정 폴더 안의 neuron 훅 파일: install-hooks가 기기 디스패처 줄을 둔다(Grok은 hooks/의 *.json을 모두 읽는다) */

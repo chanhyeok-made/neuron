@@ -30,7 +30,7 @@ describe("기기 자리의 하네스 관찰", () => {
   it("하네스 세션 안이면 로그인은 안 봄, 밖이면 본다", async () => {
     const bin = fakeClaude();
     const look = async (inSession: boolean) => {
-      const env = { ...process.env, DNA_CLAUDE_BIN: bin, ...(inSession ? { CLAUDECODE: "1" } : {}) };
+      const env = { ...process.env, NEURON_CLAUDE_BIN: bin, ...(inSession ? { CLAUDECODE: "1" } : {}) };
       if (!inSession) delete env.CLAUDECODE;
       const place = nodeSelftestPlace({ root: emptyRoot(), version: "0.0.0", workDir: mkdtempSync(join(tmpdir(), "dna-st-")), probes: [CLAUDE_CODE_PROBE], env });
       return (await place.observe("claude-code", { launch: false, hooks: [] })).requires ?? [];
@@ -44,7 +44,7 @@ describe("기기 자리의 하네스 관찰", () => {
   });
   it("이름을 대고 고른 하네스가 깔리지 않았으면 그 이름을 남긴다(빨강으로 간다), 고르지 않았으면 남기지 않는다(안 봄)", async () => {
     const env = { ...process.env };
-    delete env.DNA_CLAUDE_BIN;
+    delete env.NEURON_CLAUDE_BIN;
     const probe = { ...CLAUDE_CODE_PROBE, bin: "dna-no-such-harness" };
     const look = (asked: string[]) => nodeSelftestPlace({ root: emptyRoot(), version: "0.0.0", workDir: mkdtempSync(join(tmpdir(), "dna-st-")), probes: [probe], env, asked }).observe("claude-code", { launch: false, hooks: [] });
     expect(await look(["claude-code"])).toMatchObject({ installed: false, named: "selftest claude-code" });

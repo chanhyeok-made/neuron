@@ -185,7 +185,7 @@ describe.skipIf(!CLAUDE && !CODEX)("여정: 진짜 에이전트 CLI가 받는 �
 
   it.skipIf(!CLAUDE)("Claude: 위 폴더에서 열어도 옮겨 적은 훅으로 시작 훅 글이 실린다", async () => {
     // Claude 여정이라 Codex 시스템 층은 임시 자리로(루트로 돌아도 기기의 /etc/codex에 쓰지 않는다)
-    const hoist = await run(process.execPath, [join(r.root, AGENT_FILE), "install-hooks"], r.root, { HOME: r.home, CODEX_HOME: join(r.home, ".codex"), DNA_CODEX_SYSTEM_DIR: join(r.home, "etc-codex") });
+    const hoist = await run(process.execPath, [join(r.root, AGENT_FILE), "install-hooks"], r.root, { HOME: r.home, CODEX_HOME: join(r.home, ".codex"), NEURON_CODEX_SYSTEM_DIR: join(r.home, "etc-codex") });
     expect(hoist.code, hoist.err + hoist.out).toBe(0);
     fake.reset(); fake.reads(null);
     const x = await claude(r.top);

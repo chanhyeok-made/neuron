@@ -26,7 +26,7 @@ import { PRODUCT } from "../../../frame";
 /** 맞춘 Gemini CLI 판: 훅 자리·때·입출력 모양과 지시 파일 읽기는 이 판의 문서와 가짜 API로 돌린 실행으로 맞췄다(2026-11-30) */
 export const GEMINI_MATCHED_VERSION = "0.71.1";
 /** 세션 생성기가 gemini 실행 파일 경로를 밝혀 넘기는 환경 변수 */
-export const GEMINI_BIN_ENV = "DNA_GEMINI_BIN";
+export const GEMINI_BIN_ENV = "NEURON_GEMINI_BIN";
 /** Gemini 설정 뿌리(Gemini가 읽는 환경 변수, 그 아래 .gemini/): 자리(lattice)가 칸마다 준다. neuron은 이것만 읽고, 없으면 짐작하지 않고 올리지 않는다 */
 export const GEMINI_DIR_ENV = "GEMINI_CLI_HOME";
 /** 설정 뿌리 안의 사용자 설정: install-hooks가 hooks에 기기 디스패처 줄을, context.fileName에 자리 지시 글 경로를 둔다 */

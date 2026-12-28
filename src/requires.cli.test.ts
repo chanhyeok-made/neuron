@@ -16,7 +16,7 @@ const BIN = fileURLToPath(new URL("./__fixtures__/example-bin.mjs", import.meta.
 describe("dna requires --json (선언 없는 폴더)", () => {
   it.each(harnessIds())("%s: startProof는 계약(startProofFor)대로 나온다(하네스 바이너리가 없어도)", (h) => {
     const cwd = mkdtempSync(join(tmpdir(), "dna-requires-"));
-    const r = spawnSync(process.execPath, [BIN, "requires", h, "--json"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd, DNA_CLAUDE_BIN: join(cwd, "none"), DNA_CODEX_BIN: join(cwd, "none") } });
+    const r = spawnSync(process.execPath, [BIN, "requires", h, "--json"], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd, NEURON_CLAUDE_BIN: join(cwd, "none"), NEURON_CODEX_BIN: join(cwd, "none") } });
     const json = JSON.parse(r.stdout);
     expect(json).toMatchObject({ harness: h, startProof: startProofFor(h, harnessTable()), hookObservation: ({ codex: [1], "claude-code": [1] } as Record<string, number[]>)[h] ?? [], said: [1] });
   }, 60_000);

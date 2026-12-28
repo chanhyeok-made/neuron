@@ -13,10 +13,10 @@ describe("takeNewEnvNames", () => {
     expect(env).toEqual({ DNA_HOME: "/n", DNA_ORG: "y", NEURON_KEY: "k", DNA_SESSION_CONFIG: "" });
   });
 
-  it("안쪽이 이미 새 이름인 것(Notion 열쇠)은 옛 이름으로 온 값을 새 이름으로 옮긴다. 둘 다 있으면 새 이름", () => {
-    const only: Record<string, string | undefined> = { DNA_NOTION_KEY: "old" };
+  it("안쪽이 이미 새 이름인 것은 옛 이름으로 온 값을 새 이름으로 옮긴다. 둘 다 있으면 새 이름", () => {
+    const only: Record<string, string | undefined> = { DNA_NOTION_KEY: "old", DNA_CLAUDE_BIN: "/c", DNA_TRACE: "t:s", DNA_SETUP_KEY: "k" };
     takeNewEnvNames(only, RENAMED_ENV);
-    expect(only).toEqual({ NEURON_NOTION_KEY: "old" });
+    expect(only).toEqual({ NEURON_NOTION_KEY: "old", NEURON_CLAUDE_BIN: "/c", NEURON_TRACE: "t:s", NEURON_SETUP_KEY: "k" });
     const both: Record<string, string | undefined> = { DNA_NOTION_KEY: "old", NEURON_NOTION_KEY: "new" };
     takeNewEnvNames(both, RENAMED_ENV);
     expect(both).toEqual({ NEURON_NOTION_KEY: "new" });

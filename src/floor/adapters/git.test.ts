@@ -116,6 +116,6 @@ describe("검사 바닥(진짜 git)", () => {
   });
 
   it("기준 판을 고를 수 없으면 짐작하지 않고 멈춘다", () => {
-    expect(() => gitFloorRepo(work, { DNA_FLOOR_BASE: "없는가지" }).base()).toThrow("DNA_FLOOR_BASE(없는가지)가 커밋이 아니에요");
+    expect(() => gitFloorRepo(work, { NEURON_FLOOR_BASE: "없는가지" }).base()).toThrow("NEURON_FLOOR_BASE(없는가지)가 커밋이 아니에요");
   });
 });

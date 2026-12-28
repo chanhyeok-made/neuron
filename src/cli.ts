@@ -141,10 +141,10 @@ const opts = (name: CliOptionName) => argv.flatMap((a, i) => (a === `--${name}` 
 /** 값 없는 --이름이 있나: 표(contracts/cli)에 적은 깃발만 읽는다 */
 const has = (name: CliFlagName) => argv.includes(`--${name}`);
 /**
- * 시간 재기(CI·DNA_TIMING): 단계마다 걸린 때와 바깥 요청(곳마다 횟수·합·최장)을 한 줄로 알린다. 원천 키는 CI에만 있어 로컬에서는 같은 일을 재지 못한다(2026-11-03 check 14초).
+ * 시간 재기(CI·NEURON_TIMING): 단계마다 걸린 때와 바깥 요청(곳마다 횟수·합·최장)을 한 줄로 알린다. 원천 키는 CI에만 있어 로컬에서는 같은 일을 재지 못한다(2026-11-03 check 14초).
  * 주소의 id·글은 싣지 않고 곳(호스트와 길의 앞 마디)만 적는다
  */
-const timing = !!(process.env.GITHUB_ACTIONS || process.env.DNA_TIMING);
+const timing = !!(process.env.GITHUB_ACTIONS || process.env.NEURON_TIMING);
 const phases: { name: string; ms: number }[] = [];
 const calls = new Map<string, { n: number; sum: number; max: number }>();
 if (timing) {

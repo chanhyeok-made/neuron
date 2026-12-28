@@ -3,5 +3,5 @@
  * 커밋 끝줄(Dna-Trace)과 그것을 붙이던 git 커밋 훅은 걷었다(2026-12-23): 세션을 띄우는 자리가 TRACE_ENV를 넣지 않아 훅이 서지 않았고,
  * main 커밋 2000개 가운데 끝줄이 붙은 것이 0개였다. 커밋과 세션을 이을 일이 생기면 쓰는 쪽이 그때 다시 정한다
  */
-export const TRACE_ENV = "DNA_TRACE";
-export const AGENT_ID_ENV = "DNA_AGENT_ID";
+export const TRACE_ENV = "NEURON_TRACE";
+export const AGENT_ID_ENV = "NEURON_AGENT_ID";

@@ -43,7 +43,7 @@ export type FloorRunCheck = FloorCheckBase & {
   run: string;
   /** 돌기 전에 있어야 하는 것: 저장소 뿌리에서 본 경로(파일·폴더, 무시하는 파일도 된다) → 그것을 만드는 명령. 하나라도 없으면 돌리지 않고 '준비 안 됨'으로 막고 그 명령을 보인다(예: { "node_modules": "npm ci" }) */
   needs?: Readonly<Record<string, string>>;
-  /** true면 이 명령이 기준 판(DNA_FLOOR_BASE·갈래 커밋)을 읽어 견준다: 통과 기록의 입력에 기준 판을 넣어, 파일이 같아도 기준 판이 바뀌면 다시 돈다(제보 12d12d3d) */
+  /** true면 이 명령이 기준 판(NEURON_FLOOR_BASE·갈래 커밋)을 읽어 견준다: 통과 기록의 입력에 기준 판을 넣어, 파일이 같아도 기준 판이 바뀌면 다시 돈다(제보 12d12d3d) */
   base?: true;
   /** 이 명령의 답을 바꾸는 환경 변수 이름(예: 시험을 나눠 도는 묶음 번호): 그 값을 통과 기록의 입력에 넣어, 일부만 돈 통과가 다른 값의 통과로 쓰이지 않게 한다. 값은 지문으로만 남는다 */
   env?: readonly string[];

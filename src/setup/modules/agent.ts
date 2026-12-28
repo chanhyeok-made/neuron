@@ -208,14 +208,14 @@ const origin = () => { try { return execFileSync("git", ["remote", "get-url", "o
 const repoSeenPath = () => (session ? join(tmpdir(), C.sessionDir, "repo-" + sessionStateName(session)) : null);
 const repoOf = () => {
   if (env.GITHUB_REPOSITORY) return env.GITHUB_REPOSITORY;
-  const [place, seen] = (env.DNA_REPO_SEEN ?? "").split("\\n");
+  const [place, seen] = (env.NEURON_REPO_SEEN ?? "").split("\\n");
   if (place === root && seen) return seen;
   const p = repoSeenPath();
   let known = {};
   try { const j = p ? JSON.parse(read(p) ?? "null") : null; if (j && typeof j === "object" && !Array.isArray(j)) known = j; } catch {}
   const r = typeof known[root] === "string" && known[root] ? known[root] : repoOfUrl(origin()) || "unknown";
   if (p && known[root] !== r) { try { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, JSON.stringify({ ...known, [root]: r })); } catch {} }
-  env.DNA_REPO_SEEN = root + "\\n" + r;
+  env.NEURON_REPO_SEEN = root + "\\n" + r;
   return r;
 };
 // 사건의 ${PRODUCT} 판: 이 파일을 만든 판(머리의 만든 판 표시와 같은 자리표, domain/stamp). 자리의 package.json에 건 판은 이 파일을 만든 판이 아니라(새 판 받기 PR 전의 가지·옛 의존성) 쓰지 않는다. 모르면 싣지 않는다

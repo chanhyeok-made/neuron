@@ -25,7 +25,7 @@ import { PRODUCT } from "../../../frame";
 /** 맞춘 pi 판: 이벤트 이름·모양과 확장 자리는 이 판의 소스·문서와 실제 실행으로 맞췄다(2026-11-17) */
 export const PI_MATCHED_VERSION = "1.5.2";
 /** 세션 생성기가 pi 실행 파일 경로를 밝혀 넘기는 환경 변수(lattice가 DNA_BIN_ENVS에 둔다) */
-export const PI_BIN_ENV = "DNA_PI_BIN";
+export const PI_BIN_ENV = "NEURON_PI_BIN";
 /** pi 설정 폴더(pi가 읽는 환경 변수): 자리(lattice)가 슬롯마다 준다. neuron은 이것만 읽고, 없으면 짐작하지 않고 올리지 않는다 */
 export const PI_DIR_ENV = "PI_CODING_AGENT_DIR";
 /** pi 설정 폴더 안의 neuron 확장 싣개(한 줄): pi는 extensions/의 .js·.ts만 찾는다(.mjs는 찾지 않는다, 1.5.2 loader) */

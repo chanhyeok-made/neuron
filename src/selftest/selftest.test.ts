@@ -73,7 +73,7 @@ describe("판정", () => {
   it("못 본 것은 빨강이 아니라 안 봄: 하네스가 없거나, 띄우지 않았거나", () => {
     expect(judge(c("hoisted"), h({ installed: false })).state).toBe("skip");
     // 실행 파일을 환경 변수로 정했는데 없으면 건너뛰지 않고 빨강
-    expect(judge(c("hoisted"), h({ installed: false, named: "DNA_H1_BIN=/nope/h1" }))).toMatchObject({ state: "fail", why: expect.stringContaining("DNA_H1_BIN=/nope/h1") });
+    expect(judge(c("hoisted"), h({ installed: false, named: "NEURON_H1_BIN=/nope/h1" }))).toMatchObject({ state: "fail", why: expect.stringContaining("NEURON_H1_BIN=/nope/h1") });
     expect(judge(c("worklog", "started"), h()).state).toBe("skip");
     expect(judge(c("hoisted"), base).state).toBe("skip");
   });
@@ -119,12 +119,12 @@ describe("하네스에 필요한 것", () => {
     expect(requirementsSeen(CODEX_PROBE.requires, () => ({ code: null, out: "" })).map((x) => x.ok)).toEqual([false, false]);
   });
   it("실행 파일은 생성기가 밝힌 경로(binEnv)가 먼저, 없으면 이름: 못 띄우면 까닭과 넘기는 길을 적는다", () => {
-    expect(harnessBinOf(CLAUDE_CODE_PROBE, { DNA_CLAUDE_BIN: "/x/claude" })).toBe("/x/claude");
-    expect(harnessBinOf(CLAUDE_CODE_PROBE, { DNA_CODEX_BIN: "/x/codex" })).toBe("claude");
-    expect(harnessBinOf(CODEX_PROBE, { DNA_CODEX_BIN: "/x/codex" })).toBe("/x/codex");
+    expect(harnessBinOf(CLAUDE_CODE_PROBE, { NEURON_CLAUDE_BIN: "/x/claude" })).toBe("/x/claude");
+    expect(harnessBinOf(CLAUDE_CODE_PROBE, { NEURON_CODEX_BIN: "/x/codex" })).toBe("claude");
+    expect(harnessBinOf(CODEX_PROBE, { NEURON_CODEX_BIN: "/x/codex" })).toBe("/x/codex");
     const seen = requirementsSeen(CLAUDE_CODE_PROBE.requires, () => ({ code: null, out: "", error: "ENOENT" }), { name: "claude", env: CLAUDE_CODE_PROBE.binEnv });
     expect(seen.map((x) => x.ok)).toEqual([false, false]);
-    expect(seen[0]!.seen).toBe("실행 파일(claude)을 띄우지 못했어요(ENOENT): 실행 파일 경로를 DNA_CLAUDE_BIN로 넘겨요");
+    expect(seen[0]!.seen).toBe("실행 파일(claude)을 띄우지 못했어요(ENOENT): 실행 파일 경로를 NEURON_CLAUDE_BIN로 넘겨요");
   });
   it("하네스 세션 안에서는 자식 명령으로 볼 수 없는 로그인을 보지 않고(안 봄), 판정은 그것만으로 빨강이 되지 않는다", () => {
     const seen = requirementsSeen(CLAUDE_CODE_PROBE.requires, (a) => (a[0] === "--version" ? { code: 0, out: "2.1.319 (Claude Code)\n" } : { code: 1, out: '{"loggedIn": false}' }), undefined, true);

@@ -12,7 +12,7 @@ export const IKIE_ORIGIN_ENV = "IKIE_ORIGIN";
 /** ikie 원천 키가 든 환경 변수 이름: 모든 저장소가 같다 */
 export const IKIE_KEY_ENV = "IKIE_AGENT_KEY";
 /** 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수: 넘기는 쪽(자리 플러그인 등)이 원천 종류를 몰라도 되게 조직·서비스 이름 없는 이름(대화 bef04ad0377b7e3a89d6) */
-export const SETUP_KEY_ENV = "DNA_SETUP_KEY";
+export const SETUP_KEY_ENV = "NEURON_SETUP_KEY";
 
 /**
  * ikie 원천(HTTP): GET {origin}{docPath의 {id}}, 머리글 {header}: 비밀(keyEnv 환경 변수). 답은 { body, revision }.

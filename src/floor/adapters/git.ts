@@ -1,6 +1,6 @@
 /**
  * 검사 바닥의 저장소 어댑터(git): 일터 파일·기준 판·바뀐 경로를 git에서 읽는다.
- * 기준 판은 합치려는 가지와의 갈래 커밋이다. 고르는 차례: DNA_FLOOR_BASE(ref) → CI가 준 PR(GITHUB_BASE_REF) →
+ * 기준 판은 합치려는 가지와의 갈래 커밋이다. 고르는 차례: NEURON_FLOOR_BASE(ref) → CI가 준 PR(GITHUB_BASE_REF) →
  * origin/HEAD·origin/main·origin/master. 갈래를 못 찾으면(얕은 받기) 그 가지 끝, 원격 가지가 없으면 마지막 커밋(HEAD), 커밋이 없으면 기준 판이 없다.
  * PR에서 받은 것이 합침 커밋이면(GitHub의 pull_request는 refs/pull/N/merge를 받는다) 첫 부모가 곧 합칠 가지의 끝이라 그것을 기준 판으로 쓴다:
  * 열쇠도 받아 오기도 없이 fetch-depth 2면 되고(persist-credentials: false여도), 받아 온 가지 끝이 합침 커밋을 지은 때보다 새것이라 늘지 않은 PR이 막히는 틈도 없다(대화 6acab81bf5fe73a1955b 차례 2).
@@ -55,8 +55,8 @@ export function gitFloorRepo(root: string, env: Readonly<Record<string, string |
   const head = tryGit(root, ["rev-parse", "--verify", "-q", "HEAD^{commit}"]);
   const resolve = (ref: string) => tryGit(root, ["rev-parse", "--verify", "-q", `${ref}^{commit}`]);
   const pick = (): { ref: string; sha: string; exact?: boolean } | null => {
-    const asked = env.DNA_FLOOR_BASE?.trim();
-    if (asked) { const sha = resolve(asked); if (!sha) throw new Error(`DNA_FLOOR_BASE(${asked})가 커밋이 아니에요`); return { ref: asked, sha }; }
+    const asked = env.NEURON_FLOOR_BASE?.trim();
+    if (asked) { const sha = resolve(asked); if (!sha) throw new Error(`NEURON_FLOOR_BASE(${asked})가 커밋이 아니에요`); return { ref: asked, sha }; }
     const pr = env.GITHUB_BASE_REF?.trim();
     if (pr) {
       // 합침 커밋의 첫 부모(둘째 부모가 있어야 합침 커밋이다): 그대로 기준 판(갈래를 다시 찾지 않는다)

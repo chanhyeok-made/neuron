@@ -94,7 +94,7 @@ floor: {
 
 기준 판은 이 차례로 골라요.
 
-1. 환경 변수 `DNA_FLOOR_BASE`(가지나 커밋)
+1. 환경 변수 `NEURON_FLOOR_BASE`(가지나 커밋)
 2. CI가 준 PR의 기준 가지(`GITHUB_BASE_REF`). 받은 것이 GitHub의 PR 합침 커밋이면 그 첫 부모(합칠 가지의 끝)를 그대로 써요. 아니면 그 가지를 받아 두었나 보고, 없으면 가지 끝만 받아 와요
 3. `origin/HEAD`, `origin/main`, `origin/master`
 
@@ -198,7 +198,7 @@ CI는 PR에서는 바뀐 곳만, main에서는 모두 돌리고, 검사별 결�
 - 선언의 검사는 돌지 않았어도 모두 실려요. 실리지 않은 검사를 통과로 짐작하지 않아요.
 - 선언이 틀려 돌지 않았으면 파일을 쓰지 않아요(문은 1로 끝나요).
 - 상태는 PR 머리 커밋에 남겨요. `pull_request`에서 `github.sha`는 PR 머리가 아니라 GitHub이 지은 합침 커밋이라, 거기 남긴 상태는 PR에 보이지 않아요.
-- `--changed`는 기준 판과 견줘 바뀐 경로로 골라요. 기준 판이 지금 커밋 자신이면(main에 민 커밋, 원격 가지가 없는 일터) 견줄 것이 없어서, 아무것도 돌리지 않고 초록이 되지 않게 모든 검사를 고르고 그렇다고 적어요(`select`는 `all`). 민 커밋만 보려면 `DNA_FLOOR_BASE: ${{ github.event.before }}`를 줘요.
+- `--changed`는 기준 판과 견줘 바뀐 경로로 골라요. 기준 판이 지금 커밋 자신이면(main에 민 커밋, 원격 가지가 없는 일터) 견줄 것이 없어서, 아무것도 돌리지 않고 초록이 되지 않게 모든 검사를 고르고 그렇다고 적어요(`select`는 `all`). 민 커밋만 보려면 `NEURON_FLOOR_BASE: ${{ github.event.before }}`를 줘요.
 - 선언 파일이나 `always`가 바뀌면 `--changed`여도 모든 검사를 골라요.
 - 위 예는 `untouched`·`cached`도 success로 남겨요. 그 상태를 배포·출시 문이 "이 커밋에서 돌아 통과했다"로 읽는 저장소라면, 그 상태는 모두 돈 커밋(main)에서만 남기거나 `untouched`를 다른 상태로 남겨요.
 
@@ -236,7 +236,7 @@ node .neuron/neuron.mjs floor --ci --changed --only test-seat --plan
 - 모양은 [contract.ts](../src/floor/contract.ts)의 `FloorPlan`이에요(`v` 1). `run`은 이 판이 맡은 검사 가운데 고른 것(도는 차례)이에요. **비었을 때만** 이 일을 준비 앞에서 끝내요.
 - 통과 기록과 `needs`는 보지 않아요. 그래서 준비(의존 깔기) 없이 물을 수 있고, `run`에 든 검사도 돌 때 `cached`·`unready`일 수 있어요.
 - 견줄 것을 모르면 빼지 않아요: 기준 판이 지금 커밋 자신이면 모두 고르고(`why`가 `self-base`), 기준 판이 없으면 일터의 모든 파일을 바뀐 것으로 봐요(돌 때와 같아요). 선언이 틀렸거나 맡을 검사를 못 고르면 1로 끝나고 stdout에 아무것도 쓰지 않아요.
-- 묻는 일도 돌 때와 같은 기준 판을 봐야 해요: 같은 checkout(`fetch-depth`)과 같은 `DNA_FLOOR_BASE`로 불러요.
+- 묻는 일도 돌 때와 같은 기준 판을 봐야 해요: 같은 checkout(`fetch-depth`)과 같은 `NEURON_FLOOR_BASE`로 불러요.
 - neuron 꾸러미를 의존 깔기 없이 받으려면 `DNA_PACKAGE_DIR`를 주지 말고 `DNA_VERSION`에 판(잠금 파일의 판)을 줘요. `.neuron/neuron.mjs`가 꾸러미 하나만 `npm exec`로 받아 띄워요(받기 토큰은 조직 값 `registry.tokenEnv`의 환경 변수).
 
 ## 들이는 차례

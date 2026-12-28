@@ -18,7 +18,7 @@ export const CODEX_DEVICE_EVENTS = [...new Set(Object.values(CLAUDE_EVENTS))].fi
 
 /** 입구 설정(C)에 더하는 것: Codex 어댑터가 만드는 저장소 훅 파일, 기기 디스패처를 다는 때와 시간 한도 */
 /** 세션 생성기가 Codex 실행 파일 경로를 밝혀 넘기는 환경 변수(믿기 허락을 기록할 codex app-server도 그것으로 띄운다) */
-export const CODEX_BIN_ENV = "DNA_CODEX_BIN";
+export const CODEX_BIN_ENV = "NEURON_CODEX_BIN";
 export const CODEX_CONF = { codexBinEnv: CODEX_BIN_ENV, codexHooksFile: CODEX_HOOKS_FILE, codexEvents: CODEX_DEVICE_EVENTS, codexTimeout: DISPATCH_TIMEOUT, codexDispatcher: HOOK_FILE, hookEndsEnv: HOOK_ENDS_ENV };
 
 /** 세션 자리(저장소 안 어디든)에서 저장소 뿌리로 들어가 Claude 훅과 같은 변수로 돈다. Codex에는 CLAUDE_PROJECT_DIR가 없어서 */
@@ -181,8 +181,8 @@ export const CODEX_FUNCTIONS = [hookEndsOf, outOfRepo, codexSpotsOf, codexTrustE
 
 /** 입구 스크립트 조각: 훅 자리 찾기·올리기(hoistCodex)·믿기 허락(trustCodex)·위 폴더 지시 글(parentAgents), 하네스 표의 한 줄(CODEX). 입구의 공통 이름을 쓴다 */
 export const CODEX_RUNTIME = `
-// DNA_CODEX_SYSTEM_DIR: 시스템 층 자리를 바꿀 때만(시험이 기기의 /etc/codex에 쓰지 않게)
-const codexWhere = () => ({ isRoot: getuid?.() === 0, codexHome: env.CODEX_HOME, home: homedir(), systemDir: env.DNA_CODEX_SYSTEM_DIR || "/etc/codex" });
+// NEURON_CODEX_SYSTEM_DIR: 시스템 층 자리를 바꿀 때만(시험이 기기의 /etc/codex에 쓰지 않게)
+const codexWhere = () => ({ isRoot: getuid?.() === 0, codexHome: env.CODEX_HOME, home: homedir(), systemDir: env.NEURON_CODEX_SYSTEM_DIR || "/etc/codex" });
 // Codex: 훅(hooks.json)에 옮겨 적는다. 어느 자리에 먼저 쓰는지는 codexSpotsOf(순수)가 정하고, 여기선 앞에서부터 써 보고 못 쓰면 다음으로 간다
 async function hoistCodex(dispatcher) {
   const repo = repoHooksOf(CODEX.repoHooks);
@@ -209,11 +209,11 @@ async function hoistCodex(dispatcher) {
   return { ok: false, why: "Codex 훅 자리 어디에도 쓰지 못했어요" };
 }
 // Codex 클라우드는 컨테이너의 훅을 부르지 않는다(parentAgentsOf 설명): 저장소 위 폴더가 Codex 클라우드의 일터(/workspace)이고 git 저장소가 아니면 그 폴더 AGENTS.md에 이 저장소 구간(첫 일로 boot)을 둔다.
-// 다른 곳(사람 기기)의 위 폴더는 남의 폴더일 수 있어 쓰지 않는다(2026-11-21). DNA_CODEX_WORKSPACE: 일터 자리를 바꿀 때만(시험)
+// 다른 곳(사람 기기)의 위 폴더는 남의 폴더일 수 있어 쓰지 않는다(2026-11-21). NEURON_CODEX_WORKSPACE: 일터 자리를 바꿀 때만(시험)
 // 쓰지 못해도 설정 스크립트를 막지 않는다(boot 줄이 남는다)
 function parentAgents() {
   const up = dirname(root), name = basename(root);
-  if (up !== (env.DNA_CODEX_WORKSPACE || "/workspace")) return;
+  if (up !== (env.NEURON_CODEX_WORKSPACE || "/workspace")) return;
   try { execFileSync("git", ["rev-parse", "--git-dir"], { cwd: up, stdio: "ignore" }); return; } catch {}
   const file = join(up, "AGENTS.md");
   try {
@@ -319,7 +319,7 @@ export const CODEX_PROBE = {
   binEnv: CODEX_BIN_ENV,
   launch: (prompt: string) => ["exec", "--skip-git-repo-check", prompt],
   instructionFiles: ["AGENTS.md", AGENTS_OVERRIDE],
-  userHooks: (env: Readonly<Record<string, string | undefined>>, home: string) => [`${env.CODEX_HOME || `${home}/.codex`}/hooks.json`, `${env.DNA_CODEX_SYSTEM_DIR || "/etc/codex"}/hooks.json`],
+  userHooks: (env: Readonly<Record<string, string | undefined>>, home: string) => [`${env.CODEX_HOME || `${home}/.codex`}/hooks.json`, `${env.NEURON_CODEX_SYSTEM_DIR || "/etc/codex"}/hooks.json`],
   hookInput: inputOfClaudeShape,
   hookOutput: readClaudeShapeOutput,
   requires: [

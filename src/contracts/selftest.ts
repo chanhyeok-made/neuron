@@ -13,7 +13,7 @@ import type { HookFacts, Moment } from "./harness";
  * 모델 대신 이 기기의 받는 곳으로 띄운 세션이 모델에 보내려던 글에 지시 글과 시작 글의 절이 있나(carried, 로그인·토큰 없이)
  */
 /** 스스로 시험이 부른 훅·명령에 붙이는 환경 변수: 재기를 보내지 않는다(시험이 규칙 효과 재기를 더럽히지 않게) */
-export const SELFTEST_ENV = "DNA_SELFTEST";
+export const SELFTEST_ENV = "NEURON_SELFTEST";
 
 export const PROBES = ["boot", "instructions", "hoisted", "worklog", "pin", "hook", "command", "requires", "carried"] as const;
 export type Probe = (typeof PROBES)[number];

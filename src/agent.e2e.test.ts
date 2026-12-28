@@ -296,7 +296,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const home = join(parent, "home");
     mkdirSync(join(home, ".claude"), { recursive: true });
     // Codex 시스템 층은 임시 자리로: 루트로 돌아도 기기의 /etc/codex에 쓰지 않는다
-    const env = { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, DNA_CODEX_SYSTEM_DIR: join(parent, "etc-codex") };
+    const env = { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, NEURON_CODEX_SYSTEM_DIR: join(parent, "etc-codex") };
     // 설정 스크립트가 돌 때는 a만 있었다
     expect(spawnSync(process.execPath, [join(a, AGENT_FILE), "hoist"], { env, encoding: "utf8" }).status).toBe(0);
     // hoist는 이 기기의 자리 목록에 자리를 더한다(끝낼 때 다른 자리에 남긴 것을 보는 기준)
@@ -378,7 +378,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     // 모든 node(절대 경로로 뜬 것까지)는 --require로 센다: 디스패처가 자리 입구를 따로 띄우면 "agent.mjs hooks" 줄이 남는다(설계 8c8464b4 걸음 6c, 디스패처 하나에 node 2개였다)
     const every = join(parent, "every.log"), counter = join(parent, "count.cjs");
     writeFileSync(counter, `require("fs").appendFileSync(${JSON.stringify(every)}, process.argv.slice(1).join(" ") + "\\n");\n`);
-    const env = { PATH: bin + ":" + (process.env.PATH ?? ""), HOME: home, TMPDIR: r.tmp, DNA_CODEX_SYSTEM_DIR: join(parent, "etc-codex") };
+    const env = { PATH: bin + ":" + (process.env.PATH ?? ""), HOME: home, TMPDIR: r.tmp, NEURON_CODEX_SYSTEM_DIR: join(parent, "etc-codex") };
     expect(spawnSync(process.execPath, [join(a, AGENT_FILE), "hoist"], { env, encoding: "utf8" }).status).toBe(0);
     const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
     // 도구 한 번에 뜨는 디스패처 수 예산(설계 8c8464b4 걸음 6a): 줄의 matcher를 하네스처럼 맞춰 센다. matcher 없던 때는 어느 도구든 4개(Pre·Post × 기다림·async)
@@ -448,7 +448,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     writeFileSync(settingsPath, JSON.stringify(settings));
     const home = join(parent, "home");
     mkdirSync(join(home, ".claude"), { recursive: true });
-    const env = { PATH: process.env.PATH, HOME: home, TMPDIR: one.tmp, DNA_CODEX_SYSTEM_DIR: join(parent, "etc-codex") };
+    const env = { PATH: process.env.PATH, HOME: home, TMPDIR: one.tmp, NEURON_CODEX_SYSTEM_DIR: join(parent, "etc-codex") };
     expect(spawnSync(process.execPath, [join(a, AGENT_FILE), "hoist"], { env, encoding: "utf8" }).status).toBe(0);
     const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
     const cmd = (event: string) => user.hooks[event].flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).find((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch") && !h.async).command;
@@ -504,7 +504,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const r = await repoOf(null);
     const home = join(r.tmp, "home");
     mkdirSync(join(home, ".claude"), { recursive: true });
-    const H = { HOME: home, DNA_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") };
+    const H = { HOME: home, NEURON_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") };
     expect((await r.run(["hoist"], null, H)).code).toBe(0);
     const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
     const start = user.hooks.SessionStart.flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).filter((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch"));
@@ -619,7 +619,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const r = await repoOf(null);
     const home = join(r.tmp, "home");
     mkdirSync(join(home, ".claude"), { recursive: true });
-    expect((await r.run(["hoist"], null, { HOME: home, DNA_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") })).code).toBe(0);
+    expect((await r.run(["hoist"], null, { HOME: home, NEURON_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") })).code).toBe(0);
     const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
     const start = user.hooks.SessionStart.flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).filter((h: { command: string }) => h.command.includes("# dna-hoist-dispatch"));
     const settingsPath = join(r.root, ".claude", "settings.local.json");
@@ -666,7 +666,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const r = await repoOf(ph.host);
     const home = join(r.tmp, "home");
     mkdirSync(join(home, ".claude"), { recursive: true });
-    expect((await r.run(["hoist"], null, { HOME: home, DNA_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") })).code).toBe(0);
+    expect((await r.run(["hoist"], null, { HOME: home, NEURON_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") })).code).toBe(0);
     const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
     const lines = user.hooks.SessionStart.flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).filter((h: { command: string }) => h.command.includes("# dna-hoist-dispatch"));
     const settingsPath = join(r.root, ".claude", "settings.local.json");
@@ -703,7 +703,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const r = await repoOf(null);
     const home = join(r.tmp, "home");
     mkdirSync(join(home, ".claude"), { recursive: true });
-    const H = { HOME: home, DNA_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") };
+    const H = { HOME: home, NEURON_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") };
     expect((await r.run(["hoist"], null, H)).code).toBe(0);
     const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
     const stop = user.hooks.Stop.flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).find((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch") && !h.async).command as string;
@@ -760,7 +760,7 @@ process.exit(2);
     const r = await repoOf("http://127.0.0.1:9", {}, { session: { memory: { doc: MEM_DOC } } });
     const home = join(r.tmp, "home");
     mkdirSync(join(home, ".claude"), { recursive: true });
-    expect((await r.run(["hoist"], null, { HOME: home, DNA_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") })).code).toBe(0);
+    expect((await r.run(["hoist"], null, { HOME: home, NEURON_CODEX_SYSTEM_DIR: join(r.tmp, "etc-codex") })).code).toBe(0);
     const user = JSON.parse(readFileSync(join(home, ".claude", "settings.json"), "utf8"));
     const start = user.hooks.SessionStart.flatMap((g: { hooks: { command: string; async?: boolean }[] }) => g.hooks).filter((h: { command: string; async?: boolean }) => h.command.includes("# dna-hoist-dispatch"));
     const fire = (bg: boolean) => spawnSync("sh", ["-c", start.find((h: { async?: boolean }) => !!h.async === bg).command], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, CLAUDE_PROJECT_DIR: r.root }, input: JSON.stringify({ session_id: "waste", cwd: r.root, hook_event_name: "SessionStart", source: "startup" }), encoding: "utf8" });
@@ -818,7 +818,7 @@ process.exit(2);
     writeFileSync(join(home, ".claude", "settings.json"), JSON.stringify({ model: "m", hooks: { Stop: [{ hooks: [{ type: "command", command: "mine" }] }] } }));
     // Codex 시스템 층은 임시 자리로: 루트로 돌아도 기기의 /etc/codex에 쓰지 않는다
     const sys = join(r.tmp, "etc-codex");
-    const H = { HOME: home, DNA_CODEX_SYSTEM_DIR: sys, DNA_CODEX_BIN: codexTrustFixture(r.tmp) };
+    const H = { HOME: home, NEURON_CODEX_SYSTEM_DIR: sys, NEURON_CODEX_BIN: codexTrustFixture(r.tmp) };
     expect((await r.run(["hoist"], null, H)).code).toBe(0);
     expect((await r.run(["hoist"], null, H)).code).toBe(0);
     expect((await r.run(["install-hooks"], null, H)).code, "새 이름도 같은 일(훅 수가 늘지 않는다)").toBe(0);
@@ -890,7 +890,7 @@ process.exit(2);
     expect((await r.run(["hoist"], null, { ...H, CODEX_HOME: codex })).code).toBe(0);
     // 사람 기기(위 폴더가 Codex 클라우드 일터가 아님): 위 폴더는 남의 폴더일 수 있어 AGENTS.md를 쓰지 않는다(조정 대화 6480ba3499862d705631 차례 4의 32)
     expect(existsSync(join(dirname(r.root), "AGENTS.md"))).toBe(false);
-    expect((await r.run(["hoist"], null, { ...H, CODEX_HOME: codex, DNA_CODEX_WORKSPACE: dirname(r.root) })).code).toBe(0);
+    expect((await r.run(["hoist"], null, { ...H, CODEX_HOME: codex, NEURON_CODEX_WORKSPACE: dirname(r.root) })).code).toBe(0);
     // 루트면 허락 없이 도는 시스템 층에, 아니면 사용자 층(CODEX_HOME)에 쓴다(codexSpotsOf)
     const codexAt = process.getuid?.() === 0 ? sys : codex;
     const codexHooks = JSON.parse(readFileSync(join(codexAt, "hooks.json"), "utf8"));
@@ -931,10 +931,10 @@ process.exit(2);
     // 사용자 층의 믿기 확인을 어느 OS·uid에서도 거친다.
     writeFileSync(sys, "시스템 층에는 쓸 수 없음");
     const codexAt = codex;
-    const H = { HOME: home, DNA_CODEX_SYSTEM_DIR: sys, CODEX_HOME: codex, DNA_CODEX_BIN: codexTrustFixture(r.tmp) };
+    const H = { HOME: home, NEURON_CODEX_SYSTEM_DIR: sys, CODEX_HOME: codex, NEURON_CODEX_BIN: codexTrustFixture(r.tmp) };
     const cfg = (harness: string) => ({ DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness }) });
     // 신뢰를 확인할 Codex가 없으면 파일을 썼어도 성공으로 숨기지 않는다.
-    const untrusted = await r.run(["install-hooks", "--json"], null, { ...H, ...cfg("codex"), DNA_CODEX_BIN: join(r.tmp, "missing-codex") });
+    const untrusted = await r.run(["install-hooks", "--json"], null, { ...H, ...cfg("codex"), NEURON_CODEX_BIN: join(r.tmp, "missing-codex") });
     expect([untrusted.code, JSON.parse(untrusted.out).ok]).toEqual([1, false]);
     // codex로 정하면 Codex 자리를 찾지 못한 기기여도 Codex에 올리고, Claude 사용자 설정은 건드리지 않는다
     expect((await r.run(["hoist"], null, { ...H, ...cfg("codex") })).code).toBe(0);

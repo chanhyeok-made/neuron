@@ -60,7 +60,7 @@ describe("release 일의 판 내기(version-gate release)", () => {
     });
     await new Promise<void>((ok) => api.listen(0, "127.0.0.1", ok));
     try {
-      const r = await w.run(b, { DNA_APP_TOKEN: "app-token", GITHUB_REPOSITORY: "o/r", GITHUB_API_URL: `http://127.0.0.1:${(api.address() as AddressInfo).port}` });
+      const r = await w.run(b, { NEURON_APP_TOKEN: "app-token", GITHUB_REPOSITORY: "o/r", GITHUB_API_URL: `http://127.0.0.1:${(api.address() as AddressInfo).port}` });
       expect(r.output).toBe("release=false");
     } finally { api.close(); }
     expect(w.git(w.origin, "rev-parse", "main")).toBe(b);

@@ -108,7 +108,7 @@ export async function runFloor(decl: FloorDecl | undefined, ports: { repo: Floor
   const where = "sha" in base ? `${base.sha.slice(0, 12)}(${base.how})` : `없음(${base.none})`;
   const ok = !results.some(blocks);
   const n = changed === null ? null : changed.length;
-  const self = selfBase ? "\n기준 판이 지금 커밋 자신이라 견줄 바뀐 경로가 없어 모든 검사를 골랐어요(민 커밋만 보려면 DNA_FLOOR_BASE에 앞 커밋을 줘요)" : "";
+  const self = selfBase ? "\n기준 판이 지금 커밋 자신이라 견줄 바뀐 경로가 없어 모든 검사를 골랐어요(민 커밋만 보려면 NEURON_FLOOR_BASE에 앞 커밋을 줘요)" : "";
   const scope = s.scope;
   return { ok, text: `${renderFloor(checks, results, { base: where, changed: n, scope })}${self}${note}`, results, report: reportOf(checks, results, { base: baseSha, changed: n, scope }) };
 }

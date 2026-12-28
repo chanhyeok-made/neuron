@@ -14,7 +14,7 @@
  *   main에 바로 밀지 않는다(필수 검사가 걸린 main은 검사 없는 커밋의 밀기를 거절한다, 2026-11-21 대화 a9c6305751aff843a49e).
  *   그 PR은 손 PR 합치기(hands-merge.yml)가 합치고, 합친 커밋의 release 일이 태그를 단다. 이번 일은 내지 않는다.
  *   뒤 커밋이 실어 나가면(carried) 내지 않는다. 낼지는 GITHUB_OUTPUT의 release(true·false)로 뒤 단계에 준다.
- *   판 올림은 neuron App 토큰(DNA_APP_TOKEN)으로 민다: GITHUB_TOKEN이 민 가지·연 PR에는 검사가 돌지 않아 합칠 수 없다.
+ *   판 올림은 neuron App 토큰(NEURON_APP_TOKEN)으로 민다: GITHUB_TOKEN이 민 가지·연 PR에는 검사가 돌지 않아 합칠 수 없다.
  *   GITHUB_REPOSITORY·GITHUB_API_URL로 PR을 열고, BUMP_PUSH_URL이 있으면 그 주소로 민다(없으면 origin, 시험이 쓴다)
  * 실패(못 읽음·API 거절)는 끝 코드 1로 빨강이 된다
  * @intent principle:meta.check-over-memory@2 principle:code.same-check@1 principle:data.fail-loudly@1 principle:meta.trigger-over-timer@1
@@ -77,10 +77,10 @@ async function release(): Promise<string | null> {
 
 /** 겹친 판을 다음 빈 판으로 올린 커밋을 판 올림 가지에 밀고 PR을 연다(열려 있으면 제목·글만 고친다). 이번 일은 내지 않는다(release=false) */
 async function bumpPr(sha: string, from: string, to: string): Promise<string | null> {
-  const token = process.env.DNA_APP_TOKEN;
+  const token = process.env.NEURON_APP_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
   const api = process.env.GITHUB_API_URL ?? "https://api.github.com";
-  if (!token || !repo) return `v${from} 태그가 이미 다른 커밋에 있어 판을 올려야 하는데 DNA_APP_TOKEN·GITHUB_REPOSITORY가 없어 판 올림 PR을 열지 못했어요`;
+  if (!token || !repo) return `v${from} 태그가 이미 다른 커밋에 있어 판을 올려야 하는데 NEURON_APP_TOKEN·GITHUB_REPOSITORY가 없어 판 올림 PR을 열지 못했어요`;
   execFileSync("npm", ["version", to, "--no-git-tag-version"], { stdio: "inherit" });
   const title = `판 ${to}: v${from} 태그가 이미 다른 커밋에 있어(같은 판의 PR이 몇 초 사이로 합쳐짐), ${sha.slice(0, 7)}을 다음 빈 판으로 낸다 (${to})`;
   git(...BOT, "commit", "-q", "-am", title);

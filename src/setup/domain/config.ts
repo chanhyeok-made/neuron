@@ -225,7 +225,7 @@ export function configProblems(c: NeuronConfig, knownTools: readonly string[] = 
 }
 
 /** CI 일이 넘겨받는 저장소 비밀 이름(쉼표로)을 적는 환경 변수: check는 여기 든 비밀만 "없다"고 판단한다(값은 싣지 않는다). 직접 만든 CI는 적지 않아 판단받지 않는다 */
-export const PASSED_ENV = "DNA_SECRETS";
+export const PASSED_ENV = "NEURON_SECRETS";
 
 /**
  * 작업 캘린더의 할 일 줄을 쓰는 기본값. 쓰지 않는다(false): 열린 일은 열린 일 도구가 전화 글로 판정하고(read_phone_open), 남은 일은 그 판정·넘김 글·작업 문서에 있어

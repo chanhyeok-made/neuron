@@ -305,7 +305,7 @@ export const CLAUDE_CODE_SCRIPT: HarnessScript = { harness: CLAUDE_CODE_HARNESS,
 export const CLAUDE_CODE_PROBE = {
   id: "claude-code",
   bin: "claude",
-  binEnv: "DNA_CLAUDE_BIN",
+  binEnv: "NEURON_CLAUDE_BIN",
   sessionEnv: "CLAUDECODE",
   launch: (prompt: string) => ["-p", prompt],
   instructionFiles: ["CLAUDE.md", CLAUDE_LOCAL],
