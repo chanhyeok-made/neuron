@@ -34,8 +34,8 @@ describe("러너 검사", () => {
 
 describe("만든 스크립트", () => {
   const c = defineConfig({ project: { name: "demo" }, runner: { mac: { label: "mac", cacheDays: 3 } } });
-  const dir = mkdtempSync(join(tmpdir(), "dna-runner-"));
-  const env = { ...process.env, DNA_RUNNER_ROOT: join(dir, "root"), GITHUB_OUTPUT: join(dir, "out") };
+  const dir = mkdtempSync(join(tmpdir(), "neuron-runner-"));
+  const env = { ...process.env, NEURON_RUNNER_ROOT: join(dir, "root"), GITHUB_OUTPUT: join(dir, "out") };
   for (const e of runnerModule.contribute(c, {} as never).edits!) {
     const p = join(dir, e.path);
     mkdirSync(join(p, ".."), { recursive: true });
@@ -63,9 +63,9 @@ describe("만든 스크립트", () => {
     chmodSync(ps, 0o755);
     const alive = (pid: string) => { try { process.kill(Number(pid), 0); return true; } catch { return false; } };
     const clean = (more: object) => execFileSync("bash", ["--noprofile", "--norc", "-e", "-o", "pipefail", join(dir, CLEAN_FILE)], { // 러너가 훅을 돌리는 꼴
-      env: { ...env, DNA_RUNNER_XCRUN: "true", ...more }, encoding: "utf8" });
-    expect(clean({ DNA_RUNNER_PS: "true" })).toBe(""); // 고아가 없으면 조용히 끝난다
-    clean({ DNA_RUNNER_PS: ps });
+      env: { ...env, NEURON_RUNNER_XCRUN: "true", ...more }, encoding: "utf8" });
+    expect(clean({ NEURON_RUNNER_PS: "true" })).toBe(""); // 고아가 없으면 조용히 끝난다
+    clean({ NEURON_RUNNER_PS: ps });
     expect([direct, shell, under].map(alive)).toEqual([false, false, false]);
     expect([live, unseen].map(alive)).toEqual([true, true]); // 러너 아래의 것, 부모를 못 본 것은 둔다
     process.kill(Number(live));
@@ -86,6 +86,25 @@ describe("만든 스크립트", () => {
     sh(CACHE_FILE, "prune");
     expect(existsSync(stored)).toBe(false);
   });
+  it("cache.sh의 폴더: 새 환경 변수, 옛 환경 변수, 있는 새 폴더, 있는 옛 폴더 차례이고 아무것도 없으면 새 폴더다", () => {
+    const home = mkdtempSync(join(tmpdir(), "runner-home-"));
+    const { NEURON_RUNNER_ROOT: _, ...bare } = env;
+    const used = (more: object, where: string) => {
+      execFileSync(join(dir, CACHE_FILE), ["prune"], { env: { ...bare, HOME: home, ...more } });
+      const at = join(home, where);
+      const made = existsSync(join(at, "cache", "demo"));
+      rmSync(join(at, "cache"), { recursive: true, force: true });
+      return made;
+    };
+    expect(used({}, ".cache/neuron-runner")).toBe(true);
+    rmSync(join(home, ".cache"), { recursive: true });
+    mkdirSync(join(home, ".cache/dna-runner"), { recursive: true });
+    expect(used({}, ".cache/dna-runner")).toBe(true);
+    mkdirSync(join(home, ".cache/neuron-runner"));
+    expect(used({}, ".cache/neuron-runner")).toBe(true);
+    expect(used({ DNA_RUNNER_ROOT: join(home, "old") }, "old")).toBe(true);
+    expect(used({ DNA_RUNNER_ROOT: join(home, "old"), NEURON_RUNNER_ROOT: join(home, "new") }, "new")).toBe(true);
+  });
 });
 
 describe("slot.sh: 무거운 일 문의 손님", () => {
@@ -101,7 +120,7 @@ describe("slot.sh: 무거운 일 문의 손님", () => {
   mkdirSync(join(dir, "run"));
   mkdirSync(join(dir, "keys"));
   writeFileSync(join(dir, "keys", `slot-${userInfo().username}`), `${KEY}\n`);
-  const env: NodeJS.ProcessEnv = { ...process.env, DNA_RUNNER_DESK: dir };
+  const env: NodeJS.ProcessEnv = { ...process.env, NEURON_RUNNER_DESK: dir };
   delete env[HELD];
 
   type Ask = { kind: string; who: string; label: string; all?: boolean; run: { id: string; pid: number }; running?: boolean; forMs?: number };
@@ -194,12 +213,17 @@ describe("slot.sh: 무거운 일 문의 손님", () => {
   }, 20_000);
   it("이미 칸을 쥔 일 안이면 문에 묻지 않고 바로 돈다", async () => {
     const seen = await desk((s) => line(s, { stop: "물으면 안 돼요" }));
-    expect(await run(["--", "perl", "-e", "print getpriority(0, 0)"], { [HELD]: "1", DNA_RUNNER_NICE: "19" }).done).toMatchObject({ code: 0, out: "19", err: "" }); // 19(Linux의 끝값): 시험이 이미 낮은 우선순위로 돌아도 같다
+    expect(await run(["--", "perl", "-e", "print getpriority(0, 0)"], { [HELD]: "1", NEURON_RUNNER_NICE: "19" }).done).toMatchObject({ code: 0, out: "19", err: "" }); // 19(Linux의 끝값): 시험이 이미 낮은 우선순위로 돌아도 같다
     expect(seen).toEqual([]);
+  }, 20_000);
+  it("옛 이름의 환경 변수도 읽고, 둘 다 있으면 새 이름이 이긴다", async () => {
+    const nice = (more: NodeJS.ProcessEnv) => run(["--", "perl", "-e", "print getpriority(0, 0)"], { [HELD]: "1", ...more }).done;
+    expect(await nice({ DNA_RUNNER_NICE: "19" })).toMatchObject({ code: 0, out: "19" });
+    expect(await nice({ DNA_RUNNER_NICE: "틀림", NEURON_RUNNER_NICE: "19" })).toMatchObject({ code: 0, out: "19" });
   }, 20_000);
   it("문에 못 닿으면 한도까지 다시 잇고, 그래도 안 되면 까닭을 남기고 시작하지 않는다", async () => {
     const t = Date.now();
-    const end = await run(["--", "echo", "돌면 안 돼요"], { DNA_RUNNER_DESK_LOST: "2" }).done;
+    const end = await run(["--", "echo", "돌면 안 돼요"], { NEURON_RUNNER_DESK_LOST: "2" }).done;
     expect(end).toMatchObject({ code: 75, out: "" });
     expect(end.err).toContain("못 닿았어요");
     expect(Date.now() - t).toBeGreaterThan(2000);
@@ -219,7 +243,7 @@ describe("slot.sh: 무거운 일 문의 손님", () => {
   }, 20_000);
   it("계정 상한(429)이면 잠시 뒤 다시 묻는다", async () => {
     const seen = await desk((s, n) => { if (n === 1) { s.res.statusCode = 429; s.res.end('{"error":"많아요"}\n'); } else line(s, { go: "run" }); });
-    expect(await run(["--", "echo", "돌았어요"], { DNA_RUNNER_DESK_LOST: "1" }).done).toMatchObject({ code: 0, out: "돌았어요\n" });
+    expect(await run(["--", "echo", "돌았어요"], { NEURON_RUNNER_DESK_LOST: "1" }).done).toMatchObject({ code: 0, out: "돌았어요\n" });
     expect(seen).toHaveLength(2);
   }, 20_000);
   it("문이 이 pid를 아직 못 봤다고 하면(again) 같은 id로 다시 묻고, 한도까지 그러면 그 까닭을 남긴다", async () => {
@@ -229,13 +253,13 @@ describe("slot.sh: 무거운 일 문의 손님", () => {
     expect(seen).toHaveLength(2);
     expect(seen[1]!.ask.run).toEqual(seen[0]!.ask.run);
     times = Infinity;
-    const end = await run(["--", "echo", "돌면 안 돼요"], { DNA_RUNNER_DESK_LOST: "1" }).done;
+    const end = await run(["--", "echo", "돌면 안 돼요"], { NEURON_RUNNER_DESK_LOST: "1" }).done;
     expect(end).toMatchObject({ code: 75, out: "" });
     expect(end.err).toContain("보지 못했어요");
   }, 20_000);
   it("이 계정의 열쇠가 없으면 바로 말하고 시작하지 않는다", async () => {
     const empty = mkdtempSync(join(tmpdir(), "slot-none-"));
-    const end = await run(["--", "true"], { DNA_RUNNER_DESK: empty }).done;
+    const end = await run(["--", "true"], { NEURON_RUNNER_DESK: empty }).done;
     expect(end.code).toBe(75);
     expect(end.err).toContain(`keys/slot-${userInfo().username}`);
   }, 20_000);

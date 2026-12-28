@@ -4,6 +4,8 @@
  * - .dna/runner/cache.sh: Mac에 남는 캐시(GitHub 캐시처럼 받고 올리지 않고 APFS 복제 cp -c로 꺼낸다). 쓰지 않은 지 오래된 것은 지운다(쌓이기만 하던 캐시, 2026-10-31)
  * - .dna/runner/job-clean.sh: 러너 잡 훅. 취소된 잡이 남긴 이 사용자의 고아 나무(xcodebuild와 그 위 셸)·시뮬레이터를 잡 앞뒤로 걷는다
  * - check: GitHub macOS 러너를 쓰는 잡과 시간 한도 없는 자체 러너 잡을 막는다(기억보다 검사)
+ * 스크립트의 환경 변수(NEURON_RUNNER_*)와 캐시 폴더(~/.cache/neuron-runner)는 새 이름을 먼저 보고, 없으면 옛 이름(DNA_RUNNER_*·dna-runner)을 본다.
+ * @until 2027-03-31 러너와 워크플로가 모두 새 이름을 쓰면 옛 이름 읽기를 걷는다
  * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1
  */
 import type { NeuronConfig } from "../domain/config";
@@ -21,7 +23,7 @@ export const SLOT_FILE = `${RUNNER_DIR}/slot.sh`;
 export const CACHE_FILE = `${RUNNER_DIR}/cache.sh`;
 export const CLEAN_FILE = `${RUNNER_DIR}/job-clean.sh`;
 export const DEFAULT_CACHE_DAYS = 7;
-/** slot.sh가 받은 명령에 주는 nice 값: 세션(0)보다 늦게 CPU를 받는다. DNA_RUNNER_NICE로 바꾼다(0이면 그대로) */
+/** slot.sh가 받은 명령에 주는 nice 값: 세션(0)보다 늦게 CPU를 받는다. NEURON_RUNNER_NICE로 바꾼다(0이면 그대로) */
 export const NICE = 10;
 /** 문에 닿지 못한 채 이만큼(초) 지나면 돌리지 않는다(2026-12-26 결정, 대화 69c8d52cfb40617a1fc1: 5분 다시 잇고 실패) */
 export const LOST_SECONDS = 300;
@@ -41,8 +43,8 @@ const DESK_PERL = String.raw`
   sub stop_ { say_("$_[0]. 명령을 시작하지 않았어요"); exit NOT_RUN }
   # 받은 명령과 그 아래(xcodebuild가 여는 swift-frontend 여럿)를 낮은 우선순위로 돌린다: 칸은 같이 도는 명령 수만 막고
   # 명령 하나가 여는 병렬 컴파일은 막지 못해, 바쁠 때 세션 몫을 눌렀다(2026-12-24 14Z, 대화 3655d310675ae7fa5a3a). 한가할 때는 그대로 빠르다
-  my $nice = $ENV{DNA_RUNNER_NICE} // NICE;
-  stop_("DNA_RUNNER_NICE가 0~20의 정수가 아니에요: $nice") unless $nice =~ /^([0-9]|1[0-9]|20)$/;
+  my $nice = $ENV{NEURON_RUNNER_NICE} // $ENV{DNA_RUNNER_NICE} // NICE;
+  stop_("NEURON_RUNNER_NICE가 0~20의 정수가 아니에요: $nice") unless $nice =~ /^([0-9]|1[0-9]|20)$/;
   sub run_ {
     setpriority(0, 0, $nice) or stop_("우선순위를 낮추지 못했어요: $!") if $nice > getpriority(0, 0);
     $ENV{$heldName} = 1; # 안에서 또 부른 slot.sh가 제 칸을 기다리지 않게
@@ -52,7 +54,7 @@ const DESK_PERL = String.raw`
   run_() if $ENV{$heldName};
 
   my $who = getpwuid($<) // stop_("계정 이름을 몰라요(uid $<)");
-  my $lost = $ENV{DNA_RUNNER_DESK_LOST} // LOST; # 시험만 줄인다
+  my $lost = $ENV{NEURON_RUNNER_DESK_LOST} // $ENV{DNA_RUNNER_DESK_LOST} // LOST; # 시험만 줄인다
   my $keyFile = "$desk/keys/slot-$who"; my $key = "";
   if (open(my $h, "<", $keyFile)) { $key = <$h> // ""; $key =~ s/\s+$//; close $h }
   stop_("열쇠를 못 읽었어요: $keyFile (이 계정이 이 Mac의 손님으로 세워져야 해요)") unless $key =~ /^[0-9a-f]{64}$/;
@@ -159,7 +161,7 @@ const slotScript = (desk: MacDesk, project: string) => `#!/bin/sh
 ${HEAD}
 # 무거운 명령(xcodebuild·시험)을 이 Mac의 무거운 일 문 하나에 줄 세워 돌린다. 몇 개가 함께 도는지는 문이 정한다: 여기서 따로 세지 않는다(문 하나로 모으기, 2026-12-26).
 # 쓰기: ${SLOT_FILE} [one|all] -- 명령...   one(기본)은 보통 무게, all은 이 Mac을 혼자 쓴다고 문에 알린다(무게는 문이 정한다)
-# 칸을 받으면 명령을 낮은 우선순위(nice ${NICE}, DNA_RUNNER_NICE로 바꿈)로 돌리고, 명령이 끝나거나 죽으면 칸이 풀린다.
+# 칸을 받으면 명령을 낮은 우선순위(nice ${NICE}, NEURON_RUNNER_NICE로 바꿈)로 돌리고, 명령이 끝나거나 죽으면 칸이 풀린다.
 # ${desk.held}이 있으면 이미 칸을 쥔 일 안이라 묻지 않고 바로 돌린다. 문에 ${LOST_SECONDS / 60}분 못 닿으면 돌리지 않고 까닭을 남기며 ${NOT_RUN}로 끝난다
 mode=one
 if [ "$1" = one ] || [ "$1" = all ]; then mode=$1; shift; fi
@@ -168,7 +170,7 @@ if [ "$1" = one ] || [ "$1" = all ]; then mode=$1; shift; fi
 # CI의 git은 Xcode git 기본값(credential.helper osxkeychain)을 읽지 않는다: 서비스 러너는 로그인 키체인에 닿지 못해 Mac에 창을 띄운다
 export GIT_CONFIG_NOSYSTEM=1
 label=$(printf '%s' "${project}:$(basename -- "\${1%% *}")" | LC_ALL=C tr -c 'A-Za-z0-9._:@-' - | cut -c1-64)
-exec perl -e '${DESK_PERL}' "\${DNA_RUNNER_DESK:-${desk.dir}}" ${desk.held} "$label" "$mode" "$@"
+exec perl -e '${DESK_PERL}' "\${NEURON_RUNNER_DESK:-\${DNA_RUNNER_DESK:-${desk.dir}}}" ${desk.held} "$label" "$mode" "$@"
 `;
 
 const cacheScript = (ns: string, days: number) => `#!/bin/sh
@@ -179,7 +181,8 @@ ${HEAD}
 #   save: 넣고 정리한다. prune: 이 저장소 캐시에서 ${days}일 동안 쓰지 않은 것을 지운다
 # 키는 이 저장소(${ns}) 안에서만 쓴다. / 는 _ 로 바꾼다
 set -eu
-root="\${DNA_RUNNER_ROOT:-$HOME/.cache/dna-runner}/cache/${ns}"
+home="$HOME/.cache/neuron-runner"; [ -d "$home" ] || [ ! -d "$HOME/.cache/dna-runner" ] || home="$HOME/.cache/dna-runner"
+root="\${NEURON_RUNNER_ROOT:-\${DNA_RUNNER_ROOT:-$home}}/cache/${ns}"
 mkdir -p "$root"
 clone() { cp -Rc "$1" "$2" 2>/dev/null || cp -R "$1" "$2"; }
 out() { echo "$1"; [ -n "\${GITHUB_OUTPUT:-}" ] && echo "$1" >> "$GITHUB_OUTPUT"; return 0; }
@@ -211,8 +214,8 @@ ${HEAD}
 # 고아를 걷었고 살아 있는 xcodebuild가 없을 때만 시뮬레이터를 모두 끈다(멀쩡한 잡 뒤엔 켜 둬 다음 잡이 다시 띄우지 않는다). 실패해도 잡을 막지 않는다(늘 0으로 끝난다)
 # 러너는 .sh 훅을 bash -e -o pipefail로 돌린다: 이미 죽은 pid에 kill이 1을 돌려줘도 훅(곧 잡)이 실패하지 않게 여기서 -e를 끈다(대화 ed28b5b6f68d76e97aa1 차례 10)
 set +e
-names="\${DNA_RUNNER_ORPHANS:-xcodebuild|xctest|simctl|XCTRunner}"
-pids=$(\${DNA_RUNNER_PS:-ps -o pid=,ppid=,comm= -u $(id -u)} 2>/dev/null | awk -v re="(^|/)($names)\\$" '
+names="\${NEURON_RUNNER_ORPHANS:-\${DNA_RUNNER_ORPHANS:-xcodebuild|xctest|simctl|XCTRunner}}"
+pids=$(\${NEURON_RUNNER_PS:-\${DNA_RUNNER_PS:-ps -o pid=,ppid=,comm= -u $(id -u)}} 2>/dev/null | awk -v re="(^|/)($names)\\$" '
   { p = $1; pp[p] = $2; $1 = ""; $2 = ""; n = $0; sub(/^ +/, "", n); nm[p] = n }
   END {
     for (p in nm) {
@@ -235,7 +238,7 @@ if [ -n "$pids" ]; then
   kill -TERM $pids 2>/dev/null
   for _ in 1 2 3 4 5 6; do kill -0 $pids 2>/dev/null || break; sleep 0.5; done
   kill -KILL $pids 2>/dev/null
-  xcrun="\${DNA_RUNNER_XCRUN:-xcrun}"
+  xcrun="\${NEURON_RUNNER_XCRUN:-\${DNA_RUNNER_XCRUN:-xcrun}}"
   if command -v "$xcrun" >/dev/null 2>&1 && ! pgrep -u "$(id -u)" -x xcodebuild >/dev/null 2>&1; then
     "$xcrun" simctl shutdown all >/dev/null 2>&1
   fi
