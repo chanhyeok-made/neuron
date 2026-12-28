@@ -41,7 +41,7 @@ describe("pi 번역(순수)", () => {
       T({ type: "message", id: "u1", timestamp: at(10), message: { role: "user", content: [{ type: "text", text: "ㄱㄱ" }] } }),
       T({ type: "message", id: "a1", timestamp: at(12), message: { role: "assistant", model: "m", stopReason: "toolUse", usage: { input: 5, output: 7, cacheRead: 300, cacheWrite: 20 }, content: [{ type: "toolCall", id: "t1", name: "bash", arguments: { command: "ls" } }] } }),
       T({ type: "message", id: "r1", timestamp: at(15), message: { role: "toolResult", toolCallId: "t1", toolName: "bash", isError: true, durationMs: 2500, content: [{ type: "text", text: "x".repeat(40) }] } }),
-      T({ type: "custom_message", customType: "dna", content: "덧붙임" }),
+      T({ type: "custom_message", customType: "neuron", content: "덧붙임" }),
       T({ type: "message", id: "a2", timestamp: at(16), message: { role: "assistant", model: "m", stopReason: "stop", usage: { input: 2, output: 9, cacheRead: 340 }, content: [{ type: "text", text: "끝" }] } }),
       "{반쯤 쓴 줄",
     ];
@@ -125,14 +125,14 @@ describe("pi 확장(가짜 pi와 가짜 디스패처)", async () => {
     const c = calls();
     expect(c.map((x) => [x.event, x.bg]).sort()).toEqual([["SessionStart", false], ["SessionStart", true]]);
     expect(c[0]).toMatchObject({ harness: "pi", harnessEnv: "pi", projectDir: null, input: { hook_event_name: "SessionStart", source: "clear", session_id: "s1", transcript_path: "/w/s1.jsonl", cwd: "/w/repo" } });
-    expect(sent).toEqual([{ message: { customType: "dna", content: "시작 글 clear", display: false }, opts: undefined }]);
+    expect(sent).toEqual([{ message: { customType: "neuron", content: "시작 글 clear", display: false }, opts: undefined }]);
     expect(Object.keys(handlers)).not.toContain("before_provider_request");
   });
   it("사람이 말한 때: 막으면 모델에 보내지 않고 알리고, 덧붙일 글은 그 실행의 메시지로. 확장이 보낸 말은 건너뛴다", async () => {
     expect(await handlers.input!({ text: "막아", source: "interactive" }, ctx)).toEqual({ action: "handled" });
     expect(notified).toEqual(["dna: 말 막음"]);
     expect(await handlers.input!({ text: "해 줘", source: "interactive" }, ctx)).toBeUndefined();
-    expect(handlers.before_agent_start!({}, ctx)).toEqual({ message: { customType: "dna", content: "말 글", display: false } });
+    expect(handlers.before_agent_start!({}, ctx)).toEqual({ message: { customType: "neuron", content: "말 글", display: false } });
     expect(handlers.before_agent_start!({}, ctx)).toBeUndefined();
     // 앞 말("해 줘")이 떼어 부른 것(bg)이 비운 뒤에 기록에 쓰면 확장 말의 부름처럼 보인다(2026-11-26 CI public에서 한 번 깨짐): 끝나기를 기다린 뒤 비운다
     await settle();
@@ -149,7 +149,7 @@ describe("pi 확장(가짜 pi와 가짜 디스패처)", async () => {
   it("끝내기: 막으면 까닭을 더하고 한 번 더 돌게 하고, 그 다음은 stop_hook_active로 부른다", async () => {
     writeFileSync(log, "");
     const first = await handlers.agent_before_settle!({ entries: [] }, ctx);
-    expect(first).toEqual({ entries: [{ type: "custom_message", customType: "dna", content: "한 번 더", display: true }], continue: true });
+    expect(first).toEqual({ entries: [{ type: "custom_message", customType: "neuron", content: "한 번 더", display: true }], continue: true });
     expect(await handlers.agent_before_settle!({ entries: [] }, ctx)).toBeUndefined();
     await settle();
     expect(calls().filter((x) => !x.bg).map((x) => x.input.stop_hook_active)).toEqual([false, true]);

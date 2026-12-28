@@ -107,7 +107,7 @@ export function nodeTestRunner(root: string, args: readonly string[]): TestRunne
     name: "node",
     cannotShuffle: NODE_CANNOT_SHUFFLE,
     async run({ files, serial }) {
-      const dir = mkdtempSync(join(tmpdir(), "dna-tests-"));
+      const dir = mkdtempSync(join(tmpdir(), "neuron-tests-"));
       const reporter = join(dir, "reporter.mjs"), out = join(dir, "events.jsonl");
       writeFileSync(reporter, NODE_REPORTER);
       // 하나씩 차례로는 저장소의 깃발 뒤에 둔다: node는 같은 깃발이 둘이면 뒤의 것을 쓴다

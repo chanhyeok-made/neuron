@@ -100,8 +100,8 @@ export function gitFloorRepo(root: string, env: Readonly<Record<string, string |
 
 /** 통과 기록: 일터마다 git 폴더 안의 파일 하나(커밋되지 않고, 일터를 지우면 함께 사라지는 버려도 되는 캐시) */
 export function gitFloorPasses(root: string): FloorPasses {
-  const rel = tryGit(root, ["rev-parse", "--git-path", "dna-floor-passes.json"]);
-  const file = rel ? (isAbsolute(rel) ? rel : join(root, rel)) : join(root, ".git", "dna-floor-passes.json");
+  const rel = tryGit(root, ["rev-parse", "--git-path", "neuron-floor-passes.json"]);
+  const file = rel ? (isAbsolute(rel) ? rel : join(root, rel)) : join(root, ".git", "neuron-floor-passes.json");
   const read = (): Record<string, FloorMemo> => {
     if (!existsSync(file)) return {};
     try {

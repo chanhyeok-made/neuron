@@ -9,7 +9,7 @@ import { getRetry, jsonOf } from "./http";
 const COMPARE_FILES_MAX = 300;
 
 export function githubUpstream(token?: string, api = "https://api.github.com"): ShelfUpstream {
-  const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "dna-skills-shelf", ...(token ? { authorization: `Bearer ${token}` } : {}) };
+  const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "neuron-skills-shelf", ...(token ? { authorization: `Bearer ${token}` } : {}) };
   const get = async (path: string): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> => {
     const r = await getRetry(`${api}${path}`, headers);
     if (r instanceof Error) return { ok: false, error: r.message };

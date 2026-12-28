@@ -267,7 +267,7 @@ export function holdRepoKey(sink: KeySink | null, toFile: (secret: string) => st
   return r.ok ? { kind: "sink", keyRef: r.keyRef } : { kind: "file", file: toFile(secret), sinkError: r.error };
 }
 /** 설정 키의 기본 이름(받는 쪽이 --name으로 바꾼다) */
-export const SETUP_KEY_NAME = "dna 설정 키";
+export const SETUP_KEY_NAME = "neuron 설정 키";
 /**
  * 설정 키가 따로 고를 작업 캘린더(순수, setup-key): 준 것(--work)이 있으면 그것. 없으면 init이 새 프로젝트에 할 일 줄을 쓰게 할 때(mintRepoKey와 같은 tasks 기본값)만
  * 이 자리 선언의 작업 캘린더를 쓰고, 그것도 없으면 짐작하지 않고 실패한다. 할 일 줄을 쓰지 않으면 init이 새 키에 캘린더 쓰기를 주지 않으니 설정 키도 캘린더를 고르지 않는다

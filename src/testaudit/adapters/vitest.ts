@@ -46,7 +46,7 @@ export function vitestRunner(root: string, bin: string): TestRunner {
   return {
     name: "vitest",
     async run({ seed, files, serial }) {
-      const dir = mkdtempSync(join(tmpdir(), "dna-tests-"));
+      const dir = mkdtempSync(join(tmpdir(), "neuron-tests-"));
       const out = join(dir, "report.json");
       const args = ["run", ...(files ?? []), "--reporter=json", `--outputFile=${out}`, ...(seed === undefined ? [] : ["--sequence.shuffle", `--sequence.seed=${seed}`]), ...(serial ? ["--no-file-parallelism"] : [])];
       try {

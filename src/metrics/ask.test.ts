@@ -201,7 +201,7 @@ describe("질문마다 답 짓기", () => {
 describe("MCP", () => {
   const deps = { ask: async (q: string, d: number, r?: string) => ({ ok: true, text: `${q} ${d} ${r ?? ""}`.trim() }), leak: async (x: { rule: string; cause: string | undefined }) => ({ ok: !!x.cause, text: `${x.rule} ${x.cause}` }) };
   it("처음 인사와 도구 목록", async () => {
-    expect(await handleMcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } }, deps, "0.0.0")).toMatchObject({ result: { protocolVersion: "2025-03-26", serverInfo: { name: "dna" } } });
+    expect(await handleMcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } }, deps, "0.0.0")).toMatchObject({ result: { protocolVersion: "2025-03-26", serverInfo: { name: "neuron" } } });
     expect(await handleMcp({ jsonrpc: "2.0", id: 2, method: "tools/list" }, deps, "0")).toMatchObject({ result: { tools: MCP_TOOLS } });
     expect(await handleMcp({ jsonrpc: "2.0", method: "notifications/initialized" }, deps, "0")).toBeNull();
   });

@@ -170,7 +170,7 @@ const base = (ctx) => {
   const file = (() => { try { return sm?.getSessionFile?.(); } catch { return undefined; } })();
   return { ...(id ? { session_id: id } : {}), ...(file ? { transcript_path: file } : {}), cwd: ctx?.cwd || P.cwd() };
 };
-const note = (pi, text, deliverAs) => { try { pi.sendMessage({ customType: "dna", content: text, display: false }, deliverAs ? { deliverAs } : undefined); } catch {} };
+const note = (pi, text, deliverAs) => { try { pi.sendMessage({ customType: "neuron", content: text, display: false }, deliverAs ? { deliverAs } : undefined); } catch {} };
 export default function (pi) {
   let prompt = null, again = false;
   const pre = new Map();
@@ -186,7 +186,7 @@ export default function (pi) {
       if (r.context) { if (e?.streamingBehavior) note(pi, r.context, e.streamingBehavior === "followUp" ? "followUp" : "steer"); else prompt = r.context; }
     } catch {}
   });
-  pi.on("before_agent_start", () => { if (!prompt) return; const content = prompt; prompt = null; return { message: { customType: "dna", content, display: false } }; });
+  pi.on("before_agent_start", () => { if (!prompt) return; const content = prompt; prompt = null; return { message: { customType: "neuron", content, display: false } }; });
   pi.on("tool_call", async (e, ctx) => {
     try {
       const r = await both("PreToolUse", { ...base(ctx), tool_name: e?.toolName, tool_input: piToolInputOf(e?.toolName, e?.input) });
@@ -207,7 +207,7 @@ export default function (pi) {
   pi.on("agent_before_settle", async (e, ctx) => {
     try {
       const r = await both("Stop", { ...base(ctx), stop_hook_active: again });
-      if (r.block && !e?.aborted) { again = true; return { entries: [...(Array.isArray(e?.entries) ? e.entries : []), { type: "custom_message", customType: "dna", content: r.block, display: true }], continue: true }; }
+      if (r.block && !e?.aborted) { again = true; return { entries: [...(Array.isArray(e?.entries) ? e.entries : []), { type: "custom_message", customType: "neuron", content: r.block, display: true }], continue: true }; }
       again = false;
     } catch {}
   });

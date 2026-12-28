@@ -35,7 +35,7 @@ const text = (r: { ok: boolean; text: string }) => ({ content: [{ type: "text", 
 export async function handleMcp(msg: Msg, deps: McpDeps, version: string): Promise<object | null> {
   if (msg.id === undefined || msg.id === null) return null;
   switch (msg.method) {
-    case "initialize": return reply(msg.id, { protocolVersion: msg.params?.protocolVersion ?? MCP_PROTOCOL, capabilities: { tools: {} }, serverInfo: { name: "dna", version } });
+    case "initialize": return reply(msg.id, { protocolVersion: msg.params?.protocolVersion ?? MCP_PROTOCOL, capabilities: { tools: {} }, serverInfo: { name: "neuron", version } });
     case "ping": return reply(msg.id, {});
     case "tools/list": return reply(msg.id, { tools: MCP_TOOLS });
     case "tools/call": {

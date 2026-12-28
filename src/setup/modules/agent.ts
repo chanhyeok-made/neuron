@@ -922,7 +922,7 @@ let proofTried = false, spoke = false;
 // 시작의 두 줄 잇기: 두 줄을 함께 띄우는 하네스(splitsAsync, Claude)는 기다리는 시작 훅(먼저 혼자 도는 세우기가 입구·훅 표를 지금 판으로 바꾼다)과
 // 따로 도는 시작 훅(session.started를 내는 start 등)을 같은 때에 띄운다. 따로 도는 줄이 바뀌기 전 입구로 돌아, 오래 쉰 일터를 다시 띄우면 시작 사건이 옛 판으로 나갔다.
 // 그래서 기다리는 줄이 끝나면 표시를 남기고, 따로 도는 줄은 그 표시(같은 입력·같은 자리의 지문)를 상한까지 기다린 뒤 훅 표를 읽어 띄운다(띄우는 자식은 새 입구를 읽는다)
-const startDoneFile = () => join(tmpdir(), "dna-start-done-" + createHash("sha256").update(resolve(root) + "\\n" + JSON.stringify(input)).digest("hex").slice(0, 24));
+const startDoneFile = () => join(tmpdir(), "neuron-start-done-" + createHash("sha256").update(resolve(root) + "\\n" + JSON.stringify(input)).digest("hex").slice(0, 24));
 const START_DONE_WAIT_MS = 90000; // 기다리는 시작 줄의 한도 안(세우기 60초 + 다른 시작 훅): 넘으면 기다리지 않고 띄운다(지난 모양)
 function markStartDone() { try { writeFileSync(startDoneFile(), ""); } catch {} }
 async function awaitStartDone() {

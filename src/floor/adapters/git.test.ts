@@ -86,7 +86,7 @@ describe("검사 바닥(진짜 git)", () => {
   });
 
   it("통과 기록은 커밋되지 않는 git 폴더 안에 둔다", () => {
-    expect(existsSync(join(work, ".git", "dna-floor-passes.json"))).toBe(true);
+    expect(existsSync(join(work, ".git", "neuron-floor-passes.json"))).toBe(true);
     expect(git(work, "status", "--porcelain")).not.toContain("dna-floor");
   });
 

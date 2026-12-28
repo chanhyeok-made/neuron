@@ -47,7 +47,7 @@ export function swiftTestRunner(root: string): TestRunner {
     cannotShuffle: SWIFT_CANNOT_SHUFFLE,
     // 늘 하나씩 차례로 돈다(--parallel을 쓰지 않는다): serial을 따로 보지 않는다
     async run({ files }) {
-      const dir = mkdtempSync(join(tmpdir(), "dna-tests-"));
+      const dir = mkdtempSync(join(tmpdir(), "neuron-tests-"));
       const xunit = join(dir, "xunit.xml");
       // files(모듈.클래스)면 그 클래스만: --filter는 정규식이라 점을 막는다
       const filter = files?.length ? ["--filter", files.map((f) => `^${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`).join("|")] : [];

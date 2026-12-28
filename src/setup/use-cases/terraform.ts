@@ -191,8 +191,8 @@ export function modulesWanting(c: NeuronConfig, ids: readonly string[], modules:
   return modules.filter((m) => m.enabled(c) && (m.wants?.(c).docs ?? []).some((d) => d.ids.some((id) => gone.has(id) && !d.checkOnly?.includes(id))));
 }
 /** 빠진 몫을 알리는 지시 글 한 묶음(모듈이 아니라 문이 낸다): 맨 앞에 두어 세션이 규칙 일부가 없다는 것을 먼저 본다 */
-const droppedSection = (dropped: readonly NeuronModule[], why: string): Section => ({ id: "dna-dropped", title: "빠진 몫(원천을 못 읽음)", body: `${dropped.length ? `원천을 못 읽어 이 몫을 빼고 세웠어요: ${dropped.map((m) => m.id).join(", ")}.` : "원천을 못 읽었어요(빠진 몫은 없어요)."} ${why}` });
-const noteModule = (section: Section): NeuronModule => ({ id: "dna-dropped", enabled: () => true, contribute: () => ({ setup: { sections: [section] } }) });
+const droppedSection = (dropped: readonly NeuronModule[], why: string): Section => ({ id: "neuron-dropped", title: "빠진 몫(원천을 못 읽음)", body: `${dropped.length ? `원천을 못 읽어 이 몫을 빼고 세웠어요: ${dropped.map((m) => m.id).join(", ")}.` : "원천을 못 읽었어요(빠진 몫은 없어요)."} ${why}` });
+const noteModule = (section: Section): NeuronModule => ({ id: "neuron-dropped", enabled: () => true, contribute: () => ({ setup: { sections: [section] } }) });
 /** above: 세션 폴더가 이 자리 위에 있으면 자리에서 세션 폴더까지의 상대 경로(세션 설정 6층이 준다, facts.above) */
 /**
  * 세울 때 만드는 파일 하나의 지금 글(쓰지 않는다): prepare와 같은 사실·같은 조립에서. 그 파일을 세우지 않는 선언이면 null.

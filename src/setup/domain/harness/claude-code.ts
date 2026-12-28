@@ -318,7 +318,7 @@ export const CLAUDE_CODE_PROBE = {
   ],
   // 모델 대신 받는 곳으로: Claude Code는 ANTHROPIC_BASE_URL로 요청을 보내고, 열쇠가 env에 있으면 로그인을 묻지 않는다(2.1.322에서 잼, 조정 대화 6480ba3499862d705631 차례 20).
   // 자리표 값(진짜 열쇠 아님)이라 받는 곳 밖으로 나가지 않는다
-  standIn: (url: string) => ({ ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "dna-selftest-stand-in" }),
+  standIn: (url: string) => ({ ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "neuron-selftest-stand-in" }),
 } as const;
 
 /** Claude 로그인 읽기(순수): `claude auth status`의 JSON loggedIn. 모양이 다르면 빨강(짐작하지 않는다) */

@@ -1095,7 +1095,7 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
 if (cmd === "prepare" && ownCode) {
   const cap = captured(ports.files);
   const { r } = await prepareHere(cap.files, false);
-  const dir = mkdtempSync(join(tmpdir(), "dna-prepare-preview-"));
+  const dir = mkdtempSync(join(tmpdir(), "neuron-prepare-preview-"));
   const shown: string[] = [];
   for (const [path, text] of cap.written) {
     if (text === null || isAbsolute(path) || path.split("/").includes("..")) continue;
@@ -1174,7 +1174,7 @@ if (cmd === "install-hooks") {
   const text = expected[AGENT_FILE] ?? null;
   if (text === null) stop(`이 선언은 입구(${AGENT_FILE})를 세우지 않아요: 놓을 훅이 없어요`);
   const { spawnSync } = await import("node:child_process");
-  const dir = mkdtempSync(join(tmpdir(), "dna-install-hooks-"));
+  const dir = mkdtempSync(join(tmpdir(), "neuron-install-hooks-"));
   const file = join(dir, "agent.mjs");
   writeFileSync(file, placedAgentScript(text!, root), { mode: 0o700 });
   const r = spawnSync(process.execPath, [file, INSTALL_HOOKS_MODE, ...(json ? [INSTALL_HOOKS_JSON_FLAG] : [])], { cwd: root, stdio: "inherit", env: process.env });

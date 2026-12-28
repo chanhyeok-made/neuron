@@ -244,7 +244,7 @@ function trustCodex(file, commands) {
     const req = (method, params) => new Promise((r) => { const id = ++n; wait.set(id, r); p.stdin.write(JSON.stringify({ id, method, params }) + "\\n"); });
     const listed = async () => { const r = await req("hooks/list", { cwds: [root] }); if (r.error) throw new Error(r.error.message); return (r.result?.data ?? []).flatMap((e) => e.hooks ?? []); };
     (async () => {
-      const init = await req("initialize", { clientInfo: { name: "dna", version: "1" } });
+      const init = await req("initialize", { clientInfo: { name: "neuron", version: "1" } });
       if (init.error) return end(manual(init.error.message));
       p.stdin.write(JSON.stringify({ method: "initialized" }) + "\\n");
       const first = await listed();

@@ -72,13 +72,13 @@ const xcresult = async (bundle: string, root: string, id?: string): Promise<unkn
 };
 
 export function xcodebuildTestRunner(root: string, opts: XcodebuildOptions): TestRunner {
-  const derived = join(tmpdir(), "dna-tests-xcodebuild", createHash("sha256").update(root).digest("hex").slice(0, 12));
+  const derived = join(tmpdir(), "neuron-tests-xcodebuild", createHash("sha256").update(root).digest("hex").slice(0, 12));
   return {
     name: "xcodebuild",
     cannotShuffle: SWIFT_CANNOT_SHUFFLE,
     async run({ files, serial }) {
       if (!opts.scheme) throw new Error("xcodebuild는 --scheme <이름>이 있어야 해요(꾸러미면 보통 <이름>-Package). 시뮬레이터면 --destination 'platform=iOS Simulator,name=…'도 줘요");
-      const dir = mkdtempSync(join(tmpdir(), "dna-tests-"));
+      const dir = mkdtempSync(join(tmpdir(), "neuron-tests-"));
       const bundle = join(dir, "r.xcresult");
       try {
         const { code, out, err } = await runTool("xcodebuild", [
