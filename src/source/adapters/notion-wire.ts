@@ -25,7 +25,7 @@ export function notionStore(at: WireAt, waitMs: number): DocStore {
   type Page = { id: string; archived?: boolean; in_trash?: boolean; properties?: Record<string, Prop> };
   type Block = { id: string; type: string; archived?: boolean; in_trash?: boolean; created_time?: string; child_database?: { title?: string }; child_page?: { title?: string }; paragraph?: { rich_text?: Rich[] } };
   type Listed<T> = { results: T[]; has_more?: boolean; next_cursor?: string | null };
-  const m = /^(https?:\/\/[^/?#]+)\/v1\/pages\/([0-9a-f]{32})$/.exec(at.where);
+  const m = /^(https?:\/\/[^?#]+)\/v1\/pages\/([0-9a-f]{32})$/.exec(at.where);
   if (!m) throw { wire: { error: "Notion 원천 자리는 <API>/v1/pages/<쪽 id 32자>예요: " + at.where, unreached: true } };
   const api = m[1] + "/v1", root = m[2]!;
   const wait = waitMs > 0 ? waitMs : 30_000;

@@ -20,12 +20,12 @@ const HEX32 = /[0-9a-fA-F]{32}/;
 
 /**
  * 적은 자리 → API 주소(못 읽으면 null): 쪽 id(32자, 줄표가 있어도), Notion 쪽 주소(https://www.notion.so/…-<id>), API 주소(<API>/v1/pages/<id>).
- * API 주소의 앞(호스트)은 적은 그대로 둔다: 시험의 가짜 Notion이 같은 길로 선다. 바깥에서 받은 선언은 trustProblems가 호스트를 본다
+ * API 주소의 앞(호스트와 앞 길)은 적은 그대로 둔다: 시험의 가짜 Notion과 자리의 열쇠 창구(http://127.0.0.1:<포트>/o/<이름>)가 같은 길로 선다. 바깥에서 받은 선언은 trustProblems가 호스트를 본다
  */
 export function notionOriginOf(text: string): string | null {
   const t = text.trim();
   const id = (s: string) => HEX32.exec(s.replace(/-/g, ""))?.[0]?.toLowerCase() ?? null;
-  const api = /^(https?:\/\/[^/?#]+)\/v1\/pages\/([0-9a-fA-F-]{32,36})\/?$/.exec(t);
+  const api = /^(https?:\/\/[^?#]+)\/v1\/pages\/([0-9a-fA-F-]{32,36})\/?$/.exec(t);
   if (api) { const p = id(api[2]!); return p ? `${api[1]}/v1/pages/${p}` : null; }
   if (/^[0-9a-fA-F-]{32,36}$/.test(t)) { const p = id(t); return p ? `${NOTION_API}/v1/pages/${p}` : null; }
   const page = /^https:\/\/(?:www\.)?notion\.(?:so|site)\/([^?#]*)/.exec(t);

@@ -176,10 +176,24 @@ describe("Notion 원천(가짜 Notion)", () => {
     const id = "41ef4a0251a88019b13ae8e637f28b25";
     for (const t of [id, "41ef4a02-51a8-8019-b13a-e8e637f28b25", `https://www.notion.so/dna-${id}`, `https://www.notion.so/team/dna-${id}?v=1`, `https://api.notion.com/v1/pages/${id}`]) expect(notionOriginOf(t)).toBe(`https://api.notion.com/v1/pages/${id}`);
     expect(notionOriginOf("https://example.com/x")).toBeNull();
+    expect(notionOriginOf(`http://127.0.0.1:9/o/dna-notion-origin/v1/pages/${id}`)).toBe(`http://127.0.0.1:9/o/dna-notion-origin/v1/pages/${id}`);
     expect(NOTION_KIND.resolve({ origin: id })).toEqual({ ok: true, source: { kind: "notion", origin: `https://api.notion.com/v1/pages/${id}`, keyEnv: "DNA_NOTION_KEY" } });
     expect(NOTION_KIND.resolve({ origin: "x", page: 1 })).toMatchObject({ ok: false });
     expect(NOTION_KIND.trustProblems({ origin: id }, "s")).toEqual([]);
     expect(NOTION_KIND.trustProblems({ origin: `${base}/v1/pages/${id}` }, "s")).toHaveLength(1);
+  });
+
+  it("자리의 열쇠 창구처럼 앞 길이 붙은 주소로도 닿는다", async () => {
+    const paths: string[] = [];
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (u: string, init: RequestInit) => { paths.push(new URL(u).pathname); return real(u.replace("/o/desk", ""), init); });
+    try {
+      const at = { origin: `${base}/o/desk/v1/pages/${fake.root()}`, key: KEY };
+      const top = await send(at, { op: "addDoc", parent: null, title: "집", body: "글" });
+      expect(((await send(at, { op: "doc", ref: (top.json as { id: string }).id })).json as { body: string }).body).toBe("글");
+      expect(paths.length).toBeGreaterThan(0);
+      expect(paths.every((p) => p.startsWith("/o/desk/v1/"))).toBe(true);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("장부의 행은 칸 2000자 조각으로 긴 글도 그대로 돌아오고, 20만 자를 넘으면 쓰지 않고 실패한다", async () => {
