@@ -49,12 +49,11 @@ describe("takeNewEnvNames", () => {
   });
 
   // 새 환경 변수 이름(DNA_*)을 더하고 목록에 빠뜨리면 바깥이 새 이름으로 준 값을 조용히 못 읽는다
-  it("src의 환경 변수 이름 상수(…_ENV = \"DNA_…\")는 모두 목록에 있다(Actions 비밀은 3단계에서 따로)", () => {
-    const apart = new Set(["DNA_APP_ID", "DNA_APP_KEY"]);
+  it("src의 환경 변수 이름 상수(…_ENV = \"DNA_…\")는 모두 목록에 있다", () => {
     const files = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : /\.ts$/.test(n) && !/\.test\.ts$/.test(n) ? [p] : []; });
     const named = new Set<string>();
     for (const f of files(join(__dirname, ".."))) for (const m of readFileSync(f, "utf8").matchAll(/(?:_ENV\s*=|binEnv:|Env:)\s*"(DNA_[A-Z0-9_]+)"|env(?:\.|\[")(DNA_[A-Z0-9_]+)/g)) named.add(m[1] ?? m[2]!);
-    const missing = [...named].filter((n) => !apart.has(n) && !(RENAMED_ENV as readonly string[]).includes(n));
+    const missing = [...named].filter((n) => !(RENAMED_ENV as readonly string[]).includes(n));
     expect(missing).toEqual([]);
   });
 });

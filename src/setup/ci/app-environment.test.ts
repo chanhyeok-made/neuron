@@ -7,7 +7,7 @@ import { jobsReadingAppKeyOutsideEnvironment } from "./app-environment";
 
 describe("App 열쇠는 App 환경에서만", () => {
   it("판정: 환경 없이 열쇠를 읽는 일만 잡는다(주석은 보지 않는다)", () => {
-    const yml = ["jobs:", "  a:", "    environment: dna-app", "    steps:", "      - with: { k: ${{ secrets.DNA_APP_KEY }} }", "  b:", "    steps:", "      # secrets.DNA_APP_KEY", "  c:", "    steps:", "          private-key: ${{ secrets.DNA_APP_KEY }}", ""].join("\n");
+    const yml = ["jobs:", "  a:", "    environment: neuron-app", "    steps:", "      - with: { k: ${{ secrets.NEURON_APP_KEY }} }", "  b:", "    steps:", "      # secrets.NEURON_APP_KEY", "  c:", "    steps:", "          private-key: ${{ secrets.NEURON_APP_KEY }}", ""].join("\n");
     expect(jobsReadingAppKeyOutsideEnvironment(yml)).toEqual(["c"]);
   });
 });

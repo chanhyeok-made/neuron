@@ -8,7 +8,7 @@
     "readVault": "dna-npm-read"
   },
   "repo": "example-org/example-dna",
-  "app": { "name": "example-dna-update", "id": "1000", "actor": 1000, "keyVault": "dna-app-key", "environment": "dna-app" },
+  "app": { "name": "example-dna-update", "id": "1000", "actor": 1000, "keyVault": "dna-app-key", "environment": "neuron-app" },
   "ways": [
     "보기 조직이 고른 일하는 법 한 줄이에요.",
     "이 저장소에서 올린 내 PR은 CI가 초록이고 충돌이 없으면 내가 합쳐요."

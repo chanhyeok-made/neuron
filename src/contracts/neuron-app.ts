@@ -1,6 +1,6 @@
 /**
  * 계약: 이 조직의 GitHub App의 사실. 예전에는 저장소마다 새 판 받기 PR을 열었고(2026-12-26에 걷음), 지금은 틀 저장소 자신의 일(손 합치기·제품 표 사본)이 쓴다. 값의 정본은 조직 값(contracts/org.json app)이고, 키의 원본은 금고 항목 하나다.
- * 그 일들은 환경 dna-app의 비밀 DNA_APP_ID·DNA_APP_KEY로 이 App의 토큰을 받는다. neuron secrets가 번호는 여기서, 키는 금고 사본(환경 변수)에서 넣는다.
+ * 그 일들은 환경 neuron-app의 비밀 NEURON_APP_ID·NEURON_APP_KEY로 이 App의 토큰을 받는다. neuron secrets가 번호는 여기서, 키는 금고 사본(환경 변수)에서 넣는다.
  * 2026-11-13 한 소비 저장소의 첫 CI: 이 둘의 원본이 어디에도 적혀 있지 않아 아무도 새 저장소에 넣지 못했다(전화 대화 76aa98e0f16502fb01e9)
  * actor: 이 App이 미는 GitHub 주체(조직 값 app.name 뒤에 [bot])의 id
  * (2026-11-14 `gh api users/<app.name>%5Bbot%5D`로 확인, 대화 e0bde31f4249057fceb7)
@@ -13,6 +13,6 @@ export type NeuronApp = { readonly id: string; readonly keyVault: string; readon
 /** 이 조직의 App. 조직 값에 app이 없으면 null */
 export const NEURON_APP: NeuronApp | null = ORG.app ? { id: ORG.app.id, keyVault: ORG.app.keyVault, actor: ORG.app.actor, environment: ORG.app.environment } : null;
 /** CI 비밀 가운데 비밀이 아닌 정해진 값: neuron secrets가 환경 변수 없이 넣는다 */
-export const CI_FIXED_SECRETS: Readonly<Record<string, string>> = NEURON_APP ? { DNA_APP_ID: NEURON_APP.id } : {};
+export const CI_FIXED_SECRETS: Readonly<Record<string, string>> = NEURON_APP ? { NEURON_APP_ID: NEURON_APP.id } : {};
 /** 저장소 비밀이 아니라 GitHub 환경(기본 가지만 받는)에 두는 CI 비밀: 이름 → 환경. neuron secrets가 이 자리에 넣고, 이 비밀을 읽는 일은 그 환경을 선언한다 */
-export const ENVIRONMENT_SECRETS: Readonly<Record<string, string>> = NEURON_APP ? { DNA_APP_ID: NEURON_APP.environment, DNA_APP_KEY: NEURON_APP.environment } : {};
+export const ENVIRONMENT_SECRETS: Readonly<Record<string, string>> = NEURON_APP ? { NEURON_APP_ID: NEURON_APP.environment, NEURON_APP_KEY: NEURON_APP.environment } : {};

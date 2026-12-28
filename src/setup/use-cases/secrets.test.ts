@@ -37,8 +37,8 @@ function gh(have: string[], failSet = false, envs: Record<string, { secrets: str
 describe("dna secrets", () => {
   it("없는 비밀만 환경 변수 값으로 넣고(표준 입력), 있는 것은 두고, 값이 없는 것은 알린다", async () => {
     const g = gh(["DNA_GIT_TOKEN"]);
-    const r = await putSecrets(g.shell, "o/r", ["DOCS_KEY", "DNA_GIT_TOKEN", "DNA_APP_KEY"], { DOCS_KEY: "k", DNA_GIT_TOKEN: "t" });
-    expect(r).toMatchObject({ ok: true, set: ["DOCS_KEY"], kept: ["DNA_GIT_TOKEN"], missing: ["DNA_APP_KEY"] });
+    const r = await putSecrets(g.shell, "o/r", ["DOCS_KEY", "DNA_GIT_TOKEN", "NEURON_APP_KEY"], { DOCS_KEY: "k", DNA_GIT_TOKEN: "t" });
+    expect(r).toMatchObject({ ok: true, set: ["DOCS_KEY"], kept: ["DNA_GIT_TOKEN"], missing: ["NEURON_APP_KEY"] });
     const sets = g.calls.filter((c) => c.args[1] === "set");
     expect(sets).toEqual([{ args: ["secret", "set", "DOCS_KEY", "--repo", "o/r"], input: "k" }]);
     // 값은 명령 줄에 실리지 않는다
@@ -46,35 +46,35 @@ describe("dna secrets", () => {
   });
   it("App 번호는 비밀이 아니라 dna가 정본을 쥐고, 환경 변수 없이 넣는다", async () => {
     const g = gh([]);
-    expect(await putSecrets(g.shell, "o/r", ["DNA_APP_ID"], {})).toMatchObject({ set: ["DNA_APP_ID"], missing: [] });
+    expect(await putSecrets(g.shell, "o/r", ["NEURON_APP_ID"], {})).toMatchObject({ set: ["NEURON_APP_ID"], missing: [] });
     expect(g.calls.find((c) => c.args[1] === "set")?.input).toBe(NEURON_APP!.id);
   });
-  it("App 비밀은 저장소 비밀이 아니라 환경 dna-app에 넣고, 넣기 전에 환경을 만들어 기본 가지 하나로 묶는다", async () => {
+  it("App 비밀은 저장소 비밀이 아니라 환경 neuron-app에 넣고, 넣기 전에 환경을 만들어 기본 가지 하나로 묶는다", async () => {
     const g = gh([]);
-    const r = await putSecrets(g.shell, "o/r", ["DNA_APP_ID", "DNA_APP_KEY", "X"], { DNA_APP_KEY: "pem", X: "v" });
-    expect(r).toMatchObject({ ok: true, set: ["DNA_APP_ID", "DNA_APP_KEY", "X"], missing: [], environments: [{ name: NEURON_APP!.environment, branch: "main", bound: true, others: [] }] });
+    const r = await putSecrets(g.shell, "o/r", ["NEURON_APP_ID", "NEURON_APP_KEY", "X"], { NEURON_APP_KEY: "pem", X: "v" });
+    expect(r).toMatchObject({ ok: true, set: ["NEURON_APP_ID", "NEURON_APP_KEY", "X"], missing: [], environments: [{ name: NEURON_APP!.environment, branch: "main", bound: true, others: [] }] });
     const at = (pred: (c: Call) => boolean) => g.calls.findIndex(pred);
     const put = at((c) => c.args.includes("PUT"));
     expect(JSON.parse(g.calls[put]!.input!)).toEqual({ deployment_branch_policy: { protected_branches: false, custom_branch_policies: true } });
     const branch = at((c) => c.args.includes("POST"));
-    expect(g.calls[branch]!.args).toEqual(["api", "-X", "POST", "repos/o/r/environments/dna-app/deployment-branch-policies", "-f", "name=main", "-f", "type=branch"]);
-    const key = at((c) => c.args[2] === "DNA_APP_KEY");
-    expect(g.calls[key]).toEqual({ args: ["secret", "set", "DNA_APP_KEY", "--repo", "o/r", "--env", "dna-app"], input: "pem" });
+    expect(g.calls[branch]!.args).toEqual(["api", "-X", "POST", "repos/o/r/environments/neuron-app/deployment-branch-policies", "-f", "name=main", "-f", "type=branch"]);
+    const key = at((c) => c.args[2] === "NEURON_APP_KEY");
+    expect(g.calls[key]).toEqual({ args: ["secret", "set", "NEURON_APP_KEY", "--repo", "o/r", "--env", "neuron-app"], input: "pem" });
     expect(put).toBeLessThan(branch);
     expect(branch).toBeLessThan(key);
     expect(g.calls.find((c) => c.args[2] === "X")?.args).toEqual(["secret", "set", "X", "--repo", "o/r"]);
   });
   it("이미 묶인 환경은 건드리지 않고, 기본 가지 밖의 가지 규칙은 지우지 않고 알린다", async () => {
-    const ok = gh([], false, { "dna-app": { secrets: ["DNA_APP_ID", "DNA_APP_KEY"], custom: true, branches: ["main"] } });
-    const r = await putSecrets(ok.shell, "o/r", ["DNA_APP_ID", "DNA_APP_KEY"], {});
-    expect(r).toMatchObject({ ok: true, set: [], kept: ["DNA_APP_ID", "DNA_APP_KEY"], environments: [{ bound: false, others: [] }] });
+    const ok = gh([], false, { "neuron-app": { secrets: ["NEURON_APP_ID", "NEURON_APP_KEY"], custom: true, branches: ["main"] } });
+    const r = await putSecrets(ok.shell, "o/r", ["NEURON_APP_ID", "NEURON_APP_KEY"], {});
+    expect(r).toMatchObject({ ok: true, set: [], kept: ["NEURON_APP_ID", "NEURON_APP_KEY"], environments: [{ bound: false, others: [] }] });
     expect(ok.calls.some((c) => c.args.includes("PUT") || c.args.includes("POST"))).toBe(false);
-    const wide = await putSecrets(gh([], false, { "dna-app": { secrets: [], custom: true, branches: ["main", "dev"] } }).shell, "o/r", ["DNA_APP_ID"], {});
+    const wide = await putSecrets(gh([], false, { "neuron-app": { secrets: [], custom: true, branches: ["main", "dev"] } }).shell, "o/r", ["NEURON_APP_ID"], {});
     expect(wide.ok && secretsIncomplete(wide)).toBe(true);
     expect(wide.ok && secretsLine("o/r", wide)).toContain("가지 규칙 dev");
     // 가지 규칙 없이 열린 환경(모든 가지가 연다)은 묶는다
-    const open = gh([], false, { "dna-app": { secrets: [], custom: false, branches: [] } });
-    expect(await putSecrets(open.shell, "o/r", ["DNA_APP_ID"], {})).toMatchObject({ environments: [{ bound: true }] });
+    const open = gh([], false, { "neuron-app": { secrets: [], custom: false, branches: [] } });
+    expect(await putSecrets(open.shell, "o/r", ["NEURON_APP_ID"], {})).toMatchObject({ environments: [{ bound: true }] });
   });
   it("--force면 있는 것도 바꾼다", async () => {
     const g = gh(["DNA_GIT_TOKEN"]);

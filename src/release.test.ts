@@ -46,7 +46,7 @@ describe("따로 내는 꾸러미", () => {
   });
 
   it("내보내는 경로는 조직 값(contracts/org·org.json)에 닿지 않는다: 어느 조직이 받아도 같은 코드가 같게 돈다(조정 대화 fe13082b699a76347238 차례 11)", () => {
-    const ORG_FILES = /^src\/contracts\/(org|org-shape|org-given|dna-app|receivers)\.ts$|org\.json$/;
+    const ORG_FILES = /^src\/contracts\/(org|org-shape|org-given|neuron-app|receivers)\.ts$|org\.json$/;
     for (const id of Object.keys(SUBPACKAGES) as (keyof typeof SUBPACKAGES)[]) {
       const p = SUBPACKAGES[id];
       for (const [path, entry] of Object.entries({ ...Object.assign({}, ...p.with.map((w) => SUBPACKAGES[w].exports)), ...p.exports } as Record<string, string>)) {
