@@ -9,7 +9,7 @@ import { sameUnstamped, stampText } from "./setup/domain/stamp";
 import { PART_LABELS, approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronPrimaryFor, sourceBlocked, useSourceBlocked, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
-import { DOOR_SLOT, ORG, ORG_ENV } from "./contracts/org";
+import { DOOR_SLOT, ORG, ORG_SHOWN } from "./contracts/org";
 import { copiesRootOr, ORG_FILE } from "./contracts/org-shape";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -124,7 +124,7 @@ import { PRODUCT } from "./contracts/neuron-package";
 // (2026-11-19 DNA_ORG를 주고 src/cli.ts를 바로 불러 조직 원천에 시험 프로젝트를 세움, 대화 76bf7680a066959c2b71)
 // @intent principle:meta.check-over-memory@2 principle:data.fail-loudly@1
 if (!(globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_SLOT)]) {
-  console.error(`${PRODUCT} 명령은 문으로 불러요: \`node bin/neuron.mjs <명령>\`(이식한 저장소는 \`${NEURON_CLI}\`). src/cli.ts를 바로 부르면 조직 값(${ORG_ENV}·${ORG_FILE})을 읽지 않고 꾸러미 조직으로 돌아요.`);
+  console.error(`${PRODUCT} 명령은 문으로 불러요: \`node bin/neuron.mjs <명령>\`(이식한 저장소는 \`${NEURON_CLI}\`). src/cli.ts를 바로 부르면 조직 값(${ORG_SHOWN}·${ORG_FILE})을 읽지 않고 꾸러미 조직으로 돌아요.`);
   process.exit(2);
 }
 // 클라우드 세션의 네트워크 시크릿은 세션 프록시(HTTPS_PROXY)를 거친 요청에만 붙는데 node의 fetch는 그 변수를 보지 않는다.

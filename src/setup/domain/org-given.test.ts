@@ -19,13 +19,13 @@ describe("orgBoot", () => {
   });
   it("DNA_ORG의 JSON 글을 통째로 쓴다", () => {
     const r = orgBoot({ DNA_ORG: JSON.stringify(other()) }, none, none, raw);
-    expect(r).toMatchObject({ kind: "given", given: { from: "DNA_ORG(JSON 글)", value: { name: "acme", registry: { scope: "@acme" } } } });
+    expect(r).toMatchObject({ kind: "given", given: { from: "NEURON_ORG(JSON 글)", value: { name: "acme", registry: { scope: "@acme" } } } });
   });
   it("DNA_ORG의 경로는 그 파일을 읽고, .neuron/org.json보다 먼저다", () => {
     const seen: string[] = [];
     const r = orgBoot({ DNA_ORG: "org/acme.json" }, (p) => { seen.push(p); return JSON.stringify(other()); }, () => JSON.stringify(other()), raw);
     expect(seen).toEqual(["org/acme.json"]);
-    expect(r).toMatchObject({ kind: "given", given: { from: "DNA_ORG(org/acme.json)" } });
+    expect(r).toMatchObject({ kind: "given", given: { from: "NEURON_ORG(org/acme.json)" } });
   });
   it("DNA_ORG가 없으면 루트의 .neuron/org.json", () => {
     expect(orgBoot({}, none, () => JSON.stringify(other()), raw)).toMatchObject({ kind: "given", given: { from: ".neuron/org.json", value: { name: "acme" } } });
@@ -68,8 +68,8 @@ describe("orgBoot", () => {
     it("사본 없이 선 자리(꾸러미 값의 조직)에 다른 DNA_ORG면 멈춘다", () => {
       const r = orgBoot({ DNA_ORG: acme }, none, none, raw, () => true);
       expect(r.kind).toBe("bad");
-      expect(r.kind === "bad" && r.message).toContain(`이 자리의 조직 값과 DNA_ORG가 달라요(다른 칸: name, registry).\n- 이 자리: ${raw.name}(neuron 꾸러미 값)\n- 받은 값: acme(DNA_ORG(JSON 글))`);
-      expect(r.kind === "bad" && r.message).toContain("DNA_ORG_CHANGE=1");
+      expect(r.kind === "bad" && r.message).toContain(`이 자리의 조직 값과 NEURON_ORG가 달라요(다른 칸: name, registry).\n- 이 자리: ${raw.name}(neuron 꾸러미 값)\n- 받은 값: acme(NEURON_ORG(JSON 글))`);
+      expect(r.kind === "bad" && r.message).toContain("NEURON_ORG_CHANGE=1");
     });
     it("사본과 다른 DNA_ORG면 멈추고, 같으면 돈다(칸 차례는 따지지 않는다)", () => {
       const ours = JSON.stringify(raw);

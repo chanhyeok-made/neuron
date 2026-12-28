@@ -26,7 +26,7 @@ describe("문에서 조직 값 보기", () => {
     const r = run(cwd, { DNA_ORG: "acme.json" });
     expect(r.status).toBe(1);
     expect(r.stdout).toBe("");
-    expect(r.stderr).toContain("neuron 조직 값(DNA_ORG(acme.json))이 틀렸어요:\n- people가 없거나 모양이 틀렸어요");
+    expect(r.stderr).toContain("neuron 조직 값(NEURON_ORG(acme.json))이 틀렸어요:\n- people가 없거나 모양이 틀렸어요");
     expect(r.stderr).not.toMatch(/\n\s+at /);
   }, 60_000);
   it("틀린 .neuron/org.json도 같다", () => {

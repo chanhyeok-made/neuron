@@ -8,7 +8,7 @@ neuron은 원칙·규칙(의도)을 원천 한 곳에 두고, 저장소마다 �
 
 싱크는 재기를 받는 곳이에요. 조직 값의 `metrics`(`host`·`key`)나, 재기 어댑터가 읽는 환경 변수(그 어댑터의 `env` 칸이 이름을 정해요)로 줘요. 주지 않으면 세션 사건을 쌓지도 보내지도 않아요. 싱크 말고 네트워크에 닿는 곳은 아래 다섯이고, 모두 받은 사람이 준 자리예요. neuron을 만든 쪽에게 가는 것은 하나도 없어요.
 
-- 조직 값에 `registry`를 주면, 명령마다 `npm exec`로 그 레지스트리에서 neuron 꾸러미를 받아요. `registry`가 없으면 받지 않고 `DNA_PACKAGE_DIR`로 준 폴더를 써요.
+- 조직 값에 `registry`를 주면, 명령마다 `npm exec`로 그 레지스트리에서 neuron 꾸러미를 받아요. `registry`가 없으면 받지 않고 `NEURON_PACKAGE_DIR`로 준 폴더를 써요.
 - neuron이 `node_modules`에 깔린 저장소에서는 세션을 열 때마다 `git fetch`로 그 저장소 자신의 origin을 봐요. 깔린 neuron이 origin의 것보다 뒤졌는지 보려는 것이에요.
 - 선언한 원천이 원격 원천이면 그 원천으로 가요. 파일 원천은 네트워크에 닿지 않아요.
 - 조직 값에 `phone`을 주고 띄우는 쪽이 그 전화망의 환경 변수를 주면, 세션을 끝낼 때 사람 글을 보는 훅이 그 전화망에서 대화를 읽어요.
@@ -31,15 +31,15 @@ npx <꾸러미> start acme
 
 ### 받은 트리로(네트워크 없이)
 
-이 트리를 받아 설치한 폴더를 `DNA_PACKAGE_DIR`로 주면 같은 명령이 네트워크 없이 돌아요(조직 값에 레지스트리를 넣지 않고 그 폴더를 써요).
+이 트리를 받아 설치한 폴더를 `NEURON_PACKAGE_DIR`로 주면 같은 명령이 네트워크 없이 돌아요(조직 값에 레지스트리를 넣지 않고 그 폴더를 써요).
 
 ```sh
 git clone <이 저장소 주소> dna
 (cd dna && npm ci)
-export DNA_PACKAGE_DIR="$PWD/dna"
+export NEURON_PACKAGE_DIR="$PWD/dna"
 ```
 
-아래 길은 `DNA_PACKAGE_DIR`가 받은 폴더(절대 경로)를 가리키는 셸에서 차례로 돌려요.
+아래 길은 `NEURON_PACKAGE_DIR`가 받은 폴더(절대 경로)를 가리키는 셸에서 차례로 돌려요.
 
 <!-- 따라 하기 시험: 시작 -->
 ```sh
@@ -47,16 +47,16 @@ export DNA_PACKAGE_DIR="$PWD/dna"
 mkdir -p acme/app && cd acme/app && git init -q
 
 # 2. 집(~/.neuron/acme)·조직 값 파일·이 저장소의 프로젝트를 한 명령으로
-node "$DNA_PACKAGE_DIR/bin/neuron.mjs" start acme
+node "$NEURON_PACKAGE_DIR/bin/neuron.mjs" start acme
 
 # 3. 첫 세션: 하네스가 세션을 열 때 부르는 시작 훅을 손으로 돌려 세션에 실릴 글을 봐요
 node .neuron/agent.mjs boot
 ```
 <!-- 따라 하기 시험: 끝 -->
 
-세션을 띄우는 쪽(세션 생성기)이 세션 설정(`DNA_SESSION_CONFIG`)을 주면, `start`가 낸 `프로젝트 id: …` 줄의 값을 `projectId`로 주고 조직 값 파일 경로를 `DNA_ORG`로 줘요. 파일 원천처럼 키가 없는 원천은 이 값으로만 프로젝트를 골라요. `start --json`은 같은 값을 JSON 한 줄(`org`·`source`·`project.dir`·`project.id`)로 내요.
+세션을 띄우는 쪽(세션 생성기)이 세션 설정(`DNA_SESSION_CONFIG`)을 주면, `start`가 낸 `프로젝트 id: …` 줄의 값을 `projectId`로 주고 조직 값 파일 경로를 `NEURON_ORG`로 줘요. 파일 원천처럼 키가 없는 원천은 이 값으로만 프로젝트를 골라요. `start --json`은 같은 값을 JSON 한 줄(`org`·`source`·`project.dir`·`project.id`)로 내요.
 
-**나눠 세우기:** `start`는 `home new <이름> --source '<원천 선언 JSON>' --json`(집), 그 답의 `home`을 넣은 조직 값 파일, `DNA_ORG=<파일> init`(프로젝트)을 잇기만 해요. 집을 다른 원천에 세우거나 조직 값을 손으로 짜려면 이 셋을 따로 불러요.
+**나눠 세우기:** `start`는 `home new <이름> --source '<원천 선언 JSON>' --json`(집), 그 답의 `home`을 넣은 조직 값 파일, `NEURON_ORG=<파일> init`(프로젝트)을 잇기만 해요. 집을 다른 원천에 세우거나 조직 값을 손으로 짜려면 이 셋을 따로 불러요.
 
 **neuron 조직으로 옮기기:** `start`로 세운 자리는 같은 id 그대로 neuron 조직에 들여요. 파일 집과 프로젝트 id는 그대로 두니 언제든 돌아갈 수 있어요.
 
@@ -69,12 +69,12 @@ node .neuron/agent.mjs boot
 
 ## 조직 값
 
-조직 값은 neuron이 어느 조직으로 도는지 정하는 JSON 파일이에요. `DNA_ORG`에 그 파일의 경로(또는 JSON 글)를 주고, `init`이 저장소의 `.neuron/org.json`에 사본을 남겨요. 사본이 생긴 뒤에는 `DNA_ORG` 없이도 그 조직으로 돌아요.
+조직 값은 neuron이 어느 조직으로 도는지 정하는 JSON 파일이에요. `NEURON_ORG`에 그 파일의 경로(또는 JSON 글)를 주고, `init`이 저장소의 `.neuron/org.json`에 사본을 남겨요. 사본이 생긴 뒤에는 `NEURON_ORG` 없이도 그 조직으로 돌아요.
 
 - 꼭 있어야 하는 칸은 셋이에요: `name`(조직 이름), `people`(`approver` 허락하는 사람, `coordinator` 조정), `home`(`home new`의 답).
 - 나머지 칸(`registry`, `repo`, `app`, `ways`, `phone`, `metrics`, `standIn`, `macDesk`, `harnesses`)은 쓸 때만 둬요. 칸의 모양은 `src/contracts/org-shape.ts`가 한 곳이에요. 틀리면 neuron이 어디서 온 값의 어느 칸인지 짚어 멈춰요.
 - 조직 값을 아직 주지 않았으면 `home new`만 돌고, 다른 명령은 조직 값을 달라고 멈춰요.
-- 집을 neuron 조직에 세울 때는 `home` 칸을 칸째 뺀 초안(`name`·`people`·`neuron`의 `url`·`aud`·`org`)을 `DNA_ORG`로 줘요. 초안으로도 `home new`만 돌아요(자세한 것은 저장소 README의 "dna 집 세우기").
+- 집을 neuron 조직에 세울 때는 `home` 칸을 칸째 뺀 초안(`name`·`people`·`neuron`의 `url`·`aud`·`org`)을 `NEURON_ORG`로 줘요. 초안으로도 `home new`만 돌아요(자세한 것은 저장소 README의 "dna 집 세우기").
 
 ## 어느 문으로 도나
 

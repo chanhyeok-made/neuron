@@ -8,7 +8,7 @@
  * 부탁: 조정 전화 대화 fe13082b699a76347238 차례 1(회사 구축 "나"). 사람 허락: 대화 46bb7a577d098631af8f 차례 1("설정에 따라 다 가능한 구조로")
  * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 principle:meta.one-source@3
  */
-import { isOrgDraft, type Org, ORG_CHANGE_ENV, ORG_ENV, ORG_FILE, type OrgDraft, orgDraftProblems, type OrgGiven, orgProblems } from "../../contracts/org-shape";
+import { isOrgDraft, type Org, ORG_CHANGE_ENV, ORG_CHANGE_SHOWN, ORG_ENV, ORG_FILE, ORG_SHOWN, type OrgDraft, orgDraftProblems, type OrgGiven, orgProblems } from "../../contracts/org-shape";
 import { resolveSource, type SourceKinds } from "./source-config";
 import { PRODUCT } from "../../contracts/neuron-package";
 
@@ -33,7 +33,7 @@ export function orgValueProblems(x: unknown, kinds: SourceKinds): string[] {
 }
 
 const badOf = (from: string, problems: readonly string[]) =>
-  `${PRODUCT} 조직 값(${from})이 틀렸어요:\n${problems.map((p) => `- ${p}`).join("\n")}\n값의 칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절에 있어요. 값을 주지 않으려면 ${ORG_ENV}를 비우고 ${ORG_FILE} 파일을 지워요.`;
+  `${PRODUCT} 조직 값(${from})이 틀렸어요:\n${problems.map((p) => `- ${p}`).join("\n")}\n값의 칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절에 있어요. 값을 주지 않으려면 ${ORG_SHOWN}(옛 이름 ${ORG_ENV}도)를 비우고 ${ORG_FILE} 파일을 지워요.`;
 
 /** 같은 값인가(순수): 칸 차례와 상관없이 본다 */
 function canon(x: unknown): unknown {
@@ -82,9 +82,9 @@ export function orgBoot(env: Readonly<Record<string, string | undefined>>, readP
     return r.ok ? { kind: "given", given: { value: r.value, from: ORG_FILE } } : r.boot;
   }
   const inline = v.startsWith("{");
-  const from = inline ? `${ORG_ENV}(JSON 글)` : `${ORG_ENV}(${v})`;
+  const from = inline ? `${ORG_SHOWN}(JSON 글)` : `${ORG_SHOWN}(${v})`;
   const text = inline ? v : readPath(v);
-  if (text === null) return { kind: "bad", message: badOf(from, [`${ORG_ENV}가 가리키는 ${v} 파일이 없어요(지금 폴더 기준 경로나 절대 경로)`]) };
+  if (text === null) return { kind: "bad", message: badOf(from, [`${ORG_SHOWN}가 가리키는 ${v} 파일이 없어요(지금 폴더 기준 경로나 절대 경로)`]) };
   // 초안(home 없이 neuron 조직만): 집을 세우기 전의 값이라 서 있는 조직과 견주지 않는다(home new는 저장소에 쓰지 않는다)
   const draft = ((): OrgBoot | null => {
     let value: unknown;
@@ -102,7 +102,7 @@ export function orgBoot(env: Readonly<Record<string, string | undefined>>, readP
     if (now && !same(now.value, r.value)) {
       const keys = orgProblems(now.value).length ? [] : differ(now.value as Org, r.value);
       const name = (now.value as { name?: unknown } | null)?.name;
-      return { kind: "bad", message: `이 자리의 조직 값과 ${ORG_ENV}가 달라요${keys.length ? `(다른 칸: ${keys.join(", ")})` : ""}.\n- 이 자리: ${typeof name === "string" ? name : "?"}(${now.from})\n- 받은 값: ${r.value.name}(${from})\n셸에 남은 ${ORG_ENV}면 비워요(이 자리의 값으로 돌아요). 이 자리의 조직 값을 바꾸려는 것이면 ${ORG_CHANGE_ENV}=1을 함께 줘요(apply가 ${ORG_FILE} 사본을 새 값으로 써요).` };
+      return { kind: "bad", message: `이 자리의 조직 값과 ${ORG_SHOWN}가 달라요${keys.length ? `(다른 칸: ${keys.join(", ")})` : ""}.\n- 이 자리: ${typeof name === "string" ? name : "?"}(${now.from})\n- 받은 값: ${r.value.name}(${from})\n셸에 남은 ${ORG_SHOWN}(옛 이름 ${ORG_ENV}도)면 비워요(이 자리의 값으로 돌아요). 이 자리의 조직 값을 바꾸려는 것이면 ${ORG_CHANGE_SHOWN}=1을 함께 줘요(apply가 ${ORG_FILE} 사본을 새 값으로 써요).` };
     }
   }
   return { kind: "given", given: { value: r.value, from } };

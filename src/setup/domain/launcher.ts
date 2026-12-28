@@ -8,7 +8,7 @@ import type { ExecutionBinding } from "./facts";
  * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
  */
 import { PRODUCT } from "../../contracts/neuron-package";
-import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PIN_VERSION, readVersion, SESSION_LAUNCHER_FILE, VERSION_ENV } from "./pin";
+import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PACKAGE_DIR_SHOWN, PIN_VERSION, readVersion, SESSION_LAUNCHER_FILE, VERSION_ENV, VERSION_SHOWN } from "./pin";
 import { NEURON_REGISTRY, NO_REGISTRY } from "./update";
 import { embedFunctions, embedValues, TAKE_NEW_ENV } from "./script";
 import { NEURON_STAMP } from "./stamp";
@@ -70,7 +70,7 @@ export function launcherScript(at: string = LAUNCHER_FILE, execution?: Execution
   const depth = at.split("/").length;
   return `#!/usr/bin/env node
 // ${PRODUCT}이 만든다${NEURON_STAMP}. 고치지 말고 ${PRODUCT}을 고쳐요(자리를 세울 때 다시 만들어요)
-// ${PRODUCT}을 띄워요: node ${LAUNCHER_FILE} <명령>. 이 자리가 ${PRODUCT} 자신이고 의존성이 있으면 자리의 코드(세션 준비 prepare와 훅이 부르는 세션 사본은 빼요), 아니면 ${PACKAGE_DIR_ENV}(받은 꾸러미), ${VERSION_ENV}(고정한 판), 최신 판 차례예요.
+// ${PRODUCT}을 띄워요: node ${LAUNCHER_FILE} <명령>. 이 자리가 ${PRODUCT} 자신이고 의존성이 있으면 자리의 코드(세션 준비 prepare와 훅이 부르는 세션 사본은 빼요), 아니면 ${PACKAGE_DIR_SHOWN}(받은 꾸러미), ${VERSION_SHOWN}(고정한 판), 최신 판 차례예요.
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -118,7 +118,7 @@ if (given) {
   const pkg = (() => { try { return JSON.parse(read(join(given, 'package.json')) ?? ''); } catch { return null; } })();
   const givenBin = binIn(given);
   const bad = packageDirProblem(given, pkg, !!givenBin, INSTALLED_NAMES, PRODUCT, want.version, BIN_FILES);
-  if (bad) { stderr.write('${PRODUCT} 실행기: ' + PACKAGE_DIR_ENV + '로 받은 꾸러미를 쓸 수 없어요: ' + bad + '(레지스트리로 돌아가지 않아요)' + '\\n'); exit(2); }
+  if (bad) { stderr.write('${PRODUCT} 실행기: ${PACKAGE_DIR_SHOWN}로 받은 꾸러미를 쓸 수 없어요: ' + bad + '(레지스트리로 돌아가지 않아요)' + '\\n'); exit(2); }
   run(execPath, [givenBin, ...args]);
 }
 // 고정한 판이 이 자리에 깔려 있으면 그것

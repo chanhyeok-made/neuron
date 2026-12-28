@@ -3,13 +3,17 @@
  * 값을 고르는 곳(contracts/org.ts)과 가른 까닭: 문(틀의 입구 runCli, src/frame.ts)이 값을 고르기 전에 이 검사를 불러야 하는데, org.ts를 먼저 읽으면 그때 값이 굳는다(ESM은 모듈을 한 번만 읽는다).
  * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
+import { shownEnvName } from "./env-names";
 import { NEURON_PACKAGE } from "./neuron-package";
 import { PLACE_DIR } from "./place";
 
 /** 설치하는 쪽이 조직 값을 주는 환경 변수: 파일 경로(지금 폴더 기준)나 JSON 글({로 시작) */
 export const ORG_ENV = "DNA_ORG";
+/** 글에 적는 이름 */
+export const ORG_SHOWN = shownEnvName(ORG_ENV);
 /** 서 있는 저장소의 조직 값(사본, 사본이 없으면 꾸러미 값)과 다른 DNA_ORG를 일부러 줄 때 함께 주는 환경 변수("1"): 셸에 남은 DNA_ORG가 남의 저장소 조직을 조용히 바꾸지 못하게 한다 */
 export const ORG_CHANGE_ENV = "DNA_ORG_CHANGE";
+export const ORG_CHANGE_SHOWN = shownEnvName(ORG_CHANGE_ENV);
 /** 저장소에 neuron이 만드는 조직 값 사본(DNA_ORG로 받은 값을 apply가 적는다): CI·세션이 환경 변수 없이 같은 조직을 읽는다 */
 export const ORG_FILE = `${PLACE_DIR}/org.json`;
 /** 문이 고른 조직 값을 org.ts에 넘기는 자리(전역 하나): 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json). 비어 있으면 입구가 준 기본값(ORG_DEFAULT_SLOT)이다 */

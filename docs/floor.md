@@ -136,7 +136,7 @@ steps:
 
 | 길 | 그 단계에 주는 것 | 틀의 판 | 토큰 |
 | --- | --- | --- | --- |
-| lock 판 | `DNA_PACKAGE_DIR: ${{ github.workspace }}/node_modules/<그 꾸러미>` | lock에 적은 판(올리는 PR이 따로 없어, 손으로 올리지 않으면 그대로 멈춰 있어요) | 필요 없어요(받지 않아요) |
+| lock 판 | `NEURON_PACKAGE_DIR: ${{ github.workspace }}/node_modules/<그 꾸러미>` | lock에 적은 판(올리는 PR이 따로 없어, 손으로 올리지 않으면 그대로 멈춰 있어요) | 필요 없어요(받지 않아요) |
 | 최신 판 | `NEURON_NPM_TOKEN: ${{ secrets.NEURON_NPM_TOKEN }}` | 레지스트리의 최신 판(`neuron check`와 같아요) | 필요해요(빼면 `E401`) |
 
 **권하는 길은 최신 판이에요.** 새 판 받기 PR을 걷어서(0.678.0), lock 판을 쓰면 틀의 고침이 들어오지 않아요. 막는 판정이 PR 없이 바뀔 수 있는 대신, 저장소마다 판을 올리는 PR과 그 CI가 없어요.
@@ -237,7 +237,7 @@ node .neuron/neuron.mjs floor --ci --changed --only test-seat --plan
 - 통과 기록과 `needs`는 보지 않아요. 그래서 준비(의존 깔기) 없이 물을 수 있고, `run`에 든 검사도 돌 때 `cached`·`unready`일 수 있어요.
 - 견줄 것을 모르면 빼지 않아요: 기준 판이 지금 커밋 자신이면 모두 고르고(`why`가 `self-base`), 기준 판이 없으면 일터의 모든 파일을 바뀐 것으로 봐요(돌 때와 같아요). 선언이 틀렸거나 맡을 검사를 못 고르면 1로 끝나고 stdout에 아무것도 쓰지 않아요.
 - 묻는 일도 돌 때와 같은 기준 판을 봐야 해요: 같은 checkout(`fetch-depth`)과 같은 `NEURON_FLOOR_BASE`로 불러요.
-- neuron 꾸러미를 의존 깔기 없이 받으려면 `DNA_PACKAGE_DIR`를 주지 말고 `DNA_VERSION`에 판(잠금 파일의 판)을 줘요. `.neuron/neuron.mjs`가 꾸러미 하나만 `npm exec`로 받아 띄워요(받기 토큰은 조직 값 `registry.tokenEnv`의 환경 변수).
+- neuron 꾸러미를 의존 깔기 없이 받으려면 `NEURON_PACKAGE_DIR`를 주지 말고 `NEURON_VERSION`에 판(잠금 파일의 판)을 줘요. `.neuron/neuron.mjs`가 꾸러미 하나만 `npm exec`로 받아 띄워요(받기 토큰은 조직 값 `registry.tokenEnv`의 환경 변수).
 
 ## 들이는 차례
 

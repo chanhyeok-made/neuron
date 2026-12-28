@@ -5,6 +5,7 @@
  */
 import { NEURON_PACKAGE, FORMER_PRODUCT, PRODUCT, PRODUCT_SINCE } from "../../contracts/neuron-package";
 import { ORG } from "../../contracts/org";
+import { shownEnvName } from "../../contracts/env-names";
 import { PLACE_DIR, PLACE_MARKER } from "../../contracts/place";
 import { packageName } from "../../packages";
 
@@ -71,12 +72,15 @@ export const PIN_VERSION = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
  * 세션을 띄우는 쪽(자리)이 준비 때 판을 받아 깔고, 세션 env에서 받기 토큰을 뺄 수 있게 한다(전화 대화 6b030d757eaf28ccc22b, 2026-11-13)
  */
 export const PACKAGE_DIR_ENV = "DNA_PACKAGE_DIR";
+/** 글에 적는 이름 */
+export const PACKAGE_DIR_SHOWN = shownEnvName(PACKAGE_DIR_ENV);
+export const VERSION_SHOWN = shownEnvName(VERSION_ENV);
 
 /** 고정한 판 읽기(DNA_VERSION 값): 없으면 최신 판(version 없음), 판 모양이 아니면 짐작하지 않고 까닭을 돌려준다 */
 export function readVersion(value: string | undefined): { version?: string } | { error: string } {
   const v = value?.trim();
   if (!v) return {};
-  return PIN_VERSION.test(v) ? { version: v } : { error: `DNA_VERSION(${v})이 판(X.Y.Z)이 아니에요` };
+  return PIN_VERSION.test(v) ? { version: v } : { error: `NEURON_VERSION(${v})이 판(X.Y.Z)이 아니에요` };
 }
 
 /**

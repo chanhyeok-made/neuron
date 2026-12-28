@@ -18,7 +18,7 @@ import { type Assembly, installAssembly } from "./assembly";
 import { type LoadedHarnessModule, withHarnessModules } from "./harness-module";
 import type { Org, ProductsJson } from "./contracts/frame";
 import { PRODUCTS_JSON, parseProductsJson } from "./directory";
-import { COPIES_SLOT, DOOR_SLOT, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLOT, type OrgDraft } from "./contracts/org-shape";
+import { COPIES_SLOT, DOOR_SLOT, ORG_DEFAULT_SLOT, ORG_FILE, ORG_SHOWN, ORG_SLOT, type OrgDraft } from "./contracts/org-shape";
 import { DOOR_PICKED_SLOT } from "./contracts/door";
 import { PLACE_MARKERS } from "./contracts/place";
 import { setupSourceLookups } from "./setup/adapters/sources";
@@ -256,5 +256,5 @@ async function runUnset(): Promise<void> {
   const { NEURON_CLI } = await import("./contracts/cli-name");
   // 어느 문으로 돌았는지(문 고르기 src/door-cli.ts가 둔 한 줄)를 끝에 붙인다: 틀만 받은 트리는 여기서 처음 멈춘다
   const picked = (globalThis as Record<symbol, unknown>)[Symbol.for(DOOR_PICKED_SLOT)] as string | undefined;
-  stop(`${PRODUCT} 조직 값을 아직 주지 않았어요: 조직 값 파일을 ${ORG_ENV}로 줘요(칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절).\n처음이면 ${NEURON_CLI} start <이름> 한 명령으로 집·조직 값 파일·프로젝트를 세워요(나눠 하려면 home new <이름> --source '<원천 선언 JSON>'의 답의 home을 조직 값 파일에 넣어요).${picked ? `\n${picked}` : ""}`);
+  stop(`${PRODUCT} 조직 값을 아직 주지 않았어요: 조직 값 파일을 ${ORG_SHOWN}로 줘요(칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절).\n처음이면 ${NEURON_CLI} start <이름> 한 명령으로 집·조직 값 파일·프로젝트를 세워요(나눠 하려면 home new <이름> --source '<원천 선언 JSON>'의 답의 home을 조직 값 파일에 넣어요).${picked ? `\n${picked}` : ""}`);
 }

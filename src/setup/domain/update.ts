@@ -4,7 +4,7 @@
  */
 
 import { ORG } from "../../contracts/org";
-import { DECLARATION_IMPORT, LAUNCH_PACKAGE, PINNED_DEPENDENCIES } from "./pin";
+import { DECLARATION_IMPORT, LAUNCH_PACKAGE, PACKAGE_DIR_SHOWN, PINNED_DEPENDENCIES } from "./pin";
 
 import { PRODUCT } from "../../contracts/neuron-package";
 
@@ -20,7 +20,7 @@ export type NeuronRegistry = { readonly name: string; readonly scope: string; re
 /** 레지스트리가 없는 조직(조직 값에 registry가 없다)은 null: 받은 꾸러미 폴더(DNA_PACKAGE_DIR)로만 돈다(contracts/org-shape) */
 export const NEURON_REGISTRY: NeuronRegistry | null = ORG.registry ? { name: LAUNCH_PACKAGE, scope: ORG.registry.scope, url: ORG.registry.url, tokenEnv: ORG.registry.tokenEnv } : null;
 /** 레지스트리가 없는 조직에서 레지스트리가 있어야 하는 일(판 목록 읽기, 꾸러미로 걸기·올리기)을 부르면 짐작하지 않고 멈추는 글 */
-export const NO_REGISTRY = `이 조직은 ${PRODUCT} 꾸러미 레지스트리가 없어요(조직 값에 registry가 없어요): 받은 꾸러미 폴더를 DNA_PACKAGE_DIR로 주고 돌려요. 판을 올리려면 그 폴더를 새 판으로 바꿔요`;
+export const NO_REGISTRY = `이 조직은 ${PRODUCT} 꾸러미 레지스트리가 없어요(조직 값에 registry가 없어요): 받은 꾸러미 폴더를 ${PACKAGE_DIR_SHOWN}로 주고 돌려요. 판을 올리려면 그 폴더를 새 판으로 바꿔요`;
 
 /** 저장소 .npmrc에 neuron이 두는 구간(그 밖의 줄은 그대로 둔다). 토큰은 ${…}: 없으면 npm이 글자 그대로 보내 401이고, 선택 의존 neuron만 건너뛴다(npm 10은 ${…?}를 풀지 않고 글자 그대로 보냈다, 2026-11-04 v0.50.0 올리기 401) */
 export const NPMRC_BEGIN = "# dna:registry";

@@ -35,6 +35,9 @@ export function takeNewEnvNames(env: Record<string, string | undefined>, names: 
   }
 }
 
+/** 사람에게 보이는 이름(순수): 안쪽 이름이 아직 옛것이어도 글은 새 이름으로 안내한다(어느 이름으로 줘도 받는다, takeNewEnvNames) */
+export const shownEnvName = (inner: string): string => inner.replace(/^DNA_/, "NEURON_");
+
 /** 두 이름을 다 채우는 환경 변수의 짝(꾸러미 읽기 토큰): 새 이름, 옛 이름 */
 export const BOTH_ENV: readonly (readonly [string, string])[] = [["NEURON_NPM_TOKEN", "DNA_NPM_TOKEN"]];
 

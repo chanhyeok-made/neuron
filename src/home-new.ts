@@ -1,6 +1,6 @@
 import { writeSync } from "node:fs";
 import { NEURON_CLI } from "./contracts/cli-name";
-import { ORG_ENV } from "./contracts/org-shape";
+import { ORG_SHOWN } from "./contracts/org-shape";
 import type { DocSourceConfig } from "./setup/domain/config";
 import { newNeuronHome } from "./setup/use-cases/neuron-home";
 import { homeSourceOf, sourceAdminFor, sourceStoreFor } from "./source-access";
@@ -50,6 +50,6 @@ export async function runHomeNew(args: HomeNewArgs, from: HomeNewFrom): Promise<
   const r = await makeHome(name, decl, from);
   if (!r.ok) return stop(r.error);
   const home = r.home;
-  writeSync(1, `${json ? JSON.stringify({ ok: true, home }) : `${PRODUCT} 집 "${name}"을 세웠어요. 아래 home을 자기 조직 값 파일의 home에 넣고 ${ORG_ENV}로 그 파일을 줘요(칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절, 메타·전역 원칙은 빈 데이터베이스예요):\n${JSON.stringify({ home }, null, 2)}`}\n`);
+  writeSync(1, `${json ? JSON.stringify({ ok: true, home }) : `${PRODUCT} 집 "${name}"을 세웠어요. 아래 home을 자기 조직 값 파일의 home에 넣고 ${ORG_SHOWN}로 그 파일을 줘요(칸과 뜻은 ${PRODUCT} 꾸러미 docs/README.md의 조직 값 절, 메타·전역 원칙은 빈 데이터베이스예요):\n${JSON.stringify({ home }, null, 2)}`}\n`);
   process.exit(0);
 }

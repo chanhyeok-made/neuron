@@ -115,7 +115,7 @@ describe("클라우드 세우기", () => {
     m.hook("SessionStart", false, { ...env, DNA_VERSION: "0.430.0" });
     expect(readFileSync(m.log, "utf8")).toContain(`--package=${LAUNCH_PACKAGE}@0.430.0 -- dna boot`);
     rmSync(join(m.home, ".dna", BOOT_FAILED_FILE));
-    expect(m.hook("SessionStart", false, { ...env, DNA_VERSION: "latest" }).stdout).toContain("DNA_VERSION(latest)");
+    expect(m.hook("SessionStart", false, { ...env, DNA_VERSION: "latest" }).stdout).toContain("NEURON_VERSION(latest)");
     m.done();
   });
   it("레지스트리의 dna를 못 부르면 세션 시작에 한 번 까닭을 알리고, 다른 훅은 레지스트리를 다시 부르지 않고 조용하다", () => {

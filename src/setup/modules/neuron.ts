@@ -6,7 +6,7 @@ import type { NeuronModule } from "../domain/module";
 import { VAULT_NPM_READ, NEURON_DOWNLOAD_HOST } from "../domain/places";
 import { NEURON_REGISTRY, withNpmrc } from "../domain/update";
 import { NEURON_CLI } from "../../contracts/cli";
-import { LAUNCHER_FILE, OLD_PIN_FILE, SESSION_LAUNCHER_FILE, VERSION_ENV } from "../domain/pin";
+import { LAUNCHER_FILE, OLD_PIN_FILE, SESSION_LAUNCHER_FILE, VERSION_SHOWN } from "../domain/pin";
 import { ignoreSessionFiles } from "../domain/session-files";
 import { launcherScript } from "../domain/launcher";
 import { OLD_BASELINE_FILE } from "../domain/gate";
@@ -19,7 +19,7 @@ const OWN_MANIFEST = "package.json";
 export const neuronModule: NeuronModule = {
   id: "dna",
   enabled: () => true,
-  checks: () => [{ id: "dna.pin", title: `고정한 판(${VERSION_ENV})이 있으면 그 판으로 돈다`, probe: "pin" }],
+  checks: () => [{ id: "dna.pin", title: `고정한 판(${VERSION_SHOWN})이 있으면 그 판으로 돈다`, probe: "pin" }],
   // neuron 꾸러미를 받는 토큰(npm 주소)과 파일을 내려받는 곳(다른 호스트라 따로 연다). CI 몫은 CI 어댑터가 낸다
   // 레지스트리가 없는 조직은 받을 토큰·호스트가 없다(받은 꾸러미 폴더로만 돈다)
   requires: () => (NEURON_REGISTRY && VAULT_NPM_READ && NEURON_DOWNLOAD_HOST ? [

@@ -9,10 +9,10 @@
  * 허락: 조정 전화 대화 46bb7a577d098631af8f 차례 1(회사 구축 대비, "설정에 따라 다 가능한 구조로", 대화 bdb2daa4ed411845a1b4 차례 8)
  * @intent principle:meta.one-source@3 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
-import { waysOfGiven, type Org, ORG_DEFAULT_SLOT, ORG_SLOT, type OrgGiven, orgProblems } from "./org-shape";
+import { waysOfGiven, type Org, ORG_DEFAULT_SLOT, ORG_SHOWN, ORG_SLOT, type OrgGiven, orgProblems } from "./org-shape";
 import { PRODUCT } from "./neuron-package";
 
-export { DOOR_SLOT, ORG_CHANGE_ENV, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLOT, orgProblems, type Org, type OrgDoc, type OrgGiven } from "./org-shape";
+export { DOOR_SLOT, ORG_CHANGE_ENV, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SHOWN, ORG_SLOT, orgProblems, type Org, type OrgDoc, type OrgGiven } from "./org-shape";
 
 
 /** 들어오는 경계에서 한 번 본다: 모양이 틀리면 짐작하지 않고 멈춘다. from은 값이 온 곳(사람이 읽는 글) */
@@ -35,7 +35,7 @@ const given = slots[Symbol.for(ORG_SLOT)] as OrgGiven | undefined;
  */
 export const ORG: Org = given ? orgOf(given.value, given.from) : PACKAGE_ORG ?? unsetStop();
 function unsetStop(): never {
-  throw new Error(`${PRODUCT} 조직 값을 아직 주지 않았어요: 조직 값 파일을 DNA_ORG로 줘요(처음이면 home new로 ${PRODUCT} 집을 세우고 그 답의 home을 넣어요, docs/README.md의 조직 값 절)`);
+  throw new Error(`${PRODUCT} 조직 값을 아직 주지 않았어요: 조직 값 파일을 ${ORG_SHOWN}로 줘요(처음이면 home new로 ${PRODUCT} 집을 세우고 그 답의 home을 넣어요, docs/README.md의 조직 값 절)`);
 }
 /** 준 값이 온 곳. 꾸러미 값이면 null: apply가 이것으로 .dna/org.json 사본을 만들지 가른다 */
 export const ORG_FROM: string | null = given ? given.from : null;
