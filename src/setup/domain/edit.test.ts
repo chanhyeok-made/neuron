@@ -1,7 +1,7 @@
 /** 만든 구간·JSON 고치기·계획(순수) */
 import { describe, expect, it } from "vitest";
 import { changedLines, declarationEdit, planEdits } from "./edit";
-import { editJson, setBlock } from "./text";
+import { dropBlock, editJson, setBlock } from "./text";
 
 describe("만든 구간", () => {
   it("없는 파일은 머리 다음에 구간만, 있는 구간은 그 자리만 바꾸고 손으로 쓴 글은 둔다", () => {
@@ -15,6 +15,13 @@ describe("만든 구간", () => {
     expect(setBlock(b, "x", "둘")).toBe(b);
   });
   it("구간이 없는 파일은 끝에 더한다", () => expect(setBlock("앞 글\n", "y", "몸")).toMatch(/^앞 글\n\n<!-- dna:y:start/));
+  it("표시가 neuron인 구간도 제 구간으로 알아본다: 바꿀 때 하나 더 만들지 않고, 걷을 때 사람 글만 남긴다", () => {
+    const next = "앞\n\n<!-- neuron:x:start (y) -->\n옛 몸\n<!-- neuron:x:end -->\n\n뒤\n";
+    const b = setBlock(next, "x", "새 몸");
+    expect(b).not.toContain("옛 몸");
+    expect(b.match(/:x:start/g)).toHaveLength(1);
+    expect(dropBlock(next, "x")).toBe("앞\n\n뒤\n");
+  });
   it("JSON은 다른 칸을 두고 고친다", () => expect(JSON.parse(editJson('{"a":1}', (j) => ({ ...j, b: 2 })))).toEqual({ a: 1, b: 2 }));
 });
 

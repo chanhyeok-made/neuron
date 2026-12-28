@@ -25,6 +25,8 @@ export const NO_REGISTRY = `이 조직은 ${PRODUCT} 꾸러미 레지스트리�
 /** 저장소 .npmrc에 neuron이 두는 구간(그 밖의 줄은 그대로 둔다). 토큰은 ${…}: 없으면 npm이 글자 그대로 보내 401이고, 선택 의존 neuron만 건너뛴다(npm 10은 ${…?}를 풀지 않고 글자 그대로 보냈다, 2026-11-04 v0.50.0 올리기 401) */
 export const NPMRC_BEGIN = "# dna:registry";
 export const NPMRC_END = "# dna:registry end";
+/** 있는 구간을 알아보는 표시 둘(쓰는 것은 앞의 NPMRC_BEGIN·END 하나, domain/text의 구간 표시와 같은 까닭) */
+const NPMRC_MARKS = [[NPMRC_BEGIN, NPMRC_END], ["# neuron:registry", "# neuron:registry end"]] as const;
 export function npmrcBlock(): string | null {
   if (!NEURON_REGISTRY) return null;
   const host = NEURON_REGISTRY.url.replace(/^https?:/, "");
@@ -40,7 +42,8 @@ export function withNpmrc(current: string | null): string {
   const block = npmrcBlock();
   const now = current ?? "";
   const lines = now.split("\n");
-  const b = lines.findIndex((l) => l.startsWith(NPMRC_BEGIN) && l !== NPMRC_END), e = lines.indexOf(NPMRC_END);
+  const at = NPMRC_MARKS.map(([begin, end]) => ({ b: lines.findIndex((l) => l.startsWith(begin) && l !== end), e: lines.indexOf(end) }));
+  const { b, e } = at.find((x) => x.b >= 0 && x.e > x.b) ?? at[0]!;
   if (block === null) {
     return b >= 0 && e > b ? [...lines.slice(0, b), ...lines.slice(e + 1)].join("\n") : now;
   }

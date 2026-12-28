@@ -219,6 +219,7 @@ describe("위 폴더 지시 글(Codex 클라우드)", () => {
     expect(again).toContain("<!-- dna:boot acme -->\n새 글\n<!-- /dna:boot acme -->");
     expect(again).not.toContain("옛 글");
     expect(parentAgentsOf(again, "acme", "새 글")).toBe(again);
+    expect(parentAgentsOf("<!-- neuron:boot acme -->\n옛 글\n<!-- /neuron:boot acme -->\n", "acme", "옛 글")).toBe(one);
   });
 });
 

@@ -80,11 +80,14 @@ export function codexTrustProblem(hooks: readonly CodexListedHook[], source: str
  * @intent rule:dna.one-click@3 rule:dna.checks-guard@1
  */
 export function parentAgentsOf(had: string | null, name: string, body: string): string {
-  const open = `<!-- dna:boot ${name} -->`, close = `<!-- /dna:boot ${name} -->`;
-  const block = `${open}\n${body.trim()}\n${close}`;
+  // 쓰는 이름은 첫째, 있는 구간은 둘 다 알아본다(domain/text의 구간 표시와 같은 까닭)
+  const marks = ["dna", "neuron"].map((m) => ({ open: `<!-- ${m}:boot ${name} -->`, close: `<!-- /${m}:boot ${name} -->` }));
+  const block = `${marks[0]!.open}\n${body.trim()}\n${marks[0]!.close}`;
   const text = had ?? "";
-  const i = text.indexOf(open), j = text.indexOf(close);
-  if (i >= 0 && j > i) return text.slice(0, i) + block + text.slice(j + close.length);
+  for (const { open, close } of marks) {
+    const i = text.indexOf(open), j = text.indexOf(close);
+    if (i >= 0 && j > i) return text.slice(0, i) + block + text.slice(j + close.length);
+  }
   return (text.trim() ? text.replace(/\n*$/, "\n\n") : "") + block + "\n";
 }
 

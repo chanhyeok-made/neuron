@@ -21,13 +21,13 @@ export const DEVICE_HOME_ENV = "DNA_HOME";
 export const DEVICE_DISPATCH_FILE = "dispatch.mjs";
 /** 자리 입구의 훅 문: `.dna/agent.mjs hooks <하네스> <때> [async]` */
 export const PLACE_HOOKS_MODE = "hooks";
-/** 자리 입구가 hooks 문을 안다는 표시(입구 글에 든다). 없으면 옛 판 자리로 보고 그 판의 길로 부른다 */
+/** 자리 입구가 hooks 문을 안다는 표시(입구 글에 든다). 없으면 옛 판 자리로 보고 그 판의 길로 부른다. 이 파일의 표시 넷(hooks·inline·hook-table·디스패처 판)은 읽을 때 neuron- 이름도 알아본다(판 38부터): 쓰는 이름은 그 디스패처가 모든 기기에 깔린 뒤 바꾼다 */
 export const PLACE_HOOKS_MARK = "dna-place-hooks";
 /**
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 37;
+export const DEVICE_DISPATCH_REV = 38;
 
 
 /** 자리 입구가 같은 프로세스에서 불려도 된다는 표시(입구 글에 든다, 0.663.0부터). 없으면 옛 판 자리로 보고 node를 띄워 부른다 */
@@ -39,7 +39,7 @@ export const PLACE_INLINE_MARK = "dna-place-inline";
  * 디스패처마다 자리 입구 node가 하나 더 떠 디스패처 하나에 node 2개였다(2026-12-24 Mac 자리 재기, 설계 8c8464b4 걸음 5 결과)
  */
 export function placeInline(entryText: string | null, places: number): boolean {
-  return places === 1 && entryText !== null && entryText.includes("// dna-place-inline:");
+  return places === 1 && entryText !== null && /\/\/ (?:dna|neuron)-place-inline:/.test(entryText);
 }
 
 /** 자리 입구가 하네스마다 훅 표 파일을 알리는 표시(입구 글의 한 줄: `// dna-place-hook-table {"<하네스>":{"file":…,"always":[…]}}`) */
@@ -58,7 +58,7 @@ export function placeTableLine(scripts: readonly HarnessScript[]): string {
  * 고를 훅이 없는 줄에서 자리 입구는 아무것도 쌓지 않으니(돈 훅이 없으면 판정 재기도 없다) 건너도 결과가 같다
  */
 export function placeLineIdle(entryText: string | null, harness: string, event: string, bg: boolean, input: unknown, readTable: (file: string) => string | null, pick: typeof pickHooks): boolean {
-  const m = /\/\/ dna-place-hook-table (\{.*\})\n/.exec(entryText ?? "");
+  const m = /\/\/ (?:dna|neuron)-place-hook-table (\{.*\})\n/.exec(entryText ?? "");
   if (!m?.[1]) return false;
   let hint: { file?: unknown; always?: unknown } | undefined, table: { hooks?: Record<string, unknown> } | null;
   try { hint = JSON.parse(m[1])[harness]; } catch { return false; }
@@ -108,7 +108,7 @@ export function deviceSettingsOf(user: HookSettings | null, dispatcher: string, 
 
 /** 기기 디스패처 스크립트 글 첫머리의 판 표시에서 판을 읽는다(없거나 못 읽으면 0) */
 export function deviceRevOf(text: string | null): number {
-  const m = /\/\/ dna-device-dispatch rev (\d+)/.exec(text ?? "");
+  const m = /\/\/ (?:dna|neuron)-device-dispatch rev (\d+)/.exec(text ?? "");
   return m ? Number(m[1]) : 0;
 }
 
@@ -132,7 +132,7 @@ export function placesOf(dir: string, configured: string | undefined, isPlace: (
  * entry는 그 자리 입구(자리 폴더 이름이 판마다 달라 부르는 쪽이 찾는다, contracts/place placeFileOf). 부를 길이 없으면 null(그 자리는 건너뛴다)
  */
 export function placeCall(entry: string, entryText: string | null, harness: string, event: string, bg: boolean): string[] | null {
-  if (entryText === null || !entryText.includes("dna-place-hooks")) return null;
+  if (entryText === null || !/(?:dna|neuron)-place-hooks/.test(entryText)) return null;
   return [entry, "hooks", harness, event, ...(bg ? ["async"] : [])];
 }
 

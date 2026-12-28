@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { deviceHomeOf } from "./script";
 import { startProofRead } from "../../contracts/start-proof";
-import { DEVICE_DISPATCH_REV, deviceDispatcherScript, deviceRevOf, placeCall, placeKeepHeld, placesOf, placeTableLine } from "./device-dispatch";
+import { DEVICE_DISPATCH_REV, deviceDispatcherScript, deviceRevOf, placeCall, placeInline, placeKeepHeld, placesOf, placeTableLine } from "./device-dispatch";
 import type { HarnessScript } from "./script";
 
 const places = new Set(["/w/a", "/w/b", "/x"]);
@@ -29,6 +29,9 @@ describe("기기 디스패처", () => {
   it("자리 부르기: hooks 문을 아는 입구만 그 문으로, 모르는 입구·없는 입구는 건너뛴다", () => {
     expect(placeCall("/w/a/.dna/agent.mjs", "// dna-place-hooks", "codex", "Stop", false)).toEqual(["/w/a/.dna/agent.mjs", "hooks", "codex", "Stop"]);
     expect(placeCall("/w/a/.dna/agent.mjs", "// dna-place-hooks", "claude-code", "Stop", true)).toEqual(["/w/a/.dna/agent.mjs", "hooks", "claude-code", "Stop", "async"]);
+    expect(placeCall("/w/a/.neuron/agent.mjs", "// neuron-place-hooks", "codex", "Stop", false)).toEqual(["/w/a/.neuron/agent.mjs", "hooks", "codex", "Stop"]);
+    expect([placeInline("// neuron-place-inline: x", 1), placeInline("// dna-place-inline: x", 1), placeInline("// neuron-place-inline: x", 2)]).toEqual([true, true, false]);
+    expect(deviceRevOf("// neuron-device-dispatch rev 41")).toBe(41);
     expect(placeCall("/w/a/.dna/agent.mjs", "옛 입구", "claude-code", "Stop", true)).toBeNull();
     expect(placeCall("/w/a/.dna/agent.mjs", null, "codex", "Stop", false)).toBeNull();
   });
@@ -72,7 +75,8 @@ describe("기기 디스패처", () => {
     // 35: 환경 변수 옮기기가 안쪽이 이미 새 이름인 것(Notion 열쇠)을 거꾸로 옮긴다(2026-12-28)
     // 36: 꾸러미 읽기 토큰은 한쪽 이름만 와도(빈 글은 안 온 것) 두 이름을 다 채운다(2026-12-28)
     // 37: 하네스 실행 파일·추적 등 안쪽 이름 18개를 새 이름으로 뒤집는다(2026-12-28)
-    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678", 31: "b79c55f2ae7fa399", 32: "aa0d90f913b2b4d5", 33: "b0b4ef70584a29c5", 34: "818b773440f48e95", 35: "7fc30cb94c260678", 36: "b5150b178491691c", 37: "c31a22ee821aa566" } as Record<number, string>;
+    // 38: 자리 입구의 표시(hooks·inline·hook-table)를 neuron- 이름으로도 알아본다(2026-12-29)
+    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678", 31: "b79c55f2ae7fa399", 32: "aa0d90f913b2b4d5", 33: "b0b4ef70584a29c5", 34: "818b773440f48e95", 35: "7fc30cb94c260678", 36: "b5150b178491691c", 37: "c31a22ee821aa566", 38: "82c8f4b4d3a70b72" } as Record<number, string>;
     expect(createHash("sha256").update(deviceDispatcherScript()).digest("hex").slice(0, 16), "글이 바뀌었으면 판을 올리고 여기 지문을 더해요").toBe(seen[DEVICE_DISPATCH_REV]);
   });
   it("자리를 차례로 부를 때 자리마다 새 한도를 주지 않고 이 줄의 기한 하나를 넘기며, 기한이 다 된 자리는 돌리지 않고 덧붙일 글로 알린다", () => {

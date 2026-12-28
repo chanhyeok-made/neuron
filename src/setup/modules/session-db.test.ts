@@ -356,11 +356,11 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
     const r = await run(["start"], { ...deadline(), DNA_HOME: home });
     st.delay = 0;
     const ctx = ctxOf(r);
-    // 다섯 쪽을 다 기다리면 4초가 걸린다: 기한(2초)에서 멈춘다. 셋째 쪽은 1.6~2.4초라 기한이 그 가운데다(바쁜 기계에서도 셋째에서 끊긴다)
+    // 다섯 쪽을 다 기다리면 4초가 걸린다: 기한(2초)에서 멈춘다. 보통 셋째 쪽(1.6~2.4초)에서 끊기지만, 기계가 한 부름에서 멈추면 더 앞에서 끊긴다(2026-12-28 PR 1033 CI: 1쪽에서 3.0초). 몇째인지는 보지 않고 끝까지 못 가고 끊긴 것만 본다
     expect([r.code, r.ms < 3_500]).toEqual([0, true]);
     expect(ctx).toContain("- 사실 8");
     expect(ctx).toMatch(/이 기기의 사본\(\d+초 전에 받은 것\)을 실었어요/);
-    expect(ctx).toMatch(/부름: (표 \d+\.\d초(\([^)]*\))? · )?문서 \d+\.\d초 · 행 1쪽 \d+\.\d초 · 행 2쪽 \d+\.\d초 · 행 3쪽 \d+\.\d초\((연결 안 됨|기한이 다 돼)/);
+    expect(ctx).toMatch(/부름: (표 \d+\.\d초(\([^)]*\))? · )?문서 \d+\.\d초 · 행 1쪽 \d+\.\d초( · 행 [2-4]쪽 \d+\.\d초)*\((연결 안 됨|기한이 다 돼)/);
     const log = readFileSync(join(place(home), BLOCKED_LOG), "utf8");
     expect(log).toContain(`session start\t${DB}\t`);
     expect(log).toContain("행 1쪽");

@@ -19,6 +19,7 @@ describe("dna 판 올리기(pull)", () => {
     expect(withNpmrc(once)).toBe(once);
     const stale = once.replace(new URL(ORG.registry!.url).host, "old.example");
     expect(withNpmrc(stale)).toBe(once);
+    expect(withNpmrc(stale.replaceAll("# dna:registry", "# neuron:registry"))).toBe(once);
     expect(once.split("\n").filter((l) => l === NPMRC_END)).toHaveLength(1);
   });
 });
