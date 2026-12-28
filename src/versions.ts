@@ -21,7 +21,7 @@ export function compareVersions(a: Version, b: Version): number {
 }
 
 /** 판 올림 PR의 가지: release 일이 겹친 판을 다음 빈 판으로 올린 커밋을 여기 밀어 PR을 연다 */
-export const BUMP_BRANCH = "dna/version-bump";
+export const BUMP_BRANCH = "neuron/version-bump";
 
 /** 판 겹침 상태의 이름(main이 열린 PR 머리에 다는 커밋 상태) */
 export const CLASH_CONTEXT = "판 겹침";
