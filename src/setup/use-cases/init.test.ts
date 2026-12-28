@@ -11,15 +11,15 @@ import type { Files, Ports } from "../ports";
 import { orgGaps } from "../modules/org";
 import { ORG } from "../../contracts/org";
 import { CONFIG_FILE, DNA_REPO, fieldTargetsOf, fixFields, ignoreModules, holdRepoKey, initConfig, initsWithSetupKey, setupKeyWork, pinDna, REPO_KEY_DAYS, repoKeyDays, nameOf, newConfigFile, configFileOf, declarationProblemsOf, SPEC_TOPIC, withFeedback, withSession, withDocPart, writeInitConfig } from "./init";
-import { EXAMPLE_BUNDLE, load, OLD_MEMORY } from "./__fixtures__/init-config";
+import { EXAMPLE_BUNDLE, load } from "./__fixtures__/init-config";
 import { COMMON_FIELDS } from "../../contracts/fields";
 import { PART_SCHEMAS } from "../domain/source-schema";
 import { memorySource } from "../adapters/memory-source";
 import { applyProject, checkProject, planProject } from "./terraform";
-import { LAUNCHER_FILE, OLD_PIN_FILE, SESSION_LAUNCHER_FILE, VERSION_ENV } from "../domain/pin";
+import { DECLARATION_IMPORT, LAUNCHER_FILE, OLD_PIN_FILE, SESSION_LAUNCHER_FILE, VERSION_ENV } from "../domain/pin";
 import { hookIdOf } from "../domain/hook-dispatch";
 import { DNA_REGISTRY } from "../domain/update";
-import { DNA_PACKAGE, FORMER_PRODUCT, PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/dna-package";
 
 const bundledReal = EXAMPLE_BUNDLE;
 function memory(files: Record<string, string> = {}): Files & { all: Record<string, string> } {
@@ -191,15 +191,13 @@ describe("dna init이 저장소에 dna를 건다(선언이 dna 꾸러미를 가�
     expect(configFileOf((f) => f === `${PRODUCT}.config.mts`)).toBe(`${PRODUCT}.config.mts`);
     expect(configFileOf(() => true)).toBe(`${PRODUCT}.config.ts`);
     expect(configFileOf(() => false)).toBeNull();
-    // 옛 이름 선언도 지금 이름 뒤에서 찾는다(새 판 받기가 옮기기 전)
-    if (FORMER_PRODUCT) expect(configFileOf((f) => f === `${FORMER_PRODUCT}.config.mts`)).toBe(`${FORMER_PRODUCT}.config.mts`);
     const esm = memory({ "package.json": JSON.stringify({ type: "module" }) });
     expect(writeInitConfig(esm, { name: "x", source: HOME_SOURCE, codeRoots: ["src"] }).file).toBe(`${PRODUCT}.config.ts`);
     const has = memory({ [`${PRODUCT}.config.mts`]: "// 내 것" });
     expect(writeInitConfig(has, { name: "x", source: HOME_SOURCE, codeRoots: ["src"] })).toEqual({ wrote: false, file: `${PRODUCT}.config.mts` });
   });
   it("읽은 선언이 둘이거나 project.name이 없으면(빈 파일) 뒤에서 TypeError로 죽기 전에 까닭을 담아 멈춘다", () => {
-    // 이식한 저장소 PR #60(2026-11-16): .mts 저장소에 빈 dna.config.ts가 생겨 그것을 읽고 spacedPlaceOf에서 죽었다
+    // 이식한 저장소 PR #60(2026-11-16): .mts 저장소에 빈 neuron.config.ts가 생겨 그것을 읽고 spacedPlaceOf에서 죽었다
     expect(declarationProblemsOf([`${PRODUCT}.config.mts`], { project: { name: "logoer" } }, `${PRODUCT}.config.mts`)).toEqual([]);
     expect(declarationProblemsOf([`${PRODUCT}.config.ts`, `${PRODUCT}.config.mts`], undefined, `${PRODUCT}.config.ts`)).toEqual([
       expect.stringContaining(`선언 파일이 2개예요(${PRODUCT}.config.ts·${PRODUCT}.config.mts)`),
@@ -208,7 +206,7 @@ describe("dna init이 저장소에 dna를 건다(선언이 dna 꾸러미를 가�
     expect(declarationProblemsOf([], { intent: {} }, "x.mts")).toEqual([expect.stringContaining("x.mts의 default export에 project.name이 없어요:")]);
   });
   it("이미 걸었으면(판 태그가 아니어도) 건드리지 않는다", async () => {
-    for (const dep of [{ optionalDependencies: { [DNA_PACKAGE]: `github:${DNA_REPO}#v0.8.4` } }, { devDependencies: { [DNA_PACKAGE]: "file:../dna" } }, { dependencies: { [DNA_REGISTRY!.name]: "0.16.0" } }]) {
+    for (const dep of [{ optionalDependencies: { [DECLARATION_IMPORT]: `github:${DNA_REPO}#v0.8.4` } }, { devDependencies: { [DECLARATION_IMPORT]: "file:../dna" } }, { dependencies: { [DNA_REGISTRY!.name]: "0.16.0" } }]) {
       const sh = shell();
       expect(await pinDna({ files: memory({ "package.json": JSON.stringify(dep) }), shell: sh }, "x", "0.17.0")).toEqual({ ok: true, pinned: null });
       expect(sh.runs).toEqual([]);
@@ -240,7 +238,7 @@ describe("dna session init이 이미 쓰는 저장소의 선언에 세션 잇기
       const after = withSession(text, MEM)!;
       expect(after).not.toBeNull();
       const c = await load(after);
-      expect(c.session).toEqual({ memory: { doc: MEM, ...OLD_MEMORY } });
+      expect(c.session).toEqual({ memory: { doc: MEM } });
       expect(withSession(after, MEM)).toBeNull();
     }
   });

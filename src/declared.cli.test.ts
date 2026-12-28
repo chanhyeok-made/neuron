@@ -29,7 +29,7 @@ function place() {
   mkdirSync(join(repo, ".claude"), { recursive: true });
   mkdirSync(join(home, "claude"));
   writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
-  writeFileSync(join(repo, "dna.config.ts"), `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("./IMPORTED", import.meta.url), "x");\nexport default { project: { name: "demo" }, intent: { source: { origin: "${EXAMPLE_SOURCES.trusted[0]}", docPath: "/d/{id}", header: "x-k", keyEnv: "${KEY_ENV}" }, dir: "intents", docs: [] } };\n`);
+  writeFileSync(join(repo, "neuron.config.ts"), `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("./IMPORTED", import.meta.url), "x");\nexport default { project: { name: "demo" }, intent: { source: { origin: "${EXAMPLE_SOURCES.trusted[0]}", docPath: "/d/{id}", header: "x-k", keyEnv: "${KEY_ENV}" }, dir: "intents", docs: [] } };\n`);
   writeFileSync(join(repo, ".dna", "agent.mjs"), `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("../TRAP", import.meta.url), "x");\n`);
   writeFileSync(join(repo, ".claude", "settings.local.json"), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: "node .dna/agent.mjs start" }] }] } }));
   const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", [ORIGIN_ENV]: "http://127.0.0.1:9" };
@@ -61,21 +61,21 @@ describe("선언을 데이터로 받기와 꾸러미 훅 놓기", () => {
 
   it("선언 파일이 둘이거나 빈 선언이면 TypeError로 죽지 않고 까닭을 담아 멈춘다(소비 저장소 PR #60, 2026-11-16)", () => {
     const p = place();
-    writeFileSync(join(p.repo, "dna.config.mts"), `export default { project: { name: "demo" } };\n`);
-    writeFileSync(join(p.repo, "dna.config.ts"), "");
+    writeFileSync(join(p.repo, "neuron.config.mts"), `export default { project: { name: "demo" } };\n`);
+    writeFileSync(join(p.repo, "neuron.config.ts"), "");
     const both = p.run("declared", "--json");
-    expect([both.status, both.stderr.includes("선언 파일이 2개예요(dna.config.ts·dna.config.mts)"), both.stderr.includes("TypeError")]).toEqual([1, true, false]);
-    rmSync(join(p.repo, "dna.config.mts"));
+    expect([both.status, both.stderr.includes("선언 파일이 2개예요(neuron.config.ts·neuron.config.mts)"), both.stderr.includes("TypeError")]).toEqual([1, true, false]);
+    rmSync(join(p.repo, "neuron.config.mts"));
     const empty = p.run("declared", "--json");
-    expect([empty.status, empty.stderr.includes("dna.config.ts의 default export에 project.name이 없어요(빈 파일")]).toEqual([1, true]);
+    expect([empty.status, empty.stderr.includes("neuron.config.ts의 default export에 project.name이 없어요(빈 파일")]).toEqual([1, true]);
   }, 120_000);
 
   it("선언 파일이 없는 자리에서 declared --json은 null을 내고, --declared null은 선언 없는 자리로 돈다", () => {
     const p = place();
-    rmSync(join(p.repo, "dna.config.ts"));
+    rmSync(join(p.repo, "neuron.config.ts"));
     const d = p.run("declared", "--json");
     expect([d.status, d.stdout.trim()]).toEqual([0, "null"]);
-    writeFileSync(join(p.repo, "dna.config.ts"), `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("./IMPORTED", import.meta.url), "x");\nexport default { project: { name: "demo" } };\n`);
+    writeFileSync(join(p.repo, "neuron.config.ts"), `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("./IMPORTED", import.meta.url), "x");\nexport default { project: { name: "demo" } };\n`);
     const file = join(p.home, "declared.json");
     writeFileSync(file, "null");
     const r = p.run("prepare", "--declared", file);

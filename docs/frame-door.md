@@ -21,7 +21,7 @@
 - `CallObservationRead`, `CallObservationEvent`, `CallObservationProblem`: 위 입력 문의 결과·검증한 사건·오류 종류. `invalid-utf8`, `invalid-json`, `duplicate-key`, `invalid-envelope`는 원문/키/비밀을 포함하지 않는다. hookId/event/signal/errorCode 식별자는 비지 않은 ASCII 영숫자·밑줄·점·하이픈이며 phase별 필수 칸 외에는 거절한다.
 - `keepPlaceReadyAt`: 자리 폴더(placeDir)의 입구를 `PLACE_ENTRIES` 차례로 골라 읽기만 하고, keepPlace로 띄워도 시작 훅까지 일터 아래에 아무것도 쓰지 않는 입구면 `"yes"`, 입구가 없거나 표시가 없으면(0.668.0 이하) `"unknown"`이다. unknown이면 자리는 keepPlace를 보내지 않는다.
 - `keepPlaceReadyOf`, `KEEP_PLACE_MARK`: 위 판정의 순수 부분(입구 글 또는 null → `"yes"`|`"unknown"`)과 표시 이름. 표시는 입구 첫머리 20줄 안의 `// dna-keep-place:` 줄이다.
-- `PLACE_ENTRIES`: 자리 입구 후보(새 것 먼저: `.neuron/agent.mjs`, `.dna/agent.mjs`). 기기 디스패처와 같은 차례다.
+- `PLACE_ENTRIES`: 자리 입구 후보(`.neuron/agent.mjs`). 기기 디스패처와 같은 차례다.
 
 한 줄에 이름 하나 이상과 뜻 한 줄이 있어요. 검사는 이 절의 `- ` 줄 맨 앞에 백틱으로 적은 이름만 세요.
 
@@ -31,7 +31,7 @@
 - `openDoor` — 조직 값을 골라요(준 값이 없으면 입구의 기본값). 그다음 조립을 받아 틀에 내려 줘요. 명령이 아닌 스크립트도 이것으로 열어요.
 - `openEntry` — 명령 줄 없이 입구를 열어요(서버처럼 오래 도는 곳). 입구의 기본 조직 값과 조립, 사본 뿌리를 그대로 둬요. 입구의 조직 값이 바깥 하네스 모듈을 가리키면 멈춰요.
 - `CliEntry` — 입구가 문에 주는 것이에요. 조직 값의 기본값(`null`이면 기본 조직이 없어요: 조직 값을 주기 전에는 `home new`만 열고 다른 명령은 조직 값을 달라고 멈춰요)과, 조립을 늦게 가져오는 함수, 그리고 사본 뿌리(`copies`, 의도 사본 `intents/`·스킬 `skills/`·제품 표를 읽을 폴더, 없으면 꾸러미 자신)예요.
-- `defineConfigWith`, `defineDnaWith` — 선언 파일의 문을 지어요. 선언의 원천은 그 조립의 종류 표로 풀어요. `defineDnaWith`는 옛 이름이고 2026-12-31에 걷어요.
+- `defineConfigWith` — 선언 파일의 문을 지어요. 선언의 원천은 그 조립의 종류 표로 풀어요.
 - `useOrgDefault` — 문을 거치지 않고 꾸러미를 가져다 쓰는 곳(선언 파일, 시험)이 조직 값의 기본값을 둬요. 이미 있으면 그대로 둬요.
 - `orgNow`, `productsNow` — 문을 연 뒤의 조직 값과 제품 표 사본을 늦게 읽어요.
 - `installAssembly` — 조립을 틀에 둬요. 시험과 문이 써요.
@@ -104,7 +104,7 @@
 - `hoistFree` — 옮긴 훅 명령에서 건너뛰기 앞머리를 떼요. 하네스 표 한 줄의 `bare`가 이것이에요.
 - `HARNESS_ENV`, `ToolKind`, `TurnLog` — 하네스가 저를 밝히는 환경 변수, 도구 갈래, 차례 기록이에요.
 - `PLACE_DIR` — 자리 폴더(`.neuron`)예요. 하네스·작업 기록 구현이 세션 자리 파일(훅 표·훅 묶음)을 이 아래에 둬요.
-- `PRODUCT`, `FORMER_PRODUCT` — 제품 이름(`neuron`)과 옛 이름(`dna`)이에요. 사람·에이전트에게 보이는 글귀는 이름을 적지 않고 이것으로 불러요(정본 `src/contracts/dna-package.json`).
+- `PRODUCT` — 제품 이름(`neuron`)이에요. 사람·에이전트에게 보이는 글귀는 이름을 적지 않고 이것으로 불러요(정본 `src/contracts/dna-package.json`).
 - `Harness`, `HARNESS_ID` — 하네스 id와 그 모양이에요. 세션 설정과 재기 사건은 모양만 보고, 있는지는 깐 하네스 표가 정해요.
 - `HarnessRuntime`, `HarnessTable` — 깐 하네스 표의 한 줄과 표예요. 줄은 id, 훅 번역(사실 읽기·출력 짓기), 시작 훅 증거를 내는지, 세션 id와 클라우드를 알리는 환경 변수예요. 입구 스크립트에 그대로 실려요.
 - `AgentAdapter`, `AgentSetup`, `Section`, `PathRule`, `renderSections`, `FileEdit` — 지시 글과 설정 파일을 짓는 계약이에요.

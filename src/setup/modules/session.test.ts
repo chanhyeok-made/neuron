@@ -11,10 +11,9 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HOOK_DEADLINE_ENV } from "../domain/hook-io";
 import type { DnaConfig } from "../domain/config";
-import { LAUNCHER_FILE } from "../domain/pin";
-import { MEMORY_MAX, oldMemoryPaths, REMEMBER_COMMAND, SESSION_FILE, sessionModule } from "./session";
+import { DECLARATION_IMPORT, LAUNCHER_FILE } from "../domain/pin";
+import { MEMORY_MAX, REMEMBER_COMMAND, SESSION_FILE, sessionModule } from "./session";
 import { DNA_INBOX } from "../../contracts/org";
-import { DNA_PACKAGE } from "../../contracts/dna-package";
 import { PLACE_MARKER } from "../../contracts/place";
 import { assembly } from "../../assembly";
 import { keyNameOf, sourceKindOf, sourceOriginEnv, sourceWireOf } from "../../__fixtures__/example-assembly";
@@ -39,7 +38,7 @@ describe("세션 잇기 모듈", () => {
     expect(sessionModule.problems!({ ...base, session: {} }, []).length).toBe(1);
     expect(sessionModule.problems!({ ...base, session: { memory: { doc: "x" } } }, []).length).toBe(1);
     // 옛 선언의 길 칸은 읽지 않아 모양도 보지 않는다
-    expect(sessionModule.problems!({ ...full, session: { memory: { doc: DOC, appendPath: "/docs/append" } } }, [])).toEqual([]);
+    expect(sessionModule.problems!({ ...full, session: { memory: { doc: DOC } } }, [])).toEqual([]);
     expect(sessionModule.problems!({ ...full, session: { ...full.session, mirror: "off" } }, [])).toEqual([]);
     expect(sessionModule.problems!({ ...full, session: { ...full.session, mirror: "person" as never } }, [])).toEqual(["session.mirror는 project·off 가운데 하나예요(받은 것 person)"]);
   });
@@ -63,17 +62,6 @@ describe("세션 잇기 모듈", () => {
     expect(other.setup!.hooks).toEqual(c.setup!.hooks);
     expect(other.needs!.length).toBe(1);
   });
-  it("옛 메모리 길 칸(appendPath·readPath): 이 판은 읽지 않지만 걷지 않고, 원천 길이 짓는 길을 옛 판이 받는 꼴로 내준다(자리의 옛 판 prepare가 멈추지 않게, PR #521)", () => {
-    const paths = oldMemoryPaths(undefined)!;
-    // 기본 원천 길이 짓는 길 그대로({id} 틀): 옛 판이 쓰던 더하기 길과 같다
-    expect(paths).toEqual({ appendPath: "/api/v1/docs/{id}/append", readPath: "/api/v1/docs/{id}?children=false" });
-    expect(paths.readPath.replace("{id}", "d1")).toBe(WIRE.docCall("d1").path);
-    // 0.355.0까지의 판이 선언에 바라는 모양(/로 시작하고 빈칸 없이 {id}가 든 길)
-    for (const p of Object.values(paths)) expect([/^\/\S*$/.test(p), p.includes("{id}")]).toEqual([true, true]);
-    // 칸이 있어도 apply는 선언을 고치지 않는다(옛 판이 같이 도는 동안)
-    const edits = sessionModule.contribute({ ...base, session: { memory: { doc: DOC, ...paths } } }, { secrets: {}, files: { "dna.config.ts": "" } } as never).edits!;
-    expect(edits.filter((e) => e.path.startsWith("dna.config."))).toEqual([]);
-  });
 });
 
 describe("만든 세션 스크립트", () => {
@@ -95,7 +83,7 @@ describe("만든 세션 스크립트", () => {
     if (req.url === `/api/v1/docs/${INBOX_RW}?children=false`) return res.end(JSON.stringify({ editable: true }));
     if (req.url === "/api/v1/agent/key") return res.end(JSON.stringify({ name: "다른 저장소 쓰기" }));
     if (req.url === "/agent/brief") return res.end("하는 중: 세션 잇기");
-    if (req.url === `/api/v1/items/${DNA_INBOX}/inside`) return res.end(JSON.stringify({ children: [{ id: "p1", title: "제안 하나", status: "todo" }, { id: "p2", title: "닫은 제안", status: "done" }] }));
+    if (req.url === `/api/v1/docs/${DNA_INBOX}/rows?where=${encodeURIComponent(JSON.stringify({ 상태: "열림" }))}`) return res.end(JSON.stringify({ rows: [{ id: "p1", title: "제안 하나" }] }));
     if (req.url === `/api/v1/docs/${DOC}/append`) return res.end("{}");
     res.statusCode = 404;
     res.end();
@@ -220,12 +208,12 @@ describe("만든 세션 스크립트", () => {
     const up = join(dir, "up"), here = join(dir, "here");
     mkdirSync(up);
     g(up, "init", "-q");
-    writeFileSync(join(up, "package.json"), JSON.stringify({ devDependencies: { [DNA_PACKAGE]: "npm:@acme/dna@0.97.0" } }));
+    writeFileSync(join(up, "package.json"), JSON.stringify({ devDependencies: { [DECLARATION_IMPORT]: "npm:@acme/dna@0.97.0" } }));
     g(up, "add", "."); g(up, "commit", "-qm", "pin");
     g(dir, "clone", "-q", up, here);
     mkdirSync(join(here, ".neuron/session"), { recursive: true });
-    mkdirSync(join(here, `node_modules/${DNA_PACKAGE}`), { recursive: true });
-    writeFileSync(join(here, `node_modules/${DNA_PACKAGE}/package.json`), JSON.stringify({ version: "0.74.0" }));
+    mkdirSync(join(here, `node_modules/${DECLARATION_IMPORT}`), { recursive: true });
+    writeFileSync(join(here, `node_modules/${DECLARATION_IMPORT}/package.json`), JSON.stringify({ version: "0.74.0" }));
     const file = join(here, ".neuron/session/session.mjs");
     writeFileSync(file, readFileSync(script, "utf8"));
     const start = (env: Record<string, string>) => new Promise<string>((done) => {
@@ -236,10 +224,10 @@ describe("만든 세션 스크립트", () => {
     });
     expect(JSON.parse(await start({})).hookSpecificOutput.additionalContext).toContain("neuron 판: 이 기기에 깔린 neuron(0.74.0)가 기본 가지(origin/main)가 건 판(0.97.0)보다 낮아요");
     expect(await start({ CLAUDE_CODE_REMOTE: "true" })).not.toContain("dna 판");
-    writeFileSync(join(here, `node_modules/${DNA_PACKAGE}/package.json`), JSON.stringify({ version: "0.97.0" }));
+    writeFileSync(join(here, `node_modules/${DECLARATION_IMPORT}/package.json`), JSON.stringify({ version: "0.97.0" }));
     expect(await start({})).not.toContain("dna 판");
     // 실행기가 있는 자리는 실행기가 판을 받아 띄워 깔린 꾸러미를 쓰지 않으니, 낮아도 알리지 않는다(2026-11-08 Mac)
-    writeFileSync(join(here, `node_modules/${DNA_PACKAGE}/package.json`), JSON.stringify({ version: "0.74.0" }));
+    writeFileSync(join(here, `node_modules/${DECLARATION_IMPORT}/package.json`), JSON.stringify({ version: "0.74.0" }));
     writeFileSync(join(here, LAUNCHER_FILE), "// 실행기");
     expect(await start({})).not.toContain("dna 판");
   });

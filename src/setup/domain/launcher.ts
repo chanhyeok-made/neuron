@@ -8,7 +8,7 @@ import type { ExecutionBinding } from "./facts";
  * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
  */
 import { PRODUCT } from "../../contracts/dna-package";
-import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PIN_VERSION, readVersion, SESSION_LAUNCHER_FILE, VERSION_ENV } from "./pin";
+import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PIN_VERSION, readVersion, SESSION_LAUNCHER_FILE, VERSION_ENV } from "./pin";
 import { DNA_REGISTRY, NO_REGISTRY } from "./update";
 import { embedFunctions, embedValues, TAKE_NEW_ENV } from "./script";
 import { DNA_STAMP } from "./stamp";
@@ -78,7 +78,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const { argv, env, execPath, exit, platform, stderr } = globalThis['process'];
 ${TAKE_NEW_ENV}
-${embedValues({ VERSION_ENV, PIN_VERSION, LAUNCH_PACKAGE, LAUNCH_BEFORE, INSTALLED_NAMES, PRODUCT, PACKAGE_DIR_ENV, BIN_FILES })}
+${embedValues({ VERSION_ENV, PIN_VERSION, LAUNCH_PACKAGE, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, INSTALLED_NAMES, PRODUCT, PACKAGE_DIR_ENV, BIN_FILES })}
 ${embedValues({ DNA_REGISTRY, NO_REGISTRY })}
 ${embedFunctions([readVersion, launchPackageOf, authFailed, registryArgs, npmUserConfig, isDnaPackageName, packageDirProblem, ...HOOK_RUN_FUNCTIONS])}
 const root = ${execution ? JSON.stringify(execution.place) : "dirname(".repeat(depth) + "fileURLToPath(import.meta.url)" + ")".repeat(depth)};
@@ -98,7 +98,7 @@ if (args[0] !== 'prepare' || !args.includes('--hook')) { stderr.write('이 실�
 run(execPath, [${JSON.stringify(execution.cli)}, ...args, '--root', root, '--declared', ${JSON.stringify(execution.directory + "/declared.json")}]);` : ""}
 const nameOf = (dir) => { try { return JSON.parse(read(join(dir, 'package.json')) ?? '').name; } catch { return null; } };
 const versionOf = (dir) => { try { return JSON.parse(read(join(dir, 'package.json')) ?? '').version; } catch { return null; } };
-// 꾸러미 폴더의 명령 입구(새 것 먼저): 입구를 옮기기 전 판에는 옛 입구(bin/dna.mjs)만 있다
+// 꾸러미 폴더의 명령 입구
 const binIn = (dir) => { for (const f of BIN_FILES) { const p = join(dir, ...f.split('/')); if (existsSync(p)) return p; } return null; };
 // 이 자리가 ${PRODUCT} 꾸러미 자신이고 의존성(소스를 띄우는 tsx)이 깔려 있으면 자리의 코드로 돈다: 받은 꾸러미·고정한 판보다 먼저.
 // ${PRODUCT}의 PR은 그 PR의 코드로 검사한다(자리가 모든 세션에 DNA_PACKAGE_DIR·DNA_VERSION을 줘도).
@@ -130,8 +130,8 @@ if (want.version) for (const name of INSTALLED_NAMES) {
 // 레지스트리가 없는 조직(조직 값에 registry가 없다)은 받을 곳이 없다: 짐작해 남의 레지스트리로 가지 않고 받은 꾸러미를 달라며 멈춘다
 if (!DNA_REGISTRY) { stderr.write('${PRODUCT} 실행기: ' + NO_REGISTRY + '\\n'); exit(2); }
 const tag = want.version ?? 'latest';
-// 받을 이름은 판이 정한다: 이름을 바꾸기 전 판을 고정했으면 그 판이 난 옛 이름으로 받는다
-const pkgName = launchPackageOf(want.version, LAUNCH_PACKAGE, LAUNCH_BEFORE);
+// 받을 이름은 판이 정한다: 이름을 바꾸기 전 판을 고정했으면 그 판이 난 옛 이름으로 받고 옛 명령을 부른다
+const pkgName = launchPackageOf(want.version, LAUNCH_PACKAGE, LAUNCH_BEFORE), command = launchPackageOf(want.version, PRODUCT, LAUNCH_BIN_BEFORE);
 const win = platform === 'win32';
 // 받기가 인증에 막히면 npm 오류만 남기지 않고 무엇을 고칠지 한 줄 더한다(2026-11-07 Mac 자리: E401만 보였다). 오류 글은 그대로 흘려 보낸다
 // 받기 토큰: 저장소 .npmrc가 없는 자리도 토큰 환경 변수로 받는다(값은 파일에 쓰지 않는다)
@@ -139,7 +139,7 @@ const win = platform === 'win32';
 const uc = npmUserConfig(DNA_REGISTRY, env);
 let npmEnv = hookEnv, ucDir = null;
 if (uc) { ucDir = mkdtempSync(join(tmpdir(), 'dna-npmrc-')); const f = join(ucDir, 'npmrc'); writeFileSync(f, uc.text, { mode: 0o600 }); npmEnv = { ...hookEnv, npm_config_userconfig: f }; }
-const r = spawnSync(win ? 'npm.cmd' : 'npm', ['exec', '--yes', ...registryArgs(DNA_REGISTRY), '--package=' + pkgName + '@' + tag, '--', 'dna', ...args], { stdio: ['inherit', 'inherit', 'pipe'], cwd: root, shell: win, encoding: 'utf8', env: npmEnv, timeout: hookLeft() });
+const r = spawnSync(win ? 'npm.cmd' : 'npm', ['exec', '--yes', ...registryArgs(DNA_REGISTRY), '--package=' + pkgName + '@' + tag, '--', command, ...args], { stdio: ['inherit', 'inherit', 'pipe'], cwd: root, shell: win, encoding: 'utf8', env: npmEnv, timeout: hookLeft() });
 if (ucDir) rmSync(ucDir, { recursive: true, force: true });
 if (late(r, 'npm exec(' + pkgName + '@' + tag + ' 받아 띄우기)')) { stderr.write(r.stderr ?? ''); exit(1); }
 if (r.error) { stderr.write('${PRODUCT} 실행기: npm을 띄우지 못했어요(' + r.error.message + ')' + '\\n'); exit(2); }

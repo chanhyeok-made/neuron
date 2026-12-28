@@ -35,7 +35,7 @@ describe("prepare의 실패 까닭", () => {
     mkdirSync(join(repo, ".dna"), { recursive: true });
     mkdirSync(join(home, "claude"));
     writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
-    writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${EXAMPLE_SOURCES.trusted[0]}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [] } };\n`);
+    writeFileSync(join(repo, "neuron.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${EXAMPLE_SOURCES.trusted[0]}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [] } };\n`);
     const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: "http://127.0.0.1:9", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", when: ["x"] }) };
     // 쓰지 않은 사본 자리는 멈춘 prepare도 걷는다(대화 78e4d286a69150fa1664)
     const idle = join(home, ".dna", "source", "aaaaaaaaaaaaaaa1");
@@ -72,7 +72,7 @@ describe("느린 원천과 시작 훅", () => {
       mkdirSync(join(repo, ".dna"), { recursive: true });
       mkdirSync(join(home, "claude"));
       writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
-      writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
+      writeFileSync(join(repo, "neuron.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
       const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: origin, DOCS_KEY: "k", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo" }) };
       const run = (args: string[], more: Record<string, string> = {}) => new Promise<{ code: number | null; out: string }>((done) => {
         const p = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...env, ...more } });
@@ -175,7 +175,7 @@ describe("미리 받기는 정한 키로만", () => {
     mkdirSync(join(repo, ".dna"), { recursive: true });
     mkdirSync(join(home, "claude"));
     writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
-    writeFileSync(join(repo, "dna.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
+    writeFileSync(join(repo, "neuron.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
     // 실행 환경에는 저장소 키(DOCS_KEY)가 있고, 세션 설정은 다른 키 자리(SESSION_KEY)를 말한다
     const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: origin, DOCS_KEY: "repo-key" };
     const run = (session: object, more: Record<string, string> = {}, args: string[] = []) => new Promise<number | null>((done) => {

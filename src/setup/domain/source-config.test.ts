@@ -1,4 +1,4 @@
-/** 원천 선언: 종류는 깔린 표에서 고르고, 모르는 종류는 멈추고, defineDna와 declarationOf는 같은 것을 낸다(종류마다의 칸은 그 구현 시험) */
+/** 원천 선언: 종류는 깔린 표에서 고르고, 모르는 종류는 멈추고, defineConfig와 declarationOf는 같은 것을 낸다(종류마다의 칸은 그 구현 시험) */
 import { describe, expect, it } from "vitest";
 import { declarationOf } from "./config";
 import { defineConfig } from "../../__fixtures__/example-assembly";
@@ -14,7 +14,7 @@ describe("원천 선언", () => {
     expect(resolveSource(null)).toMatchObject({ ok: false });
     expect(() => sourceOf({ kind: "mysql", keyEnv: "DB" })).toThrow(/intent\.source.*mysql/);
   });
-  it("defineDna와 declarationOf는 같은 것을 내고, 여러 번 풀어도 같다", () => {
+  it("defineConfig와 declarationOf는 같은 것을 내고, 여러 번 풀어도 같다", () => {
     const d = defineConfig({ project: { name: "demo" }, intent: { source: { kind: "file", origin: "/srv/docs" }, dir: ".dna/intents", code: { roots: ["src"], test: "src/**/*.test.ts" }, docs: [] } });
     expect(d.intent!.source).toEqual(sourceOf({ kind: "file", origin: "/srv/docs" }));
     expect(declarationOf(d, SOURCE_KINDS)).toEqual(d);

@@ -18,7 +18,7 @@ import { defineConfig } from "./__fixtures__/example-assembly";
 import { HOIST_SKIP } from "./setup/domain/hook-settings";
 import { HOOK_DEADLINE_ENV, HOOK_RESERVE_MS } from "./setup/domain/hook-io";
 import { keyNameOf, sourceKindOf, sourceOriginEnv, worklogToolOf } from "./__fixtures__/example-assembly";
-import { DNA_PACKAGE } from "./contracts/dna-package";
+import { DECLARATION_IMPORT } from "./setup/domain/pin";
 /** 기본 원천 종류(선언이 kind를 비운 것)의 작업 기록 묶음 파일·기본 주소 */
 const HOOK_PACK_FILES = worklogToolOf(undefined)!.packFiles;
 const KIND_ORIGIN = (sourceKindOf(undefined).resolve({}) as { ok: true; source: { origin: string } }).source.origin;
@@ -112,7 +112,7 @@ async function repoOf(host: string | null, before: Record<string, string> = {}, 
   const sub = join(root, "src", "deep");
   mkdirSync(tmp);
   mkdirSync(sub, { recursive: true });
-  writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { [DNA_PACKAGE]: "github:o/acme-dna#v0.47.0" } }));
+  writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { [DECLARATION_IMPORT]: "github:o/acme-dna#v0.47.0" } }));
   /** 하위 폴더에서 부른다(루트는 파일 자리에서 찾아야 한다). 세션 id는 env(에이전트) 또는 훅 입력 */
   const run = (args: string[], input: object | null | string, env: Record<string, string> = {}) =>
     new Promise<{ code: number | null; out: string; err: string }>((done) => {
@@ -1471,8 +1471,8 @@ process.exit(2);
       expect((await r.run(["use"], null, { DNA_SESSION: "e3" })).out).toContain("새 작업 요청 1개");
       // 제 세션(저장소 안에서 연 로컬 세션): 이 기기의 자리 목록에 있는 다른 자리에 셸로 쓴 것도 끝낼 때 결과로 잡고, 요청은 그 자리의 입구로
       const home = join(r.tmp, "places-home"), nb = join(r.tmp, "b");
-      mkdirSync(join(nb, ".dna"), { recursive: true });
-      writeFileSync(join(nb, ".dna", "agent.mjs"), "");
+      mkdirSync(join(nb, ".neuron"), { recursive: true });
+      writeFileSync(join(nb, ".neuron", "agent.mjs"), "");
       spawnSync("git", ["init", "-q"], { cwd: nb });
       mkdirSync(join(home, ".dna"), { recursive: true });
       writeFileSync(join(home, ".dna", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }]));
@@ -1492,7 +1492,7 @@ process.exit(2);
       const m = await endMine();
       expect(m?.decision).toBe("block");
       expect(m?.reason).toContain(`${nb}(other)에 바뀐 것이 남았어요`);
-      expect(m?.reason).toContain(`요청: node ${join(nb, ".dna", "agent.mjs")} request`);
+      expect(m?.reason).toContain(`요청: node ${join(nb, ".neuron", "agent.mjs")} request`);
       // 자리 수 예산: 제 프로젝트의 다른 자리(대화마다 생기는 일터)가 3곳이든 30곳이든 시작·끝 훅이 띄우는 git 수가 같다.
       // 훑는 곳은 남의 자리뿐이다(2026-12-23 자리 실측: 제 프로젝트 자리 1,752곳에 세션이 뜨고 질 때마다 git status, 1분에 887번)
       const log = join(r.tmp, "git-cwd.log"), countBin = join(r.tmp, "count-git-bin");
@@ -1503,7 +1503,7 @@ process.exit(2);
       const spawned: number[] = [];
       for (const n of [3, 30]) {
         const own = Array.from({ length: n }, (_, i) => join(r.tmp, `own-${n}-${i}`));
-        for (const d of own) { mkdirSync(join(d, ".dna"), { recursive: true }); writeFileSync(join(d, ".dna", "agent.mjs"), ""); spawnSync("git", ["init", "-q"], { cwd: d }); writeFileSync(join(d, "dirty.txt"), "제 프로젝트의 다른 일터에서 고치는 중"); }
+        for (const d of own) { mkdirSync(join(d, ".neuron"), { recursive: true }); writeFileSync(join(d, ".neuron", "agent.mjs"), ""); spawnSync("git", ["init", "-q"], { cwd: d }); writeFileSync(join(d, "dirty.txt"), "제 프로젝트의 다른 일터에서 고치는 중"); }
         writeFileSync(join(home, ".dna", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }, ...own.map((root) => ({ root, project: "demo" }))]));
         writeFileSync(log, "");
         await r.run(["start"], { session_id: `e5-${n}`, source: "startup" }, counted);

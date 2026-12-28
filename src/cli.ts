@@ -16,7 +16,7 @@ import { homedir, tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { outsideText, initTrailsAt, sweepSourceSnapshots, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, adoptFormerSetupKey, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, declaredDocsFor, declaredStoreFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
+import { outsideText, initTrailsAt, sweepSourceSnapshots, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, declaredDocsFor, declaredStoreFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
 import { AUDIT_DEFAULTS, renderAudit } from "./testaudit/domain/audit";
 import { checkFloorArgs, FLOOR_FILE, floorAt, floorOfText } from "./floor/door";
 import { publishAt, publishSay } from "./publish/door";
@@ -118,7 +118,7 @@ import { requirementsText, toolsMissing } from "./setup/domain/requirement";
 import { environmentOf } from "./setup/use-cases/env";
 import { UPDATE_PRS_STOPPED, updateDna } from "./setup/use-cases/update";
 import { hasOwnKey } from "./contracts/own";
-import { FORMER_PRODUCT, PRODUCT } from "./contracts/dna-package";
+import { PRODUCT } from "./contracts/dna-package";
 
 // 문(틀의 입구 runCli, src/frame.ts. 우리 꾸러미는 bin/neuron.mjs가 부른다)을 거치지 않은 실행은 멈춘다: 조직 값(DNA_ORG·.dna/org.json)은 문만 읽어서, 여기를 바로 부르면 꾸러미 조직으로 조용히 돈다
 // (2026-11-19 DNA_ORG를 주고 src/cli.ts를 바로 불러 조직 원천에 시험 프로젝트를 세움, 대화 76bf7680a066959c2b71)
@@ -263,7 +263,7 @@ const ports = portsFor(root, process.env, (r) => tallyRead(reads, r));
 // 소스로 지은 입구는 세션 시작에 commit unknown을 내 monitor deploy/dna-copies-stale를 울린다(plan·apply #503, prepare 2026-11-21 대화 954825ce2c0e625807ed)
 const realPath = (p: string) => { try { return realpathSync(p); } catch { return resolve(p); } };
 const ownCode = realPath(fileURLToPath(new URL("..", import.meta.url))) === realPath(root);
-// 선언 파일: 준 것, 아니면 이 자리에 있는 것(선언 이름 차례 DECLARATION_FILES: 지금 이름 .ts → .mts, 옛 이름은 2026-12-31까지), 없으면 init이 쓸 이름(package.json이 ESM이 아니면 .mts)
+// 선언 파일: 준 것, 아니면 이 자리에 있는 것(선언 이름 차례 DECLARATION_FILES: .ts → .mts), 없으면 init이 쓸 이름(package.json이 ESM이 아니면 .mts)
 const configPath = resolve(root, opt("config") ?? configFileOf((f) => existsSync(join(root, f))) ?? newConfigFile(ports.files.read("package.json")));
 const configName = basename(configPath);
 /** 홈 아래 파일 하나(이 기기의 원천 키 파일): 없으면 null */
@@ -390,7 +390,6 @@ if (initing) {
   // 세션이 준 원천 키·세션 설정(다른 프로젝트 것)은 이 실행에서 걷는다(initsWithSetupKey, 제보 17ce844a)
   // dna가 키를 만들지 않는 원천(setupKeyEnv null: 키가 없는 파일 원천, 사람이 준 키 하나를 쓰는 SQL 원천)은 키를 만들지 않고 그 원천에 바로 세운다
   const setupKeyEnv = setupKeyEnvOf(HOME_SOURCE);
-  adoptFormerSetupKey(HOME_SOURCE, process.env);
   const label = sourceLabelOf(HOME_SOURCE);
   // 원천에 세우는 차례는 use-cases/init-source: 만든 것마다 이 기기의 자취에 적어, 멈춘 뒤 다시 돌리면 이어 받는다(키·공간·홈·목록 행은 하나씩).
   // 다 세우고 끝 코드 0으로 끝나면 자취를 걷는다(apply가 뒤에서 멈추면 저장소의 선언도 되돌아가니 자취는 남아야 한다)
@@ -574,7 +573,6 @@ if (words[0] === "project" && words[1] === "new") {
   const blocked = sourceBlocked(HOME_SOURCE);
   if (blocked) done({ ok: false, error: blocked });
   const setupKeyEnv = setupKeyEnvOf(HOME_SOURCE) ?? "";
-  adoptFormerSetupKey(HOME_SOURCE, process.env);
   if (!setupKeyEnv || !HOME_SOURCE.keyEnv) done({ ok: false, error: `${sourceLabelOf(HOME_SOURCE)}는 ${PRODUCT}이 키를 만들지 않는 원천이에요: 새 프로젝트는 그 저장소에서 ${DNA_CLI} init으로 세워요(설정 키가 없어요)` });
   const repoKeyEnv = HOME_SOURCE.keyEnv!;
   if (!name || !number) done({ ok: false, error: `쓰는 법: ${DNA_CLI} project new <이름> --number <번호(16자리)> [--json] (${setupKeyEnv}가 든 자리에서)` });
@@ -656,7 +654,7 @@ if (words[0] === "session" && words[1] === "init") {
   if (withSession(text, "x") === null) { console.error(`${configName}의 끝(defineConfig의 닫는 줄 "});")을 찾지 못했어요: session을 손으로 더해요`); process.exit(1); }
   const memory = await enablePart(source, "memory", before.project.name);
   if (!memory.ok) { console.error(`프로젝트 메모리를 만들지 못했어요: ${memory.error}`); process.exit(1); }
-  writeFileSync(configPath, withSession(text, memory.ref, before.intent!.source.kind)!);
+  writeFileSync(configPath, withSession(text, memory.ref)!);
   console.log(`프로젝트 메모리를 만들고(${memory.ref}) ${configName}에 세션 잇기를 더했어요. 이어서 세울게요.`);
   words.splice(0, 2, "apply");
 }
@@ -1306,7 +1304,7 @@ if (cmd === "render" && words[1] === "sync") {
   // 선언이 바라는 도구 역할만(--tools): 하네스 판·로그인은 위의 requires <하네스>가 본다
   // headers: 그 도구를 꽂을 때 요청에 붙일 머리글(비밀 아님, 정본은 선언·원천): 세션 생성기가 MCP 설정에 옮긴다
   const tools = new Map<string, { role: string; vaults?: readonly string[]; headers?: Readonly<Record<string, string>> }>();
-  for (const r of environmentOf(config, gzip64).requirements) if (r.kind === "tool" && !tools.has(r.role)) tools.set(r.role, { role: r.role, ...(r.vaults ? { vaults: r.vaults } : {}), ...(r.headers ? { headers: r.headers } : {}) });
+  for (const r of environmentOf(config, gzip64, assembly().harnesses.scripts).requirements) if (r.kind === "tool" && !tools.has(r.role)) tools.set(r.role, { role: r.role, ...(r.vaults ? { vaults: r.vaults } : {}), ...(r.headers ? { headers: r.headers } : {}) });
   const roles = [...tools.keys()];
   // 세션 설정이 꽂은 도구 목록(tools)을 줬으면 의존 도구가 빠진 것을 분명히 실패한다(없으면 판정하지 않는다)
   const judged = toolsMissing(roles, rawSession.kind === "ok" ? rawSession.config.tools : undefined);
@@ -1316,7 +1314,7 @@ if (cmd === "render" && words[1] === "sync") {
   if (missing.length) process.exitCode = 1;
 } else if (cmd === "env") {
   // 기능마다 장소에 바라는 것(requires)과, 그것을 클라우드 환경(Claude·Codex)의 칸으로 옮긴 것: 선언에서 계산한 것을 그대로 보여 준다
-  const e = environmentOf(config, gzip64);
+  const e = environmentOf(config, gzip64, assembly().harnesses.scripts);
   console.log(`${requirementsText(e.requirements)}\n\n${cloudEnvText(e.cloud)}\n\n${deviceEnvText(e.requirements)}\n\n${SNAPSHOT_BOUND_SAY}(사본 자리: ${join(stateHomeOf(process.env, homedir()), "source")})`);
 } else if (cmd === "secrets") {
   // CI가 읽는 비밀을 선언에서 읽어 환경 변수 값으로 넣는다(App 열쇠는 기본 가지에 묶은 환경에). --force면 있는 것도 바꾼다
@@ -2107,8 +2105,7 @@ if (cmd === "render" && words[1] === "sync") {
   // 이 서비스의 제보 데이터베이스(feedback.inbox)에 행 하나, --to dna면 dna 제보함에(키는 넣기만): 보낸 곳은 이 저장소(저장소 없는 자리는 프로젝트 이름)
   if (!config.intent) fail(["선언에 intent(원천)가 없어요: 제보는 원천 키로 내요"]);
   const to = opt("to");
-  // @until 2026-12-31 옛 이름(FORMER_PRODUCT) --to 받기를 걷는다: 지시 글·도움말이 새 이름을 알린 뒤
-  const toSelf = to === PRODUCT || (FORMER_PRODUCT !== null && to === FORMER_PRODUCT);
+  const toSelf = to === PRODUCT;
   if (to !== undefined && !toSelf) fail([`--to는 ${PRODUCT}만 받아요(${PRODUCT} 자체의 문제를 ${PRODUCT} 제보함에): 이 서비스의 제보는 --to 없이 내요`]);
   const r = await sendFeedback(feedbackInboxFor(config.intent!.source, process.env), toSelf ? DNA_FEEDBACK_INBOX : config.feedback?.inbox, { title: sub, kind: opt("kind") as FeedbackKind | undefined, body: opt("notes"), link: opt("link"), from: opt("from") ?? repoOf(root, process.env) ?? config.project.name });
   if (!r.ok) fail([...r.problems, await keyNameSay(config.intent!.source, process.env, r.problems.join(" ")), proxiedHint(config.intent!.source, process.env)].filter(Boolean));

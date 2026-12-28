@@ -63,20 +63,6 @@ describe("조직 값", () => {
     o.metrics = null;
     expect(orgProblems(o)).toEqual(["metrics가 없거나 모양이 틀렸어요"]);
   });
-  it("옛 재기 칸 이름(0.383.0 앞)만 준 값은 같은 뜻으로 받아 metrics로 읽는다. 둘 다 있으면 하나만 두라고 멈춘다", () => {
-    // @until 2026-12-31 옛 칸 이름 받기를 걷을 때 이 시험도 걷는다
-    const o = clone();
-    const sink = o.metrics;
-    delete o.metrics;
-    o.tracer = sink;
-    expect(orgProblems(o)).toEqual([]);
-    expect(orgOf(o).metrics).toEqual(sink);
-    expect(orgOf(o)).not.toHaveProperty("tracer");
-    o.metrics = sink;
-    expect(orgProblems(o)).toEqual([expect.stringContaining("metrics와 옛 칸 tracer가 같이 있어요")]);
-    o.tracer = { host: "x" };
-    expect(orgProblems(o)).toContain("tracer가 없거나 모양이 틀렸어요");
-  });
   it("옛 일하는 법 칸 tools(한 줄, 0.400.0 앞)만 준 값은 한 줄짜리 ways로 읽는다. 둘 다 있으면 하나만 두라고 멈춘다", () => {
     // @until 2027-01-31 옛 칸 이름 받기를 걷을 때 이 시험도 걷는다
     const o = clone();

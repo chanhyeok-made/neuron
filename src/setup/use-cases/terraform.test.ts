@@ -66,19 +66,6 @@ describe("세우기", () => {
     expect((await checkProject(config, ports(fs, docs(1)))).ok).toBe(true);
   });
 
-  it("옛 자리 폴더(.dna/)로 선 저장소는 apply가 새 폴더로 옮긴다: 지난 글을 이어 쓰고 옛 커밋 파일은 지우고 입구는 넘기기로, 두 번째는 바꿀 것이 없다(이름 neuron 3층 3b-2)", async () => {
-    const fs = memory();
-    await applyProject(config, ports(fs, docs(1)));
-    // 옛 판이 세운 모양: 새 폴더의 것을 옛 폴더에
-    for (const p of Object.keys(fs.all).filter((p) => p.startsWith(".neuron/"))) { fs.all[p.replace(/^\.neuron\//, ".dna/")] = fs.all[p]!; delete fs.all[p]; }
-    const r = await applyProject(config, ports(fs, docs(1)));
-    expect(r.changes.filter((c) => /^\.(dna|neuron)\//.test(c.path)).map((c) => `${c.kind} ${c.path}`).sort()).toEqual(["create .neuron/agent.mjs", "create .neuron/hook-shadow.json", "create .neuron/hook.mjs", "update .dna/agent.mjs", ...HOOK_PACK_FILES.map((f) => `create ${PACK}/${f}`)].sort());
-    // 세션 파일(커밋하지 않는다)의 옛 것은 그대로 둔다: 도는 세션이 옛 길을 부를 수 있다
-    expect(fs.all[".dna/hook.mjs"]).toBeDefined();
-    expect(fs.all[".dna/agent.mjs"]).toContain('import "../.neuron/agent.mjs";');
-    expect((await planProject(config, ports(fs, docs(1)))).changes).toEqual([]);
-    expect((await checkProject(config, ports(fs, docs(1)))).ok).toBe(true);
-  });
   it("scope commit(dna 자리가 제 코드로 돌 때 문이 준다)이면 커밋하는 파일만 짓고, 세울 때 만드는 파일(입구·지시 글·훅)은 두거나 없으면 그대로 없다(입구가 commit unknown을 내지 않게, 2026-11-18 전화 대화 9d20dcd1c54b4bf7e913 차례 13)", async () => {
     const fs = memory({ ".neuron/agent.mjs": "// 받은 꾸러미가 지은 입구" });
     const r = await applyProject(config, ports(fs, docs(1)), [], undefined, "commit");
@@ -212,19 +199,19 @@ describe("세우기", () => {
     await applyProject(config, at("0.200.0")(ports(same, docs(1))));
     expect((await planProject(config, at("0.201.0")(ports(same, docs(1))))).changes.map((c) => c.path)).not.toContain(wf);
   });
-  it("만든 판 표시가 없는 파일(없는 파일·JSON)은 저장소의 실행기(옛 자리 폴더의 것도)에 적힌 판으로 가른다: 새 판이 처음 만드는 파일이 옛 판 저장소에 없어도 막지 않는다", async () => {
+  it("만든 판 표시가 없는 파일(없는 파일·JSON)은 저장소의 실행기에 적힌 판으로 가른다: 새 판이 처음 만드는 파일이 옛 판 저장소에 없어도 막지 않는다", async () => {
     const at = (v: string) => (p: Ports): Ports => ({ ...p, bundled: { read: (x) => (x === "package.json" ? JSON.stringify({ version: v }) : null) } });
     const fs = memory();
     await applyProject(config, at("0.200.0")(ports(fs, docs(1))));
-    // 0.200.0이 옛 자리 폴더(.dna/)에 만든 것처럼: 실행기는 .dna/dna.mjs, 나머지 자리 파일도 .dna/ 아래(새 자리 .neuron/에는 아무것도 없다)
-    const moved = Object.keys(fs.all).filter((x) => x.startsWith(".neuron/"));
-    expect(moved).toContain(".neuron/neuron.mjs");
-    for (const x of moved) { fs.all[x === ".neuron/neuron.mjs" ? ".dna/dna.mjs" : x.replace(/^\.neuron\//, ".dna/")] = fs.all[x]!; delete fs.all[x]; }
+    // 0.200.0에는 없던 파일처럼: 커밋하는 워크플로를 지운다(실행기는 0.200.0 그대로)
+    const gone = ".github/workflows/dna.yml";
+    expect(fs.all[gone]).toBeDefined();
+    delete fs.all[gone];
     const newer = await checkProject(config, at("0.201.0")(ports(fs, docs(1))));
     expect(newer.errors.map((c) => c.path)).toEqual([]);
-    expect(newer.warnings.map((c) => c.path)).toContain(".neuron/neuron.mjs");
+    expect(newer.warnings.map((c) => c.path)).toContain(gone);
     // 같은 판이면 없는 것은 손으로 지운 것이다
-    expect((await checkProject(config, at("0.200.0")(ports(fs, docs(1))))).errors.map((c) => c.path)).toContain(".neuron/neuron.mjs");
+    expect((await checkProject(config, at("0.200.0")(ports(fs, docs(1))))).errors.map((c) => c.path)).toContain(gone);
   });
   it("입구(.neuron/agent.mjs)는 만든 판을 머리와 사건의 dna 칸 자리에 함께 적고, 판을 모르면 dna 칸을 싣지 않는다(자리 package.json에 건 판으로 짐작하지 않는다)", async () => {
     const at = (v: string | null) => (p: Ports): Ports => ({ ...p, bundled: { read: (x) => (x === "package.json" && v ? JSON.stringify({ version: v }) : null) } });
@@ -245,7 +232,7 @@ describe("세우기", () => {
     expect(bare.all[".neuron/neuron.mjs"]).toContain("(dna 0.200.0)");
     // 선언·CI가 없는 자리라 plan·apply·check를 말하지 않는다
     expect(bare.all[CLAUDE_LOCAL]).toContain("선언 파일 없이 프로젝트 id로 세웠어요");
-    expect(bare.all[CLAUDE_LOCAL]).not.toContain("dna.config.ts");
+    expect(bare.all[CLAUDE_LOCAL]).not.toContain("neuron.config.ts");
     // 지시 글이 부르는 dna 명령은 모두 선언 없는 자리에서 돈다(2026-11-10: feedback·intent check를 말하는데 prepare·env만 돌았다)
     const told = memory();
     await prepareProject({ ...config, bare: true, feedback: { inbox: "11111111-2222-4333-8444-555555555555" } }, at(ports(told, docs(1))), {});
@@ -333,7 +320,7 @@ describe("일부만 쓰기", () => {
   });
   it("예전 판이 심은 워크플로 둘과 만든 파일 목록은 apply가 걷고, 저장소가 쓴 같은 이름의 워크플로는 두고, check를 켠 저장소는 dna.yml만 남긴다", async () => {
     const head = "# neuron이 만든다 (dna 0.500.0). 고치지 말고 선언(neuron.config.ts)을 고쳐 `node .neuron/neuron.mjs apply`\n";
-    const old = () => ({ ".github/workflows/dna.yml": `${head}name: dna\n`, ".github/workflows/dna-update.yml": `${head}name: dna update\n`, ".neuron/made.json": "{}\n", ".dna/made.json": "{}\n" });
+    const old = () => ({ ".github/workflows/dna.yml": `${head}name: dna\n`, ".github/workflows/dna-update.yml": `${head}name: dna update\n`, ".neuron/made.json": "{}\n" });
     const left = (fs: ReturnType<typeof memory>) => Object.keys(fs.all).filter((f) => f.startsWith(".github/") || f.endsWith("made.json"));
     const lite = { project: { name: "lite" }, ci: { provider: "github" } } as const;
     const fs = memory(old());

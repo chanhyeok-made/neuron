@@ -51,7 +51,7 @@ describe("표 계약과 스키마", () => {
 
 describe("products init의 선언 더하기", () => {
   it("끝 줄 앞에 products를 더하고, 이미 있으면 null", () => {
-    const next = withProducts('export default defineDna({\n  project: { name: "dna" },\n});\n', TABLE)!;
+    const next = withProducts('export default defineConfig({\n  project: { name: "dna" },\n});\n', TABLE)!;
     expect(next).toContain(`products: { table: "${TABLE}" }`);
     expect(withProducts(next, TABLE)).toBeNull();
   });

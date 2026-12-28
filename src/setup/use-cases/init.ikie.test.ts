@@ -21,7 +21,7 @@ import { HOME_TITLE, initConfig, makeProjectHome, mintRepoKey, REPO_KEY_DAYS, RU
 import { DNA_PROJECT_LIST } from "../../contracts/org";
 import { PART_SCHEMAS, shapeProblems } from "../domain/source-schema";
 import { ikieSource } from "../adapters/ikie-source";
-import { load, OLD_MEMORY } from "./__fixtures__/init-config";
+import { load } from "./__fixtures__/init-config";
 
 /** 메모리 ikie: 만든 것을 적어 둔다 */
 function fakeIkie(calendars: { id: string; name: string; items: string; docs: string }[], wide?: string[], space?: { can: boolean; made: { id: string; name: string } | null }, proposeTo: string[] = [DNA_PROPOSE_TO[0]]) {
@@ -73,11 +73,12 @@ describe("할 일 줄을 쓰지 않는 init(기본, worklog.tasks false)", () =>
     if (r.ok) expect(r.made.calendar).toBeUndefined();
   });
   it("설정 키로 만드는 새 키에 작업 캘린더 쓰기를 주지 않는다", async () => {
-    const asked: { calendars: { id: string }[] }[] = [];
+    const asked: { calendars: { id: string }[]; docs: { id: string; access: string }[] }[] = [];
     const setup = { ...fakeIkie([]).port, calendars: async () => ({ ok: true as const, calendars: [], space: { can: true, made: null }, proposeTo: [DNA_PROPOSE_TO[0]], issuer: MASTER }), mintKey: async (m: unknown) => { asked.push(m as never); return { ok: true as const, secret: "s", space: { id: "sp", name: "x" } }; } };
     expect((await mintRepoKey(ikieAdmin(setup), "x", Date.now(), true)).ok).toBe(false);
     expect((await mintRepoKey(ikieAdmin(setup), "x", Date.now(), false)).ok).toBe(true);
-    expect(asked[0]!.calendars.map((c) => c.id)).toEqual([DNA_PROPOSE_TO[0]]);
+    expect(asked[0]!.calendars).toEqual([]);
+    expect(asked[0]!.docs).toContainEqual({ id: DNA_PROPOSE_TO[0], access: "append" });
   });
 });
 
@@ -136,8 +137,7 @@ describe("dna init + ikie(원천 키가 있을 때)", () => {
     expect(config.intent!.space).toBe(r.made.space.id);
     expect(config.worklog).toEqual({ calendar: { name: "Aikie", id: "work-cal" }, docs: { name: "작업 기록 · fresh", id: worklog!.at.id } });
     expect(config.feedback).toEqual({ inbox: r.made.feedback });
-    // 옛 판이 읽는 메모리 길 칸은 원천 길에서 지어 함께 적는다(이 판은 읽지 않는다, modules/session oldMemoryPaths)
-    expect(config.session).toEqual({ memory: { doc: r.made.memory, ...OLD_MEMORY } });
+    expect(config.session).toEqual({ memory: { doc: r.made.memory } });
   });
   it("키가 공간을 만들 수 있으면 제품 공간을 만들고 문서 틀을 그 공간 맨 위에 둔다(할 일에 붙이지 않는다)", async () => {
     const ikie = fakeIkie([DNA, WORK], undefined, { can: true, made: null });
@@ -165,7 +165,7 @@ describe("dna init + ikie(원천 키가 있을 때)", () => {
     const asked: unknown[] = [];
     const setup = { ...fakeIkie([WORK]).port, calendars: async () => ({ ok: true as const, calendars: [WORK], space: { can: true, made: null }, proposeTo: [DNA_PROPOSE_TO[0]], issuer: MASTER }), mintKey: async (m: unknown) => { asked.push(m); return { ok: true as const, secret: "ikie_hk_x", space: { id: "sp", name: "fresh" } }; } };
     expect(await mintRepoKey(ikieAdmin(setup), "fresh", Date.now(), true)).toEqual({ ok: true, secret: "ikie_hk_x", space: { id: "sp", name: "fresh" } });
-    expect(asked[0]).toMatchObject({ name: "fresh 원천 키", spaceName: "fresh", expiry: REPO_KEY_DAYS, calendars: [{ id: WORK.id, items: "write", docs: "write" }, { id: DNA_PROPOSE_TO[0], items: "none", docs: "none", propose: "write" }], space: { items: "write", docs: "write" }, docs: [{ id: DNA_FEEDBACK_INBOX, access: "append" }, { id: DNA_PROJECT_LIST, access: "read" }, ...GLOBALS.map((id) => ({ id, access: "read" }))] });
+    expect(asked[0]).toMatchObject({ name: "fresh 원천 키", spaceName: "fresh", expiry: REPO_KEY_DAYS, calendars: [{ id: WORK.id, items: "write", docs: "write" }], space: { items: "write", docs: "write" }, docs: [{ id: DNA_PROPOSE_TO[0], access: "append" }, { id: DNA_FEEDBACK_INBOX, access: "append" }, { id: DNA_PROJECT_LIST, access: "read" }, ...GLOBALS.map((id) => ({ id, access: "read" }))] });
     expect(GLOBALS.length).toBe(3);
     const ikie = fakeIkie([WORK], undefined, undefined);
     const r = await makeProjectHome(ikieAdmin(ikie.port), "fresh", ikie.at, { space: { id: "sp", name: "fresh" } }, true);

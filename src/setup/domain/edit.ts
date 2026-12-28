@@ -1,7 +1,6 @@
 /** 파일 고치기 한 건과 계획: 지금 글 → 바랄 글(순수). 계획은 견주기만 하고 쓰기는 쓰임새가 포트로 한다 */
 import { DNA_STAMP, sameUnstamped, stampText } from "./stamp";
 import { declarationIn } from "../../contracts/declaration";
-import { PLACE_DIR, readPlaced } from "../../contracts/place";
 
 /**
  * 세션 파일이 하는 일: context는 하네스가 모델에 싣는 글(지시 글·경로 규칙·의도 사본), guard는 지킴 장치(입구·훅 설정·디스패처).
@@ -45,8 +44,7 @@ export function planEdits(edits: readonly FileEdit[], current: (path: string) =>
   const state = new Map<string, { before: string | null; text: string | null; by: string[]; what: string[]; drift: "error" | "warn"; executable: boolean }>();
   for (const e of edits) {
     let s = state.get(e.path);
-    // 새 자리 폴더로 옮기는 파일은 옛 폴더 쌍둥이의 글에서 시작한다(지금 글을 이어 고치는 고치기가 옮길 때 글을 잃지 않게). 지금 글(before)은 그대로라 새 길은 만들기로 보인다
-    if (!s) { const before = current(e.path); s = { before, text: before ?? (e.path.startsWith(`${PLACE_DIR}/`) ? readPlaced(e.path, current) : null), by: [], what: [], drift: "warn", executable: false }; state.set(e.path, s); order.push(e.path); }
+    if (!s) { const before = current(e.path); s = { before, text: before, by: [], what: [], drift: "warn", executable: false }; state.set(e.path, s); order.push(e.path); }
     if (e.onlyIfExists && s.text === null) continue;
     const next = e.remove ? null : e.next(s.text);
     if (next !== s.text) { if (!s.by.includes(e.by)) s.by.push(e.by); if (!s.what.includes(e.what)) s.what.push(e.what); if ((e.drift ?? "error") === "error") s.drift = "error"; }

@@ -31,8 +31,8 @@ describe("문에서 조직 값 보기", () => {
   }, 60_000);
   it("틀린 .neuron/org.json도 같다", () => {
     const cwd = dir();
-    mkdirSync(join(cwd, ".dna"));
-    writeFileSync(join(cwd, ".dna", "org.json"), "{ 깨진");
+    mkdirSync(join(cwd, ".neuron"));
+    writeFileSync(join(cwd, ".neuron", "org.json"), "{ 깨진");
     const r = run(cwd);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("neuron 조직 값(.neuron/org.json)이 틀렸어요:\n- JSON으로 읽지 못했어요");

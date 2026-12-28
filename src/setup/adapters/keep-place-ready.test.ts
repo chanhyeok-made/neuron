@@ -23,9 +23,4 @@ describe("keepPlaceReadyAt", () => {
     expect(keepPlaceReadyAt(place({ ".neuron/agent.mjs": OLD }))).toBe("unknown");
     expect(keepPlaceReadyAt(place({}))).toBe("unknown");
   });
-
-  it("디스패처처럼 .neuron 입구를 .dna 입구보다 먼저 본다", () => {
-    expect(keepPlaceReadyAt(place({ ".neuron/agent.mjs": OLD, ".dna/agent.mjs": MARKED }))).toBe("unknown");
-    expect(keepPlaceReadyAt(place({ ".dna/agent.mjs": MARKED }))).toBe("yes");
-  });
 });

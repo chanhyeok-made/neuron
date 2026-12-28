@@ -8,7 +8,6 @@ import { CONFIG_FILE } from "../init";
 
 /** 이 저장소 뿌리 */
 export const here = new URL("../../../../", import.meta.url).pathname;
-export const OLD_MEMORY = { appendPath: "/api/v1/docs/{id}/append", readPath: "/api/v1/docs/{id}?children=false" };
 
 /** 시험 조립이 싣는 꾸러미 사본: 전역 사본(intents/)은 보기 조직의 문서 id로 쓴 받침(src/__fixtures__/bundled), 나머지(package.json)는 이 꾸러미 것 */
 const BUNDLE = new URL("../../../__fixtures__/bundled/", import.meta.url).pathname;

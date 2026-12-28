@@ -14,7 +14,6 @@ import { DNA_CLI } from "../../contracts/cli";
 import { DNA_STAMP } from "../domain/stamp";
 import { CI_FILE } from "../domain/planted";
 import { MADE_FILE } from "../../contracts/made-files";
-import { placeTwinsOf } from "../../contracts/place";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
 import { PRODUCT } from "../../contracts/dna-package";
 
@@ -102,7 +101,7 @@ export function githubCi(ci: DnaConfig["ci"], secrets: readonly string[], has: (
   const on = checks(ci);
   const gone = planted.filter((p) => !(on && p === CI_FILE));
   // 만든 파일 목록은 새 판 PR을 가르던 것이라 그 PR과 함께 걷는다
-  const removed = [...gone, MADE_FILE, ...placeTwinsOf(MADE_FILE)].map((path): FileEdit => ({ path, by: "ci", what: "더 심지 않는 CI 파일 걷기", remove: true, next: () => "" }));
+  const removed = [...gone, MADE_FILE].map((path): FileEdit => ({ path, by: "ci", what: "더 심지 않는 CI 파일 걷기", remove: true, next: () => "" }));
   const unrequire: Need[] = gone.includes(CI_FILE) ? [{ by: "ci", who: "agent", say: `${CI_FILE}을 걷는 PR을 합치기 전에 가지 보호의 필수 검사에서 그 워크플로(${CHECK_NAME})의 check를 빼요: 남아 있으면 오지 않는 검사를 기다려 모든 PR이 막혀요` }] : [];
   if (!on) return { edits: removed, needs: unrequire };
   const node = ci?.node ?? 22;

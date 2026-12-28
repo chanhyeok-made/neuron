@@ -27,7 +27,7 @@ describe("지울 날 표시", () => {
     expect(untilFindings({ marks: [], problems: [{ path: "a.ts", line: 3, say: "틀림" }] }, "2026-11-17")).toMatchObject([{ level: "error", say: "a.ts:3: 틀림" }]);
   });
   it("코드·설정 글만 보고 설명 문서·dna 자리·꾸러미는 보지 않는다", () => {
-    const files: Record<string, string> = { "src/a.ts": `// ${T} 2026-12-15 a`, "ios/B.swift": `// ${T} 2026-12-16 b`, ".github/workflows/ci.yml": `# ${T} 2026-12-17 c`, "README.md": `${T} 2020-01-01 예`, ".dna/x.mjs": `// ${T} 2020-01-01 x`, "node_modules/p/a.js": `// ${T} 2020-01-01 x` };
+    const files: Record<string, string> = { "src/a.ts": `// ${T} 2026-12-15 a`, "ios/B.swift": `// ${T} 2026-12-16 b`, ".github/workflows/ci.yml": `# ${T} 2026-12-17 c`, "README.md": `${T} 2020-01-01 예`, ".neuron/x.mjs": `// ${T} 2020-01-01 x`, "node_modules/p/a.js": `// ${T} 2020-01-01 x` };
     expect(untilMarks(Object.keys(files), (p) => files[p] ?? null).marks.map((m) => m.path)).toEqual(["src/a.ts", "ios/B.swift", ".github/workflows/ci.yml"]);
   });
 });

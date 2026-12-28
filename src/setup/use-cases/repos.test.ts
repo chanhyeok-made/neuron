@@ -22,8 +22,8 @@ describe("reposFloor", () => {
     const r = await reposFloor(
       projects([{ name: "a", repo: "o/a" }, { name: "b", repo: "o/b" }, { name: "c", repo: "o/c" }, { name: "d", repo: "o/d" }, { name: "e", repo: "o/e" }, { name: "f" }]),
       files({
-        "o/a": { "dna.config.ts": `export default defineDna({ project: {}, floor: { checks: { test: { run: "t", paths: [] } } } });` },
-        "o/b": { "dna.config.mts": `export default defineDna({ project: {} });` },
+        "o/a": { "neuron.config.ts": `export default defineConfig({ project: {}, floor: { checks: { test: { run: "t", paths: [] } } } });` },
+        "o/b": { "neuron.config.mts": `export default defineConfig({ project: {} });` },
         "o/c": {},
         "o/d": { "floor.json": `{ "checks": { "lint": {}, "test": {} } }` },
         "o/e": "hidden",
@@ -33,9 +33,9 @@ describe("reposFloor", () => {
     expect(r.repos.map((x) => [x.project, x.floor.kind])).toEqual([["a", "declared"], ["b", "missing"], ["c", "no-declaration"], ["d", "declared"], ["e", "unread"]]);
     expect(r.noRepo).toEqual(["f"]);
     const text = renderRepos(r);
-    expect(text).toContain("- a(o/a) · dna.config.ts · 검사 1개: test");
+    expect(text).toContain("- a(o/a) · neuron.config.ts · 검사 1개: test");
     expect(text).toContain("- d(o/d) · floor.json · 검사 2개: lint, test");
-    expect(text).toContain("- b(o/b) · dna.config.mts");
+    expect(text).toContain("- b(o/b) · neuron.config.mts");
     expect(text).toContain("저장소 5개 가운데 검사 바닥 있음 2, 없음 2, 모름 1");
   });
 });

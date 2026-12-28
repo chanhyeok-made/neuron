@@ -42,7 +42,7 @@ describe("check의 꾸러미 사본(copy)", () => {
   it("copy가 가리키지 않는 사본 목록이 남으면 알린다(copy를 걷었거나 dir을 바꿨다)", () => {
     const files = { "lib/dna/dna-copy.json": list, "vendor/dna/dna-copy.json": list };
     expect(left.run(c, ports(files), {}).findings.map((f) => f.key)).toEqual(["copy-left:lib/dna/dna-copy.json", "copy-left:vendor/dna/dna-copy.json"]);
-    const now = { ...c, copy: { dir: "vendor/dna/", paths: ["dna-tools/feedback"] } } as DnaConfig;
+    const now = { ...c, copy: { dir: "vendor/dna/", paths: ["neuron-tools/feedback"] } } as DnaConfig;
     expect(left.run(now, ports(files), {}).findings).toMatchObject([{ level: "warn", key: "copy-left:lib/dna/dna-copy.json" }]);
   });
 });

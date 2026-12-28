@@ -11,7 +11,7 @@
  * - 내 길이 남의 길과 겹치거나, 꺼낸 폴더에 맡지 않은 길이 있으면 실패(부른 쪽의 잘못이라 다시 해도 같다).
  * 커밋 글은 부른 쪽이 준 제목과 꼬리뿐이다: 원본 커밋 글은 싣지 않는다(사람 이름·번호·대화가 샌다)
  * 이름 없이 부르면 옛 꼴(원본 하나가 대상 전부를 맡고 꼬리는 Source-Commit·Public-Tree 두 줄)이다: 같은 판정의 원본 하나짜리로 돈다
- * @until 2026-12-31 이름 없는 옛 꼴(LEGACY, 꼬리 Public-Tree): 부르는 곳이 모두 --source-name을 주면 걷는다
+ * @until 2027-01-31 이름 없는 옛 꼴(LEGACY, 꼬리 Public-Tree): 부르는 곳이 모두 --source-name을 주면 걷는다. 2026-12-31에서 미룬 까닭: 우리 공개 워크플로(publish.yml)가 공개 이름(저장소 변수 PUBLIC_NAME)이 없으면 이 꼴로 부르고, 그 이름은 아직 정해지지 않았다
  * @intent principle:data.fail-loudly@1 principle:code.pure-largest@1 principle:meta.one-source@3
  */
 

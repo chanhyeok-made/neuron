@@ -88,7 +88,7 @@ export function hookWavesOf(commands: readonly string[]): number[][] {
 /**
  * 훅 명령 → 훅 이름(순수, 스스로 완결: 입구에 옮겨 싣는다). 재기에 싣는 이름이라 명령 글은 남기지 않고, dna가 세운 스크립트의 자리와 문만 본다:
  * `<자리 폴더>/<묶음>/<파일>.mjs|sh <문>`이면 `<묶음>.<문>`, `<자리 폴더>/<파일>.mjs <문>`이면 `<파일>.<문>`(문 앞의 `owned`·`sh -c` 같은 문은 건너 마지막 스크립트를 본다). 아니면 other.
- * 예: `.dna/agent.mjs owned .dna/docs/docs-hook.sh session-start` → docs.session-start, `.dna/dna.mjs prepare --hook` → dna.prepare
+ * 예: `.neuron/agent.mjs owned .neuron/docs/docs-hook.sh session-start` → docs.session-start, `.neuron/dna.mjs prepare --hook` → dna.prepare
  */
 export function hookIdOf(command: string): string {
   // 자리 폴더 이름(새 것·옛 것): 스스로 완결이라 값을 가져오지 못해 여기 적고, 시험이 contracts/place PLACE_DIRS와 맞댄다

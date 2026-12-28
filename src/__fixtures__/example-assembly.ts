@@ -7,7 +7,7 @@
  */
 import { type Assembly, defineConfigWith, FILE_SOURCE, type InstalledSource, type InstalledSources, setupSourceLookups, sourceProposals, SQL_SOURCE } from "../frame";
 import { AGENTS, HARNESS_PROBES, HARNESS_SCRIPTS, METRICS, PHONE } from "../example/assembly";
-import { httpDocSource, httpProposals } from "../setup/adapters/ikie-http";
+import { httpDocSource } from "../setup/adapters/ikie-http";
 import { httpIkieApi, ikieAdmin, IKIE_KEY_BODIES } from "../setup/adapters/ikie-setup";
 import { ikieSource } from "../setup/adapters/ikie-source";
 import { IKIE_WORKLOG } from "../setup/adapters/ikie-worklog";
@@ -25,7 +25,7 @@ export const IKIE_SOURCE: InstalledSource = {
   adapter: (c, at) => httpDocSource(c, at.origin, at.key),
   admin: (at) => ikieAdmin(httpIkieApi(at.origin, at.key)),
   store: (at, home, read) => ikieSource({ home }, httpIkieApi(at.origin, at.key), read),
-  proposals: (at, box, source) => (box.part ? sourceProposals(source) : httpProposals(at.origin, at.key)),
+  proposals: (_at, _box, source) => sourceProposals(source),
   keyBodies: IKIE_KEY_BODIES,
   worklog: IKIE_WORKLOG,
 };
@@ -42,7 +42,7 @@ export const EXAMPLE_SOURCES: InstalledSources = {
 };
 
 export const {
-  SOURCE_KINDS, kindName, sourceKindOf, sourceWireOf, keyProbeOf, sourceOriginEnv, sourceOriginOf, proposalBoxOf, keyNameOf, setupKeyEnvOfKind, withFormerSetupKey, workToolOfKind,
+  SOURCE_KINDS, kindName, sourceKindOf, sourceWireOf, keyProbeOf, sourceOriginEnv, sourceOriginOf, proposalBoxOf, keyNameOf, setupKeyEnvOfKind, workToolOfKind,
   sourceAdapterOf, sourceAdminOf, sourceStoreOf, keyBodiesOf, proposalsOf, worklogToolOf,
 } = setupSourceLookups(EXAMPLE_SOURCES);
 

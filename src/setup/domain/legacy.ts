@@ -4,7 +4,7 @@
  * 이식한 저장소가 옮긴 뒤 v0.133.0에서 cli의 옛 내보내기를 지우고 알림을 막기로 올렸다(2026-11-07 결정: 안정되는 대로 옛 길도 정리한다).
  * CI가 늘 최신 판으로 돌아서(0.192.0) 옛 모양이 남은 자리는 다음 CI부터 막힌다.
  * 본 꾸러미가 지금 내보내는 속 경로(꾸러미 표 CLI_EXPORTS: 틀의 문 frame, 노드 없는 재기 몫 frame/eval)는 살아 있는 길이라 옛 모양이 아니다(대화 165e17cb0c8d66e09a3f 차례 3).
- * 선언 파일(<제품>.config.*, 옛 이름 포함)의 dna 꾸러미 별칭은 옛 모양이 아니다: 선언의 입구이고, 깔지 않은 자리에서는 cli가 돌고 있는 꾸러미로 푼다(bin/alias.mjs).
+ * 선언 파일(<제품>.config.*)의 dna 꾸러미 별칭은 옛 모양이 아니다: 선언의 입구이고, 깔지 않은 자리에서는 cli가 돌고 있는 꾸러미로 푼다(bin/alias.mjs).
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 7d
  * @intent rule:dna.checks-guard@1 rule:dna.abstract-first@1
  */
@@ -17,7 +17,7 @@ import { CLI_EXPORTS, packageName, packageOf } from "../../packages";
 export const LEGACY_PACKAGE = DNA_PACKAGE;
 const QUOTED = LEGACY_PACKAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
-const SKIP = /(?:^|\/)(?:node_modules|\.dna|dist|build|\.next)\//;
+const SKIP = /(?:^|\/)(?:node_modules|\.dna|\.neuron|dist|build|\.next)\//;
 const CONFIG = (path: string) => /^[^.]+\.config\.[cm]?[jt]s$/.test(path.split("/").pop() ?? "") && DECLARATION_FILES.some((f) => f.split(".")[0] === path.split("/").pop()!.split(".")[0]);
 const NEXT_CONFIG = /(?:^|\/)next\.config\.[cm]?[jt]s$/;
 /** 속 경로 가져오기: from·import()·require 뒤의 따옴표 안 옛 별칭/<속 경로> */

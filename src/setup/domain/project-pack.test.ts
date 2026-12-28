@@ -81,7 +81,7 @@ describe("옛 .dna를 프로젝트 DB로 옮기기: 선언이 건 대로 종류�
     project: { name: "acme" },
     intent: { source: SOURCE, dir: ".dna/intent", code: { roots: ["src"] }, docs: [{ topic: "series", doc: "e1f3", layer: "spec" }, { topic: "rules", doc: "2602" }, { topic: "product", doc: "0927", layer: "product-principle" }], agentRules: ["rules"] },
     feedback: { inbox: "022c" },
-    session: { memory: { doc: "f775", appendPath: "/a" } },
+    session: { memory: { doc: "f775" } },
     permissions: { doc: "bf1a" },
   } as unknown as DnaConfig;
 

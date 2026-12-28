@@ -34,9 +34,9 @@ describe("파일 하나의 옛 모양", () => {
     expect(found[1]!.say).toContain(`${S}-core/intent`);
   });
   it("선언 파일의 dna 꾸러미 이름, 꾸러미 이름만 쓴 글, 새 꾸러미, 코드가 아닌 파일, 만든 폴더는 세지 않는다", () => {
-    expect(legacyIn("dna.config.ts", `import { defineDna } from "${D}";`)).toEqual([]);
-    expect(legacyIn("apps/x/dna.config.mjs", `import x from "${D}/intent";`)).toEqual([]);
-    expect(legacyIn("a.ts", `import { defineDna } from "${D}";`)).toEqual([]);
+    expect(legacyIn("neuron.config.ts", `import { defineConfig } from "${D}";`)).toEqual([]);
+    expect(legacyIn("apps/x/neuron.config.mjs", `import x from "${D}/intent";`)).toEqual([]);
+    expect(legacyIn("a.ts", `import { defineConfig } from "${D}";`)).toEqual([]);
     expect(legacyIn("a.ts", `import { x } from "${S}-core/intent";`)).toEqual([]);
     expect(legacyIn("a.ts", `// 칸은 dna 명세(${D}/feedback) 그대로`)).toEqual([]);
     expect(legacyIn("README.md", `from "${D}/intent"`)).toEqual([]);

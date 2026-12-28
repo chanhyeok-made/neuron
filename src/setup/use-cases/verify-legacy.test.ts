@@ -11,7 +11,7 @@ describe("check의 옛 모양 막기", () => {
   const legacy = CHECKS.find((v) => v.id === "legacy")!;
   const run = (files: Record<string, string>) => legacy.run({ project: { name: "t" } } as DnaConfig, { files: { read: (p: string) => files[p] ?? null, list: () => Object.keys(files) } } as unknown as Ports, {});
   it("세어 막는다: 옛 길은 지웠다고 알린다", () => {
-    const r = run({ "dna.config.ts": `import { defineDna } from "${D}";`, "lib/a.ts": `import { x } from "${D}/intent";`, "next.config.ts": `transpilePackages: ["${D}"]` });
+    const r = run({ "neuron.config.ts": `import { defineConfig } from "${D}";`, "lib/a.ts": `import { x } from "${D}/intent";`, "next.config.ts": `transpilePackages: ["${D}"]` });
     expect(r.findings.some((l) => l.level === "error")).toBe(true);
     expect(r.summary).toBe("옛 모양 2곳");
     expect(r.findings.every((l) => l.level === "error" && l.say.startsWith("옮길 것(옛 길은 v0.133.0에서 지웠어요): "))).toBe(true);

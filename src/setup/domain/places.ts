@@ -8,6 +8,7 @@ import { ORG } from "../../contracts/org";
 import { DNA_CLI } from "../../contracts/cli";
 import { AGENT_FILE } from "./agent-cli";
 import { cloudSetupText, type Gzip64 } from "./cloud-boot";
+import type { HarnessScript } from "./script";
 import { type Header, type Requirement, requirementsAt } from "./requirement";
 
 /** 금고 이름: 모두가 같이 쓰는 dna 읽기 토큰(저장소 몫 원천 키의 이름은 원천 종류가 짓는다, SourceKind.keyName) */
@@ -21,13 +22,13 @@ export type SecretCopy = { host: string; vault: string; env: string; header: Hea
 export type CloudEnv = { domains: string[]; secrets: SecretCopy[]; values: { env: string; say: string; optional: boolean }[]; tools: { role: string; say: string }[]; setup: string };
 
 /** 기능들이 클라우드 환경에 바란 것을 그 환경의 칸으로(Claude·Codex 같은 내용, 넣는 칸 모양만 다르다). 무엇이 필요한지는 기능의 requires가 정한다 */
-export function cloudEnvOf(rs: readonly Requirement[], gzip64: Gzip64): CloudEnv {
+export function cloudEnvOf(rs: readonly Requirement[], gzip64: Gzip64, harnesses: readonly HarnessScript[]): CloudEnv {
   const at = requirementsAt(rs, "cloud");
   const secrets = at.flatMap((r) => (r.kind === "secret" && r.host && r.vault && r.header ? [{ host: r.host, vault: r.vault, env: r.env, header: r.header }] : []));
   const hosts = at.flatMap((r) => (r.kind === "host" ? [r.host] : []));
   const values = at.flatMap((r) => (r.kind === "value" ? [{ env: r.env, say: r.say, optional: !!r.optional }] : []));
   const tools = at.flatMap((r) => (r.kind === "tool" ? [{ role: r.role, say: r.say }] : []));
-  return { domains: [...new Set([...secrets.map((s) => s.host), ...hosts])], secrets, values, tools, setup: cloudSetupText(gzip64) };
+  return { domains: [...new Set([...secrets.map((s) => s.host), ...hosts])], secrets, values, tools, setup: cloudSetupText(gzip64, harnesses) };
 }
 
 /** 사람과 에이전트가 읽는 글: Claude 환경(네트워크 시크릿 = 머리)과 Codex 환경(HTTP 시크릿 = 이름 + 도메인)으로 나눠 적는다 */

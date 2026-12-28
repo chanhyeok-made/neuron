@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { declaredKeys } from "./declaration-keys";
 
 describe("declaredKeys", () => {
-  it("defineDna 객체의 맨 위 칸과 floor.checks 칸(주석·글자 안의 floor·괄호는 세지 않는다)", () => {
-    const text = `import { defineDna } from "x";
+  it("defineConfig 객체의 맨 위 칸과 floor.checks 칸(주석·글자 안의 floor·괄호는 세지 않는다)", () => {
+    const text = `import { defineConfig } from "x";
 // floor: { checks: { 주석: 1 } }
-export default defineDna({
+export default defineConfig({
   project: { name: "a", about: "글 안의 } 괄호와 floor: {" },
   /* floor: { } */
   intent: { code: { test: /\\.test\\.(ts|js)$/, roots: [\`\${"{"}src\`] } },
@@ -24,10 +24,10 @@ export default defineDna({
     expect(declaredKeys(`export default { project: { name: "a" } };`, ["floor"])).toEqual({ kind: "absent" });
   });
   it("펼침·이름 값·부름은 짐작하지 않고 모른다", () => {
-    expect(declaredKeys(`export default defineDna({ ...base, project: { name: "a" } });`, ["floor"]).kind).toBe("unknown");
-    expect(declaredKeys(`export default defineDna({ ...base, floor: { checks: {} } });`, ["floor", "checks"])).toEqual({ kind: "keys", keys: [] });
-    expect(declaredKeys(`const floor = {}; export default defineDna({ floor, project: {} });`, ["floor", "checks"]).kind).toBe("unknown");
-    expect(declaredKeys(`export default defineDna(base);`, []).kind).toBe("unknown");
+    expect(declaredKeys(`export default defineConfig({ ...base, project: { name: "a" } });`, ["floor"]).kind).toBe("unknown");
+    expect(declaredKeys(`export default defineConfig({ ...base, floor: { checks: {} } });`, ["floor", "checks"])).toEqual({ kind: "keys", keys: [] });
+    expect(declaredKeys(`const floor = {}; export default defineConfig({ floor, project: {} });`, ["floor", "checks"]).kind).toBe("unknown");
+    expect(declaredKeys(`export default defineConfig(base);`, []).kind).toBe("unknown");
     expect(declaredKeys(`const a = 1;`, []).kind).toBe("unknown");
   });
 });

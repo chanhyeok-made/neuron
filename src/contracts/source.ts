@@ -351,7 +351,7 @@ export function shapeProblems(schema: PartSchema, seen: readonly SeenField[]): S
 }
 
 /** 제안함을 가르는 데 보는 dna 집 칸(조직 값 home의 일부) */
-export type BoxHome = { proposals: string; calendar?: string };
+export type BoxHome = { proposals: string };
 /**
  * 제안함이 원천에 선 모습(원천 종류를 모르는 말): ref 제안함(내고 여는 자리), keyRef 키가 제안함 권한(읽기·넣기)을 받는 자리,
  * part 제안함이 dna 집의 부분(데이터베이스, 제안 하나가 행 하나)인가. 아니면 원천 고유의 제안함이라 그 종류의 제안함 어댑터가 다룬다
@@ -388,10 +388,8 @@ export type SourceKind = {
    * 키(없으면 키 없이 도는 원천: 풀린 설정에 keyEnv가 없고, 원천 길의 keyNeeded가 false다. 시험이 셋을 맞대 본다).
    * name 프로젝트 키의 이름(금고 항목·기기 키 파일 이름): 프로젝트 이름 → 이름, setupEnv 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수.
    * setupEnv가 없으면 키는 있어도 dna가 만들지 않는다(사람이 원천을 낸 곳에서 만든 키를 준다, SQL 원천의 DB 토큰): init은 준 키로 바로 세우고, 키 요청 몸(KeyBodies)도 없다.
-   * formerSetupEnv 설정 키의 옛 환경 변수: setupEnv가 비었을 때만 같은 뜻으로 받는다(이름을 옮기는 동안)
    */
-  // @until 2026-12-31 formerSetupEnv(옛 설정 키 이름 받기)를 걷는다: 설정 키를 넘기는 쪽(자리의 dna 준비 플러그인)이 새 이름으로 옮긴 뒤(대화 bef04ad0377b7e3a89d6)
-  readonly key?: { readonly name: (project: string) => string; readonly setupEnv?: string; readonly formerSetupEnv?: string };
+  readonly key?: { readonly name: (project: string) => string; readonly setupEnv?: string };
   /**
    * 작업 기록 도구: 이 종류의 원천에 작업 문서를 쓰는 에이전트 도구의 역할 이름(세션 생성기가 그 역할의 도구를 꽂는다). 없으면 에이전트가 이 원천에 작업 기록을 쓸 길이 없다:
    * 작업 기록 부분(자리)은 서도 그 도구의 훅 묶음·키·지시 절은 달지 않는다(파일 원천, 새 조직 글 docs/new-org.md 대화 76bf7680a066959c2b71 차례 19)

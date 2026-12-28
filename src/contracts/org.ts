@@ -9,7 +9,7 @@
  * 허락: 조정 전화 대화 46bb7a577d098631af8f 차례 1(회사 구축 대비, "설정에 따라 다 가능한 구조로", 대화 bdb2daa4ed411845a1b4 차례 8)
  * @intent principle:meta.one-source@3 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
-import { metricsOfGiven, waysOfGiven, type Org, ORG_DEFAULT_SLOT, ORG_SLOT, type OrgGiven, orgProblems } from "./org-shape";
+import { waysOfGiven, type Org, ORG_DEFAULT_SLOT, ORG_SLOT, type OrgGiven, orgProblems } from "./org-shape";
 import { PRODUCT } from "./dna-package";
 
 export { DOOR_SLOT, ORG_CHANGE_ENV, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLOT, orgProblems, type Org, type OrgDoc, type OrgGiven } from "./org-shape";
@@ -19,7 +19,7 @@ export { DOOR_SLOT, ORG_CHANGE_ENV, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLO
 export function orgOf(x: unknown, from = "입구가 준 기본값"): Org {
   const bad = orgProblems(x);
   if (bad.length) throw new Error(`${PRODUCT} 조직 값(${from})이 틀렸어요: ${bad.join("; ")}`);
-  return waysOfGiven(metricsOfGiven(x as Record<string, unknown>)) as Org;
+  return waysOfGiven(x as Record<string, unknown>) as Org;
 }
 
 const slots = globalThis as Record<symbol, unknown>;

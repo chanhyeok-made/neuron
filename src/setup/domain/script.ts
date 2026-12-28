@@ -103,7 +103,12 @@ type Fn = (...args: never[]) => unknown;
  * 입구 설정(C)에 더하는 칸, 옮겨 싣는 순수 함수, 하네스 훅 표(HARNESS_HOOKS)에 제 줄을 더하는 글.
  * 입구는 깐 하네스 표(우리 층의 조립 지점)가 준 것만 싣고 하네스 이름을 모른다
  */
-export type HarnessScript = { readonly harness: HarnessRuntime; readonly conf: Readonly<Record<string, unknown>>; readonly functions: readonly Fn[]; readonly runtime: string; readonly hookTable?: HookTableHint };
+export type HarnessScript = { readonly harness: HarnessRuntime; readonly conf: Readonly<Record<string, unknown>>; readonly functions: readonly Fn[]; readonly runtime: string; readonly hookTable?: HookTableHint; readonly cloud?: CloudSeat };
+/**
+ * 클라우드 세션을 띄우는 하네스의 사용자 설정 자리(선택): 클라우드 씨앗(domain/cloud-boot)이 세션이 뜨기 전에 디스패처 줄을 단다.
+ * dirEnv는 설정 폴더를 바꾸는 환경 변수, dir는 없을 때의 폴더(홈 아래), file은 그 안의 설정 파일, events는 줄을 달 훅 이름. 없으면 씨앗이 그 하네스를 다루지 않는다
+ */
+export type CloudSeat = { readonly dirEnv: string; readonly dir: string; readonly file: string; readonly events: readonly string[] };
 /**
  * 하네스가 자리 훅을 고르는 표(선택): 자리 폴더 아래 파일(file)이 Claude 훅 모양({hooks: {때: [{matcher, hooks: [{async}]}]}})이고, 그 하네스의 돌리기가
  * 이 표에서 pickHooks로 고르고 async로 줄을 나눌 때만 둔다. 기기 디스패처는 이 표에서 고를 훅이 하나도 없는 줄이면 자리 입구(node)를 띄우지 않는다.

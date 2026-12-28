@@ -65,6 +65,6 @@ export const FAKE_ORG = {
   home: {
     meta: { doc: "acme-meta" },
     principles: [{ topic: "principles-data", doc: "acme-data" }],
-    proposals: "acme-proposals", calendar: "acme-calendar", space: "acme-space", feedback: "acme-feedback", products: "acme-products", projects: "acme-projects",
+    proposals: "acme-proposals", space: "acme-space", feedback: "acme-feedback", products: "acme-products", projects: "acme-projects",
   },
 };

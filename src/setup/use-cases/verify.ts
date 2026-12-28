@@ -26,7 +26,6 @@ import type { ProjectParts } from "../domain/source-schema";
 import { CONTEXT_LAYER, type ContextBundle, listedIds } from "../domain/context-bundle";
 import { HOOKS_LAYER } from "../domain/judges";
 import type { Hook } from "../domain/setup";
-import { readPlaced } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/dna-package";
 
 /** 검사가 보는 것 가운데 원천에서 미리 읽어 둔 것: 원천의 사실(2층), 세울 맥락 묶음(3층) */
@@ -175,7 +174,7 @@ export const CHECKS: readonly Check[] = [
     layer: "parts",
     enabled: (c) => !!c.intent,
     run(_c, p) {
-      const open = readRechecks(readPlaced(RECHECK_FILE, (x) => p.files.read(x)));
+      const open = readRechecks(p.files.read(RECHECK_FILE));
       const lines = recheckFindings(open, new Date().toISOString().slice(0, 10));
       return { summary: `의도 사이 다시 볼 것 ${Object.keys(open).length}개`, findings: lines };
     },

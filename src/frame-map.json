@@ -38,12 +38,6 @@
     }
   },
   "reasons": {
-    "h2": {
-      "kind": "dated",
-      "until": "2026-12-31",
-      "why": "클라우드 씨앗(src/setup/domain/cloud-boot.ts): 세션 생성기가 세션을 띄우기 전에 dna를 세울 수 없는 클라우드 하네스가 지금 Claude Code 하나라, 씨앗이 Claude Code 사용자 설정 자리와 하네스 id를 바로 적는다",
-      "remove": "2026-12-31까지 씨앗의 하네스 몫(사용자 설정 자리·디스패처 줄·하네스 id)을 하네스 구현(HarnessScript의 칸, Claude Code 구현 예)으로 옮기고 틀은 깐 하네스 표의 cloud 줄로 고른다. 그러면 cloud-boot.ts의 두 줄이 걷힌다"
-    },
     "w1": {
       "kind": "field",
       "why": "틀의 훅 글 모양(Claude 모양, docs/frame-door.md의 받침)의 칸: 자리 뿌리는 CLAUDE_PROJECT_DIR로 싣고, 저장소 훅 명령의 건너뛰기(HOIST_SKIP)는 Claude 사용자 설정(CLAUDE_CONFIG_DIR)에 옮긴 훅 표시가 있나 본다. 세운 저장소의 훅 명령 글과 Codex 믿기 허락(명령 글 해시)이 이 글자를 품어, 하네스를 갈아 끼워도 바뀌지 않는 칸이다",
@@ -55,8 +49,6 @@
     "CLAUDE_CONFIG_DIR": "Claude Code 사용자 설정 폴더 환경 변수"
   },
   "harnessLeft": [
-    {"file":"src/setup/domain/cloud-boot.ts","name":"claude-code","lines":1,"why":"h2"},
-    {"file":"src/setup/domain/cloud-boot.ts","name":"CLAUDE_CONFIG_DIR","lines":1,"why":"h2"},
     {"file":"src/setup/domain/device-dispatch.ts","name":"CLAUDE_PROJECT_DIR","lines":2,"why":"w1"},
     {"file":"src/setup/domain/hook-io.ts","name":"CLAUDE_PROJECT_DIR","lines":1,"why":"w1"},
     {"file":"src/setup/domain/hook-loop.ts","name":"CLAUDE_PROJECT_DIR","lines":1,"why":"w1"},

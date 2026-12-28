@@ -299,7 +299,7 @@ const CLAUDE_CODE = HARNESS_HOOKS["claude-code"] = { repoHooks: ".claude/setting
  */
 export const CLAUDE_CODE_HARNESS: HarnessRuntime = { id: "claude-code", factsOf: factsOfClaudeShape, outputOf: outputOfClaudeShape, turnText: claudeTurnTextOf, startProof: true, sessionEnv: "CLAUDE_CODE_SESSION_ID", cloud: { env: "CLAUDE_CODE_REMOTE", value: "true" }, hookObservation: { versions: [1] } };
 /** 입구 스크립트에 싣는 몫(HarnessScript): 깐 하네스 표가 고른다 */
-export const CLAUDE_CODE_SCRIPT: HarnessScript = { harness: CLAUDE_CODE_HARNESS, conf: CLAUDE_CODE_CONF, functions: CLAUDE_CODE_FUNCTIONS, runtime: CLAUDE_CODE_RUNTIME, hookTable: { file: CLAUDE_SETTINGS_LOCAL, always: CLAUDE_ALWAYS_EVENTS } };
+export const CLAUDE_CODE_SCRIPT: HarnessScript = { harness: CLAUDE_CODE_HARNESS, conf: CLAUDE_CODE_CONF, functions: CLAUDE_CODE_FUNCTIONS, runtime: CLAUDE_CODE_RUNTIME, hookTable: { file: CLAUDE_SETTINGS_LOCAL, always: CLAUDE_ALWAYS_EVENTS }, cloud: { dirEnv: "CLAUDE_CONFIG_DIR", dir: ".claude", file: "settings.json", events: CLAUDE_HOOK_EVENTS } };
 
 /** 스스로 시험에 띄우고 읽는 법(contracts/selftest HarnessProbe) */
 export const CLAUDE_CODE_PROBE = {

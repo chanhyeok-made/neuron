@@ -29,7 +29,7 @@ const TSX = import.meta.resolve("tsx");
 const repo = () => {
   const cwd = mkdtempSync(join(tmpdir(), "dna-frame-"));
   writeFileSync(join(cwd, "package.json"), JSON.stringify({ type: "module" }));
-  writeFileSync(join(cwd, "dna.config.ts"), `export default { project: { name: "demo" } };\n`);
+  writeFileSync(join(cwd, "neuron.config.ts"), `export default { project: { name: "demo" } };\n`);
   return cwd;
 };
 const run = (args: string[], env: Record<string, string> = {}) => {

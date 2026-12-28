@@ -74,7 +74,7 @@ export type DnaConfig = {
    */
   feedback?: { inbox: string };
   /**
-   * 사본: 따로 내는 꾸러미의 경로(범위 없는 "<꾸러미>/<경로>", 예 "dna-tools/feedback")를 그 경로가 가져오는 파일까지 dir 아래에 dna가 만든 파일로 쓴다.
+   * 사본: 따로 내는 꾸러미의 경로(범위 없는 "<꾸러미>/<경로>", 예 "neuron-tools/feedback")를 그 경로가 가져오는 파일까지 dir 아래에 dna가 만든 파일로 쓴다.
    * 꾸러미를 받지 않고(레지스트리 토큰 없이) 빌드하려는 저장소가 쓴다. 정본은 dna 원본이고 check가 어긋남을 막는다. 들어가는 파일은 dir/<꾸러미>/<경로>.ts(domain/copy.ts)
    */
   copy?: { dir: string; paths: readonly string[] };
@@ -150,12 +150,11 @@ export type DnaConfig = {
    * 세션을 열 때 의존성 없는 훅 스크립트가 원천에서 받아 넣는다(새 세션엔 node_modules가 없다).
    * memory: 프로젝트 메모리 문서. doc은 원천 문서 id: 읽고 더하는 길은 원천 길(SourceWire)이 짓는다.
    *   사실 한 줄씩이고 규칙은 두지 않는다(규칙은 원천 문서에, 메모리엔 id·위치만: rule:dna.source-copy).
-   *   appendPath·readPath는 이 판이 읽지 않는 칸이다(옛 판이 같이 도는 동안 init이 적어 둔다, modules/session oldMemoryPaths)
    * brief: 지금 하는 일·최근 결과를 원천이 그때 계산해 돌려주는 길(원천 위 길, 답은 원천 길 briefOf가 읽는다). 저장하지 않고 읽을 때마다 계산한다
    * mirror: 에이전트 자기 메모리(하네스가 사람마다 두는 기억)에 쓴 사실을 프로젝트 메모리로 옮기나. "project"(비우면 이것, 지금 길)는 옮기는 훅을 달고, "off"는 달지 않는다.
    *   사람이 여럿인 조직에서는 사람마다 다른 기억이 공용 메모리로 모이지 않게 끈다(설계 bade2e13 걸음 2). memory 안에 두지 않는 까닭: memory의 자리는 프로젝트 DB가 정본이라 선언의 memory가 원천 것으로 바뀐다
    */
-  session?: { memory?: { doc: string; /** @until 2026-12-31 옛 판이 읽는 칸(이 판은 읽지 않음) */ appendPath?: string; /** @until 2026-12-31 옛 판이 읽는 칸(이 판은 읽지 않음) */ readPath?: string }; brief?: { path: string }; mirror?: MemoryMirror };
+  session?: { memory?: { doc: string }; brief?: { path: string }; mirror?: MemoryMirror };
   /**
    * apply가 파일을 바꾼 뒤 저장소 루트에서 차례로 돌리는 명령(셸 한 줄씩). dna가 쓴 사본(의도 사본 등)에서 저장소가 스스로 만드는 파일을 다시 만든다(예: "npm run policy").
    * 새 판 받기도 apply를 거치니 새 판 PR에 만든 파일이 함께 실린다. 없으면 원천 행을 고칠 때마다 새 판 PR이 저장소의 "사본 그대로" 시험에 막혔다(2026-11-03 한 소비 저장소 #1403)
@@ -192,7 +191,7 @@ export type DnaDeclaration = Omit<DnaConfig, "intent"> & { intent?: Omit<NonNull
 
 /**
  * 선언을 dna가 쓰는 모양으로(경계에서 한 번): 원천을 그 종류의 설정으로 푼다. 여러 번 불러도 같다(이미 푼 선언을 다시 줘도 된다).
- * 선언 파일이 defineDna를 거치지 않거나(JSON 선언) 옛 판의 defineDna로 만들어도 dna가 읽는 곳(cli)에서 다시 부른다
+ * 선언 파일이 defineConfig를 거치지 않거나(JSON 선언) 옛 판의 defineConfig로 만들어도 dna가 읽는 곳(cli)에서 다시 부른다
  */
 export function declarationOf(c: DnaDeclaration | DnaConfig, kinds: SourceKinds): DnaConfig {
   if (!c?.intent) return c as DnaConfig;

@@ -4,7 +4,7 @@
  * 이 저장소의 구현 예·우리 층도 틀에는 이 문으로만 닿는다(core·tools 꾸러미에 드는 구현은 cli 꾸러미를 가져올 수 없어 그 꾸러미 몫의 문 src/contracts/frame.ts·src/source/frame.ts로). 아직 문 밖으로 닿는 길은 우리 층 표(src/our/frame.json reach)에 까닭·걷는 조건과 함께 있다(검사 src/framework-code.test.ts).
  * - runCli(entry): 명령의 입구. 문을 열고(openDoor) 명령(cli.ts)을 돌린다.
  * - openDoor(entry): 조직 값을 고르고(준 값 DNA_ORG·.dna/org.json, 없으면 entry.org) 조립을 받아(조직 값 harnesses가 가리킨 하네스 모듈을 하네스 표 뒤에 붙여) 틀에 내려 준다. 명령이 아닌 스크립트(받는 번호 올리기 등)도 이것으로 연다.
- * - defineConfigWith(assembly): 선언 파일의 문을 짓는다(선언의 원천을 그 조립의 종류 표로 푼다). 옛 이름 defineDnaWith도 2026-12-31까지 같은 것이다.
+ * - defineConfigWith(assembly): 선언 파일의 문을 짓는다(선언의 원천을 그 조립의 종류 표로 푼다).
  * 조립은 늦게 받는다(entry.assembly는 함수): 구현의 모듈은 읽히는 때 조직 값을 굳히니, 조직 값을 고르기 전에 읽으면 준 값이 소리 없이 버려진다(0.382.0~0.389.0에 그랬다).
  * 그래서 이 파일과 이 파일이 가져오는 것은 조직 값(contracts/org.ts)을 읽지 않는다: 읽으면 org.ts가 멈춘다(문이 고르기 전에 읽었어요). 문을 연 뒤의 조직 값·제품 표는 orgNow·productsNow로 늦게 읽는다.
  * 조정 전화 대화 db1ba94f22412fb1663d 차례 27·28(걸음 9), 대화 efd9925c32c1a7ef9414 차례 3(문은 이름이 적힌 약속)
@@ -20,7 +20,7 @@ import type { Org, ProductsJson } from "./contracts/frame";
 import { PRODUCTS_JSON, parseProductsJson } from "./directory";
 import { COPIES_SLOT, DOOR_SLOT, ORG_DEFAULT_SLOT, ORG_ENV, ORG_FILE, ORG_SLOT, type OrgDraft } from "./contracts/org-shape";
 import { DOOR_PICKED_SLOT } from "./contracts/door";
-import { PLACE_MARKERS, readPlaced } from "./contracts/place";
+import { PLACE_MARKERS } from "./contracts/place";
 import { setupSourceLookups } from "./setup/adapters/sources";
 import { type DnaConfig, type DnaDeclaration, declarationOf } from "./setup/domain/config";
 import { orgBoot, orgNote, orgSourceBad, PACKAGED_FROM } from "./setup/domain/org-given";
@@ -72,7 +72,7 @@ export type * from "./evals/frame";
 export { HARNESS_ENV, HARNESS_ID, type Harness, type HarnessRuntime, type HarnessTable, type ToolKind, type TurnLog } from "./contracts/harness";
 /** 자리 폴더(새 것): 하네스·작업 기록 어댑터가 자리 파일을 둘 곳(contracts/place) */
 export { PLACE_DIR } from "./contracts/place";
-export { FORMER_PRODUCT, PRODUCT } from "./contracts/dna-package";
+export { PRODUCT } from "./contracts/dna-package";
 export { readVersion, type HarnessProbe } from "./contracts/selftest";
 export { embedFunctions, TAKE_NEW_ENV, type HarnessScript } from "./setup/domain/script";
 export { HARNESS_MODULE_CONTRACT, type HarnessModule, type HarnessParts } from "./harness-module";
@@ -103,8 +103,6 @@ export const defineConfigWith = (a: Pick<Assembly, "sources">) => {
   return (c: DnaDeclaration): DnaConfig => declarationOf(c, kinds);
 };
 /** 옛 이름: 옮기기 전 선언·조립이 부른다 */
-// @until 2026-12-31 defineDnaWith를 걷는다: 새 판 받기가 선언을 defineConfig로 옮긴 것을 dna repos로 본 뒤
-export const defineDnaWith = defineConfigWith;
 
 const stop = (message: string): never => {
   console.error(message);
@@ -158,9 +156,9 @@ export async function openDoor(entry: CliEntry): Promise<{ note: string | null; 
       return stop(`${PRODUCT} 조직 값 파일 ${path}을 읽지 못했어요: ${(e as Error)?.message ?? e}`);
     }
   };
-  // DNA_ORG의 경로는 지금 폴더 기준, 자리의 org.json은 루트 기준(새 자리 폴더 먼저, 없으면 옛 폴더)
-  // 실행기(자리 표시, 새 자리 폴더와 옛 폴더)가 있으면 이미 선 자리: 사본이 없으면 기본값의 조직으로 서 있다
-  const boot = orgBoot(process.env, (p) => read(resolve(p)), () => readPlaced(ORG_FILE, (f) => read(resolve(root, f))), entry.org, () => PLACE_MARKERS.some((m) => existsSync(resolve(root, m))));
+  // DNA_ORG의 경로는 지금 폴더 기준, 자리의 org.json은 루트 기준
+  // 실행기(자리 표시)가 있으면 이미 선 자리: 사본이 없으면 기본값의 조직으로 서 있다
+  const boot = orgBoot(process.env, (p) => read(resolve(p)), () => read(resolve(root, ORG_FILE)), entry.org, () => PLACE_MARKERS.some((m) => existsSync(resolve(root, m))));
   if (boot.kind === "bad") return stop(boot.message);
   slots[Symbol.for(ORG_DEFAULT_SLOT)] = entry.org;
   if (boot.kind === "given") slots[Symbol.for(ORG_SLOT)] = boot.given;

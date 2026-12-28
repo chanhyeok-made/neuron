@@ -6,15 +6,10 @@
 import { ORG } from "../../contracts/org";
 import { DECLARATION_IMPORT, LAUNCH_PACKAGE, PINNED_DEPENDENCIES } from "./pin";
 
-import { DNA_PACKAGE as OWN_PACKAGE, PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/dna-package";
 
-/** 틀 자신의 꾸러미 이름(정본 contracts/dna-package): 스크립트에 옮기는 함수(staleDna·missingDna)가 부르니 같은 파일의 이름으로 두고 embedValues로 싣는다 */
-export const DNA_PACKAGE: string = OWN_PACKAGE;
-/**
- * package.json에 dna 꾸러미를 건 이름(앞이 먼저): 선언이 가져오는 이름, 옛 별칭. 스크립트에 옮기는 함수가 부르니 embedValues로 함께 싣는다
- */
-// @until 2026-12-31 옛 별칭(DNA_PACKAGE) 칸 읽기를 걷는다: 손으로 쓴 옛 이름 가져오기가 없어진 것을 새 판 받기 본문(옛 이름 가져오기 N곳)으로 본 뒤
-export const DNA_NAMES: readonly string[] = [...new Set([DECLARATION_IMPORT, OWN_PACKAGE])];
+/** package.json에 dna 꾸러미를 건 이름(앞이 먼저): 선언이 가져오는 이름. 스크립트에 옮기는 함수(staleDna·missingDna)가 부르니 같은 파일의 이름으로 두고 embedValues로 싣는다 */
+export const DNA_NAMES: readonly string[] = [DECLARATION_IMPORT];
 /** dna 꾸러미가 사는 GitHub 저장소(판 태그·변경 내역) */
 export const DNA_REPO: string | null = ORG.repo ?? null;
 /**
@@ -93,7 +88,7 @@ export function missingDna(installed: string | null, packageJson: string | null)
   }
 }
 
-/** 받을 때 거는 모양: 늘 레지스트리 꾸러미를 같은 이름(옛 별칭)으로. 판은 정확히 고정한다 */
+/** 받는 꾸러미의 이름이 거는 이름과 다를 때 거는 모양(별칭). 판은 정확히 고정한다 */
 export const specOf = (tag: string) => {
   if (!DNA_REGISTRY) throw new Error(NO_REGISTRY);
   return `npm:${DNA_REGISTRY.name}@${tag.replace(/^v/, "")}`;
@@ -113,23 +108,16 @@ export const needsLockResync = (installs: readonly (readonly string[])[]) => ins
 export const EXACT = "--save-exact";
 /**
  * 맞출 때 package.json에서 최신 판으로 함께 올릴 dna 꾸러미(칸마다 npm install 인자 하나). PINNED_DEPENDENCIES만,
- * 자리의 원본(file:·link:·workspace:)은 빼고. 옛 별칭은 레지스트리 모양으로, 따로 내는 꾸러미는 판 그대로 정확히 고정한다. 받는 꾸러미와 이름이 다르면(옛 제품 이름) 그 이름의 별칭으로 건다.
- * 옛 이름(옛 별칭·옛 제품 이름)으로만 건 자리는 선언이 가져오는 이름(DECLARATION_IMPORT)을 같은 칸에 더한다: 새 판 받기가 선언을 그 이름으로 옮긴다(declaration-move).
- * 옛 이름 칸은 그대로 둔다: 손으로 쓴 옛 이름 가져오기가 2026-12-31까지 돈다(조정 대화 6cd37f173d0708d046e1 차례 45)
+ * 자리의 원본(file:·link:·workspace:)은 빼고. 판은 정확히 고정하고, 받는 꾸러미와 이름이 다르면(받는 이름을 따로 둔 조직) 그 이름의 별칭으로 건다
  */
 export function installsOf(packageJson: string | null, tag: string): string[][] {
   if (packageJson === null) return [];
   const p = JSON.parse(packageJson) as Partial<Record<PinField, Record<string, string>>>;
   const v = tag.replace(/^v/, "");
-  const hasNow = FIELDS.some((f) => typeof p[f]?.[DECLARATION_IMPORT] === "string");
-  const oldRoots = new Set([DNA_PACKAGE, ...Object.keys(PINNED_DEPENDENCIES).filter((n) => n !== DECLARATION_IMPORT && PINNED_DEPENDENCIES[n] === PINNED_DEPENDENCIES[DECLARATION_IMPORT])]);
   const local = (spec: string) => /^(file|link|workspace):/.test(spec);
-  // 더할 칸: 옛 이름을 (자리 원본이 아니게) 건 첫 칸
-  const addTo = hasNow || !Object.hasOwn(PINNED_DEPENDENCIES, DECLARATION_IMPORT) ? null : FIELDS.find((f) => Object.entries(p[f] ?? {}).some(([n, s]) => oldRoots.has(n) && typeof s === "string" && !local(s)));
   return FIELDS.flatMap((f) => {
-    const held = Object.keys(PINNED_DEPENDENCIES).filter((n) => typeof p[f]?.[n] === "string" && !local(p[f]![n]!));
-    const names = f === addTo ? [...held, DECLARATION_IMPORT] : held;
-    return names.length ? [[saveFlag(f), EXACT, ...names.map((n) => (n === DNA_PACKAGE ? `${n}@${specOf(tag)}` : PINNED_DEPENDENCIES[n] === n ? `${n}@${v}` : `${n}@npm:${PINNED_DEPENDENCIES[n]}@${v}`))]] : [];
+    const names = Object.keys(PINNED_DEPENDENCIES).filter((n) => typeof p[f]?.[n] === "string" && !local(p[f]![n]!));
+    return names.length ? [[saveFlag(f), EXACT, ...names.map((n) => (PINNED_DEPENDENCIES[n] === n ? `${n}@${v}` : `${n}@npm:${PINNED_DEPENDENCIES[n]}@${v}`))]] : [];
   });
 }
 

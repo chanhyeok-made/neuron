@@ -71,7 +71,7 @@ describe("init이 멈추면 저장소에 쓴 것이 없다", () => {
     expect(snapshot(p.repo)).toEqual(before);
   }, 60_000);
   it("apply가 파일을 쓴 뒤 멈추면(선언 derive 실패) 쓴 파일과 만든 폴더를 모두 걷고, 있던 선언은 그대로 둔다", () => {
-    const p = place({ "dna.config.mts": `export default { project: { name: "demo" }, derive: ["exit 3"] };\n` });
+    const p = place({ "neuron.config.mts": `export default { project: { name: "demo" }, derive: ["exit 3"] };\n` });
     const before = snapshot(p.repo);
     const r = p.run();
     expect(r.status, r.stderr).toBe(1);

@@ -3,7 +3,6 @@
  * 메타 규칙·전역 원칙(꾸러미 사본이 있어 키 없이 실린다), Claude와 AGENTS.md, GitHub CI, 규칙 효과 재기(모든 저장소가 같은 dna 프로젝트)
  * @intent rule:dna.one-click@3
  */
-import { oldMemoryPaths } from "../modules/session";
 import { DNA_SPACE, dnaDatabasesOf, dnaPlacesAt, dnaPlacesOf, PRINCIPLE_DOCS, repoKeyGaps } from "../modules/intent";
 import { DNA_CLI } from "../../contracts/cli";
 import { DECLARATION_FILE, DECLARATION_FILE_MTS, DECLARATION_FILES } from "../../contracts/declaration";
@@ -62,21 +61,19 @@ export const homeTitle = (layer: string, name: string) => `${layer} · ${name}`;
 /** .dna의 글: 저장소가 있든 없든 맞는 말로(선언 파일·apply는 저장소 있는 자리의 길일 뿐, 2026-11-10 인프라 주인) */
 export const HOME_BODY = (name: string) => `${name} 프로젝트가 ${PRODUCT}으로 읽고 쓰는 원천이에요. 프로젝트 목록의 행이 이 자리를 가리키고, 이 아래 부분(프로젝트 규칙·스펙·맥락·제보·메모리)을 ${PRODUCT}이 자리를 세울 때(저장소 없는 자리는 \`${DNA_CLI} prepare\`, 저장소는 \`${DNA_CLI} apply\`) 지시 글과 의도 사본에 실어요. 작업 문서 같은 그냥 문서는 여기 두지 않아요. 문서 이름은 "층 · 주제"(규칙·스펙·맥락·안내·허락·제보·메모리)로 써서 무엇인지 이름에서 보이게 해요.`;
 /** 프로젝트 메모리 문서(.dna 아래 "메모리 · <이름>"): init과 session init이 같은 모양으로 만든다 */
-/** 선언의 세션 잇기 줄(init과 session init이 같은 글). kind: 원천 종류, 옛 판이 읽는 메모리 길 칸을 원천 길에서 지어 함께 적는다(modules/session oldMemoryPaths가 걷을 날을 든다) */
-export const sessionDecl = (memory: string, kind?: string) => {
-  const old = oldMemoryPaths(kind);
-  return `  // 세션 잇기: 세션을 열 때 프로젝트 메모리를 넣고, 다음 세션이 물어야 할 사실은 그 자리에서 더한다\n  session: { memory: { doc: ${JSON.stringify(memory)}${old ? `, appendPath: ${JSON.stringify(old.appendPath)}, readPath: ${JSON.stringify(old.readPath)}` : ""} } },\n`;
-};
+/** 선언의 세션 잇기 줄(init과 session init이 같은 글) */
+export const sessionDecl = (memory: string) =>
+  `  // 세션 잇기: 세션을 열 때 프로젝트 메모리를 넣고, 다음 세션이 물어야 할 사실은 그 자리에서 더한다\n  session: { memory: { doc: ${JSON.stringify(memory)} } },\n`;
 /**
  * 이미 dna를 쓰는 저장소의 선언에 세션 잇기를 더한다(순수): 맨 끝 defineConfig({ … })의 닫는 줄 앞에 넣는다.
  * 이미 session이 있거나 닫는 줄을 찾지 못하면 null(손으로 쓴 선언을 짐작해 고치지 않는다)
  */
-export function withSession(config: string, memory: string, kind?: string): string | null {
+export function withSession(config: string, memory: string): string | null {
   if (/^\s*session\s*:/m.test(config)) return null;
   const end = config.lastIndexOf("\n});");
   if (end < 0) return null;
   const before = config.slice(0, end).replace(/\s*$/, "");
-  return `${before}${before.endsWith(",") || before.endsWith("{") ? "" : ","}\n${sessionDecl(memory, kind).replace(/\n$/, "")}${config.slice(end)}`;
+  return `${before}${before.endsWith(",") || before.endsWith("{") ? "" : ","}\n${sessionDecl(memory).replace(/\n$/, "")}${config.slice(end)}`;
 }
 /** 선언의 제보함 줄(init과 feedback init이 같은 글) */
 export const feedbackDecl = (inbox: string) => `  // 이 서비스에 들어온 제보(고객·에이전트)를 받는 원천의 제보 데이터베이스\n  feedback: { inbox: ${JSON.stringify(inbox)} },\n`;
@@ -155,7 +152,7 @@ ${docs}${f.made ? `\n      // 이 저장소의 프로젝트 규칙(원천 데이
     // @intent 표시를 찾는 코드 폴더(init이 흔한 이름 가운데 있는 것을 골랐고, 하나도 없으면 src)와 시험 파일 꼴
     code: { roots: ${JSON.stringify(f.codeRoots).replace(/,/g, ", ")}, test: "\\\\.test\\\\.(ts|tsx|js)$" },
   },${f.made ? `\n  worklog: {\n${f.made.calendar ? `    calendar: { name: ${JSON.stringify(f.made.calendar.name)}, id: ${JSON.stringify(f.made.calendar.id)} },\n` : "    // 할 일 줄은 두지 않아요. 한 일을 어디에 남기나(작업 문서, 원천에 그 도구가 없으면 PR 본문)는 지시 글의 '작업 기록' 절이 말해요\n    tasks: false,\n"}    docs: { name: ${JSON.stringify(f.made.worklog.name)}, id: ${JSON.stringify(f.made.worklog.id)} },\n  },` : ""}
-${f.made ? `${feedbackDecl(f.made.feedback)}${sessionDecl(f.made.memory, f.source.kind)}` : ""}${org.metrics ? "  metrics: {},\n" : "  // 재기(metrics)는 켜지 않았어요: 조직 값에 metrics(보낼 곳)가 없어요\n"}});
+${f.made ? `${feedbackDecl(f.made.feedback)}${sessionDecl(f.made.memory)}` : ""}${org.metrics ? "  metrics: {},\n" : "  // 재기(metrics)는 켜지 않았어요: 조직 값에 metrics(보낼 곳)가 없어요\n"}});
 `;
 }
 

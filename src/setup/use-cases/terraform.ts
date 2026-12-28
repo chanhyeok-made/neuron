@@ -25,7 +25,7 @@ import { nextRechecks, RECHECK_FILE, readRechecks, renderRechecks, type RecheckS
 import type { ProjectParts } from "../domain/source-schema";
 import { type CheckSeen, type Report, runChecks } from "./verify";
 import { type ContextBundle, emptyBundle } from "../domain/context-bundle";
-import { PLACE_DIR, PLACE_MARKER, placeTwinsOf, readPlaced } from "../../contracts/place";
+import { PLACE_DIR, PLACE_MARKER } from "../../contracts/place";
 
 export type PlanResult = { problems: string[]; /** 원천을 읽지 못해 아무것도 하지 않았다(키 없음·막힘, unreadable): 문이 실패시킨다 */ unread?: string[]; changes: Change[]; needs: Need[]; /** CI가 읽는 저장소 비밀 이름(dna secrets) */ secrets?: string[]; /** 커밋하지 않는 세션 자리(.gitignore에 둔 것): 예전에 커밋했으면 문이 git에서 뺀다 */ untrack?: string[] };
 
@@ -98,16 +98,13 @@ export async function applyProject(c: DnaConfig, p: Ports, tools: readonly ToolS
 /** apply 뒤 다시 볼 것 맞추기: 사본에서 판이 오른 의도를 가리키는 의도마다 하나씩 쌓고, 확인된 것은 닫는다(intent/recheck.ts) */
 function rechecksAfter(c: DnaConfig, p: Ports, before: ReturnType<typeof intentsIn>, today: string): (Omit<RecheckStep, "next"> & { change: Change }) | null {
   if (!c.intent) return null;
-  // 옛 자리 폴더에 쓴 것은 새 길로 옮긴다(읽고, 새 길에 쓰고, 옛 것은 지운다)
-  const was = readPlaced(RECHECK_FILE, (x) => p.files.read(x));
-  const moved = p.files.read(RECHECK_FILE) === null && was !== null;
+  const was = p.files.read(RECHECK_FILE);
   const step = nextRechecks(readRechecks(was), before, intentsIn(c.intent, p.files), today);
   const text = renderRechecks(step.next);
-  if (was === null ? !Object.keys(step.next).length : was === text && !moved) return null;
+  if (was === null ? !Object.keys(step.next).length : was === text) return null;
   p.files.write(RECHECK_FILE, text);
-  if (moved) for (const o of placeTwinsOf(RECHECK_FILE)) if (p.files.read(o) !== null) p.files.remove(o);
   const what = [step.added.length ? `판이 바뀐 의도를 가리키는 ${step.added.length}곳을 다시 볼 것으로` : "", step.closed.length ? `확인된 ${step.closed.length}곳을 닫음` : ""].filter(Boolean);
-  return { added: step.added, closed: step.closed, change: { path: RECHECK_FILE, by: ["intent"], what: what.length ? what : ["다시 볼 것을 맞춤"], kind: was === null || moved ? "create" : "update", drift: "warn", executable: false, text } };
+  return { added: step.added, closed: step.closed, change: { path: RECHECK_FILE, by: ["intent"], what: what.length ? what : ["다시 볼 것을 맞춤"], kind: was === null ? "create" : "update", drift: "warn", executable: false, text } };
 }
 
 /** 검사 목록과 모듈 할 것을 한 모양(검사마다 지적)으로 */
@@ -139,7 +136,7 @@ export async function checkProject(c: DnaConfig, p: Ports, tools: readonly ToolS
   // 판 표시가 없는 파일(없는 파일·JSON 사본)은 저장소가 만든 판(자리 표시인 실행기의 판, 옛 자리 폴더의 것도)으로 가른다: 새 판이 처음 만드는 파일이
   // 아직 새 판을 받지 않은 저장소에 없다고 막으면, 늘 최신 판으로 도는 CI가 맞추기 PR이 오기 전까지 그 저장소의 모든 PR을 막는다(2026-11-22 0.436.0이 .neuron/을 더한 뒤 한 소비 저장소 main, 대화 8a0aa00b5255bb017a77)
   const now = runningVersion(facts);
-  const repoVersion = stampedVersion(readPlaced(PLACE_MARKER, p.files.read));
+  const repoVersion = stampedVersion(p.files.read(PLACE_MARKER));
   const byOlder = (ch: Change) => { const v = stampedVersion(p.files.read(ch.path)) ?? repoVersion; return !!now && !!v && olderThan(v, now); };
   const errors = own.filter((ch) => ch.drift === "error" && !byOlder(ch));
   const warnings = r.changes.filter((ch) => !errors.some((e) => e.path === ch.path));

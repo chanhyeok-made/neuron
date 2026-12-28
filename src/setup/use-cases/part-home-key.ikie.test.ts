@@ -1,5 +1,5 @@
 /**
- * 부분 집(제안함이 집의 부분이고 캘린더가 없는 dna 집, `dna home new`가 세운 모양)에서 ikie 키가 처음부터 끝까지 맞는다:
+ * 집(제안함이 집의 부분인 dna 집, `dna home new`가 세운 모양)에서 ikie 키가 처음부터 끝까지 맞는다:
  * 키 주문 몸(설정 키·프로젝트 키·선 프로젝트 키)이 제안함 문서에 넣기만(ikie 덧붙이기, 쓰기가 아니다) 싣고, 그 몸으로 받은 키로 makeHome의 제안함 검사와 check의 키 모양(keyShapeGaps)이 통과한다.
  * 문서인지 캘린더인지는 제안함 표의 ikie 줄과 ikie 키 어댑터만 안다(조정 전화 대화 46bb7a577d098631af8f 차례 29)
  * @intent rule:dna.one-click@3 principle:code.same-check@1 rule:dna.abstract-first@1
@@ -16,7 +16,6 @@ afterEach(() => vi.unstubAllGlobals());
 
 const parts = dnaHomeParts("acme", ["principles-code"]);
 const home = homeBlockOf("acme-dna", parts.map((part, i) => ({ part, id: `${part.slot}-${i}` })));
-const SWDID_LIKE = { ...home, calendar: "dna-cal" };
 const W = { items: "write", docs: "write", propose: "none" };
 
 /** 키 주문 모양으로 받은 키의 ikie agent/key 답(새 공간 sp를 만든 키) */
@@ -26,7 +25,6 @@ const stub = (access: unknown) => vi.stubGlobal("fetch", async () => new Respons
 describe("부분 집의 ikie 키", () => {
   const places = dnaPlacesAt("ikie", home);
   it("dna 몫 자리: 제안함은 부분(문서 하나)이고 키도 그 문서에 건다", () => {
-    expect(home.calendar).toBeUndefined();
     expect(places).toEqual({ proposals: home.proposals, proposalsPart: true, inbox: home.feedback, projects: home.projects, globals: [home.meta.doc, ...home.principles.map((p) => p.doc)], space: home.space });
   });
 
@@ -110,9 +108,7 @@ describe("부분 집의 ikie 키", () => {
     expect(keyShapeGaps(keyWants({ space: "sp", work: "work", dna: places }), view.key)).toEqual({ missing: [], extra: [] });
   });
 
-  it("캘린더 갈래 몸으로 받은 키(제안함을 캘린더 제안 쓰기로)는 부분 집에서 멈춘다", async () => {
-    const calendarPlaces = dnaPlacesAt("ikie", SWDID_LIKE);
-    expect(calendarPlaces).toMatchObject({ proposals: "dna-cal", proposalsPart: false });
+  it("제안함 문서에 넣을 권한이 없는 키(다른 캘린더의 제안 쓰기만 있는 키)는 멈춘다", async () => {
     stub({ picked: [{ id: "work", name: "일", ...W }, { id: "dna-cal", name: "DNA", items: "none", docs: "read", propose: "write" }], spaces: [{ id: "sp", name: "새 집", ...W }], madeSpace: { id: "sp", name: "새 집" }, docs: [] });
     const h = await makeHome(ikieAdmin(httpIkieApi("https://ikie.test", "k")), "acme-app", undefined, true, { places, space: home.space });
     expect(h).toMatchObject({ ok: false, error: expect.stringMatching(/키가 neuron 제안함에 낼 수 없어요/) });

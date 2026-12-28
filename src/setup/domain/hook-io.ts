@@ -12,7 +12,7 @@ type ToolInput = unknown;
 
 /** 때 → Claude 모양 훅 이름(Claude Code와 Codex가 같은 이름을 쓴다). 런타임 입구엔 값으로 싣는다(embedValues) */
 export const CLAUDE_EVENTS = { "session-start": "SessionStart", "user-prompt": "UserPromptSubmit", "before-edit": "PreToolUse", "after-edit": "PostToolUse", "before-tool": "PreToolUse", "after-tool": "PostToolUse", stop: "Stop", "instructions-loaded": "InstructionsLoaded" } as const satisfies Record<Moment, string>;
-/** Claude 모양 훅 이름(겹침 없이): 디스패처 줄을 다는 훅들. 하네스 구현과 클라우드 씨앗이 같이 쓴다 */
+/** Claude 모양 훅 이름(겹침 없이): 디스패처 줄을 다는 훅들. 하네스 구현이 쓴다 */
 export const CLAUDE_HOOK_EVENTS: readonly string[] = [...new Set(Object.values(CLAUDE_EVENTS))];
 
 /** 경로 칸으로 받는 도구(Claude Edit·MultiEdit·Write의 file_path, NotebookEdit의 notebook_path) */

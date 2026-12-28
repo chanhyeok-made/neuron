@@ -26,7 +26,7 @@ export const EXAMPLE_CONFIG: DnaConfig = {
     owns: ["meta", "principles-data", "principles-code"],
   },
   worklog: { docs: { name: "example-dna 작업 기록", id: id(9) } },
-  session: { memory: { doc: id(10), appendPath: "/api/v1/docs/{id}/append", readPath: "/api/v1/docs/{id}?children=false" } },
+  session: { memory: { doc: id(10) } },
   feedback: { inbox: id(11) },
   metrics: {},
   ci: { provider: "github", check: true },

@@ -2,17 +2,14 @@
  * 쓰임새: dna 맞추기(pull). CI·세션은 늘 최신 dna로 돌고(2026-11-09 결정), 이 일은 저장소에 커밋한 만든 파일을 최신 판의 글로 맞춘다:
  * 레지스트리의 최신 판 → package.json에 건 dna 꾸러미를 그 판으로(npm install) → 최신 판으로 apply·check → 바뀐 것이 있으면 PR.
  * 원천에서 고친 것이 모든 저장소에 퍼지는 길이다. @intent rule:dna.fix-generator@1
- * apply·check는 실행기(있는 자리 폴더의 것, 새 폴더부터)를 부른다: 실행기는 판을 고정하지 않으면 최신 판으로 띄운다. 본문에 손으로 쓴 옛 자리 길을 센 줄("옛 자리 길 N곳")도 싣는다.
- * 깔기 전에 옛 이름 선언을 지금 이름으로 옮기고(declaration-move), PR 본문에 손으로 쓴 옛 이름 쓰임을 센 줄("옛 이름 가져오기 N곳")을 싣는다
+ * apply·check는 실행기를 부른다: 실행기는 판을 고정하지 않으면 최신 판으로 띄운다.
+ * 깔기 전에 선언의 가져오기를 지금 이름으로 맞춘다(범위를 바꾼 판, declaration-move)
  */
 import { installsOf, LOCK_RESYNC, needsLockResync, versionOf } from "../domain/update";
-import { countOldUses, moveDeclaration, oldUsesArgs, oldUsesLine } from "../domain/declaration-move";
+import { rescopeDeclaration } from "../domain/declaration-move";
 import { DECLARATION_IMPORT, LAUNCHER_FILE } from "../domain/pin";
-import { oldPlaceArgs, oldPlaceLine } from "../domain/place-move";
-import { MADE_FILE } from "../../contracts/made-files";
 import type { UpdatePorts } from "../ports";
 import { DNA_CLI } from "../../contracts/cli";
-import { PLACE_MARKERS, readPlaced } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/dna-package";
 
 export type UpdateResult = {
@@ -62,8 +59,8 @@ export function fitBody(parts: readonly (string | { out: string })[], limit = BO
   return { body: full(outs.map((o, k) => clip(o, caps[k] ?? 0))), log };
 }
 
-/** 최신 판의 dna로 명령 하나: 있는 실행기로(새 자리 폴더부터). 옮기기 전 저장소엔 옛 폴더의 실행기만 있고, apply가 새 길을 세운 뒤 check는 새 길로 돈다 */
-const dna = (p: UpdatePorts, command: string) => p.shell.run("node", [PLACE_MARKERS.find((f) => p.files.read(f) !== null) ?? LAUNCHER_FILE, command]);
+/** 최신 판의 dna로 명령 하나(실행기로) */
+const dna = (p: UpdatePorts, command: string) => p.shell.run("node", [LAUNCHER_FILE, command]);
 
 /** 실패: 출력 하나를 본문으로 */
 const failed = (r: Omit<UpdateResult, "body" | "log">, out: string): UpdateResult => ({ ...r, ...fitBody([{ out }]) });
@@ -72,19 +69,6 @@ const failed = (r: Omit<UpdateResult, "body" | "log">, out: string): UpdateResul
 export function latestTag(tags: readonly string[]): string | null {
   const vs = tags.map((t) => [t, versionOf(t)] as const).filter((x): x is readonly [string, readonly [number, number, number]] => !!x[1]);
   return vs.sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1] || b[1][2] - a[1][2])[0]?.[0] ?? null;
-}
-
-/** 손으로 쓴 옛 쓰임(옛 이름·옛 자리 길)을 센 줄(셀 옛 것이 없으면 null): dna가 만든 파일(만든 파일 목록)은 다음 apply가 고치니 빼고 센다 */
-async function oldUses(p: UpdatePorts, argsOf: (made: readonly string[]) => string[] | null, lineOf: typeof oldUsesLine): Promise<string | null> {
-  let made: string[] = [];
-  try { made = (JSON.parse(readPlaced(MADE_FILE, (x) => p.files.read(x)) ?? "{}") as { paths?: string[] }).paths ?? []; } catch { made = []; }
-  const args = argsOf(made);
-  if (!args) return null;
-  const r = await p.shell.run("git", args);
-  // git grep은 찾은 것이 없으면 1로 끝난다(출력 없음): 0곳. 셸은 출력 없는 실패에 실패 글을 out으로 주니 끝남 코드로 가른다(2 이상은 정말 실패)
-  if (r.code === 1) return lineOf({ total: 0, files: [] });
-  const counted = r.ok ? countOldUses(r.out) : null;
-  return lineOf(counted, counted ? undefined : r.out.trim().split("\n").slice(-1)[0]);
 }
 
 /**
@@ -102,10 +86,10 @@ export async function updateDna(p: UpdatePorts): Promise<UpdateResult> {
   if (!tags.ok) return { ok: false, changed: false, title: tags.error, body: "", log: "" };
   const to = latestTag(tags.tags);
   if (!to) return { ok: false, changed: false, title: `${PRODUCT} 판 태그를 찾지 못했어요`, body: "", log: "" };
-  // 선언을 지금 이름으로: 새 판의 dna가 선언을 지금 이름으로 먼저 찾고, 가져오기 이름은 package.json에 더할 이름과 같다(installsOf)
-  const move = moveDeclaration((f) => p.files.read(f));
-  if (move.kind === "conflict") return failed({ ok: false, changed: false, to, title: "선언을 지금 이름으로 옮기지 못했어요" }, move.error);
-  if (move.kind === "write") { p.files.write(move.to, move.text); if (move.from !== move.to) p.files.remove(move.from); }
+  // 선언의 가져오기 이름은 package.json에 거는 이름과 같아야 풀린다(installsOf)
+  const move = rescopeDeclaration((f) => p.files.read(f));
+  if (move.kind === "conflict") return failed({ ok: false, changed: false, to, title: "선언의 가져오기를 맞추지 못했어요" }, move.error);
+  if (move.kind === "write") p.files.write(move.path, move.text);
   // 레지스트리 토큰이 있는 환경이라 설치 스크립트는 돌리지 않는다(dna는 설치 스크립트가 없고, 다른 꾸러미의 스크립트는 CI가 토큰 없이 미리 돌렸다)
   // 판은 레지스트리를 새로 읽어 골랐으니(npm view) 깔 때도 새로 읽는다(--prefer-online): 앞서 npm ci가 캐시에 둔 꾸러미 목록에는 방금 나온 판이 없어
   // 고른 판을 "없다"고 했다(2026-11-18 15:48Z 한 소비 저장소 dna@0.362.0, 0.361.0 깨움으로 돌던 새 판 받기가 그사이 나온 판을 골랐다)
@@ -119,24 +103,14 @@ export async function updateDna(p: UpdatePorts): Promise<UpdateResult> {
     if (!lock.ok) return failed({ ok: false, changed: true, to, title: `dna ${to}를 깐 뒤 lock을 package.json에 맞추지 못했어요` }, lock.out);
   }
   const apply = await dna(p, "apply");
-  if (!apply.ok) {
-    // 선언을 옮긴 뒤 멈췄으면 손으로 쓴 옛 선언 가져오기가 먼저 의심이다: 센 줄을 실패 글 맨 앞에 싣는다(그 줄은 PR 본문에만 실려 PR 전에 죽으면 안 보였다)
-    const moved = move.kind === "write" && move.from !== move.to ? await oldUses(p, oldUsesArgs, oldUsesLine) : null;
-    const title = `dna ${to}로 다시 세우지 못했어요`;
-    if (!moved || move.kind !== "write") return failed({ ok: false, changed: false, to, title }, apply.out);
-    return { ok: false, changed: false, to, title, ...fitBody([`선언을 ${move.from}에서 ${move.to}로 옮긴 뒤 apply가 멈췄어요. 손으로 쓴 옛 선언 가져오기가 남았으면 지금 이름으로 고쳐요.`, "", moved, "", "## apply", { out: apply.out }]) };
-  }
+  if (!apply.ok) return failed({ ok: false, changed: false, to, title: `dna ${to}로 다시 세우지 못했어요` }, apply.out);
   const status = await p.shell.run("git", ["status", "--porcelain"]);
   if (!status.ok) return failed({ ok: false, changed: false, to, title: "바뀐 파일을 보지 못했어요" }, status.out);
   if (!status.out.trim()) return { ok: true, changed: false, to, title: `dna ${to}와 맞아요`, body: "", log: "" };
   const check = await dna(p, "check");
-  const old = await oldUses(p, oldUsesArgs, oldUsesLine);
-  const oldPlace = await oldUses(p, oldPlaceArgs, oldPlaceLine);
   const text = fitBody([
     `dna ${to}(최신 판)로 만든 파일과 원천(의도 문서·훅 묶음)을 다시 세웠어요.`,
-    ...(move.kind === "write" ? ["", `${move.from === move.to ? `선언(${move.to})의 가져오기를 \`${DECLARATION_IMPORT}\`로 고쳤어요.` : `선언을 ${move.from}에서 ${move.to}로 옮기고 가져오기를 \`${DECLARATION_IMPORT}\`로 고쳤어요.`}${move.rewrites.length ? ` 고친 가져오기: ${move.rewrites.map((r) => `\`${r}\``).join(", ")}(남의 꾸러미가 바뀌었으면 되돌려요)` : ""}`] : []),
-    ...(old ? ["", old] : []),
-    ...(oldPlace ? ["", oldPlace] : []),
+    ...(move.kind === "write" ? ["", `선언(${move.path})의 가져오기를 \`${DECLARATION_IMPORT}\`로 고쳤어요. 고친 가져오기: ${move.rewrites.map((r) => `\`${r}\``).join(", ")}(남의 꾸러미가 바뀌었으면 되돌려요)`] : []),
     "",
     "## apply",
     { out: apply.out },

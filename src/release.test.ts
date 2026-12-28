@@ -154,7 +154,7 @@ describe("따로 내는 꾸러미", () => {
       writeFileSync(join(repo, "floor.json"), JSON.stringify(floorJson));
       writeFileSync(join(repo, "a.test.js"), skip("옛것"));
       sh("git", "add", "-A"); sh("git", "commit", "-qm", "base");
-      expect(existsSync(join(repo, ".dna")) || existsSync(join(repo, "node_modules")) || existsSync(join(repo, "dna.config.ts"))).toBe(false);
+      expect(existsSync(join(repo, ".dna")) || existsSync(join(repo, "node_modules")) || existsSync(join(repo, "neuron.config.ts"))).toBe(false);
       const quiet = sh(process.execPath, bin, "--ci");
       expect(quiet.status, quiet.stderr).toBe(0);
       writeFileSync(join(repo, "b.test.js"), skip("새것"));

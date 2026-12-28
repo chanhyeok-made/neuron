@@ -8,7 +8,7 @@ import type { DnaConfig } from "./config";
 import { cloudSetupText } from "./cloud-boot";
 import { requirementsOf } from "../compose";
 import { ORG } from "../../contracts/org";
-import { keyNameOf } from "../../__fixtures__/example-assembly";
+import { HARNESS_SCRIPTS, keyNameOf } from "../../__fixtures__/example-assembly";
 
 /** 꾸러미 받는 주소: 조직 값(registry)에서 */
 const NPM_HOST = new URL(ORG.registry!.url).host, DL_HOST = ORG.registry!.downloadHost;
@@ -16,7 +16,7 @@ import { workToolOf } from "../modules/worklog";
 import { cloudEnvOf as fromRequirements, cloudEnvText, deviceEnvText } from "./places";
 
 /** 선언 → 켠 기능의 requires → 클라우드 칸(dna env와 같은 길) */
-const cloudEnvOf = (c: DnaConfig) => fromRequirements(requirementsOf(c), gzip64);
+const cloudEnvOf = (c: DnaConfig) => fromRequirements(requirementsOf(c), gzip64, HARNESS_SCRIPTS);
 
 const base = { project: { name: "demo" } } as unknown as DnaConfig;
 const withSource = { ...base, intent: { dir: "intents", docs: [], source: { origin: "https://docs.example", docPath: "/d/{id}", header: "x-docs-key", keyEnv: "DOCS_KEY" } }, metrics: {} } as unknown as DnaConfig;
@@ -32,7 +32,7 @@ describe("사본 자리: 클라우드 환경", () => {
     expect(e.secrets.find((x) => x.host === NPM_HOST)).toMatchObject({ vault: "dna-npm-read", env: "DNA_NPM_TOKEN" });
     expect(e.secrets).toHaveLength(2);
     expect(e.values).toEqual([{ env: "DNA_PROJECT", say: expect.any(String), optional: true }]);
-    expect(e.setup).toBe(cloudSetupText(gzip64));
+    expect(e.setup).toBe(cloudSetupText(gzip64, HARNESS_SCRIPTS));
   });
   it("원천·재기가 없으면 꾸러미 길만 연다", () => {
     expect(cloudEnvOf(base).domains).toEqual([NPM_HOST, DL_HOST]);

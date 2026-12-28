@@ -26,7 +26,6 @@ export function dnaHomeContract(rigs: [string, () => Rig][]): void {
       expect(r.made).toBe(true);
       const home = r.home;
       expect(orgProblems({ ...ORG, home })).toEqual([]);
-      expect(home.calendar).toBeUndefined();
       expect(home.principles.map((p) => p.topic)).toEqual([...TOPICS]);
       const ids = [home.meta.doc, ...home.principles.map((p) => p.doc), home.proposals, home.feedback, home.products, home.projects];
       expect(new Set(ids).size).toBe(ids.length);

@@ -16,7 +16,6 @@ import type { HookShape } from "./domain/hook-settings";
 import { mergeRequirements, type Requirement, requirementsAt } from "./domain/requirement";
 import { type AgentSetup, mergeSetups } from "./domain/setup";
 import { judgeMadeOf, MODULES } from "./modules";
-import { placeMoves } from "./domain/place-move";
 import { hookShadowEdits } from "./domain/hook-items";
 import { worklogPackOf } from "./modules/worklog";
 
@@ -38,8 +37,7 @@ export function compose(c: DnaConfig, facts: Facts, modules: readonly DnaModule[
   // 훅 그림자 표(걸음 6b): 모든 모듈의 훅을 아는 곳이 여기 하나라 다 모은 뒤 짓는다(판정이 켜지는 만든 설정은 render-diff와 같은 값)
   const shadow = hookShadowEdits(c, setup.hooks, judgeMadeOf(c, setup), facts.toolHookItems ? { items: facts.toolHookItems, pack: worklogPackOf(c) } : undefined);
   const edits = [...parts.flatMap((p) => p.edits ?? []), ...agentEdits, ...shadow, ...ci.edits];
-  // 자리 폴더 옮기기: 모든 고치기를 안 뒤에 옛 폴더 쌍둥이를 걷는다
-  return { setup, edits: [...edits, ...placeMoves(edits)], needs: [...parts.flatMap((p) => p.needs ?? []), ...agentNeeds, ...ci.needs], secrets };
+  return { setup, edits, needs: [...parts.flatMap((p) => p.needs ?? []), ...agentNeeds, ...ci.needs], secrets };
 }
 
 /**

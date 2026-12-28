@@ -96,8 +96,7 @@ function skipValue(ts: readonly Tok[], at: number): number {
 }
 
 /** 선언의 문 이름: 지금 이름과 옛 이름(옮기기 전 선언) */
-// @until 2026-12-31 옛 이름 defineDna를 걷는다(src/index.ts defineDna와 함께)
-const DOORS = new Set(["defineConfig", "defineDna"]);
+const DOORS = new Set(["defineConfig"]);
 
 /** 선언 객체의 여는 { 자리: defineConfig({ … }) 또는 export default { … }. 못 찾으면 까닭 */
 function rootOpen(ts: readonly Tok[]): number | string {

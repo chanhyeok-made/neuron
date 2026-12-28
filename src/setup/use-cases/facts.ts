@@ -9,7 +9,6 @@ import type { Ports, ReadFailure } from "../ports";
 import { plantedWorkflows } from "../domain/planted";
 import { keySpaceOf } from "../domain/key-shape";
 import type { KeyView, Result } from "../domain/source-schema";
-import { readPlaced } from "../../contracts/place";
 
 /** scope session: 세션을 세울 때(prepare). 검사에만 쓰는 문서(checkOnly)는 읽지 않는다(시작마다 쓰지 않을 원천 읽기를 하지 않게) */
 export const wantsOf = (c: DnaConfig, modules: readonly DnaModule[], scope?: "session") => {
@@ -88,7 +87,7 @@ export async function gatherFacts(c: DnaConfig, p: Ports, modules: readonly DnaM
   const keyViews: Record<string, KeyView> = {};
   const keyErrors: Record<string, string> = {};
   for (const [k, d] of views) { const v = await d; if (!v) continue; if (!v.ok) { keyErrors[k] = v.error; continue; } keyViews[k] = v.key; const s = keySpaceOf(v.key); if (s) keySpace[k] = s; }
-  const files = Object.fromEntries([...new Set([...wants.flatMap((w) => w.files ?? []), ...agentFilesOf(c)])].map((f) => [f, readPlaced(f, (x) => p.files.read(x))]));
+  const files = Object.fromEntries([...new Set([...wants.flatMap((w) => w.files ?? []), ...agentFilesOf(c)])].map((f) => [f, p.files.read(f)]));
   const listed = Object.fromEntries([...new Set([...wants.flatMap((w) => w.dirs ?? []), ...agentDirsOf(c)])].map((d) => [d, p.files.list(d)]));
   const { bundled, bundledListed } = bundledFacts(wants, p.bundled);
   const remote = Object.fromEntries(remoteEntries);

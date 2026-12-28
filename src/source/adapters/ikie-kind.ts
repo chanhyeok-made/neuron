@@ -13,8 +13,6 @@ export const IKIE_ORIGIN_ENV = "IKIE_ORIGIN";
 export const IKIE_KEY_ENV = "IKIE_AGENT_KEY";
 /** 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수: 넘기는 쪽(자리 플러그인 등)이 원천 종류를 몰라도 되게 조직·서비스 이름 없는 이름(대화 bef04ad0377b7e3a89d6) */
 export const SETUP_KEY_ENV = "DNA_SETUP_KEY";
-// @until 2026-12-31 옛 이름 받기를 걷는다(contracts/source.ts formerSetupEnv와 함께)
-export const FORMER_SETUP_KEY_ENV = "IKIE_SETUP_KEY";
 
 /**
  * ikie 원천(HTTP): GET {origin}{docPath의 {id}}, 머리글 {header}: 비밀(keyEnv 환경 변수). 답은 { body, revision }.
@@ -63,12 +61,8 @@ export function withRowsPath(text: string, docPath: string, rowsPath: string): s
   return text.replace(new RegExp(`(docPath:\\s*(["'])${lit}\\2)`), `$1, rowsPath: ${JSON.stringify(rowsPath)}`);
 }
 
-/**
- * ikie 줄: 집에 calendar(옛 칸)가 있으면 제안함은 그 ikie 캘린더 안의 항목이고 키 권한은 캘린더에 받는다(옛 꼴의 집, 주소·몸·답이 그대로).
- * 없으면 제안함은 집의 부분이다.
- * @until 2026-12-31 옛 꼴 집의 제안함을 부분으로 옮기면 calendar 칸과 이 가름, ikie 캘린더 제안함 어댑터(httpProposals)를 걷는다(설계 9611e4f1 "남은 강결합")
- */
-const box = (h: BoxHome): ProposalBox => (h.calendar ? { ref: h.proposals, keyRef: h.calendar, part: false } : { ref: h.proposals, keyRef: h.proposals, part: true });
+/** 제안함은 집의 부분이다: 내는 자리와 키 권한을 받는 자리가 같다 */
+const box = (h: BoxHome): ProposalBox => ({ ref: h.proposals, keyRef: h.proposals, part: true });
 
 /**
  * 데이터로 받은 선언에서 밖의 걸음이 비밀을 들고 갈 곳(lattice·조정 전화 대화 6b030d757eaf28ccc22b 차례 16): 주소·키 env 이름은 ikie 것만,
@@ -94,7 +88,7 @@ export const IKIE_KIND: SourceKind = {
   originEnvOf: (s) => s.originEnv ?? (s.origin.replace(/\/+$/, "") === IKIE_ORIGIN ? IKIE_ORIGIN_ENV : null),
   trustProblems,
   box,
-  key: { name: (project) => `ikie-key-${project}`, setupEnv: SETUP_KEY_ENV, formerSetupEnv: FORMER_SETUP_KEY_ENV },
+  key: { name: (project) => `ikie-key-${project}`, setupEnv: SETUP_KEY_ENV },
   // 작업 문서는 ikie 도구(create_doc·edit_doc)로 쓴다: 그 역할 이름(조직 값 tools의 ikie 줄)
   workTool: "ikie",
   upgrade: (s) => {

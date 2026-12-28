@@ -51,23 +51,6 @@ export const REMEMBER_COMMAND = `node ${SESSION_FILE} remember "<한 줄>"`;
 /** 사실 여럿을 묶음 한 줄로 접는 명령(사실은 그대로 쓰는 중) */
 export const BUNDLE_COMMAND = `node ${SESSION_FILE} bundle "<요약 한 줄>" <사실 id>…`;
 
-/**
- * 옛 선언의 메모리 길 칸(session.memory.appendPath·readPath): 이 판의 세션 스크립트는 원천 길(SourceWire.docCall·appendCall)이 짓는 길로 읽고 더해 이 칸을 보지 않는다.
- * 그래도 칸은 걷지 않고 init·session init이 계속 적는다(칸을 빼는 것은 빠진 칸을 견디는 읽는 쪽이 모든 자리에 먼저 나간 뒤): 0.355.0까지의 판은 appendPath가 없으면 지시 글을 세우지 못하는데(session.memory.appendPath는 /로 시작하고 {id}가 든 길이에요),
- * 자리가 주는 꾸러미(DNA_PACKAGE_DIR)가 저장소에 고정한 판보다 앞서 옛 판이 새 선언을 읽는다(2026-11-18 이 판의 일터에서 자리의 0.353.0 prepare가 멈췄다, PR #521).
- * 적는 값은 원천 길이 짓는 HTTP 길을 {id} 틀로 옮긴 것이라 기본 원천 길을 따로 적지 않는다. 길이 HTTP 길이 아닌 원천(파일)은 옛 판이 모르는 원천이라 적지 않는다.
- * @until 2026-12-31 자리들이 0.356.0 위로 오르면 이 함수와 DnaConfig의 두 칸(읽지 않음)을 떼고, apply가 선언에서 두 칸을 걷게 한다
- * @intent principle:code.api-compat@3
- */
-export function oldMemoryPaths(kind: string | undefined): { appendPath: string; readPath: string } | undefined {
-  const wire = sources().sourceWireOf(kind);
-  const mark = "{id}";
-  const at = (call: { path?: unknown }) => (typeof call.path === "string" && call.path.startsWith("/") ? call.path.split(encodeURIComponent(mark)).join(mark) : undefined);
-  const appendPath = at(wire.appendCall(mark, ""));
-  const readPath = at(wire.docCall(mark));
-  return appendPath?.includes(mark) && readPath?.includes(mark) ? { appendPath, readPath } : undefined;
-}
-
 const PATH = /^\/\S*$/;
 
 /**

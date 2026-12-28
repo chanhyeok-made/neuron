@@ -1,7 +1,7 @@
-/** 원천 종류 하나(ikie)의 HTTP 어댑터(구현 예): 데이터베이스 문서는 행마다 다시 읽어 칸 이름·선택지 이름으로, 관계는 가리킨 행의 값과 함께. 제안함 읽기·닫기 */
+/** 원천 종류 하나(ikie)의 HTTP 어댑터(구현 예): 데이터베이스 문서는 행마다 다시 읽어 칸 이름·선택지 이름으로, 관계는 가리킨 행의 값과 함께. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONCURRENCY } from "./http";
-import { httpDocSource, httpProposals } from "./ikie-http";
+import { httpDocSource } from "./ikie-http";
 import { IKIE_DEFAULTS, withRowsPath } from "../../source/adapters/ikie-kind";
 import { keySpaceOf } from "../domain/key-shape";
 
@@ -273,28 +273,5 @@ describe("withRowsPath(선언에 한 번에 읽는 길 더하기)", () => {
     const has = `source: { docPath: "${P}", rowsPath: "/x" }`;
     expect(withRowsPath(has, P, "/r")).toBe(has);
     expect(withRowsPath(`source: { docPath: "/other" }`, P, "/r")).toBe(`source: { docPath: "/other" }`);
-  });
-});
-
-describe("httpProposals 제안 본문 읽기", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it("제안 하나의 메모와 링크를 읽는다", async () => {
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ details: { notes: "무엇: …" }, links: [{ url: "https://x.test/1", title: "스레드" }] })));
-    expect(await httpProposals("https://ikie.test", "k").read!("a")).toEqual({ ok: true, notes: "무엇: …", links: [{ url: "https://x.test/1", title: "스레드" }] });
-  });
-});
-
-describe("httpProposals 제안함 읽기·닫기", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it("제안함 안의 끝내지 않은 것만 읽고, 닫기는 결과 한 줄과 함께 끝낸다", async () => {
-    const seen: unknown[] = [];
-    vi.stubGlobal("fetch", async (url: string, init?: { method?: string; body?: string }) => {
-      seen.push([init?.method ?? "GET", url, init?.body ? JSON.parse(init.body) : null]);
-      return url.endsWith("/inside") ? new Response(JSON.stringify({ children: [{ id: "a", title: "남음", status: "todo" }, { id: "b", title: "끝남", status: "done" }] })) : new Response(JSON.stringify({ ok: true }));
-    });
-    const p = httpProposals("https://ikie.test", "k");
-    expect(await p.open!("box")).toEqual({ ok: true, items: [{ id: "a", title: "남음" }] });
-    expect(await p.close!("a", "#164로 고침")).toEqual({ ok: true });
-    expect(seen).toEqual([["GET", "https://ikie.test/api/v1/items/box/inside", null], ["POST", "https://ikie.test/api/v1/items/a/done", { done: true, note: "#164로 고침" }]]);
   });
 });

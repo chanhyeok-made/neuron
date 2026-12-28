@@ -29,7 +29,7 @@ const origin = join(top, "origin.git"), work = join(top, "work");
 git(top, "init", "-q", "--bare", "-b", "main", origin);
 git(top, "clone", "-q", origin, work);
 const put = (rel: string, text: string) => { mkdirSync(join(work, rel, ".."), { recursive: true }); writeFileSync(join(work, rel), text); };
-const floor = (o: { ci?: boolean } = {}) => runFloor(decl, { repo: gitFloorRepo(work, {}), runner: shellFloorRunner(work, () => {}), passes: gitFloorPasses(work) }, { ...o, always: ["dna.config.ts"] });
+const floor = (o: { ci?: boolean } = {}) => runFloor(decl, { repo: gitFloorRepo(work, {}), runner: shellFloorRunner(work, () => {}), passes: gitFloorPasses(work) }, { ...o, always: ["neuron.config.ts"] });
 
 describe("검사 바닥(진짜 git)", () => {
   it("옛 어긋남은 기준선으로 두고, 늘면 막고, 줄면 통과하고, 같은 입력은 다시 돌지 않는다", async () => {

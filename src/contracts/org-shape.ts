@@ -101,7 +101,6 @@ export type Org = {
   macDesk?: MacDesk;
   /**
    * dna 집(dna가 주인인 원천 문서): 메타, 전역 원칙, 제안함(집의 부분 하나, 원천 종류가 자기 모양으로 둘 수도 있다), dna 공간(키의 제안 쓰기를 보는 자리), dna 제보함, 제품 표, 프로젝트 목록.
-   * calendar는 기본 원천 종류만 읽는 옛 칸이다: 있으면 제안함이 그 원천의 캘린더 안의 항목이다(domain/source-config의 제안함 표 기본 종류 줄이 가른다, 원천을 모르는 코드는 읽지 않는다).
    * source는 집이 선 원천의 선언(이식한 저장소 선언의 intent.source와 같은 모양, 종류마다의 해석기가 읽는다): 새 프로젝트와 `dna home new`가 이 원천에 서고,
    * 선언이 원천을 적지 않은 자리도 이 원천을 읽는다. 비우면 기본 원천의 지금 값이다(설계 9611e4f1 6차례 c)
    */
@@ -116,7 +115,6 @@ export type Org = {
      */
     rules?: readonly ({ topic: string; owner: string } & OrgDoc)[];
     proposals: string;
-    calendar?: string;
     source?: Readonly<Record<string, unknown>>;
     /**
      * 넣기 자리(제안함·제보함)가 선언의 원천이 아니라 정본(neuron)에만 있다: 원천 키 모양과 키 요청 몸이 그 넣기를 바라지 않는다.
@@ -136,16 +134,6 @@ const compiles = (re: string) => { try { new RegExp(re); return true; } catch { 
 const texts = (x: unknown) => Array.isArray(x) && x.every(isText);
 /** 하네스 모듈 가리킴 모양(순수): ./·../ 상대 경로이거나 꾸러미 이름(@범위/이름, 이름, 그 아래 길). 절대 경로·URL은 아니다 */
 export const isModulePointer = (x: string): boolean => /^\.\.?\//.test(x) || /^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(\/[\w.-]+)*$/i.test(x) && !x.includes(":");
-
-/** 재기 칸의 옛 이름(0.383.0 앞). 이 이름만 준 값은 metricsOfGiven이 metrics로 옮겨 읽는다 */
-// @until 2026-12-31 옛 칸 이름 받기를 걷는다(OLD_METRICS·metricsOfGiven)
-const OLD_METRICS = "tracer";
-/** 들어오는 경계에서 옛 재기 칸 이름을 새 이름으로 옮긴다(순수): 모양 검사를 지난 값만 받는다 */
-export function metricsOfGiven(x: Record<string, unknown>): Record<string, unknown> {
-  if (x[OLD_METRICS] === undefined) return x;
-  const { [OLD_METRICS]: old, ...rest } = x;
-  return { ...rest, metrics: old };
-}
 
 /** 일하는 법 칸의 옛 이름(0.400.0 앞, 한 줄 글). 이 이름만 준 값은 waysOfGiven이 한 줄짜리 ways로 옮겨 읽는다 */
 // @until 2027-01-31 옛 칸 이름 받기를 걷는다(OLD_WAYS·waysOfGiven)
@@ -200,9 +188,6 @@ export function orgProblems(x: unknown): string[] {
   need("metrics", sink(x.metrics));
   const n = x.neuron;
   need("neuron", n === undefined || isObj(n) && isText(n.url) && /^https?:\/\//.test(n.url) && isText(n.aud) && (n.org === undefined || isText(n.org)));
-  // @until 2026-12-31 옛 칸 이름(OLD_METRICS) 받기를 걷는다: 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json 사본)에 옛 이름이 남았을 수 있어 그때까지 같은 뜻으로 받는다(metricsOfGiven)
-  need(OLD_METRICS, sink(x[OLD_METRICS]));
-  if (x.metrics !== undefined && x[OLD_METRICS] !== undefined) out.push(`metrics와 옛 칸 ${OLD_METRICS}가 같이 있어요: 하나(metrics)만 둬요`);
   const doc = (d: unknown) => isObj(d) && isText(d.doc);
   if (isObj(h)) {
     const rulesOk = h.rules === undefined || Array.isArray(h.rules) && h.rules.every((g) => doc(g) && isText((g as { topic?: unknown }).topic) && /^[a-z0-9-]+$/.test((g as { topic: string }).topic) && isText((g as { owner?: unknown }).owner));
@@ -215,7 +200,7 @@ export function orgProblems(x: unknown): string[] {
       }
     }
   }
-  need("home", isObj(h) && (h.owner === undefined || isText(h.owner)) && doc(h.meta) && Array.isArray(h.principles) && h.principles.every((g) => doc(g) && isText((g as { topic?: unknown }).topic)) && isText(h.proposals) && (h.calendar === undefined || isText(h.calendar)) && (h.source === undefined || isObj(h.source)) && (h.addsInStore === undefined || h.addsInStore === true) && isText(h.space) && isText(h.feedback) && isText(h.products) && isText(h.projects));
+  need("home", isObj(h) && (h.owner === undefined || isText(h.owner)) && doc(h.meta) && Array.isArray(h.principles) && h.principles.every((g) => doc(g) && isText((g as { topic?: unknown }).topic)) && isText(h.proposals) && (h.source === undefined || isObj(h.source)) && (h.addsInStore === undefined || h.addsInStore === true) && isText(h.space) && isText(h.feedback) && isText(h.products) && isText(h.projects));
   return out;
 }
 

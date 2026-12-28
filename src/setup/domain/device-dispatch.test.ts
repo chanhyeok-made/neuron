@@ -68,7 +68,8 @@ describe("기기 디스패처", () => {
     // 31: keepPlace 세션이면 표시(dna-keep-place) 없는 입구의 시작 훅을 부르지 않고, 부르는 입구의 git 선택 잠금을 끈다(2026-12-26)
     // 32: 그렇게 건너뛴 시작 훅의 증거(hooks 0, held keep-place)를 디스패처가 띄운 쪽 증거 자리에 쓰고 열쇠 답을 기다린다(2026-12-26)
     // 33: 옮겨 싣는 함수 글에서 주석과 형을 지운 빈칸을 걷는다(domain/fn-text, 동작은 같다, 2026-12-27)
-    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678", 31: "b79c55f2ae7fa399", 32: "aa0d90f913b2b4d5", 33: "b0b4ef70584a29c5" } as Record<number, string>;
+    // 34: 옛 자리 폴더(.dna)의 입구를 찾던 갈래를 걷었다(2026-12-28)
+    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678", 31: "b79c55f2ae7fa399", 32: "aa0d90f913b2b4d5", 33: "b0b4ef70584a29c5", 34: "818b773440f48e95" } as Record<number, string>;
     expect(createHash("sha256").update(deviceDispatcherScript()).digest("hex").slice(0, 16), "글이 바뀌었으면 판을 올리고 여기 지문을 더해요").toBe(seen[DEVICE_DISPATCH_REV]);
   });
   it("자리를 차례로 부를 때 자리마다 새 한도를 주지 않고 이 줄의 기한 하나를 넘기며, 기한이 다 된 자리는 돌리지 않고 덧붙일 글로 알린다", () => {
@@ -77,8 +78,8 @@ describe("기기 디스패처", () => {
     writeFileSync(boot, deviceDispatcherScript());
     // 자리 입구 둘: 받은 기한을 덧붙일 글로 돌려준다
     for (const p of ["a", "b"]) {
-      mkdirSync(join(w, p, ".dna"), { recursive: true });
-      writeFileSync(join(w, p, ".dna/agent.mjs"), `// dna-place-hooks\nprocess.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: "${p}:" + process.env.DNA_HOOK_DEADLINE } }));\n`);
+      mkdirSync(join(w, p, ".neuron"), { recursive: true });
+      writeFileSync(join(w, p, ".neuron/agent.mjs"), `// dna-place-hooks\nprocess.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "Stop", additionalContext: "${p}:" + process.env.DNA_HOOK_DEADLINE } }));\n`);
     }
     const run = (deadline: string) => {
       const r = spawnSync(process.execPath, [boot, "claude-code", "Stop"], { cwd: w, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: w, DNA_HOOK_DEADLINE: deadline }, input: "{}", encoding: "utf8" });
@@ -92,7 +93,7 @@ describe("기기 디스패처", () => {
     expect(gone).not.toContain("a:1");
     rmSync(w, { recursive: true, force: true });
   });
-  it("자리 입구는 새 자리 폴더(.neuron)에서 먼저 찾고, 없으면 옛 폴더(.dna)에서 찾는다: 둘 다 있으면 새 것만 부른다", () => {
+  it("자리 입구는 자리 폴더(.neuron)에서만 찾는다: 옛 폴더(.dna)의 입구는 부르지 않는다", () => {
     const w = mkdtempSync(join(tmpdir(), "dna-dispatch-"));
     const boot = join(w, "dispatch.mjs");
     writeFileSync(boot, deviceDispatcherScript());
@@ -105,7 +106,7 @@ describe("기기 디스패처", () => {
     entry("c", ".dna");
     entry("c", ".neuron");
     const r = spawnSync(process.execPath, [boot, "claude-code", "Stop"], { cwd: w, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: w }, input: "{}", encoding: "utf8" });
-    expect(String(JSON.parse(r.stdout).hookSpecificOutput.additionalContext)).toBe("a.dna\n\nb.neuron\n\nc.neuron");
+    expect(String(JSON.parse(r.stdout).hookSpecificOutput.additionalContext)).toBe("b.neuron\n\nc.neuron");
     rmSync(w, { recursive: true, force: true });
   });
   it("자리 입구가 알린 훅 표에서 이 때·이 줄에 고를 훅이 없으면 자리 입구를 띄우지 않고, 표를 못 읽거나 늘 띄우는 때면 띄운다", () => {

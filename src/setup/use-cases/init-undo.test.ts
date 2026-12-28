@@ -52,7 +52,7 @@ describe("init 되돌리기", () => {
   });
   it("알리는 글: 되돌린 것과 원천에 남은 것", () => {
     expect(initUndoneSay({ restored: [], removed: [] }, [])).toBe("init이 멈췄고, 저장소에 쓴 것은 없어요");
-    const say = initUndoneSay({ restored: [".gitignore"], removed: ["dna.config.mts"] }, ["프로젝트 목록의 \"x\" 행(r1)"]);
+    const say = initUndoneSay({ restored: [".gitignore"], removed: ["neuron.config.mts"] }, ["프로젝트 목록의 \"x\" 행(r1)"]);
     expect(say).toContain("되돌린 파일 1개, 지운 새 파일 1개");
     expect(say).toContain("원천에 이미 만든 것은 되돌리지 않아 남아요: 프로젝트 목록의 \"x\" 행(r1)");
   });

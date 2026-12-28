@@ -54,14 +54,14 @@ describe("계획", () => {
 describe("선언 옮겨 고치기", () => {
   it("이 자리에 있는 선언 파일(.ts → .mts 차례)만 고치고, 없으면 만들지 않는다", () => {
     const up = (files: Record<string, string | null>) => planEdits(declarationEdit(files, "t", "옮기기", (t) => t.replace("옛", "새")), (p) => files[p] ?? null).map((c) => [c.kind, c.path, c.text]);
-    expect([up({ "dna.config.mts": "옛" }), up({ "dna.config.ts": "옛", "dna.config.mts": null }), up({}), up({ "dna.config.ts": null })]).toEqual([
-      [["update", "dna.config.mts", "새"]],
-      [["update", "dna.config.ts", "새"]],
+    expect([up({ "neuron.config.mts": "옛" }), up({ "neuron.config.ts": "옛", "neuron.config.mts": null }), up({}), up({ "neuron.config.ts": null })]).toEqual([
+      [["update", "neuron.config.mts", "새"]],
+      [["update", "neuron.config.ts", "새"]],
       [],
       [],
     ]);
     // 사실과 지금 글이 어긋나도(계획을 다른 눈으로 볼 때) 없는 파일은 만들지 않는다
-    expect(planEdits(declarationEdit({ "dna.config.mts": "옛" }, "t", "옮기기", (t) => t + "!"), () => null)).toEqual([]);
+    expect(planEdits(declarationEdit({ "neuron.config.mts": "옛" }, "t", "옮기기", (t) => t + "!"), () => null)).toEqual([]);
   });
 });
 

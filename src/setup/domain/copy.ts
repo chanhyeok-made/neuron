@@ -8,7 +8,7 @@
  */
 import { DNA_CLI } from "../../contracts/cli";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
-import { FORMER_PRODUCT, PRODUCT } from "../../contracts/dna-package";
+import { PRODUCT } from "../../contracts/dna-package";
 import { SUBPACKAGES, unscopedName } from "../../packages";
 import { PLACE_DIRS } from "../../contracts/place";
 
@@ -16,15 +16,12 @@ export type CopyDecl = { dir: string; paths: readonly string[] };
 type SubId = keyof typeof SUBPACKAGES;
 
 /**
- * 사본으로 받을 수 있는 이름: "<꾸러미 이름>/<내보내는 경로>"(범위 없이, 예 "<제품>-tools/feedback") → 원본(꾸러미 루트 기준 src/…).
- * 옛 제품 이름으로 적은 선언도 같은 원본으로 받는다(contracts/dna-package의 FORMER_PRODUCT를 걷을 때 함께 걷힌다)
+ * 사본으로 받을 수 있는 이름: "<꾸러미 이름>/<내보내는 경로>"(범위 없이, 예 "<제품>-tools/feedback") → 원본(꾸러미 루트 기준 src/…)
  */
 export function copyablePaths(): Record<string, { id: SubId; entry: string }> {
   const out: Record<string, { id: SubId; entry: string }> = {};
-  for (const product of [PRODUCT, ...(FORMER_PRODUCT ? [FORMER_PRODUCT] : [])]) {
-    for (const id of Object.keys(SUBPACKAGES) as SubId[]) {
-      for (const [path, entry] of Object.entries(SUBPACKAGES[id].exports)) out[`${unscopedName(product, id)}/${path.replace(/^\.\//, "")}`] = { id, entry: entry.replace(/^\.\//, "") };
-    }
+  for (const id of Object.keys(SUBPACKAGES) as SubId[]) {
+    for (const [path, entry] of Object.entries(SUBPACKAGES[id].exports)) out[`${unscopedName(PRODUCT, id)}/${path.replace(/^\.\//, "")}`] = { id, entry: entry.replace(/^\.\//, "") };
   }
   return out;
 }

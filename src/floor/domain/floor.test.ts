@@ -31,7 +31,7 @@ describe("고르기", () => {
     expect(selectChecks(checks, ["src/a.test.ts"])).toEqual(["skip"]);
     expect(selectChecks(checks, ["ios/App.swift", "README.md"])).toEqual(["ios"]);
     expect(selectChecks(checks, ["README.md"])).toEqual([]);
-    expect(selectChecks(checks, ["dna.config.ts"], { always: ["dna.config.ts"] })).toEqual(["skip", "ios"]);
+    expect(selectChecks(checks, ["neuron.config.ts"], { always: ["neuron.config.ts"] })).toEqual(["skip", "ios"]);
   });
   it("묶음 시험: 빼기(!)는 맡는 길처럼, 공용 파일(always)이면 모두, unclaimed all이면 어느 검사에도 안 닿는 경로에 모두, 끌기(with)는 이어서", () => {
     const groups: Record<string, FloorCheck> = {
@@ -44,7 +44,7 @@ describe("고르기", () => {
     expect(selectChecks(groups, ["src/phone/a.ts"])).toEqual(["phone", "seat", "contract"]);
     expect(selectChecks(groups, ["ios/A.swift"])).toEqual(["ios"]);
     expect(selectChecks(groups, ["package-lock.json"], { always: ["package-lock.json", "tsconfig.json"] })).toEqual(["phone", "seat", "contract", "ios"]);
-    expect(selectChecks(groups, ["dna.config.ts"], { always: ["dna.config.ts"], declared: ["*.json", "!dna.config.ts"] })).toEqual(["phone", "seat", "contract", "ios"]);
+    expect(selectChecks(groups, ["neuron.config.ts"], { always: ["neuron.config.ts"], declared: ["*.json", "!neuron.config.ts"] })).toEqual(["phone", "seat", "contract", "ios"]);
     expect(selectChecks(groups, ["README.md"])).toEqual([]);
     expect(selectChecks(groups, ["README.md"], { unclaimed: { select: "all" } })).toEqual(["phone", "seat", "contract", "ios"]);
     expect(selectChecks(groups, ["ios/A.swift"], { unclaimed: { select: "all" } })).toEqual(["ios"]);
