@@ -10,7 +10,7 @@ import { PLACE_DIR } from "./place";
 export const ORG_ENV = "DNA_ORG";
 /** 서 있는 저장소의 조직 값(사본, 사본이 없으면 꾸러미 값)과 다른 DNA_ORG를 일부러 줄 때 함께 주는 환경 변수("1"): 셸에 남은 DNA_ORG가 남의 저장소 조직을 조용히 바꾸지 못하게 한다 */
 export const ORG_CHANGE_ENV = "DNA_ORG_CHANGE";
-/** 저장소에 dna가 만드는 조직 값 사본(DNA_ORG로 받은 값을 apply가 적는다): CI·세션이 환경 변수 없이 같은 조직을 읽는다 */
+/** 저장소에 neuron이 만드는 조직 값 사본(DNA_ORG로 받은 값을 apply가 적는다): CI·세션이 환경 변수 없이 같은 조직을 읽는다 */
 export const ORG_FILE = `${PLACE_DIR}/org.json`;
 /** 문이 고른 조직 값을 org.ts에 넘기는 자리(전역 하나): 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json). 비어 있으면 입구가 준 기본값(ORG_DEFAULT_SLOT)이다 */
 export const ORG_SLOT = `${NEURON_PACKAGE}.org`;
@@ -34,7 +34,7 @@ export const copiesRootOr = (own: string): string => ((globalThis as Record<symb
 /** 문이 고른 조직 값과 그 값이 온 곳(사람이 읽는 글: "DNA_ORG(/path/org.json)", ".dna/org.json") */
 export type OrgGiven = { value: Org; from: string };
 
-/** dna 집의 전역 문서 하나: 원천 문서 id */
+/** neuron 집의 전역 문서 하나: 원천 문서 id */
 export type OrgDoc = { doc: string };
 
 /** 조직의 Mac에 선 무거운 일 문의 자리(Org.macDesk) */
@@ -43,7 +43,7 @@ export type Org = {
   /** 조직 이름(사람이 읽는 메모, 판정에 쓰지 않는다) */
   name: string;
   /**
-   * dna 꾸러미를 받는 npm 레지스트리: 범위(@이름), 주소, 내려받는 호스트(주소와 다르면), 읽기 토큰 환경 변수, 그 토큰의 금고 항목.
+   * neuron 꾸러미를 받는 npm 레지스트리: 범위(@이름), 주소, 내려받는 호스트(주소와 다르면), 읽기 토큰 환경 변수, 그 토큰의 금고 항목.
    * 비울 수 있다(없는 칸): 레지스트리가 없는 조직은 받은 꾸러미 폴더(DNA_PACKAGE_DIR)로만 돈다. 저장소에 .npmrc 구간·꾸러미 걸기를 두지 않고,
    * 실행기는 레지스트리로 가지 않고 그 폴더를 달라며 멈추고, CI(ci)는 켤 수 없다(setup/modules/org orgGaps).
    * 남의 레지스트리 값을 예로 베껴 넣으면 저장소가 남의 주소를 가리켜 인증에서 막혔다(조정 대화 6480ba3499862d705631 차례 1의 16)
@@ -52,7 +52,7 @@ export type Org = {
    * since보다 앞 판은 <범위>/<제품>으로만 나 있어 그 이름으로 받는다(pin.ts launchPackageOf)
    */
   registry?: { scope: string; url: string; downloadHost: string; tokenEnv: string; readVault: string; launch?: { name: string; since: string } };
-  /** dna 꾸러미가 사는 GitHub 저장소(주인/이름): 판 태그·변경 내역. 판정에 쓰지 않는 메모라 비울 수 있다 */
+  /** neuron 꾸러미가 사는 GitHub 저장소(주인/이름): 판 태그·변경 내역. 판정에 쓰지 않는 메모라 비울 수 있다 */
   repo?: string;
   /**
    * 예전 새 판 받기(0.678.0에서 멈춤)의 GitHub App: 이름, App 번호, 미는 봇의 id, 키의 금고 항목, 비밀을 두는 GitHub 환경.
@@ -83,7 +83,7 @@ export type Org = {
   /** 규칙 효과 재기를 보내는 곳(재기 싱크): 주소와 넣기만 되는 공개 키. 싱크에 보내는 길은 조립 지점이 고른다(src/our/metrics.ts) */
   metrics?: { host: string; key: string };
   /**
-   * neuron(dna 다음 원천 서비스): 주소와 전화망 확인표의 받는 쪽 이름(aud). 자리는 서비스 열쇠 없이 자기 번호의 확인표로 든다(adapters/neuron-assertion).
+   * neuron 서비스(새 원천): 주소와 전화망 확인표의 받는 쪽 이름(aud). 자리는 서비스 열쇠 없이 자기 번호의 확인표로 든다(adapters/neuron-assertion).
    * 주소와 aud는 짝이라 한 칸에 둔다(주소만 바꾸면 확인표가 다른 곳에 맞아 막힌다). neuron이 없는 조직은 칸째 뺀다.
    * org는 이 조직의 neuron 조직 id다: 주면 모든 부름에 neuron-org 머리로 실어, 부르는 번호·열쇠가 그 조직의 것이 아니면 neuron이 막는다.
    * 다른 조직의 자리가 이 조직 값(꾸러미 기본값)으로 돌아도 그 조직의 집을 그리지 않고 분명히 실패한다(2026-12-22 회사 조직, 대화 16cac9ff149e48c89325)
@@ -100,7 +100,7 @@ export type Org = {
    */
   macDesk?: MacDesk;
   /**
-   * dna 집(dna가 주인인 원천 문서): 메타, 전역 원칙, 제안함(집의 부분 하나, 원천 종류가 자기 모양으로 둘 수도 있다), dna 공간(키의 제안 쓰기를 보는 자리), dna 제보함, 제품 표, 프로젝트 목록.
+   * neuron 집(neuron이 주인인 원천 문서): 메타, 전역 원칙, 제안함(집의 부분 하나, 원천 종류가 자기 모양으로 둘 수도 있다), neuron 공간(키의 제안 쓰기를 보는 자리), neuron 제보함, 제품 표, 프로젝트 목록.
    * source는 집이 선 원천의 선언(이식한 저장소 선언의 intent.source와 같은 모양, 종류마다의 해석기가 읽는다): 새 프로젝트와 `dna home new`가 이 원천에 서고,
    * 선언이 원천을 적지 않은 자리도 이 원천을 읽는다. 비우면 기본 원천의 지금 값이다(설계 9611e4f1 6차례 c)
    */

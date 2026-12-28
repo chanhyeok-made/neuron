@@ -1,5 +1,5 @@
 /**
- * dna 판(순수): CI·세션은 늘 최신 판으로 돈다(2026-11-09 결정). 세션 생성기만 DNA_VERSION으로 정확한 판을 고정할 수 있다.
+ * neuron 판(순수): CI·세션은 늘 최신 판으로 돈다(2026-11-09 결정). 세션 생성기만 DNA_VERSION으로 정확한 판을 고정할 수 있다.
  * 예전엔 자리 파일(.dna/pin.json)에 판을 박았다: apply가 그 파일을 걷는다(OLD_PIN_FILE).
  * @intent principle:data.fail-loudly@1 rule:dna.abstract-first@1
  */
@@ -10,7 +10,7 @@ import { packageName } from "../../packages";
 
 /** 예전 박은 판 파일(걷는다) */
 export const OLD_PIN_FILE = ".dna/pin.json";
-/** 실행기 파일: 커밋하는 유일한 dna 파일이라 자리 표시(contracts/place)와 같다 */
+/** 실행기 파일: 커밋하는 유일한 neuron 파일이라 자리 표시(contracts/place)와 같다 */
 export const LAUNCHER_FILE = PLACE_MARKER;
 /**
  * 세울 때 만드는 실행기 사본(커밋하지 않는다): 훅은 이것을 부른다. 커밋한 실행기는 그 가지의 판이라, 옛 가지 일터의 시작 훅이
@@ -35,7 +35,7 @@ export const LAUNCH_PACKAGE: string = ORG.registry?.launch?.name ?? PRODUCT_PACK
 export const DECLARATION_IMPORT: string = PRODUCT_PACKAGE ?? PRODUCT;
 /**
  * 옛 판을 받는 이름들(판 차례대로): 고정한 판이 since보다 앞이면 그때 내던 이름으로 받는다(레지스트리에 난 사실이라 겹쳐 내기를 걷어도 남긴다). 이름을 바꾼 적이 없으면 비었다.
- * 제품 이름 바꾸기(dna → neuron, dna-package.json since)와 받는 이름 떼기(registry.launch.since) 둘이다
+ * 제품 이름 바꾸기(옛 이름 → neuron, dna-package.json since)와 받는 이름 떼기(registry.launch.since) 둘이다
  * (2026-11-22 깔린 저장소: 0.430.0 실행기가 DNA_VERSION=0.416.0을 받아 난 적 없는 새 이름의 0.416.0을 받으려 했다, 대화 093e48122cf9ce5c4602)
  */
 export const LAUNCH_BEFORE: readonly { readonly version: string; readonly name: string }[] = [
@@ -49,9 +49,9 @@ export const LAUNCH_BEFORE: readonly { readonly version: string; readonly name: 
 export const LAUNCH_BIN_BEFORE: readonly { readonly version: string; readonly name: string }[] = FORMER_PRODUCT ? [{ version: "0.437.0", name: FORMER_PRODUCT }] : [];
 /** 받은 꾸러미 안의 명령 입구: `bin/<제품>.mjs`. 실행기는 꾸러미 폴더(DNA_PACKAGE_DIR)에 있는 첫 것을 띄운다 */
 export const BIN_FILES: readonly string[] = [`bin/${PRODUCT}.mjs`];
-/** 깔린 dna 꾸러미 자리로 받는 이름(node_modules 이름·받은 꾸러미 폴더의 package.json name): 틀 자신의 이름(소스 폴더), 받는 이름, 제품 이름(받는 이름을 떼기 전 판) */
+/** 깔린 neuron 꾸러미 자리로 받는 이름(node_modules 이름·받은 꾸러미 폴더의 package.json name): 틀 자신의 이름(소스 폴더), 받는 이름, 제품 이름(받는 이름을 떼기 전 판) */
 export const INSTALLED_NAMES: readonly string[] = [...new Set([NEURON_PACKAGE, LAUNCH_PACKAGE, ...(PRODUCT_PACKAGE ? [PRODUCT_PACKAGE] : [])])];
-/** 세션 생성기가 dna 판을 고정할 때 주는 환경 변수(정확한 판 X.Y.Z). 없으면 최신 판 */
+/** 세션 생성기가 neuron 판을 고정할 때 주는 환경 변수(정확한 판 X.Y.Z). 없으면 최신 판 */
 export const VERSION_ENV = "DNA_VERSION";
 /**
  * 새 판을 받을 때 함께 올리는 의존성: package.json에 걸린 이름 → 받는 꾸러미(레지스트리 이름). 이름이 같으면 그대로, 다르면 별칭(npm:<받는 꾸러미>@판)으로 건다.
@@ -67,7 +67,7 @@ export const PINNED_DEPENDENCIES: Readonly<Record<string, string>> = (() => {
 export const PIN_VERSION = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 
 /**
- * 이미 깔린 dna 꾸러미 자리(절대 경로, 명령 입구 BIN_FILES가 든 폴더): 있으면 실행기가 레지스트리에 가지 않고 그것을 띄운다.
+ * 이미 깔린 neuron 꾸러미 자리(절대 경로, 명령 입구 BIN_FILES가 든 폴더): 있으면 실행기가 레지스트리에 가지 않고 그것을 띄운다.
  * 세션을 띄우는 쪽(자리)이 준비 때 판을 받아 깔고, 세션 env에서 받기 토큰을 뺄 수 있게 한다(전화 대화 6b030d757eaf28ccc22b, 2026-11-13)
  */
 export const PACKAGE_DIR_ENV = "DNA_PACKAGE_DIR";
@@ -91,7 +91,7 @@ export function launchPackageOf(version: string | undefined, now: string, before
   return now;
 }
 
-/** dna 꾸러미 자신의 package.json에서 판: 읽지 못하면 null */
+/** neuron 꾸러미 자신의 package.json에서 판: 읽지 못하면 null */
 export function manifestVersion(text: string | null): string | null {
   try { const v = (JSON.parse(text ?? "") as { version?: unknown }).version; return typeof v === "string" && PIN_VERSION.test(v) ? v : null; } catch { return null; }
 }
@@ -105,7 +105,7 @@ export const BUILT_COMMIT_FIELD = "builtCommit";
 export const UNKNOWN_COMMIT = "unknown";
 export const COMMIT_SHA = /^[0-9a-f]{40}$/;
 
-/** dna 꾸러미 자신의 package.json에서 지어진 커밋(sha 40자): 없거나 모양이 아니면 unknown */
+/** neuron 꾸러미 자신의 package.json에서 지어진 커밋(sha 40자): 없거나 모양이 아니면 unknown */
 export function builtCommitOf(text: string | null): string {
   try { const v = (JSON.parse(text ?? "") as Record<string, unknown>)[BUILT_COMMIT_FIELD]; return typeof v === "string" && COMMIT_SHA.test(v) ? v : UNKNOWN_COMMIT; } catch { return UNKNOWN_COMMIT; }
 }

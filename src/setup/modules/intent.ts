@@ -1,8 +1,8 @@
 /**
  * 의도 온톨로지: 원천 문서(원칙·영역 의도)의 사본을 저장소에 두고, 원칙 전문을 에이전트 지시에 싣고, 코드 표시를 쓰는 법을 알린다.
  * 사본은 원천을 읽었을 때만 쓴다(읽지 못하면 있는 사본이 원천 대신이다). 다른 모듈을 모르고, 에이전트가 없어도 사본은 세운다.
- * dna가 주인인 전역 문서(메타 규칙·전역 원칙, GLOBAL_DOCS)는 dna 꾸러미가 그 판의 사본을 함께 싣는다(BUNDLED_DIR): 원천 키가 없는 새 저장소도 처음부터 같은 규칙을 받고,
- * dna 판을 올리면 새 판이 따라온다. 원천을 읽으면 원천이 앞선다(2026-11-01 원클릭)
+ * neuron이 주인인 전역 문서(메타 규칙·전역 원칙, GLOBAL_DOCS)는 neuron 꾸러미가 그 판의 사본을 함께 싣는다(BUNDLED_DIR): 원천 키가 없는 새 저장소도 처음부터 같은 규칙을 받고,
+ * neuron 판을 올리면 새 판이 따라온다. 원천을 읽으면 원천이 앞선다(2026-11-01 원클릭)
  * @intent rule:dna.one-click@3
  */
 import { sources } from "../../assembly";
@@ -68,25 +68,25 @@ type I = NonNullable<NeuronConfig["intent"]>;
 const snapshotPath = (i: I, topic: string) => `${i.dir}/${topic}.md`;
 
 /**
- * 메타 규칙: 규칙을 어떻게 두고·고치고·지키나. 주인은 dna이고 원천은 원천 문서 하나라, 의도를 켠 모든 저장소에 선언 없이 싣는다.
- * 문서 id는 dna 판과 함께 움직인다(다른 문서로 옮기면 dna 판을 올린다)
+ * 메타 규칙: 규칙을 어떻게 두고·고치고·지키나. 주인은 neuron이고 원천은 원천 문서 하나라, 의도를 켠 모든 저장소에 선언 없이 싣는다.
+ * 문서 id는 neuron 판과 함께 움직인다(다른 문서로 옮기면 neuron 판을 올린다)
  */
 /** 원천 키가 끝나기 이만큼 전부터 check·plan이 사람 할 일로 알린다(원천이 7일 전에 알림을 보내는 것보다 먼저, 금고·사본을 바꿀 틈) */
 export const KEY_WARN_DAYS = 14;
 export { NEURON_INBOX };
-/** dna 자신의 제품 공간(DNA): 이 공간의 키는 dna 몫 자리를 따로 갖지 않는다(keyShapeGaps owner). 이식한 저장소의 키는 제안함 자리나 이 공간에 넣기가 있어야 `npx dna propose`가 된다(init이 본다) */
+/** neuron 자신의 제품 공간(DNA): 이 공간의 키는 neuron 몫 자리를 따로 갖지 않는다(keyShapeGaps owner). 이식한 저장소의 키는 제안함 자리나 이 공간에 넣기가 있어야 `npx neuron propose`가 된다(init이 본다) */
 export const NEURON_SPACE = ORG.home.space;
 /**
- * dna 몫의 자리(순수, 원천 종류마다): 키가 제안함 권한을 받는 자리(종류의 제안함 모습 keyRef), dna 제보함, 프로젝트 목록.
- * 프로젝트 키·설정 키 주문과 check의 키 모양이 같이 본다. 종류는 이 저장소 원천 선언의 종류(dna 집과 같은 원천이다)
+ * neuron 몫의 자리(순수, 원천 종류마다): 키가 제안함 권한을 받는 자리(종류의 제안함 모습 keyRef), neuron 제보함, 프로젝트 목록.
+ * 프로젝트 키·설정 키 주문과 check의 키 모양이 같이 본다. 종류는 이 저장소 원천 선언의 종류(neuron 집과 같은 원천이다)
  * @intent principle:code.same-check@1 rule:dna.abstract-first@1
  */
 export function neuronPlacesOf(kind: string | undefined): NeuronPlaces {
   return neuronPlacesAt(kind, ORG.home);
 }
 /**
- * 이 자리 키와 프로젝트 키 모양의 어긋남(check의 키 모양 검사와 `project-key check`가 같이 쓴다): 제품 공간이 dna 공간이면 dna 자신(owner),
- * 아니면 dna 공간 읽기가 닫힌 자리다(그 공간의 선반은 받는 선반 줄의 문서 권한으로만 읽는다, docs/shelves.md 키)
+ * 이 자리 키와 프로젝트 키 모양의 어긋남(check의 키 모양 검사와 `project-key check`가 같이 쓴다): 제품 공간이 neuron 공간이면 neuron 자신(owner),
+ * 아니면 neuron 공간 읽기가 닫힌 자리다(그 공간의 선반은 받는 선반 줄의 문서 권한으로만 읽는다, docs/shelves.md 키)
  * @intent principle:code.same-check@1 principle:meta.one-source@3
  */
 export function repoKeyGaps(space: string, work: string | undefined, kind: string | undefined, k: KeyView, declared: readonly KeyWant[] = []): ReturnType<typeof keyShapeGaps> {
@@ -94,10 +94,10 @@ export function repoKeyGaps(space: string, work: string | undefined, kind: strin
   // 선언한 권한(목록 칸 "받는 문서"의 자리 줄, domain doc-grants declaredWants): 모양 밖이지만 까닭·허락과 함께 남긴 것이라 넘침으로 알리지 않고, 키에 없으면 빠진 것으로 본다
   return keyShapeGaps([...keyWants({ space, work, dna: neuronPlacesOf(kind), owner }), ...declared], k, owner ? [] : [{ ref: NEURON_SPACE, name: `${PRODUCT} 공간` }]);
 }
-/** dna 몫의 자리(순수): 집 하나(이 꾸러미의 집이 아니어도, 예: `dna home new`가 세운 집)에서 */
+/** neuron 몫의 자리(순수): 집 하나(이 꾸러미의 집이 아니어도, 예: `dna home new`가 세운 집)에서 */
 export function neuronPlacesAt(kind: string | undefined, home: Pick<Org["home"], "proposals" | "feedback" | "projects"> & Partial<Pick<Org["home"], "meta" | "principles" | "rules" | "space" | "addsInStore">>): NeuronPlaces {
   const box = sources().proposalBoxOf(kind, home);
-  // 전역 문서(메타·전역 원칙): 모든 프로젝트의 지시 글에 실려 문서 하나씩 읽는다. dna 공간 읽기를 닫은 뒤(0.424.0) 좁힌 키가 이 문서들을 못 읽었다(전화 대화 ac7cf63f7ce93a3a9aab 차례 16)
+  // 전역 문서(메타·전역 원칙): 모든 프로젝트의 지시 글에 실려 문서 하나씩 읽는다. neuron 공간 읽기를 닫은 뒤(0.424.0) 좁힌 키가 이 문서들을 못 읽었다(전화 대화 ac7cf63f7ce93a3a9aab 차례 16)
   const globals = [...(home.meta ? [home.meta.doc] : []), ...(home.principles ?? []).map((p) => p.doc)];
   const orgRules = (home.rules ?? []).map((r) => r.doc);
   return { proposals: box.keyRef, proposalsPart: box.part, ...(home.addsInStore ? { addsOffKey: true as const } : {}), inbox: home.feedback, projects: home.projects, ...(globals.length ? { globals } : {}), ...(orgRules.length ? { orgRules } : {}), ...(home.space ? { space: home.space } : {}) };
@@ -117,7 +117,7 @@ export const GLOBAL_DOCS: readonly { topic: string; doc: string }[] = [META_DOC,
  * 두 길이 따로 고르면 한쪽만 원칙 없이 선다(2026-11-12 저장소 없는 자리, #346)
  */
 export const PRINCIPLE_DOCS = ORG.home.principles.map((g) => ({ topic: g.topic, doc: g.doc }));
-/** 꾸러미 안 전역 사본 폴더(dna 저장소 자신의 intent.dir) */
+/** 꾸러미 안 전역 사본 폴더(neuron 저장소 자신의 intent.dir) */
 export const BUNDLED_DIR = "intents";
 const bundledPath = (topic: string) => `${BUNDLED_DIR}/${topic}.md`;
 /** 전역 문서(메타·전역 원칙)인가 */
@@ -158,7 +158,7 @@ const shelfRefsOf = (i: I) => (i.shelves ?? []).flatMap((s) => [...s.docs.map((d
 /** 이 저장소가 고치는 의도 원천: 전역 문서가 아닌 선언한 원천(늘 이 저장소 것)과 주인인 전역 문서. 바뀐 기록은 이것들을 본다 */
 export const editableOf = (i: I) => docsOf(i).filter((d) => !isGlobal(d.doc) || i.owns?.includes(d.topic));
 /**
- * 이 저장소가 주인인 전역 문서(메타·전역 원칙)의 주제: 있으면 dna 자신이다(제안 대신 원천을 직접 고친다).
+ * 이 저장소가 주인인 전역 문서(메타·전역 원칙)의 주제: 있으면 neuron 자신이다(제안 대신 원천을 직접 고친다).
  * 조직 규칙의 주인은 넣지 않는다: 조직 규칙만 가진 주인이 메타·전역 원칙 주인으로 읽혀 제안을 못 내고 제안함을 열었다(검토 대화 efaf4f63d028aebc423a 차례 12)
  */
 export const ownedGlobalOf = (i: I): string[] => ownedOf(i).filter((d) => isGlobalPrinciple(d.doc)).map((d) => d.topic);
@@ -166,7 +166,7 @@ export const ownedGlobalOf = (i: I): string[] => ownedOf(i).filter((d) => isGlob
 const needsSourceKey = (i: I) => docsOf(i).some((d) => !isGlobal(d.doc)) || ownedOf(i).length > 0;
 
 /**
- * 문서의 층(meta.layers): 메타·전역 원칙은 dna가 정하고, 나머지는 선언한 layer(옛 역할 목록은 layer가 없을 때만, intent/layers.ts declaredLayer). 모르면 undefined
+ * 문서의 층(meta.layers): 메타·전역 원칙은 neuron이 정하고, 나머지는 선언한 layer(옛 역할 목록은 layer가 없을 때만, intent/layers.ts declaredLayer). 모르면 undefined
  */
 export function layerOfTopic(i: I, topic: string): Layer | undefined {
   const d = docsOf(i).find((x) => x.topic === topic);
@@ -259,7 +259,7 @@ export function silentEdits(copy: string, source: string): string[] {
 }
 
 /**
- * 이 저장소가 고치는 dna 데이터베이스(공통 칸을 둘 곳): 선언한 원천 가운데 전역 문서가 아니거나 주인인 것, 제보함, 메모리.
+ * 이 저장소가 고치는 neuron 데이터베이스(공통 칸을 둘 곳): 선언한 원천 가운데 전역 문서가 아니거나 주인인 것, 제보함, 메모리.
  * 허락 문서는 사람이 만든 것이라 넣지 않는다. `dna fields`와 check가 같은 목록을 본다
  */
 export function neuronDatabasesOf(c: NeuronConfig): string[] {
@@ -268,11 +268,11 @@ export function neuronDatabasesOf(c: NeuronConfig): string[] {
   return [...new Set([...intents, ...(c.feedback ? [c.feedback.inbox] : []), ...(c.session?.memory ? [c.session.memory.doc] : [])])];
 }
 
-/** .dna 자리를 적으라는 알림: 원천에서 dna 몫(원천·제보·메모리)과 그냥 문서를 사람이 한눈에 가르게 */
+/** .dna 자리를 적으라는 알림: 원천에서 neuron 몫(원천·제보·메모리)과 그냥 문서를 사람이 한눈에 가르게 */
 export const HOME_MISSING = `intent.home이 없어요: 원천에 .dna 문서를 두고 이 저장소의 원천(규칙·스펙·맥락·제보·메모리)을 그 아래로 옮긴 뒤 그 id를 적어요. 저장소의 .claude/처럼 ${PRODUCT} 몫과 그냥 문서가 갈려요`;
 /**
  * .dna 자리 검사: 이 저장소가 원천에서 읽고 쓰는 문서(전역 문서 말고 선언한 원천·제보함·메모리)는 모두 .dna 바로 아래에 있다.
- * .dna는 프로젝트 DB여도 되고(행이 곧 부분, v0.215.0) 옛 문서여도 된다. 그 안의 모르는 자리는 프로젝트 DB 대조가 본다. 행 글이 바깥 문서를 링크로 가리키는 것은 막지 않는다(자리만 본다). 2026-11-03 공간마다 dna 몫과 그냥 문서가 섞여 헷갈린 일
+ * .dna는 프로젝트 DB여도 되고(행이 곧 부분, v0.215.0) 옛 문서여도 된다. 그 안의 모르는 자리는 프로젝트 DB 대조가 본다. 행 글이 바깥 문서를 링크로 가리키는 것은 막지 않는다(자리만 본다). 2026-11-03 공간마다 neuron 몫과 그냥 문서가 섞여 헷갈린 일
  */
 export function homeProblems(c: NeuronConfig, f: Facts): string[] {
   const i = c.intent!;
@@ -281,7 +281,7 @@ export function homeProblems(c: NeuronConfig, f: Facts): string[] {
   if (!i.home) return [HOME_MISSING];
   const h = f.docs[i.home];
   if (!h) return f.docErrors[i.home] ? [`.dna(${i.home})를 잠깐 읽지 못했어요(네트워크, ${f.docErrors[i.home]})`] : [];
-  // .dna는 제품 공간 맨 위에(저장소의 .claude/처럼): 다른 문서 아래로 들어가면 공간에서 dna 몫이 안 보인다(2026-11-05 손으로 공간을 바로잡다 문서 아래로 들어간 일)
+  // .dna는 제품 공간 맨 위에(저장소의 .claude/처럼): 다른 문서 아래로 들어가면 공간에서 neuron 몫이 안 보인다(2026-11-05 손으로 공간을 바로잡다 문서 아래로 들어간 일)
   const top = h.parent ? [`.dna(${i.home})가 문서(${h.parent}) 아래에 있어요: 공간 맨 위로 빼요(id는 그대로)`] : [];
   const kids = new Set(h.children ?? []);
   const name = (id: string) => docsOf(i).find((d) => d.doc === id)?.topic ?? (id === c.feedback?.inbox ? "제보함" : "메모리");
@@ -318,7 +318,7 @@ export function spaceNeeds(c: NeuronConfig, f: Facts): Need[] {
     const found = [...new Set(seen.map(([, s]) => s))];
     return [{ by: "intent", who: "agent", say: `intent.space(제품 공간 id)가 없고 ${keyEnv ? `키 ${keyEnv}도 공간 하나에 묶여 있지 않아요` : "원천이 키 없이 돌아 키가 묶인 공간도 없어요"}: 주인인 원천이 지금 공간 ${found.join("·")}에 있어요. 제품 공간이 맞으면 그 id를 적고, 아니면 원천을 제품 공간으로 옮긴 뒤 적어요` }];
   }
-  // 선언 없이 키의 공간을 쓰는데 원천이 하나도 거기 없으면 원천보다 키를 먼저 의심한다: 다른 저장소의 키가 붙은 세션이 원천 탓을 했다(2026-11-06 한 소비 저장소 세션의 dna 저장소 키)
+  // 선언 없이 키의 공간을 쓰는데 원천이 하나도 거기 없으면 원천보다 키를 먼저 의심한다: 다른 저장소의 키가 붙은 세션이 원천 탓을 했다(2026-11-06 한 소비 저장소 세션의 neuron 저장소 키)
   if (!i.space && seen.every(([, s]) => s !== space)) {
     const name = f.keyViews?.[keyEnv!]?.name;
     return [{ by: "intent", who: "human", say: `키 ${keyEnv}${name ? `(${name})` : ""}가 묶인 공간 ${space}에 이 저장소 원천이 하나도 없어요(원천은 공간 ${[...new Set(seen.map(([, s]) => s))].join("·")}): 다른 저장소의 키면 환경·비밀의 키를 이 저장소 키로 바꾸고, 원천이 잘못 놓였으면 앱에서 .dna째 옮겨요. intent.space에 제품 공간을 적으면 어느 쪽인지 갈려요` }];
@@ -328,7 +328,7 @@ export function spaceNeeds(c: NeuronConfig, f: Facts): Need[] {
 
 /**
  * 저장소 키 모양 검사: 원천 키가 이 저장소 몫의 모양(domain/key-shape.ts)과 맞나. 빠진 권한과 남의 것에 쓰는 권한을 알린다.
- * 제품 공간을 모르면(선언도, 키가 쓰는 공간 하나도 없으면) 보지 않는다. 제품 공간이 DNA면 dna 자신이다.
+ * 제품 공간을 모르면(선언도, 키가 쓰는 공간 하나도 없으면) 보지 않는다. 제품 공간이 DNA면 neuron 자신이다.
  * 빠진 권한은 check가 막는다(2026-11-08: 쓸 때가 돼서야 알게 되지 않게). 넘치는 권한은 알리기만 한다
  * 막을 때는 다시 받는 길(project-key 몸 → 키 요청 → 사본 바꾸기)을 말한다: "키 권한에서 맞춰요"만 적어 받는 저장소가 누가 어떻게 맞추나를 다시 물었다(2026-11-22 한 소비 저장소, 전화 대화 62248189c9ccb64abb9a 차례 1)
  * @intent rule:dna.one-click@3 principle:code.same-check@1
@@ -353,7 +353,7 @@ export function keyNeeds(c: NeuronConfig, f: Facts): Need[] {
   return [{ by: "intent", who: "human", say: `${who}가 저장소 키 모양과 달라요.${missing.length ? ` 빠진 것: ${missing.join(", ")}.` : ""}${extra.length ? ` 넘치는 것: ${extra.join(", ")}.` : ""}${overreadSay(overread).map((l) => ` ${l}`).join("")}${stranger} ${missing.length ? `빠진 것이 있어 check가 막아요: 이 저장소 키면 이 자리에서 다시 받고(${REKEY_WAY}), 금고 원본과 사본(Actions 비밀 등)을 바꿔요. 받은 뒤 \`${NEURON_CLI} project-key check\`로 재요` : `이 저장소 키면 ${sources().sourceKindOf(i.source.kind).label}의 키 권한에서 맞춰요`}`, ...(missing.length ? { blocks: true as const } : {}), ...(missingAt?.length === 1 ? { key: keyGapKey(missingAt[0]!) } : {}) }];
 }
 /**
- * 키 모양 빠짐의 지적 자리(순수): 빠진 바람(이름)이 하나일 때만 단다. 새 판이 dna 몫 자리를 옮기면(제안함, 0.627.0) 모든 이식한 저장소 키에 그 자리가 빠져
+ * 키 모양 빠짐의 지적 자리(순수): 빠진 바람(이름)이 하나일 때만 단다. 새 판이 neuron 몫 자리를 옮기면(제안함, 0.627.0) 모든 이식한 저장소 키에 그 자리가 빠져
  * 바꿈 없는 PR까지 막혔다(2026-12-19 20:37Z부터 한 소비 저장소, 전화 대화 a40dbf3f9371b723bc03). 그 바람의 이름을 검사 문의 STRICTER에 key:<이름>:로 적으면 유예 동안 알리기만 한다.
  * 빠진 자리가 둘 이상이면 달지 않는다: 유예하지 않은 다른 빠짐이 함께 있으면 막아야 한다
  * @intent rule:dna.checks-guard@1
@@ -452,7 +452,7 @@ export const intentModule: NeuronModule = {
       }
       const t = sourceText(d, previousOf(i, f, topic, doc));
       const where = `원천 문서 ${topic}(${doc})`;
-      // 칸 모양: dna가 만든 데이터베이스는 부분 스키마(공통 칸까지), 남의 문서(전역 원칙 등)는 의도 칸만
+      // 칸 모양: neuron이 만든 데이터베이스는 부분 스키마(공통 칸까지), 남의 문서(전역 원칙 등)는 의도 칸만
       for (const p of t.problems) needs.push({ by: "intent", who: "agent", say: `${where}: ${p}` });
       const ours = neuronDatabasesOf(c).includes(doc);
       if (d.fields) needs.push(...shapeNeeds("intent", where, ours ? PART_SCHEMAS.rules : FOREIGN_INTENT_SCHEMA, d.fields, ours));
@@ -472,10 +472,10 @@ export const intentModule: NeuronModule = {
     // 코드의 @intent 판 대조는 CI check가 원천을 키로 읽어 한다. 제품 코드가 의도를 읽어야 하면 `dna graph`나 원천을 읽는다(사본을 빌드 입력으로 삼지 않는다)
     // 사본 자리는 사본을 맡는 한 늘 밝힌다(이번에 고칠 사본이 없어도): 밝힌 세션 자리가 판마다 달라지면 만든 파일 목록(.dna/made.json)이 다시 돌릴 때마다 흔들렸다(2026-11-12)
     if (docsOf(i).length) edits.push(ignoreSessionFiles("intent", [`${i.dir}/`]));
-    // 전역 문서의 주인 저장소(dna 꾸러미)는 그 판의 사본을 꾸러미 자리에 커밋해 싣는다: 원천 키가 없는 새 저장소도 같은 규칙을 받는다.
+    // 전역 문서의 주인 저장소(neuron 꾸러미)는 그 판의 사본을 꾸러미 자리에 커밋해 싣는다: 원천 키가 없는 새 저장소도 같은 규칙을 받는다.
     // 원천이 앞서도 막지 않는다(warn): 주인의 다음 apply가 들여온다
     // 두 사본은 폴더로 갈린다: 같은 폴더면 사본마다가 아니라 한 번 막는다
-    // 조직 규칙은 주인이 dna가 아니어도 꾸러미(메타의 주인 저장소)가 원천을 읽어 싣는다: 주인 저장소에 쓰면 원천 키 없는 소비자가 받을 곳이 없었다(검토 대화 efaf4f63d028aebc423a 차례 12)
+    // 조직 규칙은 주인이 neuron이 아니어도 꾸러미(메타의 주인 저장소)가 원천을 읽어 싣는다: 주인 저장소에 쓰면 원천 키 없는 소비자가 받을 곳이 없었다(검토 대화 efaf4f63d028aebc423a 차례 12)
     const isPackage = !!i.owns?.includes(META_DOC.topic);
     const owned = GLOBAL_DOCS.filter((x) => f.docs[x.doc] && (ORG_RULE_DOCS.some((r) => r.doc === x.doc) ? isPackage : i.owns?.includes(x.topic)));
     const clash = owned.length > 0 && i.dir === BUNDLED_DIR;
@@ -554,7 +554,7 @@ export const intentModule: NeuronModule = {
       const global = kind === "meta" || kind === "org-rules" || (kind === "principles" && layerOfTopic(i, topic) !== "product-principle");
       return [{ id: `${kind}-${topic}`, title: `${label}: ${topic} (판 ${d.revision})`, body: later.length ? `${body}\n\n${contextSection(later, "규칙")}` : body, ...(global ? { scope: "global" as const } : {}) }];
     });
-    // 네 층: 메타 규칙(dna, 늘) → 전역 원칙 → 프로젝트 규칙 → (코드 의도는 사본·검사로만)
+    // 네 층: 메타 규칙(neuron, 늘) → 전역 원칙 → 프로젝트 규칙 → (코드 의도는 사본·검사로만)
     // 맥락: 늘은 전문, 경로·부를 때는 색인. 경로 맥락마다 경로 규칙을 낸다
     const contextSections: Section[] = topicsAt("context").flatMap((topic) => {
       const doc = docsOf(i).find((x) => x.topic === topic)!.doc;

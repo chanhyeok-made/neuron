@@ -1,7 +1,7 @@
 /**
- * 클라우드 세우기(순수, 스크립트 글): 세션 생성기가 세션을 띄우기 전에 dna를 세울 수 없는 자리(Claude 클라우드)의 생성기 몫.
+ * 클라우드 세우기(순수, 스크립트 글): 세션 생성기가 세션을 띄우기 전에 neuron을 세울 수 없는 자리(Claude 클라우드)의 생성기 몫.
  * Mac의 세션 생성기(자리)는 띄우기 전에 자리마다 `prepare → install-hooks`를 돌린다. 클라우드의 설정 스크립트는 비밀을 받지 못해(네트워크 시크릿은 세션에서만 붙는다)
- * dna 꾸러미도 원천도 못 읽으므로, 같은 차례를 세션이 뜬 첫 훅으로 미룬다. 설정 스크립트는 씨앗 하나만 둔다: 기기 디스패처 자리의 작은 스크립트와,
+ * neuron 꾸러미도 원천도 못 읽으므로, 같은 차례를 세션이 뜬 첫 훅으로 미룬다. 설정 스크립트는 씨앗 하나만 둔다: 기기 디스패처 자리의 작은 스크립트와,
  * 사용자 설정에 hoist가 달 것과 같은 디스패처 훅. 첫 훅에서 씨앗은 레지스트리의 dna(`dna boot`, use-cases/cloud-boot)를 불러 자리마다 prepare → install-hooks를 돌리고,
  * hoist가 씨앗을 진짜 디스패처로 덮어쓴다(판 0 < 진짜 판). 세우는 차례는 꾸러미에 있어 늘 최신 판으로 돌고, 설정 칸에는 몇 줄만 남는다(2026-11-10: 14KB를 몇 줄로).
  * 사용자 설정의 명령 글이 hoist가 쓰는 것과 같아 세션 중에 훅 설정이 바뀌지 않는다.
@@ -21,7 +21,7 @@ import { PRODUCT } from "../../contracts/neuron-package";
 export const CLOUD_BOOT_MARK = "dna-cloud-boot";
 /** 씨앗이 사용자 설정을 쓰는 문(설정 스크립트가 부른다) */
 export const CLOUD_BOOT_SETUP = "setup";
-/** 레지스트리의 dna가 첫 훅에서 자리를 세우는 문(`dna boot <하네스> <때> [async]`) */
+/** 레지스트리의 neuron이 첫 훅에서 자리를 세우는 문(`dna boot <하네스> <때> [async]`) */
 export const BOOT_COMMAND = "boot";
 /** 세우다 실패한 표시(기기 홈 아래): 있으면 세션 시작 훅만 다시 해 본다(도구 훅마다 레지스트리를 부르면 일마다 늦어진다) */
 export const BOOT_FAILED_FILE = "boot.failed";
@@ -38,7 +38,7 @@ export function dispatchLinesOf(events: readonly string[]): { event: string; bg:
 export type CloudHarness = { readonly id: string } & CloudSeat;
 export const cloudHarnessesOf = (hs: readonly HarnessScript[]): CloudHarness[] => hs.flatMap((h) => (h.cloud ? [{ id: h.harness.id, ...h.cloud }] : []));
 
-/** 씨앗(의존성 없이 돈다): 기기 디스패처 자리에 둔다. 세우는 차례는 모르고, 레지스트리의 dna boot에 훅을 그대로 넘긴다 */
+/** 씨앗(의존성 없이 돈다): 기기 디스패처 자리에 둔다. 세우는 차례는 모르고, 레지스트리의 neuron boot에 훅을 그대로 넘긴다 */
 export function cloudBootScript(seats: readonly CloudHarness[]): string {
   return `#!/usr/bin/env node
 // ${CLOUD_BOOT_MARK}: ${PRODUCT} 클라우드 씨앗(손으로 고치지 않아요). 첫 훅이 레지스트리의 dna boot로 자리를 세우면 hoist가 이 파일을 진짜 디스패처로 덮어써요

@@ -1,5 +1,5 @@
 /**
- * 처음부터 끝까지(에이전트 입구): 빈 저장소에 dna로 세우고, node만으로(node_modules 없이) 만든 파일을 실제로 돌려 의도한 고리 전체를 본다.
+ * 처음부터 끝까지(에이전트 입구): 빈 저장소에 neuron으로 세우고, node만으로(node_modules 없이) 만든 파일을 실제로 돌려 의도한 고리 전체를 본다.
  * 세우기 → 세션 시작(노출) → 규칙 글이 실림 → 전문 읽기(show, 연 때) → 샌 규칙 적기(leak) → 돌아보기(review) → 턴 끝.
  * 그리고 지시 글·훅이 부르는 명령이 모두 실제로 있는지(없는 명령을 부르라고 적지 않는지) 본다
  * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1 rule:dna.measure-events@1 rule:dna.nodes@1
@@ -163,7 +163,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     }
     // 받은 요청 싣기(inbox)는 받은함(feedback)을 선언한 저장소에만, 문(owned)은 scope project 훅(작업 기록)이 있을 때만 붙고, guard는 예전 훅 표의 이름이라 새 표에 달지 않는다
     expect(commands.filter((c) => c.includes(AGENT_FILE)).length).toBe(HOOK_MODES.length - 3);
-    // 지시 글은 없는 dna 명령을 부르지 않는다(사람이 쓰는 문)
+    // 지시 글은 없는 neuron 명령을 부르지 않는다(사람이 쓰는 문)
     const cli = readFileSync(join(import.meta.dirname, "cli.ts"), "utf8").split("\n")[2]!;
     const known = new Set([...cli.matchAll(/\b([a-z]+)\b/g)].map((m) => m[1]!));
     const npx = Object.values(r.fs.all).flatMap((t) => [...t.matchAll(/(?:npx dna|node \.neuron\/neuron\.mjs) ([a-z]+)/g)].map((m) => m[1]!));
@@ -235,14 +235,14 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(new Set(ph.got.map((e) => e.distinct_id))).toEqual(new Set(["s1"]));
     const [started, loaded, opened, leak, , turn, gen1, gen2, span] = ph.got.map((e) => e.properties);
     expect(turn).toMatchObject({ trace: "p1" });
-    // 모든 이벤트에 dna 프로젝트 이름(선언의 project.name)
+    // 모든 이벤트에 neuron 프로젝트 이름(선언의 project.name)
     expect(new Set(ph.got.map((e) => e.properties.project))).toEqual(new Set([r.config.project.name]));
     // 수 묶음(tokens·tools·context)은 칸_키로 펴서 간다(재기 싱크는 맨 위 키만 읽는다)
     expect(gen1).toMatchObject({ trace: "p1", span: "m1", parent: "p1", model: "claude-opus-5-5", tokens_input: 3, tokens_output: 20 });
     expect(gen1).not.toHaveProperty("tokens");
     expect(gen2).toMatchObject({ span: "m2", tokens_cacheRead: 801 });
     expect(span).toMatchObject({ span: "t1", parent: "m1", name: "Bash", tool: "bash" });
-    // dna 칸은 이 입구를 만든 판만(terraform 시험): 판을 모르는 가짜 포트로 세웠으니 자리 package.json에 건 0.47.0으로 짐작하지 않고 싣지 않는다.
+    // neuron 칸은 이 입구를 만든 판만(terraform 시험): 판을 모르는 가짜 포트로 세웠으니 자리 package.json에 건 0.47.0으로 짐작하지 않고 싣지 않는다.
     // 새 판 받기 전의 가지는 옛 의존성을 단 채 새 판 훅을 돈다(2026-11-16 재기: 같은 세션이 0.306.0·0.282.0·0.306.1로 찍혔다)
     expect(started).not.toHaveProperty("dna");
     expect(started).toMatchObject({ repo: "o/r", session: "s1", source: "hook", rules: expect.arrayContaining(["rule:demo.private@1"]), index: expect.arrayContaining(["principle:data.facts-only@2"]) });
@@ -331,7 +331,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     // 끝 훅 재기(measureStop): 세션 끝 한 번에 이 자리의 끝 훅 몇이 돌았고 어느 훅이 막았나, 이어 가는 끝(stop_hook_active)이었나. 까닭 글은 싣지 않는다
     expect(JSON.parse(fire("Stop", false, { stop_hook_active: true })).reason).toContain("b 막음");
     const spool = join(r.tmp, "dna-metrics", "spool.jsonl");
-    // 자리마다 한 줄: a는 dna 끝 훅을 돌리고 막지 않았고(시작하지 않은 세션), b는 제 훅 하나가 막았다
+    // 자리마다 한 줄: a는 neuron 끝 훅을 돌리고 막지 않았고(시작하지 않은 세션), b는 제 훅 하나가 막았다
     const stops = readFileSync(spool, "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((e) => e.kind === "hook.ran" && e.hook === "stop" && e.judges?.[0] === "place-hooks");
     const told = JSON.stringify(stops.map((e) => ({ calls: e.calls, blocked: e.blocked, again: e.again, ms: e.ms }))); // 어긋나면 무엇이 쌓였나를 함께 보인다
     expect(stops.filter((e) => !e.blocked).map((e) => [e.calls > 1, e.again]), told).toEqual([[true, undefined], [true, true]]);
@@ -465,7 +465,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const inside = spawnSync(process.execPath, [join(a, AGENT_FILE), "place"], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, DNA_PROJECT: "demo" }, input: JSON.stringify({ session_id: "gate-in", cwd: a, hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: join(b, "src", "x.ts") } }), encoding: "utf8" }).stdout;
     expect(JSON.parse(inside).hookSpecificOutput.permissionDecision).toBe("deny");
     expect(inside).toContain(join(b, ".neuron", "agent.mjs"));
-    // 자기 자리 파일과 dna 자리 밖 파일은 막지 않는다
+    // 자기 자리 파일과 neuron 자리 밖 파일은 막지 않는다
     for (const f of [join(a, "src", "y.ts"), join(parent, "loose", "z.ts")]) expect(spawnSync(process.execPath, [join(a, AGENT_FILE), "place"], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, DNA_PROJECT: "demo" }, input: JSON.stringify({ session_id: "gate-in", cwd: a, hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: f } }), encoding: "utf8" }).stdout).not.toContain("deny");
     // Codex apply_patch: a에서 연 Codex 세션은 a의 Codex 디스패처(.neuron/hook.mjs, 편집 줄은 Codex 어댑터가 준 apply_patch)로 place를 돌리고,
     // 패치 머리의 경로(상대 경로는 cwd 기준)로 막는다. 제 자리만 고치는 패치는 막지 않는다(2026-11-07 Mac Codex)
@@ -482,7 +482,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const known = local("place", { hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: join(b, "src", "x.ts") } });
     expect([JSON.parse(known).hookSpecificOutput.permissionDecision, known.includes("other의 자리")]).toEqual(["deny", true]);
     // 아직 세우지 않은 남의 자리(정적 0: 커밋된 건 자리 표시인 실행기뿐, 기기 자리 목록에 없음)는 주인을 몰라도 막고,
-    // 받은함 요청 대신 그 프로젝트 세션이나 사람에게 맡기라고 한다(2026-11-09 한 기기의 다른 프로젝트 세션이 세우지 않은 dna 자리 README를 막지 못함)
+    // 받은함 요청 대신 그 프로젝트 세션이나 사람에게 맡기라고 한다(2026-11-09 한 기기의 다른 프로젝트 세션이 세우지 않은 neuron 자리 README를 막지 못함)
     const c = join(parent, "c");
     mkdirSync(dirname(join(c, PLACE_MARKER)), { recursive: true });
     writeFileSync(join(c, PLACE_MARKER), "// 실행기\n");
@@ -493,7 +493,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     mkdirSync(join(n, ".neuron"), { recursive: true });
     writeFileSync(join(n, ".neuron/neuron.mjs"), "// 실행기\n");
     expect(JSON.parse(local("place", { hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: join(n, "README.md") } })).hookSpecificOutput.permissionDecision).toBe("deny");
-    // 자리 표시가 없는 폴더는 dna 자리가 아니다(입구 같은 세션 파일은 표시가 아니다)
+    // 자리 표시가 없는 폴더는 neuron 자리가 아니다(입구 같은 세션 파일은 표시가 아니다)
     rmSync(join(c, PLACE_MARKER));
     writeFileSync(join(c, AGENT_FILE), "// 세션 파일\n");
     expect(local("place", { hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: join(c, "README.md") } })).not.toContain("deny");
@@ -526,7 +526,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     rmSync(startFailPath(proofAt));
     writeFileSync(settingsPath, original);
     const settings0 = JSON.parse(readFileSync(settingsPath, "utf8"));
-    // dna 훅처럼 건너뛰기 앞머리(HOIST_SKIP)를 단다: 저장소 안에서 연 세션이면 앞머리 없는 훅은 하네스가 직접 돌리고 디스패처는 비킨다
+    // neuron 훅처럼 건너뛰기 앞머리(HOIST_SKIP)를 단다: 저장소 안에서 연 세션이면 앞머리 없는 훅은 하네스가 직접 돌리고 디스패처는 비킨다
     settings0.hooks.SessionStart.push({ hooks: [{ type: "command", command: `${HOIST_SKIP}echo 메모리`, timeout: 5 }] }, { hooks: [{ type: "command", command: `${HOIST_SKIP}echo 작업 기록`, timeout: 5 }] });
     writeFileSync(settingsPath, JSON.stringify(settings0));
     const ok = fire(false, { [START_PROOF_ENV]: proofAt });
@@ -830,7 +830,7 @@ process.exit(2);
     expect(isoRun.code, isoRun.out).toBe(0);
     expect(readFileSync(join(iso, "claude", "settings.json"), "utf8")).toContain(join(iso, "dna", "dispatch.mjs"));
     expect(existsSync(join(home, ".codex")), "격리 설치는 기존 홈의 Codex 자리를 건드리지 않는다").toBe(homeCodexBefore);
-    // 기기 dna 자리(자리 목록·디스패처)도 모두 DNA_HOME 아래: 홈의 ~/.dna는 그대로(2026-11-08 교환원 제보: 자리 목록만 홈에 썼다)
+    // 기기 neuron 자리(자리 목록·디스패처)도 모두 DNA_HOME 아래: 홈의 ~/.dna는 그대로(2026-11-08 교환원 제보: 자리 목록만 홈에 썼다)
     expect(JSON.parse(readFileSync(join(iso, "dna", "places.json"), "utf8")).map((p: { root: string }) => p.root)).toContain(r.root);
     expect(readFileSync(join(home, ".dna", "places.json"), "utf8")).toBe(placesBefore);
     expect(readFileSync(join(home, ".claude", "settings.json"), "utf8")).toBe(homeBefore);
@@ -881,7 +881,7 @@ process.exit(2);
     expect(JSON.parse(sh(r.tmp)).hookSpecificOutput.additionalContext).toContain(`메모리 ${r.root} ${r.root}`);
     mkdirSync(join(r.root, "sub"), { recursive: true });
     expect(JSON.parse(sh(join(r.root, "sub"))).hookSpecificOutput.additionalContext).toContain(`메모리 ${r.root} ${r.root}`);
-    // 저장소 자리에서 뜬 세션: Claude가 저장소 설정을 직접 돌린다. 건너뛰기가 없는 훅(hello.sh)은 디스패처가 비키고, 디스패처를 보고 비키는 dna 훅만 디스패처가 돌린다(한 길로만)
+    // 저장소 자리에서 뜬 세션: Claude가 저장소 설정을 직접 돌린다. 건너뛰기가 없는 훅(hello.sh)은 디스패처가 비키고, 디스패처를 보고 비키는 neuron 훅만 디스패처가 돌린다(한 길로만)
     const inRepo = sh(r.root);
     expect(inRepo).not.toContain("메모리 ");
     // Codex가 있는 기기(CODEX_HOME)면 Codex 훅에도 올리고, 세션 자리가 저장소 안이나 바로 위(Codex 클라우드의 /workspace)일 때만 돈다
@@ -1072,7 +1072,7 @@ process.exit(2);
     writeFileSync(settings, "{");
     expect((await r.run(["install-hooks"], null, { ...H, GEMINI_CLI_HOME: cliHome })).code).toBe(1);
     expect(readFileSync(settings, "utf8")).toBe("{");
-    // 사람이 둔 칸·훅·지시 파일 이름은 그대로 두고 dna 줄과 자리 지시 글 이름만 더한다
+    // 사람이 둔 칸·훅·지시 파일 이름은 그대로 두고 neuron 줄과 자리 지시 글 이름만 더한다
     writeFileSync(settings, JSON.stringify({ security: { auth: { selectedType: "gemini-api-key" } }, context: { fileName: "AGENTS.md" }, hooks: { BeforeTool: [{ hooks: [{ type: "command", command: "mine" }] }] } }));
     const ok = await r.run(["install-hooks"], null, { ...H, GEMINI_CLI_HOME: cliHome });
     expect(ok.code, ok.err).toBe(0);

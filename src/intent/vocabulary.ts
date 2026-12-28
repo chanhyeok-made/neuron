@@ -46,10 +46,10 @@ export const INTENT_ATTRS = {
   "지키는 것": { key: "guard", options: null },
   // 이 의도가 기대는 저장소 자리(경로·글롭): 아무 파일에도 안 맞으면 check가 다시 볼 것으로 알린다(코드가 옮겨져 행이 낡은 것)
   "참조": { key: "refs", options: null },
-  // 초안: 원천에서 다듬는 중(dna가 사본에 싣지 않고, 사본에 그 의도가 있으면 지난 것을 둔다)
+  // 초안: 원천에서 다듬는 중(neuron이 사본에 싣지 않고, 사본에 그 의도가 있으면 지난 것을 둔다)
   "상태": { key: "state", options: ["쓰는 중", "안 씀", "초안"] },
   "적용 조건": { key: "when", options: null },
-  // 안 쓰게 된 의도를 이은 의도(`id`): 옛 id를 가리킨 관계·표시를 dna가 이 의도로 읽는다. 원천에서 행을 합치거나 옮겨도 가리키는 쪽을 손으로 고치지 않게
+  // 안 쓰게 된 의도를 이은 의도(`id`): 옛 id를 가리킨 관계·표시를 neuron이 이 의도로 읽는다. 원천에서 행을 합치거나 옮겨도 가리키는 쪽을 손으로 고치지 않게
   "옮긴 곳": { key: "movedTo", options: null },
 } as const;
 export type IntentAttr = keyof typeof INTENT_ATTRS;

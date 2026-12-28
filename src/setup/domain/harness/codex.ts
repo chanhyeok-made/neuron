@@ -12,7 +12,7 @@ export const AGENTS_OVERRIDE = "AGENTS.override.md";
 /** Codex 저장소 층 훅 파일: Codex 어댑터가 만들고, Codex 훅 올리기(hoist)도 이것만 읽는다(Claude 설정을 읽지 않는다). 0.391.0에 틀 hook-dispatch에서 옮김 */
 export const CODEX_HOOKS_FILE = ".codex/hooks.json";
 
-/** Codex가 아는 훅 이름 가운데 dna 때(MOMENTS)가 쓰는 것: 사용자 설정에 기기 디스패처를 다는 줄(판이 바뀌어도 같게 고정, 믿기 허락이 한 번이면 되게) */
+/** Codex가 아는 훅 이름 가운데 neuron 때(MOMENTS)가 쓰는 것: 사용자 설정에 기기 디스패처를 다는 줄(판이 바뀌어도 같게 고정, 믿기 허락이 한 번이면 되게) */
 const CODEX_KNOWN = new Set(["SessionStart", "SessionEnd", "PreToolUse", "PermissionRequest", "PostToolUse", "PreCompact", "PostCompact", "UserPromptSubmit", "SubagentStart", "SubagentStop", "Stop", "Interrupt"]);
 export const CODEX_DEVICE_EVENTS = [...new Set(Object.values(CLAUDE_EVENTS))].filter((e) => CODEX_KNOWN.has(e));
 

@@ -158,7 +158,7 @@ export function ikieHttpSource(at: IkieAt): Source {
       if (!d.ok) return d;
       return d.rows ? { ok: true, rows: d.rows.map((x) => ({ id: x.id, title: x.title, body: x.body, values: x.values, revision: x.revision })) } : { ok: false, error: `${ref}는 데이터베이스가 아니에요` };
     },
-    /** 넣기만(appendOnly)이면 넣기 길(POST /docs/{id}/children): 남의 함(dna 제보함)에도 문서 하나 단위로 줄 수 있는 권한이다. 쓰기는 넣기를 품는다 */
+    /** 넣기만(appendOnly)이면 넣기 길(POST /docs/{id}/children): 남의 함(neuron 제보함)에도 문서 하나 단위로 줄 수 있는 권한이다. 쓰기는 넣기를 품는다 */
     async add(ref, row, opts) {
       return made(await call(ikieAddCall(ref, row, opts?.appendOnly), opts?.appendOnly));
     },

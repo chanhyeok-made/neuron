@@ -51,7 +51,7 @@ export async function readerKeyDocsOf(p: Pick<RulesPorts, "projects">, selfId: s
 }
 
 /**
- * 칸 바꿈을 남길 바뀐 기록(dna의 의도 바뀐 기록 데이터베이스): 앞 기록 행 읽기와 행 더하기, 원천(프로젝트 목록) id, 까닭·허락
+ * 칸 바꿈을 남길 바뀐 기록(neuron의 의도 바뀐 기록 데이터베이스): 앞 기록 행 읽기와 행 더하기, 원천(프로젝트 목록) id, 까닭·허락
  */
 /** approvals: 허락 글을 읽는 전화기(새로 가리킨 허락의 원문을 기록에 베낀다, 읽지 못하면 아무것도 쓰지 않는다) */
 export type GrantsLog = { list: string; rows: () => Promise<Result<{ rows: readonly RowLike[] }>>; add: (row: { title: string; body: string; values: Record<string, string | number> }) => Promise<Result<Record<never, never>>>; meta: GrantsMeta; approvals: Approvals | NoPhone };

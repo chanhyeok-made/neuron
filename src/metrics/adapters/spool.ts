@@ -32,7 +32,7 @@ export function spooledSink(inner: MetricSink, dir = join(tmpdir(), SPOOL.dir), 
   };
 }
 
-/** 쌓기만 하는 어댑터(동기, 같은 파일): 끝나는 dna 명령이 추적을 남긴다. 다음 보내기(spooledSink·훅)가 함께 보낸다. 쌓기만 해도 상한을 지킨다(넘친 수는 stamp로 표시) */
+/** 쌓기만 하는 어댑터(동기, 같은 파일): 끝나는 neuron 명령이 추적을 남긴다. 다음 보내기(spooledSink·훅)가 함께 보낸다. 쌓기만 해도 상한을 지킨다(넘친 수는 stamp로 표시) */
 export function spoolQueue(dir = join(tmpdir(), SPOOL.dir), limit: SpoolLimit = SPOOL, stamp?: Stamp): MetricQueue {
   const io = fileIo(dir), mark = markOf(stamp);
   return { queue: (events) => enqueue(events, io, (e) => checkEvent(e, SHAPE).length === 0, limit, mark) };

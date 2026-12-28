@@ -1,19 +1,19 @@
 /**
- * 저장소 키의 모양(한 곳, 원천 종류를 모른다): 이식한 저장소의 원천 키가 무엇을 할 수 있어야 하고 무엇은 없어야 하나를 dna 부분 이름과 권한(KeyWant)으로.
+ * 저장소 키의 모양(한 곳, 원천 종류를 모른다): 이식한 저장소의 원천 키가 무엇을 할 수 있어야 하고 무엇은 없어야 하나를 neuron 부분 이름과 권한(KeyWant)으로.
  * 프로젝트 키는 이 권한(repoKeyOrder)으로 만들고(사람이 앱에서, 또는 init이 설정 키로), check가 실제 키를 같은 권한과 견준다(keyShapeGaps).
  * 원천의 권한 모양(캘린더·공간·문서 권한, 설정 키 안에 드나)은 원천 어댑터만 안다(SourceAdmin.standing의 mint, KeyBodies): 2026-11-18 설계 9611e4f1 4차례에 domain에서 옮겼다.
- * 모양: 제품 공간 쓰기, 작업 캘린더 쓰기, 제안함 넣기, dna 제보함 넣기, 프로젝트 목록 읽기. 그 밖의 쓰기는 없고, dna 몫 자리·dna 공간을 바라는 것보다 넓게 읽지 않는다.
- * dna 자신(제품 공간이 DNA인 저장소)은 DNA가 제 공간이라 제안함 읽기·넣기·제보함 넣기·목록 읽기를 따로 갖지 않는다.
+ * 모양: 제품 공간 쓰기, 작업 캘린더 쓰기, 제안함 넣기, neuron 제보함 넣기, 프로젝트 목록 읽기. 그 밖의 쓰기는 없고, neuron 몫 자리·neuron 공간을 바라는 것보다 넓게 읽지 않는다.
+ * neuron 자신(제품 공간이 DNA인 저장소)은 DNA가 제 공간이라 제안함 읽기·넣기·제보함 넣기·목록 읽기를 따로 갖지 않는다.
  * 2026-11-09: 프로젝트 목록 읽기를 모양에 더함(세션이 프로젝트 id로 서려면 목록을 읽어야 하는데, 키마다 사람이 손으로 더했다)
  * @intent rule:dna.one-click@3 principle:code.same-check@1 rule:dna.abstract-first@1
- * 2026-11-06: 한 소비 저장소의 세션 환경이 dna 저장소 키를 붙였는데 키의 뜻이 어디에도 드러나지 않아 check가 원천 문서를 탓했다("키마다의 의도가 잘 드러나지 않아")
+ * 2026-11-06: 한 소비 저장소의 세션 환경이 neuron 저장소 키를 붙였는데 키의 뜻이 어디에도 드러나지 않아 check가 원천 문서를 탓했다("키마다의 의도가 잘 드러나지 않아")
  */
 import { NEURON_CLI } from "../../contracts/cli";
 import type { Can, Grant, KeyGrants, KeyOrder, KeyView, KeyWant } from "./source-schema";
 export type { KeyWant } from "./source-schema";
 
 /**
- * dna 몫의 자리: 제안함(넣기), dna 제보함(넣기), 프로젝트 목록(읽기).
+ * neuron 몫의 자리: 제안함(넣기), neuron 제보함(넣기), 프로젝트 목록(읽기).
  * proposalsPart는 제안함이 집의 부분(문서 하나)인가: 그러면 키 권한도 문서 하나에 건다. 아니면 원천 고유의 자리(키 권한은 그 자리 전체).
  * 어느 쪽인지는 제안함 표(domain/source-config PROPOSAL_BOXES)의 종류마다 줄만 가른다
  */
@@ -21,8 +21,8 @@ export type NeuronPlaces = { proposals: string; proposalsPart: boolean; inbox: s
   /** 넣기 자리(제안함·제보함)가 원천 키 밖(정본 neuron)에만 있다: 키 모양이 그 넣기를 바라지 않는다(조직 값 home.addsInStore) */ addsOffKey?: true;
   /** 전역 문서(메타·전역 원칙)의 id: 모든 프로젝트 키가 문서 하나씩 읽는다 */ globals?: readonly string[];
   /** 조직 규칙 원천(조직 값 home.rules)의 id: 모든 프로젝트 키가 문서 하나씩 읽는다. 전역 문서와 이름을 갈라 키 요청을 받는 쪽이 층을 헷갈리지 않는다 */ orgRules?: readonly string[];
-  /** 전역 문서가 놓인 dna 공간: 그 공간 읽기도 전역 문서 읽기를 채운다(옛 키가 공간째 읽는다) */ space?: string };
-/** 이 저장소 키가 가져야 할 것: 제품 공간, 작업 캘린더(선언했으면), dna 몫의 자리. owner면 dna 자신(제안함이 제 것이라 쓰기도 맞다) */
+  /** 전역 문서가 놓인 neuron 공간: 그 공간 읽기도 전역 문서 읽기를 채운다(옛 키가 공간째 읽는다) */ space?: string };
+/** 이 저장소 키가 가져야 할 것: 제품 공간, 작업 캘린더(선언했으면), neuron 몫의 자리. owner면 neuron 자신(제안함이 제 것이라 쓰기도 맞다) */
 export type KeyExpect = { space: string; work?: string; dna: NeuronPlaces; owner?: boolean };
 
 /**
@@ -35,7 +35,7 @@ export function repoKeyWants(work: string | undefined, dna: NeuronPlaces): KeyWa
   return [
     ...(work ? [{ ref: work, name: "작업 캘린더", can: ["write"], wide: true } as const] : []),
     // 제안함은 넣기만: 읽고 닫는 것은 전역 문서의 주인만 한다(use-cases/propose proposalsReadGate). 부분 제안함에 읽기를 같이 바라면 문서 하나의 권한으로는 쓰기가 되어(기본 원천)
-    // 이식한 저장소 키가 남의 제안을 고치거나 끝낼 수 있다(조정 전화 대화 46bb7a577d098631af8f 차례 31). 캘린더 갈래도 넣기만이다: 읽기를 바라면 그 캘린더에 붙은 dna 문서를
+    // 이식한 저장소 키가 남의 제안을 고치거나 끝낼 수 있다(조정 전화 대화 46bb7a577d098631af8f 차례 31). 캘린더 갈래도 넣기만이다: 읽기를 바라면 그 캘린더에 붙은 neuron 문서를
     // 모든 프로젝트 키가 읽었다(2026-11-22 조정이 좁히기로 정함, 전화 대화 962b7670eada60672068 차례 12. 원천이 읽기 없는 넣기를 받는 것은 대화 0009e029d4797d98a79a 차례 2)
     // 넣기 자리가 정본(neuron)에만 있으면(조직 값 home.addsInStore) 원천 키에 바라지 않는다: 0.626.0이 제안함을 정본 부분으로 옮긴 뒤 원천에 없는 그 자리 넣기를 바라
     // 아무도 키를 다시 받지 못했다(제보함의 원천 사본도 허락 계정이 줄 수 없다, 전화 대화 d2e919ba70f25d0fa841 차례 4)
@@ -44,7 +44,7 @@ export function repoKeyWants(work: string | undefined, dna: NeuronPlaces): KeyWa
       { ref: dna.inbox, name: "제보함", can: ["add"], may: ["write"], doc: true } as const,
     ]),
     { ref: dna.projects, name: "프로젝트 목록", can: ["read"], doc: true },
-    // 전역 문서는 문서 하나씩 읽는다: dna 공간 읽기를 닫으면(0.424.0) 공간에 놓인 이 문서들도 닫혀, 좁힌 키의 prepare가 메타·전역 원칙을 404로 못 읽고 옛 사본에 기댔다
+    // 전역 문서는 문서 하나씩 읽는다: neuron 공간 읽기를 닫으면(0.424.0) 공간에 놓인 이 문서들도 닫혀, 좁힌 키의 prepare가 메타·전역 원칙을 404로 못 읽고 옛 사본에 기댔다
     // (2026-11-22 받는 프로젝트가 키를 다시 받고 잰 것, 전화 대화 ac7cf63f7ce93a3a9aab 차례 16)
     ...(dna.globals ?? []).map((ref) => ({ ref, name: "전역 문서", can: ["read"], doc: true, ...(dna.space ? { within: dna.space } : {}) }) as const),
     // 조직 규칙도 읽기만: 주인의 쓰기는 이 바람이 아니라 주인 키의 제품 공간 쓰기로 받는다(조직 값 home.rules owner)
@@ -58,7 +58,7 @@ const HOME_CAN: readonly Can[] = ["write"];
  * 설정 키의 권한(순수, 한 곳): init이 이 키로 하는 일에서 나온다. 만들 프로젝트 키(child)를 품고, 프로젝트 목록에 행을 더한다(also).
  * 목록은 읽기·쓰기로 둔다: 넣기는 읽기를 품지 않아 새 키의 목록 읽기를 덮지 못한다. 원천 어댑터의 키 몸(KeyBodies.setup)이 이것을 원천 모양으로 옮긴다
  * @intent rule:dna.one-click@3 principle:meta.one-source@3
- * 2026-11-12: 설정 키를 사람 눈 없이 받으려고(원천 키 요청, 한 소비 저장소 #1667) 권한을 dna가 데이터로 내 달라고 했다
+ * 2026-11-12: 설정 키를 사람 눈 없이 받으려고(원천 키 요청, 한 소비 저장소 #1667) 권한을 neuron이 데이터로 내 달라고 했다
  */
 export function setupKeyOrder(work: string | undefined, dna: NeuronPlaces): { child: KeyGrants; also: KeyWant[] } {
   return { child: { home: HOME_CAN, wants: repoKeyWants(work, dna) }, also: [{ ref: dna.projects, name: "프로젝트 목록", can: ["read", "write"], doc: true }] };
@@ -101,14 +101,14 @@ export function keySpaceOf(k: KeyView): string | undefined {
 }
 
 /**
- * 저장소 키가 가져야 할 권한(순수, dna 부분에서): 제품 공간 쓰기, 작업 캘린더 쓰기(모든 자리 쓰기로도), owner가 아니면 제안함 넣기, 제보함 넣기, 프로젝트 목록 읽기.
- * owner(dna 자신)는 제안함이 제 것이라 쓰기도 넘치지 않는다. 제보함은 쓰기로 넣어도 넘치지 않는다(넣기를 품는다)
+ * 저장소 키가 가져야 할 권한(순수, neuron 부분에서): 제품 공간 쓰기, 작업 캘린더 쓰기(모든 자리 쓰기로도), owner가 아니면 제안함 넣기, 제보함 넣기, 프로젝트 목록 읽기.
+ * owner(neuron 자신)는 제안함이 제 것이라 쓰기도 넘치지 않는다. 제보함은 쓰기로 넣어도 넘치지 않는다(넣기를 품는다)
  * @intent rule:dna.one-click@3 rule:dna.abstract-first@1
  */
 export function keyWants(e: KeyExpect): KeyWant[] {
   const space = spaceWant(e.space);
   const all = repoKeyWants(e.work, e.dna);
-  // owner(dna 자신)는 제안함이 제 것이라 쓰기도 넘치지 않고, 제보함·목록을 따로 바라지 않는다
+  // owner(neuron 자신)는 제안함이 제 것이라 쓰기도 넘치지 않고, 제보함·목록을 따로 바라지 않는다
   return e.owner ? [space, ...all.filter((w) => w.ref === e.work), { ref: e.dna.proposals, name: "제안함", can: [], may: ["write"], ...(e.dna.proposalsPart ? { doc: true as const } : {}) }] : [space, ...all];
 }
 
@@ -124,13 +124,13 @@ const meets = (g: Grant, c: Can, w?: KeyWant) => g.can.includes(c) && !(c === "w
  * 바라는 권한과 키 모습을 견준 어긋남(순수, 원천 종류를 모른다): 바라는 것마다 그 자리(wide면 "*"도)의 권한에 빠진 것, 그리고 바라지 않은 자리의 쓰기(일부만 쓰는 것도).
  * 읽기·넣기는 넘쳐도 알리지 않는다(쓰기만 남의 것을 바꾼다). 문서 하나 단위의 쓰기는 넘친다고 보지 않는다(캘린더·공간·모든 캘린더의 쓰기만: 설정 키의 목록 쓰기 같은 문서 몫은 모양이 따로 본다)
  */
-/** 읽기 넘침: shut은 닫힌 자리(dna 공간) 읽기라 지금 다시 받을 것, wanted는 넣기만 바란 자리 읽기라 다음에 받을 때 좁아질 것 */
+/** 읽기 넘침: shut은 닫힌 자리(neuron 공간) 읽기라 지금 다시 받을 것, wanted는 넣기만 바란 자리 읽기라 다음에 받을 때 좁아질 것 */
 export type Overread = { shut: string[]; wanted: string[] };
 export function keyShapeGaps(wants: readonly KeyWant[], k: KeyView, shut: readonly { ref: string; name: string }[] = []): { missing: string[]; missingAt?: string[]; extra: string[]; overread?: Overread } {
   const label = (w: KeyWant) => `${w.name}(${k.grants.find((g) => g.ref === w.ref)?.name ?? w.ref})`;
   const lacks = (w: KeyWant) => w.can.filter((c) => !k.grants.some((g) => covers(w, g) && meets(g, c, w)));
   const missing = wants.flatMap((w) => lacks(w).map((c) => `${label(w)} ${CAN_SAY[c]}`));
-  // 빠진 바람의 이름(겹침 없이, 제안함·제보함 같은 dna 몫 자리의 뜻): 검사 문이 새 판이 바꾼 바람(gate STRICTER의 key:<이름>:)을 유예하는 데 쓴다.
+  // 빠진 바람의 이름(겹침 없이, 제안함·제보함 같은 neuron 몫 자리의 뜻): 검사 문이 새 판이 바꾼 바람(gate STRICTER의 key:<이름>:)을 유예하는 데 쓴다.
   // id가 아니라 이름인 것은 자리 id가 조직 값이라 틀(검사 문)에 적을 수 없어서다
   const missingAt = [...new Set(wants.filter((w) => lacks(w).length).map((w) => w.name))];
   const writable = new Set(wants.filter((w) => w.can.includes("write") || w.may?.includes("write")).map((w) => w.ref));
@@ -140,9 +140,9 @@ export function keyShapeGaps(wants: readonly KeyWant[], k: KeyView, shut: readon
 }
 
 /**
- * 읽기 넘침(순수, keyShapeGaps의 한 몫): 바라는 자리에 읽기 없이(넣기만) 바랐는데 키가 그 자리를 읽거나, 닫힌 자리(shut, 이식한 저장소 키에는 dna 공간)를 읽는 것.
+ * 읽기 넘침(순수, keyShapeGaps의 한 몫): 바라는 자리에 읽기 없이(넣기만) 바랐는데 키가 그 자리를 읽거나, 닫힌 자리(shut, 이식한 저장소 키에는 neuron 공간)를 읽는 것.
  * 그 밖의 읽기 넘침은 여전히 알리지 않는다(남의 자리를 읽는 것이 다 틀린 것은 아니다). 쓰기를 바라면 읽기를 품는다.
- * 2026-11-22: 옛 키가 dna 공간 문서(선반·dna 작업 문서)를 읽었는데 check가 넘침을 알리지 않아 어느 키를 다시 받아야 하나를 볼 길이 없었다(전화 대화 962b7670eada60672068 차례 12)
+ * 2026-11-22: 옛 키가 neuron 공간 문서(선반·neuron 작업 문서)를 읽었는데 check가 넘침을 알리지 않아 어느 키를 다시 받아야 하나를 볼 길이 없었다(전화 대화 962b7670eada60672068 차례 12)
  * @intent principle:meta.check-over-memory@2 principle:code.same-check@1
  */
 function overreadOf(wants: readonly KeyWant[], k: KeyView, shut: readonly { ref: string; name: string }[]): Overread {

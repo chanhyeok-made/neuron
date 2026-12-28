@@ -2,7 +2,7 @@
 
 주인 지도는 제품마다 주인 에이전트 하나를 적은 표예요. 이 글은 그 표를 읽는 계약이에요: 칸 이름, 뜻, 판, 읽는 길.
 
-주인 지도는 dna 안에서 따로 선 단위예요(폴더 `src/directory`, 꾸러미 `<범위>/<제품>-directory`, 범위는 조직 값 `registry.scope`, 제품 이름은 `src/contracts/neuron-package.json`의 `product`). 지시 글 생성기·훅·의도 사본을 모르고, dna를 깔지 않은 곳에서도 읽혀요. 기계가 읽는 계약의 정본은 `src/directory/contract.ts`이고, 이 글은 그 계약을 사람이 읽게 옮긴 것이에요.
+주인 지도는 neuron 안에서 따로 선 단위예요(폴더 `src/directory`, 꾸러미 `<범위>/<제품>-directory`, 범위는 조직 값 `registry.scope`, 제품 이름은 `src/contracts/neuron-package.json`의 `product`). 지시 글 생성기·훅·의도 사본을 모르고, neuron을 깔지 않은 곳에서도 읽혀요. 기계가 읽는 계약의 정본은 `src/directory/contract.ts`이고, 이 글은 그 계약을 사람이 읽게 옮긴 것이에요.
 
 ## 어디에 있나
 
@@ -10,17 +10,17 @@
 - **사본 둘**: 같은 원천, 같은 판에서 함께 나와요.
   - `intents/products.json`: 기계 사본이에요. 읽는 쪽은 이것을 읽어요.
   - `intents/products.md`: 사람이 읽는 사본이에요. 읽는 코드는 없어요.
-- 사본은 dna 저장소 main과 dna 꾸러미에 실려요. 원천 표가 바뀌면 products-copy 워크플로가 몇 분 안에 새 판을 내요.
+- 사본은 neuron 저장소 main과 neuron 꾸러미에 실려요. 원천 표가 바뀌면 products-copy 워크플로가 몇 분 안에 새 판을 내요.
 - 주인이 없거나 둘인 표, 기대는 제품이 표에 없는 표, 행 id가 없는 표는 사본으로 나가지 않아요. 사본을 만들 때 막아요.
 
 ## 읽는 길
 
 | 읽는 곳 | 길 |
 | --- | --- |
-| dna를 쓰는 저장소 | `node .neuron/neuron.mjs owner <말> [--json]` |
-| dna를 쓰지 않는 곳(꾸러미 받기) | `npx --no-install dna-owner <말> [--json]`(의존 `<범위>/<제품>-directory`). 묶은 명령에 표가 실려 있어 다른 파일·키 없이 돌아요 |
-| dna를 쓰지 않는 곳(코드에서) | `<범위>/<제품>-directory/directory`의 `parseProductsJson`·`productsOfJson`·`findProducts`·`ownerAnswer` |
-| 파일을 직접 | dna 저장소 main의 `intents/products.json`을 아래 모양대로 읽어요 |
+| neuron을 쓰는 저장소 | `node .neuron/neuron.mjs owner <말> [--json]` |
+| neuron을 쓰지 않는 곳(꾸러미 받기) | `npx --no-install dna-owner <말> [--json]`(의존 `<범위>/<제품>-directory`). 묶은 명령에 표가 실려 있어 다른 파일·키 없이 돌아요 |
+| neuron을 쓰지 않는 곳(코드에서) | `<범위>/<제품>-directory/directory`의 `parseProductsJson`·`productsOfJson`·`findProducts`·`ownerAnswer` |
+| 파일을 직접 | neuron 저장소 main의 `intents/products.json`을 아래 모양대로 읽어요 |
 
 `--json`은 어느 길이든 말과 이름·주인 번호가 통째로 같은 것(대소문자 무시)만 답해요. 맞는 것이 없으면 짐작하지 않고 끝 코드 1로 실패해요.
 
@@ -77,6 +77,6 @@
 
 ## 따로 선 단위
 
-- `src/directory`는 다른 dna 폴더를 가져오지 않아요. 층 검사(`src/layers.test.ts`)가 막아요.
+- `src/directory`는 다른 neuron 폴더를 가져오지 않아요. 층 검사(`src/layers.test.ts`)가 막아요.
 - 묶은 명령과 내보내는 경로가 `src/directory` 밖에 닿지 않는지는 `src/release.test.ts`가 봐요. 빈 폴더에서 `dna-owner`가 도는지도 같은 시험이 봐요.
-- dna의 다른 층은 `src/directory/index.ts` 한 문으로만 가져와요.
+- neuron의 다른 층은 `src/directory/index.ts` 한 문으로만 가져와요.

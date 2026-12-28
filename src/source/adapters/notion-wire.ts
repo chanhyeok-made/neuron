@@ -1,7 +1,7 @@
 /**
  * Notion 원천 종류의 저장 짓기(notionStore)·키·가리키는 자리·키 묻는 길. 요청 짓기·답 읽기와 엔진은 틀의 문서 저장 길 하나이고(파일·SQL과 같은 뜻),
  * 이 파일은 틀의 문(src/frame.ts)에서 모양(DocStore·StoreDoc·KeyProbe)만 가져온다(조정 전화 대화 76bf7680a066959c2b71 차례 37: Notion PR의 틀 고침 0).
- * 키는 Notion 연결(integration) 토큰 하나라 그 연결에 공유된 쪽 전체에 닿는다(행마다의 권한이 없다, dna가 만들지 않는다)
+ * 키는 Notion 연결(integration) 토큰 하나라 그 연결에 공유된 쪽 전체에 닿는다(행마다의 권한이 없다, neuron이 만들지 않는다)
  * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
  */
 import type { DocStore, KeyProbe, StoreDoc, WireAnswer, WireAt } from "../frame";
@@ -10,12 +10,12 @@ import type { DocStore, KeyProbe, StoreDoc, WireAnswer, WireAt } from "../frame"
 export const NOTION_WAIT_MS = 30_000;
 
 /**
- * Notion 저장: 원천 쪽(자리의 쪽 id) 아래 dna가 모양을 정한 장부 데이터베이스 하나("dna 장부")의 행 하나가 문서 하나다. 장부가 정본이고 Notion 쪽 id는 Notion 쪽 주소일 뿐이다:
- * dna id는 엔진이 짓고(칸 "dna id"), 부모·차례·판·만든 때·글·칸 정의·칸 값도 장부의 칸에 둔다(글은 Notion 쪽 블록이 아니라 칸이라 한 번의 질의로 여러 문서를 읽는다).
+ * Notion 저장: 원천 쪽(자리의 쪽 id) 아래 neuron이 모양을 정한 장부 데이터베이스 하나("dna 장부")의 행 하나가 문서 하나다. 장부가 정본이고 Notion 쪽 id는 Notion 쪽 주소일 뿐이다:
+ * neuron id는 엔진이 짓고(칸 "dna id"), 부모·차례·판·만든 때·글·칸 정의·칸 값도 장부의 칸에 둔다(글은 Notion 쪽 블록이 아니라 칸이라 한 번의 질의로 여러 문서를 읽는다).
  * 칸 하나는 2000자 조각 100개(20만 자)까지 받고, 넘으면 쓰지 않고 분명히 실패한다.
  * 거래는 잠금 쪽("dna 잠금")에 줄 하나를 덧붙이고 그 쪽의 줄 차례에서 맨 앞일 때 받는 잠금이다(Notion이 한 쪽에 덧붙인 차례를 지킨다, 잠금 API는 없다).
  * 쥔 지 45초·줄을 더한 지 90초가 넘으면 쓰지 않고, 3분 넘어 보이는 줄(멈춘 세션이 남긴 것, Notion이 만든 때를 분 단위로 잘라 실제로는 2분 넘은 것)은 다음 세션이 걷는다(시각은 Notion 서버 시각: 답의 Date와 줄의 만든 때).
- * Notion 화면에서 사람이 장부를 손으로 고치면 잠금을 거치지 않는다: 고유 칸 값이 둘인 행·같은 dna id의 행·장부 둘은 읽을 때 분명히 실패한다(소리 없이 둘을 두지 않는다).
+ * Notion 화면에서 사람이 장부를 손으로 고치면 잠금을 거치지 않는다: 고유 칸 값이 둘인 행·같은 neuron id의 행·장부 둘은 읽을 때 분명히 실패한다(소리 없이 둘을 두지 않는다).
  * 401·403은 refused, 원천 쪽이 없거나 연결에 공유되지 않았으면(404) refused, 닿지 못하면 unreached. 429·409·5xx는 기다림 안에서 다시 묻는다
  * @intent principle:data.fail-loudly@1 principle:data.no-loss@2 principle:data.fixed-ids@1
  */
@@ -120,7 +120,7 @@ export function notionStore(at: WireAt, waitMs: number): DocStore {
     return p;
   };
 
-  /** 읽은 문서(dna id → Notion 쪽 id·읽은 모습): 쓸 때 바뀐 칸만 보낸다(사람이 Notion에서 고친 다른 칸을 덮지 않는다) */
+  /** 읽은 문서(neuron id → Notion 쪽 id·읽은 모습): 쓸 때 바뀐 칸만 보낸다(사람이 Notion에서 고친 다른 칸을 덮지 않는다) */
   const seen = new Map<string, { page: string; doc: StoreDoc }>();
   const docOf = (p: Page): StoreDoc => {
     const pr = p.properties ?? {};
@@ -252,7 +252,7 @@ export function notionKeyNeeded(): boolean {
 export async function notionUnkeyedSay(_at: WireAt, _ref: string, _waitMs: number): Promise<{ missing: string; fix: string } | null> {
   return null;
 }
-/** 사람이 여는 자리: dna id에서 Notion 쪽 id를 셈 없이 알 수 없어(장부가 안다) 원천 쪽과 dna id(#)로 가리킨다. 장부에서 칸 "dna id"로 찾는다 */
+/** 사람이 여는 자리: neuron id에서 Notion 쪽 id를 셈 없이 알 수 없어(장부가 안다) 원천 쪽과 neuron id(#)로 가리킨다. 장부에서 칸 "dna id"로 찾는다 */
 export function notionDocLink(origin: string, ref: string): string {
   const m = /^https:\/\/api\.notion\.com\/v1\/pages\/([0-9a-f]{32})$/.exec(origin);
   return (m ? "https://www.notion.so/" + m[1] : origin) + "#" + ref;

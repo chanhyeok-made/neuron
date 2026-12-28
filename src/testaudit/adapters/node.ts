@@ -1,5 +1,5 @@
 /**
- * node:test 어댑터: 저장소의 `npm test`가 `node --test …`이면 그 인자로 node를 띄우고, dna가 둔 보고기(--test-reporter)가 낸 사건 줄을 결과(TestRun)로 바꾼다.
+ * node:test 어댑터: 저장소의 `npm test`가 `node --test …`이면 그 인자로 node를 띄우고, neuron이 둔 보고기(--test-reporter)가 낸 사건 줄을 결과(TestRun)로 바꾼다.
  * 보고기 사건(test:start·test:pass·test:fail)은 정의한 차례로 오고 nesting으로 묶음 깊이를 준다(Node 24, 2026-11-16 확인).
  * node:test에는 씨앗으로 차례를 섞는 길이 없어서(Node 24의 --test-* 깃발에 없음) 섞지 않고 그 까닭을 보고서에 남긴다
  * @intent principle:code.checked-at-boundary@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1
@@ -25,14 +25,14 @@ const wordsOf = (line: string): string[] | null => {
 
 /**
  * package.json의 scripts.test에서 node --test의 인자를 읽는다(저장소가 이미 적은 명령이 정본이에요).
- * node --test가 아니면 none, node --test인데 dna가 그대로 띄울 수 없는 모양이면 bad(까닭)
+ * node --test가 아니면 none, node --test인데 neuron이 그대로 띄울 수 없는 모양이면 bad(까닭)
  */
 export function nodeTestArgsOf(pkg: unknown): { kind: "ok"; args: string[] } | { kind: "none" } | { kind: "bad"; reason: string } {
   const script = isObj(pkg) && isObj(pkg.scripts) && typeof pkg.scripts.test === "string" ? pkg.scripts.test.trim() : "";
   if (!/^node\s(.*\s)?--test(\s|$)/.test(script)) return { kind: "none" };
   const words = wordsOf(script);
   if (!words) return { kind: "bad", reason: `package.json의 scripts.test(${script})에 셸 문법이 섞여 그대로 띄울 수 없어요: node --test와 그 인자만 두면 재요` };
-  // 보고기는 dna가 정한다(사건 줄을 읽어야 해서): 저장소가 적은 보고기는 뺀다
+  // 보고기는 neuron이 정한다(사건 줄을 읽어야 해서): 저장소가 적은 보고기는 뺀다
   return { kind: "ok", args: words.slice(1).filter((w) => !/^--test-reporter(-destination)?(=|$)/.test(w)) };
 }
 
@@ -43,7 +43,7 @@ export const nodeTestArgsAt = (root: string) => {
   return nodeTestArgsOf(pkg);
 };
 
-/** 보고기 모듈 글: 사건마다 한 줄 JSON(dna가 읽는 칸만). 임시 파일로 써서 --test-reporter에 준다 */
+/** 보고기 모듈 글: 사건마다 한 줄 JSON(neuron이 읽는 칸만). 임시 파일로 써서 --test-reporter에 준다 */
 export const NODE_REPORTER = `export default async function* (source) {
   for await (const e of source) {
     if (e.type !== "test:start" && e.type !== "test:pass" && e.type !== "test:fail") continue;

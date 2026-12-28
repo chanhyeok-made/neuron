@@ -70,7 +70,7 @@ export function shelfAsked(all: readonly ProjectRecord[], ask: string): { ok: tr
 }
 
 export type NewShelfPorts = {
-  /** 목록(읽기·행 더하기: 목록 주인 dna의 키) */
+  /** 목록(읽기·행 더하기: 목록 주인 neuron의 키) */
   projects: Required<Pick<ProjectStore, "all" | "add">>;
   /** 이 자리 공간 맨 위에 문서 하나(선반의 .dna) */
   top(title: string, body: string): Promise<Result<{ id: string }>>;
@@ -79,7 +79,7 @@ export type NewShelfPorts = {
 };
 
 /**
- * 새 선반(쓰임새, dna shelf new): 이 자리 공간에 .dna 하나와 선반 부분(SHELF_PARTS)을 두고, 다 만든 뒤에 목록에 종류가 선반인 행을 더한다(행이 있으면 다 만든 선반).
+ * 새 선반(쓰임새, neuron shelf new): 이 자리 공간에 .dna 하나와 선반 부분(SHELF_PARTS)을 두고, 다 만든 뒤에 목록에 종류가 선반인 행을 더한다(행이 있으면 다 만든 선반).
  * 같은 이름의 선반이 있으면 만들지 않고 그것을 돌려준다. 같은 이름의 프로젝트가 있으면 멈춘다(이름으로 가리키는 길이 둘이 된다)
  */
 export async function newShelf(p: NewShelfPorts, name: string, owner: { name: string; id?: string }): Promise<Result<{ created: boolean; shelf: Pick<ProjectRecord, "id" | "name" | "home">; added: string[] }>> {
@@ -104,7 +104,7 @@ export async function newShelf(p: NewShelfPorts, name: string, owner: { name: st
 }
 
 /**
- * "받는 선반" 칸 바꾸기(쓰임새, dna receive): 판정은 domain changedReceives, 쓰기는 목록 포트 하나(목록 주인 dna의 키). 같으면 쓰지 않는다.
+ * "받는 선반" 칸 바꾸기(쓰임새, neuron receive): 판정은 domain changedReceives, 쓰기는 목록 포트 하나(목록 주인 neuron의 키). 같으면 쓰지 않는다.
  * 키는 바꾸지 않는다: 받는 쪽이 project-key로 몸을 내 키를 다시 받아야(사람 허락 카드) 선반이 읽힌다
  */
 export async function changeReceives(p: { projects: ProjectStore }, callerId: string | undefined, ask: string, lines: readonly string[], opts: { bundle?: boolean } = {}): Promise<Result<{ project: Pick<ProjectRecord, "id" | "name">; receives: Receive[]; excludes: RuleExclude[]; bundles: BundleUse[]; same: boolean; created?: boolean; all: readonly ProjectRecord[]; allBundles: readonly Bundle[] }>> {
@@ -161,7 +161,7 @@ export function shelfIntent(i: I, shelf: Pick<ProjectRecord, "id" | "name" | "ho
 }
 
 /**
- * 선반 메모리 한 줄(쓰임새, dna shelf remember): 사실 행 하나. 적용 조건을 주면 그 태그로 받는 줄의 깊이를 가르고(domain receives depthOf),
+ * 선반 메모리 한 줄(쓰임새, neuron shelf remember): 사실 행 하나. 적용 조건을 주면 그 태그로 받는 줄의 깊이를 가르고(domain receives depthOf),
  * 열 때를 주면 받는 깊이 ref가 그 한 줄을 싣는다(domain shelf refLine). 두 칸 모두 처음 쓰는 줄이 칸을 더한다
  */
 export async function shelfRemember(store: SourceStore, memory: string, line: string, whenText: string | undefined, today: string, opensText?: string): Promise<Result<{ id: string }>> {
@@ -180,7 +180,7 @@ export async function shelfRemember(store: SourceStore, memory: string, line: st
 }
 
 /**
- * 선반 메모리 보기(순수, dna shelf show <선반> [<행 id 앞자리>]): 앞자리를 주면 그 행 하나의 전문(무엇·열 때·적용 조건·근거·확인), 안 주면 쓰는 중인 행마다 ref 줄.
+ * 선반 메모리 보기(순수, neuron shelf show <선반> [<행 id 앞자리>]): 앞자리를 주면 그 행 하나의 전문(무엇·열 때·적용 조건·근거·확인), 안 주면 쓰는 중인 행마다 ref 줄.
  * 받는 깊이 ref가 싣는 줄의 끝 명령이 이것이다. 앞자리가 둘 이상에 맞거나 없으면 짐작하지 않고 실패한다
  */
 export function shelfMemoryView(rows: readonly MemoryRow[], read: string, prefix?: string): Result<{ text: string }> {

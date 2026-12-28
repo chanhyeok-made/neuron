@@ -66,7 +66,7 @@ const feedbackFields: readonly FieldDef[] = FEEDBACK_SCHEMA.map((f) => ({ name: 
 export const intentRowsOf = (layer: string | undefined): "row" | "intent" => (layer === "context" ? "row" : "intent");
 const intentPart = (part: PartId): PartSchema => ({ part, fields: [...intentFields(part), ...common], rows: intentRowsOf(part) });
 /**
- * dna가 이 저장소에서 고치지 않는 의도 문서(전역 원칙 등)의 모양: 공통 칸 없이 의도 칸만, 선택지는 보지 않는다(그 주인이 쓰는 종류만 두면 되고, 여기서 더할 수 없다)
+ * neuron이 이 저장소에서 고치지 않는 의도 문서(전역 원칙 등)의 모양: 공통 칸 없이 의도 칸만, 선택지는 보지 않는다(그 주인이 쓰는 종류만 두면 되고, 여기서 더할 수 없다)
  */
 export const FOREIGN_INTENT_SCHEMA: PartSchema = { part: "rules", fields: intentFields("rules").map(({ options: _o, to: _t, ...f }) => f), rows: "intent" };
 
@@ -90,7 +90,7 @@ export const PART_SCHEMAS: Readonly<Record<PartId, PartSchema>> = {
 export type { ProjectId, ProjectRecord, ProjectStore, DocGrant, Receive, RuleExclude } from "../../contracts/project";
 /** 프로젝트 목록의 칸 이름: 정본은 계약(contracts/project, 서버도 읽는다) */
 export { PROJECT_LIST_FIELDS };
-/** 프로젝트 목록이 처음부터 갖는 칸(dna 집을 세울 때, 목록 어댑터가 읽는 칸과 같다) */
+/** 프로젝트 목록이 처음부터 갖는 칸(neuron 집을 세울 때, 목록 어댑터가 읽는 칸과 같다) */
 export const PROJECT_LIST_SCHEMA: readonly FieldDef[] = [
   { name: PROJECT_LIST_FIELDS.home, type: "text" },
   { name: PROJECT_LIST_FIELDS.repo, type: "text" },

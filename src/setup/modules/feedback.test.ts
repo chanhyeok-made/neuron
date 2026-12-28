@@ -21,7 +21,7 @@ describe("제보 모듈", () => {
     expect(s.body).toContain(INBOX);
     expect(s.body).toContain(FEEDBACK_COMMAND);
     expect(s.body).toContain(`svc에 들어온 제보`);
-    // dna 자체의 문제는 dna 제보함으로(이식한 저장소만, dna 자신의 함이면 같은 곳이라 싣지 않는다)
+    // neuron 자체의 문제는 neuron 제보함으로(이식한 저장소만, neuron 자신의 함이면 같은 곳이라 싣지 않는다)
     expect(s.body).toContain("--to dna");
     const own = feedbackModule.contribute({ ...base, feedback: { inbox: NEURON_FEEDBACK_INBOX } }, {} as never).setup!.sections![0]!;
     expect(own.body).not.toContain("--to dna");
@@ -38,7 +38,7 @@ describe("제보 모듈", () => {
     expect(needs[0]!.say).toContain("상태");
     expect(needs[0]!.say).toContain("진행 중");
     expect(feedbackModule.contribute(c, facts(good.filter((x) => x.name !== "링크"))).needs![0]!.say).toContain("링크");
-    // 명세에 새로 생긴 선택지만 빠졌으면(이름이 다른 것 없이) dna fields가 더한다: apply가 그 명령을 돌린다
+    // 명세에 새로 생긴 선택지만 빠졌으면(이름이 다른 것 없이) neuron fields가 더한다: apply가 그 명령을 돌린다
     const older = good.map((x) => (x.name === "종류" ? { ...x, options: x.options!.filter((o) => o !== "작업 요청") } : x));
     const add = feedbackModule.contribute(c, facts(older)).needs!;
     expect(add).toEqual([expect.objectContaining({ who: "agent", run: "node .neuron/neuron.mjs fields", say: expect.stringContaining('칸 "종류"에 선택지 작업 요청가 없어요') })]);

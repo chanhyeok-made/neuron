@@ -1,6 +1,6 @@
 # 하네스 어댑터 짓는 법
 
-하네스는 모델에 도구·훅·지시 파일을 묶어 돌리는 판이에요(코딩 에이전트 CLI 같은 것). dna의 지킴 장치(훅 판정)는 하네스 이름을 모르고 계약 하나만 알아요. 하네스 하나하나는 그 계약으로 옮기는 어댑터로 끼워요. 이 글은 새 하네스 하나를 더하는 차례예요.
+하네스는 모델에 도구·훅·지시 파일을 묶어 돌리는 판이에요(코딩 에이전트 CLI 같은 것). neuron의 지킴 장치(훅 판정)는 하네스 이름을 모르고 계약 하나만 알아요. 하네스 하나하나는 그 계약으로 옮기는 어댑터로 끼워요. 이 글은 새 하네스 하나를 더하는 차례예요.
 
 세 칸으로 보면(선은 [틀·끼울 자리·우리 층의 선](framework-line.md)), 하네스 계약과 판정은 틀이고, 하네스 하나의 어댑터는 끼울 자리의 구현 예예요. 어느 하네스로 세션을 띄울지는 세션을 띄우는 쪽(우리 층)이 정해요.
 
@@ -27,7 +27,7 @@
 
 계약은 `src/contracts/harness.ts` 한 곳이에요. 세션을 띄우는 쪽도 이 파일(하네스 id 모양 `HARNESS_ID`, `DNA_HARNESS`)에 기대니, 바꾸면 기대는 쪽에 먼저 보여 줘요. 틀에는 하네스 목록이 없어요. 어느 하네스가 있는지는 조립이 준 깐 하네스 표(`HarnessTable`)가 정해요.
 
-세션을 띄우는 쪽이 dna에 주는 하네스 이름은 깐 하네스 표의 id 그대로예요. 훅 명령의 `DNA_HARNESS`, 세션 설정(`src/contracts/session-config.ts`)의 `harness`, `dna requires <id>`가 그래요. 띄우는 쪽이 제 이름(자리의 `runtime` 같은 것)을 따로 쓰면, 그 이름을 하네스 id로 옮기는 표는 띄우는 쪽에 둬요. 표에 없는 이름은 쓰지 않아요. 훅에서는 표의 첫 줄로 돌고, 세션 설정에서는 분명히 실패해요.
+세션을 띄우는 쪽이 neuron에 주는 하네스 이름은 깐 하네스 표의 id 그대로예요. 훅 명령의 `DNA_HARNESS`, 세션 설정(`src/contracts/session-config.ts`)의 `harness`, `neuron requires <id>`가 그래요. 띄우는 쪽이 제 이름(자리의 `runtime` 같은 것)을 따로 쓰면, 그 이름을 하네스 id로 옮기는 표는 띄우는 쪽에 둬요. 표에 없는 이름은 쓰지 않아요. 훅에서는 표의 첫 줄로 돌고, 세션 설정에서는 분명히 실패해요.
 
 - **때(`MOMENTS`):** 세션 시작, 사람이 말한 때, 파일 고치기 전·뒤, 도구 쓰기 전·뒤, 끝낼 때, 규칙 글이 나중에 실린 때.
 - **바라는 사실(`NEEDS`):** 고칠 파일(`edits`), 셸 명령(`shell`), 사람이 한 말(`prompt`), 나중에 실린 규칙 글(`loaded`), 하네스가 제 메모리에 쓴 것(`memory`).
@@ -50,7 +50,7 @@
    - 입구 조각(`<ID>_RUNTIME`): 훅 올리기(`hoist`), 이 자리 훅 돌리기(`run`), 훅 표의 한 줄 `HARNESS_HOOKS["<id>"] = { … }`. 입구에 옮겨 실을 함수(`<ID>_FUNCTIONS`)와 값(`<ID>_CONF`)도 같이 내고, 넷을 `<ID>_SCRIPT`(`HarnessScript`: `harness`·`conf`·`functions`·`runtime`)로 묶어요.
    - 스스로 시험(`<ID>_PROBE`, `HarnessProbe`): 실행 파일, 띄우는 법, 늘 읽는 지시 파일, 훅 입력 만들기·출력 읽기, 필요한 것(판 등).
      - 받는 곳 길(`standIn`, 고를 것): 모델 주소를 이 기기의 받는 곳으로 돌리는 환경 변수(받는 곳 주소 → 변수 표). 밝히면 `selftest`의 `agent.carried`가 로그인·토큰 없이 그 하네스를 띄워, 모델에 보내려던 글에 지시 파일과 시작 글의 절이 모두 실렸나 봐요. 밝히지 않으면 그 칸은 "안 봄"이에요. claude-code는 `ANTHROPIC_BASE_URL`로 밝혀요.
-2. **깐 하네스 표에 더하기.** 조립 지점의 하네스 표(보기 조립은 `src/__fixtures__/example-assembly.ts`)의 `HARNESS_SCRIPTS`에 `<ID>_SCRIPT`를, `HARNESS_PROBES`에 `<ID>_PROBE`를 끝에 더해요. 표의 차례에는 뜻이 있어요. 첫 줄은 하네스를 밝히지 않은 부름(`DNA_HARNESS`도 세션 설정의 `harness`도 없을 때)의 기본 하네스예요. 조립하는 층이 제 표의 첫 줄을 시험으로 못 박아요. 입구 스크립트(`agent.mjs`, `session.mjs`)는 표의 줄을 `HARNESS_TABLE`로, 조각·함수·값을 그대로 실어서 고치지 않아요. 세션 설정의 `harness`, `dna requires <id>`, 재기 사건의 `agent`도 이 표를 따라요.
+2. **깐 하네스 표에 더하기.** 조립 지점의 하네스 표(보기 조립은 `src/__fixtures__/example-assembly.ts`)의 `HARNESS_SCRIPTS`에 `<ID>_SCRIPT`를, `HARNESS_PROBES`에 `<ID>_PROBE`를 끝에 더해요. 표의 차례에는 뜻이 있어요. 첫 줄은 하네스를 밝히지 않은 부름(`DNA_HARNESS`도 세션 설정의 `harness`도 없을 때)의 기본 하네스예요. 조립하는 층이 제 표의 첫 줄을 시험으로 못 박아요. 입구 스크립트(`agent.mjs`, `session.mjs`)는 표의 줄을 `HARNESS_TABLE`로, 조각·함수·값을 그대로 실어서 고치지 않아요. 세션 설정의 `harness`, `neuron requires <id>`, 재기 사건의 `agent`도 이 표를 따라요.
 3. **에이전트 어댑터.** 그 하네스가 읽는 지시 파일을 이미 다른 어댑터가 쓰면 그 어댑터의 `serves`에 하네스 id만 더해요. 그 하네스만의 파일(훅 표 등)이 더 있으면 그것만 쓰는 어댑터를 따로 짓고(`instructions`는 비워요), 지시 파일까지 새 모양이면 `src/setup/agents/<id>.ts`에 `AgentAdapter`를 짓고 조립 지점의 `AGENTS`에 더해요.
    - `instructions`: 세션마다 늘 읽는 지시 파일.
    - `channels`: 세션마다 실제로 실리는 통로(재기가 노출을 세요).

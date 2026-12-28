@@ -4,7 +4,7 @@
  * @intent rule:dna.one-channel@1 rule:dna.context-size@1 rule:dna.checks-guard@1
  */
 
-/** 기본 상한(글자 수, 에이전트 하나가 세션마다 읽는 지시 글 전체). 원칙 전문을 싣는 dna 저장소가 2만 자 안팎이다 */
+/** 기본 상한(글자 수, 에이전트 하나가 세션마다 읽는 지시 글 전체). 원칙 전문을 싣는 neuron 저장소가 2만 자 안팎이다 */
 export const DEFAULT_CONTEXT_BUDGET = 24_000;
 /** 겹침으로 보는 가장 짧은 문장(글자 수): 짧은 머리말·목록 머리는 겹쳐도 보지 않는다 */
 export const MIN_SENTENCE = 40;

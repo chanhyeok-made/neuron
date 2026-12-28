@@ -1,5 +1,5 @@
 /**
- * 자리 표시(6층 세우기가 지키는 계약): 저장소에 커밋되는 dna 파일은 실행기 하나뿐이라(정적 0) 그 파일이 곧 "여기는 dna 자리"라는 표시다.
+ * 자리 표시(6층 세우기가 지키는 계약): 저장소에 커밋되는 neuron 파일은 실행기 하나뿐이라(정적 0) 그 파일이 곧 "여기는 neuron 자리"라는 표시다.
  * 6층이 만들고(실행기), 4층 판정 어댑터가 읽는다(남의 자리 알아보기). 주인 이름은 표시에 없다: 세운 자리만 기기 자리 목록으로 안다
  * @intent rule:dna.session-project@1 rule:dna.seven-layers@2
  */
@@ -7,7 +7,7 @@ import { PRODUCT } from "./neuron-package";
 
 /** 자리 폴더로 알아보는 이름: 제품 이름 값에서 `.<제품>` */
 export const PLACE_DIRS: readonly string[] = [`.${PRODUCT}`];
-/** 쓰는 자리 폴더: dna가 만드는 자리 파일은 모두 이 아래에 둔다 */
+/** 쓰는 자리 폴더: neuron이 만드는 자리 파일은 모두 이 아래에 둔다 */
 export const PLACE_DIR: string = PLACE_DIRS[0]!;
 /** 실행기(자리 표시): `<자리 폴더>/<제품>.mjs` */
 export const PLACE_MARKER = `${PLACE_DIR}/${PLACE_DIR.slice(1)}.mjs`;

@@ -4,7 +4,7 @@
  * 결정: 지도에 오른 제품 주인 에이전트는 같은 주인의 어느 에이전트에게서든 글을 받는다(조정, 전화 대화 c32738379e1660fca644 차례 1).
  * 계약 모양: 전화망 2026-11-14 전화 대화 c520b8f583e3434567c3 차례 1·3·9·11(전화망 저장소 #690·#696).
  * 열쇠: 그 사람 번호의 receivers 길(GET·PUT)만 되는 "받는 번호 열쇠". 원본은 금고 keyVault, Actions 사본은 환경 environment의 keySecret(receiversConfigOf)(대화 11cf1deed7dc3d378922).
- * 사람이 허락 카드를 눌러 dna 제품의 번호가 그 해시를 들였고, claim의 답 owner가 receiversConfigOf의 owner다(2026-11-14T13:21Z).
+ * 사람이 허락 카드를 눌러 neuron 제품의 번호가 그 해시를 들였고, claim의 답 owner가 receiversConfigOf의 owner다(2026-11-14T13:21Z).
  * 표의 주인 가운데 사람 번호 자신(예: "사람만 할 일")은 빼고 올린다: 목록은 그 사람이 맡긴 에이전트 번호만 받는다(그 밖은 ignored로 돌아와 빨강이 된다).
  * 제품 주인이 아니어도 누구에게서든 물음을 받아야 하는 번호(판정만 하는 번호, 받기만 하는 서비스 번호 등)는 services(receiversConfigOf)에 적어 함께 올린다.
  * 이것이 "받기만 하는 서비스 번호"의 선언 한 곳이다(값은 조직 값 org.json phone.services): 새 서비스 번호는 거기 한 줄로 더하고, 사람이 앱에서 짝을 잇지 않는다("go", 전화 대화 3a2deeb1d42ab8b41249 차례 122). 제품 표의 주인 칸에 넣지 않는다:

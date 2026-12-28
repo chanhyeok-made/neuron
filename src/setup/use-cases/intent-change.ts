@@ -51,7 +51,7 @@ async function readNow(c: I, docs: DocSource, others: boolean) {
 /**
  * 원천 행의 칸 값: 종류·판·속성, 관계는 칸 모양대로(관계 칸은 가리킨 행 id, 글 칸은 `id`).
  * 속성·관계 칸은 의도 스키마에서 "쓸 때 더한다"라, 원천에 없는 칸은 막지 않고 lack으로 돌려 쓰기 전에 더한다(`dna fields`는 고를 수 있는 칸을 더하지 않는다).
- * 2026-11-14 한 소비 저장소가 규칙 행에 적용 조건을 달려다 "칸이 없어요 → dna fields"로 막혔고, dna fields는 그 칸을 더하지 않아 길이 닫혀 있었다(전화 대화 5f228ff4)
+ * 2026-11-14 한 소비 저장소가 규칙 행에 적용 조건을 달려다 "칸이 없어요 → neuron fields"로 막혔고, neuron fields는 그 칸을 더하지 않아 길이 닫혀 있었다(전화 대화 5f228ff4)
  */
 function valuesOf(x: RowIntent, before: RowIntent | null, fields: SourceDoc["fields"], all: readonly SourceIntent[]): { values: Record<string, unknown>; problems: string[]; lack: FieldDef[] } {
   const values: Record<string, unknown> = {};

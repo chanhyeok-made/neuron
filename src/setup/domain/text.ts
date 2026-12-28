@@ -1,5 +1,5 @@
 import { PRODUCT } from "../../contracts/neuron-package";
-/** 파일 안의 만든 구간과 JSON 고치기(순수): 손으로 쓴 부분은 그대로 두고 dna가 만든 곳만 바꾼다 */
+/** 파일 안의 만든 구간과 JSON 고치기(순수): 손으로 쓴 부분은 그대로 두고 neuron이 만든 곳만 바꾼다 */
 
 const START = (id: string) => `<!-- dna:${id}:start`;
 const END = (id: string) => `<!-- dna:${id}:end -->`;

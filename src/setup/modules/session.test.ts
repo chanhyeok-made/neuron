@@ -318,7 +318,7 @@ describe("만든 세션 스크립트", () => {
     // 사람 기기(클라우드가 아님): 머리를 붙일 프록시가 없으니 이 기기에 키 파일을 두라고 한다
     const home = join(dir, "home");
     const local = await go({ HOME: home });
-    expect(local).toContain(`키 파일(${home}/.dna/keys/${KEY_FILE})도 없어요`); // 실제 자리(기기 dna 자리, DNA_HOME이면 그 아래)
+    expect(local).toContain(`키 파일(${home}/.dna/keys/${KEY_FILE})도 없어요`); // 실제 자리(기기 neuron 자리, DNA_HOME이면 그 아래)
     expect(local).toContain("node .neuron/agent.mjs key");
     expect(local).not.toContain("헤더 추가");
     // 키 파일이 있으면 그 키로 읽고 묻지 않는다

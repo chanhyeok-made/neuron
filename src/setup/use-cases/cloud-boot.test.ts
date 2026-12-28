@@ -1,5 +1,5 @@
 /**
- * dna boot: 자리를 찾아 prepare → install-hooks, 저장소 없는 자리는 이 dna로 prepare, 세우지 못하면 세션 시작에만 알린다
+ * neuron boot: 자리를 찾아 prepare → install-hooks, 저장소 없는 자리는 이 neuron으로 prepare, 세우지 못하면 세션 시작에만 알린다
  * @guards src/setup/use-cases/cloud-boot.ts
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";

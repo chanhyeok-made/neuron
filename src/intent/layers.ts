@@ -30,7 +30,7 @@ export const LEGACY_ROLES = { agentRules: "rule", contexts: "context", principle
 
 /**
  * 선언이 정한 문서의 층(순수): docs의 layer가 정본이고, 적지 않은 문서만 옛 역할 목록에서 읽는다. 모르면 undefined.
- * 메타·전역 원칙(dna가 주인)은 부르는 쪽이 먼저 가린다
+ * 메타·전역 원칙(neuron이 주인)은 부르는 쪽이 먼저 가린다
  */
 export function declaredLayer(i: LayerDecl, topic: string): Layer | undefined {
   const declared = i.docs.find((x) => x.topic === topic)?.layer;
@@ -40,7 +40,7 @@ export function declaredLayer(i: LayerDecl, topic: string): Layer | undefined {
 }
 
 /**
- * 옛 모양(순수): 역할 목록에 건 문서마다 옮기는 법 한 줄. 전역 원칙(isGlobal)은 dna가 알아 목록에서 빼기만 하고,
+ * 옛 모양(순수): 역할 목록에 건 문서마다 옮기는 법 한 줄. 전역 원칙(isGlobal)은 neuron이 알아 목록에서 빼기만 하고,
  * layer가 이미 같으면 빼기만, 아니면 그 층을 layer로 적고 뺀다(같은 층을 두 곳에 적지 않게, rule:dna.source-copy)
  */
 export function legacyRoleMoves(i: LayerDecl, isGlobal: (topic: string) => boolean): string[] {

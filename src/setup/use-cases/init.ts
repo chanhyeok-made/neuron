@@ -1,6 +1,6 @@
 /**
- * dna init이 쓰는 처음 선언(순수). 아무것도 모르는 새 저장소에서 명령 하나로 규칙까지 서게, dna가 아는 기본값을 모두 채운다:
- * 메타 규칙·전역 원칙(꾸러미 사본이 있어 키 없이 실린다), Claude와 AGENTS.md, GitHub CI, 규칙 효과 재기(모든 저장소가 같은 dna 프로젝트)
+ * dna init이 쓰는 처음 선언(순수). 아무것도 모르는 새 저장소에서 명령 하나로 규칙까지 서게, neuron이 아는 기본값을 모두 채운다:
+ * 메타 규칙·전역 원칙(꾸러미 사본이 있어 키 없이 실린다), Claude와 AGENTS.md, GitHub CI, 규칙 효과 재기(모든 저장소가 같은 neuron 프로젝트)
  * @intent rule:dna.one-click@3
  */
 import { NEURON_SPACE, neuronDatabasesOf, neuronPlacesAt, neuronPlacesOf, PRINCIPLE_DOCS, repoKeyGaps } from "../modules/intent";
@@ -54,7 +54,7 @@ export function newConfigFile(packageJson: string | null): string {
 
 /** 원천에 만든 틀: 작업 캘린더, 작업 기록 묶음, 프로젝트 규칙 데이터베이스, 제보 데이터베이스, 프로젝트 메모리, 문서 틀을 둔 제품 공간(키가 만들 수 있을 때) */
 export type SourceMade = { /** 작업 캘린더(할 일 줄을 쓸 때만, WORKLOG_TASKS_DEFAULT) */ calendar?: { id: string; name: string }; worklog: { id: string; name: string }; home: string; rules: string; context: string; spec: string; feedback: string; memory: string; /** 의도 바뀐 기록: intent add|edit가 쓰는 곳(없으면 새 프로젝트가 의도를 하나도 넣지 못한다) */ changelog: string; space: { id: string; name: string } };
-/** 원천에서 dna가 읽고 쓰는 문서를 모은 자리의 이름(저장소의 .claude/처럼): intent.home */
+/** 원천에서 neuron이 읽고 쓰는 문서를 모은 자리의 이름(저장소의 .claude/처럼): intent.home */
 export const HOME_TITLE = ".dna";
 /** .dna 아래 문서 이름: "층 · 저장소"(층이 이름 앞에 보여 사람이 한눈에 가른다) */
 export const homeTitle = (layer: string, name: string) => `${layer} · ${name}`;
@@ -65,7 +65,7 @@ export const HOME_BODY = (name: string) => `${name} 프로젝트가 ${PRODUCT}�
 export const sessionDecl = (memory: string) =>
   `  // 세션 잇기: 세션을 열 때 프로젝트 메모리를 넣고, 다음 세션이 물어야 할 사실은 그 자리에서 더한다\n  session: { memory: { doc: ${JSON.stringify(memory)} } },\n`;
 /**
- * 이미 dna를 쓰는 저장소의 선언에 세션 잇기를 더한다(순수): 맨 끝 defineConfig({ … })의 닫는 줄 앞에 넣는다.
+ * 이미 neuron을 쓰는 저장소의 선언에 세션 잇기를 더한다(순수): 맨 끝 defineConfig({ … })의 닫는 줄 앞에 넣는다.
  * 이미 session이 있거나 닫는 줄을 찾지 못하면 null(손으로 쓴 선언을 짐작해 고치지 않는다)
  */
 export function withSession(config: string, memory: string): string | null {
@@ -78,7 +78,7 @@ export function withSession(config: string, memory: string): string | null {
 /** 선언의 제보함 줄(init과 feedback init이 같은 글) */
 export const feedbackDecl = (inbox: string) => `  // 이 서비스에 들어온 제보(고객·에이전트)를 받는 원천의 제보 데이터베이스\n  feedback: { inbox: ${JSON.stringify(inbox)} },\n`;
 /**
- * 이미 dna를 쓰는 저장소의 선언에 제보함을 더한다(순수): withSession과 같다. 새 판의 빚·다시 볼 것이 이 제보함에 쌓인다
+ * 이미 neuron을 쓰는 저장소의 선언에 제보함을 더한다(순수): withSession과 같다. 새 판의 빚·다시 볼 것이 이 제보함에 쌓인다
  * (2026-11-03 이식한 저장소 다섯 중 넷에 제보함이 없어, 켜는 길이 init뿐이었다)
  */
 export function withFeedback(config: string, inbox: string): string | null {
@@ -168,7 +168,7 @@ export function writeInitConfig(files: { read(p: string): string | null; write(p
 export { NEURON_REPO } from "../domain/update";
 
 /**
- * 쓰임새: 저장소가 dna를 판 태그로 걸게 한다. 선언(<제품>.config.ts)이 dna 꾸러미를 가져오므로, 저장소 밖에서 부른 init(npx github:…#vX init)도
+ * 쓰임새: 저장소가 neuron을 판 태그로 걸게 한다. 선언(<제품>.config.ts)이 neuron 꾸러미를 가져오므로, 저장소 밖에서 부른 init(npx github:…#vX init)도
  * 이 판을 저장소에 받아야 이어서 세울 수 있다. package.json이 없으면(Node가 아닌 자리) 걸지 않고, 이미 걸었으면(어느 판이든) 그대로 둔다
  */
 /** 꾸러미 받기(pinNeuron)가 Files 포트 밖에서(npm install) 고치거나 만드는 파일: init을 되돌릴 때 먼저 적는다(init-undo) */
@@ -178,7 +178,7 @@ export async function pinNeuron(p: { files: { read(p: string): string | null; wr
   // Node가 아닌 자리는 꾸러미로 걸지 않는다: 실행기가 최신 판을 받아 띄운다(apply가 둘을 세운다, 도식 7c·8b)
   // 레지스트리가 없는 조직도 걸지 않는다: 받을 곳이 없고, 실행기가 받은 꾸러미 폴더(DNA_PACKAGE_DIR)를 띄운다
   if (pkg === null || hasNeuron(pkg) || !NEURON_REGISTRY) return { ok: true, pinned: null };
-  // 레지스트리에서 받는다: .npmrc에 dna 구간(주소·토큰 환경 변수)을 먼저 둔다(apply도 같은 구간을 세운다)
+  // 레지스트리에서 받는다: .npmrc에 neuron 구간(주소·토큰 환경 변수)을 먼저 둔다(apply도 같은 구간을 세운다)
   p.files.write(".npmrc", withNpmrc(p.files.read(".npmrc")));
   // 선택 의존(optional): 키가 없는 CI·사람도 설치가 막히지 않는다(이식한 저장소들과 같은 자리)
   // 선언이 가져오는 이름으로 건다: 레지스트리 꾸러미와 이름이 같으면 판만, 다르면 별칭(npm:<받는 꾸러미>@판)
@@ -198,7 +198,7 @@ export function ignoreModules(files: { read(p: string): string | null; write(p: 
 }
 
 /**
- * 선언이 고치는 dna 데이터베이스마다 그 부분의 스키마: 제보함·메모리·제품 표는 그 스키마, 나머지(규칙·스펙·맥락·안내)는 의도 스키마.
+ * 선언이 고치는 neuron 데이터베이스마다 그 부분의 스키마: 제보함·메모리·제품 표는 그 스키마, 나머지(규칙·스펙·맥락·안내)는 의도 스키마.
  * 제품 표는 products 모듈이 "dna fields로 더해요"라 알리는 곳이라 여기에도 있어야 한다(2026-11-12 칸 `기대 역할`을 더할 때 빠져 있었다)
  */
 export function fieldTargetsOf(c: NeuronConfig): { ref: string; schema: PartSchema }[] {
@@ -223,33 +223,33 @@ export async function fixFields(source: SourceStore, targets: readonly { ref: st
   return out;
 }
 
-/** \`<부분> init\`: 이미 dna를 쓰는 저장소에 부분 하나를 켠다(원천 포트로 스키마대로 만든다). init·session init·feedback init·spec init이 같은 길이다 */
+/** \`<부분> init\`: 이미 neuron을 쓰는 저장소에 부분 하나를 켠다(원천 포트로 스키마대로 만든다). init·session init·feedback init·spec init이 같은 길이다 */
 /** 부분 하나를 켠다. topic(사본 이름)은 그 부분이 처음 하나일 때 부분 이름 그대로가 기본이다 */
 export const enablePart = (source: SourceStore, part: PartId, name: string, topic: string = part) => source.provision(PART_SCHEMAS[part], name, topic);
 
 /**
  * 쓰임새: 접근 키 하나로 원천에 처음 틀을 만든다. 키가 할 일·문서를 쓸 수 있는 캘린더(하나여야 한다, 여럿이면 고르지 않고 실패)를 작업 캘린더로 적고,
- * 키의 제품 공간(이미 만든 공간이 있으면 그것, 없으면 새로) 맨 위에 문서 "<이름>"과 .dna를 두어 작업 기록 묶음, 프로젝트 규칙 데이터베이스, 제보 데이터베이스, 프로젝트 메모리를 만든다(dna 저장소와 같은 모양).
- * 공간을 만들 수 없거나 dna 제안함에 낼 수 없는 키(공용 키 등)면 아무것도 만들지 않고 실패한다: 개인 문서로 조용히 비켜 가면 제품 공간 없이 세워진다(2026-11-05 한 소비 저장소)
+ * 키의 제품 공간(이미 만든 공간이 있으면 그것, 없으면 새로) 맨 위에 문서 "<이름>"과 .dna를 두어 작업 기록 묶음, 프로젝트 규칙 데이터베이스, 제보 데이터베이스, 프로젝트 메모리를 만든다(neuron 저장소와 같은 모양).
+ * 공간을 만들 수 없거나 neuron 제안함에 낼 수 없는 키(공용 키 등)면 아무것도 만들지 않고 실패한다: 개인 문서로 조용히 비켜 가면 제품 공간 없이 세워진다(2026-11-05 한 소비 저장소)
  */
 /** 설정 키가 만드는 프로젝트 키의 이름과 날수 */
 export const repoKeyName = (name: string) => `${name} 원천 키`;
 export const REPO_KEY_DAYS = 365;
 export { NEURON_SPACE, neuronPlacesAt, neuronPlacesOf, repoKeyGaps };
-/** 새 프로젝트가 기대는 dna 집: dna 몫 자리와 dna 공간(키가 이 공간에 넣을 수 있어도 제안함에 낸다) */
+/** 새 프로젝트가 기대는 neuron 집: neuron 몫 자리와 neuron 공간(키가 이 공간에 넣을 수 있어도 제안함에 낸다) */
 export type NeuronAt = { places: NeuronPlaces; space: string };
-/** 새 프로젝트가 서는 dna 집(조직 값 home, 그 원천 종류의 제안함 모습): 설정 키로 만드는 프로젝트 키와 새 집이 본다 */
+/** 새 프로젝트가 서는 neuron 집(조직 값 home, 그 원천 종류의 제안함 모습): 설정 키로 만드는 프로젝트 키와 새 집이 본다 */
 const NEW_AT = (): NeuronAt => ({ places: neuronPlacesOf(ORG.home.source?.kind as string | undefined), space: NEURON_SPACE });
 /**
- * 남의 규칙 읽기 판정(readerGaps)에 들지 않는 dna 몫의 문서(한 곳): 어느 프로젝트 키든 받을 수 있는 dna의 공용 자리라 "읽는 프로젝트" 칸과 견주지 않는다.
- * 제보함(넣기)·프로젝트 목록(읽기)·제품 표(어느 자리에서든 `dna products set`으로 고친다). 제품 표는 dna 저장소 .dna 아래라, 빼지 않으면 그 쓰기를 가진 키(조정)가
+ * 남의 규칙 읽기 판정(readerGaps)에 들지 않는 neuron 몫의 문서(한 곳): 어느 프로젝트 키든 받을 수 있는 neuron의 공용 자리라 "읽는 프로젝트" 칸과 견주지 않는다.
+ * 제보함(넣기)·프로젝트 목록(읽기)·제품 표(어느 자리에서든 `dna products set`으로 고친다). 제품 표는 neuron 저장소 .dna 아래라, 빼지 않으면 그 쓰기를 가진 키(조정)가
  * 늘 "칸에 없는 읽기"로 떠 자리 준비가 막힘으로 보였다(2026-11-13 전화 대화 c31a4ac1a93baab55221)
  * @intent principle:meta.one-source@3
  */
 export const NEURON_SHARED_DOCS: readonly string[] = [NEURON_FEEDBACK_INBOX, NEURON_PROJECT_LIST, NEURON_PRODUCT_TABLE];
 /**
  * init이 설정 키로 새 프로젝트를 세우나(순수): 선언이 없는 폴더에서 설정 키가 있으면 언제나.
- * 설정 키(setupKeyEnv: 원천 종류가 정한 환경 변수, 조립 지점이 넘긴다)는 새 프로젝트를 세울 때만 주는 키라, 있으면 그 뜻이 분명하다. 이미 도는 세션(예: dna 자리)의 원천 키·세션 설정은 그 세션의 프로젝트 것이라
+ * 설정 키(setupKeyEnv: 원천 종류가 정한 환경 변수, 조립 지점이 넘긴다)는 새 프로젝트를 세울 때만 주는 키라, 있으면 그 뜻이 분명하다. 이미 도는 세션(예: neuron 자리)의 원천 키·세션 설정은 그 세션의 프로젝트 것이라
  * 새 프로젝트에 이어받지 않는다: 이어받으면 새 공간 대신 세션의 프로젝트 키로 틀이 만들어진다(제보 17ce844a)
  * @intent rule:dna.one-click@3
  */
@@ -331,7 +331,7 @@ export async function makeProjectHome(p: SourceAdmin, name: string, sourceAt: (h
 /**
  * 쓰임새: 키의 제품 공간(이미 만든 공간이 있으면 그것, 없으면 새로) 맨 위에 문서 "<이름>"과 .dna를 둔다(부분은 아직 없다: ensureParts).
  * 키가 할 일·문서를 쓸 수 있는 캘린더(하나여야 한다, 여럿이면 고르지 않고 실패)를 작업 캘린더로 고른다.
- * 공간을 만들 수 없거나 dna 제안함에 낼 수 없는 키(공용 키 등)면 아무것도 만들지 않고 실패한다
+ * 공간을 만들 수 없거나 neuron 제안함에 낼 수 없는 키(공용 키 등)면 아무것도 만들지 않고 실패한다
  */
 export async function makeHome(p: SourceAdmin, name: string, minted?: { space: { id: string; name: string } }, tasks: boolean = WORKLOG_TASKS_DEFAULT, dna: NeuronAt = NEW_AT(), resume: HomeResume = {}): Promise<{ ok: true; calendar?: { id: string; name: string }; space: { id: string; name: string }; home: string } | { ok: false; error: string }> {
   const st = await p.standing();
@@ -359,7 +359,7 @@ export async function makeHome(p: SourceAdmin, name: string, minted?: { space: {
     if (!root.ok) return root;
     resume.onMade?.("root", root.id);
   }
-  // dna 몫(.dna): 공간 맨 위에 문서 자리와 나란히. 원천은 모두 이 아래에 둔다
+  // neuron 몫(.dna): 공간 맨 위에 문서 자리와 나란히. 원천은 모두 이 아래에 둔다
   let home = resume.home;
   if (!home) {
     const made = await p.addTop(space.id, HOME_TITLE, HOME_BODY(name));

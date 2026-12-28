@@ -1,4 +1,4 @@
-// 실행기(.neuron/neuron.mjs)가 npm exec로 띄운 dna는 저장소에 깔리지 않았을 수 있다: 선언(<제품>.config.ts)의 dna 꾸러미 가져오기가
+// 실행기(.neuron/neuron.mjs)가 npm exec로 띄운 neuron은 저장소에 깔리지 않았을 수 있다: 선언(<제품>.config.ts)의 neuron 꾸러미 가져오기가
 // 저장소에서 풀리지 않으면 지금 돌고 있는 이 꾸러미로 푼다(풀리면 그대로 둔다). 설계: 도식 "dna 프로젝트와 바인딩" 순서 7c
 // 선언은 ESM으로 읽힐 때만 맞다: package.json이 "type": "module"이면 <제품>.config.ts, 아니면(없거나 CJS) <제품>.config.mts(init이 고른다, 도식 8b)
 import { readFileSync } from "node:fs";

@@ -1,5 +1,5 @@
 /**
- * 프로젝트 목록 포트(contracts/project)를 원천 포트 위에(원천 종류를 모른다, 7c에 기본 원천 어댑터에서 옮겼다): 목록은 dna 집의 데이터베이스 하나이고(전역 문서처럼 dna가 그 자리를 안다), 행 제목이 이름, 칸 ".dna"가 부분 DB 자리, 칸 "저장소"가 코드 저장소다.
+ * 프로젝트 목록 포트(contracts/project)를 원천 포트 위에(원천 종류를 모른다, 7c에 기본 원천 어댑터에서 옮겼다): 목록은 neuron 집의 데이터베이스 하나이고(전역 문서처럼 neuron이 그 자리를 안다), 행 제목이 이름, 칸 ".dna"가 부분 DB 자리, 칸 "저장소"가 코드 저장소다.
  * 저장소 키에는 이 목록 읽기 권한을 따로 준다(전역 문서는 꾸러미 사본이라 키가 DNA 공간을 읽지 않는다, 모양은 domain/key-shape). 행은 적어서(프로젝트 수) 목록 하나를 읽고 고른다
  * @intent principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
@@ -10,7 +10,7 @@ import { bundleOf, receivesFieldText, receivesOf } from "../domain/receives";
 import { BUNDLE_KIND, SHELF_KIND, type Bundle, type BundleUse, type ProjectNamesField } from "../../contracts/project";
 import type { DocSource, Source, SourceWrites } from "../ports";
 
-// 목록의 칸 이름은 dna 말(domain/source-schema PROJECT_LIST_FIELDS, dna 집을 세울 때도 같은 칸). 받는 문서의 판정은 domain/doc-grants
+// 목록의 칸 이름은 neuron 말(domain/source-schema PROJECT_LIST_FIELDS, neuron 집을 세울 때도 같은 칸). 받는 문서의 판정은 domain/doc-grants
 
 type ListRow = { id: string; title: string; values: Readonly<Record<string, unknown>>; retired?: true };
 

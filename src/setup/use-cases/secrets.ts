@@ -1,7 +1,7 @@
 /**
- * 쓰임새: 선언이 CI에 바라는 비밀을 GitHub 저장소에 한 번에 넣는다(dna secrets, init 끝에도).
+ * 쓰임새: 선언이 CI에 바라는 비밀을 GitHub 저장소에 한 번에 넣는다(neuron secrets, init 끝에도).
  * 이름은 선언에서 나오고(SSOT: compose의 secrets), 값은 부른 쪽 환경 변수에서 받는다: 금고에서 {{vault:…}}로 넣거나 사람이 내보낸 값.
- * 비밀이 아닌 정해진 값(CI_FIXED_SECRETS, dna App 번호)은 환경 변수 없이 넣는다. 값은 명령 줄이 아니라 표준 입력으로 gh에 넘긴다. 이미 있는 비밀은 --force가 아니면 두고, 값이 없는 것은 무엇이 모자란지만 말한다
+ * 비밀이 아닌 정해진 값(CI_FIXED_SECRETS, neuron App 번호)은 환경 변수 없이 넣는다. 값은 명령 줄이 아니라 표준 입력으로 gh에 넘긴다. 이미 있는 비밀은 --force가 아니면 두고, 값이 없는 것은 무엇이 모자란지만 말한다
  * 환경에 두는 비밀(ENVIRONMENT_SECRETS, App 열쇠)은 그 GitHub 환경에 넣는다: 넣기 전에 환경을 만들고 배포 가지를 기본 가지 하나로 묶는다.
  * 안 묶인 환경은 저장소 비밀과 같아서(모든 가지의 일이 연다) 묶기를 늘 먼저 본다. 기본 가지 밖의 가지 규칙이 있으면 지우지 않고 알린다(2026-11-14 대화 e0bde31f4249057fceb7)
  */
@@ -71,7 +71,7 @@ export async function putSecrets(shell: Shell, repo: string, names: readonly str
   for (const name of wanted) {
     const place = placeOf(name) ?? "";
     if (have.get(place)!.has(name) && !force) { kept.push(name); continue; }
-    // 비밀이 아닌 정해진 값(App 번호)은 dna가 정본을 쥔다: 환경 변수보다 앞선다
+    // 비밀이 아닌 정해진 값(App 번호)은 neuron이 정본을 쥔다: 환경 변수보다 앞선다
     const value = ownOf(CI_FIXED_SECRETS, name) ?? env[name];
     if (!value) { missing.push(name); continue; }
     // 자리가 준 표는 넣지 않는다: 진짜 값은 금고에 있고, 표를 받지 않는 곳(사람 셸·금고를 여는 자리)에서 불러야 한다

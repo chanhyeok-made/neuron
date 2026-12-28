@@ -1,10 +1,10 @@
 import type { ExecutionBinding } from "./facts";
 /**
- * 실행기(.neuron/neuron.mjs): dna cli를 띄운다. 저장소에 dna를 깔지 않아도 돈다(Node가 아닌 저장소, 저장소 없는 자리).
- * 판(2026-11-09 결정: CI·세션은 늘 최신 판): 이 자리가 dna 꾸러미 자신이고 의존성이 깔려 있으면 자리의 코드(받은 꾸러미·고정한 판보다 먼저, 세션 준비 prepare는 빼요), 아니면 받은 꾸러미(DNA_PACKAGE_DIR), 생성기가 준 DNA_VERSION(정확한 판), 레지스트리의 최신 판.
+ * 실행기(.neuron/neuron.mjs): neuron cli를 띄운다. 저장소에 neuron을 깔지 않아도 돈다(Node가 아닌 저장소, 저장소 없는 자리).
+ * 판(2026-11-09 결정: CI·세션은 늘 최신 판): 이 자리가 neuron 꾸러미 자신이고 의존성이 깔려 있으면 자리의 코드(받은 꾸러미·고정한 판보다 먼저, 세션 준비 prepare는 빼요), 아니면 받은 꾸러미(DNA_PACKAGE_DIR), 생성기가 준 DNA_VERSION(정확한 판), 레지스트리의 최신 판.
  * 훅이 부르는 세션 사본(SESSION_LAUNCHER_FILE)은 자리의 코드로 돌지 않는다: 2026-12-17 0.567.0 가지 일터에서 새 판이 적은 훅(memory context --book)을 옛 코드가 몰라 1로 끝나 시작 훅 증거가 없었다(대화 49c88730ad76210388cf).
  * DNA_VERSION이 판 모양이 아니면 짐작하지 않고 멈춘다. 판 읽기는 pin.ts의 readVersion을 글로 옮겨 싣는다(구현 하나).
- * 레지스트리 키는 dna 모듈의 requires(꾸러미 받기)가 장소에 바라는 그대로다. 레지스트리 자리는 .npmrc 없이도 npm에 넘긴다(저장소 없는 자리).
+ * 레지스트리 키는 neuron 모듈의 requires(꾸러미 받기)가 장소에 바라는 그대로다. 레지스트리 자리는 .npmrc 없이도 npm에 넘긴다(저장소 없는 자리).
  * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
  */
 import { PRODUCT } from "../../contracts/neuron-package";
@@ -15,7 +15,7 @@ import { NEURON_STAMP } from "./stamp";
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";
 
 /**
- * npm exec에 넘길 레지스트리 자리(순수): .npmrc가 없는 자리(저장소 없는 자리)에서도 dna 꾸러미가 어디 있는지 안다. 저장소 .npmrc의 dna 구간(update.ts npmrcBlock)과 같은 칸이다.
+ * npm exec에 넘길 레지스트리 자리(순수): .npmrc가 없는 자리(저장소 없는 자리)에서도 neuron 꾸러미가 어디 있는지 안다. 저장소 .npmrc의 neuron 구간(update.ts npmrcBlock)과 같은 칸이다.
  * 환경 변수(npm_config_@…)는 셸을 거치면 이름이 버려져 인자로 준다. 읽기 토큰은 인자로 주지 않는다(프로세스 목록에 보인다): 기기의 .npmrc나 클라우드 네트워크 시크릿이 붙인다
  */
 export function registryArgs(reg: { scope: string; url: string }): string[] {
@@ -24,8 +24,8 @@ export function registryArgs(reg: { scope: string; url: string }): string[] {
 
 /**
  * npm exec에 줄 사용자 설정(순수): 저장소 .npmrc가 없는 자리(저장소 없는 자리)도 받기 토큰을 쓰게 한다. 이미 사용자 설정을 정했으면(NPM_CONFIG_USERCONFIG) 그대로 둔다.
- * 토큰 환경 변수(dna 모듈 requires의 꾸러미 받기)가 있으면 그 이름을 가리키는 글을 준다(값은 쓰지 않는다, npm이 \${…}를 푼다). 없으면 null: npm 기본 설정으로 받는다.
- * 기기 dna 자리의 npmrc로 넘기는 갈래는 두지 않는다: 자리가 쓰는 그 파일도 같은 환경 변수를 읽어 토큰이 없으면 똑같이 막힌다(2026-11-11 19:13Z 확인, 대화 4c1d5146)
+ * 토큰 환경 변수(neuron 모듈 requires의 꾸러미 받기)가 있으면 그 이름을 가리키는 글을 준다(값은 쓰지 않는다, npm이 \${…}를 푼다). 없으면 null: npm 기본 설정으로 받는다.
+ * 기기 neuron 자리의 npmrc로 넘기는 갈래는 두지 않는다: 자리가 쓰는 그 파일도 같은 환경 변수를 읽어 토큰이 없으면 똑같이 막힌다(2026-11-11 19:13Z 확인, 대화 4c1d5146)
  * (2026-11-11 두 번호의 자리 E401: 저장소 .npmrc가 없어 토큰을 넘길 길이 없었다)
  */
 export function npmUserConfig(reg: { scope: string; url: string; tokenEnv: string }, env: Readonly<Record<string, string | undefined>>): { text: string } | null {
@@ -39,7 +39,7 @@ export function authFailed(npmStderr: string): boolean {
 }
 
 /**
- * dna 꾸러미의 이름인가(순수): 조직 값에서 지은 이름(names)이거나, 범위가 무엇이든 제품 이름의 꾸러미(<범위>/<제품>·<제품>)다.
+ * neuron 꾸러미의 이름인가(순수): 조직 값에서 지은 이름(names)이거나, 범위가 무엇이든 제품 이름의 꾸러미(<범위>/<제품>·<제품>)다.
  * 레지스트리가 없는 조직은 범위를 몰라 공개 레지스트리에 낸 꾸러미(예: npmjs의 <범위>/<제품>)의 이름을 지을 수 없다: 제품 이름으로 알아본다
  * (2026-12-01 깨끗한 자리 시험: registry 없는 조직의 실행기가 npmjs에서 받은 꾸러미를 DNA_PACKAGE_DIR로 거절했다, 대화 90304c0d7ae949375c5f 차례 1)
  * 제품 이름에 접미를 단 이름(<범위>/<제품>-<접미>, 조직 값을 실은 받는 이름 registry.launch의 모양)도 받는다: 준 조직 값(DNA_ORG)이 꾸러미의 조직 값을 통째로 갈면
@@ -53,7 +53,7 @@ export function isNeuronPackageName(name: unknown, names: readonly string[], pro
 }
 
 /**
- * 깔린 꾸러미 자리(DNA_PACKAGE_DIR)를 써도 되나(순수): 안 되면 까닭. 절대 경로이고, dna 꾸러미(이름, isNeuronPackageName)이고, 명령 입구(BIN_FILES 중 하나)가 있고, 판을 고정했으면 그 판이어야 한다.
+ * 깔린 꾸러미 자리(DNA_PACKAGE_DIR)를 써도 되나(순수): 안 되면 까닭. 절대 경로이고, neuron 꾸러미(이름, isNeuronPackageName)이고, 명령 입구(BIN_FILES 중 하나)가 있고, 판을 고정했으면 그 판이어야 한다.
  * 안 되면 레지스트리로 돌아가지 않는다: 준 쪽은 받기 토큰을 뺐을 수 있고, 다른 판을 조용히 띄우게 된다
  */
 export function packageDirProblem(dir: string, pkg: { name?: unknown; version?: unknown } | null, hasBin: boolean, names: readonly string[], product: string, want: string | undefined, bins: readonly string[]): string | null {

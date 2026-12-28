@@ -54,7 +54,7 @@ export type NeuronStore = {
   putMemory(m: MemoryImport, why: string): Promise<{ added: number; changed: number; same: number }>;
 };
 
-/** 제안: 이식한 저장소가 전역 문서(메타 규칙·전역 원칙)를 바꾸자고 dna 제안함에 낸다(고치지 않는다) */
+/** 제안: 이식한 저장소가 전역 문서(메타 규칙·전역 원칙)를 바꾸자고 neuron 제안함에 낸다(고치지 않는다) */
 /** repo(출처 저장소 owner/name)는 원격이 없는 저장소엔 없다: 그 사실을 지어내지 않고 비운다. 꼭 받아야 하는 제안함(서버가 owner/name을 본다)은 repoRequired로 밝힌다 */
 export type Proposal = { title: string; notes?: string; repo?: string; link: string };
 /** 끝내지 않은 제안 하나(끝냈나는 원천이 가려 열린 것만 준다: 원천의 상태 낱말은 넘기지 않는다) */
@@ -63,7 +63,7 @@ export interface Proposals {
   /** 출처 저장소(owner/name)가 없으면 받지 않는 제안함(서버 제안함). 원천 안의 제안함(행 하나)은 비운 칸으로 받는다 */
   readonly repoRequired?: boolean;
   send(inbox: string, p: Proposal): Promise<{ ok: true; id: string } | { ok: false; error: string }>;
-  /** 제안함 아래 끝내지 않은 제안(dna 주인 저장소가 제보와 함께 본다: 2026-11-06 제안 다섯이 제보 확인에서 빠졌다) */
+  /** 제안함 아래 끝내지 않은 제안(neuron 주인 저장소가 제보와 함께 본다: 2026-11-06 제안 다섯이 제보 확인에서 빠졌다) */
   open?(inbox: string): Promise<{ ok: true; items: OpenProposal[] } | { ok: false; error: string }>;
   /** 제안 하나의 본문(메모)과 붙은 링크: 열린 목록은 제목만 줘서 본문을 따로 읽는다 */
   read?(id: string): Promise<{ ok: true; notes: string; links: { url: string; title: string }[] } | { ok: false; error: string }>;
@@ -77,16 +77,16 @@ export interface Remote {
 }
 
 /** docs: 원천마다 읽는 곳. 비밀이 없으면 조립 지점이 null을 준다 */
-export type Ports = { files: Files; /** dna 꾸러미 자신의 파일(읽기만) */ bundled?: Pick<Files, "read"> & Partial<Pick<Files, "list">>; docs: (source: DocSourceConfig) => DocSource | null; remote: Remote; secrets: (name: string) => boolean; /** 이 CI 일이 넘겨받았다고 밝힌 저장소 비밀 이름(dna가 만든 워크플로가 DNA_SECRETS로 적는다). 없으면(세션·로컬·직접 만든 CI) CI 비밀은 여기서 볼 수 없어 판단하지 않는다: 정말 없으면 그 비밀을 넘겨받는 dna 워크플로가 띄운다 */ passed?: readonly string[] };
+export type Ports = { files: Files; /** neuron 꾸러미 자신의 파일(읽기만) */ bundled?: Pick<Files, "read"> & Partial<Pick<Files, "list">>; docs: (source: DocSourceConfig) => DocSource | null; remote: Remote; secrets: (name: string) => boolean; /** 이 CI 일이 넘겨받았다고 밝힌 저장소 비밀 이름(neuron이 만든 워크플로가 DNA_SECRETS로 적는다). 없으면(세션·로컬·직접 만든 CI) CI 비밀은 여기서 볼 수 없어 판단하지 않는다: 정말 없으면 그 비밀을 넘겨받는 neuron 워크플로가 띄운다 */ passed?: readonly string[] };
 
-/** dna의 판을 읽는 곳(레지스트리의 판 목록, vX.Y.Z 모양으로). 못 읽으면 까닭 */
+/** neuron의 판을 읽는 곳(레지스트리의 판 목록, vX.Y.Z 모양으로). 못 읽으면 까닭 */
 export interface Releases {
   tags(): Promise<{ ok: true; tags: string[] } | { ok: false; error: string }>;
   /** 그 판이 나온 때(ms). 모르면 null(유예를 셀 수 없어 막지 않는다) */
   taggedAt?(tag: string): Promise<number | null>;
 }
 
-/** 저장소 루트에서 명령 하나를 돌린다(npm install, 새로 깐 dna). 출력은 stdout·stderr를 합친 글 */
+/** 저장소 루트에서 명령 하나를 돌린다(npm install, 새로 깐 neuron). 출력은 stdout·stderr를 합친 글 */
 export interface Shell {
   /** input: 표준 입력으로 넘길 글(비밀처럼 명령 줄에 두면 안 되는 값). code: 끝남 코드(모르면 없음). 출력이 없이 실패하면 out은 실패 글이라, 끝남 코드에 뜻이 있는 명령(git grep의 1 = 찾은 것 없음)은 code로 가른다 */
   run(cmd: string, args: readonly string[], input?: string): Promise<{ ok: boolean; out: string; code?: number }>;
@@ -99,7 +99,7 @@ export interface OutsideText {
 }
 
 /**
- * 다른 저장소의 기본 가지 파일 읽기(dna repos, 읽기만): 저장소를 볼 수 있나와 파일 글. 파일이 없으면 null, 저장소를 못 보면(권한·없는 저장소) 실패.
+ * 다른 저장소의 기본 가지 파일 읽기(neuron repos, 읽기만): 저장소를 볼 수 있나와 파일 글. 파일이 없으면 null, 저장소를 못 보면(권한·없는 저장소) 실패.
  * 둘을 가르는 것은 어댑터 몫이다: GitHub은 못 보는 비공개 저장소도 없는 파일과 같은 404로 답해서, 저장소를 먼저 본다
  */
 export interface RepoFiles {
@@ -125,7 +125,7 @@ export interface KeySink {
   put(name: string, secret: string): { ok: true; keyRef: string } | { ok: false; error: string };
 }
 type BootRun = { status: number | null; error?: { message: string } };
-/** dna boot(use-cases/cloud-boot)가 쓰는 바깥(파일·프로세스): 어댑터(adapters/boot-io)가 이 기기의 것으로 준다 */
+/** neuron boot(use-cases/cloud-boot)가 쓰는 바깥(파일·프로세스): 어댑터(adapters/boot-io)가 이 기기의 것으로 준다 */
 export type BootIo = {
   env: Readonly<Record<string, string | undefined>>;
   /** 기기 홈(DNA_HOME, 기기 디스패처 자리) */
@@ -144,7 +144,7 @@ export type BootIo = {
   unlock(p: string): void;
   /** 자리에서 node 명령 하나(prepare·hoist): 말은 훅 출력에 섞이지 않게 stderr로. more는 이 명령에만 더하는 환경 변수 */
   node(args: readonly string[], cwd: string, more?: Readonly<Record<string, string>>): BootRun;
-  /** 실행기 없는 자리를 이 dna로 세운다(prepare) */
+  /** 실행기 없는 자리를 이 neuron으로 세운다(prepare) */
   prepareBare(cwd: string): BootRun;
   /** 진짜 디스패처에 훅을 넘긴다 */
   handOff(dispatcher: string, args: readonly string[], input: string): { status: number | null; stdout: string; stderr: string };

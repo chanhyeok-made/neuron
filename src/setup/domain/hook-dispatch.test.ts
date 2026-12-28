@@ -1,5 +1,5 @@
 /**
- * 훅 이름(hookIdOf): 재기에 싣는 이름은 dna가 세운 스크립트의 자리와 문뿐이고, 명령 글은 싣지 않는다
+ * 훅 이름(hookIdOf): 재기에 싣는 이름은 neuron이 세운 스크립트의 자리와 문뿐이고, 명령 글은 싣지 않는다
  * @intent rule:dna.measure-events@1
  */
 import { describe, expect, it } from "vitest";

@@ -1,6 +1,6 @@
 /**
  * SQL 원천(Hrana 위의 SQLite, 사람이 준 DB 토큰 하나)으로 init이 세우다 멈춘 뒤 다시 돌려도 공간·홈·목록 행·부분이 하나씩인가(파일 원천 시험 init-source.file.test.ts와 같은 꼴).
- * SQL 원천은 dna가 키를 만들지 않고(설정 키 없음) "이 키가 만든 공간"을 알려 주지 않아, 공간도 자취로 이어 받아야 하나다. 창구는 시험용 Hrana(__fixtures__/hrana)
+ * SQL 원천은 neuron이 키를 만들지 않고(설정 키 없음) "이 키가 만든 공간"을 알려 주지 않아, 공간도 자취로 이어 받아야 하나다. 창구는 시험용 Hrana(__fixtures__/hrana)
  * @intent rule:dna.one-click@3 principle:data.no-loss@2 principle:data.fail-loudly@1
  */
 import { mkdtempSync } from "node:fs";
@@ -21,7 +21,7 @@ const KEY = "tok";
 const gates: HranaGate[] = [];
 afterEach(async () => { for (const g of gates.splice(0)) await g.close(); });
 
-/** dna 집이 있는 SQL 원천(제안함·목록·제보함, `dna home new`가 세운 것처럼: 같은 id로 표에 둔다)과 이 기기의 자취 */
+/** neuron 집이 있는 SQL 원천(제안함·목록·제보함, `dna home new`가 세운 것처럼: 같은 id로 표에 둔다)과 이 기기의 자취 */
 async function world() {
   const file = join(mkdtempSync(join(tmpdir(), "dna-init-sql-")), "dna.db");
   const g = await hranaGate(file, KEY);
@@ -71,7 +71,7 @@ async function run(w: World, fuse: { n: number; at: number }) {
     name: "fresh",
     label: "SQL",
     trails: w.trailsPort,
-    // dna가 키를 만들지 않는 원천: 설정 키가 없고, 사람이 준 키를 그대로 쓴다
+    // neuron이 키를 만들지 않는 원천: 설정 키가 없고, 사람이 준 키를 그대로 쓴다
     setup: null,
     sink: null,
     keyFile: { write: () => { throw new Error("dna가 키를 만들지 않는 원천은 키 파일을 쓰지 않아요"); }, read: () => null },

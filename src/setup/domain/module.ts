@@ -11,9 +11,9 @@ import type { Facts } from "./facts";
 import type { Requirement } from "./requirement";
 import type { AgentSetup } from "./setup";
 
-/** dna가 스스로 못 하는 일(원천에 문서 만들기, 비밀 넣기): 계획에 보이고 check는 경고로 본다 */
+/** neuron이 스스로 못 하는 일(원천에 문서 만들기, 비밀 넣기): 계획에 보이고 check는 경고로 본다 */
 /** run: 이 빈 곳을 고치는 저장소 명령(여러 번 돌려도 같아야 한다). apply가 파일을 쓴 뒤 돌린다: 새 판 받기만으로 기존 저장소도 고쳐진다(원클릭) */
-/** 할 것 하나. blocks면 check가 막는다(알리기만 하면 아무도 안 보고 쓸 때야 터지는 것: 2026-11-08 키 권한 빠짐으로 dna 제보가 막힌 일) */
+/** 할 것 하나. blocks면 check가 막는다(알리기만 하면 아무도 안 보고 쓸 때야 터지는 것: 2026-11-08 키 권한 빠짐으로 neuron 제보가 막힌 일) */
 /** key: 지적의 자리(검사 문이 새 판이 엄격하게 한 검사를 앞말로 알아보고 유예한다, domain/gate STRICTER) */
 export type Need = { by: string; who: "human" | "agent"; say: string; run?: string; blocks?: true; /** 이 막힘 때문에 꾸러미 사본(edit.packaged)을 못 만든다: copies는 이것에서만 실패한다 */ packaged?: true; key?: string };
 
@@ -45,7 +45,7 @@ export interface NeuronModule {
   /** 이 기능이 장소(클라우드 환경·기기·CI)에 바라는 것(선언에서만 계산한다). CI 장소의 비밀은 CI 단계가 check에 넘긴다 */
   requires?(c: NeuronConfig): Requirement[];
   contribute(c: NeuronConfig, f: Facts): Contribution;
-  /** 이 모듈이 제대로 도는지 보는 스스로 시험 칸(dna selftest). 무엇을 볼지만 말하고 띄우는 법은 모른다 */
+  /** 이 모듈이 제대로 도는지 보는 스스로 시험 칸(neuron selftest). 무엇을 볼지만 말하고 띄우는 법은 모른다 */
   checks?(c: NeuronConfig): Check[];
   /**
    * check에서만: 바깥 원천이 저장소에 받아 둔 판보다 앞선 것을 저장소의 판으로 되돌린 사실.

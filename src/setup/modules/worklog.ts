@@ -59,7 +59,7 @@ const PACK_EVENTS: Readonly<Record<string, HookEvent>> = { SessionStart: "sessio
 type PackEntry = { matcher?: string; hooks?: { type?: string; command?: string; async?: boolean; timeout?: number }[] };
 
 /**
- * 묶음의 hooks.json을 가운데 훅으로(순수). 때·도구 이름·시간 한도·async는 작업 기록 구현이 정하고 dna는 옮기기만 한다(다시 적지 않는다).
+ * 묶음의 hooks.json을 가운데 훅으로(순수). 때·도구 이름·시간 한도·async는 작업 기록 구현이 정하고 neuron은 옮기기만 한다(다시 적지 않는다).
  * 모르는 때나 묶음 밖을 부르는 명령은 지어내지 않고 까닭으로 돌려준다
  * @intent principle:code.one-implementation@1 rule:dna.fix-generator@1
  */
@@ -154,7 +154,7 @@ function docsOnly(c: NeuronConfig, t: WorklogTool, needs: Need[], edits: Contrib
 }
 
 /**
- * 작업 문서를 쓰는 도구가 없는 원천(workTool 없음, 파일·SQL 원천): 훅 묶음·키·도구 없이, dna 명령(worklog new·note·find·show, 원천 포트로 쓴다)으로 작업 기록 묶음 아래에 남기라고 알린다.
+ * 작업 문서를 쓰는 도구가 없는 원천(workTool 없음, 파일·SQL 원천): 훅 묶음·키·도구 없이, neuron 명령(worklog new·note·find·show, 원천 포트로 쓴다)으로 작업 기록 묶음 아래에 남기라고 알린다.
  * 묶음(worklog.docs)을 모르는 선언이면 남길 자리가 없어 PR 본문에 남기라고 한다
  * @intent rule:dna.worklog-bundle@1
  */
@@ -183,7 +183,7 @@ function signals(c: NeuronConfig, t: WorklogTool, f: Facts): Contribution {
   return { edits, needs, setup: { hooks: parsed.hooks.filter((h) => h.judge === "doc-signals") } };
 }
 
-/** 받은 묶음을 dna 자리에 까는 고침(세울 때 받는다, 커밋하지 않는다: 정적 0) */
+/** 받은 묶음을 neuron 자리에 까는 고침(세울 때 받는다, 커밋하지 않는다: 정적 0) */
 function packEdits(c: NeuronConfig, t: WorklogTool, pack: Record<string, string> | null, what: string): Contribution["edits"] {
   return [...(pack ? packFiles(c, t).map((name) => ({ path: `${t.packDir}/${name}`, by: "worklog", what, drift: "warn" as const, executable: name.endsWith(".sh"), at: "session" as const, serves: "guard" as const, next: () => ownOf(t.ownFiles ?? {}, name) ?? pack[name] ?? "" })) : []), ignoreSessionFiles("worklog", [`${t.packDir}/`])];
 }

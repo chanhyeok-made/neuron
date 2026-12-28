@@ -20,20 +20,20 @@ export { resolveSource, sourceOf, type DocSourceConfig, type SourceDecl, type So
 
 export type NeuronConfig = {
   /** names: 프로젝트의 다른 이름(제품 이름 등). 사람이 읽는 메모예요(검사는 보지 않아요) */
-  /** id: 원천의 프로젝트 목록에서 이 프로젝트의 자리(프로젝트 id, 설계 문서 119070d6 판 7). 선언에 없으면 dna가 intent.home으로 목록에서 찾는다 */
+  /** id: 원천의 프로젝트 목록에서 이 프로젝트의 자리(프로젝트 id, 설계 문서 119070d6 판 7). 선언에 없으면 neuron이 intent.home으로 목록에서 찾는다 */
   /** grants: 목록 칸 "받는 문서"의 선언(모양 밖 권한, domain doc-grants). 선언 파일에는 적지 않고 선언 없는 자리(bareDeclaration)만 목록 행에서 싣는다: 키 모양 검사가 넘침으로 세지 않게 */
   project: { name: string; id?: string; about?: string; names?: readonly string[]; grants?: readonly DocGrant[] };
   /** 저장소 없는 자리(선언 파일 없이 프로젝트 id로 세운 자리, use-cases/project bareDeclaration만 둔다): 커밋할 곳이 없어 자리의 실행기도 세울 때 만든다 */
   bare?: true;
-  /** @deprecated 하네스는 고르지 않아요: dna가 아는 하네스 어댑터 모두에 세워요(옛 모양이라 읽지 않고, check가 지우라고 알려요) */
+  /** @deprecated 하네스는 고르지 않아요: neuron이 아는 하네스 어댑터 모두에 세워요(옛 모양이라 읽지 않고, check가 지우라고 알려요) */
   agents?: readonly AgentId[];
   /** 의도 온톨로지. source: 원천 문서를 읽는 곳 */
   intent?: IntentConfig & { source: DocSourceConfig;
-    /** @deprecated 전역 원칙은 dna가 알고, 그 제품만의 원칙은 docs의 layer: "product-principle"로 적어요(옛 모양이라 읽기만 해요) */
+    /** @deprecated 전역 원칙은 neuron이 알고, 그 제품만의 원칙은 docs의 layer: "product-principle"로 적어요(옛 모양이라 읽기만 해요) */
     principles?: readonly string[];
     /** 이 저장소가 주인인 원천(topic, 메타는 meta): 이 저장소의 키로 고칠 수 있어야 해요. 못 고치면 check가 사람 할 일로 알린다(보호 밖 캘린더에 붙어 잠긴 문서) */
     owns?: readonly string[];
-    /** .dna: 원천에서 dna가 읽고 쓰는 문서(선언한 원천·제보·메모리)를 모은 자리의 id. 저장소의 .claude/처럼 사람이 dna 몫을 한눈에 가른다. check가 원천이 그 밖에 있거나 그 안에 그냥 문서가 섞이면 알린다 */
+    /** .dna: 원천에서 neuron이 읽고 쓰는 문서(선언한 원천·제보·메모리)를 모은 자리의 id. 저장소의 .claude/처럼 사람이 neuron 몫을 한눈에 가른다. check가 원천이 그 밖에 있거나 그 안에 그냥 문서가 섞이면 알린다 */
     home?: string;
     /** 제품 공간 id: 주인인 원천(.dna와 그 아래)이 있어야 할 원천의 공간. check가 그 밖(개인 공간 등)에 있는 원천을 알린다. dna init이 만든 공간을 적는다 */
     space?: string;
@@ -70,15 +70,15 @@ export type NeuronConfig = {
   worklog?: { origin?: string; calendar?: { name: string; id: string }; docs?: { name: string; id: string }; tasks?: boolean };
   /**
    * 제보: 이 서비스에 들어온 제보(고객·에이전트)를 받는 함. inbox는 원천의 제보 데이터베이스 id(칸은 contracts/feedback.ts FEEDBACK_SCHEMA, dna init이 만든다).
-   * 창구(앱의 의견 보내기, 서비스 MCP의 제보 도구)는 서비스의 기능이고, 서비스 서버가 dna 제보 명세(dna-tools/feedback, 꾸러미나 아래 copy의 사본)로 자기 키를 써서 행을 더한다
+   * 창구(앱의 의견 보내기, 서비스 MCP의 제보 도구)는 서비스의 기능이고, 서비스 서버가 neuron 제보 명세(dna-tools/feedback, 꾸러미나 아래 copy의 사본)로 자기 키를 써서 행을 더한다
    */
   feedback?: { inbox: string };
   /**
-   * 사본: 따로 내는 꾸러미의 경로(범위 없는 "<꾸러미>/<경로>", 예 "neuron-tools/feedback")를 그 경로가 가져오는 파일까지 dir 아래에 dna가 만든 파일로 쓴다.
-   * 꾸러미를 받지 않고(레지스트리 토큰 없이) 빌드하려는 저장소가 쓴다. 정본은 dna 원본이고 check가 어긋남을 막는다. 들어가는 파일은 dir/<꾸러미>/<경로>.ts(domain/copy.ts)
+   * 사본: 따로 내는 꾸러미의 경로(범위 없는 "<꾸러미>/<경로>", 예 "neuron-tools/feedback")를 그 경로가 가져오는 파일까지 dir 아래에 neuron이 만든 파일로 쓴다.
+   * 꾸러미를 받지 않고(레지스트리 토큰 없이) 빌드하려는 저장소가 쓴다. 정본은 neuron 원본이고 check가 어긋남을 막는다. 들어가는 파일은 dir/<꾸러미>/<경로>.ts(domain/copy.ts)
    */
   copy?: { dir: string; paths: readonly string[] };
-  /** 제품 표(주인 지도): 원천의 제품 표 데이터베이스 id(`dna products init`이 만든다). 켜면 표를 꾸러미 사본 둘(intents/products.json·products.md, 읽는 계약 docs/directory.md)로 싣고 주인이 하나인지 check가 본다. 표의 주인은 dna 저장소 하나다 */
+  /** 제품 표(주인 지도): 원천의 제품 표 데이터베이스 id(`dna products init`이 만든다). 켜면 표를 꾸러미 사본 둘(intents/products.json·products.md, 읽는 계약 docs/directory.md)로 싣고 주인이 하나인지 check가 본다. 표의 주인은 neuron 저장소 하나다 */
   products?: { table: string };
   /**
    * 계약 경로: 제품 이름(제품 표에 있는 그대로) → 그 제품의 계약인 경로 글롭들. 쓰는 제품은 적지 않는다(표의 "기대는 제품"이 정본).
@@ -99,7 +99,7 @@ export type NeuronConfig = {
   /**
    * 에이전트 허락: 이 저장소에서 에이전트가 묻지 않고 하는 일·하지 않는 일의 원천 데이터베이스(.dna 안). 행 하나가 까닭 하나이고
    * 칸은 규칙(에이전트의 권한 규칙 글 한 줄에 하나, 예: Bash(git status:*))·종류(허락·막기·묻기), 행 제목이 까닭이다(contracts/permissions.ts).
-   * 선언하면 dna가 지시 파일의 권한 목록(Claude는 .claude/settings.json permissions) 전체의 주인이 된다: 원천 행 + dna 명령 허락
+   * 선언하면 neuron이 지시 파일의 권한 목록(Claude는 .claude/settings.json permissions) 전체의 주인이 된다: 원천 행 + neuron 명령 허락
    */
   permissions?: { doc: string };
   /**
@@ -126,20 +126,20 @@ export type NeuronConfig = {
       slots?: number;
     };
   };
-  /** 쓸 플랫폼 도구(dna의 tools/ 이름) → 그 도구의 설정. 설정의 모양과 검사는 도구가 정한다 */
+  /** 쓸 플랫폼 도구(neuron의 tools/ 이름) → 그 도구의 설정. 설정의 모양과 검사는 도구가 정한다 */
   tools?: Readonly<Record<string, unknown>>;
   /**
    * 에이전트가 세션마다 읽는 지시 글(check가 크기와 겹침을 본다, domain/context.ts).
    * budget: 에이전트 하나의 상한(글자 수, 기본 DEFAULT_CONTEXT_BUDGET). 기본보다 크게 두려면 why에 까닭을 적는다.
    * maxListed: 세션마다 이름이 실리는 의도 수의 상한(늘이든 색인 한 줄이든, 기본 ALWAYS_RULES_MAX). 기본보다 크게 두려면 why에 까닭을 적는다(rule:dna.context-size: 넘기려면 선언에 까닭).
    *   전역 원칙이 늘면 모든 저장소의 몫이 함께 줄어서, 저장소가 고치지 않은 PR이 한꺼번에 막힐 수 있다(2026-11-16 한 소비 저장소 101개): 그때 줄이거나 까닭을 적고 올리는 길이 선언에 있어야 한다
-   * sessionHooks: dna가 모르는 훅이 세션을 열 때 넣는 글의 파일(훅 출력 JSON이나 글). dna가 세운 작업 기록 훅은 적지 않아도 본다.
+   * sessionHooks: neuron이 모르는 훅이 세션을 열 때 넣는 글의 파일(훅 출력 JSON이나 글). neuron이 세운 작업 기록 훅은 적지 않아도 본다.
    * split: 전역 원칙을 지시 글에 전문 대신 색인(굵은 문장 + id)으로 싣는다(기본 켬, v0.32.0부터. false면 전문). 전문은 `npx dna intent show <id>`로 읽는다(실리는 때가 "늘"인 원칙은 전문). 메타 규칙은 한 줄 칸을 채운 행만 굵은 문장 + 한 줄로, 프로젝트 규칙은 전문이되 실리는 때를 경로·부를 때로 적은 행은 스펙처럼 색인(경로면 규칙 파일)이다
    */
   context?: { budget?: number; maxListed?: number; why?: string; sessionHooks?: readonly string[]; split?: boolean };
   /**
    * 규칙 효과 재기: check가 규칙으로 막은 것(rule.blocked)과 `dna leak`으로 적은 샌 것(rule.leaked) 등을 보낸다(계약은 src/metrics/domain/event.ts). `metrics: {}`면 켠다.
-   * 보낼 곳은 재기 싱크의 dna 프로젝트 하나다(metrics/domain/wire METRIC_SINK: 주소·넣기 키는 조직 값 metrics에, 깐 보내는 길이 정한 환경 변수(MetricWire.env의 넣기 키·주소)가 있으면 그것이 먼저). 모든 저장소가 같아 선언할 값이 없다.
+   * 보낼 곳은 재기 싱크의 neuron 프로젝트 하나다(metrics/domain/wire METRIC_SINK: 주소·넣기 키는 조직 값 metrics에, 깐 보내는 길이 정한 환경 변수(MetricWire.env의 넣기 키·주소)가 있으면 그것이 먼저). 모든 저장소가 같아 선언할 값이 없다.
    */
   metrics?: {
     /** @deprecated 0.301.0 앞의 칸(PostHog로 보낼 때). 옛 선언이 그대로 돌게 받되 켬으로만 읽고 값은 쓰지 않는다(principle:code.api-compat): check가 지우라고 알린다 */
@@ -156,7 +156,7 @@ export type NeuronConfig = {
    */
   session?: { memory?: { doc: string }; brief?: { path: string }; mirror?: MemoryMirror };
   /**
-   * apply가 파일을 바꾼 뒤 저장소 루트에서 차례로 돌리는 명령(셸 한 줄씩). dna가 쓴 사본(의도 사본 등)에서 저장소가 스스로 만드는 파일을 다시 만든다(예: "npm run policy").
+   * apply가 파일을 바꾼 뒤 저장소 루트에서 차례로 돌리는 명령(셸 한 줄씩). neuron이 쓴 사본(의도 사본 등)에서 저장소가 스스로 만드는 파일을 다시 만든다(예: "npm run policy").
    * 새 판 받기도 apply를 거치니 새 판 PR에 만든 파일이 함께 실린다. 없으면 원천 행을 고칠 때마다 새 판 PR이 저장소의 "사본 그대로" 시험에 막혔다(2026-11-03 한 소비 저장소 #1403)
    */
   derive?: readonly string[];
@@ -177,7 +177,7 @@ export type NeuronConfig = {
    */
   floor?: FloorDecl;
   /**
-   * 이 프로젝트가 받을 스킬(선반의 이름들, contracts/skills.ts): 세울 때 dna 꾸러미의 선반(skills/)에서 하네스의 스킬 폴더(Claude .claude/skills, Codex .agents/skills)에 둔다.
+   * 이 프로젝트가 받을 스킬(선반의 이름들, contracts/skills.ts): 세울 때 neuron 꾸러미의 선반(skills/)에서 하네스의 스킬 폴더(Claude .claude/skills, Codex .agents/skills)에 둔다.
    * 선언하지 않은 스킬은 싣지 않는다. 선반에 없는 이름은 막는다. 선반 목록은 `dna skills`로 본다
    */
   skills?: readonly string[];
@@ -190,8 +190,8 @@ export type IntentShelf = { id: string; name: string; docs: readonly { topic: st
 export type NeuronDeclaration = Omit<NeuronConfig, "intent"> & { intent?: Omit<NonNullable<NeuronConfig["intent"]>, "source"> & { source: SourceDecl } };
 
 /**
- * 선언을 dna가 쓰는 모양으로(경계에서 한 번): 원천을 그 종류의 설정으로 푼다. 여러 번 불러도 같다(이미 푼 선언을 다시 줘도 된다).
- * 선언 파일이 defineConfig를 거치지 않거나(JSON 선언) 옛 판의 defineConfig로 만들어도 dna가 읽는 곳(cli)에서 다시 부른다
+ * 선언을 neuron이 쓰는 모양으로(경계에서 한 번): 원천을 그 종류의 설정으로 푼다. 여러 번 불러도 같다(이미 푼 선언을 다시 줘도 된다).
+ * 선언 파일이 defineConfig를 거치지 않거나(JSON 선언) 옛 판의 defineConfig로 만들어도 neuron이 읽는 곳(cli)에서 다시 부른다
  */
 export function declarationOf(c: NeuronDeclaration | NeuronConfig, kinds: SourceKinds): NeuronConfig {
   if (!c?.intent) return c as NeuronConfig;
@@ -230,7 +230,7 @@ export const PASSED_ENV = "DNA_SECRETS";
 /**
  * 작업 캘린더의 할 일 줄을 쓰는 기본값. 쓰지 않는다(false): 열린 일은 열린 일 도구가 전화 글로 판정하고(read_phone_open), 남은 일은 그 판정·넘김 글·작업 문서에 있어
  * 할 일 줄은 세 번째 사본이다(2026-11-17 결정: 원천에 할 일로 맞추던 것이 필요 없어 걷는다, 대화 3a2deeb1d42ab8b41249 차례 58, 조정 대화 5521c41f0db78a3e8466 차례 6).
- * 쓰려는 프로젝트는 원천의 작업 기록 행(할 일 줄 씀, dna worklog tasks on)이나 선언의 worklog.tasks: true로 켠다
+ * 쓰려는 프로젝트는 원천의 작업 기록 행(할 일 줄 씀, neuron worklog tasks on)이나 선언의 worklog.tasks: true로 켠다
  */
 export const WORKLOG_TASKS_DEFAULT = false;
 /** 이 선언이 작업 캘린더의 할 일 줄을 쓰나(순수): 작업 기록이 있고, tasks가 false가 아니면(비면 기본값) */

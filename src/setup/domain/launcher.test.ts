@@ -1,4 +1,4 @@
-/** 실행기(자리 폴더의 실행기) 끝에서 끝: 만든 글을 실제 node로 돌려, 고정한 판(DNA_VERSION)·자리·최신 판 가운데 어느 dna를 띄우는지 본다 @intent principle:data.fail-loudly@1 */
+/** 실행기(자리 폴더의 실행기) 끝에서 끝: 만든 글을 실제 node로 돌려, 고정한 판(DNA_VERSION)·자리·최신 판 가운데 어느 neuron을 띄우는지 본다 @intent principle:data.fail-loudly@1 */
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,7 +32,7 @@ function place(version: string | null) {
   return { root, env, run: (...args: string[]) => spawnSync(process.execPath, [join(root, LAUNCHER_FILE), ...args], { cwd: tmpdir(), encoding: "utf8", env }) };
 }
 
-/** 이 자리에 깔린 dna 꾸러미(넘겨받은 인자를 적는 가짜 cli). bins는 꾸러미에 든 명령 입구 */
+/** 이 자리에 깔린 neuron 꾸러미(넘겨받은 인자를 적는 가짜 cli). bins는 꾸러미에 든 명령 입구 */
 function installed(root: string, name: string, version: string, bins: readonly string[] = ["bin/neuron.mjs"]) {
   const dir = join(root, "node_modules", ...name.split("/"));
   mkdirSync(join(dir, "bin"), { recursive: true });
@@ -254,7 +254,7 @@ describe("실행기", () => {
     writeFileSync(join(root, "package.json"), JSON.stringify({ type: "module" }));
     // 시험 조립의 입구(꾸러미의 입구 bin/neuron.mjs와 같은 가져오기 훅 bin/alias.mjs를 단다). 꾸러미 본 문(".")은 조직이 고르니 틀의 문("/frame")으로 본다
     const cli = join(dirname(fileURLToPath(import.meta.url)), "../../__fixtures__/example-bin.mjs");
-    // 세션이 준 dna 환경(세션 설정·키)은 떼고 빈 자리처럼 돈다
+    // 세션이 준 neuron 환경(세션 설정·키)은 떼고 빈 자리처럼 돈다
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("DNA_")));
     const plan = () => spawnSync(process.execPath, [cli, "plan"], { cwd: root, encoding: "utf8", env });
     writeFileSync(join(root, "neuron.config.ts"), `import { defineConfigWith } from '${DECLARATION_IMPORT}/frame';\nexport default defineConfigWith({ sources: { trusted: [], kinds: {} } })({ project: { name: 't' } });\n`);

@@ -1,7 +1,7 @@
 /**
  * 세션 잇기: 프로젝트 기능(조정 담당·공유 메모리·스레드 목록) 없이 따로 연 세션들이 같은 판을 보게 한다(2026-11-02, 프로젝트가 없는 계정).
  * 상태는 세션이 아니라 원천에 있다: 세션을 열 때 훅이 프로젝트 메모리와 지금 판(하는 일·최근 결과)을 원천에서 받아 넣고,
- * 다음 세션이 다시 물어야 할 사실은 그 자리에서 메모리에 한 줄 더한다. dna는 원천이 무엇인지 모른다: 주소·길·키 이름만 선언에서 읽는다.
+ * 다음 세션이 다시 물어야 할 사실은 그 자리에서 메모리에 한 줄 더한다. neuron은 원천이 무엇인지 모른다: 주소·길·키 이름만 선언에서 읽는다.
  * 훅 스크립트는 의존성 없이 돈다(새 세션엔 node_modules가 없다). 넣는 글은 상한(SESSION_MAX)까지라 check가 지시 글 크기에 그만큼 센다
  * @intent rule:dna.source-copy@1 rule:dna.context-size@1 principle:data.facts-only@3 principle:data.fail-loudly@1
  */
@@ -45,7 +45,7 @@ export const MIGRATE_COMMAND = `node ${SESSION_FILE} migrate`;
 export const SESSION_MAX = MEMORY_MAX + BRIEF_MAX + 200;
 /** 이 선언에서 세션을 열 때 넣는 글의 상한: 켠 것(메모리·지금 판)만 센다(지금 판이 없는데 그 몫까지 세면 지시 글 크기가 부풀어 빚이 된다, 2026-11-03 한 소비 저장소) */
 export const sessionMaxOf = (s: NonNullable<NeuronConfig["session"]>) => (s.memory ? MEMORY_MAX : 0) + (s.brief ? BRIEF_MAX : 0) + 200;
-/** 이미 dna를 쓰는 저장소에 세션 잇기를 켜는 명령 */
+/** 이미 neuron을 쓰는 저장소에 세션 잇기를 켜는 명령 */
 export const SESSION_INIT_COMMAND = `${NEURON_CLI} session init`;
 export const REMEMBER_COMMAND = `node ${SESSION_FILE} remember "<한 줄>"`;
 /** 사실 여럿을 묶음 한 줄로 접는 명령(사실은 그대로 쓰는 중) */
@@ -121,7 +121,7 @@ export const sessionModule: NeuronModule = {
 
 
 /**
- * 전역 문서 주인(dna)이 세션마다 보는 dna 제안함(순수): 제안함 모습(원천 종류의 줄이 가른다)과, 집의 부분이면 열린 제안을 고르는 칸 값.
+ * 전역 문서 주인(neuron)이 세션마다 보는 neuron 제안함(순수): 제안함 모습(원천 종류의 줄이 가른다)과, 집의 부분이면 열린 제안을 고르는 칸 값.
  * 스크립트는 part만 보고 부분이면 행 찾기(wire.rowsCall·rowsOf), 아니면 그 종류 고유의 제안함 길(wire.proposalsCall·openOf)로 묻는다
  */
 export function proposalsAsk(kind: string | undefined, home: BoxHome = ORG.home): { ref: string; part: boolean; open: Record<string, string> | null } {

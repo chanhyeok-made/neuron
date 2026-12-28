@@ -1,6 +1,6 @@
 /**
- * 세션 설정 계약(순수, 하네스·교환원 이름을 모른다): 바깥이 "원천 키 K의 프로젝트를 하네스 Y로, 자리 Z에서 맡는다"고 정한 것을 dna에 넘기는 모양.
- * dna는 이 모양만 정하고 누가 넘기는지(교환원이 세션을 깨울 때, 클라우드 환경 변수, …)는 모른다. 넘기는 길은 환경 변수 하나(SESSION_CONFIG_ENV, JSON 한 줄)다.
+ * 세션 설정 계약(순수, 하네스·교환원 이름을 모른다): 바깥이 "원천 키 K의 프로젝트를 하네스 Y로, 자리 Z에서 맡는다"고 정한 것을 neuron에 넘기는 모양.
+ * neuron은 이 모양만 정하고 누가 넘기는지(교환원이 세션을 깨울 때, 클라우드 환경 변수, …)는 모른다. 넘기는 길은 환경 변수 하나(SESSION_CONFIG_ENV, JSON 한 줄)다.
  * 프로젝트는 프로젝트 id(projectId: 원천의 프로젝트 목록 자리, 속을 모르는 값) 하나로 고른다(projectOfId): 이름·공간은 짐작하지 않는다(설계 문서 119070d6 판 6).
  * 프로젝트 id 없이 원천 키(keys.source)만 준 옛 모양은 받지 않는다(keyOnlyRefused): 키의 공간으로 고르던 옛 길(projectOfKeySpace)은 세션 생성기가 모두 projectId를 넘겨 2026-12-08에 걷었다.
  * 설계 초안 문서 98a48573의 `4번 인터페이스` 절(2026-11-07), 이름 없이 키로(2026-11-08 한 에이전트 부탁).
@@ -30,16 +30,16 @@ export type SessionConfig = {
   /** 준비 주인이 승인한 공급자 선언. 없으면 외부 공급자 없음, 옛 판은 모르는 칸으로 거절한다. */
   hookSuppliers?: HookSuppliers;
   /**
-   * 호출 관측 판 1(공통 호출 관측 계약 0841b84d 판6 2절): 있으면 dna 호출자가 직접 자식 훅 호출의 사실을 endpoint의 수집 창구에 낸다. 없으면 관측하지 않는다(옛 판은 모르는 칸으로 거절한다).
-   * 비밀은 싣지 않고 bearer가 든 환경 변수 이름(tokenEnv)만. 두 시간(ms)은 세션 생성기가 환경 정책으로 정한다(dna 기본값 없음): requestTimeoutMs는 요청 한 번, totalWaitBudgetMs는 동기 dispatch 한 번과 그 자손이 관측 때문에 기다리는 합계
+   * 호출 관측 판 1(공통 호출 관측 계약 0841b84d 판6 2절): 있으면 neuron 호출자가 직접 자식 훅 호출의 사실을 endpoint의 수집 창구에 낸다. 없으면 관측하지 않는다(옛 판은 모르는 칸으로 거절한다).
+   * 비밀은 싣지 않고 bearer가 든 환경 변수 이름(tokenEnv)만. 두 시간(ms)은 세션 생성기가 환경 정책으로 정한다(neuron 기본값 없음): requestTimeoutMs는 요청 한 번, totalWaitBudgetMs는 동기 dispatch 한 번과 그 자손이 관측 때문에 기다리는 합계
    */
   hookObservation?: { version: 1; endpoint: string; tokenEnv: string; requestTimeoutMs: number; totalWaitBudgetMs: number };
-  /** 이 세션이 맡은 프로젝트의 id: 원천의 프로젝트 목록에서 그 프로젝트의 자리(선언의 project.id). dna는 속을 모른다(원천 어댑터의 id) */
+  /** 이 세션이 맡은 프로젝트의 id: 원천의 프로젝트 목록에서 그 프로젝트의 자리(선언의 project.id). neuron은 속을 모른다(원천 어댑터의 id) */
   projectId?: string;
   /** 옛 모양: 프로젝트 이름(선언의 project.name). 받기만 하고 새로 쓰지 않는다(projectId를 준다). 받으면 그대로 name이다 */
   project?: string;
   /**
-   * 이 기기에서 그 프로젝트를 부르는 이름(자리 선언의 project.name). 바깥이 주지 않고 dna가 채운다: 프로젝트 id는 그 id를 가리키는 자리의 이름으로(projectOfId),
+   * 이 기기에서 그 프로젝트를 부르는 이름(자리 선언의 project.name). 바깥이 주지 않고 neuron이 채운다: 프로젝트 id는 그 id를 가리키는 자리의 이름으로(projectOfId),
    * 옛 모양(이름)은 그 이름. 채우기 전에는 비어 있다
    */
   name?: string;
@@ -50,15 +50,15 @@ export type SessionConfig = {
   harness?: Harness;
   /** 자리 뿌리(없으면 세션을 연 폴더) */
   place?: string;
-  /** dna가 바라는 키 이름(KEY_NAMES) → 값이 든 환경 변수 이름. 값은 싣지 않는다 */
+  /** neuron이 바라는 키 이름(KEY_NAMES) → 값이 든 환경 변수 이름. 값은 싣지 않는다 */
   keys?: Readonly<Record<string, string>>;
-  /** 이 세션을 돌리는 AI 에이전트의 id(세션 생성기가 정한다). dna는 모양만 보고 재기 이벤트에 붙인다: 에이전트가 무엇인지 모른다 */
+  /** 이 세션을 돌리는 AI 에이전트의 id(세션 생성기가 정한다). neuron은 모양만 보고 재기 이벤트에 붙인다: 에이전트가 무엇인지 모른다 */
   agentId?: string;
-  /** 이 에이전트에 꽂아 둔 도구 역할 목록(영문 소문자, 꽂힌 MCP 서버 이름과 같다). 도구를 고르고 꽂는 것은 에이전트 선언 몫이고 dna는 모양만 본다: dna 기능이 의존하는 도구(`requires --tools`)가 이 목록에 없으면 분명히 실패한다. 없으면 판정하지 않는다(짐작해서 통과시키지 않는다) */
+  /** 이 에이전트에 꽂아 둔 도구 역할 목록(영문 소문자, 꽂힌 MCP 서버 이름과 같다). 도구를 고르고 꽂는 것은 에이전트 선언 몫이고 neuron은 모양만 본다: neuron 기능이 의존하는 도구(`requires --tools`)가 이 목록에 없으면 분명히 실패한다. 없으면 판정하지 않는다(짐작해서 통과시키지 않는다) */
   tools?: readonly string[];
   /**
    * 이 세션에 맞는 적용 조건(의도 행 "적용 조건" 칸의 값 이름 목록). 선언의 intent.when과 합쳐 지시 글을 거른다: 조건이 붙은 행은 맞는 것만 전문이 실리고, 조건이 빈 행은 늘 실린다.
-   * 같은 저장소의 세션마다 다른 조건을 줄 때 쓴다(세션 생성기가 정한다). dna는 값의 뜻을 모르고 이름으로만 견준다
+   * 같은 저장소의 세션마다 다른 조건을 줄 때 쓴다(세션 생성기가 정한다). neuron은 값의 뜻을 모르고 이름으로만 견준다
    */
   when?: readonly string[];
   /**
@@ -69,7 +69,7 @@ export type SessionConfig = {
   waive?: readonly SessionWaive[];
   /**
    * 자리가 OS로 이 세션 프로세스(와 자식)의 쓰기를 write 안으로 가둔다(진짜 절대 경로 목록, 자리가 준 사실). by는 기록용(가둔 장치 이름)이다.
-   * 있으면 dna는 다른 자리 가운데 write 안에 들거나 write와 겹치는 것만 훑고 기기 자리 목록에 쓰지 않는다. 없으면 가둠을 모른다(OtherPlaces).
+   * 있으면 neuron은 다른 자리 가운데 write 안에 들거나 write와 겹치는 것만 훑고 기기 자리 목록에 쓰지 않는다. 없으면 가둠을 모른다(OtherPlaces).
    * 가둠 밖에서 사람이 명령마다 허락해 돌린 쓰기는 이 사실에 들지 않는다: 그 기록은 자리의 허락 기록에 있다
    * @intent principle:data.facts-only@1
    */
@@ -221,7 +221,7 @@ export type SourceKey = { kind: "key"; key: string; from: string } | { kind: "no
 /**
  * 원천 키 값 하나의 판정(순수, 스스로 완결: 입구 스크립트에도 싣는다). 키가 들어오는 곳(환경 변수·기기 키 파일)은 모두 sourceKeyFor·configKeyOf를 거쳐 이 판정 하나를 쓴다.
  * 비었으면 none. 값은 자르지 않는다: 보이는 ASCII(0x21~0x7e) 밖 글자(빈칸·줄바꿈·제어 글자·ASCII 밖)가 하나라도 있으면 앞뒤에 있어도 bad다.
- * 떼고 쓰면 같은 열쇠가 dna에선 되고 거절하는 다른 제품에선 죽어, 원본(금고·키 파일)의 잘못이 가려진 채 다른 곳에서 터진다(2026-11-16 조정, 전화 대화 af7d30a7d4b5e984a4e8 차례 5).
+ * 떼고 쓰면 같은 열쇠가 neuron에선 되고 거절하는 다른 제품에선 죽어, 원본(금고·키 파일)의 잘못이 가려진 채 다른 곳에서 터진다(2026-11-16 조정, 전화 대화 af7d30a7d4b5e984a4e8 차례 5).
  * 키 파일의 끝 줄바꿈 하나는 값이 아니라 파일 모양이라 읽는 자리(sourceKeyFor의 기기 키)가 뗀다.
  * 까닭에는 값을 적지 않는다(자리·길이·글자 종류·어디에): fetch는 그런 값을 "Headers.append: "Bearer …" is an invalid header value"로 던지며 키를 통째로 오류 글에 담아,
  * 그 글이 세션 시작 글·stderr로 샜다(2026-11-16 전수 점검. 같은 꼴: 2026-11-14~15 자리 금고 열쇠 끝 줄바꿈 사고)

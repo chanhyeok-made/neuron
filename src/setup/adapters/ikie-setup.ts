@@ -1,7 +1,7 @@
 import { type AdminView, bodyLine, type Can, jsonOf, type KeyBodies, type KeyGrants, type KeyWant, type SourceAdmin } from "../../frame";
 /**
  * ikie 원천을 처음 세우는 어댑터(SourceAdmin·KeyBodies의 ikie 구현)와 그 아래 ikie 공개 API(접근 키 Bearer, IkieApi). 비밀은 조립 지점이 넘긴다.
- * ikie의 키 권한 모양(캘린더·공간·문서 권한, 설정 키 안에 드나: key-issue keyOverreach)은 이 파일만 안다: dna는 부분 이름과 권한(KeyWant)으로만 말한다.
+ * ikie의 키 권한 모양(캘린더·공간·문서 권한, 설정 키 안에 드나: key-issue keyOverreach)은 이 파일만 안다: neuron은 부분 이름과 권한(KeyWant)으로만 말한다.
  * 2026-11-18 설계 9611e4f1 4차례: domain/key-shape의 ikie 권한 모양(KeyPerms·KeyShape·IssuerAccess·setupKeyGaps)과 ports의 IkieSetup을 여기로 옮겼다
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
  */
@@ -51,7 +51,7 @@ export function newKeyBody(k: NewKey): Record<string, unknown> {
 }
 
 /**
- * dna 권한 → ikie 캘린더·공간 권한: 쓰기는 항목·문서 쓰기, 읽기는 항목·문서 읽기, 넣기는 제안 쓰기.
+ * neuron 권한 → ikie 캘린더·공간 권한: 쓰기는 항목·문서 쓰기, 읽기는 항목·문서 읽기, 넣기는 제안 쓰기.
  * 일부(part)면 그 몫만: items는 항목 쓰기·문서 읽기, docs는 문서만(쓰기면 문서 쓰기, 읽기면 문서 읽기, 항목 없음)
  */
 const permsOf = (can: readonly Can[], part?: KeyWant["part"]): KeyPerms => {
@@ -61,7 +61,7 @@ const permsOf = (can: readonly Can[], part?: KeyWant["part"]): KeyPerms => {
   return { items, docs, propose: can.includes("add") ? "write" : "none" };
 };
 /**
- * dna 권한 → ikie 문서 하나의 동작: 쓰기·(읽기와 넣기)는 쓰기, 넣기만은 새 행 넣기(append, 읽기를 품지 않는다), 덧붙이기만은 끝에 덧붙이기(tail, ikie #1804), 읽기는 읽기.
+ * neuron 권한 → ikie 문서 하나의 동작: 쓰기·(읽기와 넣기)는 쓰기, 넣기만은 새 행 넣기(append, 읽기를 품지 않는다), 덧붙이기만은 끝에 덧붙이기(tail, ikie #1804), 읽기는 읽기.
  * 아무것도 없으면 싣지 않는다. 덧붙이기에 다른 것이 같이 오면 ikie에 맞는 동작이 하나로 없어 쓰기로 넓히지 않고 실패한다
  */
 const docAccessOf = (can: readonly Can[]): KeyShape["docs"][number]["access"] | null | Error =>
@@ -77,7 +77,7 @@ const docsOf = (wants: readonly KeyWant[]): { ok: true; docs: KeyShape["docs"] }
   return { ok: true, docs };
 };
 
-/** 새 키 권한(dna 말) → ikie 키 권한(순수): 자리 권한은 캘린더, 문서 하나는 문서, 새 집은 새 공간(공간 만들기) */
+/** 새 키 권한(neuron 말) → ikie 키 권한(순수): 자리 권한은 캘린더, 문서 하나는 문서, 새 집은 새 공간(공간 만들기) */
 export function ikieKeyShapeOf(g: KeyGrants): KeyShape {
   return {
     calendars: g.wants.filter((w) => !w.doc && !w.space && !w.scope).map((w) => ({ id: w.ref, ...permsOf(w.can, w.part) })),
@@ -94,11 +94,11 @@ const NONE: KeyPerms = { items: "none", docs: "none", propose: "none" };
 const say = (p: KeyPerms) => [p.items === "write" ? "항목 쓰기" : p.items === "read" ? "항목 읽기" : "", p.docs === "write" ? "문서 쓰기" : p.docs === "read" ? "문서 읽기" : "", p.propose === "write" ? "제안 쓰기" : ""].filter(Boolean).join("·");
 
 /**
- * 새 키(child)가 설정 키(issuer) 밖으로 넘는 곳(순수): ikie가 만들 때와 쓸 때마다 보는 판단(ikie 서버의 key-issue keyOverreach)을 dna가 만드는 키 모양에 맞춰 같은 차례로 본다.
+ * 새 키(child)가 설정 키(issuer) 밖으로 넘는 곳(순수): ikie가 만들 때와 쓸 때마다 보는 판단(ikie 서버의 key-issue keyOverreach)을 neuron이 만드는 키 모양에 맞춰 같은 차례로 본다.
  * 고른 캘린더는 설정 키가 그 캘린더에 준 것, 없으면 모든 캘린더 권한과 견준다. 새 공간은 설정 키가 모르는 공간이라 모든 캘린더 권한과 견준다
  * (2026-11-10 infra는 모든 캘린더 쓰기가 없는 설정 키로 만들어 새 공간에서 곧 멈췄다, 401: 새 공간은 키를 만든 뒤에 생겨 ikie가 만들 때 볼 수 없다).
  * 고른 문서는 여기서 보지 않는다: ikie는 설정 키가 그 문서에 닿나(keyReachesDoc: 문서·위 문서에 준 동작, 붙은 캘린더의 권한(모든 캘린더 포함), 공간·계정 권한)를
- * 문서 사실(붙은 캘린더·집 공간·위 문서)로 보고, 그 사실은 dna가 모른다. 같은 문서 줄하고만 견주던 dna 판정이 ikie보다 좁아, 모든 캘린더 문서 쓰기로 이미 읽히는
+ * 문서 사실(붙은 캘린더·집 공간·위 문서)로 보고, 그 사실은 neuron이 모른다. 같은 문서 줄하고만 견주던 neuron 판정이 ikie보다 좁아, 모든 캘린더 문서 쓰기로 이미 읽히는
  * 전역 문서 셋을 빠졌다고 막았다(2026-11-22 새 번호 front, 전화 대화 180f5540a00b7da8cbe4·ikie 답 41d28184b607441e5d04 차례 2). 문서가 닿지 않으면 ikie가 키를 만들기 전에 403 key_scope로 거절한다(mintKey가 알린다)
  * @intent principle:code.one-implementation@1 principle:meta.one-source@3
  */

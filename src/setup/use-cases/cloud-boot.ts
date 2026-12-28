@@ -1,7 +1,7 @@
 /**
- * `dna boot <하네스> <때> [async]`: 클라우드 씨앗(domain/cloud-boot)이 첫 훅에서 레지스트리의 dna로 부르는 세우기 차례.
+ * `dna boot <하네스> <때> [async]`: 클라우드 씨앗(domain/cloud-boot)이 첫 훅에서 레지스트리의 neuron으로 부르는 세우기 차례.
  * 세션 생성기가 띄우기 전에 할 차례(자리마다 prepare → install-hooks)를 여기서 하고, 받은 훅을 hoist가 둔 진짜 디스패처에 넘긴다.
- * 저장소 없는 자리: 실행기가 없고 세션 설정에 projectId가 있으면 이 dna로 세션 폴더를 prepare한다(Mac 자리와 같은 길). prepare가 실행기를 세우니 hoist부터는 저장소 자리와 같다.
+ * 저장소 없는 자리: 실행기가 없고 세션 설정에 projectId가 있으면 이 neuron으로 세션 폴더를 prepare한다(Mac 자리와 같은 길). prepare가 실행기를 세우니 hoist부터는 저장소 자리와 같다.
  * 같은 때 여러 훅(기다리는 것과 따로 도는 것)이 함께 오면 하나만 세우고 나머지는 기다린다. 세우지 못하면 세션 시작에 한 번 까닭을 알린다
  * @intent rule:dna.one-click@3 principle:data.fail-loudly@1
  */

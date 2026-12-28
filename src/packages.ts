@@ -3,7 +3,7 @@
  * 층 검사(layers.test.ts)가 경계를 막고, 내기(release.ts)가 같은 표로 꾸러미를 고른다: 막는 것과 내는 것이 같은 표에서 나온다.
  * 꾸러미 이름은 표에 적지 않는다: 부르는 쪽이 준 범위와 제품 이름에서 짓는다(packageName: `<범위>/<제품>`, `<범위>/<제품>-<꾸러미>`).
  * directory: 주인 지도의 읽는 계약과 판정·찾기(따로 선 명령 dna-owner, 기계 사본을 묶어 싣는다). core: 계약·순수 판정(입출력 없음). tools: 제품 코드가 가져다 쓰는 것(제보 보내기, 플랫폼 도구). floor: 검사 바닥(따로 선 명령 dna-floor). cli: 나머지(명령·어댑터·세우기).
- * 의존 방향은 cli → tools → core → directory, cli → floor → core(floor는 core의 글롭·맡는 길 판정만 쓴다). directory는 아무 꾸러미도 가져오지 않는다. dna 꾸러미(= cli)는 선언의 입구(".")와 틀의 문(./frame, 노드 없는 재기 몫 ./frame/eval)만 내보낸다(CLI_EXPORTS): 옛 속 경로(./intent·./feedback)는 이식한 저장소가 옮긴 뒤 v0.133.0에서 지웠다(도식 7d-3).
+ * 의존 방향은 cli → tools → core → directory, cli → floor → core(floor는 core의 글롭·맡는 길 판정만 쓴다). directory는 아무 꾸러미도 가져오지 않는다. neuron 꾸러미(= cli)는 선언의 입구(".")와 틀의 문(./frame, 노드 없는 재기 몫 ./frame/eval)만 내보낸다(CLI_EXPORTS): 옛 속 경로(./intent·./feedback)는 이식한 저장소가 옮긴 뒤 v0.133.0에서 지웠다(도식 7d-3).
  * 꾸러미마다 내보내는 경로는 이 표 한 곳에 둔다(본 꾸러미의 package.json에서 빌리지 않는다).
  * 따로 내는 꾸러미는 가져오는 꾸러미의 파일을 함께 싣는다(상대 경로가 그대로 맞게, 제품이 transpilePackages에 하나만 적게).
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 7a·7b
@@ -36,7 +36,7 @@ export type PackageId = "directory" | "core" | "tools" | "floor" | "cli";
  */
 export const SUBPACKAGES = {
   directory: {
-    // 주인 지도: dna 안에 있지만 따로 선 단위(조정 대화 0e54c8aea1cfe5dc32f5 차례 1). dna를 깔지 않은 곳이 이 꾸러미 하나로 `dna-owner <말> [--json]`을 부르고,
+    // 주인 지도: neuron 안에 있지만 따로 선 단위(조정 대화 0e54c8aea1cfe5dc32f5 차례 1). neuron을 깔지 않은 곳이 이 꾸러미 하나로 `dna-owner <말> [--json]`을 부르고,
     // 가져다 쓰는 쪽은 읽는 계약(contract.ts: 모양·판·parseProductsJson)과 찾기를 "./directory"로 가져온다. 명령은 묶을 때 그 판의 기계 사본을 함께 싣는다
     description: "주인 지도: 제품마다 주인 하나를 적은 표의 읽는 계약과 주인 찾기 명령. 본 꾸러미 없이", folders: ["directory"], with: [],
     exports: { "./directory": "./src/directory/index.ts" }, bin: { owner: "./src/directory/bin.ts" },
@@ -51,7 +51,7 @@ export const SUBPACKAGES = {
     exports: { "./tools/asc": "./src/tools/asc/index.ts", "./tools/asc/http": "./src/tools/asc/adapters/http.ts", "./feedback": "./src/feedback/index.ts", "./feedback/http": "./src/feedback/adapters/http.ts" },
   },
   floor: {
-    // 검사 바닥: dna 안에 있지만 따로 선 단위(조정 대화 12572f49e544c7dd7e87 차례 2). dna를 깔지 않은 저장소가 이 꾸러미 하나로 `dna-floor`를 부른다(선언은 floor.json)
+    // 검사 바닥: neuron 안에 있지만 따로 선 단위(조정 대화 12572f49e544c7dd7e87 차례 2). neuron을 깔지 않은 저장소가 이 꾸러미 하나로 `dna-floor`를 부른다(선언은 floor.json)
     description: "검사 바닥: 바뀐 경로로 검사를 고르고, 세는 검사는 기준 판보다 늘 때만 막는 문 하나(선언 floor.json). 본 꾸러미 없이", folders: ["floor"], with: [],
     exports: {}, bin: { floor: "./src/floor/bin.ts" },
   },

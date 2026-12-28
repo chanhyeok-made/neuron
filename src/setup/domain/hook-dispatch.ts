@@ -1,5 +1,5 @@
 /**
- * 훅 층. 추상은 둘이다: 에이전트를 모르는 dna 훅 표(모듈이 내는 Hook[], 가운데 때 이름)와, 그 표에서 이벤트·도구에 맞는 훅을 골라 돌리고 결과를 하나로 합치는 디스패처(이 파일).
+ * 훅 층. 추상은 둘이다: 에이전트를 모르는 neuron 훅 표(모듈이 내는 Hook[], 가운데 때 이름)와, 그 표에서 이벤트·도구에 맞는 훅을 골라 돌리고 결과를 하나로 합치는 디스패처(이 파일).
  * 어댑터는 세 갈래다. 에이전트: Claude는 표를 설정에 그대로 단다(hook-settings), Codex는 이벤트마다 고정 명령 하나로 디스패처를 부른다(agents-md).
  * 자리: 저장소 층에 달거나, 저장소 위에서 뜨는 세션을 위해 사용자 층에 옮겨 단다(hoist). 허락: Codex 사용자 층의 믿기 허락을 기록한다(hoist의 codexTrustEditOf).
  * 디스패처가 있는 까닭: Codex는 훅 명령 글마다 사람의 믿기 허락(해시)이 있어야 돌린다. 새 판이 훅을 더하거나 바꾸면 허락을 다시 받기 전까지 그 훅은 조용히 안 돈다
@@ -40,7 +40,7 @@ export function hookEndsOf(text: string): { code: number | null; out: string; er
 export type DispatchHook = { matcher?: string; command: string; async?: boolean; timeout?: number };
 export type DispatchTable = Record<string, DispatchHook[]>;
 
-/** 훅 설정(Claude 모양)을 dna 훅 표와 사람이 단 나머지로 가른다 */
+/** 훅 설정(Claude 모양)을 neuron 훅 표와 사람이 단 나머지로 가른다 */
 export function splitManaged(all: Readonly<Record<string, readonly HookEntry[]>>): { table: DispatchTable; rest: Record<string, HookEntry[]> } {
   const table: DispatchTable = {};
   const rest: Record<string, HookEntry[]> = {};
@@ -86,7 +86,7 @@ export function hookWavesOf(commands: readonly string[]): number[][] {
 }
 
 /**
- * 훅 명령 → 훅 이름(순수, 스스로 완결: 입구에 옮겨 싣는다). 재기에 싣는 이름이라 명령 글은 남기지 않고, dna가 세운 스크립트의 자리와 문만 본다:
+ * 훅 명령 → 훅 이름(순수, 스스로 완결: 입구에 옮겨 싣는다). 재기에 싣는 이름이라 명령 글은 남기지 않고, neuron이 세운 스크립트의 자리와 문만 본다:
  * `<자리 폴더>/<묶음>/<파일>.mjs|sh <문>`이면 `<묶음>.<문>`, `<자리 폴더>/<파일>.mjs <문>`이면 `<파일>.<문>`(문 앞의 `owned`·`sh -c` 같은 문은 건너 마지막 스크립트를 본다). 아니면 other.
  * 예: `.neuron/agent.mjs owned .neuron/docs/docs-hook.sh session-start` → docs.session-start, `.neuron/dna.mjs prepare --hook` → dna.prepare
  */

@@ -151,7 +151,7 @@ export type MemoryAdminKey = { work?: readonly NamedSpace[]; adds?: readonly str
 
 /**
  * 원천을 처음 세우는 포트(SourceAdmin)를 메모리 안에: 집(공간)과 그 맨 위 문서를 들고, 새 키는 키 자신의 권한 안에 들 때만 만든다(원천이 막는 것처럼).
- * 주문이 키 안에 드나는 dna의 키 모양 판단(keyShapeGaps)을 그대로 쓴다. 같은 계약 시험(admin.test.ts)을 기본 원천 어댑터와 함께 지킨다
+ * 주문이 키 안에 드나는 neuron의 키 모양 판단(keyShapeGaps)을 그대로 쓴다. 같은 계약 시험(admin.test.ts)을 기본 원천 어댑터와 함께 지킨다
  * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1
  */
 export function memoryAdmin(key: MemoryAdminKey = {}): SourceAdmin & { homes: ReadonlyMap<string, { name: string; top: { id: string; title: string; body: string }[] }> } {

@@ -141,7 +141,7 @@ export function sessionIdOf(env: Readonly<Record<string, string | undefined>>, t
  * 훅 기한: 훅을 돌리는 쪽(자리 입구의 훅 돌리기·Codex 디스패처·boot)이 훅마다 "이때 끊는다"(epoch ms)를 이 환경 변수로 준다.
  * 끊긴 훅은 끝 코드가 없어(null) 시작 훅 증거가 서지 않고, 자리는 세션을 띄우지 않는다. 그래서 훅 안에서 바깥(원천)을 기다리는 곳은 모두 이 기한 안에서만 기다리고,
  * 기한이 다 되면 기다리지 않고 받은 것(사본·"받지 못했어요")으로 끝까지 돈다. 기한이 없으면(하네스가 훅을 직접 돌린 때) 지금처럼 제 시간 넘김만 쓴다.
- * 2026-11-15 17:35~18:30Z: 원천 읽기가 느려(요청마다 10초 넘김 × 다시 묻기 셋, 차례로 여러 번) dna.prepare(60초)·session.start(15초)가 끊겨 dna 세션이 14번 못 떴다(전화 대화 3437c6bb31eabe2fbe7c)
+ * 2026-11-15 17:35~18:30Z: 원천 읽기가 느려(요청마다 10초 넘김 × 다시 묻기 셋, 차례로 여러 번) dna.prepare(60초)·session.start(15초)가 끊겨 neuron 세션이 14번 못 떴다(전화 대화 3437c6bb31eabe2fbe7c)
 
  * @intent principle:code.contain-failure@1
  */
@@ -178,7 +178,7 @@ export function hookWaitMs(maxMs: number, deadline: number | null, now: number):
 export const HOOK_BUDGET_ENV = "DNA_HOOK_BUDGET";
 /**
  * 먼저 혼자 도는 훅의 표시(Hook.first): 세우기가 명령 앞에 이 이름=1을 싣고, 훅을 함께 돌리는 디스패처가 명령 글에서 읽는다(hook-dispatch hookWavesOf, 시험이 이름을 맞댄다).
- * 명령 앞에 싣는 까닭: Claude 모양 훅 설정에는 훅마다 dna 칸을 더할 자리가 없고, 명령 글은 하네스가 그대로 돌려준다
+ * 명령 앞에 싣는 까닭: Claude 모양 훅 설정에는 훅마다 neuron 칸을 더할 자리가 없고, 명령 글은 하네스가 그대로 돌려준다
  */
 export const HOOK_FIRST_ENV = "DNA_HOOK_FIRST";
 /** 훅 선언이 시간 한도를 말하지 않았을 때의 한도(초): 세우기가 하네스 설정에 이 값을 적고, 돌리는 쪽도 같은 값을 쓴다 */

@@ -11,7 +11,7 @@ import { cloudSetupText, type Gzip64 } from "./cloud-boot";
 import type { HarnessScript } from "./script";
 import { type Header, type Requirement, requirementsAt } from "./requirement";
 
-/** 금고 이름: 모두가 같이 쓰는 dna 읽기 토큰(저장소 몫 원천 키의 이름은 원천 종류가 짓는다, SourceKind.keyName) */
+/** 금고 이름: 모두가 같이 쓰는 neuron 읽기 토큰(저장소 몫 원천 키의 이름은 원천 종류가 짓는다, SourceKind.keyName) */
 export const VAULT_NPM_READ: string | null = ORG.registry?.readVault ?? null;
 /** 꾸러미 파일을 내려받는 곳(npm 주소와 다른 호스트라 따로 열어야 한다, 2026-11-05 한 소비 저장소·2026-11-06 Codex) */
 export const NEURON_DOWNLOAD_HOST: string | null = ORG.registry?.downloadHost ?? null;

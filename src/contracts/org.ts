@@ -1,11 +1,11 @@
 /**
- * 계약: 조직 값(org). dna를 세운 조직마다 다른 값(꾸러미 레지스트리, dna 저장소, 새 판 받기 GitHub App, 전화망 받는 번호, 사람·역할 이름,
- * dna 집의 전역 문서 id, 재기 주소)의 정본은 데이터 파일 org.json 한 곳이다. 코드는 이 값을 읽기만 하고 조직 이름·주소를 모른다.
+ * 계약: 조직 값(org). neuron을 세운 조직마다 다른 값(꾸러미 레지스트리, neuron 저장소, 새 판 받기 GitHub App, 전화망 받는 번호, 사람·역할 이름,
+ * neuron 집의 전역 문서 id, 재기 주소)의 정본은 데이터 파일 org.json 한 곳이다. 코드는 이 값을 읽기만 하고 조직 이름·주소를 모른다.
  * 다른 조직(회사)은 꾸러미를 다시 굽지 않고 자기 조직 값을 준다: 환경 변수 DNA_ORG(파일 경로나 JSON 글)나 저장소의 .dna/org.json(apply가 DNA_ORG로 받은 값을 적는 사본).
  * 문(틀의 입구 runCli, src/frame.ts)이 그 값을 읽어 모양을 보고(domain/org-given) 전역 자리에 두면 여기가 그 값을 쓴다. 주지 않으면 입구가 준 기본값이다(우리 층은 org.json, docs/new-org.md).
  * 틀은 기본값 파일을 가져오지 않는다: 문이 입구가 준 기본값(entry.org)을 ORG_DEFAULT_SLOT에 둔다. 문이 고르기 전에 여기를 읽으면 멈춘다(값이 굳어 준 값을 버리지 않게).
  * 이식한 저장소의 선언에 적지 않는 까닭: 저장소마다 적으면 같은 값이 저장소 수만큼 퍼진다(principle:meta.one-source).
- * 빈 곳에 dna 집을 처음 세우는 것은 `dna home new`이고, 그 답의 home 칸을 자기 조직 값에 옮긴다.
+ * 빈 곳에 neuron 집을 처음 세우는 것은 `dna home new`이고, 그 답의 home 칸을 자기 조직 값에 옮긴다.
  * 허락: 조정 전화 대화 46bb7a577d098631af8f 차례 1(회사 구축 대비, "설정에 따라 다 가능한 구조로", 대화 bdb2daa4ed411845a1b4 차례 8)
  * @intent principle:meta.one-source@3 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
@@ -40,9 +40,9 @@ function unsetStop(): never {
 /** 준 값이 온 곳. 꾸러미 값이면 null: apply가 이것으로 .dna/org.json 사본을 만들지 가른다 */
 export const ORG_FROM: string | null = given ? given.from : null;
 
-/** dna 제안함: dna 집의 제안 받는 곳. 이식한 저장소는 전역 문서를 고치지 않고 여기에 제안한다(dna propose). dna 세션 시작 글이 열린 제안 수를 싣는다 */
+/** neuron 제안함: neuron 집의 제안 받는 곳. 이식한 저장소는 전역 문서를 고치지 않고 여기에 제안한다(neuron propose). neuron 세션 시작 글이 열린 제안 수를 싣는다 */
 export const NEURON_INBOX = ORG.home.proposals;
-/** dna 프로젝트 목록의 자리(기본 원천 DNA 공간의 "프로젝트", 2026-11-09 설계 119070d6 판 7): 목록 어댑터가 읽고, 저장소 키 모양(key-shape)이 읽기 권한을 준다 */
+/** neuron 프로젝트 목록의 자리(기본 원천 DNA 공간의 "프로젝트", 2026-11-09 설계 119070d6 판 7): 목록 어댑터가 읽고, 저장소 키 모양(key-shape)이 읽기 권한을 준다 */
 export const NEURON_PROJECT_LIST = ORG.home.projects;
-/** dna 제보함: 이식한 저장소가 dna 자체의 문제를 `dna feedback --to dna`로 넣는 곳. 저장소 키는 이 데이터베이스에 넣기(append)만 받는다(2026-11-06 결정: dna 자체의 문제는 dna 쪽에 올린다). 제보 명세(contracts/feedback)는 조직을 몰라서 여기 둔다 */
+/** neuron 제보함: 이식한 저장소가 neuron 자체의 문제를 `dna feedback --to dna`로 넣는 곳. 저장소 키는 이 데이터베이스에 넣기(append)만 받는다(2026-11-06 결정: neuron 자체의 문제는 neuron 쪽에 올린다). 제보 명세(contracts/feedback)는 조직을 몰라서 여기 둔다 */
 export const NEURON_FEEDBACK_INBOX = ORG.home.feedback;

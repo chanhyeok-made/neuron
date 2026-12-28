@@ -4,7 +4,7 @@
  * 기기 디스패처 줄을 두고, 자리 입구의 hooks gemini <Gemini 때>가 그 때를 Claude 모양 이름으로 옮겨(GEMINI_EVENT_OF) 이 자리의 gemini 훅 표(GEMINI_HOOKS_FILE)를 돌린다.
  *
  * Gemini CLI 0.71.1에서 확인한 것(2026-11-30, 꾸러미 @google/gemini-cli의 bundle/docs와, 가짜 Gemini API(GOOGLE_GEMINI_BASE_URL)에 붙여 gemini -p로 실제 돌린 것):
- * - 훅 자리: $GEMINI_CLI_HOME/.gemini/settings.json의 hooks가 실린다(돌려 봄). 자리(lattice)가 칸마다 GEMINI_CLI_HOME을 준다. dna는 그것만 읽고, 없으면 짐작하지 않고 올리지 않는다.
+ * - 훅 자리: $GEMINI_CLI_HOME/.gemini/settings.json의 hooks가 실린다(돌려 봄). 자리(lattice)가 칸마다 GEMINI_CLI_HOME을 준다. neuron은 그것만 읽고, 없으면 짐작하지 않고 올리지 않는다.
  *   일터의 .gemini/settings.json(프로젝트 훅)은 쓰지 않는다: Gemini가 프로젝트 훅을 지문으로 믿기를 따로 묻는다(문서).
  * - 손잡이 칸: type·command·timeout(ms, 기본 60000)만 쓴다. async 칸이 없어 기다리는 줄만 단다(비동기 훅은 자리 입구가 떼어 돌린다).
  * - 때(돌려 봄): SessionStart의 additionalContext가 모델에 닿는다(-p에서는 첫 말 앞에 <hook_context>로). BeforeAgent(사람 말)의 additionalContext도 닿는다.
@@ -27,7 +27,7 @@ import { PRODUCT } from "../../../frame";
 export const GEMINI_MATCHED_VERSION = "0.71.1";
 /** 세션 생성기가 gemini 실행 파일 경로를 밝혀 넘기는 환경 변수 */
 export const GEMINI_BIN_ENV = "DNA_GEMINI_BIN";
-/** Gemini 설정 뿌리(Gemini가 읽는 환경 변수, 그 아래 .gemini/): 자리(lattice)가 칸마다 준다. dna는 이것만 읽고, 없으면 짐작하지 않고 올리지 않는다 */
+/** Gemini 설정 뿌리(Gemini가 읽는 환경 변수, 그 아래 .gemini/): 자리(lattice)가 칸마다 준다. neuron은 이것만 읽고, 없으면 짐작하지 않고 올리지 않는다 */
 export const GEMINI_DIR_ENV = "GEMINI_CLI_HOME";
 /** 설정 뿌리 안의 사용자 설정: install-hooks가 hooks에 기기 디스패처 줄을, context.fileName에 자리 지시 글 경로를 둔다 */
 export const GEMINI_USER_SETTINGS = ".gemini/settings.json";
@@ -59,7 +59,7 @@ export function geminiTurnLogOf(_lines: readonly string[]): TurnLog | null {
 
 /**
  * 사용자 설정 context.fileName에 자리 지시 글 경로를 더한다(순수, 입구에 실린다): 사람이 둔 이름은 차례째 두고, 없으면 Gemini 기본(GEMINI.md)을 남긴다.
- * 옛 자리 폴더의 dna 지시 글 경로(.<폴더>/gemini-rules.md)는 걷는다. 모양이 글·글 목록이 아니면 null(고치지 않고 멈춘다)
+ * 옛 자리 폴더의 neuron 지시 글 경로(.<폴더>/gemini-rules.md)는 걷는다. 모양이 글·글 목록이 아니면 null(고치지 않고 멈춘다)
  */
 export function geminiFileNamesOf(had: unknown, rules: string): string[] | null {
   if (had !== undefined && typeof had !== "string" && !(Array.isArray(had) && had.every((x) => typeof x === "string"))) return null;

@@ -27,7 +27,7 @@ import { type CheckSeen, type Report, runChecks } from "./verify";
 import { type ContextBundle, emptyBundle } from "../domain/context-bundle";
 import { PLACE_DIR, PLACE_MARKER } from "../../contracts/place";
 
-export type PlanResult = { problems: string[]; /** 원천을 읽지 못해 아무것도 하지 않았다(키 없음·막힘, unreadable): 문이 실패시킨다 */ unread?: string[]; changes: Change[]; needs: Need[]; /** CI가 읽는 저장소 비밀 이름(dna secrets) */ secrets?: string[]; /** 커밋하지 않는 세션 자리(.gitignore에 둔 것): 예전에 커밋했으면 문이 git에서 뺀다 */ untrack?: string[] };
+export type PlanResult = { problems: string[]; /** 원천을 읽지 못해 아무것도 하지 않았다(키 없음·막힘, unreadable): 문이 실패시킨다 */ unread?: string[]; changes: Change[]; needs: Need[]; /** CI가 읽는 저장소 비밀 이름(neuron secrets) */ secrets?: string[]; /** 커밋하지 않는 세션 자리(.gitignore에 둔 것): 예전에 커밋했으면 문이 git에서 뺀다 */ untrack?: string[] };
 
 export function problemsOf(c: NeuronConfig, tools: readonly ToolSpec[], modules: readonly NeuronModule[] = MODULES): string[] {
   const base = configProblems(c, tools.map((t) => t.id));
@@ -40,7 +40,7 @@ export function problemsOf(c: NeuronConfig, tools: readonly ToolSpec[], modules:
  */
 export type EditScope = "all" | "commit" | "session" | "package";
 const inScope = (scope: EditScope) => (e: FileEdit) => scope === "all" || (scope === "package" ? !!e.packaged : (scope === "session") === (e.at === "session"));
-/** 돌고 있는 dna 판(dna 모듈이 꾸러미의 package.json을 받았을 때만): 만든 판 표시를 채우고 옛 판이 만든 파일을 가른다 */
+/** 돌고 있는 neuron 판(neuron 모듈이 꾸러미의 package.json을 받았을 때만): 만든 판 표시를 채우고 옛 판이 만든 파일을 가른다 */
 const runningVersion = (f: Facts): string | null => manifestVersion(f.bundled?.["package.json"] ?? null);
 const planOf = (c: NeuronConfig, p: Ports, f: Facts, scope: EditScope = "all", modules: readonly NeuronModule[] = MODULES) => { const { edits, needs, secrets, setup } = compose(c, f, modules); return { changes: planEdits(edits.filter(inScope(scope)), (path) => p.files.read(path), runningVersion(f)), untrack: [...new Set(edits.flatMap((e) => e.ignores ?? []))].sort(), needs, secrets, context: setup.context ?? emptyBundle(), made: { hooks: setup.hooks, pathRules: setup.pathRules.length, permissions: !!setup.permissions, workTool: !!workToolOf(c), phone: !!ORG.phone } }; };
 
@@ -56,7 +56,7 @@ export function overlaid(files: Ports["files"], changes: readonly Change[]): Por
 }
 
 /**
- * 쓰기를 붙잡는 파일(자리에 쓰지 않는다): 읽기는 붙잡은 글이 먼저, 없으면 밑 파일. dna 자리가 제 코드로 돈 prepare가 지을 글을 자리 밖 미리 보기로만 내려고 쓴다
+ * 쓰기를 붙잡는 파일(자리에 쓰지 않는다): 읽기는 붙잡은 글이 먼저, 없으면 밑 파일. neuron 자리가 제 코드로 돈 prepare가 지을 글을 자리 밖 미리 보기로만 내려고 쓴다
  * (소스로 지은 입구가 세션에서 돌면 commit unknown을 낸다, 2026-11-21 monitor deploy/dna-copies-stale 대화 954825ce2c0e625807ed)
  */
 export function captured(files: Ports["files"]): { files: Ports["files"]; written: ReadonlyMap<string, string | null> } {
@@ -73,7 +73,7 @@ export function captured(files: Ports["files"]): { files: Ports["files"]; writte
   };
 }
 
-/** scope: 문이 정한다. dna 자리가 제 코드로 돌면 commit(세울 때 만드는 파일은 받은 꾸러미로 짓는 prepare 몫, cli.ts) */
+/** scope: 문이 정한다. neuron 자리가 제 코드로 돌면 commit(세울 때 만드는 파일은 받은 꾸러미로 짓는 prepare 몫, cli.ts) */
 export async function planProject(c: NeuronConfig, p: Ports, tools: readonly ToolSpec[] = [], scope: EditScope = "all"): Promise<PlanResult & { facts?: Facts; context?: ContextBundle; made?: CheckSeen["made"] }> {
   const problems = problemsOf(c, tools);
   if (problems.length) return { problems, changes: [], needs: [] };
@@ -196,7 +196,7 @@ const noteModule = (section: Section): NeuronModule => ({ id: "dna-dropped", ena
 /** above: 세션 폴더가 이 자리 위에 있으면 자리에서 세션 폴더까지의 상대 경로(세션 설정 6층이 준다, facts.above) */
 /**
  * 세울 때 만드는 파일 하나의 지금 글(쓰지 않는다): prepare와 같은 사실·같은 조립에서. 그 파일을 세우지 않는 선언이면 null.
- * dna install-hooks가 일터의 입구 파일을 실행하지 않고 같은 글을 일터 밖에서 돌리려고 쓴다
+ * neuron install-hooks가 일터의 입구 파일을 실행하지 않고 같은 글을 일터 밖에서 돌리려고 쓴다
  */
 export async function sessionFileTexts(c: NeuronConfig, p: Ports, paths: readonly string[], harness?: Harness, tools: readonly ToolSpec[] = [], hookSuppliers?: HookSuppliers): Promise<Record<string, string | null>> {
   const facts = { ...(await gatherFacts(c, p, MODULES, tools, "session")), ...(harness ? { harness } : {}), hookSuppliers };

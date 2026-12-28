@@ -1,5 +1,5 @@
 /**
- * 저장소의 검사 바닥 가르기(순수, dna repos): 선언 글이나 floor.json 글 → 있음·없음·모름, 그리고 사람이 읽는 표.
+ * 저장소의 검사 바닥 가르기(순수, neuron repos): 선언 글이나 floor.json 글 → 있음·없음·모름, 그리고 사람이 읽는 표.
  * 읽기(어느 저장소의 어느 파일)는 쓰임새(use-cases/repos)가 하고, 여기는 받은 글만 가른다.
  * 부탁: 조정 전화 대화 baf58cc13ed2699fddc3 차례 1(2026-11-21)
  * @intent principle:meta.check-over-memory@2 principle:data.fail-loudly@1 principle:code.pure-largest@1
@@ -9,12 +9,12 @@ import { FLOOR_FILE } from "../../floor/contract";
 import { declaredKeys } from "./declaration-keys";
 import { PRODUCT } from "../../contracts/neuron-package";
 
-/** dna를 쓰지 않는 저장소의 검사 바닥 선언(이름의 정본은 검사 바닥 계약) */
+/** neuron을 쓰지 않는 저장소의 검사 바닥 선언(이름의 정본은 검사 바닥 계약) */
 export const FLOOR_JSON = FLOOR_FILE;
 
 /**
  * 저장소 하나의 검사 바닥: declared 선언에 있음(checks: 검사 id들, 글로 못 따라가면 null과 까닭) · missing 선언은 있는데 floor 칸이 없음 ·
- * no-declaration dna 선언 파일도 floor.json도 뿌리에 없음 · unknown 선언 글로 가를 수 없음 · unread 저장소나 파일을 못 읽음
+ * no-declaration neuron 선언 파일도 floor.json도 뿌리에 없음 · unknown 선언 글로 가를 수 없음 · unread 저장소나 파일을 못 읽음
  */
 export type RepoFloor =
   | { kind: "declared"; file: string; checks: string[] | null; why?: string }

@@ -1,5 +1,5 @@
 /**
- * dna 집의 부분(순수): 빈 곳에 dna 집을 세울 때 만드는 문서와 그 칸. 조직 값 home(contracts/org)의 칸마다 하나이고,
+ * neuron 집의 부분(순수): 빈 곳에 neuron 집을 세울 때 만드는 문서와 그 칸. 조직 값 home(contracts/org)의 칸마다 하나이고,
  * 칸 정의는 그 부분을 읽는 쪽과 같은 정의(의도·제안함·제보·제품 표·프로젝트 목록)를 쓴다(principle:meta.one-source).
  * 원천을 모른다: 어디에 어떻게 두는지는 세우기 포트(SourceAdmin)와 원천 포트의 칸 더하기가 맡는다
  * @intent principle:meta.one-source@3 rule:dna.abstract-first@1

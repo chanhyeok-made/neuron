@@ -1,7 +1,7 @@
 /**
  * 프로젝트 DB 포트(SourceStore)를 원천 종류와 상관없이 하나로(7c, 설계 9611e4f1): 프로젝트 DB는 집의 .dna 데이터베이스(칸: 종류·이름)이고, 부분 하나가 그 행이면서 그 자체로 데이터베이스다(행 하나가 하위 페이지).
  * 프로젝트 id는 .dna의 자리다. 읽기는 원천 읽기 포트(DocSource), 만들기·칸·행 쓰기는 부분 쓰기 포트(PartWrites)이고, 원천 종류마다 PartWrites 어댑터 하나만 둔다.
- * 2026-11-19에 기본 원천 어댑터에서 옮겼다: 칸 이름·선택지는 dna 말이고 원천 말이 아니다
+ * 2026-11-19에 기본 원천 어댑터에서 옮겼다: 칸 이름·선택지는 neuron 말이고 원천 말이 아니다
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:code.one-implementation@1
  */
 // 순수 칸 모양은 계약(contracts/source)에서 바로 읽는다: domain/source-schema는 조직 값(부분 표)을 읽어, 틀의 문(src/frame.ts)이 이 파일을 내면 문이 조직 값을 고르기 전에 읽게 된다
@@ -31,7 +31,7 @@ export const PART_LABELS: Readonly<Record<PartId, string>> = { rules: "규칙", 
  * 프로젝트 DB의 칸: 종류(무슨 부분), 이름(사본 이름, 프로젝트 안에서 겹치지 않는다).
  * 필수로 두지 않는다: 기본 원천은 행이 있는 문서에 필수 칸을 두면 빈 행 때문에 막는다(2026-11-09 한 소비 저장소 #1593 field_conflict). 빈 행은 parts()가 loose로 알린다
  */
-/** 작업 기록 행의 칸: 할 일 줄(작업 캘린더의 start_work·finish_work)을 쓰나. 비면 dna 기본값(WORKLOG_TASKS_DEFAULT) */
+/** 작업 기록 행의 칸: 할 일 줄(작업 캘린더의 start_work·finish_work)을 쓰나. 비면 neuron 기본값(WORKLOG_TASKS_DEFAULT) */
 export const TASKS_FIELD = { name: "할 일 줄", on: "씀", off: "안 씀" } as const;
 /** 부분 행의 칸: 이 프로젝트에서 그 필수 부분을 뺀 까닭과 허락 글(비면 빼지 않았다, FoundPart.waived) */
 export const WAIVED_FIELD = "뺀 까닭";

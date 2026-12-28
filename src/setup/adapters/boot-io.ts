@@ -1,4 +1,4 @@
-/** dna boot의 바깥(이 기기의 파일·프로세스): 자식은 입력을 닫고 말은 stderr로, 진짜 디스패처에는 훅 입력을 그대로 넘긴다 */
+/** neuron boot의 바깥(이 기기의 파일·프로세스): 자식은 입력을 닫고 말은 stderr로, 진짜 디스패처에는 훅 입력을 그대로 넘긴다 */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

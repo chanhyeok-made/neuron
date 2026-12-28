@@ -1,6 +1,6 @@
 /**
  * 선반 스킬을 하네스의 스킬 폴더에 두기(순수): 어느 폴더인지는 하네스 어댑터가 넘기고(Claude .claude/skills, Codex .agents/skills), 두는 법은 여기 한 곳이다.
- * 둔 폴더마다 표 파일(SHELF_MARK)을 함께 둬서 dna가 둔 것과 저장소가 커밋한 스킬을 가른다:
+ * 둔 폴더마다 표 파일(SHELF_MARK)을 함께 둬서 neuron이 둔 것과 저장소가 커밋한 스킬을 가른다:
  * - 선언에서 빠진 스킬: 표가 있는 폴더만 지운다(저장소 것은 건드리지 않는다)
  * - 저장소에 같은 이름의 스킬이 있으면(표 없는 폴더) 덮지 않고 막는다(principle:data.fail-loudly): 어느 쪽이 정본인지 사람이 아닌 주인이 정한다
  * 세울 때만 만들고(커밋하지 않는다) .gitignore에 그 폴더를 둔다
@@ -11,7 +11,7 @@ import type { FileEdit } from "./edit";
 import type { Need } from "./module";
 import { PRODUCT } from "../../contracts/neuron-package";
 
-/** dna가 둔 스킬 폴더의 표(이 파일이 있는 폴더만 dna 몫이다) */
+/** neuron이 둔 스킬 폴더의 표(이 파일이 있는 폴더만 neuron 몫이다) */
 export const SHELF_MARK = ".dna-shelf";
 
 export const shelfMark = (name: string, rev: number) => `${PRODUCT} 스킬 선반의 ${name} · 판 ${rev}을 세울 때 둔 폴더예요. 손으로 고치지 않아요: 선반(${PRODUCT} 꾸러미 skills/${name})에서 고쳐요\n`;

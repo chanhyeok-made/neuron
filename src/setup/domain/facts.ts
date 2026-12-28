@@ -34,15 +34,15 @@ export type Facts = {
   instructions?: readonly string[];
   /** 저장소 폴더 아래 파일 경로(wants.dirs마다) */
   listed?: Readonly<Record<string, readonly string[]>>;
-  /** dna 꾸러미에 함께 실린 파일(꾸러미 루트 기준 경로 → 글, 없으면 null): dna가 주인인 전역 문서의 사본처럼 키 없이도 쓰는 것 */
+  /** neuron 꾸러미에 함께 실린 파일(꾸러미 루트 기준 경로 → 글, 없으면 null): neuron이 주인인 전역 문서의 사본처럼 키 없이도 쓰는 것 */
   bundled?: Readonly<Record<string, string | null>>;
-  /** dna 꾸러미 폴더 아래 파일 경로(wants.bundledDirs마다, 꾸러미 루트 기준). 그 파일의 글은 bundled에 함께 있다 */
+  /** neuron 꾸러미 폴더 아래 파일 경로(wants.bundledDirs마다, 꾸러미 루트 기준). 그 파일의 글은 bundled에 함께 있다 */
   bundledListed?: Readonly<Record<string, readonly string[]>>;
   /** 바깥 파일(주소 → 글, 받지 못했으면 null) */
   remote: Readonly<Record<string, string | null>>;
   /** 비밀 환경 변수가 있나(값은 모른다) */
   secrets: Readonly<Record<string, boolean>>;
-  /** dna에 있는 플랫폼 도구(조립 지점이 넘긴 값) */
+  /** neuron에 있는 플랫폼 도구(조립 지점이 넘긴 값) */
   tools: readonly ToolSpec[];
   /** 원천 키가 끝나기까지 남은 날(키 비밀 이름마다, 끝나지 않으면 null). 키를 읽지 못했거나 비밀이 없으면 없다 */
   keys?: Readonly<Record<string, number | null>>;

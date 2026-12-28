@@ -98,7 +98,7 @@ export { CLAUDE_EVENTS, CLAUDE_HOOK_EVENTS, factsOfClaudeShape, hookDeadlineEnvO
  */
 export type CliEntry = { readonly org: unknown; readonly assembly: () => Promise<Assembly>; readonly copies?: URL };
 
-/** 선언 파일의 문을 짓는다: 선언을 dna가 쓰는 모양으로(원천은 그 조립의 종류 표로 푼다). 이름에 제품 이름을 넣지 않는다(이름을 바꿔도 선언이 그대로) */
+/** 선언 파일의 문을 짓는다: 선언을 neuron이 쓰는 모양으로(원천은 그 조립의 종류 표로 푼다). 이름에 제품 이름을 넣지 않는다(이름을 바꿔도 선언이 그대로) */
 export const defineConfigWith = (a: Pick<Assembly, "sources">) => {
   const kinds = setupSourceLookups(a.sources).SOURCE_KINDS;
   return (c: NeuronDeclaration): NeuronConfig => declarationOf(c, kinds);

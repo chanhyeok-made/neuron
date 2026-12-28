@@ -1,5 +1,5 @@
 /**
- * 클라우드 세우기: 설정 스크립트는 비밀 없이 씨앗과 hoist가 달 것과 같은 사용자 설정 훅만 두고, 첫 훅에서 씨앗이 레지스트리의 dna boot를 불러 자리마다 prepare → install-hooks를 돌린 뒤 진짜 디스패처에 넘긴다
+ * 클라우드 세우기: 설정 스크립트는 비밀 없이 씨앗과 hoist가 달 것과 같은 사용자 설정 훅만 두고, 첫 훅에서 씨앗이 레지스트리의 neuron boot를 불러 자리마다 prepare → install-hooks를 돌린 뒤 진짜 디스패처에 넘긴다
  * @guards src/setup/domain/cloud-boot.ts src/setup/use-cases/cloud-boot.ts
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -18,7 +18,7 @@ import { ORG } from "../../contracts/org";
 import { HARNESS_SCRIPTS } from "../../__fixtures__/example-assembly";
 import { NEURON_REGISTRY } from "./update";
 
-/** 시험 조립의 dna 입구(가짜 npm이 레지스트리 대신 부른다): 꾸러미의 입구(bin/neuron.mjs)와 같이 틀의 문만 부른다 */
+/** 시험 조립의 neuron 입구(가짜 npm이 레지스트리 대신 부른다): 꾸러미의 입구(bin/neuron.mjs)와 같이 틀의 문만 부른다 */
 const NEURON_ENTRY = fileURLToPath(new URL("../../__fixtures__/example-bin.mjs", import.meta.url));
 
 /** 빈 기기 하나: 홈·하네스 설정 폴더·자리들을 담은 세션 폴더 */
@@ -36,7 +36,7 @@ function machine() {
     writeFileSync(join(p, ".neuron/neuron.mjs"), `import { appendFileSync, writeFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(log)}, ${JSON.stringify(name)} + " prepare\\n");\n${prepareFails ? "process.exit(3);" : `writeFileSync(".neuron/agent.mjs", ${JSON.stringify(agent)});`}\n`);
   };
   const hook = (event: string, bg = false, e: Record<string, string | undefined> = env) => spawnSync("node", [join(home, ".dna", "dispatch.mjs"), "claude-code", event, ...(bg ? ["async"] : [])], { env: e, input: JSON.stringify({ cwd: dir }), encoding: "utf8" });
-  /** 레지스트리 대신 가짜 npm: 받은 인자를 적고, `-- dna …`는 이 저장소의 dna로 돌린다(fails면 레지스트리를 못 부른 것처럼 끝난다) */
+  /** 레지스트리 대신 가짜 npm: 받은 인자를 적고, `-- neuron …`는 이 저장소의 neuron으로 돌린다(fails면 레지스트리를 못 부른 것처럼 끝난다) */
   const fakeNpm = (fails = false) => {
     const bin = join(w, "bin");
     mkdirSync(bin, { recursive: true });

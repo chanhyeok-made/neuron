@@ -8,7 +8,7 @@
 export type WorklogTool = {
   /** 훅 묶음을 받는 곳(선언의 worklog.origin이 없을 때): 그 아래 agent/<파일> */
   readonly origin: string;
-  /** 묶음이 깔리는 dna 자리(저장소 안 경로) */
+  /** 묶음이 깔리는 neuron 자리(저장소 안 경로) */
   readonly packDir: string;
   /** 묶음의 파일 이름(늘 받는 것)과 그중 훅 표(hooks.json 모양, Claude Code 훅) */
   readonly packFiles: readonly string[];

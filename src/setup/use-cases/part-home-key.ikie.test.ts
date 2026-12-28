@@ -1,5 +1,5 @@
 /**
- * 집(제안함이 집의 부분인 dna 집, `dna home new`가 세운 모양)에서 ikie 키가 처음부터 끝까지 맞는다:
+ * 집(제안함이 집의 부분인 neuron 집, `dna home new`가 세운 모양)에서 ikie 키가 처음부터 끝까지 맞는다:
  * 키 주문 몸(설정 키·프로젝트 키·선 프로젝트 키)이 제안함 문서에 넣기만(ikie 덧붙이기, 쓰기가 아니다) 싣고, 그 몸으로 받은 키로 makeHome의 제안함 검사와 check의 키 모양(keyShapeGaps)이 통과한다.
  * 문서인지 캘린더인지는 제안함 표의 ikie 줄과 ikie 키 어댑터만 안다(조정 전화 대화 46bb7a577d098631af8f 차례 29)
  * @intent rule:dna.one-click@3 principle:code.same-check@1 rule:dna.abstract-first@1

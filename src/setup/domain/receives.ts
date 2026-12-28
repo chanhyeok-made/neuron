@@ -1,6 +1,6 @@
 /**
  * 받는 선반(순수, 한 곳): 프로젝트 목록 행의 칸 "받는 선반"이 그 프로젝트가 받는 선반과 깊이다. 받는 표는 이 칸 하나이고(정본 하나), 모든 프로젝트 키가 이미 목록을 읽어
- * 아무것도 받지 않는 프로젝트는 키를 다시 받지 않는다. 칸은 목록 주인(dna)이 고치고 받는 쪽은 제 칸을 고치지 못한다(스스로 넓히지 않게, "받는 문서"와 같다).
+ * 아무것도 받지 않는 프로젝트는 키를 다시 받지 않는다. 칸은 목록 주인(neuron)이 고치고 받는 쪽은 제 칸을 고치지 못한다(스스로 넓히지 않게, "받는 문서"와 같다).
  * 칸 글은 줄마다 `<선반 행 id>:<깊이>[; 번호=<16자리>][; 태그=<적용 조건>, …][; 왜=<글>]`이다. 모르는 깊이·칸·모양이 하나라도 있으면 짐작하지 않고 실패한다.
  * 항목(의도·메모리 행)마다 맞는 줄 가운데 가장 좁은 줄(번호 2 + 태그 1)의 깊이로 싣는다. 같은 좁기의 줄이 다른 깊이를 주면 막는다.
  * 같은 칸의 `빼기:<의도 id>[; 번호=<16자리>]; 왜=<글>` 줄은 빼기다: 그 조직 규칙을 이 프로젝트(번호를 주면 그 세션)의 지시 글에서 판을 올리지 않고 뺀다. 까닭은 꼭 적고, 메타 원칙은 빼지 못한다
@@ -163,7 +163,7 @@ export const receivesText = (rs: readonly Receive[]): string =>
   rs.map((r) => [`${r.shelf}:${r.depth}`, ...(r.number ? [`${KEYS.number}=${r.number}`] : []), ...(r.tags?.length ? [`${KEYS.tags}=${r.tags.join(", ")}`] : []), ...(r.why ? [`${KEYS.why}=${r.why}`] : [])].join("; ")).join("\n");
 
 /**
- * 칸 바꾸기(순수, dna receive): 받는 쪽이 제 칸을 고치면 원천에 묻기 전에 실패한다. 줄의 선반은 목록에서 종류가 선반인 행이어야 한다(메타·전역 원칙·남의 프로젝트는 줄로 닿지 않는다).
+ * 칸 바꾸기(순수, neuron receive): 받는 쪽이 제 칸을 고치면 원천에 묻기 전에 실패한다. 줄의 선반은 목록에서 종류가 선반인 행이어야 한다(메타·전역 원칙·남의 프로젝트는 줄로 닿지 않는다).
  * 묶음 줄은 목록의 묶음 행만 가리킨다. 고치는 행이 묶음이면(bundles에 있다) 묶음 안 규칙(묶음 줄·번호 없음, bundleOf)을 지킨다.
  * 준 줄로 칸을 통째로 바꾼다(빈 목록이면 비운다)
  */
@@ -234,7 +234,7 @@ export function receivedHomes(self: ProjectRecord, all: readonly ProjectRecord[]
   return { ok: true, homes };
 }
 
-/** 바라는 것에 받는 선반 읽기를 더한다(순수): 몸에 이미 있는 문서(받는 문서·dna 몫 자리)를 다시 주면 어느 동작이 맞는지 몰라 실패한다 */
+/** 바라는 것에 받는 선반 읽기를 더한다(순수): 몸에 이미 있는 문서(받는 문서·neuron 몫 자리)를 다시 주면 어느 동작이 맞는지 몰라 실패한다 */
 export function withShelfReads(wants: readonly KeyWant[], homes: readonly string[]): { ok: true; wants: KeyWant[] } | { ok: false; error: string } {
   const clash = homes.filter((h) => wants.some((w) => w.doc && w.ref === h));
   if (clash.length) return { ok: false, error: `받는 선반의 .dna ${clash.join(", ")}는 키 몸에 이미 있어요("받는 문서"나 ${PRODUCT} 몫 자리): 한쪽에서 빼요` };

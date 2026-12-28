@@ -177,7 +177,7 @@ describe("원본 둘이 한 대상의 폴더를 나눠 넣기", { timeout: 60_00
       "Source-Commit: base B", "Source-Tree: base <트리>", "Source-Paths: base .",
       "Source-Commit: dna B", "Source-Tree: dna <트리>", "Source-Paths: dna dna",
     ]);
-    // dna의 Source-Tree는 맨 위 dna 항목 하나만 담은 트리다
+    // neuron의 Source-Tree는 맨 위 neuron 항목 하나만 담은 트리다
     const neuronLine = t.tail().find(([k, v]) => k === "Source-Tree" && v.startsWith("dna "))![1].split(" ")[1]!;
     expect(execFileSync("git", ["--git-dir", t.target, "mktree"], { input: `040000 tree ${neuronTree}\tdna\n`, encoding: "utf8" }).trim()).toBe(neuronLine);
     // 내 길이 같으면 넣지 않는다(원본 커밋이 바뀌어도)

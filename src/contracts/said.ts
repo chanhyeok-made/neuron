@@ -4,13 +4,13 @@ import { PRODUCT } from "./neuron-package";
  * 판정의 정본은 그 사람 글이 있는 대화 안의 글 하나다(refs에 `said:<대화>#<차례>`): 원천을 바꾼 판정(의도·제안·넘김)만 거기 쓰고, "규칙 아님"은 사람에게 알림이 가지 않게
  * 대화에 쓰지 않고 이 기기의 판정 파일과 재기 이벤트(said.settled)에만 남긴다(조정 2026-11-14, 전화 대화 e5f21f218b536416a43c 차례 11).
  * 원 대화 밖으로 받은 서버 인용은 --said-via로 전달 글을 고른다. 원문 refs를 유지하고 판정 글은 전달 대화에 남긴다.
- * 장부 DB를 두지 않은 까닭: 이식한 저장소 키는 dna 몫으로 제보함 넣기·목록 읽기만 가져(setup/domain/key-shape.ts) 새 DB를 쓰지도 읽지도 못한다(같은 대화 차례 9).
+ * 장부 DB를 두지 않은 까닭: 이식한 저장소 키는 neuron 몫으로 제보함 넣기·목록 읽기만 가져(setup/domain/key-shape.ts) 새 DB를 쓰지도 읽지도 못한다(같은 대화 차례 9).
  * "이 말이 원칙인가"는 딱 갈리지 않아 막는 검사로 두지 않는다. 낱말 거르기(SAID_CUES)는 알릴 후보를 좁히기만 하고, 딱 갈리는 것은 "후보에 판정이 있나" 하나다.
  * 함수는 스스로 완결되어 있다(인자·내장과 같은 파일의 이름만 부른다): 에이전트 입구(.dna/agent.mjs)의 끝 훅에 글로 옮겨 싣는다
  * @intent principle:meta.check-over-memory@2 principle:meta.one-source@3 principle:meta.measure@3 principle:code.decisive-checks@1
  */
 
-/** 판정 글의 refs 머리말: `said:<대화>#<차례>`. 전화망은 뜻을 모르고 그대로 넘긴다(dna가 정한 약속, 전화망 주인에게 알림) */
+/** 판정 글의 refs 머리말: `said:<대화>#<차례>`. 전화망은 뜻을 모르고 그대로 넘긴다(neuron이 정한 약속, 전화망 주인에게 알림) */
 export const SAID_PREFIX = "said:";
 /** 사람 글 하나를 가리키는 모양(전화 대화 id 20자리와 차례). 재기 이벤트의 칸 모양과 같다 */
 export const SAID_REF = "^[A-Za-z0-9]{20}#[1-9][0-9]{0,6}$";
@@ -26,7 +26,7 @@ export type SaidFound = (typeof SAID_FOUND)[number];
  */
 export const SAID_CUES = "원칙|규칙|역할|정책|항상|언제나|매번|늘\\s|앞으로|무조건|반드시|절대|꼭\\s|하지\\s?마|하지\\s?말|말고|지\\s?않[게도]|해야|하도록|되도록|챙기|챙겨|지켜|지키|고려|기억해|명심|트레이드오프";
 /**
- * 판정 파일(이 기기의 dna 자리 ~/.dna 또는 DNA_HOME 아래, 임시 폴더가 아니다: 재부팅으로 지워지지 않게): 대화마다 정한 차례와 알린 차례(<대화>.json),
+ * 판정 파일(이 기기의 neuron 자리 ~/.dna 또는 DNA_HOME 아래, 임시 폴더가 아니다: 재부팅으로 지워지지 않게): 대화마다 정한 차례와 알린 차례(<대화>.json),
  * 그리고 이 기기가 끝 훅으로 사람 말을 보기 시작한 때(SAID_SINCE_FILE). 끝 훅이 같은 글을 두 번 알리지 않고, "규칙 아님"도 다시 묻지 않게
  */
 export const SAID_DIR = "said";
@@ -89,7 +89,7 @@ export function saidToNudge(open: readonly SaidMessage[], local: SaidLocal): num
   return open.map((m) => m.seq).filter((s) => !nudged.has(s));
 }
 
-/** 끝 훅의 한 줄(순수): 어느 차례를 어떻게 정하나. cli는 이 자리의 dna 명령(`npx dna`, `node .dna/dna.mjs`) */
+/** 끝 훅의 한 줄(순수): 어느 차례를 어떻게 정하나. cli는 이 자리의 neuron 명령(`npx dna`, `node .dna/dna.mjs`) */
 export function saidNudgeText(conv: string, seqs: readonly number[], cli: string): string {
   const one = `${conv}#${seqs[0]}`;
   return `이 대화의 사람 글 차례 ${seqs.join("·")}이 원칙·역할·규칙으로 읽힐 수 있어요. 차례마다 하나로 정해요: 넣으면 \`${cli} intent add|edit … --said ${one}\`, 제안은 \`${cli} propose … --said ${one}\`, 남의 층이면 주인에게 넘기고 \`${cli} said ${one} --handed <넘긴 대화>\`, 아니면 \`${cli} said ${one} --not-rule --why "<까닭>"\`(사람에게 알림이 가지 않아요).`;

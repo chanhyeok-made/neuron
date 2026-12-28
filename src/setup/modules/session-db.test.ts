@@ -311,7 +311,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
     p.on("close", (code) => done({ code: code ?? 1, out, err, ms: Date.now() - began }));
   });
   const ctxOf = (r: { out: string }) => JSON.parse(r.out).hookSpecificOutput.additionalContext as string;
-  // dna 명령의 원천 사본과 같은 자리(주소·키마다)
+  // neuron 명령의 원천 사본과 같은 자리(주소·키마다)
   const place = (home = join(dir, "home")) => join(home, SNAPSHOT_DIR, snapshotScope(origin, "k"));
   const copyAt = (home?: string) => (JSON.parse(readFileSync(join(place(home), memoryCopyName(DB)), "utf8")) as { at: number }).at;
   // 사본을 기대는 시험은 제 기기 자리(DNA_HOME)에 먼저 받아 둔다: 앞 시험이 둔 사본이나 앞 시험이 떼어 낸 자식에 기대지 않는다
@@ -352,11 +352,11 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
   });
   it("원천이 느리면 쪽이 몇이든 기한까지만 기다리고, 사본을 언제 것인지 밝혀 싣고, 부름마다 걸린 때를 글과 막힘 기록에 남긴다", async () => {
     const home = await ownCopy("home-slow");
-    st.delay = 700;
+    st.delay = 800;
     const r = await run(["start"], { ...deadline(), DNA_HOME: home });
     st.delay = 0;
     const ctx = ctxOf(r);
-    // 다섯 쪽을 다 기다리면 3.5초 넘게 걸린다: 기한(2초)에서 멈춘다
+    // 다섯 쪽을 다 기다리면 4초가 걸린다: 기한(2초)에서 멈춘다. 셋째 쪽은 1.6~2.4초라 기한이 그 가운데다(바쁜 기계에서도 셋째에서 끊긴다)
     expect([r.code, r.ms < 3_500]).toEqual([0, true]);
     expect(ctx).toContain("- 사실 8");
     expect(ctx).toMatch(/이 기기의 사본\(\d+초 전에 받은 것\)을 실었어요/);
@@ -790,7 +790,7 @@ describe("메모리 검사(check)", () => {
   it("문서면 옮기는 명령을 run으로 단다(apply가 돌린다), 칸이 다르면 알리고, 맞으면 조용하다", () => {
     expect(memoryNeeds(DB, facts({ revision: 1, body: "- 사실" }))).toEqual([expect.objectContaining({ run: MIGRATE_COMMAND })]);
     expect(memoryNeeds(DB, facts({ revision: 1, body: "", fields: [{ name: "날짜", type: "text" } as never], rows: [] })).map((n) => n.say)).toEqual([expect.stringContaining("date"), expect.stringContaining("상태"), expect.stringContaining("created_time"), expect.stringContaining("종류"), expect.stringContaining("묶는 것")]);
-    // 새 판이 더한 칸(종류·묶는 것)이 없는 옛 메모리: 모든 부분과 같은 길(dna fields)이 더한다(run)
+    // 새 판이 더한 칸(종류·묶는 것)이 없는 옛 메모리: 모든 부분과 같은 길(neuron fields)이 더한다(run)
     expect(memoryNeeds(DB, facts({ revision: 1, body: "", fields: [{ name: "날짜", type: "date" }, { name: "상태", type: "select", options: ["쓰는 중", "대체됨"] }, { name: "생성시각", type: "created_time" }] as never, rows: [] })).every((n) => n.run === FIELDS_COMMAND)).toBe(true);
     const ok = { revision: 1, body: "소개", fields: [{ name: "날짜", type: "date" }, { name: "상태", type: "select", options: ["쓰는 중", "대체됨"] }, { name: "생성시각", type: "created_time" }, { name: "종류", type: "select", options: ["사실", "묶음"] }, { name: "묶는 것", type: "relation" }] as never, rows: [{ id: "a", title: "사실", body: "", revision: 1, values: { 상태: "쓰는 중" } }] };
     expect(memoryNeeds(DB, facts(ok))).toEqual([]);

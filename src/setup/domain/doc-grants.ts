@@ -1,10 +1,10 @@
 /**
  * 받는 문서(순수, 한 곳): 프로젝트 목록 행의 칸 "받는 문서"가 그 프로젝트의 원천 키 몸에 더할 남의 문서와 동작, 그리고 키 모양 밖의 자리 권한 선언이다.
- * 남의 공간 문서(예: 인프라 주인의 선 문서)를 손으로 만든 키가 아니라 선언에서 받게: 키를 다시 받아도 빠지지 않는다. 칸은 목록 주인(dna)이 고치고,
- * 읽는 쪽은 제 칸을 고치지 못한다(스스로 넓히지 않게). 넓히는 것은 키 요청이라 사람 허락 카드를 거친다. 칸을 바꾸면 dna의 바뀐 기록에 행 하나가 남는다(use-cases/rules changeGrants).
+ * 남의 공간 문서(예: 인프라 주인의 선 문서)를 손으로 만든 키가 아니라 선언에서 받게: 키를 다시 받아도 빠지지 않는다. 칸은 목록 주인(neuron)이 고치고,
+ * 읽는 쪽은 제 칸을 고치지 못한다(스스로 넓히지 않게). 넓히는 것은 키 요청이라 사람 허락 카드를 거친다. 칸을 바꾸면 neuron의 바뀐 기록에 행 하나가 남는다(use-cases/rules changeGrants).
  * 칸 글은 줄마다 `<문서 id>:<동작>`(쉼표·빈칸으로 여럿도), 또는 `<자리 id>:<동작>; 자리=캘린더|공간; 왜=<까닭>; 허락=<대화 id>#<차례>` 한 줄이다.
  * 자리 id가 없는 키 몫 둘은 머리에 말을 쓴다: `공간 만들기:<동작>`(새 공간 만들기, 동작은 만든 공간에 줄 상한), `만든 공간:read-docs`(같은 주인의 다른 키가 만든 공간 전부의 글 읽기).
- * 자리 줄은 키 모양(제품 공간·작업 캘린더·dna 몫 자리) 밖의 권한을 남기는 선언이라 까닭과 허락 없이는 받지 않는다. 문서 줄에도 왜·허락을 달 수 있다.
+ * 자리 줄은 키 모양(제품 공간·작업 캘린더·neuron 몫 자리) 밖의 권한을 남기는 선언이라 까닭과 허락 없이는 받지 않는다. 문서 줄에도 왜·허락을 달 수 있다.
  * 모르는 동작·자리·칸·모양·겹친 자리가 하나라도 있으면 짐작하지 않고 실패한다.
  * 2026-11-16: 비서가 인프라 주인의 문서 둘(선 문서 읽기, 비서 기록 덧붙이기)을 받아야 하는데 설정 키가 낸 키는 넓힐 수 없었다(대화 946d3032886257b3a9fd 차례 7)
  * 2026-11-22: 공간 만들기·만든 공간 읽기도 조정 키가 남기기로 한 것이라 같은 칸에 더했다(전화 대화 962b7670eada60672068 차례 33)
@@ -94,9 +94,9 @@ export function changedGrants(callerId: string | undefined, target: ProjectRecor
   return { ok: true, grants: g.grants, same: grantsText(g.grants) === grantsText(target.grants ?? []) };
 }
 
-/** 목록 칸의 동작 → 키 권한(dna 말). 쓰기는 읽기·넣기·쓰기를 품는다(원천의 문서 쓰기가 그렇다) */
+/** 목록 칸의 동작 → 키 권한(neuron 말). 쓰기는 읽기·넣기·쓰기를 품는다(원천의 문서 쓰기가 그렇다) */
 export const GRANT_CAN: Readonly<Record<DocAccess, readonly Can[]>> = { read: ["read"], append: ["add"], tail: ["tail"], write: ["read", "add", "write"] };
-/** 자리 줄의 동작 → 키 권한(dna 말)과 일부 쓰기 */
+/** 자리 줄의 동작 → 키 권한(neuron 말)과 일부 쓰기 */
 const PLACE_CAN: Readonly<Record<PlaceAccess, { can: readonly Can[]; part?: "items" | "docs" }>> = { read: { can: ["read"] }, "read-docs": { can: ["read"], part: "docs" }, items: { can: ["read", "write"], part: "items" }, docs: { can: ["read", "write"], part: "docs" }, write: { can: ["read", "write"] } };
 /** 자리 줄의 바람 이름(check·몸이 보이는 이름) */
 export const DECLARED_NAME = "선언한 권한";
@@ -110,7 +110,7 @@ export function grantWant(g: DocGrant): KeyWant {
 }
 
 /**
- * 바라는 것에 받는 것을 더한다(순수): 문서 줄은 문서 하나의 바람(doc), 자리 줄은 그 자리의 바람(공간이면 space). 바람에 이미 있는 자리(dna 몫 자리·제품 공간·작업 캘린더·남의 규칙 읽기)를
+ * 바라는 것에 받는 것을 더한다(순수): 문서 줄은 문서 하나의 바람(doc), 자리 줄은 그 자리의 바람(공간이면 space). 바람에 이미 있는 자리(neuron 몫 자리·제품 공간·작업 캘린더·남의 규칙 읽기)를
  * 다시 주면 어느 동작이 맞는지 몰라 실패한다
  * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1
  */

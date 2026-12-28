@@ -1,8 +1,8 @@
 /**
- * 기기 디스패처(순수 함수와 스크립트 글): 하네스 사용자 설정에 단 dna 훅이 부르는, 어느 저장소에도 기대지 않는 스크립트 하나(기기 dna 자리/dispatch.mjs).
- * 하는 일은 셋뿐이다: 세션 자리에서 dna 자리를 찾고, 자리마다 그 자리 입구(`<자리 폴더>/agent.mjs hooks <하네스> <때>`)를 그 자리 판으로 부르고, 결과를 하나로 합친다.
+ * 기기 디스패처(순수 함수와 스크립트 글): 하네스 사용자 설정에 단 neuron 훅이 부르는, 어느 저장소에도 기대지 않는 스크립트 하나(기기 neuron 자리/dispatch.mjs).
+ * 하는 일은 셋뿐이다: 세션 자리에서 neuron 자리를 찾고, 자리마다 그 자리 입구(`<자리 폴더>/agent.mjs hooks <하네스> <때>`)를 그 자리 판으로 부르고, 결과를 하나로 합친다.
  * 훅 표·판정·하네스 입력 모양은 모른다(자리 입구가 안다). 사용자 설정의 명령 글은 판과 상관없이 늘 같아서, 한 번 달면 저장소를 옮기거나 판을 올려도 다시 달지 않고
- * Codex 믿기 허락(명령 글 해시)도 한 번이면 된다. 기기 dna 자리는 DNA_HOME으로 바꿔 격리된 자리(시험·다른 사용자)에서 따로 돈다.
+ * Codex 믿기 허락(명령 글 해시)도 한 번이면 된다. 기기 neuron 자리는 DNA_HOME으로 바꿔 격리된 자리(시험·다른 사용자)에서 따로 돈다.
  * 설계 문서 75cd28f9(2026-11-08 결정: 모두 설정으로 정하고, 의존 없이 격리된 환경에서 돈다)
  * @intent principle:code.ports-adapters@1 rule:dna.checks-guard@1
  */
@@ -15,9 +15,9 @@ import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/neuron-package";
 import { heldStartProofOf, START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, startProofPath } from "../../contracts/start-proof";
 
-/** 기기 dna 자리를 바꾸는 환경 변수(없으면 홈/.dna) */
+/** 기기 neuron 자리를 바꾸는 환경 변수(없으면 홈/.dna) */
 export const DEVICE_HOME_ENV = "DNA_HOME";
-/** 기기 디스패처 파일 이름(기기 dna 자리 아래) */
+/** 기기 디스패처 파일 이름(기기 neuron 자리 아래) */
 export const DEVICE_DISPATCH_FILE = "dispatch.mjs";
 /** 자리 입구의 훅 문: `.dna/agent.mjs hooks <하네스> <때> [async]` */
 export const PLACE_HOOKS_MODE = "hooks";
@@ -89,7 +89,7 @@ type Group = { matcher?: string; hooks?: Hook[]; [k: string]: unknown };
 export type HookSettings = { hooks?: Record<string, Group[]>; [k: string]: unknown };
 
 /**
- * 하네스 사용자 설정에 기기 디스패처를 단다(순수, 하네스 공통): 옛 dna 표시(# dna-hoist…)가 붙은 훅은 모두 지우고(자리마다 옮겨 단 옛 모양도),
+ * 하네스 사용자 설정에 기기 디스패처를 단다(순수, 하네스 공통): 옛 neuron 표시(# dna-hoist…)가 붙은 훅은 모두 지우고(자리마다 옮겨 단 옛 모양도),
  * 줄(lines)마다 기기 디스패처 부르기 하나를 둔다. 사람이 단 훅과 다른 칸은 그대로. 어느 때·기다리는지(bg)·어느 도구에만 띄우는지(matcher, 없으면 모두)는 하네스 어댑터가 정한다.
  * 같은 줄을 다시 달아도 같은 글이 나온다. 훅 스크립트에 실리므로 바깥 이름은 deviceCommand(같이 실린다)뿐이다
  */
@@ -113,7 +113,7 @@ export function deviceRevOf(text: string | null): number {
 }
 
 /**
- * 세션 자리에서 dna 자리를 찾는다(순수, 스스로 완결): 세션 설정이 자리(place)를 정했으면 그 자리 하나만(설정 기반, 짐작하지 않는다).
+ * 세션 자리에서 neuron 자리를 찾는다(순수, 스스로 완결): 세션 설정이 자리(place)를 정했으면 그 자리 하나만(설정 기반, 짐작하지 않는다).
  * 아니면 세션 폴더에서 위로 올라가며 처음 만난 자리 하나, 없으면 세션 폴더 바로 아래 자리 모두(저장소 위 폴더에서 뜬 클라우드 스레드)
  */
 export function placesOf(dir: string, configured: string | undefined, isPlace: (d: string) => boolean, children: (d: string) => string[]): string[] {
@@ -127,7 +127,7 @@ export function placesOf(dir: string, configured: string | undefined, isPlace: (
 }
 
 /**
- * 자리 하나를 부를 명령(순수, 스스로 완결): 자리 입구의 hooks 문으로 부른다. hooks 문을 모르는 입구(dna 0.162.0까지)는 건너뛴다:
+ * 자리 하나를 부를 명령(순수, 스스로 완결): 자리 입구의 hooks 문으로 부른다. hooks 문을 모르는 입구(neuron 0.162.0까지)는 건너뛴다:
  * 그 판의 갈래(Claude dispatch, Codex .dna/hook.mjs)는 2026-12-08에 걷었다(세션을 띄우는 쪽이 띄울 때마다 자리를 새 입구로 다시 세운다고 확인했다).
  * entry는 그 자리 입구(자리 폴더 이름이 판마다 달라 부르는 쪽이 찾는다, contracts/place placeFileOf). 부를 길이 없으면 null(그 자리는 건너뛴다)
  */

@@ -57,7 +57,7 @@ GET <neuron 서버>/v1/orgs/{조직}/summary
 
 ## 담지 않는 것
 
-- **저장소의 dna 판 어긋남, neuron check가 막혔나:** neuron 원천에 없는 사실이에요. 판은 저장소의 `package.json`·락 파일에, 검사 결과는 GitHub CI에 있어요. 그 자리를 가리켜야 해요.
+- **저장소의 neuron 판 어긋남, neuron check가 막혔나:** neuron 원천에 없는 사실이에요. 판은 저장소의 `package.json`·락 파일에, 검사 결과는 GitHub CI에 있어요. 그 자리를 가리켜야 해요.
 - **항목의 몸:** 수와 id·이름만 줘요. 몸은 `GET /v1/items`나 `GET /v1/index`로 읽어요.
 
 ## 구현

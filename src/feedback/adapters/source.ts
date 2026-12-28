@@ -8,7 +8,7 @@ import type { FeedbackInbox } from "../ports";
 
 export function sourceInbox(source: Pick<Source, "add" | "set" | "append">): FeedbackInbox {
   return {
-    // 넣기만: 남의 함(dna 제보함)에도 넣기 권한만 받은 키로 넣는다
+    // 넣기만: 남의 함(neuron 제보함)에도 넣기 권한만 받은 키로 넣는다
     add: (inbox, row) => source.add(inbox, row, { appendOnly: true }),
     setValues: async (row, values) => { const r = await source.set(row, values); return r.ok ? { ok: true } : r; },
     appendBody: async (row, text) => { const r = await source.append(row, text); return r.ok ? { ok: true } : r; },

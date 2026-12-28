@@ -1,4 +1,4 @@
-/** 받는 저장소의 의도 검사는 dna가 만든 사본의 표시를 세지 않는다(대화 1fa5dcb251ba0d54a165 차례 10) @intent principle:meta.fix-at-source@5 */
+/** 받는 저장소의 의도 검사는 neuron이 만든 사본의 표시를 세지 않는다(대화 1fa5dcb251ba0d54a165 차례 10) @intent principle:meta.fix-at-source@5 */
 import { describe, expect, it } from "vitest";
 import type { IntentConfig } from "../../intent/config";
 import { COPY_LIST, copyListOf, neuronCopies } from "../domain/copy";

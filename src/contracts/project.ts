@@ -6,14 +6,14 @@
  */
 import type { PartRef, Result } from "./source";
 
-/** 프로젝트 목록의 칸 이름(dna 말): 행 제목이 이름, .dna가 부분 DB 자리, 저장소, 번호, 읽는 프로젝트(목록 안 관계), 받는 문서(글 칸, 한 줄에 `<문서 id>:<동작>`),
+/** 프로젝트 목록의 칸 이름(neuron 말): 행 제목이 이름, .dna가 부분 DB 자리, 저장소, 번호, 읽는 프로젝트(목록 안 관계), 받는 문서(글 칸, 한 줄에 `<문서 id>:<동작>`),
  * 종류(글 칸, 비면 프로젝트·"선반"이면 선반), 받는 선반(글 칸, 줄마다 `<선반 행 id>:<깊이>…`, domain/receives) */
 export const PROJECT_LIST_FIELDS = { home: ".dna", repo: "저장소", number: "번호", reads: "읽는 프로젝트", grants: "받는 문서", kind: "종류", receives: "받는 선반", skills: "스킬", when: "적용 조건" } as const;
 
 /** 이름 목록을 담는 글 칸: 선언 없는 자리가 선언 대신 읽는다 */
 export type ProjectNamesField = "skills" | "when";
 
-/** 프로젝트 id: 어댑터만 아는 목록 행의 자리. dna는 받아 두고 넘길 뿐이다 */
+/** 프로젝트 id: 어댑터만 아는 목록 행의 자리. neuron은 받아 두고 넘길 뿐이다 */
 export type ProjectId = string;
 
 /**
@@ -70,7 +70,7 @@ export const AGENT_NUMBER = /^[0-9a-f]{16}$/;
 
 /**
  * 프로젝트 목록 칸 "받는 문서"의 동작 말(목록에 적힌 값, 원천 종류를 모른다): read 읽기, append 새 행 넣기, tail 본문 끝에 덧붙이기만, write 쓰기.
- * 키 권한으로는 domain/doc-grants가 dna 말(Can)로 옮긴다. 원천마다의 권한 말로 옮기는 것은 그 원천의 키 몸 어댑터(KeyBodies)
+ * 키 권한으로는 domain/doc-grants가 neuron 말(Can)로 옮긴다. 원천마다의 권한 말로 옮기는 것은 그 원천의 키 몸 어댑터(KeyBodies)
  */
 export const DOC_ACCESS = ["read", "append", "tail", "write"] as const;
 export type DocAccess = (typeof DOC_ACCESS)[number];
@@ -112,7 +112,7 @@ export interface ProjectStore {
   setReads?(id: ProjectId, reads: readonly ProjectId[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 "받는 문서"를 통째로 바꾼다(dna project-docs). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setGrants?(id: ProjectId, grants: readonly DocGrant[]): Promise<Result<Record<never, never>>>;
-  /** 그 행의 "받는 선반"을 통째로 바꾼다(dna receive). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
+  /** 그 행의 "받는 선반"을 통째로 바꾼다(neuron receive). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setReceives?(id: ProjectId, receives: readonly Receive[], excludes?: readonly RuleExclude[], bundles?: readonly BundleUse[]): Promise<Result<Record<never, never>>>;
   /** 그 행의 이름 목록 칸("스킬"·"적용 조건")을 통째로 바꾼다(project skills·project when). setReads와 같이 목록에 쓸 수 있는 키만 된다 */
   setNames?(id: ProjectId, field: ProjectNamesField, names: readonly string[]): Promise<Result<Record<never, never>>>;

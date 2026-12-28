@@ -89,7 +89,7 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   "selftest/ports": { may: ["contracts"] },
   "selftest/use-cases": { may: ["selftest/domain", "selftest/ports", "contracts"] },
   "selftest/adapters": { may: ["selftest/ports", "contracts"], nodeOk: true },
-  // 시험 정리(dna tests): 판정은 domain, 시험 도구·보고서는 어댑터만 안다
+  // 시험 정리(neuron tests): 판정은 domain, 시험 도구·보고서는 어댑터만 안다
   "testaudit/domain": { may: ["testaudit/domain"] },
   "testaudit/ports": { may: ["testaudit/domain"] },
   "testaudit/use-cases": { may: ["testaudit/domain", "testaudit/ports"] },
@@ -101,7 +101,7 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   "evals/use-cases": { may: ["evals/domain", "evals/ports"] },
   "evals/adapters": { may: ["evals/domain", "evals/ports"] },
   // 검사 바닥(src/floor, 따로 선 꾸러미 dna-floor): 선언의 모양(contract)과 판정(domain)은 순수, git·셸·통과 기록은 어댑터, 제 문(door·bin)은 floor.json을 읽는다.
-  // dna의 다른 층(세우기·의도·세션)을 가져오지 않는다: 바깥은 core의 글롭·맡는 길 판정(glob·owns)(꾸러미 표 시험이 dna-floor가 가져오는 파일을 따라가 본다)
+  // neuron의 다른 층(세우기·의도·세션)을 가져오지 않는다: 바깥은 core의 글롭·맡는 길 판정(glob·owns)(꾸러미 표 시험이 dna-floor가 가져오는 파일을 따라가 본다)
   "floor/contract": { may: [] },
   "floor/domain": { may: ["floor/domain", "floor/contract", "contracts"] },
   "floor/ports": { may: ["floor/domain"] },
@@ -109,15 +109,15 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   "floor/adapters": { may: ["floor/domain", "floor/ports", "floor/adapters"], nodeOk: true },
   "floor/door": { may: ["floor/contract", "floor/use-cases", "floor/adapters"], nodeOk: true },
   "floor/bin": { may: ["floor/door"], nodeOk: true },
-  // 공개 저장소에 넣기(src/publish): 판정(domain)은 순수, git은 어댑터, 제 문(door)을 dna의 문(cli)이 부른다. 꺼내는 법(저장소마다)을 모른다
+  // 공개 저장소에 넣기(src/publish): 판정(domain)은 순수, git은 어댑터, 제 문(door)을 neuron의 문(cli)이 부른다. 꺼내는 법(저장소마다)을 모른다
   "publish/domain": { may: [] },
   "publish/ports": { may: ["publish/domain"] },
   "publish/use-cases": { may: ["publish/domain", "publish/ports"] },
   "publish/adapters": { may: ["publish/domain", "publish/ports"], nodeOk: true },
   "publish/door": { may: ["publish/use-cases", "publish/adapters"], nodeOk: true },
-  // dna의 문(cli)도 검사 바닥을 제 문(door)으로만 부른다: 낱말의 뜻·결과 쓰기가 두 문에 하나다
+  // neuron의 문(cli)도 검사 바닥을 제 문(door)으로만 부른다: 낱말의 뜻·결과 쓰기가 두 문에 하나다
   // 주인 지도(src/directory, 따로 선 꾸러미 dna-directory): 읽는 계약(contract)은 아무것도 가져오지 않고, 판정(domain)·문(door)은 순수, 입구(bin)만 기계 사본을 묶어 싣는다.
-  // dna의 다른 층(지시 글 생성기·훅·의도 사본·조직 값)을 가져오지 않는다: dna 안의 다른 층은 이 단위를 문(index)으로만 가져온다
+  // neuron의 다른 층(지시 글 생성기·훅·의도 사본·조직 값)을 가져오지 않는다: neuron 안의 다른 층은 이 단위를 문(index)으로만 가져온다
   "directory/contract": { may: [] },
   "directory/domain": { may: ["directory/contract", "directory/domain"] },
   "directory/door": { may: ["directory/contract", "directory/domain"] },
@@ -152,9 +152,9 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   packages: { may: [] },
   // 내는 어댑터는 조직이 준 주인 지도 기계 사본을 묶기 전에 주인 지도의 문(읽는 계약)으로 한 번 본다. 꾸러미마다 얹은 층의 칸을 빼는 판정은 framework-names 한 곳
   release: { may: ["packages", "directory/index", "framework-names"], nodeOk: true },
-  // 주인 지도를 전화망에 올리는 어댑터(dna 저장소 CI만 부른다): 판정은 contracts
+  // 주인 지도를 전화망에 올리는 어댑터(neuron 저장소 CI만 부른다): 판정은 contracts
   receivers: { may: ["contracts"], nodeOk: true },
-  // 판 겹침 판정(순수)과 그것을 CI에서 부르는 어댑터(dna 저장소 CI만 부른다)
+  // 판 겹침 판정(순수)과 그것을 CI에서 부르는 어댑터(neuron 저장소 CI만 부른다)
   versions: { may: [] },
   "version-gate": { may: ["versions"], nodeOk: true },
   // 우리 층 이름 목록과 세기(틀 코드·바깥 글 검사가 쓰고, 얹은 층의 칸 판정은 꾸러미 짓기도 쓴다): 조직 값·제품 표·우리 층 표 파일을 읽는다. 글롭은 contracts의 한 판정

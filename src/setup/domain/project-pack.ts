@@ -32,7 +32,7 @@ export function withDeclaredWaivers(parts: readonly FoundPart[], waive: readonly
 const INTENT_LAYERS = { rules: "rule", principles: "product-principle", spec: "spec", context: "context", guide: "guide" } as const satisfies Partial<Record<PartId, string>>;
 const PART_OF_LAYER = new Map<string, PartId>(Object.entries(INTENT_LAYERS).map(([part, layer]) => [layer, part as PartId]));
 
-/** 원천에서 모은 프로젝트 층: 의도 문서 목록과 dna가 쓰는 데이터베이스 자리. 원천 주소·자리 칸은 여기 없다(어댑터·자리 선언 몫) */
+/** 원천에서 모은 프로젝트 층: 의도 문서 목록과 neuron이 쓰는 데이터베이스 자리. 원천 주소·자리 칸은 여기 없다(어댑터·자리 선언 몫) */
 export type ProjectFromParts = {
   docs: { topic: string; doc: string; layer: string }[];
   feedback?: { inbox: string };

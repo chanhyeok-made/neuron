@@ -19,7 +19,7 @@ export const PROPOSAL_FIELDS = { repo: "저장소", link: "링크", state: "상�
 export const PROPOSAL_STATES = { open: "열림", done: "끝남" } as const;
 /**
  * "열린 제안"의 뜻(한 곳): 상태가 열림인 행. 원천에 묻는 조건(세션 시작 훅의 행 찾기)과 받은 행을 거르는 판단(isOpenProposal, 부분 제안함 어댑터)이 이것 하나에서 나온다:
- * 둘이 따로면(끝남이 아닌 것과 열림인 것) 상태가 셋이 될 때 훅과 dna가 다른 제안을 열린 것으로 본다
+ * 둘이 따로면(끝남이 아닌 것과 열림인 것) 상태가 셋이 될 때 훅과 neuron이 다른 제안을 열린 것으로 본다
  * @intent principle:code.same-check@1
  */
 export const OPEN_PROPOSAL: Readonly<Record<string, string>> = { [PROPOSAL_FIELDS.state]: PROPOSAL_STATES.open };

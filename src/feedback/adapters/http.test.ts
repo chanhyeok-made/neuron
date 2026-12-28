@@ -1,4 +1,4 @@
-/** 제보 어댑터: 넣기 길(POST /api/v1/docs/{함}/children)로 행 하나를 넣는다. 넣기는 남의 함(dna 제보함)에도 문서 하나 단위로 줄 수 있는 권한이다 */
+/** 제보 어댑터: 넣기 길(POST /api/v1/docs/{함}/children)로 행 하나를 넣는다. 넣기는 남의 함(neuron 제보함)에도 문서 하나 단위로 줄 수 있는 권한이다 */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { httpFeedbackInbox } from "./http";
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to dna] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|drop|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
+ * 문: dna init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to neuron] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|drop|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
  * 인자를 읽고 → 조립 지점에서 포트를 받아 → 쓰임새를 부르고 → 글로 알리기만 한다
  */
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
@@ -259,7 +259,7 @@ if (words[0] === "install-hooks" && executionSession.kind === "ok" && executionS
 // 이 실행에서 원천을 읽은 양(재기 source.read): 원천 포트의 읽기마다 더한다
 const reads = sourceReads("http");
 const ports = portsFor(root, process.env, (r) => tallyRead(reads, r));
-// dna 자리가 제 코드로 도는가(실행기가 자리의 소스를 고른 PR 일터, 또는 bin/neuron.mjs를 바로 부름). 그러면 세울 때 만드는 파일(세션 입구·지시 글·훅)은 자리에 짓지 않는다:
+// neuron 자리가 제 코드로 도는가(실행기가 자리의 소스를 고른 PR 일터, 또는 bin/neuron.mjs를 바로 부름). 그러면 세울 때 만드는 파일(세션 입구·지시 글·훅)은 자리에 짓지 않는다:
 // 소스로 지은 입구는 세션 시작에 commit unknown을 내 monitor deploy/dna-copies-stale를 울린다(plan·apply #503, prepare 2026-11-21 대화 954825ce2c0e625807ed)
 const realPath = (p: string) => { try { return realpathSync(p); } catch { return resolve(p); } };
 const ownCode = realPath(fileURLToPath(new URL("..", import.meta.url))) === realPath(root);
@@ -358,8 +358,8 @@ if (primary && !("error" in primary)) useSourcePrimary(primary.primary);
 else if (primary && ORG.neuron) useSourceBlocked(`원천 정본은 neuron인데 이 문엔 neuron에 닿을 길이 없어요: ${primary.error}. ${NO_FALLBACK}`, (s) => (s.kind ?? null) === (HOME_SOURCE.kind ?? null));
 // init은 원천에 집·부분·목록 행을 짓는다: 그 길이 막혔으면 저장소에 아무것도 쓰기 전에 그 까닭으로 멈춘다(짓지 않고 0으로 끝나지 않는다)
 if (words[0] === "init" && sourceBlocked(HOME_SOURCE)) { console.error(sourceBlocked(HOME_SOURCE)); process.exit(1); }
-// init: 선언이 없으면 dna가 아는 기본값으로 쓰고 이어서 apply한다(아무것도 모르는 새 저장소에서 명령 하나로)
-/** 돌고 있는 dna 판 */
+// init: 선언이 없으면 neuron이 아는 기본값으로 쓰고 이어서 apply한다(아무것도 모르는 새 저장소에서 명령 하나로)
+/** 돌고 있는 neuron 판 */
 const ownVersion = () => (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 const initing = words[0] === "init";
 /** init이 원천에 이미 만든 것(멈춰도 되돌리지 않는다: 알리기만) */
@@ -379,7 +379,7 @@ if (initing) {
   ports.files = undo.files;
   process.on("exit", (code) => { if (code !== 0) writeSync(2, `${initUndoneSay(undo.undo(), initMade)}\n`); });
   for (const sig of ["SIGINT", "SIGTERM"] as const) process.once(sig, () => process.exit(130));
-  // 선언이 dna 꾸러미를 가져오니 저장소에 이 판을 먼저 건다(원천에 만들기 전에: 실패해도 남는 것이 없게, 저장소 밖에서 npx github:…#vX init으로 불렀어도)
+  // 선언이 neuron 꾸러미를 가져오니 저장소에 이 판을 먼저 건다(원천에 만들기 전에: 실패해도 남는 것이 없게, 저장소 밖에서 npx github:…#vX init으로 불렀어도)
   const own = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
   const pin = await pinNeuron(updatePortsFor(root), name, own.version);
   if (!pin.ok) { console.error(pin.error); process.exit(1); }
@@ -388,7 +388,7 @@ if (initing) {
   // 원천 키가 있으면 집 원천에 작업 기록 묶음과 프로젝트 규칙 데이터베이스를 만들어 선언에 잇는다(없으면 전역 규칙만)
   // 설정 키(집 원천 종류가 정한 환경 변수)가 있으면 프로젝트 몫의 키와 공간을 먼저 만든다: 새 키는 이 실행의 원천 키가 되고, 이 기기의 키 파일에 둔다(값은 화면에 내지 않는다).
   // 세션이 준 원천 키·세션 설정(다른 프로젝트 것)은 이 실행에서 걷는다(initsWithSetupKey, 제보 17ce844a)
-  // dna가 키를 만들지 않는 원천(setupKeyEnv null: 키가 없는 파일 원천, 사람이 준 키 하나를 쓰는 SQL 원천)은 키를 만들지 않고 그 원천에 바로 세운다
+  // neuron이 키를 만들지 않는 원천(setupKeyEnv null: 키가 없는 파일 원천, 사람이 준 키 하나를 쓰는 SQL 원천)은 키를 만들지 않고 그 원천에 바로 세운다
   const setupKeyEnv = setupKeyEnvOf(HOME_SOURCE);
   const label = sourceLabelOf(HOME_SOURCE);
   // 원천에 세우는 차례는 use-cases/init-source: 만든 것마다 이 기기의 자취에 적어, 멈춘 뒤 다시 돌리면 이어 받는다(키·공간·홈·목록 행은 하나씩).
@@ -414,7 +414,7 @@ if (initing) {
     useKey(secret) { if (HOME_SOURCE.keyEnv) process.env[HOME_SOURCE.keyEnv] = secret; delete process.env[SESSION_CONFIG_ENV]; },
     admin: () => (existsSync(configPath) ? null : sourceAdminFor(HOME_SOURCE, process.env)),
     sourceAt: (home) => sourceStoreFor(HOME_SOURCE, home, process.env)!,
-    // 설정 키로 세우거나, dna가 키를 만들지 않는 원천이거나, 정본 neuron이면 프로젝트 목록에도 행을 더한다(그 행 id가 프로젝트 id: 세션 설정 projectId)
+    // 설정 키로 세우거나, neuron이 키를 만들지 않는 원천이거나, 정본 neuron이면 프로젝트 목록에도 행을 더한다(그 행 id가 프로젝트 id: 세션 설정 projectId)
     ...(withSetup || setupKeyEnv === null || primaryOn ? { addProject: (row: { name: string; home: string; repo?: string }) => projectStoreFor(HOME_SOURCE, process.env, withSetup ? setupKeyEnv : null)!.add!(row) } : {}),
     out: (line) => console.log(line),
     err: (line) => console.error(line),
@@ -538,7 +538,7 @@ if (words[0] === "eval") {
     fail(`지시 글 재기를 끝내지 못했어요: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
-// feedback set은 제 제보함만 고친다: dna 제보함 키는 넣기만이라 --to dna를 받으면 남의 행을 못 찾아 404로 끝났다(2026-11-15 review, 전화 대화 29f827bbbe881c6bd5e6 차례 11). 선언 없이도 같은 답이라 선언을 읽기 전에 막는다
+// feedback set은 제 제보함만 고친다: neuron 제보함 키는 넣기만이라 --to neuron을 받으면 남의 행을 못 찾아 404로 끝났다(2026-11-15 review, 전화 대화 29f827bbbe881c6bd5e6 차례 11). 선언 없이도 같은 답이라 선언을 읽기 전에 막는다
 if (words[0] === "feedback" && words[1] === "set" && argv.includes("--to")) {
   console.error(`feedback set은 이 서비스의 제보함만 고쳐요(--to를 받지 않아요). ${PRODUCT} 제보함에 낸 제보는 ${PRODUCT}이 닫아요: 전화로 ${PRODUCT}에 행 id와 고친 PR을 알려요`);
   process.exit(1);
@@ -599,7 +599,7 @@ if (words[0] === "project" && words[1] === "new") {
     sourceAt: (home, key) => sourceStoreFor(HOME_SOURCE, home, { ...process.env, [repoKeyEnv]: key })!,
   }, name!, number!));
 }
-// home new: 빈 곳에 dna 집을 세운다(home-new.ts, 조직 값 없이도 도는 문). 조직 값이 있으면 그 집 원천과 전역 원칙 주제로
+// home new: 빈 곳에 neuron 집을 세운다(home-new.ts, 조직 값 없이도 도는 문). 조직 값이 있으면 그 집 원천과 전역 원칙 주제로
 if (words[0] === "home" && words[1] === "new") await runHomeNew({ name: words[2], json: has("json"), source: opt("source") }, { home: HOME_SOURCE, topics: ORG.home.principles.map((p) => p.topic) });
 // skills: 스킬 선반 목록(어느 폴더에서든). 꾸러미의 skills/만 읽는다(contracts/skills.ts). 받으려면 선언 skills에 이름을 적는다
 if (words[0] === "skills") {
@@ -648,7 +648,7 @@ if (bare &&!(givenId && runsBare(words))) {
   console.error(givenId ? `이 자리는 선언(${configPath}) 없이 세션 설정의 프로젝트 ${givenId}로 세워요. 저장소에 심을 것은 없어요. 여기서 도는 명령: ${BARE_COMMANDS.join("·")}(<부분> init은 빼고)` : `${configPath}가 없어요. 처음이면 \`${NEURON_CLI} init\`으로 선언을 쓰고 바로 세워요.`);
   process.exit(1);
 }
-// session init: 이미 dna를 쓰는 저장소에 세션 잇기를 켠다. 원천 키로 .dna(intent.home) 아래 프로젝트 메모리를 만들고 선언에 더한 뒤 이어서 apply한다
+// session init: 이미 neuron을 쓰는 저장소에 세션 잇기를 켠다. 원천 키로 .dna(intent.home) 아래 프로젝트 메모리를 만들고 선언에 더한 뒤 이어서 apply한다
 if (words[0] === "session" && words[1] === "init") {
   const before: NeuronConfig = declarationOf((await import(`${pathToFileURL(configPath).href}?session-init`)).default);
   keyOrStop(deviceKeyInto(process.env, readDevice, before.project.name, before.intent?.source));
@@ -665,7 +665,7 @@ if (words[0] === "session" && words[1] === "init") {
   console.log(`프로젝트 메모리를 만들고(${memory.ref}) ${configName}에 세션 잇기를 더했어요. 이어서 세울게요.`);
   words.splice(0, 2, "apply");
 }
-// feedback init: 이미 dna를 쓰는 저장소에 제보함을 켠다. 원천 키로 .dna(intent.home) 아래 제보 데이터베이스를 만들고 칸을 두고 선언에 더한 뒤 이어서 apply한다
+// feedback init: 이미 neuron을 쓰는 저장소에 제보함을 켠다. 원천 키로 .dna(intent.home) 아래 제보 데이터베이스를 만들고 칸을 두고 선언에 더한 뒤 이어서 apply한다
 if (words[0] === "feedback" && words[1] === "init" && words.length === 2) {
   const before: NeuronConfig = declarationOf((await import(`${pathToFileURL(configPath).href}?feedback-init`)).default);
   keyOrStop(deviceKeyInto(process.env, readDevice, before.project.name, before.intent?.source));
@@ -682,7 +682,7 @@ if (words[0] === "feedback" && words[1] === "init" && words.length === 2) {
   console.log(`제보함을 만들고(${box.ref}) ${configName}에 더했어요. 이어서 세울게요.`);
   words.splice(0, 2, "apply");
 }
-// products init: 제품 표(주인 지도)를 켠다. 원천 키로 .dna(intent.home) 아래 표 데이터베이스를 만들고 칸을 두고 선언에 더한 뒤 이어서 apply한다(표를 꾸러미 사본으로 싣는 곳은 dna 저장소 하나)
+// products init: 제품 표(주인 지도)를 켠다. 원천 키로 .dna(intent.home) 아래 표 데이터베이스를 만들고 칸을 두고 선언에 더한 뒤 이어서 apply한다(표를 꾸러미 사본으로 싣는 곳은 neuron 저장소 하나)
 if (words[0] === "products" && words[1] === "init" && words.length === 2) {
   const before: NeuronConfig = declarationOf((await import(`${pathToFileURL(configPath).href}?products-init`)).default);
   keyOrStop(deviceKeyInto(process.env, readDevice, before.project.name, before.intent?.source));
@@ -699,7 +699,7 @@ if (words[0] === "products" && words[1] === "init" && words.length === 2) {
   console.log(`제품 표를 만들고(${made.ref}) ${configName}에 더했어요. 이어서 세울게요.`);
   words.splice(0, 2, "apply");
 }
-// spec init·context init: 이미 dna를 쓰는 저장소에 의도 부분 하나를 켠다. 원천 포트로 .dna(intent.home) 아래 그 부분 데이터베이스를 만들고 intent.docs에 그 layer로 건 뒤 이어서 apply한다
+// spec init·context init: 이미 neuron을 쓰는 저장소에 의도 부분 하나를 켠다. 원천 포트로 .dna(intent.home) 아래 그 부분 데이터베이스를 만들고 intent.docs에 그 layer로 건 뒤 이어서 apply한다
 if ((words[0] === "spec" || words[0] === "context") && words[1] === "init" && words.length === 2) {
   const part = words[0] as DocPart;
   const label = part === "spec" ? "스펙" : "맥락";
@@ -965,7 +965,7 @@ const blocked = (lines: readonly { level: string; rule?: string }[], source: Eve
 
 /** 제보함이 없을 때: 저장소 자리는 선언에 켜고, 선언 없는 자리는 원천의 프로젝트(.dna)에 제보 부분을 더한다 */
 const NO_INBOX = config.bare ? "이 프로젝트(.dna)에 제보함 부분이 없어요: 원천의 .dna에 제보 데이터베이스를 더해요" : "선언에 feedback.inbox가 없어요: `" + NEURON_CLI + " feedback init`으로 제보함을 켜요";
-/** dna가 내는 행의 짝을 찾으려고 제보함을 읽는다(알릴 것이 있을 때만). 못 읽으면 알리고 짝 없이 낸다 */
+/** neuron이 내는 행의 짝을 찾으려고 제보함을 읽는다(알릴 것이 있을 때만). 못 읽으면 알리고 짝 없이 낸다 */
 async function inboxRows(inbox: string, n: number): Promise<InboxRow[]> {
   const src = n && config.intent ? sourceDocsFor(config.intent.source, process.env) : null;
   if (!src) return [];
@@ -1013,7 +1013,7 @@ async function foundParts() {
   // 세션 설정의 waive도 같은 행에 얹어 부분 검사가 뺐다고 알린다(프로젝트를 세울 때와 같은 판정)
   return r?.ok ? { parts: withDeclaredWaivers(r.parts, sessionWaive).parts, loose: r.loose } : undefined;
 }
-// fields: 이 저장소가 고치는 dna 데이터베이스(원천·제보함·메모리)에 부분 스키마의 빠진 칸·선택지를 더한다. check가 빠진 곳을 알리고 apply가 이 명령을 돌린다
+// fields: 이 저장소가 고치는 neuron 데이터베이스(원천·제보함·메모리)에 부분 스키마의 빠진 칸·선택지를 더한다. check가 빠진 곳을 알리고 apply가 이 명령을 돌린다
 if (cmd === "fields" && words.length === 1) {
   if (!config.intent) fail(["선언에 intent(원천)가 없어요: 칸을 둘 데이터베이스가 없어요"]);
   const source = sourceStoreFor(config.intent!.source, config.intent!.home ?? "", process.env);
@@ -1090,7 +1090,7 @@ async function prepareHere(files: typeof ports.files = ports.files, trace = true
   if (trace && r.context) runTrace.event(composedOf(r.context.bundle, r.context.chars));
   return { r, harness, unread, draw };
 }
-// dna 자리가 제 코드로 돈 prepare는 자리에 쓰지 않는다: 지을 글은 자리 밖 임시 폴더에 미리 보기로 두고, 세우지 않았다고 실패한다(시작 훅이면 그 까닭이 시작 글에 실린다).
+// neuron 자리가 제 코드로 돈 prepare는 자리에 쓰지 않는다: 지을 글은 자리 밖 임시 폴더에 미리 보기로 두고, 세우지 않았다고 실패한다(시작 훅이면 그 까닭이 시작 글에 실린다).
 // 자리는 받은 꾸러미로 짓는 실행기(`dna prepare`)가 세운다(2026-11-21 PR 일터에서 소스 prepare로 견준 지시 글의 입구가 commit unknown을 냈다, 대화 954825ce2c0e625807ed)
 if (cmd === "prepare" && ownCode) {
   const cap = captured(ports.files);
@@ -1258,7 +1258,7 @@ if (cmd === "render" && words[1] === "sync") {
   console.log(has("json") ? JSON.stringify(e) : `견줬어요(${e.outcome}): 그린 파일 ${e.files ?? 0}개 중 같음 ${e.same ?? 0}, 다름 ${e.differ ?? 0}, 지금만 ${e.onlyNow ?? 0}, neuron만 ${e.onlyNeuron ?? 0}, 훅이 다른 판정 ${e.judgeDiffer ?? 0}/${e.judged ?? 0}, 못 읽은 문서 ${e.missed ?? 0}. 자세히는 \`${NEURON_CLI} render diff\``);
   if (e.outcome !== "success") process.exitCode = 1;
 } else if (cmd === "plan" || cmd === "apply") {
-  // dna 자리가 제 코드로 돌면(실행기가 자리의 소스를 고른 PR 일터) 커밋하는 파일만 짓는다. 세울 때 만드는 파일(세션 입구·지시 글·훅)은 받은 꾸러미로 짓는 prepare 몫이다(#502):
+  // neuron 자리가 제 코드로 돌면(실행기가 자리의 소스를 고른 PR 일터) 커밋하는 파일만 짓는다. 세울 때 만드는 파일(세션 입구·지시 글·훅)은 받은 꾸러미로 짓는 prepare 몫이다(#502):
   // 소스로 지은 입구는 세션 시작에 commit unknown을 내 monitor deploy/dna-copies-stale를 울린다(인프라 주인 답, 전화 대화 9d20dcd1c54b4bf7e913 차례 13)
   const scope = ownCode ? "commit" : "all";
   const r = cmd === "plan" ? await planProject(config, ports, tools(), scope) : await applyProject(config, ports, tools(), undefined, scope);
@@ -1366,7 +1366,7 @@ if (cmd === "render" && words[1] === "sync") {
   // 다 쓴 뒤에 끝낸다: 파이프로 읽으면 process.exit가 64KB 넘는 글을 자른다(2026-11-09 의도 글이 실린 graph --json이 잘린 일)
   process.stdout.write(`${JSON.stringify(snapshot, null, has("json") ? 0 : 2)}\n`, () => process.exit(0));
 } else if (cmd === "update") {
-  // 새 판 받기: 깔고 새 dna로 apply·check. --out은 예약 워크플로의 부름이다: 아무것도 바꾸지 않고, PR을 열지 말라는 답(changed=false)을 그 폴더에 쓴다
+  // 새 판 받기: 깔고 새 neuron으로 apply·check. --out은 예약 워크플로의 부름이다: 아무것도 바꾸지 않고, PR을 열지 말라는 답(changed=false)을 그 폴더에 쓴다
   const out = opt("out");
   const r = out ? UPDATE_PRS_STOPPED : await updateNeuron(updatePortsFor(root));
   if (out) { mkdirSync(out, { recursive: true }); writeFileSync(join(out, "title"), r.title); writeFileSync(join(out, "body.md"), r.body); writeFileSync(join(out, "changed"), String(r.changed)); }
@@ -1456,7 +1456,7 @@ if (cmd === "render" && words[1] === "sync") {
     process.exit(0);
   }
   if (sub === "grant" || sub === "revoke") {
-    // "읽는 프로젝트" 칸 고치기(목록 주인 dna가): rules grant|revoke <읽는 프로젝트> <대상>…. 읽는 쪽 자리에서는 domain이 막고, 목록 쓰기가 없는 키는 원천이 막는다
+    // "읽는 프로젝트" 칸 고치기(목록 주인 neuron이): rules grant|revoke <읽는 프로젝트> <대상>…. 읽는 쪽 자리에서는 domain이 막고, 목록 쓰기가 없는 키는 원천이 막는다
     const store = projectStoreFor(config.intent?.source ?? HOME_SOURCE, process.env);
     if (!store) fail([noKeySay(config.intent?.source ?? HOME_SOURCE, config.project.name)]);
     const [reader, ...targets] = words.slice(2);
@@ -1523,7 +1523,7 @@ if (cmd === "render" && words[1] === "sync") {
   else console.log([...r.lines, ...(unread ? [unread] : [])].join("\n"));
   process.exit(r.ok ? 0 : 1);
 } else if (cmd === "project-key") {
-  // 이미 선 프로젝트 키의 몸(키를 만들지 않는다): 선 공간·작업 캘린더·dna 몫 자리와 "읽는 프로젝트" 칸의 남의 규칙 읽기. 받는 쪽은 그대로 키 요청(publicKey를 더해)에 올린다.
+  // 이미 선 프로젝트 키의 몸(키를 만들지 않는다): 선 공간·작업 캘린더·neuron 몫 자리와 "읽는 프로젝트" 칸의 남의 규칙 읽기. 받는 쪽은 그대로 키 요청(publicKey를 더해)에 올린다.
   // 남의 부분 id는 이 자리가 볼 수 없어 그 프로젝트 주인이 준 것을 --read <프로젝트>:<부분>=<id>로 받는다(칸과 판정은 domain readerKeyDocs)
   // 선 공간은 .dna가 놓인 공간이 정본이다: 선언(intent.space)이 없는 자리(projectId로 선 자리)는 이 자리 키로 .dna의 공간을 읽는다(2026-11-13 전화 대화 067377f8 차례 15)
   const home = config.intent?.home;
@@ -1572,7 +1572,7 @@ if (cmd === "render" && words[1] === "sync") {
   }
   console.log(JSON.stringify({ docs: out }, null, 2));
 } else if (cmd === "project-docs") {
-  // "받는 문서" 칸(목록 행, domain doc-grants): project-docs <프로젝트>는 지금 칸, 뒤에 <문서 id>:<동작> 줄을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 dna가).
+  // "받는 문서" 칸(목록 행, domain doc-grants): project-docs <프로젝트>는 지금 칸, 뒤에 <문서 id>:<동작> 줄을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 neuron이).
   // 그 프로젝트 자리에서는 domain이 막고(스스로 넓히지 않게), 목록 쓰기가 없는 키는 원천이 막는다. 키는 바꾸지 않는다: 그 자리가 project-key로 다시 받는다
   const store = projectStoreFor(config.intent?.source ?? HOME_SOURCE, process.env);
   if (!store) fail([noKeySay(config.intent?.source ?? HOME_SOURCE, config.project.name)]);
@@ -1588,7 +1588,7 @@ if (cmd === "render" && words[1] === "sync") {
     show(p!.name, p!.grants ?? []);
     process.exit(0);
   }
-  // 칸을 바꾸면 dna의 바뀐 기록(intent.changelog)에 행 하나: 무엇이(전·뒤)·왜(--why)·누가 허락했나(--approval). 기록할 곳·까닭이 없으면 바꾸지 않는다
+  // 칸을 바꾸면 neuron의 바뀐 기록(intent.changelog)에 행 하나: 무엇이(전·뒤)·왜(--why)·누가 허락했나(--approval). 기록할 곳·까닭이 없으면 바꾸지 않는다
   const why = opt("why");
   if (!why?.trim()) fail([`칸을 바꾸려면 까닭이 있어야 해요: --why "<까닭>" [--approval <대화 id>#<차례>] [--link <근거>] (바뀐 기록에 남아요)`]);
   const changelog = config.intent?.changelog;
@@ -1610,7 +1610,7 @@ if (cmd === "render" && words[1] === "sync") {
   show(ok.project.name, ok.grants);
   if (!ok.same) console.log(`키는 그대로예요: ${ok.project.name} 자리에서 키를 다시 받아야 칸대로 열려요(${REKEY_WAY})`);
 } else if (cmd === "receive") {
-  // "받는 선반" 칸(목록 행, domain receives): receive <프로젝트>는 지금 칸, 뒤에 줄을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 dna가).
+  // "받는 선반" 칸(목록 행, domain receives): receive <프로젝트>는 지금 칸, 뒤에 줄을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 neuron이).
   // --bundle이면 프로젝트 대신 묶음 행(종류 묶음)의 칸이고, 없는 묶음이면 줄을 판정한 뒤 만든다.
   // 그 프로젝트 자리에서는 domain이 막는다(스스로 넓히지 않게). 키는 바꾸지 않는다: 받는 자리가 project-key로 다시 받아야 선반이 읽힌다
   // 새 묶음은 목록에 행을 더한다: project new처럼 설정 키(setupKeyEnvOf)로만 열리고, 키가 없으면 addBundle이 없어 domain이 쓰기 키 없음으로 막는다
@@ -1862,7 +1862,7 @@ if (cmd === "render" && words[1] === "sync") {
   console.log(has("json") ? JSON.stringify(verdicts, null, 2) : renderVerdicts(verdicts));
   process.exit(gather([verdictFindings(verdicts)]).blocks ? 1 : 0);
 } else if (cmd === "project" && (sub === "skills" || sub === "when")) {
-  // 이름 목록 칸(목록 행의 "스킬"·"적용 조건"): project <skills|when> <프로젝트>는 지금 칸, 뒤에 이름을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 dna가). 선언 없는 자리는 이 칸을 선언 대신 읽는다
+  // 이름 목록 칸(목록 행의 "스킬"·"적용 조건"): project <skills|when> <프로젝트>는 지금 칸, 뒤에 이름을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 neuron이). 선언 없는 자리는 이 칸을 선언 대신 읽는다
   const field: ProjectNamesField = sub, name = PROJECT_LIST_FIELDS[field];
   const src = config.intent?.source ?? HOME_SOURCE;
   const store = projectStoreFor(src, process.env);
@@ -2004,7 +2004,7 @@ if (cmd === "render" && words[1] === "sync") {
     if (out) process.stdout.write(`${JSON.stringify(out)}\n`);
   }
 } else if (cmd === "propose" && (sub === "list" || sub === "show" || sub === "close")) {
-  // dna 제안함 읽기·닫기(dna 주인 저장소): 이식한 저장소가 propose로 낸 것
+  // neuron 제안함 읽기·닫기(neuron 주인 저장소): 이식한 저장소가 propose로 낸 것
   if (!config.intent) fail(["선언에 intent(원천)가 없어요"]);
   const gate = proposalsReadGate(config.intent!);
   if (gate) fail([gate]);
@@ -2027,7 +2027,7 @@ if (cmd === "render" && words[1] === "sync") {
   }
   process.exit(0);
 } else if (cmd === "propose") {
-  // 전역 문서(메타 규칙·전역 원칙)는 고치지 않고 dna 제안함에 낸다
+  // 전역 문서(메타 규칙·전역 원칙)는 고치지 않고 neuron 제안함에 낸다
   if (!config.intent) fail(["선언에 intent(원천)가 없어요: 제안은 원천 키로 내요"]);
   const heard = await heardNow();
   const notes = heard ? heardNotes(opt("notes"), heard) : opt("notes");
@@ -2063,7 +2063,7 @@ if (cmd === "render" && words[1] === "sync") {
   const r = await src!.read(inbox!);
   if (!r.ok) fail([`제보함 ${inbox}을 읽지 못했어요: ${r.error}${proxiedHint(config.intent!.source, process.env)}`]);
   console.log(renderReports(openReports(r.ok ? r.rows ?? [] : [], has("all"))));
-  // dna 자신의 제보함이면 dna 제안함(propose로 들어온 것)도 같이 본다: 제보 확인에서 제안이 빠지지 않게(2026-11-06 한 소비 저장소 다섯)
+  // neuron 자신의 제보함이면 neuron 제안함(propose로 들어온 것)도 같이 본다: 제보 확인에서 제안이 빠지지 않게(2026-11-06 한 소비 저장소 다섯)
   if (inbox === NEURON_FEEDBACK_INBOX) {
     const p = await openProposals(proposalsFor(config.intent!.source, process.env));
     if (p && !p.ok) console.error(`${PRODUCT} 제안함을 읽지 못했어요: ${p.error}`);
@@ -2109,7 +2109,7 @@ if (cmd === "render" && words[1] === "sync") {
   console.log(FEEDBACK_HELP.join("\n"));
   process.exit(0);
 } else if (cmd === "feedback") {
-  // 이 서비스의 제보 데이터베이스(feedback.inbox)에 행 하나, --to dna면 dna 제보함에(키는 넣기만): 보낸 곳은 이 저장소(저장소 없는 자리는 프로젝트 이름)
+  // 이 서비스의 제보 데이터베이스(feedback.inbox)에 행 하나, --to neuron면 neuron 제보함에(키는 넣기만): 보낸 곳은 이 저장소(저장소 없는 자리는 프로젝트 이름)
   if (!config.intent) fail(["선언에 intent(원천)가 없어요: 제보는 원천 키로 내요"]);
   const to = opt("to");
   const toSelf = to === PRODUCT;

@@ -34,7 +34,7 @@ export type InstalledSource = InstalledSourceKind & {
   readonly admin: (at: SourceAt) => SourceAdmin;
   readonly store: StoreFactory;
   readonly proposals: ProposalsFactory;
-  /** 사람 허락으로 받는 키의 몸(setup-key·project-key): dna가 키를 만드는 종류(key.setupEnv가 있는 것)만 둔다 */
+  /** 사람 허락으로 받는 키의 몸(setup-key·project-key): neuron이 키를 만드는 종류(key.setupEnv가 있는 것)만 둔다 */
   readonly keyBodies?: KeyBodies;
   /** 작업 기록 구현(훅 묶음·지시 글): 작업 기록 도구가 있는 종류(kind.workTool)만 둔다 */
   readonly worklog?: WorklogTool;

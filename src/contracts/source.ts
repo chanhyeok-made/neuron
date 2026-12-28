@@ -1,7 +1,7 @@
 /**
- * 원천의 계약(순수, 모양만): dna는 원천에 둘 부분과 부분마다 데이터 스키마, 그리고 그것을 읽고 쓰는 포트만 안다.
+ * 원천의 계약(순수, 모양만): neuron은 원천에 둘 부분과 부분마다 데이터 스키마, 그리고 그것을 읽고 쓰는 포트만 안다.
  * Source는 문서 하나·행 하나를 읽고 쓰는 포트이고, SourceStore는 그 위에서 프로젝트 하나에 붙은 부분을 다루는 포트다.
- * 어디에 어떻게 두는지(문서 원천의 공간·문서·데이터베이스, 다른 DB의 표)는 어댑터 몫이고, 어댑터 설정은 dna가 속을 모르는 값으로 받는다.
+ * 어디에 어떻게 두는지(문서 원천의 공간·문서·데이터베이스, 다른 DB의 표)는 어댑터 몫이고, 어댑터 설정은 neuron이 속을 모르는 값으로 받는다.
  * 2026-11-09 지적: 원천 키도 문서 원천에 강하게 묶여 있다. 이 계약으로 떼어 두면 나중에 다른 저장(예: MySQL)으로 옮길 수 있다
  * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 principle:data.fixed-ids@1
  */
@@ -15,7 +15,7 @@ export type PartId = (typeof PART_IDS)[number];
  */
 export type FoundPart = {
   part: PartId; ref: PartRef; topic: string; name: string;
-  /** 작업 기록 부분만: 작업 캘린더의 할 일 줄을 쓰나(비면 dna 기본값, worklog.tasks의 정본) */ tasks?: boolean;
+  /** 작업 기록 부분만: 작업 캘린더의 할 일 줄을 쓰나(비면 neuron 기본값, worklog.tasks의 정본) */ tasks?: boolean;
   /**
    * 뺀 까닭(비면 빼지 않았다): 필수 부분을 이 프로젝트에서만 뺀 예외와 그 까닭·허락 글. 행은 남기고 칸에 적어 원천에서 보이게 둔다(조용히 지우지 않는다).
    * 뺄 수 있는 부분은 WAIVABLE_PARTS뿐이다(2026-11-17 조정 허락, 전화 대화 e3644830e1f9efd4d5f3 차례 21)
@@ -52,7 +52,7 @@ export type PartSchema = { part: PartId; fields: readonly FieldDef[]; rows: Rows
 export type SeenField = { name: string; type: string; required?: boolean; unique?: boolean; noDecrease?: boolean; options?: readonly string[] };
 /** 행 하나: 칸 이름 → 값(선택은 선택지 이름, 관계는 가리킨 행 id들) */
 export type SourceRow = { id: string; title: string; body: string; values: Readonly<Record<string, unknown>>; revision?: number };
-/** 어댑터만 아는 부분의 자리(문서 원천이면 데이터베이스 문서 id). dna는 받아 두고 돌려줄 뿐이다 */
+/** 어댑터만 아는 부분의 자리(문서 원천이면 데이터베이스 문서 id). neuron은 받아 두고 돌려줄 뿐이다 */
 export type PartRef = string;
 /**
  * 원천 자리 id의 모양(한 곳): 선언에 적는 원천 자리(제보함·허락·제품 표·메모리·루틴 방법 문서)를 들어오는 경계에서 한 번 거른다.
@@ -179,7 +179,7 @@ export interface SourceAccess {
 }
 
 /**
- * 키가 가져야 할 권한 하나(원천 종류를 모른다): 자리(ref), dna 부분 이름(사람이 읽는 이름), 꼭 할 수 있어야 하는 것(can),
+ * 키가 가져야 할 권한 하나(원천 종류를 모른다): 자리(ref), neuron 부분 이름(사람이 읽는 이름), 꼭 할 수 있어야 하는 것(can),
  * 있어도 넘치지 않는 것(may: 쓰기를 넘친다고 알리지 않는다), wide: 모든 자리 권한("*")으로도 채워진다, doc: 자리 전체가 아니라 문서 하나(Grant.doc와 같은 뜻),
  * within: 문서 하나가 놓인 자리(공간) id. 그 자리 전체의 권한으로도 채워진다(키 모양 검사만 본다, 키 몸은 문서 하나로 받는다).
  * space: 자리가 공간이다(없으면 캘린더 같은 자리, 키 몸에서 원천이 자리를 가르는 데 쓴다). part: 쓰기가 자리의 일부만이다(items 항목만 쓰고 글은 읽기, docs 글만 쓰고 항목은 없음).
@@ -188,7 +188,7 @@ export interface SourceAccess {
  * 키 모습(KeyView)에는 이 둘이 없어 키 모양 검사는 견주지 않는다(몸에만 싣는다)
  */
 export type KeyWant = { ref: string; name: string; can: readonly Can[]; may?: readonly Can[]; wide?: true; doc?: true; within?: string; space?: true; part?: "items" | "docs"; scope?: "new" | "made" };
-/** 새 키 하나의 권한(dna 말): 새 집(home, 키가 만들 제품 공간)에서 할 것과 그 밖의 자리마다 바라는 것 */
+/** 새 키 하나의 권한(neuron 말): 새 집(home, 키가 만들 제품 공간)에서 할 것과 그 밖의 자리마다 바라는 것 */
 export type KeyGrants = { home: readonly Can[]; wants: readonly KeyWant[] };
 /** 새 키 주문: 이름, 새 집 이름, 산 날수와 권한 */
 export type KeyOrder = KeyGrants & { name: string; homeName: string; days: number };
@@ -228,7 +228,7 @@ export interface SourceAdmin {
 /**
  * 키 요청 몸(순수, 원천 종류마다 하나): 사람 허락으로 받는 키의 몸을 원천의 모양으로. 받는 쪽은 고치지 않고 그대로 올린다.
  * setup: 설정 키(만료 없음): child 같은 키를 만들 수 있고 also를 더 할 수 있는 키. standing: 이미 선 집(home) 하나에 쓰는 프로젝트 키.
- * 바라는 것은 모두 dna 말(KeyWant)이다: 프로젝트 목록 칸 "받는 문서"도 부르는 쪽이 문서 하나의 바람(doc)으로 옮겨 wants에 넣는다(domain/doc-grants)
+ * 바라는 것은 모두 neuron 말(KeyWant)이다: 프로젝트 목록 칸 "받는 문서"도 부르는 쪽이 문서 하나의 바람(doc)으로 옮겨 wants에 넣는다(domain/doc-grants)
  */
 export type KeyBodies = {
   setup(o: { name: string; child: KeyGrants; also: readonly KeyWant[] }): Record<string, unknown>;
@@ -350,11 +350,11 @@ export function shapeProblems(schema: PartSchema, seen: readonly SeenField[]): S
   return out;
 }
 
-/** 제안함을 가르는 데 보는 dna 집 칸(조직 값 home의 일부) */
+/** 제안함을 가르는 데 보는 neuron 집 칸(조직 값 home의 일부) */
 export type BoxHome = { proposals: string };
 /**
  * 제안함이 원천에 선 모습(원천 종류를 모르는 말): ref 제안함(내고 여는 자리), keyRef 키가 제안함 권한(읽기·넣기)을 받는 자리,
- * part 제안함이 dna 집의 부분(데이터베이스, 제안 하나가 행 하나)인가. 아니면 원천 고유의 제안함이라 그 종류의 제안함 어댑터가 다룬다
+ * part 제안함이 neuron 집의 부분(데이터베이스, 제안 하나가 행 하나)인가. 아니면 원천 고유의 제안함이라 그 종류의 제안함 어댑터가 다룬다
  */
 export type ProposalBox = { ref: string; keyRef: string; part: boolean };
 
@@ -382,12 +382,12 @@ export type SourceKind = {
   originEnvOf(s: SourceConfig): string | null;
   /** 데이터로 받은 선언(--declared)에서 밖의 걸음이 비밀을 들고 갈 곳: 이 종류가 아는 값이 아닌 칸마다 한 줄(at은 칸 이름의 앞) */
   trustProblems(decl: Readonly<Record<string, unknown>>, at: string): string[];
-  /** 제안함 모습(dna 집 칸으로) */
+  /** 제안함 모습(neuron 집 칸으로) */
   box(home: BoxHome): ProposalBox;
   /**
    * 키(없으면 키 없이 도는 원천: 풀린 설정에 keyEnv가 없고, 원천 길의 keyNeeded가 false다. 시험이 셋을 맞대 본다).
    * name 프로젝트 키의 이름(금고 항목·기기 키 파일 이름): 프로젝트 이름 → 이름, setupEnv 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수.
-   * setupEnv가 없으면 키는 있어도 dna가 만들지 않는다(사람이 원천을 낸 곳에서 만든 키를 준다, SQL 원천의 DB 토큰): init은 준 키로 바로 세우고, 키 요청 몸(KeyBodies)도 없다.
+   * setupEnv가 없으면 키는 있어도 neuron이 만들지 않는다(사람이 원천을 낸 곳에서 만든 키를 준다, SQL 원천의 DB 토큰): init은 준 키로 바로 세우고, 키 요청 몸(KeyBodies)도 없다.
    */
   readonly key?: { readonly name: (project: string) => string; readonly setupEnv?: string };
   /**

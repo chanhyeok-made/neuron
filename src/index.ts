@@ -16,6 +16,6 @@ if (!pick.ok) throw new Error(pick.message);
 const door = (await import(doorUrl(pick.door.config))) as { defineConfig?: ReturnType<typeof defineConfigWith> };
 if (typeof door.defineConfig !== "function") throw new Error(`dna 문을 열지 못했어요: ${pick.door.config}가 defineConfig를 내지 않아요`);
 
-/** 선언 파일의 문: 선언을 dna가 쓰는 모양으로(원천은 고른 문의 조립이 아는 종류 표로 푼다). dna가 읽는 곳(cli)도 같은 표로 다시 부른다 */
+/** 선언 파일의 문: 선언을 neuron이 쓰는 모양으로(원천은 고른 문의 조립이 아는 종류 표로 푼다). neuron이 읽는 곳(cli)도 같은 표로 다시 부른다 */
 export const defineConfig: ReturnType<typeof defineConfigWith> = door.defineConfig;
 /** 옛 이름: 옮기기 전 선언이 부른다 */

@@ -1,4 +1,4 @@
-/** 제안: 이식한 저장소가 겪은 것으로 전역 문서(메타 규칙·전역 원칙)를 바꾸자고 dna 제안함에 낸다. 전역 문서는 dna만 고친다(2026-11-01)
+/** 제안: 이식한 저장소가 겪은 것으로 전역 문서(메타 규칙·전역 원칙)를 바꾸자고 neuron 제안함에 낸다. 전역 문서는 neuron만 고친다(2026-11-01)
  * @intent rule:dna.propose-inbox@1
  */
 import { NEURON_INBOX, ownedGlobalOf } from "../modules/intent";
@@ -19,7 +19,7 @@ export function proposalProblems(p: Partial<Proposal>, repoRequired = true): str
 }
 
 /**
- * intent: 이 저장소의 선언. 전역 문서(메타·전역 원칙, ownedGlobalOf)의 주인이면 dna 자신이다. 주인이 제안하면 자기 제안함에 쌓여 아무도 올리지 않는다(2026-11-12 dna가 자기 제안함에 원칙을 넣음, "원칙 올리는건 누가하지?"):
+ * intent: 이 저장소의 선언. 전역 문서(메타·전역 원칙, ownedGlobalOf)의 주인이면 neuron 자신이다. 주인이 제안하면 자기 제안함에 쌓여 아무도 올리지 않는다(2026-11-12 neuron이 자기 제안함에 원칙을 넣음, "원칙 올리는건 누가하지?"):
  * 주인이면 보내지 않고 원천을 직접 고치라고 알린다. held는 보내기 전에 여기서 멈췄다는 뜻(키·연결 탓이 아니라 부르는 쪽이 안내를 덧붙이지 않는다)
  */
 export async function propose(send: Proposals | null, p: Partial<Proposal>, intent?: Parameters<typeof ownedGlobalOf>[0], bare?: boolean): Promise<{ ok: boolean; lines: string[]; held?: true; id?: string }> {
@@ -35,7 +35,7 @@ export async function propose(send: Proposals | null, p: Partial<Proposal>, inte
   return r.ok ? { ok: true, id: r.id, lines: [`${PRODUCT} 제안함에 냈어요(할 일 ${r.id}). 이 조직 ${PRODUCT} 집(${PRODUCT}을 세운 원천)의 주인이 읽고 원천을 고치거나 까닭을 적어 닫아요`] } : { ok: false, lines: [`제안을 내지 못했어요(${r.error})`] };
 }
 
-/** 저장소 없는 자리에서 제안을 내려 할 때: 제안함 대신 전역 문서의 주인(dna)에게 전화로 */
+/** 저장소 없는 자리에서 제안을 내려 할 때: 제안함 대신 전역 문서의 주인(neuron)에게 전화로 */
 export const BARE_PROPOSE = `저장소 없는 자리라 출처 저장소가 없어 제안함에 낼 수 없어요: 전역 문서(메타·전역 원칙)나 ${PRODUCT}이 싣는 글을 바꿀 일은 dna(\`${NEURON_CLI} owner dna\`)에게 전화 task로 무엇·왜·끝난 기준을 적어 부탁해요`;
 
 /** 제안함 읽기·닫기(list·show·close)는 전역 문서의 주인만 한다. 주인이 아니면 부르기 전에 막을 글, 주인이면 undefined(다른 키로는 서버가 404를 줘서 까닭을 몰랐다, 2026-11-16 조정 자리) */
@@ -54,7 +54,7 @@ export function renderProposal(id: string, r: { notes: string; links: readonly {
   return [`제안 ${id}`, r.notes.trim() || "(본문이 없어요)", ...r.links.map((l) => `- 링크 ${l.title ? `${l.title} ` : ""}${l.url}`)];
 }
 
-/** dna 제안함에 남은 제안(dna 주인 저장소가 읽는다). 읽기 길이 없는 포트면 null */
+/** neuron 제안함에 남은 제안(neuron 주인 저장소가 읽는다). 읽기 길이 없는 포트면 null */
 export async function openProposals(port: Proposals | null): Promise<{ ok: true; items: OpenProposal[] } | { ok: false; error: string } | null> {
   return port?.open ? port.open(NEURON_INBOX) : null;
 }

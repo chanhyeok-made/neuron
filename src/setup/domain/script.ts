@@ -11,7 +11,7 @@ import type { HarnessRuntime } from "../../contracts/harness";
 import type { KeyProbe, SourceWire } from "../../contracts/source";
 
 /**
- * 기기 dna 자리(순수, 한 곳): 기기에 두는 dna 파일(디스패처·자리 목록·원천 키 파일)은 모두 이 아래다. DNA_HOME이 있으면 그곳(세션 생성기가 뿌리마다 격리해 준다),
+ * 기기 neuron 자리(순수, 한 곳): 기기에 두는 neuron 파일(디스패처·자리 목록·원천 키 파일)은 모두 이 아래다. DNA_HOME이 있으면 그곳(세션 생성기가 뿌리마다 격리해 준다),
  * 없으면 홈/.dna. 자리를 따로 셈하는 곳이 생기면 격리가 한 곳씩 새므로(2026-11-08 제보: 자리 목록만 홈에 썼다) 모두 이 함수로 얻는다. 훅 스크립트에 옮겨 실어 스스로 완결
  */
 export function deviceHomeOf(env: Readonly<Record<string, string | undefined>>, home: string): string {
@@ -26,7 +26,7 @@ export function stateHomeOf(env: Readonly<Record<string, string | undefined>>, h
 }
 
 /**
- * 이 기기의 원천 키 파일(기기 dna 자리 아래 상대 경로, 권한 600): 클라우드 세션은 환경의 네트워크 시크릿이 키를 붙이고, 사람 기기에서 연 세션(Mac의 Claude·Codex)은 이 파일을 읽는다.
+ * 이 기기의 원천 키 파일(기기 neuron 자리 아래 상대 경로, 권한 600): 클라우드 세션은 환경의 네트워크 시크릿이 키를 붙이고, 사람 기기에서 연 세션(Mac의 Claude·Codex)은 이 파일을 읽는다.
  * 환경 변수가 먼저다. 파일 이름은 키 이름(원천 종류가 프로젝트 이름으로 짓는다, 금고 이름과 같다)
  */
 export const deviceKeyFile = (keyName: string): string => `keys/${keyName}`;

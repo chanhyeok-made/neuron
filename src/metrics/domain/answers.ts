@@ -1,7 +1,7 @@
 /**
  * 질문마다 답을 짓는 법(읽는 곳만 받는다): 재기 싱크의 질의는 사건 하나를 속성 하나로 나눠 한 값(세기·합·평균·중앙값·최대)을 내므로,
  * 질문의 열마다 질의 하나를 하고 열을 나눈 값(속성 값)으로 맞춰 표를 짓는다. 비율·두 속성 묶기·배열 펼치기는 여기서 한다
- * (2026-11-15 전화 대화 4cf6401b3251a278e480 차례 11·13·15: 나누기는 하나, 비율은 dna가, 안쪽 칸은 `칸_키`로 펴서 보낸다).
+ * (2026-11-15 전화 대화 4cf6401b3251a278e480 차례 11·13·15: 나누기는 하나, 비율은 neuron이, 안쪽 칸은 `칸_키`로 펴서 보낸다).
  * 읽는 곳(TrendReader)은 기간(최근 N일)을 쥐고 있고, 실패는 던진다(묻기가 받아 알린다)
  * @intent principle:code.ports-adapters@1 principle:code.pure-largest@1
  */
@@ -97,7 +97,7 @@ export function incidentsOf(rows: readonly EventRow[]): Incident[] {
 export type RenderSeat = { seat: string; runs: number; success: number; failure: number; skipped: number; last: string | null; lastDiffer: number | null; lastJudgeDiffer: number | null; lastAt: string };
 
 /**
- * 견준 줄(render.compared) → 자리마다(순수). 자리는 dna 프로젝트(저장소 없는 자리는 저장소가 unknown이라), 없으면 저장소다.
+ * 견준 줄(render.compared) → 자리마다(순수). 자리는 neuron 프로젝트(저장소 없는 자리는 저장소가 unknown이라), 없으면 저장소다.
  * 마지막 다름은 지금 길에만·neuron 길에만 있는 파일도 다른 파일로 센다(그린 파일 하나가 한쪽에만 있어도 다름이다)
  * @intent principle:meta.measure@3 principle:code.side-by-side@1
  */
@@ -149,7 +149,7 @@ export function drawSeatsOf(rows: readonly EventRow[], memory: readonly EventRow
 
 export type JudgedSeat = { seat: string; events: number; block: number; shadowBlock: number; differ: number; dropped: number; lastDiffer: string | null; lastDifferAt: string | null };
 /**
- * 훅 판정 줄(hook.judged) → 자리마다(순수). 자리는 dna 프로젝트, 없으면 저장소. 갈린 때는 갈린 훅(differHooks)이 있는 줄, 버린 막음은 droppedBlocks가 있는 줄이다.
+ * 훅 판정 줄(hook.judged) → 자리마다(순수). 자리는 neuron 프로젝트, 없으면 저장소. 갈린 때는 갈린 훅(differHooks)이 있는 줄, 버린 막음은 droppedBlocks가 있는 줄이다.
  * 마지막 갈린 훅은 가장 늦은 갈린 줄의 훅 이름들(무엇을 고칠지 바로 보이게)
  * @intent principle:meta.measure@3 principle:code.side-by-side@1
  */
@@ -176,7 +176,7 @@ export type MirroredOff = { at: string; seat: string; op: string; id: string; wh
 const seatOf = (p: Readonly<Record<string, unknown>>): string => (typeof p.project === "string" && p.project ? p.project : typeof p.repo === "string" && p.repo ? p.repo : "unknown");
 const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 /**
- * 나란히 쓰기 줄(source.mirrored) → 자리마다 명령 수와 같음·다름·못 씀의 합(순수). 자리는 dna 프로젝트, 없으면 저장소
+ * 나란히 쓰기 줄(source.mirrored) → 자리마다 명령 수와 같음·다름·못 씀의 합(순수). 자리는 neuron 프로젝트, 없으면 저장소
  * @intent principle:meta.measure@3 principle:code.side-by-side@1
  */
 export function mirroredSeatsOf(rows: readonly EventRow[]): MirroredSeat[] {

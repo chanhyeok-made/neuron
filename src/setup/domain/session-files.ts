@@ -1,6 +1,6 @@
 /**
  * 하네스 어댑터들이 같이 쓰는 세션 파일 모양(순수): 지시 글은 저장소에 커밋하지 않고, 자리를 세울 때 원천에서 하네스가 읽는 로컬 파일로 만든다.
- * 커밋한 지시 파일(CLAUDE.md·AGENTS.md)에서는 dna 구간을 걷어 내고, 사람이 쓴 것이 없으면 파일째 지운다.
+ * 커밋한 지시 파일(CLAUDE.md·AGENTS.md)에서는 neuron 구간을 걷어 내고, 사람이 쓴 것이 없으면 파일째 지운다.
  * 2026-11-07 저장소 둘이 붙은 프로젝트에서 두 저장소 지시 글이 모두 실렸다: 사본이 저장소마다 박혀 있으면 하네스가 다 읽는다.
  * 2026-11-12 저장소 둘 붙은 Claude 프로젝트 스레드에서도 같은 메타 규칙·원칙이 저장소마다 실렸다: 세션 폴더가 자리 위면 칸을 세션 폴더에 한 번 둔다(sharedSectionsOf).
  * @intent rule:dna.source-copy@1 rule:dna.one-channel@1 rule:dna.session-project@1
@@ -9,10 +9,10 @@ import type { FileEdit } from "./edit";
 import { dropBlock, handWritten, withLines } from "./text";
 import { PRODUCT } from "../../contracts/neuron-package";
 
-/** 커밋한 지시 파일의 dna 구간 이름(예전 판이 썼다) */
+/** 커밋한 지시 파일의 neuron 구간 이름(예전 판이 썼다) */
 export const INSTRUCTIONS_BLOCK = "instructions";
 
-/** 커밋한 지시 파일에서 dna 구간을 걷어 낸다. 사람이 쓴 것이 남지 않으면 지운다 */
+/** 커밋한 지시 파일에서 neuron 구간을 걷어 낸다. 사람이 쓴 것이 남지 않으면 지운다 */
 export function retireInstructions(path: string, by: string, now: string | null | undefined, head: string): FileEdit[] {
   if (now === null || now === undefined) return [];
   const rest = dropBlock(now, INSTRUCTIONS_BLOCK);

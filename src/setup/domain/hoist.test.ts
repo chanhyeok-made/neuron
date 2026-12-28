@@ -107,7 +107,7 @@ describe("훅을 사용자 설정으로 올리기", () => {
     expect(claudeUncovered(want, line())).toBeNull();
     // 기다림 줄은 async 줄을 덮지 않는다
     expect(claudeUncovered(want, { hooks: { PostToolUse: [{ matcher: "*", hooks: [{ type: "command", command: cmd("PostToolUse", false) }] }] } })).toBe(D);
-    // dna 줄이 하나도 없으면 다시 달 길을 모른다(install-hooks 몫)
+    // neuron 줄이 하나도 없으면 다시 달 길을 모른다(install-hooks 몫)
     expect(claudeUncovered(want, { hooks: {} })).toBeNull();
   });
 

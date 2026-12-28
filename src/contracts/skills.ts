@@ -1,6 +1,6 @@
 import { PRODUCT } from "./neuron-package";
 /**
- * 스킬 선반의 계약(순수, 모양만): 에이전트가 역할에 맞는 스킬을 스스로 갖게, 스킬의 정본을 한 곳(dna 꾸러미의 skills/)에 두고 제품이 받을 것을 선언한다.
+ * 스킬 선반의 계약(순수, 모양만): 에이전트가 역할에 맞는 스킬을 스스로 갖게, 스킬의 정본을 한 곳(neuron 꾸러미의 skills/)에 두고 제품이 받을 것을 선언한다.
  * 부탁: 조정 전화 대화 77e46da3fc27fd588733(2026-11-13, 허락 06:25Z). 배경: 한 소비 저장소의 remotion 스킬이 일터 하나에만 있어 다른 대화의 세션이 못 썼다.
  *
  * - 스킬 하나는 폴더 하나다: skills/<이름>/SKILL.md(열린 표준 agentskills.io/specification: 머리말의 name·description, 하네스는 이름과 한 줄만 싣고 본문은 쓸 때 읽는다)와 그 아래 파일들.
@@ -19,7 +19,7 @@ export const SHELF_FORMAT = 1;
 /** 스킬 폴더의 본문 파일(열린 표준) */
 export const SKILL_FILE = "SKILL.md";
 
-/** 바깥에서 들인 스킬의 출처: 저장소(github의 owner/repo)·고정한 커밋(40자)·그 저장소 안의 폴더(스킬이 아닌 원본 글을 dna가 SKILL.md로 감쌌으면 그 파일), 있으면 바깥의 판 이름 */
+/** 바깥에서 들인 스킬의 출처: 저장소(github의 owner/repo)·고정한 커밋(40자)·그 저장소 안의 폴더(스킬이 아닌 원본 글을 neuron이 SKILL.md로 감쌌으면 그 파일), 있으면 바깥의 판 이름 */
 export type ShelfSource = { repo: string; commit: string; path: string; version?: string };
 /** 선반 목록의 한 칸(SKILL.md가 말하지 않는 것만) */
 /** approval: 들이기·라이선스를 허락한 사람 글(전화 `<대화 id>#<차례>`). 돈·라이선스가 걸린 바깥 스킬은 사람이 정한다 */

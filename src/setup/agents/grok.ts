@@ -2,7 +2,7 @@
  * Grok(xAI 공식 Grok CLI)의 지시 글과 훅 표. Grok은 .gitignore에 걸린 지시 파일을 읽지 않아서(AGENTS.override.md·CLAUDE.local.md가 실리지 않는다),
  * 지시 글은 자리 폴더의 GROK_RULES_FILE에 세우고(커밋하지 않는다) install-hooks가 .grok/rules/dna.md 링크로 건다(domain/harness/grok).
  * 훅은 Grok 사용자 훅 자리의 기기 디스패처가 자리 입구의 `hooks grok <때>`로 부르고, 입구가 이 표(GROK_HOOKS_FILE, Claude 모양)를 돌린다.
- * 허락(권한)은 세우지 않는다: Grok 권한은 손(자리)이 일터의 .grok/config.toml로 정하고 dna는 그 파일을 쓰지 않는다
+ * 허락(권한)은 세우지 않는다: Grok 권한은 손(자리)이 일터의 .grok/config.toml로 정하고 neuron은 그 파일을 쓰지 않는다
  * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:meta.one-source@3
  */
 import { type AgentAdapter, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, renderSections, setBlock, settingsHooks } from "../../frame";

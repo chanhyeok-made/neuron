@@ -1,5 +1,5 @@
 /**
- * 하네스 계약(순수, 하네스 이름을 모른다): dna의 지킴 장치와 하네스(Claude Code·Codex 같은, 모델에 도구·훅·지시 파일을 묶는 판) 사이에 오가는 것.
+ * 하네스 계약(순수, 하네스 이름을 모른다): neuron의 지킴 장치와 하네스(Claude Code·Codex 같은, 모델에 도구·훅·지시 파일을 묶는 판) 사이에 오가는 것.
  * - 때(MOMENTS): 지킴이 붙는 때. 하네스 어댑터가 제 훅 이름으로 옮긴다
  * - 바라는 사실(NEEDS): 지킴이 판정하려고 알아야 하는 것. 하네스 어댑터가 제 도구 이름(matcher)과 입력 읽기로 옮긴다
  * - 사실(HookFacts): 하네스 어댑터가 하네스 입력에서 읽어 지킴 장치에 넘긴다
@@ -14,13 +14,13 @@
  */
 export const HARNESS_ID = "^[a-z][a-z0-9-]{0,39}$";
 export type Harness = string;
-/** 사용자 훅 자리에 단 디스패처 표시: 어느 자리의 디스패처든 세션 자리에서 dna 저장소를 찾아 그 훅을 돌린다(판·자리 무관) */
+/** 사용자 훅 자리에 단 디스패처 표시: 어느 자리의 디스패처든 세션 자리에서 neuron 저장소를 찾아 그 훅을 돌린다(판·자리 무관) */
 export const DISPATCH_MARK = "# dna-hoist-dispatch";
-/** 하네스가 dna를 부를 때 저를 밝히는 환경 변수(하네스 어댑터가 훅 명령에 싣는다). 없으면 세션 설정이 정한 것, 그것도 없으면 조립의 첫 하네스로 본다 */
+/** 하네스가 neuron을 부를 때 저를 밝히는 환경 변수(하네스 어댑터가 훅 명령에 싣는다). 없으면 세션 설정이 정한 것, 그것도 없으면 조립의 첫 하네스로 본다 */
 export const HARNESS_ENV = "DNA_HARNESS";
 
 /**
- * 지금 dna를 부른 하네스(순수, 런타임 입구에 옮겨 실어 스스로 완결): 하네스가 밝힌 것(HARNESS_ENV) → 세션 설정이 정한 것 → 깐 하네스 표의 첫 하네스.
+ * 지금 neuron을 부른 하네스(순수, 런타임 입구에 옮겨 실어 스스로 완결): 하네스가 밝힌 것(HARNESS_ENV) → 세션 설정이 정한 것 → 깐 하네스 표의 첫 하네스.
  * known은 깐 하네스 표의 id(조립이 준 차례). 모르는 이름은 짐작해 쓰지 않고 다음으로 넘긴다. 깐 하네스가 없으면 빈 글(번역을 고르면 멈춘다)
  */
 export function harnessOf(declared: string | undefined, configured: string | undefined, known: readonly string[]): Harness {

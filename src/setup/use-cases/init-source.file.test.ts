@@ -15,10 +15,10 @@ import { neuronPlacesOf, NEURON_SPACE } from "../modules/intent";
 import type { InitTrail, InitTrails } from "../ports";
 import { initOnSource } from "./init-source";
 
-// dna 몫의 자리는 꾸러미의 조직 값이 정한다(init이 그 제안함·공간에 낼 수 있나를 본다): 같은 id로 폴더에 둔다
+// neuron 몫의 자리는 꾸러미의 조직 값이 정한다(init이 그 제안함·공간에 낼 수 있나를 본다): 같은 id로 폴더에 둔다
 const PLACES = neuronPlacesOf(ORG.home.source?.kind as string | undefined);
 
-/** dna 집이 있는 폴더(제안함·목록·제보함, `dna home new`가 세운 것처럼)와 이 기기의 자취 */
+/** neuron 집이 있는 폴더(제안함·목록·제보함, `dna home new`가 세운 것처럼)와 이 기기의 자취 */
 function world() {
   const dir = mkdtempSync(join(tmpdir(), "dna-init-file-"));
   mkdirSync(join(dir, "docs"));

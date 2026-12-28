@@ -1,5 +1,5 @@
 /**
- * 사본 모듈: 선언 copy에 적은 꾸러미 경로를 dna 꾸러미의 원본에서 읽어 저장소에 dna가 만든 파일로 쓴다(어떻게 고르나는 domain/copy.ts).
+ * 사본 모듈: 선언 copy에 적은 꾸러미 경로를 neuron 꾸러미의 원본에서 읽어 저장소에 neuron이 만든 파일로 쓴다(어떻게 고르나는 domain/copy.ts).
  * 쓴 파일은 사본 폴더의 목록(COPY_LIST)에 적고, 다음 apply에서 목록에 있었는데 사본에서 빠진 파일만 지운다: 같은 폴더의 손으로 둔 파일은 건드리지 않는다.
  * 사본이 쓸 자리에 목록에 없는 파일(사람이 둔 것)이 이미 있으면 덮지 않고 사본을 하나도 쓰지 않은 채 막는다(조정 대화 fe13082b699a76347238 차례 14)
  * @intent principle:meta.one-source@3 principle:data.fail-loudly@1 principle:data.no-loss@2

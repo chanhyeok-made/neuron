@@ -19,7 +19,7 @@ type EditBase = {
   executable?: boolean;
   /** 꾸러미에 실어 내보내는 원천 사본(전역 문서·제품 표): copies가 이것만 쓴다 */
   packaged?: true;
-  /** 이 파일이 없어야 한다(dna가 만든 파일 중 원천에서 사라진 것을 지운다). next는 부르지 않는다 */
+  /** 이 파일이 없어야 한다(neuron이 만든 파일 중 원천에서 사라진 것을 지운다). next는 부르지 않는다 */
   remove?: boolean;
   /** 있는 파일만 고친다: 지금 글이 없으면 이 고치기는 건너뛴다(없는 글을 ""로 보고 새 파일을 만들지 않게. 선언 옮기기) */
   onlyIfExists?: true;
@@ -38,7 +38,7 @@ export type FileEdit = EditBase & ({ at?: undefined; serves?: undefined } | { at
 export type Change = { path: string; by: string[]; what: string[]; kind: "create" | "update" | "delete"; drift: "error" | "warn"; executable: boolean; text: string; /** 지금 글(없으면 null). 다른 줄을 보이려고(changedLines) */ before?: string | null };
 
 /** 같은 파일을 여러 고치기가 차례로 고친다(선언 순서). 바뀌는 파일마다 한 건 */
-/** version: 돌고 있는 dna 판(만든 판 표시를 채운다, stamp.ts). 모르면 null */
+/** version: 돌고 있는 neuron 판(만든 판 표시를 채운다, stamp.ts). 모르면 null */
 export function planEdits(edits: readonly FileEdit[], current: (path: string) => string | null, version: string | null = null): Change[] {
   const order: string[] = [];
   const state = new Map<string, { before: string | null; text: string | null; by: string[]; what: string[]; drift: "error" | "warn"; executable: boolean }>();

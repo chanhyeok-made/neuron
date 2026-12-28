@@ -1,4 +1,4 @@
-/** 허락 모듈: 원천의 허락 데이터베이스를 읽어 권한 목록의 주인이 된다(원천 행 + dna 명령), check에서는 원천을 뺀다 */
+/** 허락 모듈: 원천의 허락 데이터베이스를 읽어 권한 목록의 주인이 된다(원천 행 + neuron 명령), check에서는 원천을 뺀다 */
 import { describe, expect, it } from "vitest";
 import { readPermissions } from "../../contracts/permissions";
 import { permissionsOf } from "../agents/claude";

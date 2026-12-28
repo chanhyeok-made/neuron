@@ -1,10 +1,10 @@
 /**
- * 주인 지도(조직 디렉터리)를 읽는 계약(순수, 모양만, 아무것도 가져오지 않는다). 읽는 쪽은 이 계약 하나로 읽는다: dna의 지시 글 생성기·훅·의도 사본을 몰라도 되고,
- * dna를 깔지 않은 곳은 파일(아래 PRODUCTS_JSON)을 이 모양대로 직접 읽거나 꾸러미 dna-directory(읽는 함수·명령 dna-owner)를 쓴다. 사람이 읽는 판: docs/directory.md.
+ * 주인 지도(조직 디렉터리)를 읽는 계약(순수, 모양만, 아무것도 가져오지 않는다). 읽는 쪽은 이 계약 하나로 읽는다: neuron의 지시 글 생성기·훅·의도 사본을 몰라도 되고,
+ * neuron을 깔지 않은 곳은 파일(아래 PRODUCTS_JSON)을 이 모양대로 직접 읽거나 꾸러미 dna-directory(읽는 함수·명령 dna-owner)를 쓴다. 사람이 읽는 판: docs/directory.md.
  *
  * 지도의 원본은 원천의 제품 표 데이터베이스 하나다(행 하나가 제품 하나, 주인 번호는 꼭 하나). 사본 둘이 같은 원천·같은 판에서 함께 나온다:
  * 기계 사본 intents/products.json(읽는 쪽이 읽는 것, 이 계약)과 사람이 읽는 사본 intents/products.md(읽는 코드 없음).
- * 사본은 dna 저장소 main과 dna 꾸러미에 실리고, 원천 표가 바뀌면 products-copy 워크플로가 몇 분 안에 새 판으로 낸다.
+ * 사본은 neuron 저장소 main과 neuron 꾸러미에 실리고, 원천 표가 바뀌면 products-copy 워크플로가 몇 분 안에 새 판으로 낸다.
  *
  * products.json 형식 1:
  *   { "format": 1, "source": "<원천 제품 표 id>", "revision": <원천 판>,
@@ -16,7 +16,7 @@
  * @intent concept:product@2 principle:data.fixed-ids@1 principle:data.one-meaning@1 principle:meta.versioned@2 principle:meta.one-source@3
  */
 
-/** 기계 사본의 자리(dna 저장소 뿌리·dna 꾸러미 뿌리 기준) */
+/** 기계 사본의 자리(neuron 저장소 뿌리·neuron 꾸러미 뿌리 기준) */
 export const PRODUCTS_JSON = "intents/products.json";
 /** 사람이 읽는 사본의 자리(읽는 코드는 없다: 기계는 PRODUCTS_JSON을 읽는다) */
 export const PRODUCTS_COPY = "intents/products.md";

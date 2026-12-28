@@ -19,7 +19,7 @@ type WithShelves = IntentConfig & { shelves?: readonly { docs: readonly { topic:
 function read(c: WithShelves, files: Files) {
   const snapshots = files.list(c.dir).filter((f) => f.endsWith(".md")).map((path) => ({ path, text: files.read(path) ?? "" }));
   const listed = c.code.roots.flatMap((r) => files.list(r));
-  // dna가 만든 사본의 표시는 dna 코드의 것이라 이 저장소의 구현으로 세지 않는다(domain/copy neuronCopies)
+  // neuron이 만든 사본의 표시는 neuron 코드의 것이라 이 저장소의 구현으로 세지 않는다(domain/copy neuronCopies)
   const copies = neuronCopies(listed, (path) => files.read(path));
   const code = listed.filter((f) => isCode(c, f) && !copies.has(f)).map((path) => ({ path, text: files.read(path) ?? "" }));
   const { intents, problems } = intentsOf(snapshots);
@@ -57,7 +57,7 @@ export type GraphIntent = { id: string; kind: string; rev: number; topic: string
 export type GraphMark = { file: string; line: number; rev: number | null; test: boolean };
 
 /**
- * 의도 그래프(dna graph): 사본과 코드 표시에서 읽은 의도·관계·구현 수. 판정은 check의 판정을 그대로 함께 싣는다(판정 한 곳)
+ * 의도 그래프(neuron graph): 사본과 코드 표시에서 읽은 의도·관계·구현 수. 판정은 check의 판정을 그대로 함께 싣는다(판정 한 곳)
  * @intent rule:dna.source-copy@1
  */
 export function intentGraph(c: IntentConfig, files: Files): GraphIntent[] {

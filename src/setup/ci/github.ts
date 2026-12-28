@@ -17,22 +17,22 @@ import { MADE_FILE } from "../../contracts/made-files";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
 import { PRODUCT } from "../../contracts/neuron-package";
 
-/** dna가 만드는 check 워크플로의 이름 */
+/** neuron이 만드는 check 워크플로의 이름 */
 export const CHECK_NAME = "dna";
 /**
  * Linux 일이 도는 러너는 저장소 변수가 정한다. 변수가 없으면 지금처럼 GitHub 러너(ubuntu-latest)다.
  * 우리 러너로 옮길 때 저장소마다 이 파일을 고치지 않고 변수 한 줄로 옮기고, 러너가 멈추면 변수를 지워 되돌린다(2026-11-16 결정: 먼저 옮기고 문제가 나면 되돌린다, 설계는 대화 3c1436cfadb0852280bb).
- * dna는 러너가 어디 있는지 모른다: 변수 값(러너 이름표)은 러너 주인이 넣는다
+ * neuron은 러너가 어디 있는지 모른다: 변수 값(러너 이름표)은 러너 주인이 넣는다
  */
 export const RUNNER_VAR = "LINUX_RUNNER";
 export const DEFAULT_LINUX_RUNNER = "ubuntu-latest";
 const RUNS_ON = `    runs-on: \${{ vars.${RUNNER_VAR} || '${DEFAULT_LINUX_RUNNER}' }}`;
-/** 잡이 멈추면 GitHub 기본 6시간까지 돈다(비용 한도를 한 번에 태운다). dna 잡은 몇 분이면 끝난다 */
+/** 잡이 멈추면 GitHub 기본 6시간까지 돈다(비용 한도를 한 번에 태운다). neuron 잡은 몇 분이면 끝난다 */
 export const JOB_TIMEOUT_MINUTES = 10;
 
 const HEAD = `# ${PRODUCT}이 만든다` + NEURON_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "을 고쳐 `" + NEURON_CLI + " apply`";
 
-/** 비공개 dna를 받는 읽기 토큰(레지스트리, .npmrc의 dna 구간이 읽는다): 일 전체가 아니라 레지스트리를 읽는 단계에만 준다 */
+/** 비공개 neuron을 받는 읽기 토큰(레지스트리, .npmrc의 neuron 구간이 읽는다): 일 전체가 아니라 레지스트리를 읽는 단계에만 준다 */
 const TOKEN = "DNA_NPM_TOKEN";
 const passedEnv = (names: readonly string[]) => `      ${PASSED_ENV}: ${JSON.stringify([...new Set(names)].join(","))}`;
 const tokenEnv = ["        env:", `          ${TOKEN}: \${{ secrets.${TOKEN} }}`];
@@ -47,7 +47,7 @@ export const ACTIONS = {
 } as const;
 
 /**
- * 비공개 dna를 받는 단계: checkout 머리글을 남기지 않고, 내려받기에만 읽기 토큰을 준다.
+ * 비공개 neuron을 받는 단계: checkout 머리글을 남기지 않고, 내려받기에만 읽기 토큰을 준다.
  * npm ci는 꾸러미의 설치 스크립트를 그 단계의 환경 그대로 돌린다: 토큰을 주면 모든 의존성 스크립트가 토큰을 읽는다.
  * 그래서 토큰을 준 내려받기는 스크립트 없이(--ignore-scripts) 하고, 스크립트는 토큰 없는 단계에서 npm rebuild(의존성·루트의 설치 스크립트)와 prepare로 돌린다
  */
@@ -87,7 +87,7 @@ export function ciRequirements(ci: NeuronConfig["ci"]): Requirement[] {
   return checks(ci) ? [{ feature: "꾸러미 받기", kind: "secret", env: TOKEN, ...(VAULT_NPM_READ ? { vault: VAULT_NPM_READ } : {}), places: ["ci"] }] : [];
 }
 
-/** 이 선언의 CI가 읽는 저장소 비밀(모듈이 check에 바라는 것 + CI 자신의 것). dna secrets가 이 목록으로 넣는다 */
+/** 이 선언의 CI가 읽는 저장소 비밀(모듈이 check에 바라는 것 + CI 자신의 것). neuron secrets가 이 목록으로 넣는다 */
 export function repoSecretsOf(ci: NeuronConfig["ci"], secrets: readonly string[]): string[] {
   const own = ciRequirements(ci).flatMap((r) => (r.kind === "secret" ? [r.env] : []));
   return own.length ? [...new Set([...secrets, ...own])] : [];

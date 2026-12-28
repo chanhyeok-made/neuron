@@ -1,6 +1,6 @@
 /**
- * 쓰임새: dna 맞추기(pull). CI·세션은 늘 최신 dna로 돌고(2026-11-09 결정), 이 일은 저장소에 커밋한 만든 파일을 최신 판의 글로 맞춘다:
- * 레지스트리의 최신 판 → package.json에 건 dna 꾸러미를 그 판으로(npm install) → 최신 판으로 apply·check → 바뀐 것이 있으면 PR.
+ * 쓰임새: neuron 맞추기(pull). CI·세션은 늘 최신 neuron으로 돌고(2026-11-09 결정), 이 일은 저장소에 커밋한 만든 파일을 최신 판의 글로 맞춘다:
+ * 레지스트리의 최신 판 → package.json에 건 neuron 꾸러미를 그 판으로(npm install) → 최신 판으로 apply·check → 바뀐 것이 있으면 PR.
  * 원천에서 고친 것이 모든 저장소에 퍼지는 길이다. @intent rule:dna.fix-generator@1
  * apply·check는 실행기를 부른다: 실행기는 판을 고정하지 않으면 최신 판으로 띄운다.
  * 깔기 전에 선언의 가져오기를 지금 이름으로 맞춘다(범위를 바꾼 판, declaration-move)
@@ -59,7 +59,7 @@ export function fitBody(parts: readonly (string | { out: string })[], limit = BO
   return { body: full(outs.map((o, k) => clip(o, caps[k] ?? 0))), log };
 }
 
-/** 최신 판의 dna로 명령 하나(실행기로) */
+/** 최신 판의 neuron으로 명령 하나(실행기로) */
 const dna = (p: UpdatePorts, command: string) => p.shell.run("node", [LAUNCHER_FILE, command]);
 
 /** 실패: 출력 하나를 본문으로 */
@@ -90,7 +90,7 @@ export async function updateNeuron(p: UpdatePorts): Promise<UpdateResult> {
   const move = rescopeDeclaration((f) => p.files.read(f));
   if (move.kind === "conflict") return failed({ ok: false, changed: false, to, title: "선언의 가져오기를 맞추지 못했어요" }, move.error);
   if (move.kind === "write") p.files.write(move.path, move.text);
-  // 레지스트리 토큰이 있는 환경이라 설치 스크립트는 돌리지 않는다(dna는 설치 스크립트가 없고, 다른 꾸러미의 스크립트는 CI가 토큰 없이 미리 돌렸다)
+  // 레지스트리 토큰이 있는 환경이라 설치 스크립트는 돌리지 않는다(neuron은 설치 스크립트가 없고, 다른 꾸러미의 스크립트는 CI가 토큰 없이 미리 돌렸다)
   // 판은 레지스트리를 새로 읽어 골랐으니(npm view) 깔 때도 새로 읽는다(--prefer-online): 앞서 npm ci가 캐시에 둔 꾸러미 목록에는 방금 나온 판이 없어
   // 고른 판을 "없다"고 했다(2026-11-18 15:48Z 한 소비 저장소 dna@0.362.0, 0.361.0 깨움으로 돌던 새 판 받기가 그사이 나온 판을 골랐다)
   const installs = installsOf(p.files.read("package.json"), to);

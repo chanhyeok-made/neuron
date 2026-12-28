@@ -17,7 +17,7 @@ export const SETUP_KEY_ENV = "DNA_SETUP_KEY";
 /**
  * ikie 원천(HTTP): GET {origin}{docPath의 {id}}, 머리글 {header}: 비밀(keyEnv 환경 변수). 답은 { body, revision }.
  * rowsPath: 데이터베이스({id})의 행을 본문·판·칸 값과 함께 쪽으로 한 번에 읽는 길(있으면 행마다 요청하지 않는다).
- * dna가 limit·cursor를 붙이고, 답은 { rows: [{ id, title, body, revision, values, children? }], next? }
+ * neuron이 limit·cursor를 붙이고, 답은 { rows: [{ id, title, body, revision, values, children? }], next? }
  */
 export type IkieSourceConfig = SourceConfig & { readonly kind?: "ikie"; readonly docPath: string; readonly rowsPath?: string; readonly header: string };
 

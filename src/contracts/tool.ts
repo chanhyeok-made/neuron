@@ -1,7 +1,7 @@
 /**
  * 플랫폼 도구와 세우기가 만나는 유일한 곳(모양만). 도구는 자기 명령과 그 명령에 사람의 허락이 필요한지를 여기 모양으로 알리고,
  * 세우기는 이 값을 받아 에이전트 허락·지시 글을 만든다. 둘은 서로를 가져오지 않는다(조립 지점이 값을 넘긴다).
- * 도구는 세우기 없이도 혼자 쓴다(npx dna tool, 또는 tools 꾸러미(dna-tools)의 tools/<id>)
+ * 도구는 세우기 없이도 혼자 쓴다(npx neuron tool, 또는 tools 꾸러미(dna-tools)의 tools/<id>)
  */
 import { NEURON_CLI } from "./cli";
 
@@ -26,7 +26,7 @@ export type ToolResult = { ok: boolean; lines: readonly string[] };
 export type ToolArgs = Readonly<Record<string, string>>;
 export type ToolRun = (command: string, args: ToolArgs) => Promise<ToolResult>;
 
-/** 에이전트가 부르는 모양: npx dna tool <id> <명령> … */
+/** 에이전트가 부르는 모양: npx neuron tool <id> <명령> … */
 export const toolCommandLine = (t: ToolSpec, c: ToolCommand) => `${NEURON_CLI} tool ${t.id} ${c.name}`;
 
 /** 명령과 인자 검사(순수): 모르는 명령, 빠진 인자, 모르는 인자 */

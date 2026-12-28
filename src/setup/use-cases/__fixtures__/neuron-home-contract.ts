@@ -1,5 +1,5 @@
 /**
- * dna 집 세우기(`dna home new`) 계약 시험의 본문: 같은 시나리오를 원천마다 돌린다. 틀 시험(dna-home.test.ts)이 메모리 원천으로, 원천 구현의 구현 시험이 그 구현으로 부른다.
+ * neuron 집 세우기(`dna home new`) 계약 시험의 본문: 같은 시나리오를 원천마다 돌린다. 틀 시험(dna-home.test.ts)이 메모리 원천으로, 원천 구현의 구현 시험이 그 구현으로 부른다.
  * 빈 곳에 집의 부분을 모두 세우고, 돌려준 home을 조직 값에 옮기면 모양 검사를 지나고 제안함은 집의 부분이며, 이식한 저장소 키는 그 제안함에 넣기를 바란다
  * @intent rule:dna.one-click@3 rule:dna.abstract-first@1 principle:data.fail-loudly@1
  */

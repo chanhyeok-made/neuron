@@ -233,7 +233,7 @@ describe("세우기", () => {
     // 선언·CI가 없는 자리라 plan·apply·check를 말하지 않는다
     expect(bare.all[CLAUDE_LOCAL]).toContain("선언 파일 없이 프로젝트 id로 세웠어요");
     expect(bare.all[CLAUDE_LOCAL]).not.toContain("neuron.config.ts");
-    // 지시 글이 부르는 dna 명령은 모두 선언 없는 자리에서 돈다(2026-11-10: feedback·intent check를 말하는데 prepare·env만 돌았다)
+    // 지시 글이 부르는 neuron 명령은 모두 선언 없는 자리에서 돈다(2026-11-10: feedback·intent check를 말하는데 prepare·env만 돌았다)
     const told = memory();
     await prepareProject({ ...config, bare: true, feedback: { inbox: "11111111-2222-4333-8444-555555555555" } }, at(ports(told, docs(1))), {});
     const said = Object.values(told.all).flatMap((t) => [...t.matchAll(/node \.neuron\/neuron\.mjs ([a-z]+)(?: ([a-z]+))?/g)].map((m) => [m[1]!, m[2] ?? ""]));
@@ -348,7 +348,7 @@ describe("일부만 쓰기", () => {
     // 따옴표 없는 한 줄 값에 ": "가 있으면 YAML이 그것을 키로 읽어 워크플로가 깨진다(2026-11-09 0.213.0 App 설치 확인 단계)
     for (const f of [yml]) expect(f.split("\n").filter((l) => /^\s*(- )?[\w-]+: [^'"|>{\[#].*: /.test(l) && !/^\s*#/.test(l))).toEqual([]);
     for (const f of [yml]) expect(f).toContain("DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}");
-    // dna는 레지스트리에서만 받는다: GitHub 저장소 토큰 길은 없다(v0.51.0)
+    // neuron은 레지스트리에서만 받는다: GitHub 저장소 토큰 길은 없다(v0.51.0)
     for (const f of [yml]) expect(f).not.toContain("DNA_GIT_TOKEN");
     // 검사 일은 checkout의 GITHUB_TOKEN을 남기지 않는다
     expect(yml).toContain("persist-credentials: false");

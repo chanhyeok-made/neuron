@@ -3,8 +3,8 @@ import { SUPPLIER_RUNNER } from "../domain/hook-suppliers";
 import { PRODUCT } from "../../contracts/neuron-package";
 /**
  * 에이전트 입구(.dna/agent.mjs): 저장소에 실린, 의존성 없이 node만으로 도는 스크립트 하나. 에이전트와 훅이 같은 파일을 부른다(2026-11-04, 임시 길을 공식 입구로).
- * - 에이전트: show(색인으로 실린 의도의 전문) · leak(샌 규칙 적기) · review(작업 단위 돌아보기). dna를 깔 수 없는 세션에서도 같다(dna는 비공개 꾸러미)
- * - 훅(Claude): edit(파일을 고친 뒤, 코드 파일을 세션에서 처음 고치면 그 파일이 구현하는 의도의 전문을, 닿는 시험이 있으면 올리기 전에 돌릴 명령을 싣는다) · start(세션을 열 때 노출, 세션 환경에 읽기 토큰이 있으면 비공개 dna를 받을 수 있게 dna 저장소 주소에만 건다) · tool(셸 명령 뒤, 본문을 연 때) · stop(턴 끝, 호출·도구·토큰) · loaded(규칙 글이 나중에 실린 때)
+ * - 에이전트: show(색인으로 실린 의도의 전문) · leak(샌 규칙 적기) · review(작업 단위 돌아보기). neuron을 깔 수 없는 세션에서도 같다(neuron은 비공개 꾸러미)
+ * - 훅(Claude): edit(파일을 고친 뒤, 코드 파일을 세션에서 처음 고치면 그 파일이 구현하는 의도의 전문을, 닿는 시험이 있으면 올리기 전에 돌릴 명령을 싣는다) · start(세션을 열 때 노출, 세션 환경에 읽기 토큰이 있으면 비공개 neuron을 받을 수 있게 neuron 저장소 주소에만 건다) · tool(셸 명령 뒤, 본문을 연 때) · stop(턴 끝, 호출·도구·토큰) · loaded(규칙 글이 나중에 실린 때)
  * 계산은 모두 순수 함수를 글로 옮겨 싣는다(`npx dna intent show|leak|review`와 같은 구현 하나). 이름과 숫자만 남기고 코드·대화·명령 글은 남기지 않는다(checkEvent).
  * 재기(metrics)를 켜지 않았으면 기기 기록만 남기고 보내지 않는다. 보내지 못한 이벤트는 기기에 쌓아 두었다가 다음에 함께 보낸다
  * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 rule:dna.nodes@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
@@ -92,7 +92,7 @@ function agentScript(c: NeuronConfig, f: Facts): string {
     intentDir: c.intent!.dir,
     schema: METRIC_SCHEMA,
     shape: SHAPE,
-    // 이 입구를 지은 dna 꾸러미의 커밋(CI가 올릴 때 package.json에 싣는다): 세션 시작이 commit으로 내고 monitor가 main과 견준다. 모르면 unknown
+    // 이 입구를 지은 neuron 꾸러미의 커밋(CI가 올릴 때 package.json에 싣는다): 세션 시작이 commit으로 내고 monitor가 main과 견준다. 모르면 unknown
     commit: builtCommitOf(f.bundled?.["package.json"] ?? null),
     // 넘겨받는 추적·에이전트 id(세션 생성기가 넘긴다): 모든 이벤트에 에이전트 id, 세션 시작은 넘겨준 일 아래로 잇는다
     traceEnv: TRACE_ENV,
@@ -108,7 +108,7 @@ function agentScript(c: NeuronConfig, f: Facts): string {
     // 선언의 원천(속은 원천 길만 안다): 원천 길(wire.send)이 보낼 자리와 함께 받는다
     source: c.intent?.source ?? null,
     sessionDir: SESSION_DIR,
-    // 자리 표시(6층 계약, 새 자리 폴더 먼저): 고치려는 파일이 든 남의 dna 자리를 알아본다
+    // 자리 표시(6층 계약, 새 자리 폴더 먼저): 고치려는 파일이 든 남의 neuron 자리를 알아본다
     placeMarkers: PLACE_MARKERS,
     // 자리 입구(새 자리 폴더 먼저): 남의 자리에 요청하는 명령에 그 자리의 입구를 적는다
     placeEntries: PLACE_ENTRIES,
@@ -144,7 +144,7 @@ function agentScript(c: NeuronConfig, f: Facts): string {
     code: { roots: c.intent!.code?.roots ?? [], exts: c.intent!.code?.exts ?? DEFAULT_CODE_EXTS },
     touchMax: TOUCH_MAX,
     freshStarts: FRESH_CONTEXT_STARTS,
-    // 기기 디스패처(domain/device-dispatch): hoist가 기기 dna 자리에 둔다(더 높은 판만 덮어쓴다)
+    // 기기 디스패처(domain/device-dispatch): hoist가 기기 neuron 자리에 둔다(더 높은 판만 덮어쓴다)
     device: { rev: DEVICE_DISPATCH_REV, file: DEVICE_DISPATCH_FILE, script: deviceDispatcherScript() },
   };
   // 하네스 칸이 틀의 칸에 덮이면(바깥 하네스 모듈의 id가 files 같은 틀의 칸 이름일 때) 그 하네스 조각이 남의 값을 읽는다: 조용히 짓지 않고 멈춘다
@@ -1005,7 +1005,7 @@ export const agentModule: NeuronModule = {
   id: "agent",
   // 의도를 켠 저장소면 선언 없이 켜진다(원클릭): 훅은 하네스 어댑터가 줄 수 있는 사실만큼, 보내기는 재기(metrics)를 켰을 때만
   enabled: (c: NeuronConfig) => !!c.intent,
-  // 돌고 있는 dna 꾸러미 자신의 package.json: 입구가 세션 시작에 지어진 커밋(builtCommitOf)을 낸다
+  // 돌고 있는 neuron 꾸러미 자신의 package.json: 입구가 세션 시작에 지어진 커밋(builtCommitOf)을 낸다
   wants: () => ({ bundled: ["package.json"] }),
   checks: (c) => [
     { id: "agent.requires", title: "하네스에 필요한 것(판·로그인)", probe: "requires", perHarness: true },

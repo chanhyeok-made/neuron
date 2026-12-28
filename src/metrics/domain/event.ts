@@ -1,5 +1,5 @@
 /**
- * 재기 이벤트의 계약(순수). 원천 어댑터(dna CLI, 에이전트 훅)는 이 모양으로 맞추고, 내보내기 어댑터(재기 싱크)는 이 모양만 받는다.
+ * 재기 이벤트의 계약(순수). 원천 어댑터(neuron CLI, 에이전트 훅)는 이 모양으로 맞추고, 내보내기 어댑터(재기 싱크)는 이 모양만 받는다.
  * 코드·대화·파일 내용은 담지 않는다: 비공개 저장소의 내용이 바깥 서비스로 나가지 않게, 규칙 id·판·열거값·숫자만 싣는다.
  * 그 가림은 checkEvent 한 곳이 한다(허용한 칸만, 글 칸은 모양 검사를 지난 것만). 훅 스크립트도 같은 함수를 글로 옮겨 쓴다(signal.ts)
  * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 principle:code.ports-adapters@1 principle:code.one-implementation@1
@@ -8,14 +8,14 @@ import { HARNESS_ID, type Harness, MOMENTS, TOOL_KINDS, type ToolKind } from "..
 import { SAID_FOUND, SAID_REF, SAID_SETTLES } from "../../contracts/said";
 
 /**
- * 계약의 판: 칸의 뜻이 바뀌면 올린다(어댑터·질문이 판으로 가른다). 2: 세션·턴·연 때와 에이전트·모델·dna 판 칸(2026-11-03).
+ * 계약의 판: 칸의 뜻이 바뀌면 올린다(어댑터·질문이 판으로 가른다). 2: 세션·턴·연 때와 에이전트·모델·neuron 판 칸(2026-11-03).
  * 3: 추적 모델(2026-11-09 재기 전면 개편, 설계 문서 f3677008): 세션 → 턴(trace) → 모델 호출·도구 호출·훅 실행(span)을 trace·span·parent로 잇고, 층마다 "한 일과 결과" 종류를 더함
  */
 export const METRIC_SCHEMA = 3;
 /**
  * 규칙: 막음(검사) · 샘(사람이 고쳐 줌) · 실림(경로 규칙 글이 실린 때) · 연 때(색인에서 본문을 부른 때) · 교정을 물은 때
  * 추적: 세션 시작·끝 · 시작 글의 낭비(session.start_waste, contracts/start-waste) · 턴 끝(trace) · 모델 호출 · 도구 호출 · 훅 실행 · 자리 분배기의 옛 표·새 표 판정(hook.judged, 걸음 6b) · 턴 끝 검사(span)
- * 층마다 한 일: 세우기 · 원천 읽기 · 맥락 조립 · dna 명령 · CI 일 · 새 그리기 나란히(render.compared: 자리 원천을 neuron에 들이고 두 길로 그려 견준 수, 걸음 2) · 나란히 쓰기(source.mirrored: 정본에 쓴 뒤 neuron에 같은 쓰기를 보내 견준 수)
+ * 층마다 한 일: 세우기 · 원천 읽기 · 맥락 조립 · neuron 명령 · CI 일 · 새 그리기 나란히(render.compared: 자리 원천을 neuron에 들이고 두 길로 그려 견준 수, 걸음 2) · 나란히 쓰기(source.mirrored: 정본에 쓴 뒤 neuron에 같은 쓰기를 보내 견준 수)
  * 사람 말: 판정함(said.settled, 글 하나마다) · 끝 훅이 판정 없는 후보를 알림(said.nudged). `대화#차례`만 싣고 사람 글 본문은 싣지 않는다(contracts/said)
  * 재기 자신: 못 보내 쌓다가 상한을 넘어 버린 이벤트 수(metrics.dropped, 버린 것을 조용히 두지 않는다) · 쌓인 것이 차오름(metrics.backlog, 버리기 전에 바깥에서 보이게)
  */
@@ -72,9 +72,9 @@ export const DRAW_FALLBACKS = ["unreachable", "timeout", "unread", "no-access", 
 export const SETUP_OUTCOMES = ["made", "same", "stale", "failed", "skipped"] as const;
 /** 일의 끝: 성공 · 실패 · 시간 넘김 · 건너뜀 · 멈춤(CI에서 취소) */
 export const OUTCOMES = ["success", "failure", "timeout", "skipped", "cancelled"] as const;
-/** 재는 dna 명령. 선반 배움은 엶(shelf-show·learn-find)·남김(learn-add)·놓침(learn-missed)을 세려고 아래 명령까지 가른다 */
+/** 재는 neuron 명령. 선반 배움은 엶(shelf-show·learn-find)·남김(learn-add)·놓침(learn-missed)을 세려고 아래 명령까지 가른다 */
 export const COMMANDS = ["check", "graph", "apply", "plan", "prepare", "update", "selftest", "secrets", "feedback", "propose", "metrics", "review", "init", "ci", "render", "shelf-show", "learn-find", "learn-add", "learn-missed", "other"] as const;
-/** dna가 만든 CI 일 */
+/** neuron이 만든 CI 일 */
 export const CI_JOBS = ["check", "update", "merge", "wake", "publish"] as const;
 /** 맥락 조립의 부분(3층): 지시 글의 몫마다 글자 수 */
 export const CONTEXT_PARTS = ["meta", "rule", "spec", "context", "memory", "worklog", "guide", "index", "pathRules", "other"] as const;
@@ -92,7 +92,7 @@ export type EventDraft = {
   agentVersion?: string;
   model?: string;
   dna?: string;
-  /** dna 프로젝트 이름(도장이 찍는다) */
+  /** neuron 프로젝트 이름(도장이 찍는다) */
   project?: string;
   /** 세션을 돌린 AI 에이전트(세션 생성기가 넘긴 id, 하네스 agent와 따로). 도장이 찍는다 */
   agentId?: string;
@@ -104,7 +104,7 @@ export type EventDraft = {
   rule?: string;
   rev?: number;
   cause?: LeakCause;
-  /** session.started: 지시 글에 전문으로 실린 규칙(`id@판`) · 색인으로만 실린 규칙 · 늘 실리는 글의 글자 수 · 열린 까닭 · 세션이 쓴 dna 꾸러미가 지어진 커밋(sha 40자, 모르면 unknown) · 입구 상태(ENTRY_STATES: 없으면 kept가 아니거나 모름) */
+  /** session.started: 지시 글에 전문으로 실린 규칙(`id@판`) · 색인으로만 실린 규칙 · 늘 실리는 글의 글자 수 · 열린 까닭 · 세션이 쓴 neuron 꾸러미가 지어진 커밋(sha 40자, 모르면 unknown) · 입구 상태(ENTRY_STATES: 없으면 kept가 아니거나 모름) */
   rules?: string[];
   index?: string[];
   chars?: number;
@@ -122,7 +122,7 @@ export type EventDraft = {
   bytes_total?: number;
   bytes_memory?: number;
   memory_reads?: number;
-  /** 그중 dna 명령(문서 포트)이 받은 수(세션 잇기가 아닌 쪽, 있을 때만) */
+  /** 그중 neuron 명령(문서 포트)이 받은 수(세션 잇기가 아닌 쪽, 있을 때만) */
   memory_reads_cmd?: number;
   superseded_rows?: number;
   duplicate_lines?: number;
@@ -237,7 +237,7 @@ export const SHAPE = {
   model: "^[A-Za-z0-9][A-Za-z0-9._:/\\[\\]-]{0,99}$",
   version: "^[0-9]+\\.[0-9]+\\.[0-9]+[0-9A-Za-z.+-]{0,40}$",
   token: ID,
-  /** dna 프로젝트 이름(선언의 project.name): 저장소와 따로 프로젝트마다 나눠 본다. 모양이 아니면 싣지 않는다(도장이 거른다) */
+  /** neuron 프로젝트 이름(선언의 project.name): 저장소와 따로 프로젝트마다 나눠 본다. 모양이 아니면 싣지 않는다(도장이 거른다) */
   project: PROJECT,
   /** 세션: 에이전트 세션 id나 CI 실행 주소 */
   session: "^[A-Za-z0-9_:/.#-]{1,200}$",

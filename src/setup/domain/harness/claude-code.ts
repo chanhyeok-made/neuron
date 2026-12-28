@@ -157,8 +157,8 @@ export const CLAUDE_ALWAYS_EVENTS: readonly string[] = [CLAUDE_EVENTS["session-s
 
 /**
  * Claude 사용자 설정에 달 기기 디스패처 줄(순수, 스스로 완결: 입구에 옮겨 싣는다): 때(event)·기다림/async(bg)마다 이 자리 훅 표(table, .claude/settings.local.json)와
- * 사용자 설정(user)에 이미 있는 dna 줄의 matcher 합을 단다. 고를 훅이 없는 줄은 달지 않는다. 늘 띄우는 때(always)는 표와 상관없이 모두 매치("*")다.
- * 합은 맨 바깥 "|"로 나눈 갈래를 이미 단 줄 먼저 겹침 없이 잇고(자리마다 다시 달아도 글이 같고 늘지 않게), 빈 matcher·"*"·".*"가 하나라도 있으면 "*"다. 사용자 설정의 dna 줄 가운데 matcher 없는 줄(DEVICE_DISPATCH_REV 27까지와 클라우드 씨앗이 단 것)은
+ * 사용자 설정(user)에 이미 있는 neuron 줄의 matcher 합을 단다. 고를 훅이 없는 줄은 달지 않는다. 늘 띄우는 때(always)는 표와 상관없이 모두 매치("*")다.
+ * 합은 맨 바깥 "|"로 나눈 갈래를 이미 단 줄 먼저 겹침 없이 잇고(자리마다 다시 달아도 글이 같고 늘지 않게), 빈 matcher·"*"·".*"가 하나라도 있으면 "*"다. 사용자 설정의 neuron 줄 가운데 matcher 없는 줄(DEVICE_DISPATCH_REV 27까지와 클라우드 씨앗이 단 것)은
  * 합에서 뺀다: 넣으면 늘 모두 매치로 남는다. 옛 판 자리가 다시 달면 모두 매치로 돌아가는데, 그건 지금까지와 같은 값이라 잃는 훅은 없다.
  * 이미 단 줄의 "*"는 이 기기에 적힌 다른 자리들의 훅 표(others)를 알면 물려받지 않고 그 표들에서 다시 셈한다: 물려받기만 하면 한 번 든 "*"가 그 훅이 좁아진 뒤에도 남아 도구마다 node가 떴다
  * (2026-12-27, 전화 대화 27e3e52d7a07edcd3519 차례 2). 자리 목록이나 표를 못 읽어 모르면(others null) 그대로 물려받는다(훅을 잃지 않는 쪽). 좁은 갈래는 늘 물려받는다(목록에 없는 자리의 것일 수 있다).
@@ -186,8 +186,8 @@ export function claudeDeviceLinesOf(events: readonly string[], always: readonly 
 }
 
 /**
- * 사용자 설정의 dna 줄이 바라는 줄(want, claudeDeviceLinesOf)을 다 덮나(순수, 스스로 완결): 줄마다 같은 때·기다림의 dna 줄이 모두 매치(matcher 없음·"*")거나 바라는 matcher의 갈래(맨 바깥 "|")를 모두 가지면 덮인다.
- * 덮이지 않으면 바라는 줄로 다시 달 디스패처 경로(이미 단 dna 줄의 명령에서 읽는다)를, 덮이거나 경로를 못 읽으면 null을 돌려준다.
+ * 사용자 설정의 neuron 줄이 바라는 줄(want, claudeDeviceLinesOf)을 다 덮나(순수, 스스로 완결): 줄마다 같은 때·기다림의 neuron 줄이 모두 매치(matcher 없음·"*")거나 바라는 matcher의 갈래(맨 바깥 "|")를 모두 가지면 덮인다.
+ * 덮이지 않으면 바라는 줄로 다시 달 디스패처 경로(이미 단 neuron 줄의 명령에서 읽는다)를, 덮이거나 경로를 못 읽으면 null을 돌려준다.
  * 까닭: 설정 스크립트 뒤에 클론돼 hoist하지 않은 자리(2026-11-06 제보 3451bbec)는 다른 자리가 단 줄에 기댄다. matcher를 달면 그 자리의 도구 훅이 줄에서 빠질 수 있다
  */
 export function claudeUncovered(want: readonly { event: string; bg: boolean; matcher: string }[], user: unknown): string | null {

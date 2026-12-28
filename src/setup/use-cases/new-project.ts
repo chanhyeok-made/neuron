@@ -1,10 +1,10 @@
 /**
- * 새 에이전트의 프로젝트 세우기(유스케이스, `dna project new <이름> --number <번호>`): 세우는 쪽(자리의 새 에이전트 세우기)이 dna 세션과 대화하지 않고
- * 번호 하나로 dna 프로젝트(목록 행 id)를 받는다. init과 같은 길(설정 키로 mintRepoKey → 새 키로 makeHome·ensureParts → 설정 키로 목록 행)로 만들되 파일은 쓰지 않는다.
+ * 새 에이전트의 프로젝트 세우기(유스케이스, `dna project new <이름> --number <번호>`): 세우는 쪽(자리의 새 에이전트 세우기)이 neuron 세션과 대화하지 않고
+ * 번호 하나로 neuron 프로젝트(목록 행 id)를 받는다. init과 같은 길(설정 키로 mintRepoKey → 새 키로 makeHome·ensureParts → 설정 키로 목록 행)로 만들되 파일은 쓰지 않는다.
  * 같은 번호로 다시 부르면 만들지 않고 그 행을 돌려준다: 판정의 열쇠는 이름이 아니라 번호(고정 id)이고, 원천의 지금 목록으로 판정한다(사본은 10분 늦어 둘이 생긴다).
  * 행은 맨 끝에 더한다: 목록에 행이 있으면 다 만든 프로젝트다. 설정 키는 새 프로젝트의 공간을 읽지 못해(2026-11-16 한 프로젝트의 .dna 404) 뒤에서 이어 채울 수 없으니,
  * 만들다 멈추면 행 없이 실패하고 만든 공간·키·받는 곳 이름을 알린다.
- * 2026-11-16 조정(전화 대화 ae7c9e717061cfe9a57f 차례 1): 새 번호마다 dna 세션에 대화로 부탁해 세우는 쪽이 멈췄다
+ * 2026-11-16 조정(전화 대화 ae7c9e717061cfe9a57f 차례 1): 새 번호마다 neuron 세션에 대화로 부탁해 세우는 쪽이 멈췄다
  * @intent rule:dna.one-click@3 principle:data.fixed-ids@1 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
 import { AGENT_NUMBER, type NewProjectJson, type ProjectRecord, type ProjectStore } from "../../contracts/project";

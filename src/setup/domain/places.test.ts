@@ -15,7 +15,7 @@ const NPM_HOST = new URL(ORG.registry!.url).host, DL_HOST = ORG.registry!.downlo
 import { workToolOf } from "../modules/worklog";
 import { cloudEnvOf as fromRequirements, cloudEnvText, deviceEnvText } from "./places";
 
-/** 선언 → 켠 기능의 requires → 클라우드 칸(dna env와 같은 길) */
+/** 선언 → 켠 기능의 requires → 클라우드 칸(neuron env와 같은 길) */
 const cloudEnvOf = (c: NeuronConfig) => fromRequirements(requirementsOf(c), gzip64, HARNESS_SCRIPTS);
 
 const base = { project: { name: "demo" } } as unknown as NeuronConfig;

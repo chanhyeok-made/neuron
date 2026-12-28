@@ -1,7 +1,7 @@
 /**
- * 선언 파일 이름(순수, 한 곳): 저장소 주인이 쓰는 dna의 원천(<제품>.config.ts의 default export). 이름은 제품 이름 값(contracts/dna-package의 product)에서 짓는다.
+ * 선언 파일 이름(순수, 한 곳): 저장소 주인이 쓰는 neuron의 원천(<제품>.config.ts의 default export). 이름은 제품 이름 값(contracts/dna-package의 product)에서 짓는다.
  * .ts는 package.json이 "type": "module"인 저장소에서만 ESM으로 읽힌다. package.json이 없거나 CJS인 자리는 .mts로 둔다(찾는 차례도 이 차례).
- * 세우기(init·모듈)와 만든 파일 목록(MADE_FILE)이 같은 이름을 본다: 선언은 dna가 만드는 파일이 아니다
+ * 세우기(init·모듈)와 만든 파일 목록(MADE_FILE)이 같은 이름을 본다: 선언은 neuron이 만드는 파일이 아니다
  * @intent principle:meta.one-source@3 principle:code.api-compat@3
  */
 import { PRODUCT } from "./neuron-package";

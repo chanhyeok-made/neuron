@@ -1,7 +1,7 @@
 /**
- * Notion 원천의 선언 쪽(순수, SourceKind): Notion 쪽 하나(사람이 연결을 준 쪽) 아래에 dna가 모양을 정한 장부 데이터베이스 하나를 원천으로 쓴다(여러 PC가 같은 원천).
+ * Notion 원천의 선언 쪽(순수, SourceKind): Notion 쪽 하나(사람이 연결을 준 쪽) 아래에 neuron이 모양을 정한 장부 데이터베이스 하나를 원천으로 쓴다(여러 PC가 같은 원천).
  * 선언은 { kind: "notion", origin: "<쪽 주소·쪽 id·API 주소>", keyEnv?, originEnv? }이고, 풀린 자리는 늘 API 주소(https://api.notion.com/v1/pages/<쪽 id>)다.
- * 키는 Notion 연결(integration)의 토큰 하나다(key.setupEnv 없음: dna가 키를 만들지 않는다, 사람이 Notion에서 만들어 금고에 둔다). 작업 기록 도구는 없다(workTool 없음).
+ * 키는 Notion 연결(integration)의 토큰 하나다(key.setupEnv 없음: neuron이 키를 만들지 않는다, 사람이 Notion에서 만들어 금고에 둔다). 작업 기록 도구는 없다(workTool 없음).
  * 틀 밖의 구현 예다: 틀의 문(src/frame.ts)만 가져온다(조정 전화 대화 76bf7680a066959c2b71 차례 37)
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
@@ -52,7 +52,7 @@ const trustProblems = (s: Readonly<Record<string, unknown>>, at: string): string
   return origin === null || origin.startsWith(NOTION_API + "/") ? [] : [`${at}.origin(${String(s.origin)})은 데이터로 받은 선언에서 받지 않아요: Notion 원천의 키는 ${NOTION_API}로만 가요`];
 };
 
-/** 제안함은 늘 dna 집의 부분이다 */
+/** 제안함은 늘 neuron 집의 부분이다 */
 const box = (h: BoxHome): ProposalBox => ({ ref: h.proposals, keyRef: h.proposals, part: true });
 
 export const NOTION_KIND: SourceKind = {

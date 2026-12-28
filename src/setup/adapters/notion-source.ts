@@ -8,7 +8,7 @@ import { NOTION_KIND } from "../../source/adapters/notion-kind";
 import { NOTION_KEY_PROBE, NOTION_WAIT_MS, notionDocLink, notionKeyNeeded, notionStore, notionUnkeyedSay } from "../../source/adapters/notion-wire";
 import { PRODUCT } from "../../frame";
 
-/** Notion 원천: 연결(integration) 토큰으로 닿는 Notion 쪽 하나. dna가 키를 만들거나 늘리지 않는다(mintKey 없음) */
+/** Notion 원천: 연결(integration) 토큰으로 닿는 Notion 쪽 하나. neuron이 키를 만들거나 늘리지 않는다(mintKey 없음) */
 export const NOTION_SOURCE: InstalledSource = storeSourceKind({
   kind: NOTION_KIND, name: "Notion 원천", store: notionStore, waitMs: NOTION_WAIT_MS,
   keyNeeded: notionKeyNeeded, unkeyedSay: notionUnkeyedSay, docLink: notionDocLink, probe: NOTION_KEY_PROBE,

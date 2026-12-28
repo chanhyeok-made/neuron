@@ -1,6 +1,6 @@
 /**
  * pi 하네스 어댑터(@earendil-works/pi-coding-agent, 맞춘 판 PI_MATCHED_VERSION): pi에는 셸 훅이 없고 같은 프로세스에서 도는 TS/JS 확장만 있어서,
- * dna는 확장 하나(본문은 기기 dna 자리의 PI_EXTENSION_FILE, pi 설정 폴더의 extensions/dna.js는 그것을 가리키는 한 줄)를 두고
+ * neuron은 확장 하나(본문은 기기 neuron 자리의 PI_EXTENSION_FILE, pi 설정 폴더의 extensions/dna.js는 그것을 가리키는 한 줄)를 두고
  * 그 확장이 pi 이벤트마다 기기 디스패처를 Claude 모양 입력으로 부른다. 그 뒤는 다른 하네스와 같다: 기기 디스패처 → 자리 입구 hooks pi <이벤트> → 이 자리의 pi 훅 표(PI_HOOKS_FILE).
  *
  * 하네스 계약의 때(MOMENTS)와 pi 이벤트(pi 1.5.2 docs/extensions.md, 2026-11-17 가짜 모델 서버로 확인):
@@ -12,7 +12,7 @@
  * - instructions-loaded: pi에 없다(지시 파일은 시작 때 한 번 읽고 나중에 실리는 규칙 글이 없다). 그래서 loaded 사실을 주지 않고 그것을 바라는 지킴(agent loaded)은 pi에서 돌지 않는다.
  * - memory: pi에는 제 메모리 폴더가 없다. 그래서 memory 사실을 주지 않고 하네스 메모리를 원천으로 옮기는 지킴(session mirror)은 pi에서 돌지 않는다(session remember는 그대로 된다).
  *
- * 시스템 글은 건드리지 않는다: dna가 싣는 글은 모두 대화 메시지(세션 시작 때 한 번, 말마다, 도구 결과)라 턴 사이에 시스템 앞머리가 바뀌지 않는다(캐시가 깨지지 않게).
+ * 시스템 글은 건드리지 않는다: neuron이 싣는 글은 모두 대화 메시지(세션 시작 때 한 번, 말마다, 도구 결과)라 턴 사이에 시스템 앞머리가 바뀌지 않는다(캐시가 깨지지 않게).
  * 지시 글은 agents-md 어댑터가 세우는 AGENTS.override.md다: pi는 폴더마다 AGENTS.override.md·AGENTS.md·CLAUDE.md 가운데 처음 것 하나만 읽어서 두 번 실리지 않고, CLAUDE.local.md는 읽지 않는다.
  * 시작 훅 증거: 확장이 기기 디스패처를 바로 부르고 디스패처가 자리 입구의 끝 코드를 그대로 보므로 증거를 낸다(PI_HARNESS의 startProof).
  * 부탁: 조정 2026-11-17 대화 1a9b51fefeb44fc835d8, 싣는 길은 lattice와 대화 4b5b9d2d905eca6dcca4(PI_CODING_AGENT_DIR만 읽고 자리를 짐작하지 않는다)
@@ -26,11 +26,11 @@ import { PRODUCT } from "../../../frame";
 export const PI_MATCHED_VERSION = "1.5.2";
 /** 세션 생성기가 pi 실행 파일 경로를 밝혀 넘기는 환경 변수(lattice가 DNA_BIN_ENVS에 둔다) */
 export const PI_BIN_ENV = "DNA_PI_BIN";
-/** pi 설정 폴더(pi가 읽는 환경 변수): 자리(lattice)가 슬롯마다 준다. dna는 이것만 읽고, 없으면 짐작하지 않고 올리지 않는다 */
+/** pi 설정 폴더(pi가 읽는 환경 변수): 자리(lattice)가 슬롯마다 준다. neuron은 이것만 읽고, 없으면 짐작하지 않고 올리지 않는다 */
 export const PI_DIR_ENV = "PI_CODING_AGENT_DIR";
-/** pi 설정 폴더 안의 dna 확장 싣개(한 줄): pi는 extensions/의 .js·.ts만 찾는다(.mjs는 찾지 않는다, 1.5.2 loader) */
+/** pi 설정 폴더 안의 neuron 확장 싣개(한 줄): pi는 extensions/의 .js·.ts만 찾는다(.mjs는 찾지 않는다, 1.5.2 loader) */
 export const PI_LOADER_FILE = "extensions/dna.js";
-/** 확장 본문(기기 dna 자리 아래): install-hooks가 판마다 덮어쓴다 */
+/** 확장 본문(기기 neuron 자리 아래): install-hooks가 판마다 덮어쓴다 */
 export const PI_EXTENSION_FILE = "pi-extension.mjs";
 /** 이 자리의 pi 훅 표(Claude 모양 hooks, 세울 때 pi 어댑터가 만든다, 커밋하지 않는다): 자리 입구의 hooks pi가 이것만 읽는다 */
 export const PI_HOOKS_FILE = `${PLACE_DIR}/pi-hooks.json`;

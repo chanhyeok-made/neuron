@@ -14,7 +14,7 @@ export interface MetricQueue {
 
 /**
  * 재기 싱크에 보내는 길(순수): 이벤트를 한 번에 받는 수씩 나눈 요청 몸과, 몸 하나를 보낼 요청. 틀은 싱크의 길·몸 모양을 모르고 이것만 부른다.
- * dna 명령(adapters/wire-sink)과 의존성 없이 도는 훅 스크립트(setup/modules/agent)가 같은 함수를 쓴다: 함수는 스스로 완결되고, 다른 함수를 부르면 uses에 적어 함께 글로 옮겨 싣는다
+ * neuron 명령(adapters/wire-sink)과 의존성 없이 도는 훅 스크립트(setup/modules/agent)가 같은 함수를 쓴다: 함수는 스스로 완결되고, 다른 함수를 부르면 uses에 적어 함께 글로 옮겨 싣는다
  */
 export type MetricWire = {
   /** 이벤트들 → 요청 몸들(max씩). flat에 든 칸(정해진 키의 수 묶음)은 싱크가 필요하면 편다. 빈 목록이면 보낼 것이 없다 */
@@ -47,7 +47,7 @@ export interface MetricQuery {
 export type RecordResult = { sent: number; problems: string[]; error?: string };
 
 /**
- * 추적 포트: 한 번의 실행(dna 명령 하나)이 뿌리 span 하나이고, 그 안의 일(세우기·원천 읽기·맥락 조립)은 그 아래 event·span이다. 재기가 꺼져 있으면 아무것도 하지 않는 구현이 들어온다.
+ * 추적 포트: 한 번의 실행(neuron 명령 하나)이 뿌리 span 하나이고, 그 안의 일(세우기·원천 읽기·맥락 조립)은 그 아래 event·span이다. 재기가 꺼져 있으면 아무것도 하지 않는 구현이 들어온다.
  * trace는 넘겨받은 것(relay)을 잇거나 새로 연다. link는 아래 일(하위 프로세스)에 넘길 `trace:span`(TRACE_ENV). 모으기만 하고 close 한 번에 쌓는다(동기: 프로세스가 끝날 때)
  */
 export interface RunTrace {

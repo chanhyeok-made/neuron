@@ -1,6 +1,6 @@
 import type { ExecutionBinding } from "../domain/facts";
 import { PRODUCT } from "../../contracts/neuron-package";
-/** dna 자신: 만든 구간을 손으로 고치지 않는다는 지시와, 묻지 않고 돌려도 되는 세우기 명령(도구 명령은 도구가 정한 허락을 따른다: tools 모듈) */
+/** neuron 자신: 만든 구간을 손으로 고치지 않는다는 지시와, 묻지 않고 돌려도 되는 세우기 명령(도구 명령은 도구가 정한 허락을 따른다: tools 모듈) */
 import type { FileEdit } from "../domain/edit";
 import type { NeuronModule } from "../domain/module";
 import { VAULT_NPM_READ, NEURON_DOWNLOAD_HOST } from "../domain/places";
@@ -13,20 +13,20 @@ import { OLD_BASELINE_FILE } from "../domain/gate";
 import { ORG, ORG_FILE, ORG_FROM } from "../../contracts/org";
 import { DECLARATION_FILE, DECLARATION_FILES, declarationIn } from "../../contracts/declaration";
 
-/** 돌고 있는 dna 꾸러미 자신의 package.json(판을 박는 사실) */
+/** 돌고 있는 neuron 꾸러미 자신의 package.json(판을 박는 사실) */
 const OWN_MANIFEST = "package.json";
 
 export const neuronModule: NeuronModule = {
   id: "dna",
   enabled: () => true,
   checks: () => [{ id: "dna.pin", title: `고정한 판(${VERSION_ENV})이 있으면 그 판으로 돈다`, probe: "pin" }],
-  // dna 꾸러미를 받는 토큰(npm 주소)과 파일을 내려받는 곳(다른 호스트라 따로 연다). CI 몫은 CI 어댑터가 낸다
+  // neuron 꾸러미를 받는 토큰(npm 주소)과 파일을 내려받는 곳(다른 호스트라 따로 연다). CI 몫은 CI 어댑터가 낸다
   // 레지스트리가 없는 조직은 받을 토큰·호스트가 없다(받은 꾸러미 폴더로만 돈다)
   requires: () => (NEURON_REGISTRY && VAULT_NPM_READ && NEURON_DOWNLOAD_HOST ? [
     { feature: "꾸러미 받기", kind: "secret" as const, env: NEURON_REGISTRY.tokenEnv, vault: VAULT_NPM_READ, host: new URL(NEURON_REGISTRY.url).host, header: { name: "Authorization", value: `Bearer {{vault:${VAULT_NPM_READ}}}` }, places: ["cloud" as const, "device" as const] },
     { feature: "꾸러미 받기", kind: "host" as const, host: NEURON_DOWNLOAD_HOST, places: ["cloud" as const] },
   ] : []),
-  // 돌고 있는 dna 꾸러미의 판(만든 판 표시를 채운다). 실행기를 세우는 것은 진짜 꾸러미를 읽는 세우기만
+  // 돌고 있는 neuron 꾸러미의 판(만든 판 표시를 채운다). 실행기를 세우는 것은 진짜 꾸러미를 읽는 세우기만
   // 선언 파일(.ts·.mts 가운데 있는 것): 지시 글이 그 이름을 말한다(조정이 본 빈 곳: init이 .mts를 쓰는데 글은 .ts라 했다)
   wants: () => ({ bundled: [OWN_MANIFEST], files: [...DECLARATION_FILES] }),
   contribute: (c, f) => ({
@@ -44,7 +44,7 @@ export const neuronModule: NeuronModule = {
           "- 바뀔 것은 `" + NEURON_CLI + " plan`, 어긋난 곳은 `" + NEURON_CLI + " check`" + (c.ci ? "(CI도 같은 검사)" : "") + "로 봐요.",
           "- 옛 가지·임시 길을 남기면 그 자리 주석에 `@" + "until <YYYY-MM-DD> <걷을 것>`을 달아요(그날이 지나면 check가 막아요).",
         ]).concat(
-          // 받은 사람이 이미 쓴 지시 글·대화의 분명한 지시와 dna가 실은 글이 다를 때의 차례: 없으면 모델이 조용히 한쪽을 고른다(조정 대화 721113aeecfe8627b4c3 차례 1, kos-neuron 머리말과 견줌)
+          // 받은 사람이 이미 쓴 지시 글·대화의 분명한 지시와 neuron이 실은 글이 다를 때의 차례: 없으면 모델이 조용히 한쪽을 고른다(조정 대화 721113aeecfe8627b4c3 차례 1, kos-neuron 머리말과 견줌)
           `- ${PRODUCT}이 실은 이 글과 사람이 쓴 지시 글이나 사람이 대화에서 분명히 한 지시가 다르면 사람 쪽을 따르고, 무엇이 다른지 사람에게 한 줄로 알려요. 그 때문에 ${PRODUCT} 검사가 막으면 돌아가지 말고 선언이나 원천 문서를 고치자고 해요.`,
         ).join("\n"),
       }],
@@ -55,9 +55,9 @@ export const neuronModule: NeuronModule = {
       // 세우기는 자리 파일(지시 글·입구·훅 스크립트)을 바꿀 수 있어 다른 시작 훅보다 먼저 혼자 돈다(first): 함께 돌면 바뀌는 도중의 스크립트를 읽는다
       hooks: f.bundled?.[OWN_MANIFEST] ? [{ by: "dna", event: "session-start" as const, run: `${SESSION_LAUNCHER_FILE} prepare --hook`, timeoutSec: 60, first: true as const }] : [],
     },
-    // dna 꾸러미를 받는 레지스트리(.npmrc의 dna 구간, 다른 줄은 그대로): 모든 저장소가 같은 모양
+    // neuron 꾸러미를 받는 레지스트리(.npmrc의 neuron 구간, 다른 줄은 그대로): 모든 저장소가 같은 모양
     edits: [
-      // 레지스트리가 없는 조직은 .npmrc를 만들지 않고, 있던 dna 구간만 걷는다
+      // 레지스트리가 없는 조직은 .npmrc를 만들지 않고, 있던 neuron 구간만 걷는다
       { path: ".npmrc", by: "dna", what: `${PRODUCT} 꾸러미 레지스트리`, ...(NEURON_REGISTRY ? {} : { onlyIfExists: true as const }), next: withNpmrc },
       ...pinEdits(f.bundled?.[OWN_MANIFEST] ?? null, !!c.bare, f.hookExecution),
       ...orgEdits(!!c.bare),

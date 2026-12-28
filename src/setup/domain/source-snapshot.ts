@@ -10,7 +10,7 @@
  */
 import { NEURON_CLI } from "../../contracts/cli-name";
 
-/** 기기 자리(DNA_HOME) 아래 원천 사본 자리 폴더: 그 아래 자리마다(snapshotSeed의 해시) 한 폴더. dna 명령의 사본과 세션 잇기의 메모리 사본이 함께 쓴다 */
+/** 기기 자리(DNA_HOME) 아래 원천 사본 자리 폴더: 그 아래 자리마다(snapshotSeed의 해시) 한 폴더. neuron 명령의 사본과 세션 잇기의 메모리 사본이 함께 쓴다 */
 export const SNAPSHOT_DIR = "source";
 /**
  * 이번 띄우기에만 쓰는 사본 자리의 표시: 번호가 없어 띄울 때마다 새것인 확인표 창구 열쇠로만 가른 자리는 다음 띄우기가 다시 찾을 수 없다.
@@ -77,7 +77,7 @@ export function snapshotPolicyOf(command: string | undefined, stable: ReadonlySe
 export const PAST_DEADLINE = "원천이 훅 기한 안에 답하지 않음";
 
 const minutes = (ms: number) => `${Math.round(ms / 60_000)}분`;
-/** 사본을 쓰는 상한 한 줄(README·dna env·시작 글이 같은 글을 쓴다) */
+/** 사본을 쓰는 상한 한 줄(README·neuron env·시작 글이 같은 글을 쓴다) */
 export const SNAPSHOT_BOUND_SAY = `원천 사본은 프로젝트 목록·프로젝트 DB ${minutes(SNAPSHOT_FRESH.stable)}, 글 ${minutes(SNAPSHOT_FRESH.content)}까지 써요. 바로 받으려면 \`${NEURON_CLI} prepare --fresh\``;
 /** 사본의 나이 한 마디(순수, 세션 잇기 스크립트에도 옮겨 싣는다): 2분 아래는 초, 2시간 아래는 분, 그 위는 시간 */
 export function agoOf(ms: number): string {
@@ -85,7 +85,7 @@ export function agoOf(ms: number): string {
 }
 /**
  * 사본 자리를 가르는 글(순수, 해시하기 전): 원천 주소와 키마다, 띄운 쪽이 시도를 넘어 같은 키 이름(keyId)을 주었으면 그 이름으로.
- * dna 명령의 사본 층(adapters/snapshot snapshotScope)과 세션 잇기 스크립트의 메모리 사본이 같은 자리를 쓰게 하는 한 곳이다
+ * neuron 명령의 사본 층(adapters/snapshot snapshotScope)과 세션 잇기 스크립트의 메모리 사본이 같은 자리를 쓰게 하는 한 곳이다
  */
 export function snapshotSeed(origin: string, key: string, keyId: string | null): string {
   return keyId !== null ? `id\0${keyId}` : `${origin}\0${key}`;

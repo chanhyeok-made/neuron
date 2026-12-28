@@ -1,6 +1,6 @@
 # 원천 검증한 검사 자리 목록
 
-`dna places resolve --input /protected/inventory.json --declared /protected/declared.json --root /actual/worktree --json`
+`neuron places resolve --input /protected/inventory.json --declared /protected/declared.json --root /actual/worktree --json`
 
 준비 주인이 보호한 실제 일터 등록을 현재 원천 프로젝트·공간과 대조한다. 성공한 `places`를 판2 `hookExecution.places`에 그대로 넣는다. 세션이 쓰는 기기 `places.json`을 신뢰 등록으로 승격하지 않는다.
 
@@ -58,4 +58,4 @@
 
 등록 추가·삭제·projectId 변경·경로 재사용마다 inventory.revision을 바꾸며 경로 재사용은 새 등록 id를 쓴다. 활성 참조와 전체 자식 수명이 끝나기 전에는 참조 root 삭제·재사용·접근 범위 확대를 열지 않는다. 취소된 준비도 자식 정리 확인 뒤 참조를 해제한다. 기존 시도에 접근을 늘리지 않는 독립 격리 시도만 별도 새 캡처로 시작할 수 있다. 원천 정체성 변경은 다음 준비에서 확인하되 즉시 권한 철회를 유예하지 않는다.
 
-DNA의 성공 결과만으로 이 환경 보장이나 소비 적용이 완료되었다고 볼 수 없다.
+neuron의 성공 결과만으로 이 환경 보장이나 소비 적용이 완료되었다고 볼 수 없다.

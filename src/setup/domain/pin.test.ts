@@ -1,4 +1,4 @@
-/** dna 판: 고정한 판(DNA_VERSION) 읽기와 의존성 판 @intent principle:data.fail-loudly@1 */
+/** neuron 판: 고정한 판(DNA_VERSION) 읽기와 의존성 판 @intent principle:data.fail-loudly@1 */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BUILT_COMMIT_FIELD, builtCommitOf, exactVersionOf, launchPackageOf, manifestVersion, readVersion, UNKNOWN_COMMIT } from "./pin";

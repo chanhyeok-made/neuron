@@ -1,5 +1,5 @@
 /**
- * node:test 어댑터: 저장소가 적은 node --test 인자를 쓰고, dna 보고기의 사건 줄을 잎 시험으로 읽는다(진짜 node로 한 번 돌린다)
+ * node:test 어댑터: 저장소가 적은 node --test 인자를 쓰고, neuron 보고기의 사건 줄을 잎 시험으로 읽는다(진짜 node로 한 번 돌린다)
  * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";

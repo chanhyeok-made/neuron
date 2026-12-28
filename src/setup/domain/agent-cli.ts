@@ -1,5 +1,5 @@
 /**
- * 에이전트의 입구(순수): dna가 저장소마다 싣는 `.dna/agent.mjs` 하나. 의존성 없이 node만으로 돌아서 dna를 깔 수 없는 세션(새 컨테이너: dna는 비공개 꾸러미)에서도 같다.
+ * 에이전트의 입구(순수): neuron이 저장소마다 싣는 `.dna/agent.mjs` 하나. 의존성 없이 node만으로 돌아서 neuron을 깔 수 없는 세션(새 컨테이너: neuron은 비공개 꾸러미)에서도 같다.
  * 에이전트에게 주는 글(지시 글·훅이 넣는 글·부른 글)은 이 명령만 적는다: 깔렸는지 가르는 갈래를 두지 않는다(2026-11-04, 임시 길을 공식 입구로).
  * 훅도 같은 파일을 부른다(start·tool·stop·loaded·edit·guard). 사람이 쓰는 `npx dna intent show|leak|review`는 같은 함수를 부르는 다른 문이다
  * @intent principle:code.one-implementation@1 rule:dna.checks-guard@1
@@ -37,7 +37,7 @@ export const INSTALL_HOOKS_MODE = "install-hooks";
 /**
  * install-hooks의 --json: 사람이 읽는 줄은 stderr로 보내고 stdout 끝에 InstallHooksJson 한 줄을 낸다.
  * 자리(세션 생성기)는 sealed만 세션 가두기의 쓰기 막음에 넣는다(파일 이름을 짐작하지 않게, 전화 대화 29cde162fc2ac679f979 차례 3).
- * 이 판보다 옛 dna는 --json을 모르는 인자로 보고 훅을 놓지 않은 채 0이 아닌 코드로 멈춘다
+ * 이 판보다 옛 neuron은 --json을 모르는 인자로 보고 훅을 놓지 않은 채 0이 아닌 코드로 멈춘다
  */
 export const INSTALL_HOOKS_JSON_FLAG = "--json";
 /** install-hooks --json이 내는 한 줄 */
@@ -51,7 +51,7 @@ export type InstallHooksJson =
       /** 요청한 판·정규화 경로·묶음 지문. 실행 환경은 전부 확인하고 sealed를 보호한다. */
       hookExecution?: { version: 1 | 2; directory: string; fingerprint: string; stateDirectory?: string };
       /**
-       * 세션이 쓰면 안 되는 파일(절대 경로, 심볼릭 링크는 풀지 않는다): 준비(prepare·install-hooks)만 쓰고 세션 안 dna 명령(시작 훅 포함)은 쓰지 않는다.
+       * 세션이 쓰면 안 되는 파일(절대 경로, 심볼릭 링크는 풀지 않는다): 준비(prepare·install-hooks)만 쓰고 세션 안 neuron 명령(시작 훅 포함)은 쓰지 않는다.
        * 하네스마다 준비가 세우는 지시 글(CLAUDE.local.md·AGENTS.override.md 등, 사람이 커밋한 CLAUDE.md·AGENTS.md는 빼고)도 넣는다: 쓰기 가둠이나 불변 실행 묶음이 있는 세션의 시작 훅은 그 글을 다시 쓰지 않는다.
        * 이번에 쓰지 않고 둔 파일(같은 판이라 그대로 둔 디스패처 등)도 늘 넣는다. 공급자 모드의 생성 결선도 포함한다.
        * Codex config.toml은 자동 포함하지 않는다. 설치·신뢰 확인 뒤 실행 환경이 추가 보호할 수 있다(docs/hook-suppliers.md).
@@ -67,7 +67,7 @@ export const OLD_AGENT_FILES = [".dna/metrics/signal.mjs", ".dna/review/work-log
 /** 글에 적힌 `node .dna/agent.mjs <명령>`의 명령들(지시 글이 없는 명령을 부르지 않는지 시험이 본다) */
 export const agentCallsIn = (text: string): string[] => [...text.matchAll(new RegExp(`node ${AGENT_FILE.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")} ([a-z]+)`, "g"))].map((m) => m[1]!);
 
-/** 입구 글에서 자리 루트를 정하는 줄: 꾸러미가 일터 밖에서 같은 글을 돌릴 때(dna install-hooks) 이 줄만 자리 경로로 바꾼다(placedAgentScript) */
+/** 입구 글에서 자리 루트를 정하는 줄: 꾸러미가 일터 밖에서 같은 글을 돌릴 때(neuron install-hooks) 이 줄만 자리 경로로 바꾼다(placedAgentScript) */
 export const AGENT_ROOT_LINE = 'const root = join(dirname(fileURLToPath(import.meta.url)), "..");';
 
 /**

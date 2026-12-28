@@ -5,7 +5,7 @@
  */
 import { CI_JOBS, COMMANDS, type DRAW_FALLBACKS, type DRAW_VIAS, type EventDraft, OUTCOMES, READ_CAUSES } from "./event";
 
-/** dna 명령 하나(뿌리 span): 명령 이름(모르면 other) · 끝난 코드 */
+/** neuron 명령 하나(뿌리 span): 명령 이름(모르면 other) · 끝난 코드 */
 export function commandOf(name: string | undefined, exit: number, sub?: string): EventDraft {
   // 아래 명령까지 재는 것(선반 배움의 엶·남김·놓침: shelf-show·learn-find…)은 그 이름으로, 나머지는 명령 이름으로
   const named = (COMMANDS as readonly string[]).includes(`${name}-${sub}`) ? `${name}-${sub}` : (name ?? "");

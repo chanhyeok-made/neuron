@@ -1,10 +1,10 @@
 /**
  * 문(cli)이 받는 --이름을 명령마다 한 곳에 선언하고, 모르는 것은 조용히 넘기지 않고 멈춘다 @intent principle:data.fail-loudly@1
- * 2026-11-06: --to를 모르는 옛 판이 `feedback ... --to dna`를 받아 깃발을 버리고 이 저장소 제보함에 넣었다(dna 제보함에 안 보여 권한 사고로 제보됐다).
+ * 2026-11-06: --to를 모르는 옛 판이 `feedback ... --to dna`를 받아 깃발을 버리고 이 저장소 제보함에 넣었다(neuron 제보함에 안 보여 권한 사고로 제보됐다).
  * 값을 받는 이름(options)과 값 없는 깃발(flags)을 나눈다: 깃발 뒤의 말은 명령의 말이다. tool은 도구마다 이름이 달라 무엇이든 받는다(도구가 스스로 본다)
  */
 
-// dna 명령을 부르는 글은 cli-name.ts 한 곳(사본이 명령 표 없이 그것만 가져가게), 여기서는 다시 내보내기만 한다
+// neuron 명령을 부르는 글은 cli-name.ts 한 곳(사본이 명령 표 없이 그것만 가져가게), 여기서는 다시 내보내기만 한다
 import { NEURON_CLI } from "./cli-name";
 export { NEURON_CLI };
 
@@ -28,7 +28,7 @@ export const runsBare = (words: readonly string[]): boolean => BARE_COMMANDS.inc
 export type CliOptions = { options: readonly string[]; flags: readonly string[] };
 
 /** 어느 명령에서나 받는 것 */
-/** declared: 선언 파일을 실행하지 않고 읽을 선언 JSON(dna declared --json이 낸 것). 가두기 밖에서 도는 준비가 일터 코드를 돌리지 않게 */
+/** declared: 선언 파일을 실행하지 않고 읽을 선언 JSON(neuron declared --json이 낸 것). 가두기 밖에서 도는 준비가 일터 코드를 돌리지 않게 */
 export const CLI_COMMON = { options: ["root", "config", "declared"], flags: [] } as const satisfies CliOptions;
 
 /**
@@ -57,7 +57,7 @@ export const CLI_COMMANDS = {
   floor: { options: ["report", "only", "except"], flags: ["all", "again", "ci", "changed", "plan"] },
   // publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch main] [--title <커밋 제목>]: 꺼낸 공개 트리를 대상 저장소의 새 커밋으로 넣기(src/publish, docs/publish.md)
   publish: { options: ["to", "as", "branch", "source", "title", "source-name", "own"], flags: [] },
-  // home new <이름> [--source '<원천 선언 JSON>'] [--json]: 빈 곳에 dna 집을 세우고 조직 값 home 칸을 낸다(원천 키, 키 없이 도는 원천은 키 없이, use-cases/neuron-home)
+  // home new <이름> [--source '<원천 선언 JSON>'] [--json]: 빈 곳에 neuron 집을 세우고 조직 값 home 칸을 낸다(원천 키, 키 없이 도는 원천은 키 없이, use-cases/neuron-home)
   home: { options: ["source"], flags: ["json"] },
   // start <이름> [--notion <쪽 주소>] [--at <폴더>] [--json]: 처음 쓰는 사람의 한 명령(집·조직 값 파일·프로젝트를 잇는다, src/start.ts)
   start: { options: ["notion", "at"], flags: ["json"] },

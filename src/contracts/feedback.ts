@@ -1,8 +1,8 @@
 /**
  * 제보(feedback)의 계약(순수, 모양만): 서비스마다 원천 공간에 두는 "제보" 데이터베이스의 칸과 제보 하나의 모양.
- * 창구(고객 앱의 의견 보내기, 서비스 MCP의 제보 도구)는 각 서비스의 기능이고 dna는 제품 이름을 모른다. 제보는 그 서비스에 로그인한 사람이 하고,
+ * 창구(고객 앱의 의견 보내기, 서비스 MCP의 제보 도구)는 각 서비스의 기능이고 neuron은 제품 이름을 모른다. 제보는 그 서비스에 로그인한 사람이 하고,
  * 서비스 서버가 자기 키로 행 하나를 더한다. 모든 서비스가 같은 칸이라 원천 한 곳에서 모아 보고 처리한다(2026-11-02)
- * 조직 값(contracts/org)을 부르지 않는다: 이 명세는 쓰는 저장소에 사본(선언 copy)으로 실려, 부르면 조직의 문서 id가 함께 실린다. dna 집의 함(NEURON_INBOX·NEURON_FEEDBACK_INBOX)은 contracts/org가 둔다
+ * 조직 값(contracts/org)을 부르지 않는다: 이 명세는 쓰는 저장소에 사본(선언 copy)으로 실려, 부르면 조직의 문서 id가 함께 실린다. neuron 집의 함(NEURON_INBOX·NEURON_FEEDBACK_INBOX)은 contracts/org가 둔다
  */
 import { COMMON_FIELDS, CREATED_FIELD } from "./fields";
 import { NEURON_CLI } from "./cli-name";
@@ -31,7 +31,7 @@ export const FEEDBACK_SCHEMA: readonly FeedbackField[] = [
   { name: FEEDBACK_FIELDS.from, type: "text", required: true },
   { name: FEEDBACK_FIELDS.by, type: "text" },
   { name: FEEDBACK_FIELDS.link, type: "url" },
-  // 들어온 때(생성시각): 모든 dna 데이터베이스의 공통 칸(contracts/fields). 창구는 값을 보내지 않는다
+  // 들어온 때(생성시각): 모든 neuron 데이터베이스의 공통 칸(contracts/fields). 창구는 값을 보내지 않는다
   ...COMMON_FIELDS,
 ];
 

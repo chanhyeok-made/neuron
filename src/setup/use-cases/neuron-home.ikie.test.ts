@@ -1,5 +1,5 @@
 /**
- * dna 집 세우기 계약(__fixtures__/neuron-home-contract)을 ikie 흉내 원천으로 돌린다(관계 칸의 대상까지 본다)
+ * neuron 집 세우기 계약(__fixtures__/neuron-home-contract)을 ikie 흉내 원천으로 돌린다(관계 칸의 대상까지 본다)
  * @intent rule:dna.one-click@3 rule:dna.abstract-first@1 principle:data.fail-loudly@1
  */
 import { ikieAdmin, type IkieApi, type IkieFieldInput } from "../adapters/ikie-setup";

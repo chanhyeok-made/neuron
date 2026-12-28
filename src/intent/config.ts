@@ -2,7 +2,7 @@
 export type IntentConfig = {
   /**
    * 영역(사본 파일 이름)마다 원천 문서 id. layer: 그 문서의 층(meta.layers, intent/layers.ts DECLARED_LAYERS).
-   * 층은 여기 한 곳에 적는다: 메타·전역 원칙은 dna가 알아 적지 않고, 나머지(규칙 rule·맥락 context·제품 원칙·스펙·안내)는 layer로.
+   * 층은 여기 한 곳에 적는다: 메타·전역 원칙은 neuron이 알아 적지 않고, 나머지(규칙 rule·맥락 context·제품 원칙·스펙·안내)는 layer로.
    * why: 같은 층에 원천을 둘 이상 둘 때 나눈 까닭(사람이 읽는 메모, 검사는 보지 않는다)
    */
   docs: readonly { topic: string; doc: string; layer?: string; why?: string }[];

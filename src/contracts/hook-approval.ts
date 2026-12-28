@@ -13,7 +13,7 @@ export const HOOK_APPROVAL_KIND = "hook-approval";
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const NUMBER = /^[0-9a-f]{16}$/;
 const SHA = /^[0-9a-f]{64}$/;
-/** 묶음 안 상대 경로: 절대 경로·위로 가기·설치 뿌리 이름을 담지 않는다(dna가 없는 저장소에도 같은 묶음이 깔린다) */
+/** 묶음 안 상대 경로: 절대 경로·위로 가기·설치 뿌리 이름을 담지 않는다(neuron이 없는 저장소에도 같은 묶음이 깔린다) */
 export const REL = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._/-]+$/;
 /** 사람 승인의 근거: 전화 허락 글 `<대화 id 20자리>#<차례>` */
 const APPROVAL_REF = /^[0-9a-z]{20}#[1-9][0-9]*$/;

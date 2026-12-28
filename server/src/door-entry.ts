@@ -1,5 +1,5 @@
 /**
- * 서버 그리기가 여는 입구 고르기(포트 하나): 명령 dna와 같은 문 고르기(src/door.ts, 꾸러미 뿌리의 층 표)로 입구를 가져온다.
+ * 서버 그리기가 여는 입구 고르기(포트 하나): 명령 neuron과 같은 문 고르기(src/door.ts, 꾸러미 뿌리의 층 표)로 입구를 가져온다.
  * 꾸러미 src는 늦게(동적 import) 가져온다: 이미지 묶음(server/scripts/build.ts)은 그것을 묶지 않고 실행 때 tsx로 가져오는데, 정적 import는 tsx를 붙이기 전에 풀린다
  * @intent principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */

@@ -78,7 +78,7 @@ describe("사본 모듈", () => {
     expect(out.needs).toMatchObject([{ by: "copy", blocks: true }]);
     expect(out.needs![0]!.say).toContain("lib/dna/contracts/feedback.ts");
     expect(out.needs![0]!.say).not.toContain("mine.ts");
-    // 목록에 있던 사본이면 dna가 쓴 것이라 그대로 새로 쓴다
+    // 목록에 있던 사본이면 neuron이 쓴 것이라 그대로 새로 쓴다
     const old = copyListOf([{ path: "lib/dna/contracts/feedback.ts", text: "", from: "" }]);
     expect(copyModule.contribute(config, { ...facts({ [`lib/dna/${COPY_LIST}`]: old }), listed } as Facts).edits).toBeDefined();
   });

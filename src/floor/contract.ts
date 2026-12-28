@@ -1,7 +1,7 @@
 /**
  * 검사 바닥의 끼울 자리(순수, 모양만): 검사 하나의 선언. 어느 원칙을 검사로 삼나·무엇을 세나는 쓰는 저장소가 선언에 적고(우리 층), 돌리는 틀은 src/floor가 한다.
- * 검사 바닥은 dna 안에 있지만 따로 선 단위다(꾸러미 dna-floor, 문 dna-floor·선언 floor.json): 지시 글 생성기·훅·의도 사본을 모르고, dna를 깔지 않은 저장소에서도 돈다.
- * dna는 같은 틀을 제 문(dna floor·선언의 floor)으로 부를 뿐이다(조정 대화 12572f49e544c7dd7e87 차례 2).
+ * 검사 바닥은 neuron 안에 있지만 따로 선 단위다(꾸러미 dna-floor, 문 dna-floor·선언 floor.json): 지시 글 생성기·훅·의도 사본을 모르고, neuron을 깔지 않은 저장소에서도 돈다.
+ * neuron은 같은 틀을 제 문(dna floor·선언의 floor)으로 부를 뿐이다(조정 대화 12572f49e544c7dd7e87 차례 2).
  * 검사는 두 종류다.
  * - 세는 검사(count): 파일에서 어긋남을 센다. 기준 판(합치려는 가지의 갈래 커밋)에서 같은 선언으로 센 수보다 늘 때만 막는다.
  *   기준선은 저장하지 않고 기준 판에서 센다(principle:data.facts-only): 줄인 PR이 합쳐지면 다음 PR의 기준 판이 곧 낮은 기준선이고, 올리는 길(손으로 고칠 파일·명령)이 없다.
@@ -191,7 +191,7 @@ function unclaimedProblems(u: unknown, checks: Readonly<Record<string, unknown>>
 
 export const floorPaths = (c: FloorCheck): readonly string[] => c.paths ?? c.count?.files ?? [];
 
-/** 제 문(dna-floor)이 읽는 선언 파일(저장소 뿌리에서 본 경로). 바뀌면 모든 검사를 고른다. 바깥에서 저장소를 보는 쪽(dna repos)도 이 이름을 읽는다 */
+/** 제 문(dna-floor)이 읽는 선언 파일(저장소 뿌리에서 본 경로). 바뀌면 모든 검사를 고른다. 바깥에서 저장소를 보는 쪽(neuron repos)도 이 이름을 읽는다 */
 export const FLOOR_FILE = "floor.json";
 
 /**

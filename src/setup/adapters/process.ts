@@ -1,4 +1,4 @@
-/** Releases·Shell 포트를 node:child_process로. 레지스트리 인증은 저장소 .npmrc의 dna 구간(토큰은 환경 변수)이 한다 */
+/** Releases·Shell 포트를 node:child_process로. 레지스트리 인증은 저장소 .npmrc의 neuron 구간(토큰은 환경 변수)이 한다 */
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { NEURON_REGISTRY, NO_REGISTRY } from "../domain/update";
@@ -15,7 +15,7 @@ const run = (root: string, cmd: string, args: readonly string[], timeout = 600_0
   });
 
 /**
- * 레지스트리의 판 목록: 저장소 .npmrc(dna 구간)가 레지스트리와 토큰(환경 변수)을 준다. 판 하나를 vX.Y.Z로, 나온 때는 레지스트리의 time에서.
+ * 레지스트리의 판 목록: 저장소 .npmrc(neuron 구간)가 레지스트리와 토큰(환경 변수)을 준다. 판 하나를 vX.Y.Z로, 나온 때는 레지스트리의 time에서.
  * 한 번 읽어 두고 taggedAt도 같은 답을 쓴다
  */
 export const registryReleases = (root: string): Releases => {

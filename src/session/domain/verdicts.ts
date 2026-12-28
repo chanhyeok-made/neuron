@@ -17,7 +17,7 @@ export type Candidate = { from: Injector; projects: readonly string[] };
 
 /**
  * 자리: 루트 경로와 그 주인 프로젝트. 주인은 세운 자리만 안다(이 자리 입구, 기기 자리 목록).
- * project가 없으면 자리 표시(커밋된 실행기, contracts/place)만 있는 아직 세우지 않은 dna 자리다: 주인을 몰라도 남의 자리다
+ * project가 없으면 자리 표시(커밋된 실행기, contracts/place)만 있는 아직 세우지 않은 neuron 자리다: 주인을 몰라도 남의 자리다
  */
 export type Place = { root: string; project?: string };
 /** 세션 상태(바깥이 세션마다 저장): 확정한 프로젝트와 이미 규칙을 실은 자리 */
@@ -172,7 +172,7 @@ export type PlaceVerdict =
 export function placeVerdict(state: SessionState, path: string, places: readonly Place[]): PlaceVerdict {
   const place = placeOf(path, places);
   if (!place) return { kind: "outside" };
-  // 주인을 모르는 자리(세우지 않은 dna 자리)는 내 자리로 짐작하지 않는다: 받은함을 모르니 그 프로젝트 세션이나 사람에게 맡긴다
+  // 주인을 모르는 자리(세우지 않은 neuron 자리)는 내 자리로 짐작하지 않는다: 받은함을 모르니 그 프로젝트 세션이나 사람에게 맡긴다
   if (!place.project) return { kind: "foreign", place, reason: `${place.root}는 아직 세우지 않은 neuron 자리라 이 기기가 주인을 몰라요: 읽기만 해요. 바꿀 일은 그 프로젝트의 세션에 맡기거나 사람에게 알려요` };
   const project = state.project ?? place.project;
   if (place.project !== project) return { kind: "foreign", place, reason: `${place.root}는 ${place.project}의 자리라 읽기만 해요. 이 세션은 ${project}의 일을 해요. 바꿀 일은 ${place.project} 받은함에 일 자체를 요청해요(무엇·왜·끝난 기준·이 일의 링크)` };

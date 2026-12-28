@@ -108,7 +108,7 @@ export function reportLeak(r: InboxRow, state: FeedbackState, why: { rule?: stri
 }
 
 /**
- * dna가 스스로 내는 행(다시 볼 것)의 짝: 같은 제목·보낸 곳의 열린 제보 id. 순수.
+ * neuron이 스스로 내는 행(다시 볼 것)의 짝: 같은 제목·보낸 곳의 열린 제보 id. 순수.
  * 합쳐지지 않은 apply(버린 가지·다시 돈 apply)도 행을 내서, 짝을 보지 않으면 같은 행이 여러 번 쌓이고 갚아도 마지막 것만 닫혔다(2026-11-05 돌아보기)
  */
 export function sameOpenReports(rows: readonly InboxRow[], title: string, from: string): string[] {

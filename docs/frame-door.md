@@ -7,7 +7,7 @@
 ## 지키는 것
 
 - 문은 꾸러미 경계에 맞춰 세 겹이에요. core 꾸러미 몫은 `src/contracts/frame.ts`(조직 값·제품 표 모양)이고, tools 꾸러미 몫은 `src/source/frame.ts`(원천 계약, HTTP 받침, 제보 받는 함)예요. `src/frame.ts`가 둘을 그대로 다시 내요. tools 몫은 core 몫을 가져오지 않아요: 원천 구현이 닿는 길이 조직 값 모양에 닿지 않게요. core·tools 꾸러미에 드는 구현은 cli 꾸러미를 가져올 수 없어서 제 꾸러미 몫의 문으로 닿아요.
-- 재기 묶음 몫(`src/evals/frame.ts`)은 꾸러미의 `"./frame/eval"` 길로 따로 내요. 지시 글 재기의 묶음 파일이 내는 모양(`EvalSuite` 등)만 있고 노드에 닿지 않아요. `"./frame"`은 명령과 자리 읽기까지 끌어와서, 노드 형(`@types/node`)이 없는 저장소의 tsc는 그 문의 형을 읽지 못하기 때문이에요. 검사가 노드 형 없이(moduleResolution bundler·nodenext) 이 문을 tsc로 읽어 봐요. `src/frame.ts`도 같은 이름을 그대로 다시 내요. 두 길(`"./frame"`·`"./frame/eval"`)은 살아 있는 길이라 `dna check`의 옛 모양 세기가 막지 않아요(꾸러미 표 `CLI_EXPORTS`에서 가려요, 0.412.0). 그 밖의 속 경로는 여전히 막혀요.
+- 재기 묶음 몫(`src/evals/frame.ts`)은 꾸러미의 `"./frame/eval"` 길로 따로 내요. 지시 글 재기의 묶음 파일이 내는 모양(`EvalSuite` 등)만 있고 노드에 닿지 않아요. `"./frame"`은 명령과 자리 읽기까지 끌어와서, 노드 형(`@types/node`)이 없는 저장소의 tsc는 그 문의 형을 읽지 못하기 때문이에요. 검사가 노드 형 없이(moduleResolution bundler·nodenext) 이 문을 tsc로 읽어 봐요. `src/frame.ts`도 같은 이름을 그대로 다시 내요. 두 길(`"./frame"`·`"./frame/eval"`)은 살아 있는 길이라 `neuron check`의 옛 모양 세기가 막지 않아요(꾸러미 표 `CLI_EXPORTS`에서 가려요, 0.412.0). 그 밖의 속 경로는 여전히 막혀요.
 - 구현 예와 틀 위에 얹은 층도 틀에는 이 문으로만 닿아요. 아직 문 밖으로 닿는 길은 틀의 칸 지도(`src/frame-map.json`의 `reach`)에 까닭과 걷는 조건이 함께 있어요. 표에 없는 길이 생기면 검사가 실패해요.
 - 가짜 조립(`src/__fixtures__/fake-assembly.ts`, `fake-entry.ts`)은 문으로만 닿아요. 다른 조직이 문만 보고 틀을 세울 수 있는지 시험(`src/frame.test.ts`)이 이것으로 봐요.
 - 문과 문이 가져오는 파일은 조직 값(`src/contracts/org.ts`)을 읽지 않아요. 조직 값은 문이 고른 뒤에야 정해지기 때문이에요. 문을 연 뒤의 값은 `orgNow`와 `productsNow`로 늦게 읽어요.
@@ -90,7 +90,7 @@
 
 ### 지시 글 재기 자리
 
-- `EvalSuite`, `EvalScenario`, `EvalTool` — 지시 글 재기(`dna eval`)의 묶음 파일이 내는 모양이에요. 노드 없는 길 `"./frame/eval"`에서도 같은 이름을 내요. 재는 글로 지시 글과 가짜 도구를 짓고, 시나리오마다 채점해요(끼우는 법 `docs/eval.md`).
+- `EvalSuite`, `EvalScenario`, `EvalTool` — 지시 글 재기(`neuron eval`)의 묶음 파일이 내는 모양이에요. 노드 없는 길 `"./frame/eval"`에서도 같은 이름을 내요. 재는 글로 지시 글과 가짜 도구를 짓고, 시나리오마다 채점해요(끼우는 법 `docs/eval.md`).
 - `EvalCall`, `Transcript` — 채점이 받는 것이에요. 가짜 도구가 받아 적은 부름과 모델의 마지막 말이에요.
 
 ### 하네스 자리
@@ -108,9 +108,9 @@
 - `Harness`, `HARNESS_ID` — 하네스 id와 그 모양이에요. 세션 설정과 재기 사건은 모양만 보고, 있는지는 깐 하네스 표가 정해요.
 - `HarnessRuntime`, `HarnessTable` — 깐 하네스 표의 한 줄과 표예요. 줄은 id, 훅 번역(사실 읽기·출력 짓기), 시작 훅 증거를 내는지, 세션 id와 클라우드를 알리는 환경 변수예요. 입구 스크립트에 그대로 실려요.
 - `AgentAdapter`, `AgentSetup`, `Section`, `PathRule`, `renderSections`, `FileEdit` — 지시 글과 설정 파일을 짓는 계약이에요.
-- `setBlock`, `dropBlock`, `editJson`, `handWritten` — 글의 dna 구간과 JSON 파일을 고치는 받침, 구간 밖에 사람이 쓴 글이 있는지 보는 판정이에요.
+- `setBlock`, `dropBlock`, `editJson`, `handWritten` — 글의 neuron 구간과 JSON 파일을 고치는 받침, 구간 밖에 사람이 쓴 글이 있는지 보는 판정이에요.
 - `MANAGED`, `settingsHooks`, `hookRoot`, `HookEntry`, `HookShape` — 훅 표를 하네스 설정의 훅 칸으로 바꾸는 받침이에요.
-- `HOOK_FILE`, `DispatchTable`, `DISPATCH_TIMEOUT`, `splitManaged`, `pickHooks`, `mergeHookOutputs`, `blockOf`, `hookIdOf`, `HOOK_ENDS_ENV`, `HOOK_ENDS_KEY`, `hookEndsOf` — 훅 디스패처의 받침이에요. 표 나누기, 고르기, 결과 합치기, 훅 이름이에요. `DISPATCH_TIMEOUT`은 dna가 하네스에 다는 훅 줄(디스패처 한 줄)의 한도예요. 한 때에 차례로 도는 훅들의 한도 합이 이것을 넘으면 세우기가 실패해요. `HOOK_ENDS_ENV`, `HOOK_ENDS_KEY`, `hookEndsOf`는 자리 입구가 디스패처에게 안의 훅마다의 끝을 받는 표시·칸·읽기예요. 디스패처를 거친 훅도 하나하나의 끝 코드로 시작 훅 증거를 가르게 해요.
+- `HOOK_FILE`, `DispatchTable`, `DISPATCH_TIMEOUT`, `splitManaged`, `pickHooks`, `mergeHookOutputs`, `blockOf`, `hookIdOf`, `HOOK_ENDS_ENV`, `HOOK_ENDS_KEY`, `hookEndsOf` — 훅 디스패처의 받침이에요. 표 나누기, 고르기, 결과 합치기, 훅 이름이에요. `DISPATCH_TIMEOUT`은 neuron이 하네스에 다는 훅 줄(디스패처 한 줄)의 한도예요. 한 때에 차례로 도는 훅들의 한도 합이 이것을 넘으면 세우기가 실패해요. `HOOK_ENDS_ENV`, `HOOK_ENDS_KEY`, `hookEndsOf`는 자리 입구가 디스패처에게 안의 훅마다의 끝을 받는 표시·칸·읽기예요. 디스패처를 거친 훅도 하나하나의 끝 코드로 시작 훅 증거를 가르게 해요.
 - `CROSS_PLACE_MODES` — 남의 자리에서도 도는 훅의 문 목록이에요.
 - `NEURON_CLI` — 훅과 지시 글이 부르는 neuron 명령이에요.
 - `DnaConfig`, `DNA_CLI` — `NeuronConfig`와 `NEURON_CLI`의 옛 이름이에요. 2027-01-31에 걷으니 새 이름을 써요.

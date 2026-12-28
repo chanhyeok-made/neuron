@@ -32,7 +32,7 @@ const QUESTION_LIST = [
   { id: "hooks", title: "훅 때마다 돈 횟수·막음·알림·죽음·걸린 시간(4층)", columns: ["hook", "runs", "block", "note", "crashed", "avg_ms", "max_ms"] },
   { id: "models", title: "모델마다 호출 수와 토큰(입력·출력·캐시 읽기·쓰기)과 지연(5층)", columns: ["model", "calls", "input", "output", "cache_read", "cache_write", "avg_ms"] },
   { id: "setup", title: "저장소마다 세우기 결과: 세움·같음·옛 글·실패·건너뜀(6층)", columns: ["repo", "made", "same", "stale", "failed", "skipped"] },
-  // 새 그리기 나란히(걸음 2): 자리(dna 프로젝트, 없으면 저장소)마다 견준 횟수와 결과, 그리고 가장 늦은 견줌의 다름 수. 기준은 자리마다 마지막이 success(다름 0)
+  // 새 그리기 나란히(걸음 2): 자리(neuron 프로젝트, 없으면 저장소)마다 견준 횟수와 결과, 그리고 가장 늦은 견줌의 다름 수. 기준은 자리마다 마지막이 success(다름 0)
   { id: "renders", title: "자리마다 새 그리기 견줌: 횟수·같음·다름·못 봄과 마지막 결과·다른 파일·다른 판정(걸음 2)", columns: ["seat", "runs", "success", "failure", "skipped", "last", "last_differ", "last_judge_differ", "last_at"] },
   // 자리 넘기기(걸음 4): 자리마다 prepare가 문서를 어디서 읽었나(via가 있는 setup.prepared만). neuron은 돌아가지 않고 다 읽은 것, fell_back은 neuron에서 읽다가 지금 원천으로 돌아간 것. 기준은 넘긴 자리의 fell_back 0. 걸음 8에 걷는다
   { id: "draw", title: "자리마다 그리기 길: neuron으로 다 읽음·돌아감·지금 길과 마지막 길·까닭(걸음 4)", columns: ["seat", "runs", "neuron", "fell_back", "now", "last_via", "last_fallback", "last_at"] },

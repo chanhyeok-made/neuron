@@ -27,7 +27,7 @@ export type SourceLookups = {
   proposalBoxOf(kind: string | undefined, home: BoxHome): ProposalBox;
   /** 프로젝트 키의 이름(금고 항목·기기 키 파일): 그 종류가 정한다. 키 없이 도는 종류면 null */
   keyNameOf(kind: string | undefined, project: string): string | null;
-  /** 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수: 그 종류가 정한다. dna가 키를 만들지 않는 종류(키가 없거나, 사람이 준 키 하나를 쓰는)면 null */
+  /** 설정 키(새 프로젝트와 그 키를 만드는 키)가 든 환경 변수: 그 종류가 정한다. neuron이 키를 만들지 않는 종류(키가 없거나, 사람이 준 키 하나를 쓰는)면 null */
   setupKeyEnvOfKind(kind: string | undefined): string | null;
   /** 작업 기록 도구의 역할 이름: 그 종류가 정한다. 작업 문서를 쓰는 도구가 없는 종류면 null */
   workToolOfKind(kind: string | undefined): string | null;

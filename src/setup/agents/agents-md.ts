@@ -3,7 +3,7 @@
  * Codex는 저장소 층의 hooks.json을 읽고(믿기 허락한 저장소·훅만 돈다), 모양·입출력이 Claude 훅과 같아서 같은 모양 만들기(settingsHooks)에 Codex 몫(CODEX_HOOKS)을 넘겨
  * 공통 훅 목록에서 Codex가 이해하는 것(for에 codex)만 옮긴다.
  * 지시 글은 세울 때 원천에서 AGENTS.override.md로 만든다(커밋하지 않는다): Codex는 폴더마다 AGENTS.override.md가 있으면 AGENTS.md 대신 그것 하나를 읽어서,
- * 커밋한 AGENTS.md에 사람이 쓴 것을 앞에 두고 dna 구간을 붙인다. 커밋한 AGENTS.md는 사람이 쓴 것만 남긴다.
+ * 커밋한 AGENTS.md에 사람이 쓴 것을 앞에 두고 neuron 구간을 붙인다. 커밋한 AGENTS.md는 사람이 쓴 것만 남긴다.
  * Codex엔 CLAUDE_PROJECT_DIR가 없어서 저장소 뿌리(git)로 들어가 그 변수를 두고 돈다. 다른 도구의 훅·권한은 사용자 설정이라 세우지 않는다
  */
 import { CALL_OBSERVATION_ALLOWANCE_ENV, CALL_OBSERVATION_CALLER_FUNCTIONS, CALL_OBSERVATION_CONTEXT_ENV, hookRoot, type AgentAdapter, type AgentSetup, blockOf, DISPATCH_TIMEOUT, type DispatchTable, dropBlock, HOOK_ENDS_ENV, HOOK_ENDS_KEY, editJson, embedFunctions, TAKE_NEW_ENV, HARNESS_ENV, HOOK_FILE, hookIdOf, HOOK_RUN_FUNCTIONS, type HookEntry, type HookShape, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, mergeHookOutputs, pickHooks, renderSections, retireInstructions, setBlock, settingsHooks, skillPlacement, splitManaged } from "../../frame";
@@ -43,10 +43,10 @@ export const agentsMd: AgentAdapter = {
   channels: (read) => loadedFrom(read(AGENTS_OVERRIDE) !== null ? AGENTS_OVERRIDE : "AGENTS.md", read),
   edits: (setup, project, _others, listed = {}, files = {}) => {
     const skills = skillsOf(setup, listed);
-    // dna 훅(Codex가 아는 때만)은 디스패처 표로, 사람이 단 훅은 그대로
+    // neuron 훅(Codex가 아는 때만)은 디스패처 표로, 사람이 단 훅은 그대로
     const codexSplit = (cur: Record<string, Entry[]>) => splitManaged(Object.fromEntries(Object.entries(settingsHooks(cur, setup.hooks, CODEX_HOOKS, setup.executionRoot)).filter(([event]) => CODEX_EVENTS.has(event))));
     return [
-    // 지시 글: 세울 때 원천에서. 사람이 쓴 AGENTS.md(dna 구간을 뺀 것)를 앞에 두어 Codex가 둘 다 읽는다
+    // 지시 글: 세울 때 원천에서. 사람이 쓴 AGENTS.md(neuron 구간을 뺀 것)를 앞에 두어 Codex가 둘 다 읽는다
     { path: AGENTS_OVERRIDE, by: "agents-md", what: "지시 글(세울 때 원천에서)", at: "session" as const, serves: "context" as const, next: () => setBlock(humanOf(files["AGENTS.md"]), INSTRUCTIONS_BLOCK, renderSections(setup.sections), `# ${project.name}`) },
     ...retireInstructions("AGENTS.md", "agents-md", files["AGENTS.md"], `# ${project.name}`),
     ...skills.edits,
@@ -70,7 +70,7 @@ export const agentsMd: AgentAdapter = {
   },
 };
 
-/** 커밋한 AGENTS.md에서 사람이 쓴 것(dna 구간을 뺀 것). 없으면 null(제목부터 새로) */
+/** 커밋한 AGENTS.md에서 사람이 쓴 것(neuron 구간을 뺀 것). 없으면 null(제목부터 새로) */
 const humanOf = (text: string | null | undefined): string | null => { const t = text ? dropBlock(text, INSTRUCTIONS_BLOCK) : ""; return t.trim() ? t : null; };
 
 /**

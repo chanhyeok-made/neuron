@@ -1,10 +1,10 @@
 /**
- * 옛 모양 세기(순수): 제품 코드가 아직 cli 꾸러미(dna 꾸러미의 옛 별칭)의 속 경로를 가져오거나, 빌드 설정이 cli 꾸러미를 옮겨 적는 곳.
- * 제품 코드는 손으로 쓴 파일이라 dna가 고치지 않는다. check가 막고, 저장소가 dna-core·dna-tools로 옮긴다.
+ * 옛 모양 세기(순수): 제품 코드가 아직 cli 꾸러미(neuron 꾸러미의 옛 별칭)의 속 경로를 가져오거나, 빌드 설정이 cli 꾸러미를 옮겨 적는 곳.
+ * 제품 코드는 손으로 쓴 파일이라 neuron이 고치지 않는다. check가 막고, 저장소가 dna-core·dna-tools로 옮긴다.
  * 이식한 저장소가 옮긴 뒤 v0.133.0에서 cli의 옛 내보내기를 지우고 알림을 막기로 올렸다(2026-11-07 결정: 안정되는 대로 옛 길도 정리한다).
  * CI가 늘 최신 판으로 돌아서(0.192.0) 옛 모양이 남은 자리는 다음 CI부터 막힌다.
  * 본 꾸러미가 지금 내보내는 속 경로(꾸러미 표 CLI_EXPORTS: 틀의 문 frame, 노드 없는 재기 몫 frame/eval)는 살아 있는 길이라 옛 모양이 아니다(대화 165e17cb0c8d66e09a3f 차례 3).
- * 선언 파일(<제품>.config.*)의 dna 꾸러미 별칭은 옛 모양이 아니다: 선언의 입구이고, 깔지 않은 자리에서는 cli가 돌고 있는 꾸러미로 푼다(bin/alias.mjs).
+ * 선언 파일(<제품>.config.*)의 neuron 꾸러미 별칭은 옛 모양이 아니다: 선언의 입구이고, 깔지 않은 자리에서는 cli가 돌고 있는 꾸러미로 푼다(bin/alias.mjs).
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 7d
  * @intent rule:dna.checks-guard@1 rule:dna.abstract-first@1
  */
@@ -13,7 +13,7 @@ import { DECLARATION_FILES } from "../../contracts/declaration";
 import { ORG } from "../../contracts/org";
 import { CLI_EXPORTS, packageName, packageOf } from "../../packages";
 
-/** 선언의 dna 꾸러미 별칭(틀 자신의 꾸러미 이름): 제품 코드가 이 이름의 속 경로를 가져오면 옛 모양이다 */
+/** 선언의 neuron 꾸러미 별칭(틀 자신의 꾸러미 이름): 제품 코드가 이 이름의 속 경로를 가져오면 옛 모양이다 */
 export const LEGACY_PACKAGE = NEURON_PACKAGE;
 const QUOTED = LEGACY_PACKAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const CODE = /\.(?:[cm]?[jt]sx?)$/;

@@ -1,6 +1,6 @@
 /**
  * 사본(copy, 순수): 따로 내는 꾸러미(dna-core·dna-tools)가 내보내는 경로 하나를, 그 경로가 가져오는 파일까지 쓰는 저장소에 그대로 옮겨 쓴다.
- * 쓰는 저장소가 꾸러미를 받지 않고(비공개 레지스트리 토큰 없이) 빌드하려고 둔다. 정본은 dna 원본 한 곳이고, 사본은 dna가 만든 파일이라
+ * 쓰는 저장소가 꾸러미를 받지 않고(비공개 레지스트리 토큰 없이) 빌드하려고 둔다. 정본은 neuron 원본 한 곳이고, 사본은 neuron이 만든 파일이라
  * check가 어긋남을 막는다(principle:meta.one-source, 제품 표 사본과 같은 길). 글은 한 글자도 바꾸지 않고 머리 주석 한 줄만 붙인다.
  * 옮길 수 있는 것: 가져오는 것이 모두 같은 꾸러미 안의 상대 경로인 것. 바깥 꾸러미·node: 가져오기는 쓰는 저장소에서 빌드가 갈라져 멈춘다(principle:data.fail-loudly).
  * 조정 전화 대화 fe13082b699a76347238 차례 5·6(한 소비 저장소 빌드가 tools 꾸러미(dna-tools)의 feedback 하나 때문에 읽기 토큰을 받던 일)
@@ -121,7 +121,7 @@ export function copyFiles(c: CopyDecl, files: Readonly<Record<string, string | n
   return { files: [...out.values()].sort((a, b) => a.path.localeCompare(b.path)), problems };
 }
 
-/** 사본 폴더의 목록 파일: dna가 쓴 사본 경로들. 다음 apply가 이 목록에서 빠진 것만 지운다(같은 폴더의 손으로 둔 파일은 모른 채 둔다) */
+/** 사본 폴더의 목록 파일: neuron이 쓴 사본 경로들. 다음 apply가 이 목록에서 빠진 것만 지운다(같은 폴더의 손으로 둔 파일은 모른 채 둔다) */
 export const COPY_LIST = "dna-copy.json";
 
 export function copyListOf(files: readonly CopyFile[]): string {
@@ -138,8 +138,8 @@ export function listedCopies(text: string | null): string[] {
 }
 
 /**
- * 저장소에 있는 dna가 만든 사본들(어느 폴더의 목록 파일이든): 저장소의 표시 스캔(@intent·@until)은 이것을 빼고 읽는다.
- * 사본에 실린 표시는 dna 코드가 구현한 의도·dna가 걷을 날이라 받는 저장소의 표시가 아니다(받는 저장소의 원천에 없는 id로 막거나 dna의 날에 막는다).
+ * 저장소에 있는 neuron이 만든 사본들(어느 폴더의 목록 파일이든): 저장소의 표시 스캔(@intent·@until)은 이것을 빼고 읽는다.
+ * 사본에 실린 표시는 neuron 코드가 구현한 의도·neuron이 걷을 날이라 받는 저장소의 표시가 아니다(받는 저장소의 원천에 없는 id로 막거나 neuron의 날에 막는다).
  * 글을 고치지 않고 스캔에서 빼는 까닭: 사본은 원본 그대로여야 check가 손으로 고친 것을 잡는다. 조정 대화 fe13082b699a76347238(대화 1fa5dcb251ba0d54a165 차례 10)
  * @intent principle:meta.fix-at-source@5 principle:meta.one-source@3
  */

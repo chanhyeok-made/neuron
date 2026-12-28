@@ -61,7 +61,7 @@ export const CHECKS: readonly Check[] = [
     },
   },
   {
-    // 사본 손 고침: dna가 원천에서 만든 사본(머리 줄 "원천 문서 … · 지문 …")의 글이 지문과 다르면 손으로 고친 것이라 막는다.
+    // 사본 손 고침: neuron이 원천에서 만든 사본(머리 줄 "원천 문서 … · 지문 …")의 글이 지문과 다르면 손으로 고친 것이라 막는다.
     // 원천을 읽지 않고 가른다(키 없는 자리·원천이 앞선 때도 딱 갈린다). 지문 없는 옛 사본은 가를 수 없어 보지 않는다: 다음 세우기가 단다
     id: "copies",
     layer: "project",
@@ -77,7 +77,7 @@ export const CHECKS: readonly Check[] = [
     layer: "project",
     enabled: () => true,
     run(_c, p, seen) {
-      // dna가 만든 사본의 지울 날은 dna의 것이라 이 저장소에서 막지 않는다(domain/copy neuronCopies)
+      // neuron이 만든 사본의 지울 날은 neuron의 것이라 이 저장소에서 막지 않는다(domain/copy neuronCopies)
       const all = p.files.list("."), read = (path: string) => p.files.read(path);
       const copies = neuronCopies(all, read);
       const found = untilMarks(all.filter((f) => !copies.has(f)), read);
@@ -100,7 +100,7 @@ export const CHECKS: readonly Check[] = [
   {
     // 검사 바닥이 없는 저장소: 그 저장소에서 일하는 쪽이 check에서 보게 알리기만 한다(막지 않고 선언을 대신 넣지 않는다: 어느 검사를 둘지는 주인 몫).
     // 지시 글에는 싣지 않는다(늘 싣는 글을 늘리지 않는다, meta.lean-context). 저장소 없는 자리(bare)는 둘 곳이 없어 보지 않는다.
-    // 여러 저장소를 한 번에 보는 쪽은 dna repos(use-cases/repos). 부탁: 조정 전화 대화 baf58cc13ed2699fddc3 차례 1
+    // 여러 저장소를 한 번에 보는 쪽은 neuron repos(use-cases/repos). 부탁: 조정 전화 대화 baf58cc13ed2699fddc3 차례 1
     id: "floor",
     layer: "project",
     enabled: (c) => !c.bare && !floorDeclared(c),

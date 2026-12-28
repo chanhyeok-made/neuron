@@ -1,8 +1,8 @@
 /**
  * Claude Code: 지시는 세울 때 원천에서 만드는 CLAUDE.local.md(커밋하지 않는다, Claude가 CLAUDE.md와 함께 늘 싣는다), 훅·권한도 세울 때 만드는 .claude/settings.local.json(커밋하지 않는다),
  * 경로 규칙은 세울 때 만드는 .claude/rules/dna.local/<이름>.md(paths 머리말: 그 경로의 파일을 만질 때 Claude가 저절로 싣는다).
- * 커밋한 CLAUDE.md는 사람이 쓴 것만 남긴다(예전 판의 dna 구간은 걷는다).
- * 커밋한 .claude/settings.json은 사람 것만 남긴다: 예전 판이 단 dna 훅(명령으로 알아본다, MANAGED)과 dna 허락을 걷고, 남은 것이 없으면 지운다(정적 0, ikie 9c9ab32c)
+ * 커밋한 CLAUDE.md는 사람이 쓴 것만 남긴다(예전 판의 neuron 구간은 걷는다).
+ * 커밋한 .claude/settings.json은 사람 것만 남긴다: 예전 판이 단 neuron 훅(명령으로 알아본다, MANAGED)과 neuron 허락을 걷고, 남은 것이 없으면 지운다(정적 0, ikie 9c9ab32c)
  */
 import { type AgentAdapter, type AgentId, type AgentSetup, alwaysLoaded, NEURON_CLI, dropBlock, editJson, type FileEdit, handWritten, type HookShape, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, type PathRule, renderSections, retireInstructions, type Section, setBlock, settingsHooks, sharedSectionsOf, skillPlacement } from "../../frame";
 import { PRODUCT } from "../../frame";
@@ -40,7 +40,7 @@ export function listingOf(path: string, text: string): string {
 /** Claude Code가 훅 모양에 넘기는 것: 파일을 고치는 도구 이름 */
 export const CLAUDE_HOOKS: HookShape = { provides: ["edits", "shell", "prompt", "loaded", "memory"], editTools: "Edit|MultiEdit|Write|NotebookEdit", shellTools: "Bash" };
 
-/** Claude Code가 경로로 싣는 규칙 파일 폴더(세울 때 만들고 커밋하지 않는다): dna가 만든 파일만 두고, 가운데 설정에서 사라진 경로 규칙의 파일은 지운다 */
+/** Claude Code가 경로로 싣는 규칙 파일 폴더(세울 때 만들고 커밋하지 않는다): neuron이 만든 파일만 두고, 가운데 설정에서 사라진 경로 규칙의 파일은 지운다 */
 export const RULES_DIR = ".claude/rules/dna.local";
 export const ruleFileOf = (name: string) => `${RULES_DIR}/${name}.md`;
 /** Claude Code가 저장소에서 읽는 스킬 폴더(스킬마다 <이름>/SKILL.md): 선반 스킬을 세울 때 여기 둔다(domain/skill-files.ts) */
@@ -101,11 +101,11 @@ export function agentsImportOf(files: Readonly<Record<string, string | null | un
   return !human("CLAUDE.md") && !human(".claude/CLAUDE.md") && human("AGENTS.md") ? "@AGENTS.md" : null;
 }
 
-/** 커밋한 Claude 설정(사람 것): 예전 판은 dna 훅·허락을 여기 두었다 */
+/** 커밋한 Claude 설정(사람 것): 예전 판은 neuron 훅·허락을 여기 두었다 */
 export const CLAUDE_SETTINGS = ".claude/settings.json";
 
 /**
- * 커밋한 설정에서 dna 몫 걷기(순수): dna 훅(MANAGED)과, 지금 세울 허락(dna 명령·원천 허락)에 든 줄을 뺀다. 사람 것이 남지 않으면 파일째 지운다.
+ * 커밋한 설정에서 neuron 몫 걷기(순수): neuron 훅(MANAGED)과, 지금 세울 허락(neuron 명령·원천 허락)에 든 줄을 뺀다. 사람 것이 남지 않으면 파일째 지운다.
  * 원천 허락을 쓰던 저장소의 허락은 원천 행이 정본이라 세울 때 다시 생긴다
  */
 export function retireSettings(now: string | null, setup: AgentSetup): FileEdit[] {
@@ -128,7 +128,7 @@ export function retireSettings(now: string | null, setup: AgentSetup): FileEdit[
   return JSON.stringify(next) === JSON.stringify(j) ? [] : [{ path: CLAUDE_SETTINGS, by: "claude", what: `${PRODUCT} 훅·허락 걷기(세울 때 원천에서)`, next: () => text }];
 }
 
-/** 권한 목록: 원천(setup.permissions)이 있으면 그것 + dna 명령으로 다시 쓰고(다른 칸은 그대로), 없으면 있는 허락에 dna 명령만 더한다 */
+/** 권한 목록: 원천(setup.permissions)이 있으면 그것 + neuron 명령으로 다시 쓰고(다른 칸은 그대로), 없으면 있는 허락에 neuron 명령만 더한다 */
 export function permissionsOf(perms: { allow?: string[]; deny?: string[]; ask?: string[] }, setup: AgentSetup) {
   const p = setup.permissions;
   if (!p) return { ...perms, allow: [...new Set([...(perms.allow ?? []), ...allowRules(setup)])] };

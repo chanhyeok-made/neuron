@@ -13,7 +13,7 @@ export const here = new URL("../../../../", import.meta.url).pathname;
 const BUNDLE = new URL("../../../__fixtures__/bundled/", import.meta.url).pathname;
 export const EXAMPLE_BUNDLE = { read: (p: string) => { try { return readFileSync(join(p.startsWith("intents/") ? BUNDLE : here, p), "utf8"); } catch { return null; } } };
 
-/** 선언의 dna 꾸러미 가져오기를 시험 조립의 선언 문(src/__fixtures__/example-assembly.ts defineConfig)으로: 틀의 시험은 꾸러미 본 문(조직마다 고른다)에 기대지 않는다 */
+/** 선언의 neuron 꾸러미 가져오기를 시험 조립의 선언 문(src/__fixtures__/example-assembly.ts defineConfig)으로: 틀의 시험은 꾸러미 본 문(조직마다 고른다)에 기대지 않는다 */
 const EXAMPLE_DOOR = pathToFileURL(new URL("../../../__fixtures__/example-assembly.ts", import.meta.url).pathname).href;
 
 /** init이 쓴 선언을 실제로 불러온다(꾸러미 가져오기만 시험 조립의 문으로 바꿔, 저장소 안 임시 폴더에) */

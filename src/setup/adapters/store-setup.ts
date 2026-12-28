@@ -11,7 +11,7 @@ import type { PartWrites } from "./part-store";
 export function storeAdmin(s: StoreAt, guide: AdminView["guide"]): SourceAdmin {
   return {
     async standing() {
-      // 막을 권한이 없다: 집은 늘 만들 수 있고, 더하기는 원천의 모든 자리에 된다(dna 제안함도 같은 원천이면 그 안이다)
+      // 막을 권한이 없다: 집은 늘 만들 수 있고, 더하기는 원천의 모든 자리에 된다(neuron 제안함도 같은 원천이면 그 안이다)
       const all = await storeAsk(s, storeAllCall());
       if (!all.ok) return all;
       const ids = ((all.json as { ids?: unknown }).ids as string[] | undefined) ?? [];

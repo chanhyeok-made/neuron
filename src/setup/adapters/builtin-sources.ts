@@ -20,7 +20,7 @@ export const FILE_SOURCE: InstalledSource = storeSourceKind({
   guide: { renew: "파일 원천엔 키가 없어 늘릴 것이 없어요.", newKey: "파일 원천엔 키가 없어요: 선언의 폴더에 쓸 수 있으면 돼요." },
 });
 
-/** SQL 원천: 주소와 키(DB를 낸 곳의 토큰)로 닿는 데이터베이스. dna가 키를 만들거나 늘리지 않는다(mintKey 없음) */
+/** SQL 원천: 주소와 키(DB를 낸 곳의 토큰)로 닿는 데이터베이스. neuron이 키를 만들거나 늘리지 않는다(mintKey 없음) */
 export const SQL_SOURCE: InstalledSource = storeSourceKind({
   kind: SQL_KIND, name: "SQL 원천", store: sqlStore, waitMs: SQL_WAIT_MS,
   keyNeeded: sqlKeyNeeded, unkeyedSay: sqlUnkeyedSay, docLink: sqlDocLink, probe: SQL_KEY_PROBE,

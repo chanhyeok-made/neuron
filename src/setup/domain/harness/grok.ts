@@ -3,7 +3,7 @@
  * Codex처럼 사용자 훅 자리($GROK_HOME/hooks/dna.json)에 기기 디스패처 줄을 두고, 디스패처가 자리 입구의 hooks grok <때>로 이 자리의 grok 훅 표(GROK_HOOKS_FILE)를 돌린다.
  *
  * Grok 1.0.92에서 확인한 것(2026-11-29, 꾸러미 @xai-official/grok의 문서·실행 파일과 grok inspect --json):
- * - 훅 자리: $GROK_HOME/hooks/*.json이 user 훅으로 실린다(GROK_HOME이 없으면 ~/.grok). 자리(lattice)가 칸마다 GROK_HOME을 준다. dna는 그것만 읽고, 없으면 짐작하지 않고 올리지 않는다.
+ * - 훅 자리: $GROK_HOME/hooks/*.json이 user 훅으로 실린다(GROK_HOME이 없으면 ~/.grok). 자리(lattice)가 칸마다 GROK_HOME을 준다. neuron은 그것만 읽고, 없으면 짐작하지 않고 올리지 않는다.
  *   일터의 .grok/hooks/는 쓰지 않는다(손이 일터에 쓰는 .grok/config.toml과도 섞지 않는다).
  * - 손잡이 칸: type·command·timeout만 쓴다. async는 무시하고 앞에서 돌려서 기다리는 줄만 단다(비동기 훅은 자리 입구가 떼어 돌린다). 기본 한도가 5초라 한도를 늘 적는다.
  * - 때: SessionStart는 모델에 글을 싣지 못한다(그래서 시작 글은 아래 rules 파일로). Stop은 막으면(decision·reason) 이어 돈다(stop_hook_active). PreToolUse는 막기·덧붙이기, PostToolUse는 덧붙이기.
@@ -24,9 +24,9 @@ import { PRODUCT } from "../../../frame";
 export const GROK_MATCHED_VERSION = "1.0.92";
 /** 세션 생성기가 grok 실행 파일 경로를 밝혀 넘기는 환경 변수 */
 export const GROK_BIN_ENV = "DNA_GROK_BIN";
-/** Grok 설정 폴더(Grok이 읽는 환경 변수): 자리(lattice)가 칸마다 준다. dna는 이것만 읽고, 없으면 짐작하지 않고 올리지 않는다 */
+/** Grok 설정 폴더(Grok이 읽는 환경 변수): 자리(lattice)가 칸마다 준다. neuron은 이것만 읽고, 없으면 짐작하지 않고 올리지 않는다 */
 export const GROK_DIR_ENV = "GROK_HOME";
-/** Grok 설정 폴더 안의 dna 훅 파일: install-hooks가 기기 디스패처 줄을 둔다(Grok은 hooks/의 *.json을 모두 읽는다) */
+/** Grok 설정 폴더 안의 neuron 훅 파일: install-hooks가 기기 디스패처 줄을 둔다(Grok은 hooks/의 *.json을 모두 읽는다) */
 export const GROK_USER_HOOKS = "hooks/dna.json";
 /** 이 자리의 grok 훅 표(Claude 모양 hooks, 세울 때 grok 어댑터가 만든다, 커밋하지 않는다): 자리 입구의 hooks grok이 이것만 읽는다(Grok은 직접 읽지 않는다) */
 export const GROK_HOOKS_FILE = `${PLACE_DIR}/grok-hooks.json`;

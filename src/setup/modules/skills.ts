@@ -1,5 +1,5 @@
 /**
- * 스킬 선반: 선언(skills)에 적은 스킬을 dna 꾸러미의 선반(skills/)에서 읽어 가운데 설정(AgentSetup.skills)으로 낸다. 어느 하네스 폴더에 두나는 하네스 어댑터가 안다.
+ * 스킬 선반: 선언(skills)에 적은 스킬을 neuron 꾸러미의 선반(skills/)에서 읽어 가운데 설정(AgentSetup.skills)으로 낸다. 어느 하네스 폴더에 두나는 하네스 어댑터가 안다.
  * 선반에 없는 이름이나 선반이 틀린 것은 조용히 빼지 않고 막는다. 세울 때 바깥(스킬 저장소)에서 받지 않는다: 꾸러미에 실린 사본만 쓴다.
  * 모양과 판정은 contracts/skills.ts 한 곳이다
  * @intent principle:meta.one-source@3 principle:data.fail-loudly@1 principle:code.declared-implemented@1

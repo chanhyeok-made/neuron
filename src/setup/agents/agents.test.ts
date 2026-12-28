@@ -138,7 +138,7 @@ describe("AGENTS.md", () => {
     expect(edit.next(once)).toBe(once);
     expect(once).toContain("./mine.sh");
     expect(text(agentsMd.edits({ ...setup, hooks: [] }, { name: "p" }, []))[".codex/hooks.json"]).toBeUndefined();
-    // dna 훅은 이벤트마다 디스패처 한 줄: 이미 있는 때에 훅을 더해도 명령 글이 그대로라 Codex 믿기 허락을 다시 받지 않는다
+    // neuron 훅은 이벤트마다 디스패처 한 줄: 이미 있는 때에 훅을 더해도 명령 글이 그대로라 Codex 믿기 허락을 다시 받지 않는다
     expect(cmds.every((c) => /\/\.neuron\/hook\.mjs [A-Za-z]+$/.test(c))).toBe(true);
     const more = text(agentsMd.edits({ ...setup, hooks: [...setup.hooks, { by: "w", event: "session-start", run: ".neuron/new.sh" }] }, { name: "p" }, []));
     expect(more[".codex/hooks.json"]).toBe(t[".codex/hooks.json"]);

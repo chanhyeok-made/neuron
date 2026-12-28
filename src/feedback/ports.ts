@@ -1,4 +1,4 @@
-/** 제보를 받는 함(모양만): 원천의 제보 데이터베이스에 행 하나를 더한다. 구현(adapters/)은 쓰는 쪽(서비스 서버, dna 문)이 붙인다 */
+/** 제보를 받는 함(모양만): 원천의 제보 데이터베이스에 행 하나를 더한다. 구현(adapters/)은 쓰는 쪽(서비스 서버, neuron 문)이 붙인다 */
 import type { reportRow } from "../contracts/feedback";
 
 export interface FeedbackInbox {

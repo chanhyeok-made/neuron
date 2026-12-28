@@ -1,6 +1,6 @@
 /**
  * 2층 원천의 부분(순수): 이 프로젝트가 원천에 갖춰야 할 부분(요구)과, 선언이 부분마다 건 자리(만들기)를, 원천에서 본 칸·행과 대조한다.
- * 요구는 여기 한 곳이다: init·`<부분> init`·check가 이것을 읽는다(2026-11-09 init만 알던 모양 때문에 스펙 없는 dna 저장소가 "맞아요"로 넘어간 일).
+ * 요구는 여기 한 곳이다: init·`<부분> init`·check가 이것을 읽는다(2026-11-09 init만 알던 모양 때문에 스펙 없는 neuron 저장소가 "맞아요"로 넘어간 일).
  * 원천이 무엇인지(문서 원천 등)는 모르고, 본 것은 계약(SeenField)으로만 받는다
  * @intent principle:code.declared-implemented@1 rule:dna.checks-guard@1 rule:dna.source-copy@1
  */

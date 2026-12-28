@@ -1,5 +1,5 @@
 /**
- * Claude 모양의 훅 설정(hooks 칸): Claude Code와 Codex가 같은 모양을 읽는다. dna가 세운 훅은 명령으로 알아본다(MANAGED): 그것만 지우고 다시 달아, 사람이 단 훅은 그대로 둔다
+ * Claude 모양의 훅 설정(hooks 칸): Claude Code와 Codex가 같은 모양을 읽는다. neuron이 세운 훅은 명령으로 알아본다(MANAGED): 그것만 지우고 다시 달아, 사람이 단 훅은 그대로 둔다
  */
 import type { Need } from "../../contracts/harness";
 import type { Hook, HookEvent } from "./setup";
@@ -10,7 +10,7 @@ import { PLACE_DIRS, PLACE_MARKERS } from "../../contracts/place";
 import { CLAUDE_EVENTS, HOOK_BUDGET_ENV, HOOK_DEFAULT_SEC, HOOK_FIRST_ENV, HOOK_RESERVE_MS } from "./hook-io";
 export { CLAUDE_EVENTS };
 /**
- * dna가 하네스에 다는 훅 줄 하나의 한도(초, 하네스 공통 한 값): 저장소 디스패처 한 줄(Codex .dna/hook.mjs)과 기기 디스패처 줄(사용자 설정)이 모두 이 한도로 달리고,
+ * neuron이 하네스에 다는 훅 줄 하나의 한도(초, 하네스 공통 한 값): 저장소 디스패처 한 줄(Codex .dna/hook.mjs)과 기기 디스패처 줄(사용자 설정)이 모두 이 한도로 달리고,
  * 그 안에서 한 때의 훅들이 돈다(Claude 디스패처는 먼저 도는 훅 뒤에 나머지를 함께, Codex 디스패처는 차례로). 글이 바뀌지 않게 고정하고, 훅마다의 한도는 디스패처가 지킨다.
  * 한 때의 훅들의 한도 합은 이것을 넘지 못한다(settingsHooks가 막는다: 차례로 도는 디스패처의 가장 긴 경우)
  * @intent principle:code.contain-failure@1
@@ -22,12 +22,12 @@ export const DISPATCH_TIMEOUT = 900;
  */
 export type HookShape = { provides: readonly Need[]; editTools: string; shellTools: string };
 const escaped = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** 기기 dna 자리의 폴더 이름(dnaHomeOf의 기본 자리): 기기 디스패처 줄이 부른다. 이미 적힌 옛 자리 폴더의 훅 줄도 이것으로 알아보고 걷는다 */
+/** 기기 neuron 자리의 폴더 이름(dnaHomeOf의 기본 자리): 기기 디스패처 줄이 부른다. 이미 적힌 옛 자리 폴더의 훅 줄도 이것으로 알아보고 걷는다 */
 const DEVICE_HOME_DIR = ".dna";
-/** dna가 세운 훅 명령의 표시: 모든 훅은 자리 폴더(contracts/place PLACE_DIRS)나 기기 홈(DEVICE_HOME_DIR) 아래 스크립트, 아니면 dna 명령을 부른다 */
+/** neuron이 세운 훅 명령의 표시: 모든 훅은 자리 폴더(contracts/place PLACE_DIRS)나 기기 홈(DEVICE_HOME_DIR) 아래 스크립트, 아니면 neuron 명령을 부른다 */
 export const MANAGED = new RegExp(`/(?:${[...PLACE_DIRS, DEVICE_HOME_DIR].map(escaped).join("|")})/|^(?:${[...new Set([NEURON_CLI, ...PLACE_MARKERS.map((m) => `node ${m}`)])].map(escaped).join("|")}) |^npx dna `);
 /**
- * 저장소 훅 앞에 붙는 건너뛰기: 사용자 설정에 이 저장소 자리로 옮긴 훅(dna hoist)이 있으면 그쪽이 돌므로 저장소 훅은 건너뛴다.
+ * 저장소 훅 앞에 붙는 건너뛰기: 사용자 설정에 이 저장소 자리로 옮긴 훅(neuron hoist)이 있으면 그쪽이 돌므로 저장소 훅은 건너뛴다.
  * 옮긴 훅은 늘 돈다: 클라우드 프로젝트 스레드처럼 세션이 저장소 자리에서 떠도 저장소 설정을 읽지 않는 세션이 있어, 옮긴 훅이 "저장소 자리면 건너뛴다"를 쓰면 훅이 하나도 돌지 않았다(2026-11-06 한 소비 저장소).
  * 디스패처와 boot는 hoistFree로 이 앞부분을 떼고 돌린다
  */

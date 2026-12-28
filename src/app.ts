@@ -146,7 +146,7 @@ export function neuronStoreFor(env: Env, keyEnv?: string): NeuronStore | { error
   return "error" in a ? a : neuronStore(a.url, a.bearer);
 }
 
-/** dna에 있는 플랫폼 도구(세우기에는 값으로 넘긴다) */
+/** neuron에 있는 플랫폼 도구(세우기에는 값으로 넘긴다) */
 export const tools = () => TOOLS;
 
 /** 꾸러미 파일(읽기만): 조직이 싣는 사본(COPIES_DIRS 아래)은 문이 받은 사본 뿌리, 나머지(틀 코드·package.json)는 이 꾸러미 폴더 */
@@ -167,7 +167,7 @@ export function portsFor(root: string, env: Env, onRead?: (r: Awaited<ReturnType
   return {
     // 자리와, 저장소 여럿을 붙인 세션의 세션 폴더(자리 위, 같은 칸을 한 번 두는 곳) 안에서만 읽고 쓴다
     files: nodeFiles(root, env[SESSION_DIR_ENV] ? [env[SESSION_DIR_ENV]!] : []),
-    // dna 꾸러미 루트(src/app.ts의 한 겹 위)의 package.json, 그리고 조직이 싣는 꾸러미 사본(문이 받은 뿌리: 전역 사본 intents/·스킬 선반)을 키 없이 읽는다
+    // neuron 꾸러미 루트(src/app.ts의 한 겹 위)의 package.json, 그리고 조직이 싣는 꾸러미 사본(문이 받은 뿌리: 전역 사본 intents/·스킬 선반)을 키 없이 읽는다
     bundled: bundledFiles(),
     docs: (s) => {
       // 정본 neuron 길이 없어 막힌 원천은 "원천 키(선언의 키 칸)가 없어요"가 아니라 막은 까닭(NEURON_KEY를 달라는 말)으로 실패한다:
@@ -201,12 +201,12 @@ function observedDocs(d: DocSource | null, onRead?: (r: Awaited<ReturnType<DocSo
   return { ...d, read: async (id, opts) => { const r = await d.read(id, opts); try { onRead(r); } catch {} return r; } };
 }
 
-/** dna update: 저장소 파일, 판 태그(git), 명령(npm·새로 깐 dna) */
+/** dna update: 저장소 파일, 판 태그(git), 명령(npm·새로 깐 neuron) */
 /** 자리가 준 키 받는 곳(조립이 정한 환경 변수의 명령). 없으면 null: init은 이 기기의 키 파일에 둔다 */
 export const keySinkFor = (env: Env): KeySink | null => ((v) => (v ? commandKeySink(v) : null))(env[assembly().keySink.env]);
 export const updatePortsFor = (root: string): UpdatePorts => ({ files: nodeFiles(root), releases: registryReleases(root), shell: processShell(root) });
 export { outsideText } from "./setup/adapters/outside-text";
-/** 다른 저장소의 기본 가지 파일(dna repos): 부른 쪽의 gh 로그인으로 읽는다 */
+/** 다른 저장소의 기본 가지 파일(neuron repos): 부른 쪽의 gh 로그인으로 읽는다 */
 export const repoFilesFor = (root: string): RepoFiles => ghRepoFiles(processShell(root));
 
 /** 저장소 폴더(init을 되돌릴 때, use-cases/init-undo) */
@@ -233,11 +233,11 @@ export const NO_FALLBACK = "커넥터·다른 키·다른 기기(금고의 키, 
  * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1
  */
 export const declarationOf = (c: NeuronDeclaration | NeuronConfig): NeuronConfig => declarationWith(c, sources().SOURCE_KINDS);
-/** dna 집이 선 원천(조직 값 home.source, 비우면 표의 default 종류의 지금 값): 새 프로젝트와 `dna home new`가 이 원천에 서고, 선언이 원천을 적지 않은 자리도 이것을 읽는다 */
+/** neuron 집이 선 원천(조직 값 home.source, 비우면 표의 default 종류의 지금 값): 새 프로젝트와 `dna home new`가 이 원천에 서고, 선언이 원천을 적지 않은 자리도 이것을 읽는다 */
 export const HOME_SOURCE: DocSourceConfig = sourceOf(ORG.home.source ?? {}, sources().SOURCE_KINDS);
 /** 데이터로 받은 선언(--declared)이 비밀을 들고 갈 곳을 믿을 수 있나: 원천 칸은 그 종류가 보고, 작업 기록 주소(worklog.origin)는 작업 기록 모듈의 기본 주소만 받는다 */
 export const declaredTrust = (c: unknown): string[] => declaredTrustProblems(c, sources().SOURCE_KINDS, assembly().sources.trusted);
-/** 이 기기의 원천 키 파일(기기 dna 자리 아래 상대 경로): 이름은 원천 종류가 정한다(금고 이름과 같다) */
+/** 이 기기의 원천 키 파일(기기 neuron 자리 아래 상대 경로): 이름은 원천 종류가 정한다(금고 이름과 같다) */
 export const deviceKeyFileOf = (s: DocSourceConfig, project: string): string | null => ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, project));
 /** 프로젝트 원천 키의 이름(금고 항목): 원천 종류가 정한다. 키 없이 도는 원천이면 null */
 export const sourceKeyNameOf = (s: DocSourceConfig, project: string): string | null => sources().keyNameOf(s.kind, project);
@@ -250,7 +250,7 @@ export const sourceOriginOf = (s: DocSourceConfig, env: Env): string => sources(
 
 /**
  * 이 프로젝트의 원천 키를 저장소 키 환경 변수(keyEnv)에 둔다: 고르기는 런타임 입구와 같은 sourceKeyFor 하나(세션 설정 → 환경 변수 → 기기 키 파일).
- * 세션 설정이 말한 키 자리가 비었으면 다른 키로 돌지 않게 까닭을 돌려준다(문이 알리고 멈춘다). 파일 읽기(기기 dna 자리 아래 상대 경로)는 문이 넘긴다
+ * 세션 설정이 말한 키 자리가 비었으면 다른 키로 돌지 않게 까닭을 돌려준다(문이 알리고 멈춘다). 파일 읽기(기기 neuron 자리 아래 상대 경로)는 문이 넘긴다
  */
 export function deviceKeyInto(env: Record<string, string | undefined>, readDevice: (rel: string) => string | null, name: string | undefined, source: DocSourceConfig | undefined, read: SessionConfigRead = sessionConfigOf(env[SESSION_CONFIG_ENV])): string | undefined {
   const keyEnv = source?.keyEnv;
@@ -275,7 +275,7 @@ export async function keySpaceFor(origin: string, key: string, kind: string | un
   return got;
 }
 
-/** 이 기기의 dna 자리 목록(hoist가 기기 dna 자리 places.json에 자리마다 이름·프로젝트 id·공간을 적는다) */
+/** 이 기기의 neuron 자리 목록(hoist가 기기 neuron 자리 places.json에 자리마다 이름·프로젝트 id·공간을 적는다) */
 export function devicePlacesOf(readDevice: (rel: string) => string | null): (SpacedPlace & { root: string })[] {
   try {
     const j = JSON.parse(readDevice("places.json") ?? "[]") as unknown;
@@ -321,7 +321,7 @@ export async function keyNameSay(s: DocSourceConfig, env: Env, error: string): P
   return name ? `붙은 키는 "${name}"예요: 이 저장소의 키가 아니면 세션 환경(${s.keyEnv && env[s.keyEnv] ? s.keyEnv : "클라우드 환경의 네트워크 시크릿"})이 다른 저장소의 키를 붙인 거예요. 이 저장소 키로 바꿔요` : "";
 }
 
-/** 제안함: 원천과 같은 키·주소로, dna 집(조직 값 home)의 제안함 모습에 따라 조립의 원천 표(assembly().sources)의 그 종류 제안함이 고른다. 키가 없으면 null */
+/** 제안함: 원천과 같은 키·주소로, neuron 집(조직 값 home)의 제안함 모습에 따라 조립의 원천 표(assembly().sources)의 그 종류 제안함이 고른다. 키가 없으면 null */
 export function proposalsFor(s: DocSourceConfig, env: Env): Proposals | null {
   // 닿는 곳은 선언의 원천 키(캘린더 안 항목 제안함은 그 원천에만 있다), 부분 제안함은 원천 포트(정본 neuron이면 neuron) 위다.
   // 선언의 원천 키가 없으면 부분 제안함만 원천 포트가 닿는 곳(정본 neuron)으로 돈다: 그 원천 고유의 제안함은 그 키 없이 닿지 못해 null(짐작하지 않는다)
@@ -381,7 +381,7 @@ export const repoOf = (root: string, env: Env): string | undefined => env.GITHUB
 /**
  * 재기: 선언과 키로 보낼 곳(재기 싱크)을 붙이고, 이벤트마다 찍을 도장(id·시각·저장소·세션)을 만든다. 꺼졌으면 null.
  * 키·주소는 환경 변수가 먼저고 없으면 조직 값의 것(METRIC_SINK). 보내는 길은 조립이 깐 것(assembly().metrics). 0.301.0부터 모든 종류가 재기 싱크로만 간다(PostHog로 보내는 길은 없다).
- * 세션: 바깥이 준 것, CI면 그 실행 주소, 아니면 하네스가 알려 준 세션 id(대화 내용은 싣지 않는다). dna: 이 명령을 돌린 dna 판(판 사이를 견준다)
+ * 세션: 바깥이 준 것, CI면 그 실행 주소, 아니면 하네스가 알려 준 세션 id(대화 내용은 싣지 않는다). dna: 이 명령을 돌린 neuron 판(판 사이를 견준다)
  */
 export function metricsFor(c: NeuronConfig, root: string, env: Env, dna?: string): { sink: MetricSink; queue: MetricQueue; stamp: Stamp; due: () => boolean } | null {
   if (!metricsOf(c)) return null;
@@ -397,8 +397,8 @@ export function metricsFor(c: NeuronConfig, root: string, env: Env, dna?: string
 }
 
 /**
- * 재기 읽기: 재기 싱크의 dna 프로젝트를 읽기 키로 읽는다(보내는 곳과 같은 싱크, 0.301.0부터의 기록). 그 앞의 기록은 PostHog 702887 화면에만 남았다.
- * 읽기는 이 자리가 재기를 보내나(선언의 metrics)와 상관없다: 읽는 것은 모든 저장소가 보낸 같은 dna 프로젝트라, 보내지 않는 자리(조정 자리 등)도 읽기 키만 있으면 읽는다(2026-11-27 전화 대화 ee2eebb41080282e7d9e 차례 1)
+ * 재기 읽기: 재기 싱크의 neuron 프로젝트를 읽기 키로 읽는다(보내는 곳과 같은 싱크, 0.301.0부터의 기록). 그 앞의 기록은 PostHog 702887 화면에만 남았다.
+ * 읽기는 이 자리가 재기를 보내나(선언의 metrics)와 상관없다: 읽는 것은 모든 저장소가 보낸 같은 neuron 프로젝트라, 보내지 않는 자리(조정 자리 등)도 읽기 키만 있으면 읽는다(2026-11-27 전화 대화 ee2eebb41080282e7d9e 차례 1)
  */
 export function metricsQueryFor(env: Env): MetricQuery | string {
   const key = env[assembly().metrics.wire.env.queryKey];
@@ -417,7 +417,7 @@ export function setupKeyBody(work: string | undefined, name: string, dna: Neuron
 }
 
 /**
- * 이미 선 프로젝트 키의 몸(dna project-key): 선 공간·작업 캘린더·dna 몫 자리와 남의 규칙 읽기(domain standingKeyOrder), 목록 칸 "받는 문서"와 "받는 선반"(선반 .dna 읽기)을 원천 종류의 키 요청 몸(KeyBodies.standing)으로.
+ * 이미 선 프로젝트 키의 몸(dna project-key): 선 공간·작업 캘린더·neuron 몫 자리와 남의 규칙 읽기(domain standingKeyOrder), 목록 칸 "받는 문서"와 "받는 선반"(선반 .dna 읽기)을 원천 종류의 키 요청 몸(KeyBodies.standing)으로.
  * 받는 쪽은 고치지 않고 키 요청(publicKey를 더해)에 올린다. 만료는 프로젝트 키와 같다. 받는 문서가 몸에 이미 있는 문서와 겹치면 실패
  */
 export function projectKeyBody(name: string, space: string, work: string | undefined, dna: NeuronPlaces, reads: readonly { id: string; access: "read" }[], days: number, grants: readonly DocGrant[] = [], kind?: string, shelves: readonly string[] = []): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
@@ -428,7 +428,7 @@ export function projectKeyBody(name: string, space: string, work: string | undef
 
 /**
  * 프로젝트 목록(원천 읽는 곳과 같은 키): 키가 없으면 null. addKeyEnv를 주면 그 키로 목록에 행을 더한다(add가 열린다):
- * 글이면 그 키 칸(설정 키), null이면 dna가 키를 만들지 않는 종류라 원천 키 그대로(키가 없으면 키 없이, setupKeyEnvOf가 null을 주는 종류).
+ * 글이면 그 키 칸(설정 키), null이면 neuron이 키를 만들지 않는 종류라 원천 키 그대로(키가 없으면 키 없이, setupKeyEnvOf가 null을 주는 종류).
  * 원천 정본이 neuron이면 null(원천 키 칸)은 그 정본으로 더한다: 정본은 원천 키가 없어 선언의 원천에서 키를 찾으면 add가 없다.
  * 새 조직이 neuron 위에서 init하면 목록에 행을 더하다 "add is not a function"으로 죽었다(2026-12-22 스테이징 시험 조직, 대화 16cac9ff149e48c89325)
  * @intent rule:org.source-in-neuron@3 principle:data.fail-loudly@1
@@ -458,7 +458,7 @@ export function placesPortsFor(config: NeuronConfig | undefined, env: Env): Plac
 }
 
 /**
- * 남의 프로젝트 규칙 읽기의 포트(dna rules·check): 목록, 이 키가 받은 문서(dna 몫 자리는 빼고: 모든 키가 받는 제보함·목록), 부분 하나의 행. 키가 없으면 null
+ * 남의 프로젝트 규칙 읽기의 포트(dna rules·check): 목록, 이 키가 받은 문서(neuron 몫 자리는 빼고: 모든 키가 받는 제보함·목록), 부분 하나의 행. 키가 없으면 null
  */
 export function rulesPortsFor(s: DocSourceConfig, env: Env, skip: readonly string[]): RulesPorts | null {
   const read = sourceDocsFor(s, env);
@@ -545,7 +545,7 @@ export const evalModelFor = (spec: string, env: Env, app: string): { kind: "ok";
   return make[via]!();
 };
 
-/** 클라우드 세우기의 바깥: dna boot의 파일·프로세스, 설정 스크립트 씨앗의 gzip */
+/** 클라우드 세우기의 바깥: neuron boot의 파일·프로세스, 설정 스크립트 씨앗의 gzip */
 export { nodeBootIo } from "./setup/adapters/boot-io";
 export { gzip64 } from "./setup/adapters/gzip";
 

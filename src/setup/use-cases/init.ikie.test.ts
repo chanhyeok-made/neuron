@@ -10,7 +10,7 @@ import { sourceOf } from "../domain/source-config";
 import { HOME_SOURCE } from "../../app";
 import { ORG, orgProblems } from "../../contracts/org";
 import { NEURON_SPACE, neuronPlacesOf } from "../modules/intent";
-/** 키가 dna 제안함에 낼 수 있는 자리: 제안함 권한 자리(ikie는 지금 집의 캘린더)와 dna 공간 */
+/** 키가 neuron 제안함에 낼 수 있는 자리: 제안함 권한 자리(ikie는 지금 집의 캘린더)와 neuron 공간 */
 const NEURON_PROPOSE_TO = [neuronPlacesOf("ikie").proposals, NEURON_SPACE] as const;
 /** 전역 문서(메타·전역 원칙): 모든 프로젝트 키가 문서 하나씩 읽는다 */
 const GLOBALS = neuronPlacesOf("ikie").globals ?? [];
@@ -93,7 +93,7 @@ describe("dna init + ikie(원천 키가 있을 때)", () => {
     const [space, root, home, homeFields, rules, fields, relations, context, contextFields, contextRelations, spec, specFields, specRelations] = ikie.made;
     expect(space).toMatchObject({ kind: "space", at: { name: "fresh" } });
     expect(root!.at).toMatchObject({ title: "fresh", spaceId: space!.at.id });
-    // dna 몫은 모두 .dna 아래에(원천의 부분)
+    // neuron 몫은 모두 .dna 아래에(원천의 부분)
     expect(home!.at).toMatchObject({ title: HOME_TITLE, spaceId: space!.at.id });
     // .dna는 프로젝트 DB(칸 종류·이름), 부분은 그 행이면서 데이터베이스(설계 ikie 119070d6)
     expect(homeFields!.at.docId).toBe(home!.at.id);
@@ -181,7 +181,7 @@ describe("dna init + ikie(원천 키가 있을 때)", () => {
       const setup = { ...fakeIkie([WORK]).port, mintKey, calendars: async () => ({ ok: true as const, ...ok, ...over }) } as IkieApi;
       expect(await mintRepoKey(ikieAdmin(setup), "x", Date.now(), true)).toMatchObject({ ok: false, error: expect.stringContaining(says) });
     }
-    // 고른 문서는 dna가 막지 않는다: 설정 키가 그 문서에 닿나는 ikie가 문서 사실로 보고, 닿지 않으면 만들기 전에 403 key_scope로 거절한다(2026-11-22 전화 대화 41d28184b607441e5d04 차례 2)
+    // 고른 문서는 neuron이 막지 않는다: 설정 키가 그 문서에 닿나는 ikie가 문서 사실로 보고, 닿지 않으면 만들기 전에 403 key_scope로 거절한다(2026-11-22 전화 대화 41d28184b607441e5d04 차례 2)
     const asked: unknown[] = [];
     const noDocs = { ...fakeIkie([WORK]).port, mintKey: async (m: unknown) => { asked.push(m); return { ok: true as const, secret: "ikie_hk_x", space: { id: "sp", name: "x" } }; }, calendars: async () => ({ ok: true as const, ...ok, issuer: { ...MASTER, docs: [] } }) } as IkieApi;
     expect(await mintRepoKey(ikieAdmin(noDocs), "x", Date.now(), true)).toMatchObject({ ok: true });

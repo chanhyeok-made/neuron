@@ -38,7 +38,7 @@ export function readTarget(self: ProjectRecord, all: readonly ProjectRecord[], a
 
 /**
  * "읽는 프로젝트" 칸 바꾸기(순수, dna rules grant|revoke): 새 칸 값과 바뀐 것. 읽는 쪽이 제 칸을 고치려 하면(부른 자리가 그 프로젝트) 원천에 묻기 전에 실패한다:
- * 스스로 읽기를 넓히지 못하게, 칸은 목록 주인(dna)이 고친다. 모르는 이름이 하나라도 있으면 아무것도 바꾸지 않는다(반쯤 바꾸지 않게)
+ * 스스로 읽기를 넓히지 못하게, 칸은 목록 주인(neuron)이 고친다. 모르는 이름이 하나라도 있으면 아무것도 바꾸지 않는다(반쯤 바꾸지 않게)
  */
 export function changedReads(callerId: string | undefined, all: readonly ProjectRecord[], readerAsk: string, targets: readonly string[], op: "grant" | "revoke"):
   { ok: true; reader: ProjectRecord; reads: string[]; changed: ProjectRecord[] } | { ok: false; error: string } {

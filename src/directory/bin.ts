@@ -1,6 +1,6 @@
 /**
  * 주인 찾기 명령(<제품>-owner)의 입구: 꾸러미 <제품>-directory가 이 파일을 묶어 bin으로 낸다(src/packages.ts). 주인 지도의 기계 사본은 묶을 때 조직이 준 것을 함께 싣는다:
- * 묶은 파일 하나가 dna·원천·키·전화망 없이 그 판의 표로 답한다. 할 일은 문(door.ts)에 있다
+ * 묶은 파일 하나가 neuron·원천·키·전화망 없이 그 판의 표로 답한다. 할 일은 문(door.ts)에 있다
  * @intent principle:code.one-implementation@1 concept:product@2 principle:data.fail-loudly@1
  */
 import { writeSync } from "node:fs";

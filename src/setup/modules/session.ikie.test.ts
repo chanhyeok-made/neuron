@@ -1,5 +1,5 @@
 /**
- * 세션이 묻는 dna 제안함을 ikie 원천 길(IKIE_WIRE)로 본다: 열린 행을 칸 값으로 찾는 부름. 원천 종류와 상관없는 몫은 session.test.ts
+ * 세션이 묻는 neuron 제안함을 ikie 원천 길(IKIE_WIRE)로 본다: 열린 행을 칸 값으로 찾는 부름. 원천 종류와 상관없는 몫은 session.test.ts
  * @intent rule:dna.checks-guard@1
  */
 import { describe, expect, it } from "vitest";

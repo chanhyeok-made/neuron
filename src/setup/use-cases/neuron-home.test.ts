@@ -1,5 +1,5 @@
 /**
- * dna 집 세우기(`dna home new`) 시험: 같은 시나리오(__fixtures__/neuron-home-contract)를 메모리 원천으로 돌리고(제안함 모습은 파일 원천 종류), 멈출 때를 본다.
+ * neuron 집 세우기(`dna home new`) 시험: 같은 시나리오(__fixtures__/neuron-home-contract)를 메모리 원천으로 돌리고(제안함 모습은 파일 원천 종류), 멈출 때를 본다.
  * 원천 구현은 자기 구현 시험에서 같은 시나리오를 부른다
  * @intent rule:dna.one-click@3 rule:dna.abstract-first@1 principle:data.fail-loudly@1
  */

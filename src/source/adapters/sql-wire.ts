@@ -1,7 +1,7 @@
 /**
- * SQL 원천 종류: Hrana HTTP(libsql·sqld·Turso) 위의 SQLite에 dna가 모양을 정한 표 하나(dna_docs)를 원천으로 쓴다. 여러 PC가 같은 원천을 쓴다.
+ * SQL 원천 종류: Hrana HTTP(libsql·sqld·Turso) 위의 SQLite에 neuron이 모양을 정한 표 하나(dna_docs)를 원천으로 쓴다. 여러 PC가 같은 원천을 쓴다.
  * 요청 짓기·답 읽기와 엔진은 문서 저장 길(store-wire) 하나이고(파일 원천과 같은 뜻), 이 종류는 저장 짓기(sqlStore)·키(사람이 준 DB 토큰)·가리키는 자리·키 묻는 길만 준다.
- * 키는 DB 하나 전체라 행마다의 권한이 없다(dna가 만들지 않는다). 키 묻는 길(SQL_KEY_PROBE)은 키가 가리키는 공간이 없음을 까닭으로 돌려준다: 세션 설정은 프로젝트 id로 프로젝트를 고른다
+ * 키는 DB 하나 전체라 행마다의 권한이 없다(neuron이 만들지 않는다). 키 묻는 길(SQL_KEY_PROBE)은 키가 가리키는 공간이 없음을 까닭으로 돌려준다: 세션 설정은 프로젝트 id로 프로젝트를 고른다
  * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
  */
 import type { KeyProbe, WireAnswer, WireAt } from "../../contracts/source";
@@ -11,7 +11,7 @@ import type { DocStore, StoreDoc } from "./store-wire";
 export const SQL_WAIT_MS = 30_000;
 
 /**
- * SQL 저장: Hrana(libsql·sqld·Turso의 HTTP 길, v3 pipeline) 위의 SQLite에 dna가 모양을 정한 표 하나(dna_docs: id·parent·ord·doc JSON). 남의 표는 읽지 않는다(설계 9611e4f1 "ㄴ(SQL)의 범위").
+ * SQL 저장: Hrana(libsql·sqld·Turso의 HTTP 길, v3 pipeline) 위의 SQLite에 neuron이 모양을 정한 표 하나(dna_docs: id·parent·ord·doc JSON). 남의 표는 읽지 않는다(설계 9611e4f1 "ㄴ(SQL)의 범위").
  * POST {원천}/v3/pipeline, 키는 Authorization: Bearer(libsql 클라이언트와 같다). 읽기는 요청마다 흐름 하나(실행·닫기를 한 번에), 쓰기는 한 흐름에서 BEGIN IMMEDIATE … COMMIT:
  * 여러 PC의 세션이 같은 행을 같은 때 고쳐도 한쪽 글이 없어지지 않는다. 쓰기 잠금이 바쁘면 기다림(waitMs, 0이면 30초) 안에서 다시 묻고, 넘으면 분명히 실패한다.
  * 표가 없으면 읽기는 빈 것이고, 쓰기는 거래 앞에서 표를 만든다(여러 번 돌려도 같다). 401·403은 refused, 닿지 못하면 unreached

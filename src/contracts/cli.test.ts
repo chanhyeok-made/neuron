@@ -1,4 +1,4 @@
-/** 문이 받는 --이름: 모르는 것은 멈춘다(2026-11-06 옛 판이 --to dna를 버리고 엉뚱한 제보함에 넣었다), dna 명령 글은 한 곳 @intent principle:data.fail-loudly@1 rule:dna.source-copy@1 */
+/** 문이 받는 --이름: 모르는 것은 멈춘다(2026-11-06 옛 판이 --to neuron을 버리고 엉뚱한 제보함에 넣었다), neuron 명령 글은 한 곳 @intent principle:data.fail-loudly@1 rule:dna.source-copy@1 */
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -53,7 +53,7 @@ describe("dna 명령 글은 한 곳", () => {
       .filter(({ l }) => l.includes(NEURON_CLI) && !/^\s*(\*|\/\/|\/\*)/.test(l) && !l.includes("export const NEURON_CLI"));
     expect(hits.map(({ f, i }) => `${f}:${i}`)).toEqual([]);
   });
-  // 세션·사람에게 보이는 글이 "dna <명령>"을 알리면 그 자리엔 그런 명령이 없다(자리는 NEURON_CLI로 돈다, PATH에 dna 없음).
+  // 세션·사람에게 보이는 글이 "dna <명령>"을 알리면 그 자리엔 그런 명령이 없다(자리는 NEURON_CLI로 돈다, PATH에 neuron 없음).
   // 2026-11-24 시작 글의 "dna prepare --fresh"(대화 71db982e276d931e2da0): 같은 꼴 16곳을 NEURON_CLI로 옮겼다
   it("src의 코드(주석·시험 빼고)에 'dna <명령>'을 글로 쓰지 않는다", () => {
     const root = join(dirname(fileURLToPath(import.meta.url)), "..");
