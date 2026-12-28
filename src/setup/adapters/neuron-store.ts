@@ -6,7 +6,7 @@
  * 관계는 저장 문서에선 원천 id 목록, 항목에선 관계 줄(가리킨 항목 id)이다. 가리킨 것을 찾지 못하면 짐작하지 않고 멈춘다
  * @intent principle:code.one-implementation@1 principle:data.fixed-ids@1 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
-import type { DocField } from "../../contracts/source";
+import { type DocField, isRetired } from "../../contracts/source";
 import type { DocStore, StoreDoc, StoreFieldDef } from "../../source/adapters/store-wire";
 import { ATTR_NAMES, DOC_KIND, HEAD_ROWS, intentValues, isIntentKind, kindOfLabel, type DocHeadBody, type HeadRows, type IntentRow, type ItemOut, type LinkOut, MEMORY_BOOK_KIND, MEMORY_ITEM_KIND, nameList, ROW_KINDS, type RowBody, type RowKind, TEXT_REFS } from "../domain/neuron-rows";
 
@@ -94,7 +94,7 @@ export function storeDocOfItem(i: ItemOut, view: ItemsView): StoreDoc | null {
   }
   if (isRowKind(i.kind)) {
     const b = i.body as unknown as RowBody & { created?: string };
-    return { id: i.id, parent: b.doc, title: i.line, body: b.body, revision: b.revision, created: createdOf(b.created, b.values, b.doc), order: orderText(b.order), values: { ...b.values, ...linkValues(i, i.kind, view) } };
+    return { id: i.id, parent: b.doc, title: i.line, body: b.body, revision: b.revision, created: createdOf(b.created, b.values, b.doc), order: orderText(b.order), ...(isRetired(b) ? { retired: true as const } : {}), values: { ...b.values, ...linkValues(i, i.kind, view) } };
   }
   return null;
 }

@@ -20,7 +20,7 @@ import { httpServer } from "./http";
 import { migrate } from "./migrate";
 
 const engine = ENGINES.find((e) => e.name === "pglite")!;
-const OWNER = "0123456789abcdef", FRESH = "1111111111111111", OTHER = "2222222222222222", OUTSIDE = "3333333333333333";
+const OWNER = "0123456789abcdef", FRESH = "1111111111111111", OTHER = "2222222222222222", OUTSIDE = "3333333333333333", GONE = "4444444444444444";
 const S = { origin: "https://docs.test", originEnv: "DOCS_ORIGIN", docPath: "/docs/{id}", header: "x-docs-key", keyEnv: "DOCS_KEY" };
 let members: EmerMember[], rev = 1, org = "", base = "", phone = "", list = "", space = "";
 const stops: (() => void | Promise<void>)[] = [];
@@ -72,7 +72,7 @@ beforeAll(async () => {
   list = top.id;
   expect(await sourceWritesFor(S, {})!.addFields(list, [{ name: ".dna", type: "text" }, { name: "번호", type: "text" }])).toMatchObject({ ok: true });
   // 조직을 이은 뒤에 난 번호들: neuron에는 아무 기록이 없다
-  members = [...members, { number: FRESH, role: "member", kind: "agent" }, { number: OTHER, role: "member", kind: "agent" }];
+  members = [...members, { number: FRESH, role: "member", kind: "agent" }, { number: OTHER, role: "member", kind: "agent" }, { number: GONE, role: "member", kind: "agent" }];
   rev = 2;
 });
 afterAll(async () => { useSourcePrimary(null); for (const s of stops.reverse()) await s(); });
@@ -83,6 +83,18 @@ it("Emer 조직에 막 든 번호는 자기 확인표만으로 프로젝트를 �
   expect(await make("reviewer", FRESH)).toMatchObject({ ok: true, created: false, projectId: r.ok && r.projectId, key: null });
   // 이름이 겹친 다른 번호는 그 행을 데이터로 받는다
   expect(await make("reviewer", OTHER)).toMatchObject({ ok: false, code: "name_taken", rows: [{ id: r.ok && r.projectId, name: "reviewer", number: FRESH }] });
+});
+
+it("걷은 프로젝트의 번호와 이름은 막지 않는다: 같은 번호·이름으로 다시 부르면 새로 세운다", async () => {
+  const old = await make("trial", GONE);
+  if (!old.ok) throw new Error(old.error);
+  const at = `${base}/v1/items/${old.projectId}`, headers = { authorization: `Bearer ${GONE}.a.b`, "content-type": "application/json" };
+  const { item } = (await (await fetch(at, { headers })).json()) as { item: { kind: string; line: string; body: object } };
+  const put = await fetch(at, { method: "PUT", headers, body: JSON.stringify({ kind: item.kind, line: item.line, body: { ...item.body, state: "retired" }, why: "시험" }) });
+  expect(put.status).toBe(200);
+  const again = await make("trial", GONE);
+  expect(again).toMatchObject({ ok: true, created: true, name: "trial", number: GONE });
+  expect(again.ok && again.projectId).not.toBe(old.projectId);
 });
 
 it("Emer 조직에 없는 번호는 조직·구성원이 없다는 까닭으로 멈춘다", async () => {

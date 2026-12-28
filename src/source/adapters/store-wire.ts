@@ -16,9 +16,8 @@ export type StoreCall = { op: string; [k: string]: unknown };
 export type StoreField = WireField & { unique?: boolean; noDecrease?: boolean };
 /** 저장에 둔 칸 하나 */
 export type StoreFieldDef = { name: string; type: string; required?: boolean; unique?: boolean; noDecrease?: boolean; options?: string[]; target?: string };
-/** 저장에 둔 문서 하나 */
-/** 저장에 둔 문서 하나. rows는 데이터베이스의 행 하나가 무엇인가(칸을 처음 둘 때 받은 것, contracts RowsAre): 행마다 따로 짓는 저장(neuron)만 쓰고 나머지는 그대로 둔다 */
-export type StoreDoc = { id: string; parent: string | null; title: string; body: string; revision: number; created: string; order: string; fields?: StoreFieldDef[]; rows?: string; values: Record<string, unknown> };
+/** 저장에 둔 문서 하나. retired는 저장이 지우지 않고 걷어 둔 행(contracts DocRow의 retired): 엔진은 읽은 답에 싣기만 하고 뜻은 읽는 쪽이 정한다. rows는 데이터베이스의 행 하나가 무엇인가(칸을 처음 둘 때 받은 것, contracts RowsAre): 행마다 따로 짓는 저장(neuron)만 쓰고 나머지는 그대로 둔다 */
+export type StoreDoc = { id: string; parent: string | null; title: string; body: string; revision: number; created: string; order: string; fields?: StoreFieldDef[]; rows?: string; retired?: true; values: Record<string, unknown> };
 /**
  * 엔진이 보는 저장: 이름(알림 글)·자리, 읽기·쓰기, 쓰기 요청 하나를 감싸는 거래(그 안의 읽고 고쳐 쓰기에 다른 세션이 끼지 않는다).
  * 엔진은 load에 id 모양(storeRefOk)을 본 뒤에만 id를 준다. 닿지 못함·거절은 { wire: WireAnswer }를 던져 뜻 그대로 돌려준다(그 밖의 던짐은 까닭 글이 된다).
@@ -167,7 +166,7 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
       await preload(children.flatMap((r) => relations.flatMap((k) => (Array.isArray(r.values[k]) ? (r.values[k] as unknown[]).map(String) : []))));
       await preload((await Promise.all([...seen?.values() ?? []])).map((t) => t?.parent).filter((x): x is string => !!x));
       const rows: unknown[] = [];
-      for (const r of children) rows.push({ id: r.id, title: r.title, body: r.body, revision: r.revision, values: await named(r) });
+      for (const r of children) rows.push({ id: r.id, title: r.title, body: r.body, revision: r.revision, values: await named(r), ...(r.retired ? { retired: true } : {}) });
       return ok({ ...base, fields, rows });
     }
     if (c.op === "add" || c.op === "addDoc") {
