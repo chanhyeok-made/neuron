@@ -16,6 +16,7 @@ describe("러너 검사", () => {
     expect(runnerFindings("a.yml", wf("  ios:\n    runs-on: macos-26\n    steps: []\n"), "mac").map((f) => f.job)).toEqual(["ios"]);
     expect(runnerFindings("a.yml", wf(`  ios:\n    runs-on: macos-26 # ${HOSTED_MAC_MARK} 서명 키체인\n    steps: []\n`), "mac")).toEqual([]);
     expect(runnerFindings("a.yml", wf(`  ios:\n    # ${HOSTED_MAC_MARK} 서명 키체인\n    runs-on: macos-15\n`), "mac")).toEqual([]);
+    expect(runnerFindings("a.yml", wf("  ios:\n    runs-on: macos-26 # dna: hosted-mac 이미 적힌 옛 표시\n"), "mac")).toEqual([]);
     expect(runnerFindings("a.yml", wf("  lint:\n    runs-on: ubuntu-latest\n"), "mac")).toEqual([]);
   });
   it("자체 러너 잡은 시간 한도가 있어야 한다", () => {

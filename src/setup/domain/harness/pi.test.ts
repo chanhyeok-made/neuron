@@ -130,7 +130,7 @@ describe("pi 확장(가짜 pi와 가짜 디스패처)", async () => {
   });
   it("사람이 말한 때: 막으면 모델에 보내지 않고 알리고, 덧붙일 글은 그 실행의 메시지로. 확장이 보낸 말은 건너뛴다", async () => {
     expect(await handlers.input!({ text: "막아", source: "interactive" }, ctx)).toEqual({ action: "handled" });
-    expect(notified).toEqual(["dna: 말 막음"]);
+    expect(notified).toEqual(["neuron: 말 막음"]);
     expect(await handlers.input!({ text: "해 줘", source: "interactive" }, ctx)).toBeUndefined();
     expect(handlers.before_agent_start!({}, ctx)).toEqual({ message: { customType: "neuron", content: "말 글", display: false } });
     expect(handlers.before_agent_start!({}, ctx)).toBeUndefined();

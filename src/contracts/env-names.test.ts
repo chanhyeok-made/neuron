@@ -22,10 +22,13 @@ describe("takeNewEnvNames", () => {
     expect(both).toEqual({ NEURON_NOTION_KEY: "new" });
   });
 
-  it("조직 값은 새 이름으로 받지 않는다: 자리가 뗀 DNA_ORG_CHANGE를 NEURON_ORG_CHANGE가 되살리지 않게(3단계에 자리와 함께)", () => {
+  it("조직 값과 바꾸기 허락도 새 이름으로 받는다. 자리가 넣은 옛 이름 값이 있으면 셸에 남은 새 이름 값이 이기지 못한다", () => {
     const env: Record<string, string | undefined> = { NEURON_ORG: "/o.json", NEURON_ORG_CHANGE: "1" };
     takeNewEnvNames(env, RENAMED_ENV);
-    expect(env).toEqual({ NEURON_ORG: "/o.json", NEURON_ORG_CHANGE: "1" });
+    expect(env).toEqual({ DNA_ORG: "/o.json", DNA_ORG_CHANGE: "1" });
+    const both: Record<string, string | undefined> = { DNA_ORG: "/seat.json", NEURON_ORG: "/shell.json" };
+    takeNewEnvNames(both, RENAMED_ENV);
+    expect(both).toEqual({ DNA_ORG: "/seat.json" });
   });
 
   it("꾸러미 읽기 토큰은 한쪽만 와도 두 이름을 다 채운다. 둘 다 오면 그대로, 없으면 만들지 않는다", () => {
@@ -46,8 +49,8 @@ describe("takeNewEnvNames", () => {
   });
 
   // 새 환경 변수 이름(DNA_*)을 더하고 목록에 빠뜨리면 바깥이 새 이름으로 준 값을 조용히 못 읽는다
-  it("src의 환경 변수 이름 상수(…_ENV = \"DNA_…\")는 모두 목록에 있다(Actions 비밀·조직 값은 3단계에서 따로)", () => {
-    const apart = new Set(["DNA_APP_ID", "DNA_APP_KEY", "DNA_ORG", "DNA_ORG_CHANGE"]);
+  it("src의 환경 변수 이름 상수(…_ENV = \"DNA_…\")는 모두 목록에 있다(Actions 비밀은 3단계에서 따로)", () => {
+    const apart = new Set(["DNA_APP_ID", "DNA_APP_KEY"]);
     const files = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : /\.ts$/.test(n) && !/\.test\.ts$/.test(n) ? [p] : []; });
     const named = new Set<string>();
     for (const f of files(join(__dirname, ".."))) for (const m of readFileSync(f, "utf8").matchAll(/(?:_ENV\s*=|binEnv:|Env:)\s*"(DNA_[A-Z0-9_]+)"|env(?:\.|\[")(DNA_[A-Z0-9_]+)/g)) named.add(m[1] ?? m[2]!);

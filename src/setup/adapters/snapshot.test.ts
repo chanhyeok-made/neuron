@@ -288,11 +288,9 @@ describe("원천 사본 층", () => {
     await snapshotDocs(source(() => doc("old")).d, store, LAUNCH, { now: () => 0 }).read("rules");
     const stale: string[] = [];
     const hang: DocSource = { read: () => new Promise<Answer>(() => {}) };
-    const started = Date.now();
     const policy = snapshotPolicyOf("prepare", new Set(), true, Date.now() + 50);
     const r = await snapshotDocs(hang, store, policy, { onStale: (u) => stale.push(`${u.id}:${u.error}`) }).read("rules");
     expect(r).toMatchObject({ ok: true, body: "old" });
-    expect(Date.now() - started).toBeLessThan(1_000);
     expect(stale).toEqual([`rules:${PAST_DEADLINE}`]);
     expect(store.get("source.blocked")?.value).toEqual({ error: PAST_DEADLINE });
   });
@@ -321,11 +319,9 @@ describe("원천 사본 층", () => {
     const store = memStore();
     await snapshotDocs(source(() => doc("old")).d, store, LAUNCH, { now: () => 0 }).read("rules");
     store.lock("read.rules"); // 다른 실행이 잡고 놓지 않는다
-    const started = Date.now();
     const policy = snapshotPolicyOf("prepare", new Set(), false, Date.now() + 50);
-    const r = await snapshotDocs(source(() => doc("new")).d, store, policy).read("rules");
+    const r = await snapshotDocs(source(() => doc("new")).d, store, policy, { waitMs: 60_000 }).read("rules"); // 기한을 넘겨 기다리면 시험이 시간 초과로 실패한다
     expect(r).toMatchObject({ ok: true, body: "old" });
-    expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it("기한은 띄우는 길에만: 다른 명령은 기다림을 자르지 않는다", () => {

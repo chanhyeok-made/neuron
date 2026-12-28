@@ -6,28 +6,30 @@ import type { Ports } from "../ports";
 import { gatherFacts, warmFacts } from "./facts";
 
 const source = { origin: "https://o", docPath: "/d/{id}", header: "k", keyEnv: "K" };
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe("gatherFacts", () => {
   it("키 남은 날·문서·writable·바깥 글을 차례로 기다리지 않고 같이 보낸다", async () => {
-    const STEP = 60;
+    // 시계로 재지 않는다(바쁜 기계에서 흔들린다): 부름 여덟이 모두 떠야 문이 열린다. 하나라도 앞 부름의 답을 기다렸다 보내면 문이 열리지 않아 시험이 시간 초과로 실패한다
+    const CALLS = 8;
+    let started = 0;
+    let open = () => {};
+    const gate = new Promise<void>((r) => { open = r; });
+    const together = () => { if (++started === CALLS) open(); return gate; };
     const mod = { id: "x", enabled: () => true, wants: () => ({ docs: [{ source, ids: ["a", "b"], owns: ["a"], placed: ["b"] }], remote: ["https://r/1"] }), contribute: () => ({}) } as unknown as NeuronModule;
     const ports = {
       files: { read: () => null, list: () => [] },
       docs: () => ({
-        daysLeft: async () => { await wait(STEP); return 30; },
-        read: async (id: string) => { await wait(STEP); return { ok: true as const, body: id, revision: 1 }; },
-        writable: async () => { await wait(STEP); return true; },
-        space: async () => { await wait(STEP); return "prod"; },
-        whoami: async () => { await wait(STEP); return { ok: true, key: { home: { id: "prod", name: "p" }, grants: [{ ref: "prod", name: "p", can: ["write"] }] } }; },
+        daysLeft: async () => { await together(); return 30; },
+        read: async (id: string) => { await together(); return { ok: true as const, body: id, revision: 1 }; },
+        writable: async () => { await together(); return true; },
+        space: async () => { await together(); return "prod"; },
+        whoami: async () => { await together(); return { ok: true, key: { home: { id: "prod", name: "p" }, grants: [{ ref: "prod", name: "p", can: ["write"] }] } }; },
       }),
-      remote: { get: async () => { await wait(STEP); return "글"; } },
+      remote: { get: async () => { await together(); return "글"; } },
       secrets: () => false,
     } as unknown as Ports;
-    const t0 = performance.now();
     const f = await gatherFacts({} as NeuronConfig, ports, [mod], []);
-    // 차례로면 4 × STEP(240ms)를 넘는다. 같이 보내면 한 겹(STEP)에 가깝다
-    expect(performance.now() - t0).toBeLessThan(STEP * 2.5);
+    expect(started).toBe(CALLS);
     expect(Object.keys(f.docs)).toEqual(["a", "b"]);
     expect(f.keys).toEqual({ K: 30 });
     expect(f.writable).toEqual({ a: true });

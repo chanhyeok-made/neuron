@@ -30,7 +30,9 @@ export const LOST_SECONDS = 300;
 /** 칸을 받지 못해 명령을 시작하지 않았다는 끝 코드(sysexits의 EX_TEMPFAIL): 받은 명령의 실패와 가른다 */
 export const NOT_RUN = 75;
 /** GitHub macOS 러너를 일부러 쓰는 잡: runs-on 줄이나 그 바로 위 줄에 이 표시와 까닭을 적는다 */
-export const HOSTED_MAC_MARK = "dna: hosted-mac";
+export const HOSTED_MAC_MARK = "neuron: hosted-mac";
+/** 읽을 때 알아보는 표시: 이미 워크플로에 적힌 옛 이름도 받는다 */
+const HOSTED_MAC_MARKS = [HOSTED_MAC_MARK, "dna: hosted-mac"];
 
 const HEAD = `# ${PRODUCT}이 만든다` + NEURON_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "의 runner를 고쳐 `" + NEURON_CLI + " apply`";
 
@@ -267,7 +269,7 @@ export function runnerFindings(file: string, text: string, label: string): Runne
     const i = j.body.findIndex((l) => /^ {4}runs-on:/.test(l));
     if (i < 0) continue;
     const runsOn = j.body[i]!;
-    const marked = runsOn.includes(HOSTED_MAC_MARK) || (j.body[i - 1] ?? "").includes(HOSTED_MAC_MARK);
+    const marked = HOSTED_MAC_MARKS.some((m) => runsOn.includes(m) || (j.body[i - 1] ?? "").includes(m));
     if (/\bmacos-/.test(runsOn) && !marked) out.push({ file, job: j.name, say: `GitHub macOS 러너(Linux의 10배): runs-on: [self-hosted, ${label}]로 옮기거나, 써야 하면 그 줄에 \`# ${HOSTED_MAC_MARK} <까닭>\`` });
     const labels = runsOn.replace(/#.*/, "").replace(/^ {4}runs-on:/, "").split(/[\s,[\]]+/);
     if (labels.includes(label) && !j.body.some((l) => /^ {4}timeout-minutes:/.test(l))) out.push({ file, job: j.name, say: "자체 러너 잡에 timeout-minutes가 없어요(멈추면 Mac 자리를 붙잡아요)" });

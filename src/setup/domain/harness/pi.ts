@@ -182,7 +182,7 @@ export default function (pi) {
     try {
       again = false;
       const r = await both("UserPromptSubmit", { ...base(ctx), prompt: String(e?.text ?? "") });
-      if (r.block) { try { ctx?.ui?.notify?.("dna: " + r.block, "error"); } catch {} return { action: "handled" }; }
+      if (r.block) { try { ctx?.ui?.notify?.("neuron: " + r.block, "error"); } catch {} return { action: "handled" }; }
       if (r.context) { if (e?.streamingBehavior) note(pi, r.context, e.streamingBehavior === "followUp" ? "followUp" : "steer"); else prompt = r.context; }
     } catch {}
   });

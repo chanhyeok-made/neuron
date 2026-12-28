@@ -302,13 +302,12 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
   const dir = mkdtempSync(join(tmpdir(), "dna-memcopy-"));
   const script = join(dir, "session.mjs");
   writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
-  const run = (args: string[], env: Record<string, string> = {}) => new Promise<{ code: number; out: string; err: string; ms: number }>((done) => {
-    const began = Date.now();
+  const run = (args: string[], env: Record<string, string> = {}) => new Promise<{ code: number; out: string; err: string }>((done) => {
     const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), ...env }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
     p.stdout.on("data", (d) => { out += d; });
     p.stderr.on("data", (d) => { err += d; });
-    p.on("close", (code) => done({ code: code ?? 1, out, err, ms: Date.now() - began }));
+    p.on("close", (code) => done({ code: code ?? 1, out, err }));
   });
   const ctxOf = (r: { out: string }) => JSON.parse(r.out).hookSpecificOutput.additionalContext as string;
   // neuron 명령의 원천 사본과 같은 자리(주소·키마다)
@@ -356,8 +355,8 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
     const r = await run(["start"], { ...deadline(), DNA_HOME: home });
     st.delay = 0;
     const ctx = ctxOf(r);
-    // 다섯 쪽을 다 기다리면 4초가 걸린다: 기한(2초)에서 멈춘다. 보통 셋째 쪽(1.6~2.4초)에서 끊기지만, 기계가 한 부름에서 멈추면 더 앞에서 끊긴다(2026-12-28 PR 1033 CI: 1쪽에서 3.0초). 몇째인지는 보지 않고 끝까지 못 가고 끊긴 것만 본다
-    expect([r.code, r.ms < 3_500]).toEqual([0, true]);
+    // 다섯 쪽을 다 기다리면 4초가 걸린다: 기한(2초)에서 멈춘다. 보통 셋째 쪽(1.6~2.4초)에서 끊기지만, 기계가 한 부름에서 멈추면 더 앞에서 끊긴다(2026-12-28 PR 1033 CI: 1쪽에서 3.0초). 몇째인지도 걸린 시간도 보지 않고, 다섯째 쪽까지 못 가고 끊긴 것만 본다(아래 부름 줄)
+    expect(r.code).toBe(0);
     expect(ctx).toContain("- 사실 8");
     expect(ctx).toMatch(/이 기기의 사본\(\d+초 전에 받은 것\)을 실었어요/);
     expect(ctx).toMatch(/부름: (표 \d+\.\d초(\([^)]*\))? · )?문서 \d+\.\d초 · 행 1쪽 \d+\.\d초( · 행 [2-4]쪽 \d+\.\d초)*\((연결 안 됨|기한이 다 돼)/);
