@@ -22,21 +22,21 @@ describe("기능이 장소에 바라는 것", () => {
 
   it("보기 선언: CI 저장소 비밀은 requires에서 나온다(꾸러미 토큰과, 조직에 neuron이 있으니 선언의 원천 키 대신 NEURON_KEY)", () => {
     const rs = requirementsOf(config);
-    expect(ci(rs)).toEqual(["DNA_NPM_TOKEN", "NEURON_KEY"]);
+    expect(ci(rs)).toEqual(["NEURON_KEY", "NEURON_NPM_TOKEN"]);
     expect([...repoSecretsOf(config.ci!, ["NEURON_KEY"])].sort()).toEqual(ci(rs));
   });
 
   it("켜지 않은 기능은 아무것도 바라지 않는다(check를 켜지 않으면 CI 장소가 없다)", () => {
     const base = { project: { name: "x" } } as unknown as NeuronConfig;
     expect(ci(requirementsOf(base))).toEqual([]);
-    expect(ci(requirementsOf({ ...base, ci: { provider: "github", check: true } } as NeuronConfig))).toEqual(["DNA_NPM_TOKEN"]);
+    expect(ci(requirementsOf({ ...base, ci: { provider: "github", check: true } } as NeuronConfig))).toEqual(["NEURON_NPM_TOKEN"]);
     expect(requirementsOf({ ...base, ci: { provider: "github" } } as NeuronConfig).some((r) => r.places.includes("ci"))).toBe(false);
     expect(requirementsOf(base).map((r) => r.feature)).toEqual(["꾸러미 받기", "꾸러미 받기"]);
   });
 
   it("글은 기능마다 어느 장소에 무엇이 필요한지 적는다(금고 이름만, 값은 없다)", () => {
     const t = requirementsText(requirementsOf({ ...config, ci: { provider: "github", check: true } }));
-    expect(t).toContain(`  꾸러미 받기\n    클라우드 환경·기기·CI: 비밀 DNA_NPM_TOKEN = {{vault:dna-npm-read}} → ${new URL(ORG.registry!.url).host}`);
+    expect(t).toContain(`  꾸러미 받기\n    클라우드 환경·기기·CI: 비밀 NEURON_NPM_TOKEN = {{vault:dna-npm-read}} → ${new URL(ORG.registry!.url).host}`);
     expect(t).toContain("세션 프로젝트 주입");
   });
 

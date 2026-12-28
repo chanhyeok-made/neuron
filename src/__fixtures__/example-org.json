@@ -4,7 +4,7 @@
     "scope": "@example",
     "url": "https://npm.example.test/example/",
     "downloadHost": "dl.example.test",
-    "tokenEnv": "DNA_NPM_TOKEN",
+    "tokenEnv": "NEURON_NPM_TOKEN",
     "readVault": "dna-npm-read"
   },
   "repo": "example-org/example-dna",

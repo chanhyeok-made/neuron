@@ -6,7 +6,7 @@ const sessionConfigOf = parseSessionConfig; // 생성 스크립트에는 함께 
  */
 import { fnText } from "./fn-text";
 import { HOOK_BUDGET_ENV, HOOK_DEADLINE_ENV } from "./hook-io";
-import { RENAMED_ENV, takeNewEnvNames } from "../../contracts/env-names";
+import { BOTH_ENV, fillBothNames, RENAMED_ENV, takeNewEnvNames } from "../../contracts/env-names";
 import type { HarnessRuntime } from "../../contracts/harness";
 import type { KeyProbe, SourceWire } from "../../contracts/source";
 
@@ -37,7 +37,7 @@ export const deviceKeyFile = (keyName: string): string => `keys/${keyName}`;
  * @until 2027-03-31 3단계에서 contracts/env-names와 함께 걷는다
  */
 export const TAKE_NEW_ENV = `// 새 이름(NEURON_*) 환경 변수를 안쪽 이름(DNA_*)으로 옮긴다(${"contracts/env-names"})
-{ const __name = (f) => f; ${fnText(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(RENAMED_ENV)}); }`;
+{ const __name = (f) => f; ${fnText(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(RENAMED_ENV)}); ${fnText(fillBothNames)}; fillBothNames(globalThis['process'].env, ${JSON.stringify(BOTH_ENV)}); }`;
 
 /** 기기 디스패처가 자리 입구를 같은 프로세스에서 돌릴 때 훅 입력(표준 입력 글)을 넘기는 전역 이름: 입구는 이것이 있으면 표준 입력 대신 읽는다 */
 export const HOOK_RAW_GLOBAL = "__dnaHookRaw";

@@ -76,9 +76,9 @@ describe("gatherFacts", () => {
     const base = { files: { read: () => null, list: () => [] }, docs: () => null, remote: { get: async () => null }, secrets: () => false };
     const c = { ci: { provider: "github", check: true } } as NeuronConfig;
     const local = await gatherFacts(c, base as unknown as Ports, [mod], []);
-    expect(local.secrets).toEqual({ K: false, DNA_NPM_TOKEN: true });
-    const ci = await gatherFacts(c, { ...base, passed: ["DNA_NPM_TOKEN"] } as unknown as Ports, [mod], []);
-    expect(ci.secrets).toEqual({ K: false, DNA_NPM_TOKEN: false });
+    expect(local.secrets).toEqual({ K: false, NEURON_NPM_TOKEN: true });
+    const ci = await gatherFacts(c, { ...base, passed: ["NEURON_NPM_TOKEN"] } as unknown as Ports, [mod], []);
+    expect(ci.secrets).toEqual({ K: false, NEURON_NPM_TOKEN: false });
   });
 });
 

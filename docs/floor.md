@@ -10,11 +10,11 @@
 | 선언 없이 서는 저장소 | 저장소 뿌리의 `floor.json` | `node .neuron/neuron.mjs floor`(CI는 `npx --no-install neuron-floor --ci`) |
 | neuron을 쓰지 않는 저장소 | 저장소 뿌리의 `floor.json` | `npx --no-install neuron-floor`(개발 의존 `<범위>/<제품>-floor`) |
 
-neuron을 쓰지 않는 저장소는 꾸러미를 받을 곳을 `.npmrc`에 손으로 적어요(neuron을 쓰는 저장소는 neuron이 같은 줄을 만들어요). 읽기 토큰은 환경 변수 `DNA_NPM_TOKEN`으로 줘요.
+neuron을 쓰지 않는 저장소는 꾸러미를 받을 곳을 `.npmrc`에 손으로 적어요(neuron을 쓰는 저장소는 neuron이 같은 줄을 만들어요). 읽기 토큰은 환경 변수 `NEURON_NPM_TOKEN`으로 줘요.
 
 ```ini
 <범위>:registry=<레지스트리 주소>
-//<레지스트리 주소에서 https: 뺀 것>:_authToken=${DNA_NPM_TOKEN}
+//<레지스트리 주소에서 https: 뺀 것>:_authToken=${NEURON_NPM_TOKEN}
 ```
 
 그다음 `npm install --save-dev <범위>/<제품>-floor@<판>`으로 받아요.
@@ -114,11 +114,11 @@ steps:
     with: { node-version: 22, cache: npm }
   - run: npm ci --ignore-scripts          # 토큰은 받는 단계에만, 설치 스크립트 없이
     env:
-      DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}
+      NEURON_NPM_TOKEN: ${{ secrets.NEURON_NPM_TOKEN }}
   - run: npm rebuild && npm run --if-present prepare   # 설치 스크립트는 토큰 없는 단계에서
   - run: node .neuron/neuron.mjs floor --ci     # neuron을 쓰지 않으면: npx --no-install neuron-floor --ci
     env:
-      DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}   # 실행기가 neuron을 비공개 레지스트리에서 받는다(neuron-floor로 부르면 빼요)
+      NEURON_NPM_TOKEN: ${{ secrets.NEURON_NPM_TOKEN }}   # 실행기가 neuron을 비공개 레지스트리에서 받는다(neuron-floor로 부르면 빼요)
 ```
 
 - `fetch-depth: 2`면 PR에서 받은 합침 커밋의 첫 부모가 곧 기준 판이라, 열쇠도 받아 오기도 필요 없어요. `persist-credentials: false`여도 돼요.
@@ -137,7 +137,7 @@ steps:
 | 길 | 그 단계에 주는 것 | 틀의 판 | 토큰 |
 | --- | --- | --- | --- |
 | lock 판 | `DNA_PACKAGE_DIR: ${{ github.workspace }}/node_modules/<그 꾸러미>` | lock에 적은 판(올리는 PR이 따로 없어, 손으로 올리지 않으면 그대로 멈춰 있어요) | 필요 없어요(받지 않아요) |
-| 최신 판 | `DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}` | 레지스트리의 최신 판(`neuron check`와 같아요) | 필요해요(빼면 `E401`) |
+| 최신 판 | `NEURON_NPM_TOKEN: ${{ secrets.NEURON_NPM_TOKEN }}` | 레지스트리의 최신 판(`neuron check`와 같아요) | 필요해요(빼면 `E401`) |
 
 **권하는 길은 최신 판이에요.** 새 판 받기 PR을 걷어서(0.678.0), lock 판을 쓰면 틀의 고침이 들어오지 않아요. 막는 판정이 PR 없이 바뀔 수 있는 대신, 저장소마다 판을 올리는 PR과 그 CI가 없어요.
 

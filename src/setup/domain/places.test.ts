@@ -29,7 +29,7 @@ describe("사본 자리: 클라우드 환경", () => {
     const e = cloudEnvOf(withSource);
     expect([...e.domains].sort()).toEqual([DL_HOST, "docs.example", NPM_HOST, METRICS_HOST].sort());
     expect(e.secrets.find((x) => x.host === "docs.example")).toEqual({ host: "docs.example", vault: VAULT, env: "DOCS_KEY", header: { name: "Authorization", value: `Bearer {{vault:${VAULT}}}` } });
-    expect(e.secrets.find((x) => x.host === NPM_HOST)).toMatchObject({ vault: "dna-npm-read", env: "DNA_NPM_TOKEN" });
+    expect(e.secrets.find((x) => x.host === NPM_HOST)).toMatchObject({ vault: "dna-npm-read", env: "NEURON_NPM_TOKEN" });
     expect(e.secrets).toHaveLength(2);
     expect(e.values).toEqual([{ env: "DNA_PROJECT", say: expect.any(String), optional: true }]);
     expect(e.setup).toBe(cloudSetupText(gzip64, HARNESS_SCRIPTS));
@@ -49,7 +49,7 @@ describe("사본 자리: 클라우드 환경", () => {
   it("기기 글은 자리마다 prepare·install-hooks 한 줄(Codex 훅 믿기 허락)과 기기에 둘 비밀·도구를 적는다", () => {
     const t = deviceEnvText(requirementsOf({ ...withSource, worklog: {} } as NeuronConfig));
     expect(t).toContain("node .neuron/neuron.mjs prepare && node .neuron/agent.mjs install-hooks");
-    expect(t).toContain("  DNA_NPM_TOKEN: 셸 환경(~/.zshenv 등) = {{vault:dna-npm-read}}");
+    expect(t).toContain("  NEURON_NPM_TOKEN: 셸 환경(~/.zshenv 등) = {{vault:dna-npm-read}}");
     expect(t).toContain(`  도구 역할 ${workToolOf(withSource)}: 세션 생성기가 꽂아요`);
   });
 });

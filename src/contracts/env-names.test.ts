@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { RENAMED_ENV, takeNewEnvNames } from "./env-names";
+import { BOTH_ENV, fillBothNames, RENAMED_ENV, takeNewEnvNames } from "./env-names";
 import { TAKE_NEW_ENV } from "../setup/domain/script";
 
 describe("takeNewEnvNames", () => {
@@ -28,16 +28,26 @@ describe("takeNewEnvNames", () => {
     expect(env).toEqual({ NEURON_ORG: "/o.json", NEURON_ORG_CHANGE: "1" });
   });
 
+  it("꾸러미 읽기 토큰은 한쪽만 와도 두 이름을 다 채운다. 둘 다 오면 그대로, 없으면 만들지 않는다", () => {
+    const run = (env: Record<string, string | undefined>) => { fillBothNames(env, BOTH_ENV); return env; };
+    expect(run({ DNA_NPM_TOKEN: "o" })).toEqual({ DNA_NPM_TOKEN: "o", NEURON_NPM_TOKEN: "o" });
+    expect(run({ NEURON_NPM_TOKEN: "n" })).toEqual({ DNA_NPM_TOKEN: "n", NEURON_NPM_TOKEN: "n" });
+    expect(run({ DNA_NPM_TOKEN: "o", NEURON_NPM_TOKEN: "n" })).toEqual({ DNA_NPM_TOKEN: "o", NEURON_NPM_TOKEN: "n" });
+    expect(run({})).toEqual({});
+    expect(run({ DNA_NPM_TOKEN: "o", NEURON_NPM_TOKEN: "" })).toEqual({ DNA_NPM_TOKEN: "o", NEURON_NPM_TOKEN: "o" });
+    expect(run({ DNA_NPM_TOKEN: "", NEURON_NPM_TOKEN: "n" })).toEqual({ DNA_NPM_TOKEN: "n", NEURON_NPM_TOKEN: "n" });
+  });
+
   it("만든 스크립트의 입구 조각은 스스로 돈다", () => {
-    const out = execFileSync(process.execPath, ["--input-type=module", "-e", `${TAKE_NEW_ENV}\nconsole.log(JSON.stringify([process.env.DNA_HOME ?? null, process.env.NEURON_HOME ?? null]));`], {
-      env: { PATH: process.env.PATH, NEURON_HOME: "/n" }, encoding: "utf8",
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e", `${TAKE_NEW_ENV}\nconsole.log(JSON.stringify([process.env.DNA_HOME ?? null, process.env.NEURON_HOME ?? null, process.env.NEURON_NPM_TOKEN ?? null]));`], {
+      env: { PATH: process.env.PATH, NEURON_HOME: "/n", DNA_NPM_TOKEN: "t" }, encoding: "utf8",
     });
-    expect(JSON.parse(out)).toEqual(["/n", null]);
+    expect(JSON.parse(out)).toEqual(["/n", null, "t"]);
   });
 
   // 새 환경 변수 이름(DNA_*)을 더하고 목록에 빠뜨리면 바깥이 새 이름으로 준 값을 조용히 못 읽는다
-  it("src의 환경 변수 이름 상수(…_ENV = \"DNA_…\")는 모두 목록에 있다(NPM 토큰·Actions 비밀·조직 값은 3단계에서 따로)", () => {
-    const apart = new Set(["DNA_NPM_TOKEN", "DNA_APP_ID", "DNA_APP_KEY", "DNA_ORG", "DNA_ORG_CHANGE"]);
+  it("src의 환경 변수 이름 상수(…_ENV = \"DNA_…\")는 모두 목록에 있다(Actions 비밀·조직 값은 3단계에서 따로)", () => {
+    const apart = new Set(["DNA_APP_ID", "DNA_APP_KEY", "DNA_ORG", "DNA_ORG_CHANGE"]);
     const files = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : /\.ts$/.test(n) && !/\.test\.ts$/.test(n) ? [p] : []; });
     const named = new Set<string>();
     for (const f of files(join(__dirname, ".."))) for (const m of readFileSync(f, "utf8").matchAll(/(?:_ENV\s*=|binEnv:|Env:)\s*"(DNA_[A-Z0-9_]+)"|env(?:\.|\[")(DNA_[A-Z0-9_]+)/g)) named.add(m[1] ?? m[2]!);

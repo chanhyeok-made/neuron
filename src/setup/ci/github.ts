@@ -12,6 +12,7 @@ import { VAULT_NPM_READ } from "../domain/places";
 import type { Requirement } from "../domain/requirement";
 import { NEURON_CLI } from "../../contracts/cli";
 import { NEURON_STAMP } from "../domain/stamp";
+import { NEURON_REGISTRY } from "../domain/update";
 import { CI_FILE } from "../domain/planted";
 import { MADE_FILE } from "../../contracts/made-files";
 import { DECLARATION_LABEL } from "../../contracts/declaration";
@@ -33,7 +34,7 @@ export const JOB_TIMEOUT_MINUTES = 10;
 const HEAD = `# ${PRODUCT}이 만든다` + NEURON_STAMP + ". 고치지 말고 " + DECLARATION_LABEL + "을 고쳐 `" + NEURON_CLI + " apply`";
 
 /** 비공개 neuron을 받는 읽기 토큰(레지스트리, .npmrc의 neuron 구간이 읽는다): 일 전체가 아니라 레지스트리를 읽는 단계에만 준다 */
-const TOKEN = "DNA_NPM_TOKEN";
+const TOKEN = NEURON_REGISTRY?.tokenEnv ?? "NEURON_NPM_TOKEN";
 const passedEnv = (names: readonly string[]) => `      ${PASSED_ENV}: ${JSON.stringify([...new Set(names)].join(","))}`;
 const tokenEnv = ["        env:", `          ${TOKEN}: \${{ secrets.${TOKEN} }}`];
 

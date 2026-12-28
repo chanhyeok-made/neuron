@@ -347,7 +347,7 @@ describe("일부만 쓰기", () => {
     for (const f of [yml]) expect(f.split("\n").filter((l) => /\{[^}]*\$\{\{/.test(l))).toEqual([]);
     // 따옴표 없는 한 줄 값에 ": "가 있으면 YAML이 그것을 키로 읽어 워크플로가 깨진다(2026-11-09 0.213.0 App 설치 확인 단계)
     for (const f of [yml]) expect(f.split("\n").filter((l) => /^\s*(- )?[\w-]+: [^'"|>{\[#].*: /.test(l) && !/^\s*#/.test(l))).toEqual([]);
-    for (const f of [yml]) expect(f).toContain("DNA_NPM_TOKEN: ${{ secrets.DNA_NPM_TOKEN }}");
+    for (const f of [yml]) expect(f).toContain("NEURON_NPM_TOKEN: ${{ secrets.NEURON_NPM_TOKEN }}");
     // neuron은 레지스트리에서만 받는다: GitHub 저장소 토큰 길은 없다(v0.51.0)
     for (const f of [yml]) expect(f).not.toContain("DNA_GIT_TOKEN");
     // 검사 일은 checkout의 GITHUB_TOKEN을 남기지 않는다
@@ -361,15 +361,15 @@ describe("일부만 쓰기", () => {
       // 액션은 40자 커밋 해시로만
       for (const l of lines.filter((x) => /^\s+(- )?uses: /.test(x))) expect(l).toMatch(/uses: [\w./-]+@[0-9a-f]{40}( #|$)/);
       // 일 단위(들여쓰기 6칸) env에는 레지스트리 토큰이 없다
-      expect(lines.some((l) => /^ {6}DNA_NPM_TOKEN:/.test(l))).toBe(false);
+      expect(lines.some((l) => /^ {6}NEURON_NPM_TOKEN:/.test(l))).toBe(false);
       // 토큰을 받는 내려받기는 스크립트 없이, 스크립트는 토큰 없는 다음 단계에서
       const ci = lines.indexOf("      - run: npm ci --ignore-scripts");
       expect(ci).toBeGreaterThan(-1);
-      expect(lines.slice(ci + 1, ci + 4).join("\n")).toMatch(/^ {8}(if: .*\n {8})?env:\n {10}DNA_NPM_TOKEN:/);
+      expect(lines.slice(ci + 1, ci + 4).join("\n")).toMatch(/^ {8}(if: .*\n {8})?env:\n {10}NEURON_NPM_TOKEN:/);
       const rebuild = lines.findIndex((l) => l.startsWith("      - run: npm rebuild"));
       expect(rebuild).toBeGreaterThan(ci);
       const next = lines.findIndex((l, i) => i > rebuild && l.startsWith("      - "));
-      expect(lines.slice(rebuild + 1, next).join("\n")).not.toContain("DNA_NPM_TOKEN");
+      expect(lines.slice(rebuild + 1, next).join("\n")).not.toContain("NEURON_NPM_TOKEN");
     }
   });
   it("빚은 저장하지 않는다: 예전 기준선 파일은 apply가 걷고, 엄격해진 날이 없는 검사의 오류는 check가 막는다", async () => {

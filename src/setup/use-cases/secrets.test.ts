@@ -83,9 +83,9 @@ describe("dna secrets", () => {
   it("자리가 세션에 준 표(조직 값 standIn 모양)는 Actions에 넣지 않고, 끝나지 않은 것으로 알린다", async () => {
     // 표는 자리 창구를 거칠 때만 진짜 값이 된다: Actions에 들어가면 CI가 표로 돌다 막힌다(2026-11-19 전화 대화 18ea66c5cc701122bdb5 차례 4)
     const g = gh([]);
-    const r = await putSecrets(g.shell, "o/r", ["DOCS_KEY", "DNA_NPM_TOKEN"], { DOCS_KEY: "mbd_aB3-x_DOCS_KEY", DNA_NPM_TOKEN: "real" });
-    expect(r).toMatchObject({ ok: true, set: ["DNA_NPM_TOKEN"], standIns: ["DOCS_KEY"], missing: [] });
-    expect(g.calls.filter((c) => c.args[1] === "set").map((c) => c.args[2])).toEqual(["DNA_NPM_TOKEN"]);
+    const r = await putSecrets(g.shell, "o/r", ["DOCS_KEY", "NEURON_NPM_TOKEN"], { DOCS_KEY: "mbd_aB3-x_DOCS_KEY", NEURON_NPM_TOKEN: "real" });
+    expect(r).toMatchObject({ ok: true, set: ["NEURON_NPM_TOKEN"], standIns: ["DOCS_KEY"], missing: [] });
+    expect(g.calls.filter((c) => c.args[1] === "set").map((c) => c.args[2])).toEqual(["NEURON_NPM_TOKEN"]);
     if (!r.ok) throw new Error("ok여야 해요");
     expect(secretsIncomplete(r)).toBe(true);
     expect(secretsLine("o/r", r)).toContain("표라서 넣지 않았어요: DOCS_KEY");
@@ -105,7 +105,7 @@ describe("dna secrets", () => {
   it("넣을 이름은 선언에서 나온다: check가 바라는 비밀 + dna를 받는 토큰(CI의 check를 켠 저장소만)", () => {
     const facts = { docs: {}, docErrors: {}, files: {}, remote: {}, secrets: {}, tools: {} } as unknown as Facts;
     const c = (ci: NeuronConfig["ci"]): NeuronConfig => ({ project: { name: "x" }, ...(ci ? { ci } : {}), metrics: {} }) as NeuronConfig;
-    expect(compose(c({ provider: "github", check: true }), facts).secrets).toEqual(["DNA_NPM_TOKEN"]);
+    expect(compose(c({ provider: "github", check: true }), facts).secrets).toEqual(["NEURON_NPM_TOKEN"]);
     expect(compose(c({ provider: "github" }), facts).secrets).toEqual([]);
     expect(compose(c(undefined), facts).secrets).toEqual([]);
   });

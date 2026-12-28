@@ -202,12 +202,12 @@ describe("실행기", () => {
     const r = p.run("check");
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("npm error code E401");
-    expect(r.stderr).toContain("DNA_NPM_TOKEN");
+    expect(r.stderr).toContain("NEURON_NPM_TOKEN");
     writeFileSync(npm, `#!/bin/sh\necho "다른 실패" >&2\nexit 4\n`);
     const other = p.run("check");
     expect(other.status).toBe(4);
     expect(other.stderr).toContain("다른 실패");
-    expect(other.stderr).not.toContain("DNA_NPM_TOKEN");
+    expect(other.stderr).not.toContain("NEURON_NPM_TOKEN");
     expect(authFailed("npm ERR! code ENEEDAUTH")).toBe(true);
     expect(authFailed("E4010")).toBe(false);
   });
@@ -271,14 +271,14 @@ import { npmUserConfig } from "./launcher";
 
 describe("받기 토큰을 npm에 넘기는 사용자 설정(저장소 .npmrc가 없는 자리)", () => {
   it("토큰 환경 변수가 있으면 그 이름만 가리키는 설정을 만든다(값은 쓰지 않는다)", () => {
-    const r = npmUserConfig(NEURON_REGISTRY!, { DNA_NPM_TOKEN: "secret-value" });
-    expect(r?.text).toContain("_authToken=${DNA_NPM_TOKEN}");
+    const r = npmUserConfig(NEURON_REGISTRY!, { NEURON_NPM_TOKEN: "secret-value" });
+    expect(r?.text).toContain("_authToken=${NEURON_NPM_TOKEN}");
     expect(r?.text).toContain(`${NEURON_REGISTRY!.scope}:registry=${NEURON_REGISTRY!.url}`);
     expect(JSON.stringify(r)).not.toContain("secret-value");
   });
   it("토큰이 없거나 사용자 설정을 이미 정했으면 건드리지 않는다", () => {
     expect(npmUserConfig(NEURON_REGISTRY!, {})).toBeNull();
-    expect(npmUserConfig(NEURON_REGISTRY!, { NPM_CONFIG_USERCONFIG: "/x", DNA_NPM_TOKEN: "t" })).toBeNull();
+    expect(npmUserConfig(NEURON_REGISTRY!, { NPM_CONFIG_USERCONFIG: "/x", NEURON_NPM_TOKEN: "t" })).toBeNull();
   });
   it("실행기 글에 실린다", () => {
     expect(launcherScript()).toContain("npmUserConfig(NEURON_REGISTRY, env)");
@@ -289,7 +289,7 @@ describe("받기 토큰을 npm에 넘기는 사용자 설정(저장소 .npmrc가
       writeFileSync(join(p.root, "fake-bin", "npm"), `#!/bin/sh\necho "uc $npm_config_userconfig"\ngrep -q _authToken "$npm_config_userconfig" && echo read\nexit ${code}\n`);
       delete p.env.NPM_CONFIG_USERCONFIG;
       delete p.env.npm_config_userconfig;
-      p.env.DNA_NPM_TOKEN = "t";
+      p.env.NEURON_NPM_TOKEN = "t";
       const r = p.run("check");
       const file = /^uc (.+)$/m.exec(r.stdout)?.[1] ?? "";
       expect([r.status, file.includes("dna-npmrc-"), r.stdout.includes("read"), existsSync(file), existsSync(dirname(file))]).toEqual([code, true, true, false, false]);
