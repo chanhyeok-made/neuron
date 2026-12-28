@@ -4,7 +4,7 @@
  * 싣는 때에 새로운 줄부터 상한까지만 싣고 뺀 줄 수를 밝힌다(빚: 더한 세션이 끝낼 때 제 몫을 접고, 쌓인 빚은 꿈꾸기가 갚는다).
  * 2026-11-06의 결정(상한에 걸리면 쓰기를 거절)은 그 사실을 버려 데이터를 잃었다(제보 f3d86a89·584e0174). 2026-11-12에 바꿨다: 쓰기는 받아 쌓고 넘친 몫은 빚으로 다루며, 실을 때 최근 것부터 자른다.
  * 바꾼 사실은 지우지 않고 대체됨으로 둔다(사실만 저장, 무효는 상태로). 원천 모양은 다른 원천(의도·제보·허락)과 같은 데이터베이스다
- * @intent principle:data.facts-only@3 rule:dna.context-size@1 principle:data.fail-loudly@1 principle:data.no-loss@2
+ * @intent principle:data.facts-only@3 rule:neuron.context-size@1 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
 import { COMMON_FIELDS, CREATED_FIELD } from "./fields";
 
@@ -143,11 +143,11 @@ export function memoryFreshness(r: MemoryRow, rows: readonly MemoryRow[]): strin
   return [memoryAddedAt(r), memoryDate(r), ...membersOf(r).map((id) => byId.get(id)).filter((x): x is MemoryRow => !!x).map(memoryAddedAt)].reduce((a, b) => (b > a ? b : a), "");
 }
 /**
- * 세션을 열 때 싣는 색인: 소개 글, 쓰는 중인 묶음마다 한 줄, 묶지 않은 쓰는 중인 사실 한 줄씩(세 겹 가운데 맨 위, rule:dna.nodes).
+ * 세션을 열 때 싣는 색인: 소개 글, 쓰는 중인 묶음마다 한 줄, 묶지 않은 쓰는 중인 사실 한 줄씩(세 겹 가운데 맨 위, rule:neuron.nodes).
  * 묶인 사실은 show <묶음 id>로 본다. 다 이은 글(size자)이 상한을 넘으면(over) 묶음 줄과 사실 줄을 가리지 않고 새로운 줄(memoryFreshness)부터
  * 상한 안에 드는 데까지만 싣는다. 싣지 않은 줄 수가 hidden이다(가장 오래된 것들, 원천엔 그대로 있다). 줄 차례는 자르지 않을 때와 같다.
  * 예전엔 묶음 줄을 다 두고 묶지 않은 사실만 잘라, 넘치면 묶지 않은 사실(보통 가장 새 사실)이 빠졌다(조정 2026-11-15, 전화 대화 d3cd1214e36d9cdc961c)
- * @intent principle:data.no-loss@2 rule:dna.context-size@1
+ * @intent principle:data.no-loss@2 rule:neuron.context-size@1
  */
 export function memoryIndex(intro: string, rows: readonly MemoryRow[]): { text: string; over: boolean; hidden: number; size: number } {
   const live = liveMemory(rows), folded = foldedIds(rows);

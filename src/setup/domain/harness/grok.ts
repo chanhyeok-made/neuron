@@ -15,7 +15,7 @@
  *   시작 글(시작 훅들이 넣는 글)은 Grok 시작 훅이 돌 때 GROK_START_FILE에 쓰고 .grok/rules/dna-start.md 링크로 건다. 모델이 rules를 그 훅 뒤에 읽는지는 로그인한 실행으로 아직 보지 못했다
  *   (앞에 읽으면 지난 세션의 시작 글이 실린다. boot는 그대로 남아 있다).
  * 부탁: 조정 2026-11-29 대화 594b518b3d2cf3023373, 손 모양은 lattice와 대화 ed8d203c2ad3165ea3cc
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
+ * @intent principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
  */
 import { DISPATCH_TIMEOUT, factsOfClaudeShape, HARNESS_ENV, type HarnessRuntime, type HarnessScript, type HookShape, inputOfClaudeShape, outputOfClaudeShape, PLACE_DIR, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
 import { PRODUCT } from "../../../frame";

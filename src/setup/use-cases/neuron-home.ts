@@ -2,7 +2,7 @@
  * 쓰임새: 빈 곳에 neuron 집을 세운다(`dna home new`). 키의 공간(이미 만든 것이 있으면 그것, 없으면 새로) 맨 위에 집의 부분(메타·전역 원칙·제안함·제보함·제품 표·프로젝트 목록)을
  * 문서로 두고 칸을 더한 뒤, 조직 값 home(contracts/org.json에 옮길 칸)을 돌려준다. 메타·전역 원칙은 빈 데이터베이스로 세운다(첫 행을 무엇으로 채울지는 사람의 결정).
  * 원천을 모른다: 세우기 포트(SourceAdmin)와 그 공간의 칸 더하기(SourceStore.addFields)만 부른다. 같은 시나리오를 메모리 원천과 기본 원천 흉내 위에서 돌린다
- * @intent rule:dna.one-click@3 rule:dna.abstract-first@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.one-click@1 rule:neuron.abstract-first@1 principle:data.fail-loudly@1
  */
 import type { Org } from "../../contracts/org";
 import type { Result, SourceAdmin, SourceStore } from "../domain/source-schema";

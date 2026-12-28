@@ -1,8 +1,8 @@
 /**
  * 자리의 원천을 neuron에 들인다(걸음 2 자리마다): 무엇을 어떤 모양으로 들이나는 선언에서 계산하고, 이 자리 원천 키로 읽어 neuron에 바뀐 것만 쓴다.
- * 다른 자리의 원천은 그 자리 키로만 읽힌다(rule:dna.key-no-fallback): 그래서 들이기는 자리마다 자기 안에서 돈다. 들인 뒤 render diff가 두 길을 견준다.
+ * 다른 자리의 원천은 그 자리 키로만 읽힌다(rule:neuron.key-no-fallback): 그래서 들이기는 자리마다 자기 안에서 돈다. 들인 뒤 render diff가 두 길을 견준다.
  * 하나라도 못 읽으면 반쯤 들이지 않고 그 목록으로 멈춘다(빈 값을 없는 행으로 들이지 않게)
- * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
+ * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 rule:neuron.key-no-fallback@1
  */
 import type { NeuronConfig } from "../domain/config";
 import { HOOK_KIND } from "../domain/hook-items";

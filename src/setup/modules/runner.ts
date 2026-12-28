@@ -6,7 +6,7 @@
  * - check: GitHub macOS 러너를 쓰는 잡과 시간 한도 없는 자체 러너 잡을 막는다(기억보다 검사)
  * 스크립트의 환경 변수(NEURON_RUNNER_*)와 캐시 폴더(~/.cache/neuron-runner)는 새 이름을 먼저 보고, 없으면 옛 이름(DNA_RUNNER_*·dna-runner)을 본다.
  * @until 2027-03-31 러너와 워크플로가 모두 새 이름을 쓰면 옛 이름 읽기를 걷는다
- * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1
+ * @intent rule:neuron.checks-guard@1 principle:code.one-implementation@1
  */
 import type { NeuronConfig } from "../domain/config";
 import type { Contribution, NeuronModule } from "../domain/module";

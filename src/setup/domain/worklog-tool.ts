@@ -1,7 +1,7 @@
 /**
  * 작업 기록 구현의 자리(계약): 작업 기록 모듈(setup/modules/worklog.ts)은 이 모양만 알고, 어느 구현인지는 원천 종류의 줄이 정한다(우리 층 조립 지점 src/our/sources.ts의 worklog 칸).
  * 훅 묶음(파일 이름·깔리는 자리·hooks.json)과 그 묶음이 읽는 이름(키 환경 변수·할 일 줄 끄는 신호), 지시 글과 알림 글이 구현 몫이다: 모듈은 다시 적지 않고 옮기기만 한다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 rule:dna.worklog-bundle@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 rule:neuron.worklog-bundle@1
  */
 
 /** 작업 기록 구현 하나 */

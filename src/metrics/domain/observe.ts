@@ -1,7 +1,7 @@
 /**
  * 층이 한 일 → 재기 초안(순수). 층의 코드는 재기를 모르고 제 결과만 돌려준다: 조립 지점이 그 결과를 이 함수로 옮겨 추적에 적는다(떼어도 층 코드는 그대로).
  * 받는 모양은 구조로만 적는다(층의 타입을 가져오지 않는다). 싣는 것은 열거·수뿐이다(경로·글은 싣지 않는다)
- * @intent rule:dna.measure-events@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.measure-events@1 principle:code.ports-adapters@1
  */
 import { CI_JOBS, COMMANDS, type DRAW_FALLBACKS, type DRAW_VIAS, type EventDraft, OUTCOMES, READ_CAUSES } from "./event";
 

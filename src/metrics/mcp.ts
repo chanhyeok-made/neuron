@@ -23,7 +23,7 @@ export const MCP_TOOLS = [
   {
     name: "record_leak",
     description: "사람이 고쳐 준 자리에서 어느 규칙이 왜 샜는지 적기(대화 내용은 싣지 않는다). 규칙이 없었으면 rule unknown, cause missing",
-    inputSchema: { type: "object", properties: { rule: { type: "string", description: "의도 id, 예: rule:dna.merge-own" }, cause: { type: "string", enum: [...LEAK_CAUSES] }, at: { type: "string", description: "샌 때(UTC ISO 시각, 고쳐 준 일·고장이 일어난 때). 알면 주고, 모르면 비워요" }, ref: { type: "string", description: "고장·실수를 본 곳(전화 대화 id, 대화#차례, monitor 점검 id, PR 주소). 같은 규칙·같은 ref는 고장 하나로 세요" }, fixed: { type: "string", description: "반영한 곳(고침 PR·바뀐 기록·검사 주소). 나중에 반영했으면 같은 ref로 다시 적어요" }, fixedAt: { type: "string", description: "반영한 때(UTC ISO 시각, 고친 PR이 합쳐진 때). fixed와 함께, 없으면 적은 때예요" } }, required: ["rule", "cause"] },
+    inputSchema: { type: "object", properties: { rule: { type: "string", description: "의도 id, 예: rule:neuron.merge-own" }, cause: { type: "string", enum: [...LEAK_CAUSES] }, at: { type: "string", description: "샌 때(UTC ISO 시각, 고쳐 준 일·고장이 일어난 때). 알면 주고, 모르면 비워요" }, ref: { type: "string", description: "고장·실수를 본 곳(전화 대화 id, 대화#차례, monitor 점검 id, PR 주소). 같은 규칙·같은 ref는 고장 하나로 세요" }, fixed: { type: "string", description: "반영한 곳(고침 PR·바뀐 기록·검사 주소). 나중에 반영했으면 같은 ref로 다시 적어요" }, fixedAt: { type: "string", description: "반영한 때(UTC ISO 시각, 고친 PR이 합쳐진 때). fixed와 함께, 없으면 적은 때예요" } }, required: ["rule", "cause"] },
   },
 ] as const;
 

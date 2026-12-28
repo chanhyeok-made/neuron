@@ -3,7 +3,7 @@
  * 지우기는 행을 없애지 않고 상태를 "안 씀"으로 두고 판을 올린다(데이터를 잃지 않는다). 전역 문서(메타·전역 원칙)를 바꾸려면 사람의 허락 글이 있어야 한다.
  * 기록과 원천이 어긋나면(기록 없이 바뀐 행, 원천에서 지워진 행) check가 알린다: 의도마다 마지막 기록의 지문이 지금 행의 지문과 같아야 한다.
  * 2026-11-12 결정: 허락 단계까지, 바뀐 기록은 지우기·더하기·고치기를 모두 맥락과 함께 분명히 남긴다(전화 대화 039eba465bc1e0b9b98b 차례 9)
- * @intent rule:dna.intent-changes@1 rule:dna.versions@1 principle:meta.versioned@2 principle:meta.worklog@3 principle:data.no-loss@2
+ * @intent rule:neuron.intent-changes@1 rule:neuron.versions@1 principle:meta.versioned@2 principle:meta.worklog@3 principle:data.no-loss@2
  */
 import { textPrint } from "./format";
 import { type FieldSpec, renderIntents, type RowIntent, type RowLike } from "./rows";

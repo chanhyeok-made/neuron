@@ -4,7 +4,7 @@
  * 사용자 설정(~/.claude/settings.json)의 훅은 어느 폴더에서 떠도 돈다(2026-11-05 새 스레드에서 확인). 그래서 클라우드 환경의 설정 스크립트가 저장소마다 이 명령을 불러
  * 저장소 훅을 사용자 설정에 옮겨 적는다. 옮긴 훅은 늘 그 저장소 자리로 들어가 돌고, 저장소 훅이 옮긴 훅을 보면 건너뛴다(둘이 함께 돌지 않게).
  * 다시 불러도 같은 저장소의 옮긴 훅만 바꾼다(표시 주석으로 가른다). 사용자 설정의 다른 칸·다른 훅은 그대로 둔다
- * @intent rule:dna.checks-guard@1 rule:dna.fix-generator@1
+ * @intent rule:neuron.checks-guard@1 rule:neuron.fix-generator@1
  */
 
 export type Hook = { type?: string; command?: string; [k: string]: unknown };

@@ -3,7 +3,7 @@
  * 훅은 Claude Code의 훅 입력을 읽어 Claude에만 단다. 다른 에이전트는 같은 규칙을 작업 기록 도구 read_guide와 지시 글로 받는다.
  * 어느 구현인지는 원천 종류의 줄이 정하고(조립의 원천 표, 그 종류의 worklog 칸), 이 모듈은 그 자리의 모양(setup/domain/worklog-tool WorklogTool)만 안다.
  * 열린 일 도구와 그 절의 글은 조립의 openWork가 고른다
- * @intent rule:dna.worklog-bundle@1 rule:dna.abstract-first@1
+ * @intent rule:neuron.worklog-bundle@1 rule:neuron.abstract-first@1
  */
 import { assembly, sources } from "../../assembly";
 import { ignoreSessionFiles } from "../domain/session-files";
@@ -46,7 +46,7 @@ function packOf(c: NeuronConfig, t: WorklogTool, f: Facts): Record<string, strin
 /**
  * 작업 문서 밖의 내 문서를 둘 곳(순수): 제품 공간을 알면 그 공간에 만들라고 한 줄. 원천 키는 제품 공간에만 문서 쓰기가 있어(domain/key-shape repoKeyOrder),
  * 부모·공간 없이 만든 문서(개인 문서)는 key_scope로 막힌다. 2026-11-16 한 소비 저장소가 주간 재기 문서를 그렇게 만들다 막혔다(전화 대화 64336b31ba21a6f5ed2b)
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 export function ownDocsLine(c: NeuronConfig, f: Pick<Facts, "keySpaces">, t?: WorklogTool): string | null {
   const space = productSpaceOf(c.intent, f);
@@ -61,7 +61,7 @@ type PackEntry = { matcher?: string; hooks?: { type?: string; command?: string; 
 /**
  * 묶음의 hooks.json을 가운데 훅으로(순수). 때·도구 이름·시간 한도·async는 작업 기록 구현이 정하고 neuron은 옮기기만 한다(다시 적지 않는다).
  * 모르는 때나 묶음 밖을 부르는 명령은 지어내지 않고 까닭으로 돌려준다
- * @intent principle:code.one-implementation@1 rule:dna.fix-generator@1
+ * @intent principle:code.one-implementation@1 rule:neuron.fix-generator@1
  */
 export function packHooks(t: WorklogTool, hooksJson: string, env?: Hook["env"]): { hooks: Hook[]; problems: string[] } {
   let j: Record<string, PackEntry[]>;
@@ -156,7 +156,7 @@ function docsOnly(c: NeuronConfig, t: WorklogTool, needs: Need[], edits: Contrib
 /**
  * 작업 문서를 쓰는 도구가 없는 원천(workTool 없음, 파일·SQL 원천): 훅 묶음·키·도구 없이, neuron 명령(worklog new·note·find·show, 원천 포트로 쓴다)으로 작업 기록 묶음 아래에 남기라고 알린다.
  * 묶음(worklog.docs)을 모르는 선언이면 남길 자리가 없어 PR 본문에 남기라고 한다
- * @intent rule:dna.worklog-bundle@1
+ * @intent rule:neuron.worklog-bundle@1
  */
 export function noTool(c: NeuronConfig): Contribution {
   const label = sources().sourceKindOf(c.intent?.source.kind).label;

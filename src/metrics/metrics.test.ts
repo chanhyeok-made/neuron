@@ -17,8 +17,8 @@ const memory = () => { const got: RuleEvent[] = []; const sink: MetricSink = { s
 
 describe("계약", () => {
   it("샌 것에는 까닭이 있어야 하고, 막은 것에는 없다", () => {
-    expect(eventProblems({ kind: "rule.leaked", rule: "rule:dna.merge-own", source: "agent" })).toHaveLength(1);
-    expect(eventProblems({ kind: "rule.leaked", rule: "rule:dna.merge-own", source: "agent", cause: "ignored" })).toEqual([]);
+    expect(eventProblems({ kind: "rule.leaked", rule: "rule:neuron.merge-own", source: "agent" })).toHaveLength(1);
+    expect(eventProblems({ kind: "rule.leaked", rule: "rule:neuron.merge-own", source: "agent", cause: "ignored" })).toEqual([]);
     expect(eventProblems({ kind: "rule.blocked", rule: "unknown", source: "dna-check", cause: "missing" })).toHaveLength(1);
   });
   it("규칙 id와 판의 모양을 본다", () => {
@@ -34,7 +34,7 @@ describe("계약", () => {
 describe("보내기", () => {
   it("도장(id·시각·저장소·세션)을 찍어 보낸다", async () => {
     const m = memory();
-    const r = await record(m.sink, stamp(), [{ kind: "rule.leaked", rule: "rule:dna.merge-own", rev: 1, source: "agent", cause: "misread" }]);
+    const r = await record(m.sink, stamp(), [{ kind: "rule.leaked", rule: "rule:neuron.merge-own", rev: 1, source: "agent", cause: "misread" }]);
     expect(r).toEqual({ sent: 1, problems: [] });
     expect(m.got[0]).toMatchObject({ schema: 3, id: "id-1", repo: "o/r", session: "s1", cause: "misread" });
     expect(recordLine(r)).toContain("1개");
@@ -47,7 +47,7 @@ describe("보내기", () => {
   });
   it("틀린 초안은 보내지 않는다", async () => {
     const m = memory();
-    const r = await record(m.sink, stamp(), [{ kind: "rule.leaked", rule: "rule:dna.merge-own", source: "agent" }]);
+    const r = await record(m.sink, stamp(), [{ kind: "rule.leaked", rule: "rule:neuron.merge-own", source: "agent" }]);
     expect(r.problems).toHaveLength(1);
     expect(m.got).toEqual([]);
   });

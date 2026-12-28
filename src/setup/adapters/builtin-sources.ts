@@ -3,7 +3,7 @@
  * 둘 다 틀 밖의 저장 종류와 같은 길(storeSourceKind)로 짓는다: 종류는 저장 짓기·선언 쪽·키·사람 할 일만 주고, 원천 길·포트·세우기·프로젝트 DB·제안함은 틀이 하나로 짓는다.
  * 0.391.0에 우리 층 조립 지점(src/our/sources.ts)이 열두 이름으로 짓던 것을 여기로 모았다(조정 전화 대화 efd9925c32c1a7ef9414 차례 3: 문은 계약과 꼭 써야 하는 받침만),
  * 0.393.0에 종류마다의 감싸개(file·sql·file-setup·sql-setup)를 걷고 storeSourceKind 하나로 지었다(대화 76bf7680a066959c2b71 차례 37)
- * @intent rule:dna.abstract-first@1 principle:code.one-engine@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.abstract-first@1 principle:code.one-engine@1 principle:code.ports-adapters@1
  */
 import { FILE_KIND } from "../../source/adapters/file-kind";
 import { FILE_KEY_PROBE, fileDocLink, fileKeyNeeded, fileStore, fileUnkeyedSay } from "../../source/adapters/file-wire";

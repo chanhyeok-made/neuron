@@ -11,12 +11,12 @@ describe("묻기", () => {
       const b = JSON.parse(String(init.body));
       return Response.json({ interval: "all", series: [{ label: "1", points: [{ bucket: b.from, value: b.event === "rule.blocked" ? 2 : 1 }] }, { label: "3", points: [{ bucket: b.from, value: 5 }] }] });
     }) as unknown as typeof fetch;
-    const r = await ask(tracerQuery("https://t.example/", "trc_read_k", fake, () => new Date("2026-11-15T00:00:00Z")), "by-rev", { days: 30, rule: "rule:dna.merge-own" });
+    const r = await ask(tracerQuery("https://t.example/", "trc_read_k", fake, () => new Date("2026-11-15T00:00:00Z")), "by-rev", { days: 30, rule: "rule:neuron.merge-own" });
     expect(r).toMatchObject({ ok: true, answer: { columns: ["rev", "blocked", "leaked"], rows: [[1, 2, 1], [3, 5, 5]] } });
     expect(calls).toHaveLength(2);
     expect(calls[0]!.url).toBe("https://t.example/v1/query.trends");
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer trc_read_k");
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ event: "rule.blocked", from: "2026-10-16T00:00:00.000Z", to: "2026-11-15T00:00:00.000Z", interval: "all", measure: "total", breakdown: "rev", filters: [{ key: "rule", operator: "eq", value: "rule:dna.merge-own" }] });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ event: "rule.blocked", from: "2026-10-16T00:00:00.000Z", to: "2026-11-15T00:00:00.000Z", interval: "all", measure: "total", breakdown: "rev", filters: [{ key: "rule", operator: "eq", value: "rule:neuron.merge-own" }] });
   });
   it("tracer가 거절하거나 답 모양이 다르면 실패로 알린다(조용히 빈 표를 내지 않는다)", async () => {
     const refused = (async () => Response.json({ error: "forbidden", message: "read scope" }, { status: 403 })) as unknown as typeof fetch;

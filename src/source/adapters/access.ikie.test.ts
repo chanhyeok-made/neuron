@@ -1,7 +1,7 @@
 /**
  * 원천 키 포트(SourceAccess) 계약 시험(ikie 구현): 같은 시나리오(__fixtures__/access-contract)를 ikie HTTP 어댑터로 돌린다. 바라는 권한(keyWants)은 neuron 부분 이름이고 원천 종류를 모른다.
  * 옛 판정 사본과 나란히 돌린 시험은 2026-12-08에 걷었다(0.347.0부터 어긋남 없음).
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SourceAccess } from "../../contracts/source";

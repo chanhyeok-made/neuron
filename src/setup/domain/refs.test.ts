@@ -8,7 +8,7 @@ const has = { file: (p: string) => files.has(p), dir: (p: string) => dirs.has(p)
 
 describe("지시 글의 가리킴", () => {
   it("백틱 안의 경로·npm run·node 파일만 고르고, 글롭·자리표시·주소는 뺀다", () => {
-    const t = "`apps/web/lib/layers.test.ts`가 막아요. `npm run check:quick`, `node .dna/agent.mjs show <id>`, `apps/web/app/**/*.tsx`, `https://docs.example/docs/a`, `rule:dna.one-click`, 그냥 apps/x.ts";
+    const t = "`apps/web/lib/layers.test.ts`가 막아요. `npm run check:quick`, `node .dna/agent.mjs show <id>`, `apps/web/app/**/*.tsx`, `https://docs.example/docs/a`, `rule:neuron.one-click`, 그냥 apps/x.ts";
     expect(refsIn(t)).toEqual([
       { kind: "path", ref: "apps/web/lib/layers.test.ts" },
       { kind: "script", ref: "check:quick" },

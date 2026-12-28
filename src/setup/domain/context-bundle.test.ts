@@ -1,6 +1,6 @@
 /**
  * 3층 맥락 조합: 그린 글과 같은 판단으로 묶음을 모으고(agentLoads), 묶음에서 세고, 하네스가 읽는 글과 대조한다
- * @intent rule:dna.context-size@1
+ * @intent rule:neuron.context-size@1
  */
 import { describe, expect, it } from "vitest";
 import { agentLoads } from "../../intent/format";

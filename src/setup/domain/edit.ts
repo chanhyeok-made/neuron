@@ -4,7 +4,7 @@ import { declarationIn } from "../../contracts/declaration";
 
 /**
  * 세션 파일이 하는 일: context는 하네스가 모델에 싣는 글(지시 글·경로 규칙·의도 사본), guard는 지킴 장치(입구·훅 설정·디스패처).
- * 세션 프로젝트가 아닌 자리는 맥락만 걷고 지킴 장치는 둔다: 그 자리 입구가 남의 세션의 고치기를 막는다(rule:dna.session-project)
+ * 세션 프로젝트가 아닌 자리는 맥락만 걷고 지킴 장치는 둔다: 그 자리 입구가 남의 세션의 고치기를 막는다(rule:neuron.session-project)
  */
 export type SessionRole = "context" | "guard";
 

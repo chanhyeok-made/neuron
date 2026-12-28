@@ -1,6 +1,6 @@
 /**
  * ikie 종류 줄의 제안함 모습: 집의 부분이고, 부분 제안함(원천 포트 위)이 원천에 쓴다. 제안함 포트 계약은 proposals.test.ts
- * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 rule:dna.abstract-first@1 principle:data.fail-loudly@1
+ * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 rule:neuron.abstract-first@1 principle:data.fail-loudly@1
  */
 import { describe, expect, it } from "vitest";
 import { memorySource } from "./memory-source";

@@ -1,7 +1,7 @@
 /**
  * 원천 모양 하나: neuron이 사실을 읽고 쓰는 원천(의도·제보·허락·메모리)은 모두 데이터베이스다(사실 하나 = 행 하나). 순수.
  * 모듈마다 따로 보던 "데이터베이스가 아니에요"를 한 판정으로 둔다. 2026-11-03 원천을 데이터베이스로 옮길 때 메모리만 문서로 남았고 아무 검사도 몰랐다(2026-11-06)
- * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1
+ * @intent rule:neuron.checks-guard@1 principle:code.one-implementation@1
  */
 import { FIELDS_COMMAND } from "../../contracts/fields";
 import type { SourceDoc } from "./facts";

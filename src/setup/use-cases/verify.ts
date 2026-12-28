@@ -56,7 +56,7 @@ export const CHECKS: readonly Check[] = [
     enabled: () => true,
     run(_c, p) {
       const found = legacyShapes(p.files.list("."), (path) => p.files.read(path));
-      const lines = found.map((x) => ({ level: "error" as const, say: `옮길 것(옛 길은 v0.133.0에서 지웠어요): ${x.say}`, rule: "rule:dna.source-copy" }));
+      const lines = found.map((x) => ({ level: "error" as const, say: `옮길 것(옛 길은 v0.133.0에서 지웠어요): ${x.say}`, rule: "rule:neuron.source-copy" }));
       return { summary: `옛 모양 ${found.length}곳`, findings: lines };
     },
   },
@@ -123,7 +123,7 @@ export const CHECKS: readonly Check[] = [
       const all = p.files.list(".");
       const scripts = all.filter((x) => x === "package.json" || x.endsWith("/package.json")).flatMap((x) => { try { return Object.keys((JSON.parse(read(x) ?? "{}") as { scripts?: Record<string, string> }).scripts ?? {}); } catch { return []; } });
       const has = existsIn(all, scripts);
-      const lines = [...docs].flatMap(([path, text]) => missingRefs(refsIn(text), has).map((r) => ({ level: "error" as const, say: `${path}가 가리키는 ${r.kind === "script" ? `npm run ${r.ref}` : r.ref}가 저장소에 없어요: 옮겼거나 지웠으면 그 글의 원천(의도 행·선언)에서 고쳐요`, rule: "rule:dna.checks-guard", key: `refs:${path}:${r.ref}` })));
+      const lines = [...docs].flatMap(([path, text]) => missingRefs(refsIn(text), has).map((r) => ({ level: "error" as const, say: `${path}가 가리키는 ${r.kind === "script" ? `npm run ${r.ref}` : r.ref}가 저장소에 없어요: 옮겼거나 지웠으면 그 글의 원천(의도 행·선언)에서 고쳐요`, rule: "rule:neuron.checks-guard", key: `refs:${path}:${r.ref}` })));
       return { summary: `지시 글 ${docs.size}개의 가리킴`, findings: lines };
     },
   },
@@ -149,8 +149,8 @@ export const CHECKS: readonly Check[] = [
     run(c, p) {
       const all = p.files.list(".");
       const gone = intentGraph(c.intent!, p.files).filter((x) => x.state !== "안 씀").flatMap((x) => [...(x.paths ?? []).map((g) => ({ x, g, what: "경로" })), ...(x.refs ?? []).map((g) => ({ x, g, what: "참조" }))]).filter(({ g }) => !globHits(g, all));
-      const conds = Object.entries(c.intent!.whenPaths ?? {}).flatMap(([k, gs]) => gs.filter((g) => !globHits(g, all)).map((g) => ({ level: "note" as const, say: `다시 볼 것 intent.whenPaths.${k}: \`${g}\`에 맞는 파일이 없어요. 옮겼으면 선언을 고쳐요`, rule: "rule:dna.checks-guard" })));
-      const lines = [...conds, ...gone.map(({ x, g, what }) => ({ level: "note" as const, say: `다시 볼 것 ${x.id}: ${what} \`${g}\`에 맞는 파일이 없어요. 옮겼으면 원천 행의 ${what}를 고쳐요`, rule: "rule:dna.checks-guard" }))];
+      const conds = Object.entries(c.intent!.whenPaths ?? {}).flatMap(([k, gs]) => gs.filter((g) => !globHits(g, all)).map((g) => ({ level: "note" as const, say: `다시 볼 것 intent.whenPaths.${k}: \`${g}\`에 맞는 파일이 없어요. 옮겼으면 선언을 고쳐요`, rule: "rule:neuron.checks-guard" })));
+      const lines = [...conds, ...gone.map(({ x, g, what }) => ({ level: "note" as const, say: `다시 볼 것 ${x.id}: ${what} \`${g}\`에 맞는 파일이 없어요. 옮겼으면 원천 행의 ${what}를 고쳐요`, rule: "rule:neuron.checks-guard" }))];
       return { summary: `안 맞는 글롭 ${lines.length}개`, findings: lines };
     },
   },
@@ -164,7 +164,7 @@ export const CHECKS: readonly Check[] = [
       const lines = refs.flatMap((r) => {
         const text = p.files.read(r.file);
         const why = text === null ? `시험 파일 ${r.file}이 없어요` : guardProblem(text, r.name) === "missing" ? `${r.file}에 시험 "${r.name}"이 없어요` : guardProblem(text, r.name) === "skipped" ? `${r.file}의 시험 "${r.name}"을 건너뛰어요` : null;
-        return why ? [{ level: "error" as const, say: `${r.id}를 지키는 시험: ${why}. 시험을 되살리거나 원천 행의 지키는 것을 고쳐요(지시 글엔 한 줄로만 실려요)`, rule: "rule:dna.checks-guard", key: `guard:${r.id}:${r.file}::${r.name}` }] : [];
+        return why ? [{ level: "error" as const, say: `${r.id}를 지키는 시험: ${why}. 시험을 되살리거나 원천 행의 지키는 것을 고쳐요(지시 글엔 한 줄로만 실려요)`, rule: "rule:neuron.checks-guard", key: `guard:${r.id}:${r.file}::${r.name}` }] : [];
       });
       return { summary: `지키는 시험 ${refs.length}개`, findings: lines };
     },
@@ -186,7 +186,7 @@ export const CHECKS: readonly Check[] = [
     run(c, p) {
       const files = p.files.list(".github/workflows").filter((f) => /\.ya?ml$/.test(f));
       const found = files.flatMap((f) => runnerFindings(f, p.files.read(f) ?? "", c.runner!.mac.label));
-      return { summary: `워크플로 ${files.length}개`, findings: found.map((x) => ({ level: "error" as const, say: `러너 ${x.file} ${x.job}: ${x.say}`, rule: "rule:dna.checks-guard", key: `runner:${x.file}:${x.job}` })) };
+      return { summary: `워크플로 ${files.length}개`, findings: found.map((x) => ({ level: "error" as const, say: `러너 ${x.file} ${x.job}: ${x.say}`, rule: "rule:neuron.checks-guard", key: `runner:${x.file}:${x.job}` })) };
     },
   },
   {
@@ -243,7 +243,7 @@ export const CHECKS: readonly Check[] = [
 
 /**
  * 켠 검사를 모두 돌려 검사마다 지적을 낸다(층을 붙여). 막을지는 여기서 정하지 않는다: 검사 문(gate)이 기준선과 함께 한 번 정한다
- * @intent principle:code.one-implementation@1 rule:dna.checks-guard@1
+ * @intent principle:code.one-implementation@1 rule:neuron.checks-guard@1
  */
 export function runChecks(c: NeuronConfig, p: Ports, seen: CheckSeen): Report[] {
   return CHECKS.filter((x) => x.enabled(c, seen)).map((x) => {

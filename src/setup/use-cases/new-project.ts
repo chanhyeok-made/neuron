@@ -5,7 +5,7 @@
  * 행은 맨 끝에 더한다: 목록에 행이 있으면 다 만든 프로젝트다. 설정 키는 새 프로젝트의 공간을 읽지 못해(2026-11-16 한 프로젝트의 .dna 404) 뒤에서 이어 채울 수 없으니,
  * 만들다 멈추면 행 없이 실패하고 만든 공간·키·받는 곳 이름을 알린다.
  * 2026-11-16 조정(전화 대화 ae7c9e717061cfe9a57f 차례 1): 새 번호마다 neuron 세션에 대화로 부탁해 세우는 쪽이 멈췄다
- * @intent rule:dna.one-click@3 principle:data.fixed-ids@1 principle:data.fail-loudly@1 principle:data.no-loss@2
+ * @intent rule:neuron.one-click@1 principle:data.fixed-ids@1 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
 import { AGENT_NUMBER, type NameTakenRow, type NewProjectJson, type ProjectRecord, type ProjectStore } from "../../contracts/project";
 import type { SourceStore } from "../../contracts/source";

@@ -1,4 +1,4 @@
-/** 작업 기록 모듈(worklog.ts)의 원천 종류와 상관없는 몫: 할 일 줄의 정본, 작업 기록 도구가 없는 원천. 작업 기록 구현을 끼워 보는 몫은 그 구현 시험 파일 @intent rule:dna.worklog-bundle@1 */
+/** 작업 기록 모듈(worklog.ts)의 원천 종류와 상관없는 몫: 할 일 줄의 정본, 작업 기록 도구가 없는 원천. 작업 기록 구현을 끼워 보는 몫은 그 구현 시험 파일 @intent rule:neuron.worklog-bundle@1 */
 import { describe, expect, it } from "vitest";
 import { HOOKS_LAYER } from "../domain/judges";
 import { compose } from "../compose";

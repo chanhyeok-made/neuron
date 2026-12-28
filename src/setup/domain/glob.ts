@@ -1,6 +1,6 @@
 /**
  * 경로 글롭(순수): Claude 규칙 파일의 paths와 같은 문법만(**, *, ?, {a,b}). 저장소 파일 목록에 하나라도 맞는지 본다
- * @intent rule:dna.checks-guard@1
+ * @intent rule:neuron.checks-guard@1
  */
 
 import * as shared from "../../contracts/glob";
@@ -13,7 +13,7 @@ export const globRegex = shared.globRegex, globMatches = shared.globMatches, glo
  * 안 읽고 고친 경로 규칙(순수): 이번 세션에 바뀐 파일이 경로 규칙의 글롭에 맞는데, 그 규칙이 실리거나(InstructionsLoaded) 열린(show) 기록이 없으면 턴 끝에 한 번 막는다.
  * 실림 기록이 없는 에이전트(Codex)도 같은 판정이다: 열면 기록되고, 한 번 막은 규칙은 다시 막지 않는다.
  * 바뀐 파일은 git으로 본다(셸로 고친 것까지 잡힌다). 세션을 열 때 이미 바뀌어 있던 파일은 뺀다
- * @intent rule:dna.checks-guard@1 rule:dna.nodes@1
+ * @intent rule:neuron.checks-guard@1 rule:neuron.nodes@1
  */
 
 export type PathRule = { id: string; paths: readonly string[] };

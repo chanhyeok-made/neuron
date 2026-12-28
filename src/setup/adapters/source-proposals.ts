@@ -4,7 +4,7 @@
  * 내기는 넣기만(appendOnly, 이식한 저장소 키는 제안함에 읽기·넣기만 있다), 열기는 열린 행(OPEN_PROPOSAL, 세션 시작 훅과 같은 뜻), 읽기는 행의 글과 링크, 끝내기는 결과 한 줄을 글 끝에 붙이고 상태를 끝남으로.
  * 끝낸 결과는 글에 남아 읽기(read)가 그대로 돌려준다. 결과를 먼저 붙인다: 상태만 바뀌고 결과가 빠진 제안이 남지 않게(붙이고 상태를 못 바꾸면 다시 끝내면 된다)
  * 설계 9611e4f1 6차례, 조정 결정 전화 대화 46bb7a577d098631af8f 차례 27
- * @intent rule:dna.abstract-first@1 principle:code.one-implementation@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.abstract-first@1 principle:code.one-implementation@1 principle:code.ports-adapters@1
  */
 import { isOpenProposal, PROPOSAL_FIELDS as F, PROPOSAL_STATES } from "../domain/source-config";
 import type { Source } from "../domain/source-schema";

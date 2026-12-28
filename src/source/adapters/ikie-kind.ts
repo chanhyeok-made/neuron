@@ -3,7 +3,7 @@ import type { BoxHome, ProposalBox, SourceConfig, SourceKind } from "../frame";
  * ikie 원천의 선언 쪽(순수, SourceKind): 선언을 ikie 설정으로 풀고(비운 칸은 지금 값), ikie만 아는 주소·환경 변수·키 이름·믿을 값·제안함 모습·선언 올리기를 준다.
  * kind를 비운 선언은 ikie다(깔린 원천 표 src/our/sources.ts의 default): 이식한 저장소의 선언({ origin, docPath, rowsPath, header, keyEnv })은 그대로 ikie로 읽힌다.
  * 틀(setup/domain·modules·use-cases)은 이 값을 이름으로 부르지 않고 원천 종류 표(SourceKinds)로만 받는다(7b-2, 설계 9611e4f1)
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 
 /** ikie 원천의 공개 주소와, 그 주소를 바꿔 받는 환경 변수(자리 창구가 127.0.0.1로 넣는다, ikie 작업 기록 훅도 같은 이름을 읽는다) */

@@ -2,7 +2,7 @@
  * 2층 원천의 부분(순수): 이 프로젝트가 원천에 갖춰야 할 부분(요구)과, 선언이 부분마다 건 자리(만들기)를, 원천에서 본 칸·행과 대조한다.
  * 요구는 여기 한 곳이다: init·`<부분> init`·check가 이것을 읽는다(2026-11-09 init만 알던 모양 때문에 스펙 없는 neuron 저장소가 "맞아요"로 넘어간 일).
  * 원천이 무엇인지(문서 원천 등)는 모르고, 본 것은 계약(SeenField)으로만 받는다
- * @intent principle:code.declared-implemented@1 rule:dna.checks-guard@1 rule:dna.source-copy@1
+ * @intent principle:code.declared-implemented@1 rule:neuron.checks-guard@1 rule:neuron.source-copy@1
  */
 import { NEURON_CLI } from "../../contracts/cli";
 import type { Finding, Layer, Level } from "../../contracts/layer";
@@ -43,12 +43,12 @@ function neededParts(c: NeuronConfig): PartNeed[] {
   if (!c.intent?.home) return [];
   const make = `${NEURON_CLI} project fill(원천 .dna 아래에 빠진 필수 부분을 만들어요. 새 저장소는 ${NEURON_CLI} init이 만들어요)`;
   return [
-    need("rules", "프로젝트 규칙이 없어요: 이 저장소에서 일하는 방식이 메타 규칙에서 구체화되지 않아요", make, "rule:dna.seven-layers"),
-    need("context", "맥락이 없어요: 제품·구조 설명과 저장소 자리(코드 뿌리·적용 조건)를 둘 곳이 없어요", make, "rule:dna.seven-layers"),
+    need("rules", "프로젝트 규칙이 없어요: 이 저장소에서 일하는 방식이 메타 규칙에서 구체화되지 않아요", make, "rule:neuron.seven-layers"),
+    need("context", "맥락이 없어요: 제품·구조 설명과 저장소 자리(코드 뿌리·적용 조건)를 둘 곳이 없어요", make, "rule:neuron.seven-layers"),
     ...(hasCode(c) ? [need("spec", "코드가 있는데 스펙이 없어요: 무엇을 구현했고 무엇을 시험해야 하는지 잴 기준이 없어요", make, "principle:code.declared-implemented")] : []),
-    need("memory", "프로젝트 메모리가 없어요: 세션끼리 이을 곳이 없어 다음 세션이 같은 것을 다시 물어요", make, "rule:dna.source-copy"),
-    need("worklog", "작업 기록이 없어요: 부탁마다 무엇을 왜 했는지 남길 곳이 없어 다음 사람과 에이전트가 다시 물어요", make, "rule:dna.worklog-bundle"),
-    need("feedback", "제보함이 없어요: 새 판의 빚·다시 볼 것·에이전트 제보가 쌓일 곳이 없어요", make, "rule:dna.source-copy"),
+    need("memory", "프로젝트 메모리가 없어요: 세션끼리 이을 곳이 없어 다음 세션이 같은 것을 다시 물어요", make, "rule:neuron.source-copy"),
+    need("worklog", "작업 기록이 없어요: 부탁마다 무엇을 왜 했는지 남길 곳이 없어 다음 사람과 에이전트가 다시 물어요", make, "rule:neuron.worklog-bundle"),
+    need("feedback", "제보함이 없어요: 새 판의 빚·다시 볼 것·에이전트 제보가 쌓일 곳이 없어요", make, "rule:neuron.source-copy"),
   ];
 }
 
@@ -109,7 +109,7 @@ export function compareParts(req: PartRequires, bound: PartBindings, seen: PartS
       if (part === "spec" && s.rows === 0) out.push({ layer: "parts", level: "error", say: `스펙 원천(${ref})에 행이 없어요: 코드가 구현하는 개념·사실·명령을 행으로 적어요`, fix: `첫 행: ${NEURON_CLI} intent add <스펙 주제> concept:<이름> --title <제목> --text <글> --why <까닭>(init이 만든 저장소의 스펙 주제는 spec)`, rule: "principle:code.declared-implemented", key: `parts:spec-rows:${ref}` });
     }
   }
-  if (seen.found) out.push(...compareFound(bound, seen.found.parts), ...seen.found.loose.map((ref): Finding => ({ layer: "parts", level: "warn", say: `프로젝트 DB(.dna)의 ${ref}에 종류·이름이 비었어요: 부분으로 읽지 못해요`, fix: `${NEURON_CLI} apply가 선언이 건 대로 적어요. 선언이 모르는 자리면 원천에서 종류·이름을 적거나 .dna 밖으로 옮겨요`, rule: "rule:dna.source-copy", key: `parts:loose:${ref}` })));
+  if (seen.found) out.push(...compareFound(bound, seen.found.parts), ...seen.found.loose.map((ref): Finding => ({ layer: "parts", level: "warn", say: `프로젝트 DB(.dna)의 ${ref}에 종류·이름이 비었어요: 부분으로 읽지 못해요`, fix: `${NEURON_CLI} apply가 선언이 건 대로 적어요. 선언이 모르는 자리면 원천에서 종류·이름을 적거나 .dna 밖으로 옮겨요`, rule: "rule:neuron.source-copy", key: `parts:loose:${ref}` })));
   out.push(...compareOverlap(bound, seen.at));
   return out;
 }
@@ -125,15 +125,15 @@ export function compareFound(bound: PartBindings, found: readonly FoundPart[]): 
     const as = boundAs.get(ref);
     // 뺀 부분은 걸지 않는 것이 맞다(compareParts가 뺐다고 알린다)
     if (!as && waived && WAIVABLE_PARTS.includes(part)) return [];
-    if (!as) return [{ layer: "parts", level: "warn", say: `원천에 ${part} 부분(${ref})이 있는데 선언이 걸지 않았어요: 그 부분의 기능이 켜지지 않아요`, fix: "선언에 걸거나, 쓰지 않는 부분이면 원천에서 보관해요", rule: "rule:dna.source-copy", key: `parts:found:${ref}` }];
-    return as === part ? [] : [{ layer: "parts", level: "error", say: `원천의 ${part} 부분(${ref})을 선언은 ${as}로 걸었어요: 다른 층의 글이 섞여요`, rule: "rule:dna.seven-layers", key: `parts:as:${ref}` }];
+    if (!as) return [{ layer: "parts", level: "warn", say: `원천에 ${part} 부분(${ref})이 있는데 선언이 걸지 않았어요: 그 부분의 기능이 켜지지 않아요`, fix: "선언에 걸거나, 쓰지 않는 부분이면 원천에서 보관해요", rule: "rule:neuron.source-copy", key: `parts:found:${ref}` }];
+    return as === part ? [] : [{ layer: "parts", level: "error", say: `원천의 ${part} 부분(${ref})을 선언은 ${as}로 걸었어요: 다른 층의 글이 섞여요`, rule: "rule:neuron.seven-layers", key: `parts:as:${ref}` }];
   });
 }
 
 const squash = (t: string) => t.replace(/\s+/g, "");
 
 /**
- * 겹침(순수): 의도 부분들 사이에 제목이 같거나 글이 같은 행이 있으면 같은 의도가 두 곳에 있는 것이다(한쪽만 고치면 어긋난다, rule:dna.source-copy).
+ * 겹침(순수): 의도 부분들 사이에 제목이 같거나 글이 같은 행이 있으면 같은 의도가 두 곳에 있는 것이다(한쪽만 고치면 어긋난다, rule:neuron.source-copy).
  * "같다"는 제목은 그대로, 글은 공백을 뺀 글자가 같을 때만이다. 비슷한 글을 어림으로 재지 않는다. 같은 부분 안의 겹침은 그 부분의 일이라 보지 않는다
  */
 export function compareOverlap(bound: PartBindings, at: PartSeen["at"]): Finding[] {
@@ -145,7 +145,7 @@ export function compareOverlap(bound: PartBindings, at: PartSeen["at"]): Finding
     for (const xs of groups.values()) {
       if (new Set(xs.map((x) => x.ref)).size < 2) continue;
       const ids = xs.map((x) => x.id || x.title).sort();
-      out.push({ layer: "parts", level: "error", say: `${what}이 같은 행이 두 부분에 있어요(${xs.map((x) => `${x.part} ${x.id || x.title}`).join(", ")}): 한 곳에만 두고 다른 쪽은 걷거나 가리키기만 해요`, rule: "rule:dna.source-copy", key: `parts:overlap:${ids.join("+")}` });
+      out.push({ layer: "parts", level: "error", say: `${what}이 같은 행이 두 부분에 있어요(${xs.map((x) => `${x.part} ${x.id || x.title}`).join(", ")}): 한 곳에만 두고 다른 쪽은 걷거나 가리키기만 해요`, rule: "rule:neuron.source-copy", key: `parts:overlap:${ids.join("+")}` });
     }
   };
   by("제목", (x) => x.title.trim());

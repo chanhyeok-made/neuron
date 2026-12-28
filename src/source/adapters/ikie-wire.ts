@@ -6,7 +6,7 @@ import type { NewRow, SourceWire, WireAnswer, WireAt, WireField } from "../frame
  * POST /api/v1/docs/{id}/append, PUT /api/v1/docs/{id}/fields, GET /api/v1/docs/{id}/rows?where=·limit·cursor, GET /api/v1/items/{제안함 캘린더}/inside(제안함은 ikie 캘린더, 제안은 그 항목).
  * 보내기(ikieSend)도 여기다: 원천 주소 뒤에 길을 붙이고 키는 Authorization: Bearer로 붙인다. 키 없이 도는 세션의 머리글 확인만 선언의 읽는 길(docPath)과 머리글(header)을 쓴다.
  * 함수는 스스로 완결된다(글로 옮겨 실으니 바깥 이름을 부르지 않는다. 같은 길의 함수끼리는 부른다)
- * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:data.fail-loudly@1
+ * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:data.fail-loudly@1
  */
 
 /** ikie 요청 하나: 방법, 원천 주소 뒤의 길, 몸(없으면 보내지 않는다). 이 파일과 꾸러미의 ikie 어댑터만 속을 본다 */

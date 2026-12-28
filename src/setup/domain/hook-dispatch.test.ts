@@ -1,6 +1,6 @@
 /**
  * 훅 이름(hookIdOf): 재기에 싣는 이름은 neuron이 세운 스크립트의 자리와 문뿐이고, 명령 글은 싣지 않는다
- * @intent rule:dna.measure-events@1
+ * @intent rule:neuron.measure-events@1
  */
 import { describe, expect, it } from "vitest";
 import { checkEvent, SHAPE } from "../../metrics/domain/event";
@@ -10,7 +10,7 @@ import type { Hook } from "./setup";
 import { PLACE_DIRS } from "../../contracts/place";
 
 describe("훅 이름", () => {
-  // @intent rule:dna.checks-guard@1 principle:code.tests-earn-place@1
+  // @intent rule:neuron.checks-guard@1 principle:code.tests-earn-place@1
   it("PreToolUse의 deny만 낸 훅도 합친 뒤 막고, 여러 디스패처를 지나도 까닭과 막은 훅을 잃지 않는다", () => {
     const outs = [{ code: 0, out: '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"넘김을 읽어요"}}', err: "", hook: "pack.docs-push" }];
     const expected = { decision: "block", reason: "넘김을 읽어요", hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "넘김을 읽어요" } };

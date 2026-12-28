@@ -1,6 +1,6 @@
 /**
  * 스스로 시험 판정(순수): 칸과 관찰로 초록·빨강·안 봄을 정하고, 결과를 표로 그린다. 하네스 이름도, 띄우는 법도 모른다.
- * @intent rule:dna.abstract-first@1 principle:code.pure-largest@1
+ * @intent rule:neuron.abstract-first@1 principle:code.pure-largest@1
  */
 import { DISPATCH_MARK } from "../../contracts/harness";
 import { checkRuleOf, type Finding } from "../../contracts/layer";

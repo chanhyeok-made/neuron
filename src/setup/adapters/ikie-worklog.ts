@@ -1,7 +1,7 @@
 /**
  * ikie 작업 기록(구현 예): ikie가 내는 훅 묶음(그 서버의 agent/ 아래)과 그 묶음이 읽는 이름, ikie 작업 기록 도구에 맞춘 지시 글.
  * 틀의 작업 기록 모듈은 이 값을 WorklogTool 모양으로만 받는다(우리 층 src/our/sources.ts의 ikie 줄이 단다)
- * @intent rule:dna.worklog-bundle@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.worklog-bundle@1 principle:code.ports-adapters@1
  */
 import { PLACE_DIR, type WorklogTool } from "../../frame";
 import { IKIE_ORIGIN } from "../../source/adapters/ikie-kind";

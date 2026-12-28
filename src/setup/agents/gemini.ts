@@ -3,7 +3,7 @@
  * 지시 글은 자리 폴더의 GEMINI_RULES_FILE에 세우고(커밋하지 않는다) install-hooks가 사용자 설정 context.fileName에 그 경로를 더한다(domain/harness/gemini).
  * 훅은 Gemini 사용자 설정의 기기 디스패처가 자리 입구의 `hooks gemini <Gemini 때>`로 부르고, 입구가 Claude 모양 때로 옮겨 이 표(GEMINI_HOOKS_FILE)를 돌린다.
  * 허락(권한)은 세우지 않는다: Gemini 권한·믿기는 손(자리)이 정하고 neuron은 쓰지 않는다
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:meta.one-source@3
+ * @intent principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:meta.one-source@3
  */
 import { type AgentAdapter, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, renderSections, setBlock, settingsHooks } from "../../frame";
 import { GEMINI_EVENT_OF, GEMINI_HOOKS, GEMINI_HOOKS_FILE, GEMINI_RULES_FILE } from "../domain/harness/gemini";

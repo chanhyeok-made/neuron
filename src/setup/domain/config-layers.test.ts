@@ -1,4 +1,4 @@
-/** @intent rule:dna.seven-layers@2 principle:data.fail-loudly@1 */
+/** @intent rule:neuron.seven-layers@1 principle:data.fail-loudly@1 */
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_CONFIG as config } from "../../__fixtures__/example-config";
 import { CONFIG_LAYERS, joinConfig, splitConfig } from "./config-layers";

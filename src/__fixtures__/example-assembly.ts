@@ -3,7 +3,7 @@
  * 틀의 시험은 이 조립으로 돈다(vitest 설정의 test-setup.ts): 우리 층(src/our)이 빠진 공개 트리에서도 같은 시험이 선다.
  * 구현 예를 잇는 조각(재기·전화기·하네스)은 보기 문의 조립(src/example/assembly.ts)과 같은 것을 쓰고, 원천 표(구현 예 원천 종류를 모두 끼우고 기본 ikie)와 열린 일만 시험용이다.
  * 고른 값이 아니다: 우리 조직의 조립(src/our/assembly.ts)은 따로 고르고, 이 파일을 가져오지 않는다. 구현 예 없이 서는지는 fake-assembly.ts가 본다
- * @intent principle:meta.layers@4 rule:dna.abstract-first@1
+ * @intent principle:meta.layers@4 rule:neuron.abstract-first@1
  */
 import { type Assembly, defineConfigWith, FILE_SOURCE, type InstalledSource, type InstalledSources, setupSourceLookups, sourceProposals, SQL_SOURCE } from "../frame";
 import { AGENTS, HARNESS_PROBES, HARNESS_SCRIPTS, METRICS, PHONE } from "../example/assembly";

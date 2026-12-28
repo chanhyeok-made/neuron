@@ -38,7 +38,7 @@ export type Hook = {
   /** before-tool·after-tool이 셸이 아닌 도구에 붙을 때 그 도구 이름 무늬(정규식, MCP 도구 이름처럼 하네스와 무관한 것) */
   tools?: string;
   /**
-   * project: 이 훅이 싣는 글은 세션 프로젝트 자리의 것이다(rule:dna.session-project). 세우기가 문(AgentSetup.gate)을 앞에 붙여,
+   * project: 이 훅이 싣는 글은 세션 프로젝트 자리의 것이다(rule:neuron.session-project). 세우기가 문(AgentSetup.gate)을 앞에 붙여,
    * 세션 프로젝트가 정해졌고 이 자리가 그것이 아니면 돌지 않는다. 문이 없으면(세션 프로젝트를 모르는 저장소) 예전처럼 늘 돈다
    */
   scope?: "project";

@@ -5,7 +5,7 @@
  * 디스패처가 있는 까닭: Codex는 훅 명령 글마다 사람의 믿기 허락(해시)이 있어야 돌린다. 새 판이 훅을 더하거나 바꾸면 허락을 다시 받기 전까지 그 훅은 조용히 안 돈다
  * (클라우드는 설정 스크립트의 hoist가 세션마다 다시 허락하지만, 사람이 쓰는 기기는 그런 때가 없다). 표는 스크립트 안에 실려 판마다 바뀌어도 명령 글은 그대로다.
  * 사람이 단 훅은 hooks.json에 그대로 둔다(그 허락은 사람 몫). Claude는 허락이 없어 디스패처를 거치지 않는다
- * @intent rule:dna.checks-guard@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.checks-guard@1 principle:code.ports-adapters@1
  */
 import type { HookEntry } from "./hook-settings";
 import { hoistFree, MANAGED } from "./hook-settings";

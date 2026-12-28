@@ -1,5 +1,5 @@
 /** ikie 훅 묶음의 hooks.json을 가운데 훅으로: neuron이 때·시간을 다시 적지 않는다 */
-/** 작업 기록 훅 묶음(worklog.ts)을 ikie 작업 기록 구현(adapters/ikie-worklog)으로 본다. 원천 종류와 상관없는 몫은 worklog.test.ts @intent rule:dna.worklog-bundle@1 */
+/** 작업 기록 훅 묶음(worklog.ts)을 ikie 작업 기록 구현(adapters/ikie-worklog)으로 본다. 원천 종류와 상관없는 몫은 worklog.test.ts @intent rule:neuron.worklog-bundle@1 */
 import { describe, expect, it } from "vitest";
 import { packHooks } from "./worklog";
 import { IKIE_WORKLOG } from "../adapters/ikie-worklog";

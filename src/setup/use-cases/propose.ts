@@ -1,5 +1,5 @@
 /** 제안: 이식한 저장소가 겪은 것으로 전역 문서(메타 규칙·전역 원칙)를 바꾸자고 neuron 제안함에 낸다. 전역 문서는 neuron만 고친다(2026-11-01)
- * @intent rule:dna.propose-inbox@1
+ * @intent rule:neuron.propose-inbox@1
  */
 import { NEURON_INBOX, ownedGlobalOf } from "../modules/intent";
 import type { OpenProposal, Proposal, Proposals } from "../ports";

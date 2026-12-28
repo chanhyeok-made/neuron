@@ -1,7 +1,7 @@
 /**
  * 원천 포트(Source)를 문서 저장 길 위에(파일·SQL·바깥 저장 종류): 읽기·쓰기 모두 그 종류의 보내기(storeSendOf가 저장 짓기로 지은 것) 하나로 한다(입구 스크립트가 싣는 것과 같은 함수).
  * 키 정보: 끝나지 않는다. 쓸 수 있나는 저장이 행마다 판정하면(neuron) 그 답을, 아니면 보이면 쓸 수 있다. 종류는 보내기와 닿는 곳(WireAt)만 준다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
  */
 import type { DocField, FieldDef, Result, Source, SourceDoc, WireAnswer, WireAt } from "../../contracts/source";
 import { storeAddCall, storeAddDocCall, storeAddedOf, storeAddFieldsCall, storeAppendCall, storeReadCall, storeSetCall, storeSetTextCall, storeSpaceCall, type StoreCall, type StoreField, type StoreSend } from "./store-wire";

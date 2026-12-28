@@ -1,7 +1,7 @@
 /**
  * 원천을 세우는 포트(SourceAdmin) 계약 시험의 본문: 같은 시나리오를 어댑터마다 돌린다. 틀 시험(admin.test.ts)이 메모리 안 어댑터로, 구현 시험(admin.<구현>.test.ts)이 그 구현으로 부른다.
  * 새 원천은 자기 시험에서 이 함수를 불러 같은 계약을 지킨다
- * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 rule:dna.abstract-first@1
+ * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 rule:neuron.abstract-first@1
  */
 import { describe, expect, it } from "vitest";
 import { repoKeyOrder, type NeuronPlaces } from "../../domain/key-shape";

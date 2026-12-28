@@ -2,7 +2,7 @@
  * 에이전트의 입구(순수): neuron이 저장소마다 싣는 `.dna/agent.mjs` 하나. 의존성 없이 node만으로 돌아서 neuron을 깔 수 없는 세션(새 컨테이너: neuron은 비공개 꾸러미)에서도 같다.
  * 에이전트에게 주는 글(지시 글·훅이 넣는 글·부른 글)은 이 명령만 적는다: 깔렸는지 가르는 갈래를 두지 않는다(2026-11-04, 임시 길을 공식 입구로).
  * 훅도 같은 파일을 부른다(start·tool·stop·loaded·edit·guard). 사람이 쓰는 `npx neuron intent show|leak|review`는 같은 함수를 부르는 다른 문이다
- * @intent principle:code.one-implementation@1 rule:dna.checks-guard@1
+ * @intent principle:code.one-implementation@1 rule:neuron.checks-guard@1
  */
 import { PLACE_DIR } from "../../contracts/place";
 
@@ -15,7 +15,7 @@ export const HOOK_MODES = ["start", "tool", "stop", "loaded", "edit", "guard", "
 export const MODE_MOMENTS = { start: "session-start", tool: "after-tool", stop: "stop", loaded: "instructions-loaded", edit: "after-edit", guard: "stop", paths: "stop", place: "before-edit", end: "stop", inbox: "session-start", owned: "session-start", said: "stop", learn: "stop" } as const satisfies Record<(typeof HOOK_MODES)[number], string>;
 /** 남의 자리에서도 돌아야 하는 훅(시작 기준·고치기 직전·끝낼 때): 디스패처가 세션 프로젝트의 문(owned) 없이 돌린다. 나머지 훅은 세션 프로젝트 자리에서만 */
 export const CROSS_PLACE_MODES: readonly (typeof HOOK_MODES)[number][] = ["start", "place", "end"];
-/** 세션의 프로젝트를 이 입구의 자리 프로젝트로 정하는 명령(rule:dna.session-project, 명시 주입자) */
+/** 세션의 프로젝트를 이 입구의 자리 프로젝트로 정하는 명령(rule:neuron.session-project, 명시 주입자) */
 export const USE_COMMAND = `node ${AGENT_FILE} use`;
 /** 남의 자리 주인 받은함에 작업 요청을 넣는 명령(그 자리의 입구로 부른다) */
 export const REQUEST_COMMAND = `node <자리>/${AGENT_FILE} request "<제목>" --what "<무엇>" --why "<왜>" --done "<끝난 기준>" --link <이 일의 주소>`;

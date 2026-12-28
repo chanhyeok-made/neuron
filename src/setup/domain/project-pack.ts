@@ -2,7 +2,7 @@
  * 프로젝트 DB의 부분 목록 ↔ 선언의 프로젝트 층(순수). 프로젝트는 곧 프로젝트 DB의 행들이라(SourceStore.parts, 구성도 14df4ee6 8절),
  * 행마다 종류(part)와 사본 이름(topic)이 칸 값으로 있다. 그래서 저장소 선언이 부분 문서 id를 다시 적지 않아도 같은 선언을 만든다.
  * 설계: 문서 119070d6 "프로젝트 정의를 저장소 파일에서 원천으로"(프로젝트 id = 프로젝트 DB 자리 하나)
- * @intent rule:dna.source-copy@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.source-copy@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
 import { WAIVABLE_PARTS, type FoundPart, type PartId, type PartRef } from "../../contracts/source";
 import { declaredLayer } from "../../intent/layers";

@@ -2,7 +2,7 @@
  * 파일 원천의 선언 쪽(순수, SourceKind): 한 기기의 폴더 하나를 원천으로 쓴다(바깥 계정·키 없이). 선언은 { kind: "file", origin: "<폴더 절대 경로>", originEnv? }.
  * 키가 없다(key 없음): 풀린 설정에 keyEnv가 없고, 원천 길의 keyNeeded가 false다. 여러 PC가 같은 원천을 쓰려면 문서 원천·SQL·Notion 종류를 쓴다(설계 9611e4f1 7차례)
  * 작업 기록 도구도 없다(workTool 없음): 에이전트가 이 폴더에 작업 문서를 쓰는 도구가 아직 없어, 작업 기록은 자리만 서고 한 일은 PR·커밋에 남긴다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import type { BoxHome, ProposalBox, SourceConfig, SourceKind } from "../../contracts/source";
 

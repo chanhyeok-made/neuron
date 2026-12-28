@@ -1,4 +1,4 @@
-/** 예전에 커밋한 세션 파일을 git에서만 뺀다 @intent rule:dna.fix-generator@1 */
+/** 예전에 커밋한 세션 파일을 git에서만 뺀다 @intent rule:neuron.fix-generator@1 */
 import { describe, expect, it } from "vitest";
 import type { Shell } from "../ports";
 import { untrackSessionFiles } from "./untrack";

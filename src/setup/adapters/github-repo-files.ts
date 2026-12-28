@@ -1,5 +1,5 @@
 /**
- * 다른 저장소 파일 읽기(RepoFiles)를 gh로: 부른 쪽의 gh 로그인(또는 GH_TOKEN)이 볼 수 있는 저장소만 읽는다. 다른 열쇠로 돌아가지 않는다(rule:dna.key-no-fallback).
+ * 다른 저장소 파일 읽기(RepoFiles)를 gh로: 부른 쪽의 gh 로그인(또는 GH_TOKEN)이 볼 수 있는 저장소만 읽는다. 다른 열쇠로 돌아가지 않는다(rule:neuron.key-no-fallback).
  * GitHub은 못 보는 비공개 저장소와 없는 파일을 같은 404로 답한다: 저장소를 먼저 보고(못 보면 실패), 그다음 파일의 404만 "없음"으로 읽는다
  * @intent principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */

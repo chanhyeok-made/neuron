@@ -1,4 +1,4 @@
-/** @intent rule:dna.source-copy@1 */
+/** @intent rule:neuron.source-copy@1 */
 import { describe, expect, it } from "vitest";
 import { memorySource } from "../adapters/memory-source";
 import type { NeuronConfig } from "../domain/config";

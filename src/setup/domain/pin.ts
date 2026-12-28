@@ -1,7 +1,7 @@
 /**
  * neuron 판(순수): CI·세션은 늘 최신 판으로 돈다(2026-11-09 결정). 세션 생성기만 DNA_VERSION으로 정확한 판을 고정할 수 있다.
  * 예전엔 자리 파일(.dna/pin.json)에 판을 박았다: apply가 그 파일을 걷는다(OLD_PIN_FILE).
- * @intent principle:data.fail-loudly@1 rule:dna.abstract-first@1
+ * @intent principle:data.fail-loudly@1 rule:neuron.abstract-first@1
  */
 import { NEURON_PACKAGE, FORMER_PRODUCT, PRODUCT, PRODUCT_SINCE } from "../../contracts/neuron-package";
 import { ORG } from "../../contracts/org";

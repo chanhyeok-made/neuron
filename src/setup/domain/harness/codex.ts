@@ -2,7 +2,7 @@
  * Codex 하네스의 훅 올리기(순수 함수와 입구 스크립트 조각): 저장소 훅(.codex/hooks.json, Codex 어댑터가 만든다)을 Codex 훅 자리에 옮겨 적고 믿기 허락을 기록하며,
  * 훅을 부르지 않는 Codex 클라우드를 위해 저장소 위 폴더 AGENTS.md에 이 저장소 구간을 둔다.
  * 실행 입구(agent.mjs)는 하나이고, 입구는 HARNESS_HOOKS 표로 고른 하네스의 것만 부른다(runtimeOf와 같은 모양)
- * @intent principle:code.ports-adapters@1 rule:dna.one-click@3
+ * @intent principle:code.ports-adapters@1 rule:neuron.one-click@1
  */
 import { CLAUDE_EVENTS, DISPATCH_TIMEOUT, factsOfClaudeShape, HARNESS_ENV, HOOK_ENDS_ENV, HOOK_FILE, hookEndsOf, type HarnessRuntime, type HarnessScript, inputOfClaudeShape, outputOfClaudeShape, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
 import { PRODUCT } from "../../../frame";
@@ -77,7 +77,7 @@ export function codexTrustProblem(hooks: readonly CodexListedHook[], source: str
  * 대신 지시 글은 컨테이너 파일에서 읽는다: 작업 자리(cwd, 저장소 위 /workspace)에서 git 뿌리까지 폴더마다 AGENTS.override.md나 AGENTS.md 하나(openai/codex agents_md).
  * 그래서 저장소 위 폴더(git 저장소가 아닐 때)의 AGENTS.md에 저장소마다 한 구간을 두어, 그 저장소 지시 글이 어디 있는지와 설정 때 받은 시작 글을 싣는다.
  * 설정 때 찍은 글이라 캐시된 컨테이너에선 낡을 수 있어, 최신판은 boot로 받으라고 함께 적는다(2026-11-07 결정: 찍은 글과 boot 안내를 둘 다 싣는다). 같은 저장소 구간만 다시 쓰고 나머지 글은 그대로 둔다
- * @intent rule:dna.one-click@3 rule:dna.checks-guard@1
+ * @intent rule:neuron.one-click@1 rule:neuron.checks-guard@1
  */
 export function parentAgentsOf(had: string | null, name: string, body: string): string {
   // 쓰는 이름은 첫째, 있는 구간은 둘 다 알아본다(domain/text의 구간 표시와 같은 까닭)

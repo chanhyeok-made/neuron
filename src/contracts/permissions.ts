@@ -2,7 +2,7 @@
  * 에이전트 허락(permissions)의 계약(순수, 모양만): 저장소마다 원천의 .dna 안에 두는 "허락" 데이터베이스의 칸과 행 하나의 뜻.
  * 행 하나가 까닭 하나다: 제목은 까닭, 규칙은 에이전트가 읽는 권한 규칙 글 그대로 한 줄에 하나(예: Bash(git status:*), WebFetch), 종류는 허락·막기·묻기.
  * 허락을 코드나 손으로 고친 설정 파일에 두면 neuron이 같은 파일에 더하는 허락과 서로를 되돌린다: 원천 한 곳에 두고 neuron이 쓴다(2026-11-03)
- * @intent rule:dna.source-copy@1
+ * @intent rule:neuron.source-copy@1
  */
 import { ownOf } from "./own";
 export const PERMISSION_KINDS = { allow: "허락", deny: "막기", ask: "묻기" } as const;

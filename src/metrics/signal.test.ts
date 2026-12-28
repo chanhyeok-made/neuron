@@ -9,7 +9,7 @@ const stamped = { schema: 2, id: "u1", at: "2026-11-03T00:00:00.000Z", repo: "o/
 
 describe("가림(checkEvent)", () => {
   it("종류마다 허용한 칸만 지난다", () => {
-    expect(checkEvent({ ...stamped, kind: "session.started", source: "hook", agent: "claude-code", rules: ["rule:dna.merge-own@2"], index: [], chars: 10, start: "startup" }, SHAPE)).toEqual([]);
+    expect(checkEvent({ ...stamped, kind: "session.started", source: "hook", agent: "claude-code", rules: ["rule:neuron.merge-own@1"], index: [], chars: 10, start: "startup" }, SHAPE)).toEqual([]);
     expect(checkEvent({ ...stamped, kind: "session.started", source: "hook", prompt: "비밀 계획" }, SHAPE)).toEqual(["session.started에 없는 칸 prompt"]);
     expect(checkEvent({ ...stamped, kind: "turn.ended", source: "hook", rule: "rule:a.b" }, SHAPE)).toEqual(["turn.ended에 없는 칸 rule"]);
   });
@@ -27,7 +27,7 @@ describe("가림(checkEvent)", () => {
   });
   it("글 칸에 코드·대화가 섞이면 막는다", () => {
     expect(eventProblems({ kind: "turn.ended", source: "hook", model: "claude opus 그리고 이 코드 const x = 1" })).toHaveLength(1);
-    expect(eventProblems({ kind: "session.started", source: "hook", rules: ["rule:dna.merge-own"] })).toHaveLength(1);
+    expect(eventProblems({ kind: "session.started", source: "hook", rules: ["rule:neuron.merge-own"] })).toHaveLength(1);
     expect(eventProblems({ kind: "turn.ended", source: "hook", tools: { bash: 1, "rm -rf": 2 } as never })).toHaveLength(1);
     expect(eventProblems({ kind: "turn.ended", source: "hook", tokens: { input: -1 } })).toHaveLength(1);
     expect(checkEvent({ ...stamped, repo: "o/r; DROP", kind: "rule.opened", source: "hook", rule: "rule:a.b" }, SHAPE)).toHaveLength(1);
@@ -45,7 +45,7 @@ describe("노출·연 때·도구·판", () => {
   });
   it("사본의 판을 읽는다", () => expect(revsIn([copy])).toEqual({ "principle:data.facts-only": 2, "principle:meta.layers": 3 }));
   it("셸 명령에서 연 의도 id만 뽑는다", () => {
-    expect(openedOf("npx dna intent show principle:data.facts-only && npx dna intent show 'rule:dna.merge-own@2'; ls")).toEqual(["principle:data.facts-only", "rule:dna.merge-own"]);
+    expect(openedOf("npx dna intent show principle:data.facts-only && npx dna intent show 'rule:neuron.merge-own@1'; ls")).toEqual(["principle:data.facts-only", "rule:neuron.merge-own"]);
     expect(openedOf("npx dna intent impact principle:data.facts-only")).toEqual([]);
     expect(openedOf(undefined)).toEqual([]);
   });
@@ -61,15 +61,15 @@ describe("노출·연 때·도구·판", () => {
   });
   it("에이전트 입구(.dna/agent.mjs show)도 연 것으로 센다", () => {
     expect(openedOf("node .dna/agent.mjs show principle:meta.progressive")).toEqual(["principle:meta.progressive"]);
-    expect(openedOf("./.dna/agent.mjs show 'rule:dna.private@2' && ls")).toEqual(["rule:dna.private"]);
-    expect(openedOf("node .dna/agent.mjs leak rule:dna.private --cause ignored")).toEqual([]);
+    expect(openedOf("./.dna/agent.mjs show 'rule:neuron.private@1' && ls")).toEqual(["rule:neuron.private"]);
+    expect(openedOf("node .dna/agent.mjs leak rule:neuron.private --cause ignored")).toEqual([]);
     // 어느 자리에서 불러도 같다: 저장소 위에서 뜬 클라우드 세션은 절대·상대 경로로 부른다(2026-11-08 시험표: 절대 경로로 연 것이 빠짐)
     expect(openedOf("node /home/user/shoebox/.dna/agent.mjs show principle:code.one-owner")).toEqual(["principle:code.one-owner"]);
     expect(openedOf("cd /home/user && node shoebox/.dna/agent.mjs show context:shoebox.meds 2>&1 | head")).toEqual(["context:shoebox.meds"]);
     expect(openedOf('"$CLAUDE_PROJECT_DIR"/.dna/agent.mjs show rule:a.b')).toEqual(["rule:a.b"]);
     expect(openedOf("node /r/.dna/dna.mjs intent show rule:c.d")).toEqual(["rule:c.d"]);
     expect(openedOf("cat /r/.dna/agent.mjs show rule:e.f")).toEqual([]);
-    expect(openedOf("node .dna/metrics/signal.mjs show rule:dna.private")).toEqual([]);
+    expect(openedOf("node .dna/metrics/signal.mjs show rule:neuron.private")).toEqual([]);
   });
   it("저장소 이름: GitHub 주소와 세션 프록시 주소", () => {
     expect(repoOfUrl("https://github.com/o/r.git\n")).toBe("o/r");

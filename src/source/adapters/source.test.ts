@@ -1,6 +1,6 @@
 /**
  * 원천 포트(Source) 계약 시험: 같은 시험(__fixtures__/source-contract)을 어댑터마다 돌린다(메모리 안, 파일, SQL). 새 원천 종류(예: mysql)는 여기 한 줄을 더하거나 자기 구현 시험에서 같은 계약을 부른다.
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
  */
 import { afterEach } from "vitest";
 import type { Source } from "../../contracts/source";

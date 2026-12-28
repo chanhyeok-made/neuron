@@ -5,7 +5,7 @@
  * 글로 실리는 함수(script.functions, 번역)는 스스로 완결돼야 한다: 훅 때는 prepare가 입구 스크립트에 글로 실은 함수만 돌고 모듈은 다시 읽지 않는다.
  * 그 가운데 판정이 딱 갈리는 것(이름 있는 function 모양, 이름 겹침)은 받을 때 멈추고, 바깥 이름에 기대는지는 받을 때 가르지 않는다(까닭은 docs/harness-adapter.md "바깥 하네스 모듈").
  * 조정 대화 6480ba3499862d705631 차례 14·15
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 principle:meta.versioned@2
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 principle:meta.versioned@2
  */
 import type { Assembly, InstalledHarnesses } from "./assembly";
 import { HARNESS_ID } from "./contracts/harness";

@@ -16,7 +16,7 @@
  * 지시 글은 agents-md 어댑터가 세우는 AGENTS.override.md다: pi는 폴더마다 AGENTS.override.md·AGENTS.md·CLAUDE.md 가운데 처음 것 하나만 읽어서 두 번 실리지 않고, CLAUDE.local.md는 읽지 않는다.
  * 시작 훅 증거: 확장이 기기 디스패처를 바로 부르고 디스패처가 자리 입구의 끝 코드를 그대로 보므로 증거를 낸다(PI_HARNESS의 startProof).
  * 부탁: 조정 2026-11-17 대화 1a9b51fefeb44fc835d8, 싣는 길은 lattice와 대화 4b5b9d2d905eca6dcca4(PI_CODING_AGENT_DIR만 읽고 자리를 짐작하지 않는다)
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
+ * @intent principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
  */
 import { DISPATCH_TIMEOUT, embedFunctions, TAKE_NEW_ENV, factsOfClaudeShape, HARNESS_ENV, type HarnessRuntime, type HarnessScript, type HookShape, inputOfClaudeShape, outputOfClaudeShape, PLACE_DIR, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
 import { AGENTS_OVERRIDE } from "./codex";

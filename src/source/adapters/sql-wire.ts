@@ -2,7 +2,7 @@
  * SQL 원천 종류: Hrana HTTP(libsql·sqld·Turso) 위의 SQLite에 neuron이 모양을 정한 표 하나(dna_docs)를 원천으로 쓴다. 여러 PC가 같은 원천을 쓴다.
  * 요청 짓기·답 읽기와 엔진은 문서 저장 길(store-wire) 하나이고(파일 원천과 같은 뜻), 이 종류는 저장 짓기(sqlStore)·키(사람이 준 DB 토큰)·가리키는 자리·키 묻는 길만 준다.
  * 키는 DB 하나 전체라 행마다의 권한이 없다(neuron이 만들지 않는다). 키 묻는 길(SQL_KEY_PROBE)은 키가 가리키는 공간이 없음을 까닭으로 돌려준다: 세션 설정은 프로젝트 id로 프로젝트를 고른다
- * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
+ * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
  */
 import type { KeyProbe, WireAnswer, WireAt } from "../../contracts/source";
 import type { DocStore, StoreDoc } from "./store-wire";

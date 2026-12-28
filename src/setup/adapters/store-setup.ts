@@ -1,7 +1,7 @@
 /**
  * 문서 저장 원천(파일·SQL)을 세우는 어댑터(SourceAdmin)와 부분 쓰기(PartWrites): 행마다의 권한이 없는 원천. 집(공간)은 부모 없는 문서, 맨 위 문서는 그 아래 문서다.
  * 읽기·쓰기는 그 종류의 보내기 하나로 한다(원천 포트 store-source·입구 스크립트와 같은 함수). 프로젝트 DB의 뜻은 part-store 하나가 맡는다. 종류는 닿는 길(StoreAt)과 사람 할 일(guide)만 준다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 rule:dna.one-click@3
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 rule:neuron.one-click@1
  */
 import type { AdminView, SourceAdmin } from "../domain/source-schema";
 import { storeAsk, storeDone, storeField, storeMade, type StoreAt } from "../../source/adapters/store-source";

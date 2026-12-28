@@ -67,7 +67,7 @@ export type Facts = {
 /**
  * 원천 읽기의 문(순수, 설계 문서 9c9ab32c, 2026-11-09 결정: 설정 값의 문제이니 앞단에서 걸려야 한다): 원천을 읽는 명령은 원천을 다 읽었거나 실패하거나 둘뿐이다.
  * 네트워크로 못 읽은 문서만 옛 글로 견디고(알리기만), 키가 없거나(missing) 막혔거나(auth) 까닭을 모르면 그 목록을 돌려준다: 쓰임새는 모듈을 돌리기 전에 실패한다.
- * 그래서 모듈은 "원천을 읽었다(네트워크만 옛 글)"는 전제 위에서만 돈다(키 실패를 모듈마다 할 것으로 바꾸지 않는다, rule:dna.key-no-fallback)
+ * 그래서 모듈은 "원천을 읽었다(네트워크만 옛 글)"는 전제 위에서만 돈다(키 실패를 모듈마다 할 것으로 바꾸지 않는다, rule:neuron.key-no-fallback)
  * @intent principle:data.fail-loudly@1
  */
 export function unreadable(f: Pick<Facts, "docErrors" | "docCauses" | "spare">): string[] {

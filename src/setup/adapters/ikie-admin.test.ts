@@ -1,7 +1,7 @@
 /**
  * ikie를 세우는 어댑터(ikieAdmin)와 ikie 키 요청 몸(IKIE_KEY_BODIES): neuron 말의 키 주문(domain key-shape)을 ikie 키 권한으로 옮긴다.
  * 옛 판(도메인이 ikie 권한 모양을 직접 짓던 0.347.0)과 나란히 돌린 시험은 2026-12-08에 걷었다(그 뒤 어긋남 없음).
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1
+ * @intent principle:code.ports-adapters@1 rule:neuron.abstract-first@1
  */
 import { describe, expect, it } from "vitest";
 import { keyShapeGaps, keySpaceOf, keyWants, repoKeyOrder, repoKeyWants, setupKeyOrder, standingKeyOrder, type NeuronPlaces } from "../domain/key-shape";

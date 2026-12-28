@@ -1,7 +1,7 @@
 /**
  * 원클릭의 원천 구현 예 몫: init이 원천 어댑터(ikie 구현)를 가짜 원천 API 위에 끼워 집·부분·키를 세우는 동작과, 조직 값 home.source를 비웠을 때 그 구현의 기본값.
  * 틀의 시험(init.test.ts)에서 뗐다. 이름·몸은 그대로다
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 import { describe, expect, it } from "vitest";
 import { IKIE_DEFAULTS } from "../../source/adapters/ikie-kind";

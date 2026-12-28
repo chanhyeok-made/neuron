@@ -1,6 +1,6 @@
 /**
  * init 자취를 이 기기의 파일로: 쓰고 읽으면 같고, 지우면 없고, 읽지 못하는 자취는 짐작하지 않고 던진다
- * @intent rule:dna.one-click@3 principle:data.fail-loudly@1
+ * @intent rule:neuron.one-click@1 principle:data.fail-loudly@1
  */
 import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

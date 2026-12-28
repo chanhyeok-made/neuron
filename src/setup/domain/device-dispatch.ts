@@ -4,7 +4,7 @@
  * 훅 표·판정·하네스 입력 모양은 모른다(자리 입구가 안다). 사용자 설정의 명령 글은 판과 상관없이 늘 같아서, 한 번 달면 저장소를 옮기거나 판을 올려도 다시 달지 않고
  * Codex 믿기 허락(명령 글 해시)도 한 번이면 된다. 기기 neuron 자리는 DNA_HOME으로 바꿔 격리된 자리(시험·다른 사용자)에서 따로 돈다.
  * 설계 문서 75cd28f9(2026-11-08 결정: 모두 설정으로 정하고, 의존 없이 격리된 환경에서 돈다)
- * @intent principle:code.ports-adapters@1 rule:dna.checks-guard@1
+ * @intent principle:code.ports-adapters@1 rule:neuron.checks-guard@1
  */
 import { blockOf, DISPATCH_TIMEOUT, mergeHookOutputs, pickHooks } from "./hook-dispatch";
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";

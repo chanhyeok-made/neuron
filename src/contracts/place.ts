@@ -1,7 +1,7 @@
 /**
  * 자리 표시(6층 세우기가 지키는 계약): 저장소에 커밋되는 neuron 파일은 실행기 하나뿐이라(정적 0) 그 파일이 곧 "여기는 neuron 자리"라는 표시다.
  * 6층이 만들고(실행기), 4층 판정 어댑터가 읽는다(남의 자리 알아보기). 주인 이름은 표시에 없다: 세운 자리만 기기 자리 목록으로 안다
- * @intent rule:dna.session-project@1 rule:dna.seven-layers@2
+ * @intent rule:neuron.session-project@1 rule:neuron.seven-layers@1
  */
 import { PRODUCT } from "./neuron-package";
 

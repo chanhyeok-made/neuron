@@ -4,7 +4,7 @@
  * 다시 돌면 자취를 이어 받아 이미 만든 것은 다시 만들지 않는다. 그러면 몇 번 멈추고 다시 돌려도 키·공간·홈·목록 행은 하나씩이다(조정 대화 fe13082b699a76347238 차례 17).
  * 자취에는 비밀을 싣지 않는다: 키는 둔 곳(키 파일 경로나 받는 곳의 keyRef)만 적는다. 키 파일에 뒀으면 그 파일에서 다시 읽고,
  * 받는 곳에 넘겼으면 이 실행은 그 값을 받을 길이 없어 새 키를 만들지 않고 멈춘다(두 번째 키를 조용히 만들지 않는다)
- * @intent rule:dna.one-click@3 principle:data.no-loss@2 principle:data.fail-loudly@1
+ * @intent rule:neuron.one-click@1 principle:data.no-loss@2 principle:data.fail-loudly@1
  */
 import type { NamedSpace, Result, SourceAdmin, SourceStore } from "../domain/source-schema";
 import type { InitTrail, InitTrails, KeySink } from "../ports";

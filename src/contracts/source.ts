@@ -58,7 +58,7 @@ export type PartRef = string;
  * 원천 자리 id의 모양(한 곳): 선언에 적는 원천 자리(제보함·허락·제품 표·메모리·루틴 방법 문서)를 들어오는 경계에서 한 번 거른다.
  * 원천 종류마다 id를 짓는 법이 달라(문서 원천·파일은 uuid, Notion은 32자 hex) 틀은 한 종류의 모양을 묻지 않고, 글자·숫자·-·_로 된 16~128자만 받는다:
  * 주소·이름·빈 글, 그리고 행의 짧은 이름(id 앞 8자)을 옮겨 적은 것은 id가 아니라 막는다. 그래서 원천 종류는 16자 이상이고 앞 8자가 겹치지 않는 id를 짓는다
- * @intent principle:code.checked-at-boundary@1 principle:meta.one-source@3 rule:dna.abstract-first@1
+ * @intent principle:code.checked-at-boundary@1 principle:meta.one-source@3 rule:neuron.abstract-first@1
  */
 export const isSourceRef = (x: unknown): x is PartRef => typeof x === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(x);
 
@@ -68,7 +68,7 @@ export type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 export type ReadCause = "missing" | "auth" | "network";
 /**
  * 원천을 못 읽은 것. cause는 원천 어댑터가 가른다: auth(키·인증: 401·403, 키 만료), network(시간 넘김·5xx·연결 끊김, 키는 문제없음).
- * 모르면 없다: 쓰는 쪽은 키 실패로 본다(옛 글로 돌아가지 않는다, rule:dna.key-no-fallback)
+ * 모르면 없다: 쓰는 쪽은 키 실패로 본다(옛 글로 돌아가지 않는다, rule:neuron.key-no-fallback)
  */
 export type ReadFailure = { error: string; cause?: ReadCause };
 /** 읽은 문서의 데이터베이스 칸 하나(어느 모듈의 것인지 모른다) */
@@ -102,7 +102,7 @@ export type DocStamp = { stamp: string | null; writable?: boolean; space?: strin
  * 원천 포트(종류를 모른다): 문서 하나를 읽고, 데이터베이스에 행·칸·문서를 더하고, 행의 값·글을 바꾼다. ref·row는 어댑터가 준 자리(문서 원천이면 문서 id)다.
  * 원천 종류(문서 원천·Notion·SQL·파일)마다 어댑터 하나가 이것을 구현하고, 조립 지점이 선언의 종류로 고른다. 좁은 이름(DocSource·SourceWrites·FeedbackInbox)은 이것의 보기다.
  * 쓰기는 다시 보내지 않는다(두 번 쓰일 수 있다): 실패하면 부른 쪽이 쓰려던 것을 그대로 보여 준다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-implementation@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-implementation@1
  */
 export interface Source {
   /** rows: false면 데이터베이스의 칸만 읽고 행은 읽지 않는다(행이 많은 함의 모양만 볼 때). fresh: 앞서 읽은 것(사본·캐시)이 있어도 지금 원천에서 읽는다 */
@@ -215,7 +215,7 @@ export type AdminView = {
 /**
  * 원천을 처음 세우는 포트(원천 종류를 모른다): 키가 서 있는 모습, 집(제품 공간) 만들기, 집 맨 위에 문서 하나, 새 키 만들기.
  * 원천마다 되는 것만 둔다: 집을 API로 못 만드는 원천은 makeHome이 없고, 키를 못 만드는 원천은 mintKey가 없다(부르는 쪽이 사람 손으로 할 것을 알린다)
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 rule:dna.one-click@3
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 rule:neuron.one-click@1
  */
 export interface SourceAdmin {
   standing(): Promise<Result<{ view: AdminView }>>;
@@ -268,7 +268,7 @@ export type WireField = { name: string; type: string; required?: boolean; option
  * 원천 길(원천 종류마다 하나, 원천 어댑터가 준다): 원천에 보내는 요청을 짓고(…Call) 보내고(send) 답(JSON)을 읽는다(…Of). 원천의 길·몸·답 모양·머리글은 이 함수들만 안다.
  * 의존 없이 도는 입구 스크립트(session.mjs·agent.mjs)가 이 함수들을 글로 옮겨 싣고, 꾸러미의 원천 어댑터도 같은 함수로 짓는다(구현은 하나).
  * 함수는 스스로 완결된다(인자·내장·같은 길의 함수만 부른다, 내장 모듈은 await import로). 읽는 함수는 모르는 모양이면 짐작하지 않고 없음(undefined·null)을 돌려준다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
  */
 export type SourceWire = {
   /** 요청 하나를 보낸다(다시 보내지 않는다). waitMs 안에 답이 없으면 error */
@@ -327,7 +327,7 @@ export type ShapeProblem = { say: string; add?: FieldDef };
 /**
  * 읽은 칸이 스키마와 맞나(모든 부분이 같은 비교, 칸 검사는 이것 하나다): 빠진 칸(optional이 아닌 것), 종류, 제약, 선택지.
  * 관계 칸은 글 칸이어도 된다: 가리킬 행이 아직 글 원천에 있으면 주소를 `로 감싸 적는다
- * @intent principle:code.one-implementation@1 rule:dna.checks-guard@1
+ * @intent principle:code.one-implementation@1 rule:neuron.checks-guard@1
  */
 export function shapeProblems(schema: PartSchema, seen: readonly SeenField[]): ShapeProblem[] {
   const out: ShapeProblem[] = [];
@@ -371,7 +371,7 @@ export type SourceResolved = { ok: true; source: SourceConfig } | { ok: false; p
 /**
  * 원천 종류 하나의 선언 쪽(원천 어댑터가 준다, 순수): 선언을 풀고, 그 종류만 아는 기본·이름·믿을 값을 준다.
  * 틀(선언 읽기·조직 값·데이터로 받은 선언·제안함·키 이름·알림 글)은 이것만 보고 종류의 이름·값을 부르지 않는다. 새 원천은 이것 하나와 원천 길(SourceWire)·키 묻는 길(KeyProbe)을 더한다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:code.checked-at-boundary@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:code.checked-at-boundary@1
  */
 export type SourceKind = {
   /** 사람이 읽는 원천 이름(알림 글에 쓴다) */

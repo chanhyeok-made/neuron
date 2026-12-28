@@ -4,7 +4,7 @@
  * 다른 하네스(pi 등)는 제 입력을 이 모양으로 바꿔 넘긴다(inputOfClaudeShape·readClaudeShapeOutput). 그래서 이 모양은 하네스 하나의 것이 아니라 틀이 고른 훅 글이고, 문(src/frame.ts)이 받침으로 낸다.
  * 고칠 파일 읽기는 도구마다 모양이 달라 읽기를 하나씩 둔다.
  * 판정은 지킴 장치(판정 층)가 하고, 이 파일은 번역만 한다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1
  */
 import type { HookFacts, HookResult, Moment } from "../../contracts/harness";
 

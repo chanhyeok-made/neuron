@@ -5,7 +5,7 @@
  * - 재기: 싱크 주소와 키를 조직 값(metrics)이나 환경 변수로 주지 않으면 아무것도 보내지 않는다(틀의 metricsFor)
  * - 전화기·키 받는 곳: 그 환경 변수를 준 자리(자리가 띄운 세션)에서만 연다
  * 시험 조립(src/__fixtures__/example-assembly.ts)이 이 조각을 그대로 쓰고 원천 표(구현 예 원천 종류를 모두 끼운 것)만 바꾼다(같은 구현 하나, principle:code.one-implementation)
- * @intent principle:meta.layers@4 rule:dna.abstract-first@1 principle:code.one-implementation@1
+ * @intent principle:meta.layers@4 rule:neuron.abstract-first@1 principle:code.one-implementation@1
  */
 import { type Assembly, FILE_SOURCE, type InstalledMetrics, type InstalledPhone, type InstalledSources, SQL_SOURCE } from "../frame";
 import type { AgentAdapter, AgentId, HarnessProbe, HarnessScript, OpenWork } from "../frame";

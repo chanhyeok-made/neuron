@@ -3,7 +3,7 @@
  * 층 표가 하나도 없을 때만(틀만 받은 트리) 보기 문(src/example)으로 간다. 층 표가 있는데 못 읽거나, door 칸이 깨졌거나, 문을 둔 표가 없거나 둘 넘으면 보기 문으로 떨어지지 않고 멈춘다:
  * 조용히 보기 문으로 돌면 그 층의 조직 값·싱크 없이 돌아 고른 것이 소리 없이 버려진다(조정 대화 9bfa0aa64abdf131cf86 차례 7).
  * 문의 길은 그 층 폴더 안의 .ts 파일이다: entry는 기본 내보내기로 입구(CliEntry)를, config는 선언 파일의 문(defineConfig)을 낸다
- * @intent principle:data.fail-loudly@1 principle:meta.layers@4 rule:dna.abstract-first@1 principle:meta.one-source@3
+ * @intent principle:data.fail-loudly@1 principle:meta.layers@4 rule:neuron.abstract-first@1 principle:meta.one-source@3
  */
 import { NEURON_PACKAGE } from "./neuron-package";
 import { PRODUCT } from "./neuron-package";

@@ -3,7 +3,7 @@
  * 멈추면 그 파일만 되돌리고 init이 만든 빈 폴더를 걷는다. 적어 두지 않은 파일(사람·다른 세션이 그사이 둔 것)은 건드리지 않는다.
  * 포트 밖에서 쓰는 것(꾸러미 받기 npm install이 고치는 package.json 등)은 keep으로 먼저 적고, 통째로 만드는 폴더(node_modules)는 whole로 init 전에 없었을 때만 걷는다.
  * 원천에 이미 만든 것은 되돌리지 않는다: 저장소 몫만 되돌린다(조정 대화 fe13082b699a76347238 차례 11 "init이 멈추면 저장소에 쓴 것이 없어요")
- * @intent principle:data.no-loss@2 rule:dna.one-click@3
+ * @intent principle:data.no-loss@2 rule:neuron.one-click@1
  */
 import type { Dirs, Files } from "../ports";
 

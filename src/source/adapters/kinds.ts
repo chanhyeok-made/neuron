@@ -2,7 +2,7 @@
  * 원천 종류 고르기(순수): 깔린 원천 종류 표(InstalledSourceKinds) → 선언의 종류(kind)로 선언 쪽·원천 길·키 묻는 길을 고르는 함수들.
  * 표는 받는다: 어떤 종류를 깔고 kind를 비운 선언을 무엇으로 볼지는 우리 층의 조립 지점(src/our/sources.ts)이 고른다. 이 파일은 어느 종류도 이름으로 부르지 않는다.
  * 표에 없는 종류, 기본 종류가 없는 표에서 kind를 비운 선언은 짐작하지 않고 멈춘다. 새 원천은 조립 지점에 한 줄(그 종류의 구현)을 더한다
- * @intent rule:dna.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
  */
 import type { BoxHome, InstalledSourceKind, InstalledSourceKinds, KeyProbe, ProposalBox, SourceConfig, SourceKind, SourceKinds, SourceWire } from "../../contracts/source";
 import { NEURON_CLI } from "../../contracts/cli-name";

@@ -1,4 +1,4 @@
-/** 의도에서 본 영향 범위와 검사(trace.ts) @intent rule:dna.versions@1 */
+/** 의도에서 본 영향 범위와 검사(trace.ts) @intent rule:neuron.versions@1 */
 import { describe, expect, it } from "vitest";
 import { parseIntents } from "./format";
 import { affected, findings, impact, mentionFindings, movedMap, type Mark } from "./trace";

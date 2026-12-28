@@ -8,7 +8,7 @@
  * 조립은 늦게 받는다(entry.assembly는 함수): 구현의 모듈은 읽히는 때 조직 값을 굳히니, 조직 값을 고르기 전에 읽으면 준 값이 소리 없이 버려진다(0.382.0~0.389.0에 그랬다).
  * 그래서 이 파일과 이 파일이 가져오는 것은 조직 값(contracts/org.ts)을 읽지 않는다: 읽으면 org.ts가 멈춘다(문이 고르기 전에 읽었어요). 문을 연 뒤의 조직 값·제품 표는 orgNow·productsNow로 늦게 읽는다.
  * 조정 전화 대화 db1ba94f22412fb1663d 차례 27·28(걸음 9), 대화 efd9925c32c1a7ef9414 차례 3(문은 이름이 적힌 약속)
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:meta.layers@4 principle:data.fail-loudly@1 principle:code.checked-at-boundary@1 principle:meta.one-source@3
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:meta.layers@4 principle:data.fail-loudly@1 principle:code.checked-at-boundary@1 principle:meta.one-source@3
  */
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -218,7 +218,7 @@ type OrgDraftGiven = { value: OrgDraft; from: string };
  * 초안 조직 값(DNA_ORG에 home 없이 neuron 조직만): 그 neuron 조직에 집을 세우는 home new만 연다. 조직 값 자리에 두지 않아 조직 값을 읽는 모듈(cli.ts)은 돌지 않고,
  * neuron 길은 초안의 neuron 칸으로 짓는다(neuron-access, 조직 값을 고른 명령과 같은 길). 집 원천은 표의 기본 종류에 정본 neuron이 덮인 것: 조직 값 파일의 home에 source를 두지 않는다
  * 부탁: 조정 대화 8fef9ce81b4713b6cd5b 차례 1(회사 neuron 조직 o-72d02a5170ae의 home new가 초안으로 막힘)
- * @intent principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
+ * @intent principle:data.fail-loudly@1 rule:neuron.key-no-fallback@1
  */
 async function runDraft(draft: OrgDraftGiven): Promise<void> {
   const args = process.argv.slice(2);

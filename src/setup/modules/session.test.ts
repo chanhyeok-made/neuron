@@ -1,6 +1,6 @@
 /**
  * 세션 잇기: 선언 검사, 지시 글, 그리고 만든 스크립트를 실제로 돌려 본다(가짜 원천 서버, 의존성 없이 node 하나로)
- * @intent rule:dna.checks-guard@1
+ * @intent rule:neuron.checks-guard@1
  */
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -260,7 +260,7 @@ describe("만든 세션 스크립트", () => {
       silent.close();
     }
   }, 30_000);
-  it("start: 세션 설정이 원천 키 자리를 말하면 그 키로만 부르고, 비었으면 키 없이 보내지 않고 까닭을 넣는다(rule:dna.key-no-fallback)", async () => {
+  it("start: 세션 설정이 원천 키 자리를 말하면 그 키로만 부르고, 비었으면 키 없이 보내지 않고 까닭을 넣는다(rule:neuron.key-no-fallback)", async () => {
     const cfg = JSON.stringify({ project: "svc", keys: { source: "KEY_SVC" } });
     got.length = 0;
     const chosen = await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "repo", DNA_SESSION_CONFIG: cfg, KEY_SVC: "cfg" });

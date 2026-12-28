@@ -94,7 +94,7 @@ export type NeuronConfig = {
    * 예: { "release-bot": { actor: 123456, paths: ["CHANGELOG.md"] } }
    */
   pushers?: PushersDecl;
-  /** 금고 역할: 이 일터의 에이전트가 비밀 값을 써야 할 때 켠다(`neuron requires --tools`가 vault 역할을 낸다). names는 쓸 금고 이름들: 열쇠는 이 이름만 열고, 어떻게 받아 꽂을지는 세션 생성기가 한다. 비밀 원본은 금고 한 곳(rule:dna.secrets-vault) */
+  /** 금고 역할: 이 일터의 에이전트가 비밀 값을 써야 할 때 켠다(`neuron requires --tools`가 vault 역할을 낸다). names는 쓸 금고 이름들: 열쇠는 이 이름만 열고, 어떻게 받아 꽂을지는 세션 생성기가 한다. 비밀 원본은 금고 한 곳(rule:neuron.secrets-vault) */
   vault?: { names: readonly string[] };
   /**
    * 에이전트 허락: 이 저장소에서 에이전트가 묻지 않고 하는 일·하지 않는 일의 원천 데이터베이스(.dna 안). 행 하나가 까닭 하나이고
@@ -131,7 +131,7 @@ export type NeuronConfig = {
   /**
    * 에이전트가 세션마다 읽는 지시 글(check가 크기와 겹침을 본다, domain/context.ts).
    * budget: 에이전트 하나의 상한(글자 수, 기본 DEFAULT_CONTEXT_BUDGET). 기본보다 크게 두려면 why에 까닭을 적는다.
-   * maxListed: 세션마다 이름이 실리는 의도 수의 상한(늘이든 색인 한 줄이든, 기본 ALWAYS_RULES_MAX). 기본보다 크게 두려면 why에 까닭을 적는다(rule:dna.context-size: 넘기려면 선언에 까닭).
+   * maxListed: 세션마다 이름이 실리는 의도 수의 상한(늘이든 색인 한 줄이든, 기본 ALWAYS_RULES_MAX). 기본보다 크게 두려면 why에 까닭을 적는다(rule:neuron.context-size: 넘기려면 선언에 까닭).
    *   전역 원칙이 늘면 모든 저장소의 몫이 함께 줄어서, 저장소가 고치지 않은 PR이 한꺼번에 막힐 수 있다(2026-11-16 한 소비 저장소 101개): 그때 줄이거나 까닭을 적고 올리는 길이 선언에 있어야 한다
    * sessionHooks: neuron이 모르는 훅이 세션을 열 때 넣는 글의 파일(훅 출력 JSON이나 글). neuron이 세운 작업 기록 훅은 적지 않아도 본다.
    * split: 전역 원칙을 지시 글에 전문 대신 색인(굵은 문장 + id)으로 싣는다(기본 켬, v0.32.0부터. false면 전문). 전문은 `npx neuron intent show <id>`로 읽는다(실리는 때가 "늘"인 원칙은 전문). 메타 규칙은 한 줄 칸을 채운 행만 굵은 문장 + 한 줄로, 프로젝트 규칙은 전문이되 실리는 때를 경로·부를 때로 적은 행은 스펙처럼 색인(경로면 규칙 파일)이다
@@ -149,7 +149,7 @@ export type NeuronConfig = {
    * 세션 잇기: 프로젝트 기능(조정 담당·공유 메모리) 없이 따로 연 세션들이 같은 판을 보게 한다. 원천은 intent.source(같은 주소·키)이고,
    * 세션을 열 때 의존성 없는 훅 스크립트가 원천에서 받아 넣는다(새 세션엔 node_modules가 없다).
    * memory: 프로젝트 메모리 문서. doc은 원천 문서 id: 읽고 더하는 길은 원천 길(SourceWire)이 짓는다.
-   *   사실 한 줄씩이고 규칙은 두지 않는다(규칙은 원천 문서에, 메모리엔 id·위치만: rule:dna.source-copy).
+   *   사실 한 줄씩이고 규칙은 두지 않는다(규칙은 원천 문서에, 메모리엔 id·위치만: rule:neuron.source-copy).
    * brief: 지금 하는 일·최근 결과를 원천이 그때 계산해 돌려주는 길(원천 위 길, 답은 원천 길 briefOf가 읽는다). 저장하지 않고 읽을 때마다 계산한다
    * mirror: 에이전트 자기 메모리(하네스가 사람마다 두는 기억)에 쓴 사실을 프로젝트 메모리로 옮기나. "project"(비우면 이것, 지금 길)는 옮기는 훅을 달고, "off"는 달지 않는다.
    *   사람이 여럿인 조직에서는 사람마다 다른 기억이 공용 메모리로 모이지 않게 끈다(설계 bade2e13 걸음 2). memory 안에 두지 않는 까닭: memory의 자리는 프로젝트 DB가 정본이라 선언의 memory가 원천 것으로 바뀐다

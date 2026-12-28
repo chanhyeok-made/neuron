@@ -3,7 +3,7 @@
  * 지금은 한 파일(선언)에 둘이 섞여 있어, 뒤 단계(프로젝트 팩을 원천으로, 세션의 프로젝트 주입)가 이 경계를 기준으로 옮긴다.
  * 칸 표는 선언의 칸마다 꼭 하나의 층을 갖게 매핑 타입으로 묶는다: 선언에 새 칸을 더하고 층을 정하지 않으면 타입 검사에서 멈춘다(기억 대신 검사).
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 3(2026-11-07)
- * @intent rule:dna.seven-layers@2 rule:dna.checks-guard@1 rule:dna.abstract-first@1
+ * @intent rule:neuron.seven-layers@1 rule:neuron.checks-guard@1 rule:neuron.abstract-first@1
  */
 import type { NeuronConfig } from "./config";
 

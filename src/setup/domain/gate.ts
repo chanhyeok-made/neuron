@@ -3,7 +3,7 @@
  * check와 재기(막은 횟수)가 모두 이 결과를 받는다(구성도 문서 14df4ee6 7절 4a).
  * 새 판의 검사가 엄격해지면 그 검사의 지적은 엄격해진 날부터 GRACE_DAYS 동안 알리기만 한다: CI·세션이 늘 최신 판으로 돌아서(0.192.0)
  * 새 판이 나오자마자 쓰는 저장소의 모든 PR이 막히지 않게. 빚은 사실(엄격해진 날·오늘)에서 계산하고 저장하지 않는다(설계 문서 d6f7e995)
- * @intent principle:code.one-implementation@1 rule:dna.checks-guard@1 principle:data.facts-only@3
+ * @intent principle:code.one-implementation@1 rule:neuron.checks-guard@1 principle:data.facts-only@3
  */
 import type { Finding } from "../../contracts/layer";
 import { PRODUCT } from "../../contracts/neuron-package";

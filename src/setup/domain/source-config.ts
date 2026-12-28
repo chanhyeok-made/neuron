@@ -1,9 +1,9 @@
 /**
  * 원천 선언(순수): 선언의 intent.source는 원천 종류(kind) 하나와 그 종류의 설정이다. 틀이 아는 칸은 kind·origin·originEnv·keyEnv(SourceConfig)뿐이고,
  * 나머지 칸은 그 종류의 선언 쪽(SourceKind, 원천 어댑터)만 읽는다. 종류 표(SourceKinds)는 조립 지점이 넘긴다: 이 층은 어떤 종류의 이름·값도 모른다.
- * 표에 없는 종류는 짐작하지 않고 선언을 읽는 때에 멈춘다. 새 원천은 선언 쪽 하나와 어댑터를 더한다(rule:dna.abstract-first, principle:code.one-engine).
+ * 표에 없는 종류는 짐작하지 않고 선언을 읽는 때에 멈춘다. 새 원천은 선언 쪽 하나와 어댑터를 더한다(rule:neuron.abstract-first, principle:code.one-engine).
  * 설계: 원천 저장소를 설정으로 고르기(문서 9611e4f1) 차례 1·7b-2. 사람 허락: 조정 전화 대화 46bb7a577d098631af8f 차례 1
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import type { FieldDef, SourceConfig, SourceKinds, SourceResolved } from "../../contracts/source";
 export type { BoxHome, ProposalBox, SourceConfig, SourceKind, SourceKinds } from "../../contracts/source";

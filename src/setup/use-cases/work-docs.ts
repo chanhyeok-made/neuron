@@ -2,7 +2,7 @@
  * 작업 문서 쓰기(쓰임새): 작업 기록 묶음(프로젝트 DB의 작업 기록 부분, 선언의 worklog.docs) 아래에 부탁 하나마다 문서 하나를 두고, 한 일을 덧붙이고, 지난 문서를 찾는다.
  * 원천 포트(Source의 addDoc·append·read)만 알아 어느 원천이든 같은 길이다. 작업 기록 도구(원천 종류의 workTool)가 없는 원천(파일·SQL)에서 에이전트가 쓰는 길이다:
  * 예전엔 그런 원천에서 작업 문서 자리만 서고 쓸 길이 없어 PR 본문에 남기라고만 했다(대화 eea21ff6cffb11cbcfe2 차례 4의 3), 차례 5에서 공개 전 필수로 정함)
- * @intent rule:dna.worklog-bundle@1 principle:meta.worklog@3 principle:code.ports-adapters@1
+ * @intent rule:neuron.worklog-bundle@1 principle:meta.worklog@3 principle:code.ports-adapters@1
  */
 import type { Source } from "../domain/source-schema";
 

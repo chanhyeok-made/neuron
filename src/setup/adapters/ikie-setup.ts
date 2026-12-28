@@ -3,7 +3,7 @@ import { type AdminView, bodyLine, type Can, jsonOf, type KeyBodies, type KeyGra
  * ikie 원천을 처음 세우는 어댑터(SourceAdmin·KeyBodies의 ikie 구현)와 그 아래 ikie 공개 API(접근 키 Bearer, IkieApi). 비밀은 조립 지점이 넘긴다.
  * ikie의 키 권한 모양(캘린더·공간·문서 권한, 설정 키 안에 드나: key-issue keyOverreach)은 이 파일만 안다: neuron은 부분 이름과 권한(KeyWant)으로만 말한다.
  * 2026-11-18 설계 9611e4f1 4차례: domain/key-shape의 ikie 권한 모양(KeyPerms·KeyShape·IssuerAccess·setupKeyGaps)과 ports의 IkieSetup을 여기로 옮겼다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
  */
 
 /** ikie 칸 하나(PUT /api/v1/docs/{id}/fields) */
@@ -120,7 +120,7 @@ const fullWrite = (p: { items: string; docs: string }) => p.items === "write" &&
 
 /**
  * ikie를 세우는 어댑터(SourceAdmin): 키가 서 있는 모습(GET agent/key), 집은 ikie 공간, 맨 위 문서는 공간 맨 위 문서, 새 키는 설정 키로(키와 공간을 함께)
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1
  */
 export function ikieAdmin(api: IkieApi): SourceAdmin {
   const mint = api.mintKey?.bind(api);

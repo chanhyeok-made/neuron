@@ -1,7 +1,7 @@
 /**
  * 원천 포트(Source) 계약 시험의 본문: 같은 시나리오를 어댑터마다 돌린다. 틀 시험(source.test.ts)이 틀의 어댑터로, 원천 구현의 구현 시험이 그 구현으로 부른다.
  * 새 원천 종류는 자기 시험에서 이 함수를 불러 같은 계약을 지킨다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
  */
 import { describe, expect, it } from "vitest";
 import { isSourceRef, type Source } from "../../../contracts/source";

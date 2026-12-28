@@ -175,11 +175,11 @@ export type PrepareResult = {
 
 /**
  * 세우기(prepare): 세션 자리를 열 때 지시 글처럼 커밋하지 않는 파일을 원천에서 세운다(at: "session"인 고치기만).
- * 이 자리가 세션 프로젝트(세션 설정 project)가 아니면 세우지 않고, 전에 세운 맥락이 남았으면 걷는다(rule:dna.session-project, 지킴 장치는 둔다):
+ * 이 자리가 세션 프로젝트(세션 설정 project)가 아니면 세우지 않고, 전에 세운 맥락이 남았으면 걷는다(rule:neuron.session-project, 지킴 장치는 둔다):
  * 저장소 여럿이 붙은 세션에 두 저장소 지시 글이 모두 실리지 않게(2026-11-07).
  * 원천을 네트워크로 잠깐 못 읽으면 이미 세운 파일은 덜 된 글로 덮지 않고 그대로 두며, 없는 파일만 세운다(분명히 알린다).
  * 키·인증 실패나 모르는 까닭이면(지난 글도 없으면 네트워크도) 그 문서를 원한 모듈만 빼고 다시 세우고, 빠진 몫을 지시 글 맨 앞에 적고 실패한다
- * @intent rule:dna.source-copy@1 rule:dna.session-project@1 principle:data.fail-loudly@1 principle:code.contain-failure@1
+ * @intent rule:neuron.source-copy@1 rule:neuron.session-project@1 principle:data.fail-loudly@1 principle:code.contain-failure@1
  */
 /**
  * 못 읽은 문서(ids)를 wants.docs로 원한 켠 모듈(순수, 설계 문서 a620e34a): prepare는 이 모듈만 빼고 세운다.
@@ -240,7 +240,7 @@ export async function prepareProject(c: NeuronConfig, p: Ports, session: { proje
   const unread = unreadable(facts);
   const cause = Object.values(facts.docCauses ?? {})[0];
   const causeOf = cause ? { cause } : {};
-  // 원천을 못 읽을 때(설계 문서 9c9ab32c 결정, 넓이는 a620e34a): 키·인증 실패나 모르는 까닭이면 지난 글도 쓰지 않고 실패한다(rule:dna.key-no-fallback).
+  // 원천을 못 읽을 때(설계 문서 9c9ab32c 결정, 넓이는 a620e34a): 키·인증 실패나 모르는 까닭이면 지난 글도 쓰지 않고 실패한다(rule:neuron.key-no-fallback).
   // 걷는 것은 그 문서를 원한 모듈의 몫뿐이다(principle:code.contain-failure): 제보함 하나가 404라고 규칙 전부가 꺼지지 않게.
   // 네트워크 실패만 지난번 세운 지시 글을 두고 그렇다고 알린다. 지난 글이 없으면 키 실패와 같다
   // 세울 때 만드는 지시 파일만(사람이 커밋한 CLAUDE.md·AGENTS.md는 건드리지 않는다)

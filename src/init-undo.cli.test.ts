@@ -1,7 +1,7 @@
 /**
  * 문(bin/neuron.mjs)에서 init이 멈출 때: 어디서 멈추든(꾸러미 받기·원천·apply 뒤 명령) 저장소는 init 전 그대로다.
  * 사람이 둔 파일은 글 그대로 돌아오고, init이 만든 파일·폴더·node_modules는 남지 않는다(조정 대화 fe13082b699a76347238 차례 11)
- * @intent principle:data.no-loss@2 rule:dna.one-click@3
+ * @intent principle:data.no-loss@2 rule:neuron.one-click@1
  */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -46,7 +46,7 @@ function place(files: Record<string, string>) {
 
 describe("init이 멈추면 저장소에 쓴 것이 없다", () => {
   // 정본이 neuron인 조직에서 neuron 길(확인표·NEURON_KEY)이 없으면 선언의 원천에 짓지 않고, 저장소에 아무것도 쓰기 전에 그 까닭으로 멈춘다(대화 e2d87d4b7d9755ca36b7 차례 152)
-  // @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
+  // @intent rule:org.source-in-neuron@1 rule:neuron.key-no-fallback@1
   it("정본이 neuron인 조직은 neuron 길이 없으면 원천 키가 있어도 짓지 않고 아무것도 쓰기 전에 멈춘다", () => {
     const p = place({ ".gitignore": "keep\n" });
     const before = snapshot(p.repo);

@@ -1,4 +1,4 @@
-/** 선언 없는 자리의 세운 파일을 저장소의 exclude에 적는다(진짜 git) @intent rule:dna.one-click@3 */
+/** 선언 없는 자리의 세운 파일을 저장소의 exclude에 적는다(진짜 git) @intent rule:neuron.one-click@1 */
 import { execFileSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

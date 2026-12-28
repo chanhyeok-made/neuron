@@ -1,6 +1,6 @@
 /**
  * 도식 "dna 프로젝트와 바인딩"의 시나리오를 판정 층 시험으로(입출력 없이 사실만 넘긴다)
- * @intent rule:dna.session-project@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.session-project@1 principle:data.fail-loudly@1
  */
 import { describe, expect, it } from "vitest";
 import { sessionConfigOf } from "../../contracts/session-config";

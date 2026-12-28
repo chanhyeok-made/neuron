@@ -1,6 +1,6 @@
 /**
  * 원클릭: CI가 읽는 저장소 비밀을 선언에서 읽어 한 번에 넣는다. 값은 표준 입력으로만 넘긴다
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 import { describe, expect, it } from "vitest";
 import { compose } from "../compose";

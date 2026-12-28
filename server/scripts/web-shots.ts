@@ -81,13 +81,13 @@ const items = [
   { id: "principle:meta.one-source", kind: "principle", line: "같은 사실·결정은 한 곳에 두고, 나머지는 가리킨다.", body: { why: "두 곳에 두면 곧 어긋나요.", how: "정본은 한 곳, 나머지는 거기서 만들거나 가리키기만 해요.", layer: "meta" } },
   { id: "principle:meta.fix-at-source", kind: "principle", line: "증상 자리 말고 원인 자리에서 고친다.", body: { why: "덧대면 같은 구멍이 남아요." } },
   { id: "principle:code.server-judges", kind: "principle", line: "정책·규칙 판단은 모두 서버가 한다. 클라이언트는 그리고 입력만 받는다.", body: { applies: "서버, 클라이언트 앱" } },
-  { id: "rule:dna.self-first", kind: "rule", line: "swdid-dna는 자기가 퍼뜨리는 메타 규칙의 첫 사용자예요.", body: { concretizes: ["principle:meta.fix-at-source", "principle:meta.one-source"] } },
+  { id: "rule:neuron.self-first", kind: "rule", line: "swdid-dna는 자기가 퍼뜨리는 메타 규칙의 첫 사용자예요.", body: { concretizes: ["principle:meta.fix-at-source", "principle:meta.one-source"] } },
   { id: "rule:org.reasoning-effort", kind: "rule", line: "깊은 분석이 필요한 경우 외에는 모든 모델의 high 사용을 지양한다", body: { decidedBy: "조정", at: "2026-11-29" } },
   { id: "concept:consumer", kind: "concept", line: "dna를 받아 쓰는 저장소", body: {} },
   { id: "memory:swdid-dna.release-tags", kind: "memory", line: "판 태그는 release 일이 단다. 손으로 달지 않는다.", body: { checked: "PR #593" } },
 ];
 for (const it of items) await d.putItem(me, it, "web-shots");
-await d.putLinks(me, "rule:dna.self-first", [{ name: "concretizes", to: "principle:meta.fix-at-source", rev: null }, { name: "concretizes", to: "principle:meta.one-source", rev: null }, { name: "touches", to: "concept:consumer", rev: 1 }], "web-shots");
+await d.putLinks(me, "rule:neuron.self-first", [{ name: "concretizes", to: "principle:meta.fix-at-source", rev: null }, { name: "concretizes", to: "principle:meta.one-source", rev: null }, { name: "touches", to: "concept:consumer", rev: 1 }], "web-shots");
 // 로그인을 단 서버로 그린다(열쇠 문에 로그인 단추가 함께 나온다). 발급자는 부르지 않는다: 사진은 로그인 문까지만 찍는다
 const noIssuer = async () => { throw new Error("web-shots는 발급자를 부르지 않아요"); };
 const server = httpServer(d, undefined, undefined, login({ clientId: "neuron-web-shots", redirectUri: "http://127.0.0.1/web/auth/callback", secret: "w".repeat(32), jwks: noIssuer, exchange: noIssuer }));
@@ -142,7 +142,7 @@ const PAGES: Page[] = [
   { name: "01-gate", key: null, hash: "" },
   { name: "02-index", key: KEY, hash: "#/index" },
   { name: "03-index-kind", key: KEY, hash: "#/index/principle" },
-  { name: "04-item", key: KEY, hash: "#/item/" + encodeURIComponent("rule:dna.self-first") },
+  { name: "04-item", key: KEY, hash: "#/item/" + encodeURIComponent("rule:neuron.self-first") },
   { name: "05-proposals-empty", key: KEY, hash: "#/proposals" },
   { name: "06-events-empty", key: KEY, hash: "#/events" },
   { name: "07-policy", key: KEY, hash: "#/policy" },

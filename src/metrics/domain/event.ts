@@ -2,7 +2,7 @@
  * 재기 이벤트의 계약(순수). 원천 어댑터(neuron CLI, 에이전트 훅)는 이 모양으로 맞추고, 내보내기 어댑터(재기 싱크)는 이 모양만 받는다.
  * 코드·대화·파일 내용은 담지 않는다: 비공개 저장소의 내용이 바깥 서비스로 나가지 않게, 규칙 id·판·열거값·숫자만 싣는다.
  * 그 가림은 checkEvent 한 곳이 한다(허용한 칸만, 글 칸은 모양 검사를 지난 것만). 훅 스크립트도 같은 함수를 글로 옮겨 쓴다(signal.ts)
- * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 principle:code.ports-adapters@1 principle:code.one-implementation@1
+ * @intent rule:neuron.measure-events@1 rule:neuron.checks-guard@1 principle:code.ports-adapters@1 principle:code.one-implementation@1
  */
 import { HARNESS_ID, type Harness, MOMENTS, TOOL_KINDS, type ToolKind } from "../../contracts/harness";
 import { SAID_FOUND, SAID_REF, SAID_SETTLES } from "../../contracts/said";
@@ -392,7 +392,7 @@ export function checkEvent(e: Readonly<Record<string, unknown>>, S: Shape): stri
     if (ok) continue;
     const want =
       ty.t === "int" ? "0 이상의 정수" : ty.t === "pos" ? "1부터의 정수" : ty.t === "bool" ? "참·거짓" : ty.t === "enum" ? ty.of!.join("·") + " 가운데 하나"
-      : ty.t === "rule" ? "규칙 id(예: rule:dna.merge-own, rule:dna.source-copy)" : ty.t === "list" ? `${ty.what} 목록(${S.maxList}개까지)`
+      : ty.t === "rule" ? "규칙 id(예: rule:neuron.merge-own, rule:neuron.source-copy)" : ty.t === "list" ? `${ty.what} 목록(${S.maxList}개까지)`
       : ty.t === "counts" ? `${ty.keys!.join("·")}마다 0 이상의 정수` : ty.t === "named" ? `이름마다 0 이상의 정수(${ty.max}개까지)` : "정한 모양";
     out.push(`${k}는 ${want}여야 해요: ${show(v)}`);
   }

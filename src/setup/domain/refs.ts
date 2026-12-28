@@ -2,7 +2,7 @@
  * 지시 글이 가리키는 것이 저장소에 있나(순수): 백틱 안의 저장소 경로, `npm run <이름>`, `node|sh|bash|tsx <파일>`.
  * 지시 글은 원천에서 만들어지고 코드는 따로 움직여서, 파일을 옮기거나 지우면 지시 글만 옛 자리를 가리킨 채 남는다(2026-11-05 한 소비 저장소에서 둘 찾음).
  * 확실한 것만 본다: 첫 마디가 이 저장소에 있는 경로만(다른 저장소·기기의 경로는 보지 않는다), 글롭·자리표시(<id>)는 보지 않는다
- * @intent rule:dna.checks-guard@1 rule:dna.fix-generator@1
+ * @intent rule:neuron.checks-guard@1 rule:neuron.fix-generator@1
  */
 
 export type Ref = { kind: "path" | "script" | "file"; ref: string };

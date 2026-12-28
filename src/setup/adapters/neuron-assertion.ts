@@ -1,8 +1,8 @@
 /**
  * 전화망 확인표로 neuron에 드는 길(걸음 2 자리마다): 자리는 서비스 열쇠 없이 자기 번호의 확인표(전화망이 내주는 5분짜리 서명 글, 받는 곳·열쇠 이름은 조립의 전화기 env)를 내고,
- * neuron은 그 번호를 구성원으로 읽는다. 그래서 쓰기 기록(item_changes.by)이 자리마다 남고 자리마다 나눈 권한이 그대로 선다(rule:dna.key-no-fallback).
+ * neuron은 그 번호를 구성원으로 읽는다. 그래서 쓰기 기록(item_changes.by)이 자리마다 남고 자리마다 나눈 권한이 그대로 선다(rule:neuron.key-no-fallback).
  * 받은 표는 기한 30초 전까지 다시 쓰고, 그 뒤 부르면 새로 받는다. 못 받으면 까닭(상태·본문)을 달아 던진다(조용히 다른 열쇠로 가지 않는다)
- * @intent rule:dna.key-no-fallback@1 rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.key-no-fallback@1 rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
 import type { NeuronBearer } from "./neuron-source";
 

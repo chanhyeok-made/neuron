@@ -4,7 +4,7 @@
  * - 명령의 입구(runCli)는 그 조립의 이름(전화기 환경 변수)과 그 입구가 준 조직 값으로 돈다. 준 조직 값(DNA_ORG)이 있으면 그것이 이긴다(0.382.0~0.389.0에는 소리 없이 버려졌다)
  * - 틀 밖의 저장 종류(src/__fixtures__/fake-store-kind.ts)는 문만 가져와 원천 칸 한 줄을 짓고, 틀의 원천 계약 시험을 그대로 통과하며 입구 스크립트에 옮겨 실려 돈다
  * 조정 전화 대화 db1ba94f22412fb1663d 차례 28의 끝난 기준, 대화 76bf7680a066959c2b71 차례 37의 끝난 기준 3
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:meta.layers@4 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:meta.layers@4 principle:data.fail-loudly@1
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";

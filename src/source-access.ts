@@ -60,7 +60,7 @@ function forgetting<T extends object>(port: T): T {
  * 원천 정본 neuron(문(cli)이 명령마다 한 번 정한다, app.neuronPrimaryFor가 짓는다): 정하면 원천 포트의 읽기·쓰기, 프로젝트 DB의 부분 쓰기, 쓸 수 있나·공간·남은 날이 모두 neuron 길이고
  * 선언의 원천을 짓지 않는다(원천 키가 없어도 돈다). 키 자신을 말하는 사실(whoami·keyName)만 neuron에 답이 없어, 그 원천 키가 있을 때 부를 때만 선언의 원천에 묻는다.
  * 정하지 않으면 선언의 원천에 읽고 쓴다(확인표가 없는 문)
- * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
+ * @intent rule:org.source-in-neuron@1 rule:neuron.key-no-fallback@1
  */
 export type SourcePrimary = {
   readonly source: Source & SourceKeyInfo;
@@ -77,7 +77,7 @@ export const useSourcePrimary = (p: SourcePrimary | null) => { primary = p; bloc
 /**
  * 원천 정본이 neuron인데 이 문에 neuron 길(확인표·NEURON_KEY)이 없을 때 그 까닭(문(cli)이 명령마다 한 번 정한다): 정하면 선언의 원천으로 돌아가지 않고
  * 원천에 닿는 모든 길(sourceFor·사본·프로젝트 DB·짓기·처음 들이기)이 없다고 답한다. 부르는 쪽은 키가 없을 때처럼 멈추고 이 까닭을 말한다(noKeySay)
- * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1 principle:data.fail-loudly@1
+ * @intent rule:org.source-in-neuron@1 rule:neuron.key-no-fallback@1 principle:data.fail-loudly@1
  */
 let blocked: { why: string; of: (s: DocSourceConfig) => boolean } | null = null;
 /** of: 막는 원천(이 조직의 선언의 원천). 다른 원천(새 조직을 세울 때 준 원천 등)은 막지 않는다. 비우면 모든 원천 */
@@ -106,7 +106,7 @@ function keyedPrimary(p: SourcePrimary, s: DocSourceConfig, env: Env): Source & 
 /**
  * 원천 하나(원천 포트와 키 정보): 키는 sourceKeyOf, 주소는 sourceOriginOf, 어댑터는 선언의 종류로 조립의 원천 표(assembly().sources)에서 고른다.
  * 원천 읽기·쓰기·제보함이 모두 이것에서 나온다(원천 어댑터를 고르는 곳은 표 한 곳). 키가 없으면 null
- * @intent rule:dna.abstract-first@1 principle:code.one-engine@1
+ * @intent rule:neuron.abstract-first@1 principle:code.one-engine@1
  */
 export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & SourceKeyInfo; origin: string; key: string } | null {
   if (primary) return { source: forgetting(keyedPrimary(primary, s, env)), origin: primary.origin, key: primary.scope };
@@ -119,7 +119,7 @@ export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & Sour
 
 /**
  * 선언의 원천 그대로(neuron 원천 길 감싸개를 씌우지 않는다, 같은 키·같은 사본 층): neuron에 아직 없는 문서를 처음 들일 때만 쓴다(render sync).
- * 다른 권한이 아니라 선언의 키 그대로다(rule:dna.key-no-fallback). 키가 없으면 null
+ * 다른 권한이 아니라 선언의 키 그대로다(rule:neuron.key-no-fallback). 키가 없으면 null
  */
 export function declaredDocsFor(s: DocSourceConfig, env: Env) {
   if (sourceBlocked(s)) return null;
@@ -138,7 +138,7 @@ export function declaredStoreFor(s: DocSourceConfig, home: string, env: Env): So
 
 /**
  * 원천 읽기(feedback list·세우기·프로젝트 목록이 모두 이 길): 키는 sourceKeyOf. 사본을 정했으면 원천 주소와 키마다 가른 자리의 사본 층을 지난다
- * (키가 다르면 사본도 다르다: 한 키로 읽은 것을 다른 키가 받지 않는다, rule:dna.key-no-fallback). 띄운 쪽이 그 키에 시도를 넘어 같은 이름을 주었으면 그 이름으로 가른다(contracts/key-ids)
+ * (키가 다르면 사본도 다르다: 한 키로 읽은 것을 다른 키가 받지 않는다, rule:neuron.key-no-fallback). 띄운 쪽이 그 키에 시도를 넘어 같은 이름을 주었으면 그 이름으로 가른다(contracts/key-ids)
  */
 export function sourceDocsFor(s: DocSourceConfig, env: Env) {
   const at = sourceFor(s, env);

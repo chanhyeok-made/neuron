@@ -1,7 +1,7 @@
 /**
  * 원천 길(SourceWire) 시험(ikie 구현): ikie 길은 옛 글자 그대로의 요청(길·몸)을 짓고, 답 모양이 다르면 짐작하지 않는다.
  * 입구 스크립트(session.mjs·agent.mjs)는 원천 길을 실어 쓰고 ikie 길을 스스로 적지 않는다(실은 원천 길·키 묻는 길과 선언한 메모리 읽기 길만 남는다)
- * @intent principle:code.one-implementation@1 rule:dna.abstract-first@1 principle:data.fail-loudly@1
+ * @intent principle:code.one-implementation@1 rule:neuron.abstract-first@1 principle:data.fail-loudly@1
  */
 import { describe, expect, it } from "vitest";
 import type { NeuronConfig } from "../../setup/domain/config";

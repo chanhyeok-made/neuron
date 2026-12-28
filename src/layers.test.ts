@@ -82,7 +82,7 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   // 틀의 문 가운데 tools 꾸러미 몫(source/frame.ts): 원천 계약(core 몫의 문)·HTTP 받침·제보 받는 함을 다시 낸다
   "source/frame": { may: ["contracts", "source/adapters", "feedback/ports", "feedback/adapters"] },
   "feedback/index": { may: ["contracts", "feedback/ports", "feedback/use-cases"] },
-  // 세션 판정 층(session/domain): 순수하고 어떤 어댑터도 가져오지 않는다(rule:dna.abstract-first의 import 방향 한 줄)
+  // 세션 판정 층(session/domain): 순수하고 어떤 어댑터도 가져오지 않는다(rule:neuron.abstract-first의 import 방향 한 줄)
   "session/domain": { may: ["session/domain", "contracts"] },
   // 스스로 시험: 판정은 순수, 쓰임새는 포트만, 자리 어댑터만 바깥(프로세스·파일)을 부르고 하네스 이름은 표(contracts의 HarnessProbe)로만 받는다
   "selftest/domain": { may: ["selftest/domain", "contracts"] },

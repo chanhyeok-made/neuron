@@ -2,7 +2,7 @@
  * 원천 포트(Source)를 ikie 공개 API로(HTTP, fetch): 문서 읽기(키 문서 읽기 길과 행을 한 번에 받는 길)와 행·칸·문서 쓰기. ikie의 길·답 모양·칸 입력은 이 어댑터만 안다.
  * 비밀은 조립 지점이 넘긴다(여기서 환경 변수를 읽지 않는다). 옛 세 어댑터(httpDocSource·httpSourceWrites·httpFeedbackInbox)의 HTTP를 하나로 모았고, 그 이름들은 이것의 보기다
  * 쓰기 요청(행 넣기·칸 값·제목·글·칸 더하기)은 ikie 원천 길(ikie-wire)로 짓는다: 입구 스크립트가 옮겨 싣는 것과 같은 함수다. 덧붙이기도 같은 길이고, 문서 만들기만 여기서 짓는다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:code.one-engine@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:code.one-engine@1
  */
 import { blockedSay, causeOf, CONCURRENCY, type DocField, type DocRow, type DocValue, type FieldDef, getRetry, jsonOf, limiter, type ReadFailure, type Result, ROWS_PAGE, type Source } from "../frame";
 import { ikieAddCall, ikieAddedOf, ikieAddFieldsCall, ikieSetCall, ikieSetTextCall, ikieAppendCall, type IkieCall } from "./ikie-wire";

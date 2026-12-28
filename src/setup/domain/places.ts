@@ -2,7 +2,7 @@
  * 사본 자리(순수): 금고에 원본이 있는 비밀을 어느 자리에 어떤 이름으로 두나, 그 자리가 어느 바깥에 닿아야 하나를 선언에서 계산한다.
  * 원클릭 차례는 네 층으로 나뉜다: 사람만 하는 허락 → 금고 원본 → 사본 자리(CI 비밀·Claude 클라우드·Codex 클라우드·사람 기기) → 에이전트 어댑터(훅을 어느 층에 두나, hoist).
  * 무엇이 필요한지는 기능마다 requires(domain/requirement)가 정하고, 이 파일은 클라우드 환경의 칸으로 옮기는 어댑터다: README·점검표·세우는 에이전트가 목록을 손으로 옮겨 적지 않고 `dna env`로 이 계산을 읽는다(2026-11-06 결정: 층과 추상을 나눠 분류한다)
- * @intent rule:dna.one-click@3 rule:dna.source-copy@1
+ * @intent rule:neuron.one-click@1 rule:neuron.source-copy@1
  */
 import { ORG } from "../../contracts/org";
 import { NEURON_CLI } from "../../contracts/cli";

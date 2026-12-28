@@ -1,11 +1,11 @@
-/** 검사 문 하나: 받은 지적을 같은 차례로 오늘로 거르고(엄격해진 검사는 유예 동안 알림), 오류가 있으면 막는다 @intent principle:code.one-implementation@1 rule:dna.checks-guard@1 principle:data.facts-only@3 */
+/** 검사 문 하나: 받은 지적을 같은 차례로 오늘로 거르고(엄격해진 검사는 유예 동안 알림), 오류가 있으면 막는다 @intent principle:code.one-implementation@1 rule:neuron.checks-guard@1 principle:data.facts-only@3 */
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../../contracts/layer";
 import { verdictFindings } from "../../selftest/domain/judge";
 import { GRACE_DAYS, STRICTER, blocksFrom, gate, stricterSince } from "./gate";
 import { needFindings } from "./module";
 
-const big: Finding = { layer: "context", level: "error", rule: "rule:dna.context-size", say: "지시 글이 길어요", key: "context.size:claude", value: 90 };
+const big: Finding = { layer: "context", level: "error", rule: "rule:neuron.context-size", say: "지시 글이 길어요", key: "context.size:claude", value: 90 };
 const note: Finding = { layer: "parts", level: "note", say: "제보함이 없어요" };
 const table = { "context.": "2026-11-01", "context.size:": "2026-11-03" };
 

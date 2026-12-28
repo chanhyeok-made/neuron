@@ -1,4 +1,4 @@
-/** @intent principle:data.fail-loudly@1 rule:dna.key-no-fallback@1 */
+/** @intent principle:data.fail-loudly@1 rule:neuron.key-no-fallback@1 */
 import { describe, expect, it } from "vitest";
 import type { ProjectRecord, ProjectStore } from "../../contracts/project";
 import type { SeenDoc } from "../domain/shared-rules";

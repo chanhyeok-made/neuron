@@ -128,7 +128,7 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
     expect([plain.status, hook.status, context.includes("neuron 시작 훅(prepare)"), context.includes("원천 키(keys.source)가 없어"), hook.stderr.includes("원천 키(keys.source)가 없어")]).toEqual([1, 0, true, true, true]);
   }, 120_000);
   // 정본이 neuron인 조직에서 확인표도 NEURON_KEY도 없으면 원천 키를 찾지 않고 neuron 길이 없다는 까닭으로 멈춘다(선언의 원천으로 돌아가지 않는다, 대화 e2d87d4b7d9755ca36b7 차례 152)
-  // @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
+  // @intent rule:org.source-in-neuron@1 rule:neuron.key-no-fallback@1
   it("정본이 neuron인 조직은 neuron 길이 없으면 원천 키를 찾지 않고 그 까닭을 시작 글로 싣는다", () => {
     const { place, env } = bare();
     const plain = spawnSync(process.execPath, [BIN, "prepare"], { cwd: place, encoding: "utf8", env: { ...env, EXAMPLE_ORG_PLAIN: "" } });
@@ -154,7 +154,7 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
 /**
  * 세울 때 미리 받기(키 자신·바깥 글)는 이 실행이 정한 원천 키로만 묻는다: 정하기 전의 실행 환경에 있는 다른 키(저장소 키)로 키 자신을 묻거나 그 답을 그 키의 사본에 두지 않는다.
  * 2026-11-26 0.454.0이 세션 설정의 키를 정하기 전에 실행 환경의 키로 GET agent/key를 띄웠다(판정 전화 대화 6830421d728ad01276b7)
- * @intent rule:dna.key-no-fallback@1
+ * @intent rule:neuron.key-no-fallback@1
  */
 describe("미리 받기는 정한 키로만", () => {
   const place = async (answer: (key: string | undefined, url: string) => { status: number; body: unknown }) => {

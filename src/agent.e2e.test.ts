@@ -2,7 +2,7 @@
  * 처음부터 끝까지(에이전트 입구): 빈 저장소에 neuron으로 세우고, node만으로(node_modules 없이) 만든 파일을 실제로 돌려 의도한 고리 전체를 본다.
  * 세우기 → 세션 시작(노출) → 규칙 글이 실림 → 전문 읽기(show, 연 때) → 샌 규칙 적기(leak) → 돌아보기(review) → 턴 끝.
  * 그리고 지시 글·훅이 부르는 명령이 모두 실제로 있는지(없는 명령을 부르라고 적지 않는지) 본다
- * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1 rule:dna.measure-events@1 rule:dna.nodes@1
+ * @intent rule:neuron.checks-guard@1 principle:code.one-implementation@1 rule:neuron.measure-events@1 rule:neuron.nodes@1
  */
 import { FLOOR_COMMAND } from "./setup/modules/floor";
 import { spawn, spawnSync } from "node:child_process";
@@ -1201,7 +1201,7 @@ process.exit(2);
     }
   });
 
-  it("세션의 프로젝트(rule:dna.session-project): 정한 프로젝트가 없으면 예전 그대로, 정하면 남의 자리 고치기를 막고, 첫 일이 확정한 뒤엔 바꾸지 못한다", async () => {
+  it("세션의 프로젝트(rule:neuron.session-project): 정한 프로젝트가 없으면 예전 그대로, 정하면 남의 자리 고치기를 막고, 첫 일이 확정한 뒤엔 바꾸지 못한다", async () => {
     const r = await repoOf(null, {}, { guards: false });
     expect(r.fs.all[".claude/settings.local.json"]).toContain(`${AGENT_FILE} place`);
     expect(r.fs.all[".claude/settings.local.json"]).toContain(`Bash(node ${AGENT_FILE} use:*)`);
@@ -1429,7 +1429,7 @@ process.exit(2);
     } finally { server.close(); neuron.close(); }
   });
 
-  it("끝낼 때와 열 때(rule:dna.session-project): 남의 세션이 이 자리에 새로 바꾼 것이 남으면 한 번 막고, 이 자리의 세션이면 받은 작업 요청을 싣는다", async () => {
+  it("끝낼 때와 열 때(rule:neuron.session-project): 남의 세션이 이 자리에 새로 바꾼 것이 남으면 한 번 막고, 이 자리의 세션이면 받은 작업 요청을 싣는다", async () => {
     const INBOX = "9148730e-fd74-4b9e-9cb5-ba83d6d55969";
     const asked: string[] = [];
     const server = createServer((q, res) => { asked.push(decodeURIComponent(String(q.url))); res.end(JSON.stringify({ rows: [{ id: "r1", title: "칸 하나 더해 줘요" }] })); });

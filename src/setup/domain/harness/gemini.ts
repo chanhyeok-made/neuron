@@ -18,7 +18,7 @@
  * - 시작 글은 SessionStart가 바로 싣는다(Grok과 달리 시작 글 파일이 없다).
  * 못 본 것: 로그인한 진짜 모델로 돈 세션(가짜 API로만 돌렸다), 대화형(-p 없이)에서 시작 글이 첫 차례로 실리는 것(문서로만), AfterTool의 additionalContext(문서로만), 로그인 상태를 읽는 명령(없다: requires는 판만 본다).
  * 부탁: 조정 2026-11-29 대화 2ce71384fd36704762c8, 손 모양은 lattice와 대화 0a2c783d25a656b460b4
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
+ * @intent principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
  */
 import { DISPATCH_TIMEOUT, factsOfClaudeShape, HARNESS_ENV, type HarnessRuntime, type HarnessScript, type HookShape, inputOfClaudeShape, outputOfClaudeShape, PLACE_DIR, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
 import { PRODUCT } from "../../../frame";

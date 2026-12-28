@@ -3,7 +3,7 @@
  * 상태는 세션이 아니라 원천에 있다: 세션을 열 때 훅이 프로젝트 메모리와 지금 판(하는 일·최근 결과)을 원천에서 받아 넣고,
  * 다음 세션이 다시 물어야 할 사실은 그 자리에서 메모리에 한 줄 더한다. neuron은 원천이 무엇인지 모른다: 주소·길·키 이름만 선언에서 읽는다.
  * 훅 스크립트는 의존성 없이 돈다(새 세션엔 node_modules가 없다). 넣는 글은 상한(SESSION_MAX)까지라 check가 지시 글 크기에 그만큼 센다
- * @intent rule:dna.source-copy@1 rule:dna.context-size@1 principle:data.facts-only@3 principle:data.fail-loudly@1
+ * @intent rule:neuron.source-copy@1 rule:neuron.context-size@1 principle:data.facts-only@3 principle:data.fail-loudly@1
  */
 import { assembly, sources } from "../../assembly";
 import { isSourceRef } from "../../contracts/source";
@@ -56,7 +56,7 @@ const PATH = /^\/\S*$/;
 /**
  * 메모리 원천 검사: 데이터베이스여야 하고(원천 모양 하나), 칸이 명세와 맞고, 색인이 상한 안이어야 한다. 순수.
  * 2026-11-02 메모리만 문서로 만들어졌고 다음 날 원천을 데이터베이스로 옮길 때 빠졌는데 아무 검사도 몰랐다(2026-11-06 결정: 틀어지면 바로 알 수 있어야 한다)
- * @intent rule:dna.checks-guard@1 rule:dna.context-size@1
+ * @intent rule:neuron.checks-guard@1 rule:neuron.context-size@1
  */
 export function memoryNeeds(doc: string, f: Facts): Need[] {
   const d = f.docs?.[doc];
@@ -161,7 +161,7 @@ ${harnessTableRuntime(assembly().harnesses.scripts)}
 const { readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
 // 키 없이 도는 원천(keyEnv·keyFile이 null)은 키를 찾지 않는다
 const fileKey = () => { if (!C.keyFile) return undefined; try { return readFileSync(deviceHomeOf(env, homedir()) + "/" + C.keyFile, "utf8"); } catch { return undefined; } };
-// 세션 설정이 이 프로젝트의 원천 키 자리를 말했으면 그것만 본다: 비었으면 키 없이 보내지 않는다(네트워크 시크릿이 다른 키를 붙이면 우회가 된다, rule:dna.key-no-fallback)
+// 세션 설정이 이 프로젝트의 원천 키 자리를 말했으면 그것만 본다: 비었으면 키 없이 보내지 않는다(네트워크 시크릿이 다른 키를 붙이면 우회가 된다, rule:neuron.key-no-fallback)
 // 이 훅을 부른 하네스의 번역 하나(아래는 어느 모양인지 모른다)
 const H = runtimeOf(harnessOf(env[C.harnessEnv], (() => { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" ? r.config.harness : undefined; })(), Object.keys(HARNESS_TABLE)), HARNESS_TABLE);
 ${HOOK_WAIT_RUNTIME}
@@ -410,7 +410,7 @@ async function ledger(line) {
   if (!p) return;
   try { const { appendFileSync } = await import("node:fs"); appendFileSync(p, JSON.stringify(line) + "\\n"); } catch {}
 }
-// 세션의 프로젝트(rule:dna.session-project): 정해졌고 이 자리가 그 프로젝트가 아니면 이 자리의 메모리·알림을 싣지 않는다(판정은 순수 층 loadsHere).
+// 세션의 프로젝트(rule:neuron.session-project): 정해졌고 이 자리가 그 프로젝트가 아니면 이 자리의 메모리·알림을 싣지 않는다(판정은 순수 층 loadsHere).
 // 주입자는 에이전트 입구와 같다: 환경 선언(projectEnv)과 세션 상태(use가 확정, 기기 임시 폴더). 세션 id는 훅 입력에서 읽고, 손으로 부르면(터미널) 읽지 않는다
 async function hookInput() {
   const stdin = globalThis['process'].stdin;
@@ -433,7 +433,7 @@ async function sessionOwnsHere(given) {
   const place = { root: f.root || globalThis['process'].cwd(), project: C.project };
   return loadsHere(state, pickProject(injectedCandidates({ config: configNow(), project: env[C.projectEnv] }, state, input.cwd, [place])), C.project);
 }
-const notOwner = (cmd) => "이 세션은 " + C.project + "가 아닌 프로젝트의 일을 해요: " + C.project + " 메모리엔 쓰지 않아요(rule:dna.session-project). 세션 프로젝트 자리에서 " + cmd + "해요";
+const notOwner = (cmd) => "이 세션은 " + C.project + "가 아닌 프로젝트의 일을 해요: " + C.project + " 메모리엔 쓰지 않아요(rule:neuron.session-project). 세션 프로젝트 자리에서 " + cmd + "해요";
 /**
  * 시작 글의 부분 하나(메모리·제안함·판·키·${PRODUCT} 판)가 던져도 그 부분만 빠지고 나머지는 싣는다: 빠진 부분은 무엇이 멈췄는지 한 줄로 밝힌다.
  * 먼저 띄운 확인(키·제보함·판)도 바로 받아 두어(settled) 늦게 기다려도 처리 안 된 거절로 훅이 죽지 않는다.
@@ -553,7 +553,7 @@ async function remember(args, quiet, session = sessionIdOf(env, HARNESS_TABLE)) 
   if (!line) fail("더할 한 줄을 줘요: node ${SESSION_FILE} remember [--replaces <행 id>] \\"<한 줄>\\"");
   if (line.length > REMEMBER_MAX) fail("한 줄은 " + REMEMBER_MAX + "자까지예요(지금 " + line.length + "자). 긴 글은 원천 문서로 두고 메모리엔 id·위치만 적어요");
   if (!C.memory) fail("선언에 session.memory가 없어요");
-  // 남의 자리 메모리에는 쓰지 않는다(rule:dna.session-project): 옮기기(quiet)는 부른 쪽이 이미 문을 지났다
+  // 남의 자리 메모리에는 쓰지 않는다(rule:neuron.session-project): 옮기기(quiet)는 부른 쪽이 이미 문을 지났다
   if (!quiet && !(await sessionOwnsHere())) fail(notOwner("remember"));
   const m = await memoryNow();
   if (m.error) fail("메모리를 읽지 못했어요(" + why(m.error) + ")");

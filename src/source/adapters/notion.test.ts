@@ -3,7 +3,7 @@
  * 가짜는 목록을 3개씩만 줘(진짜는 100개) 넘기기 길도 탄다. 잠금(덧붙인 줄의 차례)·고유 칸 겹침을 읽을 때 알아채기·오래된 잠금 걷기·공유 안 된 쪽도 본다.
  * 진짜 Notion에 대는 걸음(새 집·init·check·prepare·boot)은 작업 문서 5f330787에 남긴다. 동시 쓰기 재기는 NEURON_NOTION_LIVE_PAGE(쪽 id)·NEURON_NOTION_KEY를 줄 때만
  * 진짜 Notion에 붙어 돈다(그 쪽 아래에 재기 문서가 남는다). 주지 않으면 바깥에 닿지 않는다
- * @intent rule:dna.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1 principle:data.no-loss@2
+ * @intent rule:neuron.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";

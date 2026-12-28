@@ -230,7 +230,7 @@ export const NO_FALLBACK = "커넥터·다른 키·다른 기기(금고의 키, 
 /**
  * 원천 종류 표를 틀에 넘기는 조립 지점(7b-2): 틀(setup/domain·modules·use-cases)은 종류의 이름·값을 모르고, 문(cli)은 이것들만 부른다.
  * 선언 읽기(declarationOf), 집 원천(HOME_SOURCE), 데이터로 받은 선언의 믿을 값(declaredTrust), 키 이름·키 파일, 원천 이름(알림 글), 설정 키 환경 변수
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1
  */
 export const declarationOf = (c: NeuronDeclaration | NeuronConfig): NeuronConfig => declarationWith(c, sources().SOURCE_KINDS);
 /** neuron 집이 선 원천(조직 값 home.source, 비우면 표의 default 종류의 지금 값): 새 프로젝트와 `dna home new`가 이 원천에 서고, 선언이 원천을 적지 않은 자리도 이것을 읽는다 */

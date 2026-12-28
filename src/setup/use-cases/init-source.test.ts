@@ -1,7 +1,7 @@
 /**
  * init이 원천에 세우다 멈춘 뒤 다시 돌려도 키·공간·홈·목록 행·부분이 하나씩인가(조정 대화 fe13082b699a76347238 차례 17).
  * 원천 포트를 부르는 자리마다(읽기도) 한 번씩 멈춰 보고, 같은 기기 자취로 다시 돌려 원천에 남은 것을 센다. 원천은 메모리 안 어댑터
- * @intent rule:dna.one-click@3 principle:data.no-loss@2 principle:data.fail-loudly@1
+ * @intent rule:neuron.one-click@1 principle:data.no-loss@2 principle:data.fail-loudly@1
  */
 import { describe, expect, it } from "vitest";
 import { ORG } from "../../contracts/org";

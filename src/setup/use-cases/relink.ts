@@ -2,7 +2,7 @@
  * 끊긴 부분 되잇기(유스케이스, project relink): 위 문서(parent)를 잃어 프로젝트 DB(.dna)의 행으로 보이지 않는 옛 부분의 머리를 다시 그 아래에 건다.
  * 0.641.0부터 들이기가 위를 지운 머리는 지금 막혀 있지만(render-sync keptParent), 이미 지워진 머리는 되읽을 선언의 원천이 없어 스스로 돌아오지 않는다:
  * 소비 저장소 둘이 부분 0개로 읽혀 규칙 없이 돌았다(2026-12-27, 대화 74130db9e12bca7221cd). 그 자리에서 project fill을 돌리면 빈 부분이 새로 생겨 옛 문서가 가려진다.
- * 후보는 알리기만 하고(같은 제목의 옛 사본일 수 있다) 잇는 문서는 부르는 쪽이 id로 고른다. 쓰기는 그 자리 주인의 권한으로만 된다(rule:dna.key-no-fallback)
+ * 후보는 알리기만 하고(같은 제목의 옛 사본일 수 있다) 잇는 문서는 부르는 쪽이 id로 고른다. 쓰기는 그 자리 주인의 권한으로만 된다(rule:neuron.key-no-fallback)
  * @intent principle:data.no-loss@2 principle:data.fail-loudly@1
  */
 import { NEURON_CLI } from "../../contracts/cli";

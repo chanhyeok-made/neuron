@@ -14,7 +14,7 @@ import { makeHome, UNSET_TOPICS } from "./home-new";
  * - 레지스트리: 받은 폴더(DNA_PACKAGE_DIR)로 돌면 조직 값에 넣지 않고(그 폴더를 쓴다), 범위 있는 꾸러미(npx @<범위>/<제품>)로 돌면 공개 npm을 넣는다:
  *   넣지 않으면 세운 자리의 실행기가 DNA_PACKAGE_DIR을 달라고 멈춘다(2026-12-07 npx로 세운 자리에서 확인).
  * 처음 쓰는 사람의 걸음이 길었다(조정 대화 b2c5c85992df56668426 차례 1): 받기·설치·집·조직 값 손으로·init을 따로 했다.
- * @intent rule:dna.one-click@3 principle:data.fail-loudly@1
+ * @intent rule:neuron.one-click@1 principle:data.fail-loudly@1
  */
 export type StartArgs = { readonly name: string | undefined; readonly json: boolean; readonly notion: string | undefined; readonly at: string | undefined };
 

@@ -5,7 +5,7 @@
  * 문과 문이 (값으로) 가져오는 파일은 조직 값(contracts/org.ts)에 닿지 않는다: 닿으면 문이 고르기 전에 읽혀 org.ts가 멈춘다. 늦게 읽는 import()는 세지 않는다.
  * 조정 전화 대화 efd9925c32c1a7ef9414 차례 3(문은 이름이 적힌 약속, 가짜 조립도 문으로만)
  * @guards src/frame.ts docs/frame-door.md src/__fixtures__
- * @intent rule:dna.abstract-first@1 principle:meta.one-source@3 principle:meta.check-over-memory@2 principle:code.decisive-checks@1 principle:meta.versioned@2
+ * @intent rule:neuron.abstract-first@1 principle:meta.one-source@3 principle:meta.check-over-memory@2 principle:code.decisive-checks@1 principle:meta.versioned@2
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";

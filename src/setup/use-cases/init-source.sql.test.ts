@@ -1,7 +1,7 @@
 /**
  * SQL 원천(Hrana 위의 SQLite, 사람이 준 DB 토큰 하나)으로 init이 세우다 멈춘 뒤 다시 돌려도 공간·홈·목록 행·부분이 하나씩인가(파일 원천 시험 init-source.file.test.ts와 같은 꼴).
  * SQL 원천은 neuron이 키를 만들지 않고(설정 키 없음) "이 키가 만든 공간"을 알려 주지 않아, 공간도 자취로 이어 받아야 하나다. 창구는 시험용 Hrana(__fixtures__/hrana)
- * @intent rule:dna.one-click@3 principle:data.no-loss@2 principle:data.fail-loudly@1
+ * @intent rule:neuron.one-click@1 principle:data.no-loss@2 principle:data.fail-loudly@1
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

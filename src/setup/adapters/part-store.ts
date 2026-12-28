@@ -2,7 +2,7 @@
  * 프로젝트 DB 포트(SourceStore)를 원천 종류와 상관없이 하나로(7c, 설계 9611e4f1): 프로젝트 DB는 집의 .dna 데이터베이스(칸: 종류·이름)이고, 부분 하나가 그 행이면서 그 자체로 데이터베이스다(행 하나가 하위 페이지).
  * 프로젝트 id는 .dna의 자리다. 읽기는 원천 읽기 포트(DocSource), 만들기·칸·행 쓰기는 부분 쓰기 포트(PartWrites)이고, 원천 종류마다 PartWrites 어댑터 하나만 둔다.
  * 2026-11-19에 기본 원천 어댑터에서 옮겼다: 칸 이름·선택지는 neuron 말이고 원천 말이 아니다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:code.one-implementation@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:code.one-implementation@1
  */
 // 순수 칸 모양은 계약(contracts/source)에서 바로 읽는다: domain/source-schema는 조직 값(부분 표)을 읽어, 틀의 문(src/frame.ts)이 이 파일을 내면 문이 조직 값을 고르기 전에 읽게 된다
 import { seedFields, type FieldDef, type FoundPart, type Grant, type PartId, type PartSchema, type Result, type RowsAre, type SourceStore } from "../../contracts/source";

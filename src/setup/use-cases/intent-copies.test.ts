@@ -26,7 +26,7 @@ describe("사본의 표시", () => {
   it("사본에 실린 dna의 @intent는 없는 의도로 막지 않고, 이 저장소 코드의 같은 표시는 막는다", () => {
     const files = filesOf({
       [`apps/web/vendor/dna/${COPY_LIST}`]: list,
-      "apps/web/vendor/dna/contracts/fields.ts": `/** ${AT} rule:dna.source-copy@1 */\nexport const x = 1;\n`,
+      "apps/web/vendor/dna/contracts/fields.ts": `/** ${AT} rule:neuron.source-copy@1 */\nexport const x = 1;\n`,
       "apps/web/own.ts": `/** ${AT} rule:mine.nope@1 */\nexport const y = 1;\n`,
     });
     const r = checkIntents(c, files);

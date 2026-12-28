@@ -1,7 +1,7 @@
 /**
  * 원천 데이터베이스의 내용 품질(순수): 모양(칸·id·판)은 rows.ts·lint.ts가 보고, 여기는 원칙 위반을 정확히 가를 수 있는 것만 본다.
  * 숫자를 지어낸 상한(긴 행), 원칙이 아닌 정리(빈 칸·같은 층 여럿), 글을 어림으로 읽는 검사는 두지 않는다(2026-11-03·2026-11-05 결정: 판정이 딱 갈리는 검사만 두고, 애매한 검사를 덧바르지 않는다)
- * @intent rule:dna.nodes@1 rule:dna.checks-guard@1
+ * @intent rule:neuron.nodes@1 rule:neuron.checks-guard@1
  */
 import { PARENT_RELATIONS } from "./vocabulary";
 

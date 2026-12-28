@@ -2,7 +2,7 @@
  * 제안함 포트(Proposals) 계약 시험: 같은 시나리오(__fixtures__/proposals-contract)를 어댑터마다 돌린다(메모리 안, 부분 제안함). 원천 구현은 자기 구현 시험에서 같은 계약을 부른다.
  * 부분 제안함(원천 포트 위)은 메모리 원천 위에서 돈다.
  * 제안함 모습(어느 쪽인가, 키가 권한을 받는 자리)은 종류의 줄이 가르고, 이식한 저장소 키(제안함 읽기·넣기)로 부분 제안함에 내고 끝내지는 못한다
- * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 rule:dna.abstract-first@1 principle:data.fail-loudly@1
+ * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 rule:neuron.abstract-first@1 principle:data.fail-loudly@1
  */
 import { describe, expect, it } from "vitest";
 import { memoryProposals } from "./memory-source";

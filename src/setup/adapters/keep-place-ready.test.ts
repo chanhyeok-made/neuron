@@ -16,7 +16,7 @@ function place(files: Record<string, string>): string {
   return dir;
 }
 
-// @intent rule:dna.abstract-first@1
+// @intent rule:neuron.abstract-first@1
 describe("keepPlaceReadyAt", () => {
   it("표시가 있는 입구면 yes, 표시 없는 옛 입구·입구 없음은 unknown", () => {
     expect(keepPlaceReadyAt(place({ ".neuron/agent.mjs": MARKED }))).toBe("yes");

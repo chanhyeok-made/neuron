@@ -1,7 +1,7 @@
 /**
  * 제안함 포트(Proposals) 계약 시험의 본문: 같은 시나리오를 어댑터마다 돌린다. 틀 시험(proposals.test.ts)이 틀의 어댑터로, 원천 구현의 시험 파일이 그 구현으로 부른다.
  * 새 원천은 자기 시험에서 이 함수를 불러 같은 계약을 지킨다
- * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 rule:dna.abstract-first@1
+ * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 rule:neuron.abstract-first@1
  */
 import { describe, expect, it } from "vitest";
 import type { Proposals } from "../../ports";

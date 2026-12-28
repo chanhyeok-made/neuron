@@ -5,7 +5,7 @@
  * 모양: 제품 공간 쓰기, 작업 캘린더 쓰기, 제안함 넣기, neuron 제보함 넣기, 프로젝트 목록 읽기. 그 밖의 쓰기는 없고, neuron 몫 자리·neuron 공간을 바라는 것보다 넓게 읽지 않는다.
  * neuron 자신(제품 공간이 DNA인 저장소)은 DNA가 제 공간이라 제안함 읽기·넣기·제보함 넣기·목록 읽기를 따로 갖지 않는다.
  * 2026-11-09: 프로젝트 목록 읽기를 모양에 더함(세션이 프로젝트 id로 서려면 목록을 읽어야 하는데, 키마다 사람이 손으로 더했다)
- * @intent rule:dna.one-click@3 principle:code.same-check@1 rule:dna.abstract-first@1
+ * @intent rule:neuron.one-click@1 principle:code.same-check@1 rule:neuron.abstract-first@1
  * 2026-11-06: 한 소비 저장소의 세션 환경이 neuron 저장소 키를 붙였는데 키의 뜻이 어디에도 드러나지 않아 check가 원천 문서를 탓했다("키마다의 의도가 잘 드러나지 않아")
  */
 import { NEURON_CLI } from "../../contracts/cli";
@@ -29,7 +29,7 @@ export type KeyExpect = { space: string; work?: string; places: NeuronPlaces; ow
  * 저장소 키가 제품 공간 밖에서 바라는 것(순수, 한 곳, 원천 종류를 모른다): 작업 캘린더 쓰기(할 일 줄을 쓰는 프로젝트만, 모든 자리 쓰기로도 채워진다),
  * 제안함 넣기(집의 부분이면 문서 하나에), 제보함 넣기(쓰기로 넣어도 넘치지 않는다), 프로젝트 목록 읽기. 제보함·목록은 자리 전체가 아니라 문서 하나다.
  * 키를 만들 때(init mintRepoKey, 키 요청 몸)와 check가 키를 견줄 때(keyWants)가 같이 쓴다. "작업 캘린더"는 선언 칸(worklog.calendar)의 이름이라 그대로 둔다
- * @intent rule:dna.one-click@3 principle:code.same-check@1
+ * @intent rule:neuron.one-click@1 principle:code.same-check@1
  */
 export function repoKeyWants(work: string | undefined, places: NeuronPlaces): KeyWant[] {
   return [
@@ -57,7 +57,7 @@ const HOME_CAN: readonly Can[] = ["write"];
 /**
  * 설정 키의 권한(순수, 한 곳): init이 이 키로 하는 일에서 나온다. 만들 프로젝트 키(child)를 품고, 프로젝트 목록에 행을 더한다(also).
  * 목록은 읽기·쓰기로 둔다: 넣기는 읽기를 품지 않아 새 키의 목록 읽기를 덮지 못한다. 원천 어댑터의 키 몸(KeyBodies.setup)이 이것을 원천 모양으로 옮긴다
- * @intent rule:dna.one-click@3 principle:meta.one-source@3
+ * @intent rule:neuron.one-click@1 principle:meta.one-source@3
  * 2026-11-12: 설정 키를 사람 눈 없이 받으려고(원천 키 요청, 한 소비 저장소 #1667) 권한을 neuron이 데이터로 내 달라고 했다
  */
 export function setupKeyOrder(work: string | undefined, places: NeuronPlaces): { child: KeyGrants; also: KeyWant[] } {
@@ -73,7 +73,7 @@ export function repoKeyOrder(name: string, homeName: string, days: number, work:
  * 이미 선 프로젝트의 키 권한(순수): 프로젝트 키와 같은 권한인데, 새 집 대신 선 공간 하나에 쓰고, 남의 규칙 읽기(shared-rules readerKeyDocs)를 더한다.
  * 키 요청으로 받을 몸이다(KeyBodies.standing): 허락으로 만든 키는 만든 키가 없어 설정 키 밖(남의 공간 문서)도 받고, 허락하는 계정이 보는 문서만 받는다(2026-11-13, 대화 c2895884).
  * 설정 키로 만든 키는 설정 키가 못 보는 문서를 받지 못해서(만들 때 404·key_scope, 제안을 허락해도 되돌림), "읽는 프로젝트" 칸을 바꾸면 이 몸으로 다시 받는다
- * @intent rule:dna.key-no-fallback@1 principle:meta.one-source@3
+ * @intent rule:neuron.key-no-fallback@1 principle:meta.one-source@3
  */
 export function standingKeyOrder(space: string, work: string | undefined, places: NeuronPlaces, reads: readonly { id: string }[]): { home: string; homeCan: readonly Can[]; wants: KeyWant[] } {
   return { home: space, homeCan: HOME_CAN, wants: [...repoKeyWants(work, places), ...reads.map((r) => ({ ref: r.id, name: "읽는 프로젝트", can: ["read"] as const, doc: true as const }))] };
@@ -103,7 +103,7 @@ export function keySpaceOf(k: KeyView): string | undefined {
 /**
  * 저장소 키가 가져야 할 권한(순수, neuron 부분에서): 제품 공간 쓰기, 작업 캘린더 쓰기(모든 자리 쓰기로도), owner가 아니면 제안함 넣기, 제보함 넣기, 프로젝트 목록 읽기.
  * owner(neuron 자신)는 제안함이 제 것이라 쓰기도 넘치지 않는다. 제보함은 쓰기로 넣어도 넘치지 않는다(넣기를 품는다)
- * @intent rule:dna.one-click@3 rule:dna.abstract-first@1
+ * @intent rule:neuron.one-click@1 rule:neuron.abstract-first@1
  */
 export function keyWants(e: KeyExpect): KeyWant[] {
   const space = spaceWant(e.space);
@@ -180,7 +180,7 @@ export function overreadSay(o: Overread | undefined): string[] {
  * 늘 뜨는 안내 한 줄: 부모·공간 없는 문서(개인 문서)는 프로젝트 키가 쓰지 않는다(제품 공간에 만든다). 잰 값이 아니라고 밝힌다:
  * "모양에 없는 것: … 쓰기"로 적어 키에서 잰 모자람처럼 읽혔다(2026-11-21 한 소비 자리, 대화 ac7cf63f7ce93a3a9aab 차례 16)
  * declared: 견준 선언한 권한의 수(목록 칸 "받는 문서"의 자리 줄). 있으면 모양 밖이지만 선언대로라는 것을 한 줄로 밝힌다
- * @intent principle:code.same-check@1 rule:dna.one-click@3
+ * @intent principle:code.same-check@1 rule:neuron.one-click@1
  */
 export function keyCheckSay(who: string, space: string, gaps: { missing: readonly string[]; extra: readonly string[]; overread?: Overread }, declared = 0): { ok: boolean; lines: string[] } {
   const lines = [

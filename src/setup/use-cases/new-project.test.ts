@@ -1,4 +1,4 @@
-/** @intent rule:dna.one-click@3 principle:data.fixed-ids@1 principle:data.fail-loudly@1 */
+/** @intent rule:neuron.one-click@1 principle:data.fixed-ids@1 principle:data.fail-loudly@1 */
 import { describe, expect, it } from "vitest";
 import type { ProjectRecord } from "../../contracts/project";
 import { memorySource } from "../adapters/memory-source";

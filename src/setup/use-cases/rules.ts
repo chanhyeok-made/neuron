@@ -1,7 +1,7 @@
 /**
  * 남의 프로젝트 규칙 읽기(쓰임새, neuron rules): 목록에서 나(세션 프로젝트)와 모든 프로젝트를 읽고, 내 키가 받은 문서로 무엇을 읽을 수 있나를 본 뒤(판정은 domain/shared-rules),
  * 읽어도 되는 대상의 규칙 쪽 부분만 지시 글과 같은 모양(intent/rows renderIntents)으로 낸다. 쓰지 않는다. 막히면 다른 키로 돌지 않고 실패한다
- * @intent principle:code.one-implementation@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
+ * @intent principle:code.one-implementation@1 principle:data.fail-loudly@1 rule:neuron.key-no-fallback@1
  */
 import type { DocGrant, ProjectRecord } from "../../contracts/project";
 import { changedGrants, grantsApprovalRefs, grantsChangeRow, type GrantsMeta } from "../domain/doc-grants";

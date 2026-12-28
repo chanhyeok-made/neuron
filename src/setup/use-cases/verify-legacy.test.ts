@@ -1,4 +1,4 @@
-/** check의 옛 모양 막기(도식 7d-3) @intent rule:dna.checks-guard@1 */
+/** check의 옛 모양 막기(도식 7d-3) @intent rule:neuron.checks-guard@1 */
 import { describe, expect, it } from "vitest";
 import type { NeuronConfig } from "../domain/config";
 import type { Ports } from "../ports";

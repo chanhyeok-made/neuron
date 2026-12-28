@@ -7,7 +7,7 @@
  * 사용자 설정의 명령 글이 hoist가 쓰는 것과 같아 세션 중에 훅 설정이 바뀌지 않는다.
  * 설계 문서 a5864055(2026-11-09 재기 싱크의 클라우드 환경)
  * 씨앗은 하네스 이름을 모른다: 깐 하네스 표에서 클라우드 자리(HarnessScript.cloud)가 있는 줄마다 그 사용자 설정에 디스패처 훅을 단다
- * @intent rule:dna.one-click@3 principle:code.ports-adapters@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.one-click@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
 import { DEVICE_DISPATCH_FILE, deviceCommand, deviceSettingsOf } from "./device-dispatch";
 import { DISPATCH_TIMEOUT } from "./hook-dispatch";

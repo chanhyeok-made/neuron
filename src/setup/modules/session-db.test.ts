@@ -1,6 +1,6 @@
 /**
  * 메모리 데이터베이스: 만든 세션 스크립트를 가짜 원천(행·칸을 기억하는 서버)에 돌려 옮기기·색인·더하기·바꾸기·상한(쌓고 싣는 때에 자르기)을 본다. 그리고 check의 메모리 검사
- * @intent rule:dna.checks-guard@1 rule:dna.context-size@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.checks-guard@1 rule:neuron.context-size@1 principle:data.fail-loudly@1
  */
 import { FIELDS_COMMAND } from "../../contracts/fields";
 import { spawn } from "node:child_process";
@@ -411,7 +411,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
       st.rows = st.rows.filter((r) => r.title !== "표 시험 새 사실");
     }
   });
-  it("키·권한 실패(401)는 사본으로 덮지 않는다(rule:dna.key-no-fallback)", async () => {
+  it("키·권한 실패(401)는 사본으로 덮지 않는다(rule:neuron.key-no-fallback)", async () => {
     st.rowsStatus = 401;
     const r = await run(["start"]);
     st.rowsStatus = 0;

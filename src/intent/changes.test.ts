@@ -1,4 +1,4 @@
-/** @intent rule:dna.intent-changes@1 */
+/** @intent rule:neuron.intent-changes@1 */
 import { describe, expect, it } from "vitest";
 import { approvalCopyOf, approvalOf, approvalRef, changeDrift, changeRow, entriesOfRows, intentPrint, planChange, seedEntries, type ChangeEntry, type SourceIntent } from "./changes";
 import type { RowIntent } from "./rows";

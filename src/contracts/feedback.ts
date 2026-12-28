@@ -12,7 +12,7 @@ import { PRODUCT } from "./neuron-package";
 export type FeedbackField = { name: string; type: "text" | "select" | "url" | "created_time"; required?: boolean; options?: readonly string[] };
 
 /**
- * 종류. request(작업 요청)는 제보가 아니라 남의 프로젝트에 맡기는 일이다: 한 세션의 일은 한 프로젝트의 것이라(rule:dna.session-project),
+ * 종류. request(작업 요청)는 제보가 아니라 남의 프로젝트에 맡기는 일이다: 한 세션의 일은 한 프로젝트의 것이라(rule:neuron.session-project),
  * 남의 자리에 바꿀 일이 생기면 그 프로젝트 받은함(이 제보함을 넓힌 것)에 일 자체를 넣고 주인이 판단해 한다(2026-11-07 결정: 남의 자리에는 고칠 일 자체를 부탁한다)
  */
 export const FEEDBACK_KINDS = { bug: "버그", wish: "바람", question: "질문", other: "기타", request: "작업 요청" } as const;

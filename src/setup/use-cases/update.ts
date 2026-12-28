@@ -1,7 +1,7 @@
 /**
  * 쓰임새: neuron 맞추기(pull). CI·세션은 늘 최신 neuron으로 돌고(2026-11-09 결정), 이 일은 저장소에 커밋한 만든 파일을 최신 판의 글로 맞춘다:
  * 레지스트리의 최신 판 → package.json에 건 neuron 꾸러미를 그 판으로(npm install) → 최신 판으로 apply·check → 바뀐 것이 있으면 PR.
- * 원천에서 고친 것이 모든 저장소에 퍼지는 길이다. @intent rule:dna.fix-generator@1
+ * 원천에서 고친 것이 모든 저장소에 퍼지는 길이다. @intent rule:neuron.fix-generator@1
  * apply·check는 실행기를 부른다: 실행기는 판을 고정하지 않으면 최신 판으로 띄운다.
  * 깔기 전에 선언의 가져오기를 지금 이름으로 맞춘다(범위를 바꾼 판, declaration-move)
  */

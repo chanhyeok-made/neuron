@@ -1,4 +1,4 @@
-// @intent rule:dna.one-click@3 principle:code.same-check@1
+// @intent rule:neuron.one-click@1 principle:code.same-check@1
 import { describe, expect, it } from "vitest";
 import type { KeyView } from "./source-schema";
 import { keyCheckSay, keyShapeGaps, keySpaceOf, keyWants, repoKeyOrder, repoKeyWants, setupKeyOrder, standingKeyOrder, inheritedWork } from "./key-shape";

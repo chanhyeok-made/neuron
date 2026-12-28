@@ -1,4 +1,4 @@
-/** 문이 받는 --이름: 모르는 것은 멈춘다(2026-11-06 옛 판이 --to neuron을 버리고 엉뚱한 제보함에 넣었다), neuron 명령 글은 한 곳 @intent principle:data.fail-loudly@1 rule:dna.source-copy@1 */
+/** 문이 받는 --이름: 모르는 것은 멈춘다(2026-11-06 옛 판이 --to neuron을 버리고 엉뚱한 제보함에 넣었다), neuron 명령 글은 한 곳 @intent principle:data.fail-loudly@1 rule:neuron.source-copy@1 */
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

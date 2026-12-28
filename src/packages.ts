@@ -7,7 +7,7 @@
  * 꾸러미마다 내보내는 경로는 이 표 한 곳에 둔다(본 꾸러미의 package.json에서 빌리지 않는다).
  * 따로 내는 꾸러미는 가져오는 꾸러미의 파일을 함께 싣는다(상대 경로가 그대로 맞게, 제품이 transpilePackages에 하나만 적게).
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 7a·7b
- * @intent rule:dna.abstract-first@1 rule:dna.source-copy@1
+ * @intent rule:neuron.abstract-first@1 rule:neuron.source-copy@1
  */
 
 /**

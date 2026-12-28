@@ -14,7 +14,7 @@
  * 공용 파일(always)·어느 검사에도 닿지 않는 경로(unclaimed)가 바뀌면 모두, 경로의 빼기("!"), 다른 검사가 골리면 같이(with), 앞 검사가 지나야 돈다(after)
  * 본보기: stablyai/orca(MIT) 머리 e955bff의 config/*-baseline.txt(줄어들기만 하는 기준선)와 config/scripts/preflight/changed-checks(바뀐 경로로 고르기·통과 적기). 생각만 가져왔다:
  * orca는 기준선을 파일에 저장하고 --prune으로 내리는데, 여기서는 기준 판에서 세어 저장할 것이 없다
- * @intent principle:meta.check-over-memory@2 principle:code.decisive-checks@1 principle:data.facts-only@3 rule:dna.abstract-first@1
+ * @intent principle:meta.check-over-memory@2 principle:code.decisive-checks@1 principle:data.facts-only@3 rule:neuron.abstract-first@1
  */
 
 /** 세는 검사가 세는 법: files(글롭)에 든 파일의 줄마다 pattern(정규식)이 맞으면 어긋남 하나. 바로 윗줄이 unlessAbove에 맞으면 세지 않는다(까닭을 단 자리) */

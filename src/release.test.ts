@@ -1,6 +1,6 @@
 /**
  * 따로 내는 꾸러미가 혼자서 돈다: 실은 파일끼리 가져오기가 모두 닿고, 내보내는 경로를 실제로 가져올 수 있고, 경계 밖 파일은 싣지 않는다
- * @intent rule:dna.abstract-first@1 rule:dna.source-copy@1 principle:meta.check-over-memory@2 concept:product@2
+ * @intent rule:neuron.abstract-first@1 rule:neuron.source-copy@1 principle:meta.check-over-memory@2 concept:product@2
  */
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";

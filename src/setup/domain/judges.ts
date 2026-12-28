@@ -2,7 +2,7 @@
  * 4층 훅 판정(순수): 이 프로젝트에서 켜져 있어야 할 판정 목록(요구)과, 모듈이 낸 하네스 중립 훅(만들기)을, 하네스가 그 훅을 달 수 있나(보기)와 대조한다.
  * 판정은 "쌓이는 흐름"이다(구성도 문서 14df4ee6 8·9절): 부분이나 기능이 있으면 켜지고, 판정마다 꼭 붙어야 할 때가 있다.
  * 훅이 어느 판정의 것인지는 훅의 judge 칸이 말한다(모듈이 단다). 하네스 이름은 모르고, 하네스가 줄 수 있는 사실(provides)만 받는다
- * @intent principle:code.declared-implemented@1 rule:dna.checks-guard@1 principle:code.ports-adapters@1
+ * @intent principle:code.declared-implemented@1 rule:neuron.checks-guard@1 principle:code.ports-adapters@1
  */
 import type { Moment, Need } from "../../contracts/harness";
 import type { Finding, Layer } from "../../contracts/layer";
@@ -36,7 +36,7 @@ export const JUDGES = {
   worklog: { say: "작업 기록(할 일·작업 문서)", on: (c, m) => !!c.worklog && m.workTool, moments: ["session-start", "stop"] },
   // 작업 문서 신호(남이 늘린 작업 문서를 도구 뒤·끝낼 때 알린다): 작업 기록 부분이 없어도 원천을 쓰는 프로젝트면 켜진다(worklog.ts signalsOnly)
   "doc-signals": { say: "작업 문서 신호(남이 늘린 작업 문서 알리기)", on: (c, m) => m.workTool && (!!c.worklog || !!c.intent?.home), moments: ["after-tool", "stop"] },
-  "one-project": { say: "남의 자리 막기(rule:dna.session-project)", on: entry, moments: ["before-edit", "stop"] },
+  "one-project": { say: "남의 자리 막기(rule:neuron.session-project)", on: entry, moments: ["before-edit", "stop"] },
   "path-rules": { say: "경로 규칙 싣기와 안 읽고 고친 것 막기", on: (c, m) => entry(c) && m.pathRules > 0, moments: ["after-edit", "stop"] },
   // 사람 말 판정(contracts/said): 끝낼 때 이 대화의 판정 없는 사람 글 후보를 한 번 알린다. 전화로 띄운 세션(전화기의 환경 변수가 있는 세션)이 아니면 할 말이 없고, 전화망이 없는 조직엔 켜지 않는다
   said: { say: "사람 말 판정 없는 후보 알리기", on: (c, m) => entry(c) && m.phone, moments: ["stop"] },

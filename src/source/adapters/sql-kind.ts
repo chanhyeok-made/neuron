@@ -2,7 +2,7 @@
  * SQL 원천의 선언 쪽(순수, SourceKind): Hrana HTTP(libsql·sqld·Turso) 위의 SQLite DB 하나를 원천으로 쓴다(여러 PC가 같은 원천). 선언은 { kind: "sql", origin: "https://…", keyEnv?, originEnv? }.
  * 표는 neuron이 모양을 정한 것(dna_docs) 하나만 쓰고 남의 표는 읽지 않는다(설계 9611e4f1 "ㄴ(SQL)의 범위").
  * 키는 DB를 낸 곳에서 사람이 만든 토큰 하나다(key.setupEnv 없음: neuron이 키를 만들지 않는다). 작업 기록 도구는 없다(workTool 없음)
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import type { BoxHome, ProposalBox, SourceConfig, SourceKind } from "../../contracts/source";
 import { PRODUCT } from "../../contracts/neuron-package";

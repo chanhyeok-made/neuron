@@ -3,7 +3,7 @@
  * 지시 글(Section)은 이 묶음을 그린 것이고, 하네스 어댑터(5층)는 그린 글과 경로 규칙을 제 파일로 옮길 뿐이다.
  * 검사는 그린 글을 어림으로 읽지 않고 이 묶음을 센다(요구: 상한), 그리고 하네스가 실제로 읽는 글(보기)에 묶음의 의도가 모두 있는지 대조한다(같나).
  * 2026-11-09 구성도(문서 14df4ee6) 3층. 전에는 "늘 실리는 의도" 수를 하네스 글의 id 언급으로 셌다(손으로 쓴 글의 언급까지)
- * @intent rule:dna.context-size@1 rule:dna.one-channel@1 rule:dna.checks-guard@1
+ * @intent rule:neuron.context-size@1 rule:neuron.one-channel@1 rule:neuron.checks-guard@1
  */
 import type { Finding, Layer } from "../../contracts/layer";
 import { NEURON_CLI } from "../../contracts/cli-name";
@@ -39,11 +39,11 @@ export type ContextSeen = readonly { agent: string; text: string }[];
 export function compareContext(need: ContextNeed, bundle: ContextBundle, seen: ContextSeen): Finding[] {
   const out: Finding[] = [];
   const listed = listedIds(bundle);
-  if (listed.length > need.maxListed) out.push({ layer: "context", level: "error", say: `세션마다 실리는 의도가 ${listed.length}개예요(상한 ${need.maxListed}, 늘 실리는 것도 색인 한 줄도 하나로 세요. 경로·부를 때로 옮겨도 색인 한 줄이 남아 줄지 않아요): 겹치는 의도는 합치고 쓰지 않는 것은 \`intent retire\`로 내려요. 꼭 넘겨야 하면 선언의 context.maxListed와 context.why에 까닭을 적어요`, rule: "rule:dna.context-size", key: "context:always-rules", value: listed.length });
+  if (listed.length > need.maxListed) out.push({ layer: "context", level: "error", say: `세션마다 실리는 의도가 ${listed.length}개예요(상한 ${need.maxListed}, 늘 실리는 것도 색인 한 줄도 하나로 세요. 경로·부를 때로 옮겨도 색인 한 줄이 남아 줄지 않아요): 겹치는 의도는 합치고 쓰지 않는 것은 \`intent retire\`로 내려요. 꼭 넘겨야 하면 선언의 context.maxListed와 context.why에 까닭을 적어요`, rule: "rule:neuron.context-size", key: "context:always-rules", value: listed.length });
   for (const { agent, text } of seen) {
     const has = new Set(mentionsIn(text));
     const missing = listed.filter((id) => !has.has(id));
-    if (missing.length) out.push({ layer: "context", level: "error", say: `${agent}가 읽는 지시 글에 실려야 할 의도 ${missing.length}개가 없어요(${missing.slice(0, 5).map((id) => `\`${id}\``).join(", ")}${missing.length > 5 ? " …" : ""}): \`${NEURON_CLI} apply\`로 다시 세워요`, rule: "rule:dna.source-copy", key: `context:missing:${agent}` });
+    if (missing.length) out.push({ layer: "context", level: "error", say: `${agent}가 읽는 지시 글에 실려야 할 의도 ${missing.length}개가 없어요(${missing.slice(0, 5).map((id) => `\`${id}\``).join(", ")}${missing.length > 5 ? " …" : ""}): \`${NEURON_CLI} apply\`로 다시 세워요`, rule: "rule:neuron.source-copy", key: `context:missing:${agent}` });
   }
   return out;
 }

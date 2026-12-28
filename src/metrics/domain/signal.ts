@@ -2,7 +2,7 @@
  * 에이전트 훅이 내는 재기(순수): 세션 시작의 노출, 색인에서 본문을 연 때, 턴 끝의 호출·도구·토큰을 이름과 숫자로만 뽑는다.
  * 훅 스크립트는 의존성 없이 돌아야 해서(새 세션엔 node_modules가 없다) 이 함수들을 글로 옮겨 싣는다(SIGNAL_FUNCTIONS):
  * 그래서 함수마다 스스로 완결되어 있다(인자와 내장, 이 목록의 다른 함수만 부른다). 시험은 이 함수와 만든 스크립트를 함께 돌린다
- * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.measure-events@1 rule:neuron.checks-guard@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
  */
 import type { TurnLog } from "../../contracts/harness";
 import type { Shape } from "./event";

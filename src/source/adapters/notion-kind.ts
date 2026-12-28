@@ -3,7 +3,7 @@
  * 선언은 { kind: "notion", origin: "<쪽 주소·쪽 id·API 주소>", keyEnv?, originEnv? }이고, 풀린 자리는 늘 API 주소(https://api.notion.com/v1/pages/<쪽 id>)다.
  * 키는 Notion 연결(integration)의 토큰 하나다(key.setupEnv 없음: neuron이 키를 만들지 않는다, 사람이 Notion에서 만들어 금고에 둔다). 작업 기록 도구는 없다(workTool 없음).
  * 틀 밖의 구현 예다: 틀의 문(src/frame.ts)만 가져온다(조정 전화 대화 76bf7680a066959c2b71 차례 37)
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import type { BoxHome, ProposalBox, SourceConfig, SourceKind } from "../frame";
 

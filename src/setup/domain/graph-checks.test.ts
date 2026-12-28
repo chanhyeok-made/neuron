@@ -1,6 +1,6 @@
 /**
  * 판정 한 곳(2단계)의 작은 판정들: 글롭 맞추기, 관계 순환, 표시 앞섬, 늘 실리는 의도 수
- * @intent rule:dna.checks-guard@1 rule:dna.context-size@1 rule:dna.seven-layers@2
+ * @intent rule:neuron.checks-guard@1 rule:neuron.context-size@1 rule:neuron.seven-layers@1
  */
 import { describe, expect, it } from "vitest";
 import { parseIntents } from "../../intent/format";

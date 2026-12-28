@@ -6,7 +6,7 @@
  * 옮겨 실은 글은 다른 모듈에서 가져온 이름을 부르지 못해(embedFunctions), 저장 종류는 엔진을 부르지 않는 저장 짓기(StoreOf: 닿는 곳 → DocStore) 하나만 주고,
  * 엔진을 부르는 보내기는 storeSendOf가 그 짓기의 이름으로 짓는다. 그래서 새 저장 종류는 이 파일을 고치지 않는다(조정 전화 대화 76bf7680a066959c2b71 차례 37).
  * 틀이 함께 내는 파일·SQL 저장(fileStore·sqlStore)도 같은 길이다
- * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:data.fail-loudly@1 principle:data.no-loss@2 principle:code.one-engine@1
+ * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:data.fail-loudly@1 principle:data.no-loss@2 principle:code.one-engine@1
  */
 import type { NewRow, SourceWire, WireAnswer, WireAt, WireField } from "../../contracts/source";
 

@@ -35,7 +35,7 @@ export type IntentReport = { count: number; problems: string[]; findings: Findin
 
 /**
  * 의도 검사: 표시·판(trace.ts)과 층(layers.ts). unread는 원천을 읽은 쪽(사실)이 넘긴 읽지 못한 문서 id: 있으면 "없는 의도" 판정을 하지 않는다
- * @intent rule:dna.seven-layers@2 principle:data.fail-loudly@1
+ * @intent rule:neuron.seven-layers@1 principle:data.fail-loudly@1
  */
 export function checkIntents(c: NonNullable<NeuronConfig["intent"]>, files: Files, unread: readonly string[] = []): IntentReport {
   const { intents, problems, marks, byAgents } = read(c, files);
@@ -47,8 +47,8 @@ export function checkIntents(c: NonNullable<NeuronConfig["intent"]>, files: File
 }
 
 /** 의도 검사가 막을 때 지키는 의도(재기가 규칙에 붙인다): 판·id가 어긋난 것은 판 올리기, 구현·시험이 없는 것은 선언한 것의 구현 */
-export const INTENT_PROBLEM_RULE = "rule:dna.versions";
-export const intentRuleOf = (code: Finding["code"]) => (code === "no-impl" || code === "no-test" ? "principle:code.declared-implemented" : code === "layer-down" || code === "layer-down-mention" || code === "cycle" ? "rule:dna.seven-layers" : INTENT_PROBLEM_RULE);
+export const INTENT_PROBLEM_RULE = "rule:neuron.versions";
+export const intentRuleOf = (code: Finding["code"]) => (code === "no-impl" || code === "no-test" ? "principle:code.declared-implemented" : code === "layer-down" || code === "layer-down-mention" || code === "cycle" ? "rule:neuron.seven-layers" : INTENT_PROBLEM_RULE);
 
 /** 그래프 스냅샷의 의도 한 칸: 어느 원천 문서의 몇 판인지, 언제 실리는지, 무엇에 기대는지, 코드 몇 곳이 구현·시험하는지 */
 /** text: 의도 글, source: 그 의도를 읽은 사본 파일·줄(세울 때 원천에서 만든 자리), links: 관계 이름(relation)까지: 그래프를 짓는 도구가 사본을 읽지 않고 간선 종류를 정한다(2026-11-09 온톨로지 요청 c0e3dda0) */
@@ -58,7 +58,7 @@ export type GraphMark = { file: string; line: number; rev: number | null; test: 
 
 /**
  * 의도 그래프(neuron graph): 사본과 코드 표시에서 읽은 의도·관계·구현 수. 판정은 check의 판정을 그대로 함께 싣는다(판정 한 곳)
- * @intent rule:dna.source-copy@1
+ * @intent rule:neuron.source-copy@1
  */
 export function intentGraph(c: IntentConfig, files: Files): GraphIntent[] {
   const snapshots = files.list(c.dir).filter((f) => f.endsWith(".md"));

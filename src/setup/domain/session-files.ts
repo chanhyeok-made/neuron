@@ -3,7 +3,7 @@
  * 커밋한 지시 파일(CLAUDE.md·AGENTS.md)에서는 neuron 구간을 걷어 내고, 사람이 쓴 것이 없으면 파일째 지운다.
  * 2026-11-07 저장소 둘이 붙은 프로젝트에서 두 저장소 지시 글이 모두 실렸다: 사본이 저장소마다 박혀 있으면 하네스가 다 읽는다.
  * 2026-11-12 저장소 둘 붙은 Claude 프로젝트 스레드에서도 같은 메타 규칙·원칙이 저장소마다 실렸다: 세션 폴더가 자리 위면 칸을 세션 폴더에 한 번 둔다(sharedSectionsOf).
- * @intent rule:dna.source-copy@1 rule:dna.one-channel@1 rule:dna.session-project@1
+ * @intent rule:neuron.source-copy@1 rule:neuron.one-channel@1 rule:neuron.session-project@1
  */
 import type { FileEdit } from "./edit";
 import { dropBlock, handWritten, withLines } from "./text";
@@ -47,7 +47,7 @@ export const sharedFileOf = (above: string, id: string, text: string) => `${abov
  * 지시 글을 칸마다 세션 폴더의 파일로 두고 부르는 줄로 바꾼다(순수). above가 없으면(세션 폴더가 곧 자리) null: 지금처럼 전문을 싣는다.
  * 칸 파일 이름은 글의 지문이라 같은 글이면 어느 자리가 써도 같은 파일이고, 다른 글이면 다른 파일이라 둘 다 실린다(프로젝트 규칙·메모리처럼 자리마다 다른 것).
  * 자리 하나만 만져도 그 자리의 칸이 모두 실린다: 빠지는 것은 이미 실린 같은 글뿐이다
- * @intent principle:meta.lean-context@2 rule:dna.one-channel@1
+ * @intent principle:meta.lean-context@2 rule:neuron.one-channel@1
  */
 export function sharedSectionsOf(rendered: readonly { id: string; text: string }[], above: string | undefined, by: string): { body: string; edits: FileEdit[] } | null {
   if (!above) return null;

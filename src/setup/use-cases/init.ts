@@ -1,7 +1,7 @@
 /**
  * dna init이 쓰는 처음 선언(순수). 아무것도 모르는 새 저장소에서 명령 하나로 규칙까지 서게, neuron이 아는 기본값을 모두 채운다:
  * 메타 규칙·전역 원칙(꾸러미 사본이 있어 키 없이 실린다), Claude와 AGENTS.md, GitHub CI, 규칙 효과 재기(모든 저장소가 같은 neuron 프로젝트)
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 import { NEURON_SPACE, neuronDatabasesOf, neuronPlacesAt, neuronPlacesOf, PRINCIPLE_DOCS, repoKeyGaps } from "../modules/intent";
 import { NEURON_CLI } from "../../contracts/cli";
@@ -251,14 +251,14 @@ export const NEURON_SHARED_DOCS: readonly string[] = [NEURON_FEEDBACK_INBOX, NEU
  * init이 설정 키로 새 프로젝트를 세우나(순수): 선언이 없는 폴더에서 설정 키가 있으면 언제나.
  * 설정 키(setupKeyEnv: 원천 종류가 정한 환경 변수, 조립 지점이 넘긴다)는 새 프로젝트를 세울 때만 주는 키라, 있으면 그 뜻이 분명하다. 이미 도는 세션(예: neuron 자리)의 원천 키·세션 설정은 그 세션의 프로젝트 것이라
  * 새 프로젝트에 이어받지 않는다: 이어받으면 새 공간 대신 세션의 프로젝트 키로 틀이 만들어진다(제보 17ce844a)
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 export const initsWithSetupKey = (hasConfig: boolean, env: Readonly<Record<string, string | undefined>>, setupKeyEnv: string): boolean => !hasConfig && !!env[setupKeyEnv];
 /**
  * 쓰임새: 설정 키로 만든 프로젝트 키를 둔다. 받는 곳(KeySink)이 있으면 그곳에 넘기고 keyRef만 돌려준다(값은 파일에도 남지 않는다).
  * 받는 곳이 없으면 이 기기의 키 파일에 둔다(사람 기기의 길). 받는 곳이 못 받으면 키를 잃지 않게 키 파일에 두고 그 까닭을 함께 알린다:
  * 키는 이미 원천에 만들어져 있어, 버리면 아무도 쥐지 못한 키가 남는다(principle:data.no-loss)
- * @intent rule:dna.one-click@3 principle:data.no-loss@2 principle:data.fail-loudly@1
+ * @intent rule:neuron.one-click@1 principle:data.no-loss@2 principle:data.fail-loudly@1
  */
 export function holdRepoKey(sink: KeySink | null, toFile: (secret: string) => string, project: string, secret: string): { kind: "sink"; keyRef: string } | { kind: "file"; file: string; sinkError?: string } {
   if (!sink) return { kind: "file", file: toFile(secret) };
@@ -272,7 +272,7 @@ export const SETUP_KEY_NAME = "neuron 설정 키";
  * 설정 키가 따로 고를 작업 캘린더(순수, setup-key): 준 것(--work)이 있으면 그것. 없으면 init이 새 프로젝트에 할 일 줄을 쓰게 할 때(mintRepoKey와 같은 tasks 기본값)만
  * 이 자리 선언의 작업 캘린더를 쓰고, 그것도 없으면 짐작하지 않고 실패한다. 할 일 줄을 쓰지 않으면 init이 새 키에 캘린더 쓰기를 주지 않으니 설정 키도 캘린더를 고르지 않는다
  * (작업 기록을 안 쓰는 조직이 --work 없이 돌린다, 조정 대화 fe13082b699a76347238 차례 11)
- * @intent rule:dna.one-click@3 principle:data.fail-loudly@1 principle:code.same-check@1
+ * @intent rule:neuron.one-click@1 principle:data.fail-loudly@1 principle:code.same-check@1
  */
 export function setupKeyWork(given: string | undefined, declared: string | undefined, tasks: boolean = WORKLOG_TASKS_DEFAULT): { ok: true; work: string | undefined } | { ok: false; error: string } {
   if (given) return { ok: true, work: given };
@@ -293,7 +293,7 @@ export function repoKeyDays(expiresAt: number | undefined, now: number): number 
  * 쓰임새: 설정 키(사람이 한 번 만들어 둔, 키를 만들 수 있는 넓은 키)로 프로젝트 몫의 새 키와 공간을 만든다. 사람 손이 프로젝트마다 키 만들기에서 설정 키 한 번으로 준다.
  * 새 키 권한은 프로젝트 키 모양 한 곳(domain/key-shape repoKeyOrder, check도 같은 권한과 견준다). 설정 키 안에 들지 않으면(원천 어댑터가 보는 view.mint.gaps) 만들지 않고 무엇을 켤지 알린다:
  * 모자란 설정 키로 만든 키는 만들어지더라도 새 공간에서 곧 멈춘다(2026-11-10 인프라 주인의 401)
- * @intent rule:dna.one-click@3 rule:dna.abstract-first@1
+ * @intent rule:neuron.one-click@1 rule:neuron.abstract-first@1
  */
 export async function mintRepoKey(admin: SourceAdmin, name: string, now: number = Date.now(), tasks: boolean = WORKLOG_TASKS_DEFAULT, at: NeuronAt = NEW_AT()): Promise<{ ok: true; secret: string; space: { id: string; name: string } } | { ok: false; error: string }> {
   const st = await admin.standing();
@@ -314,7 +314,7 @@ export async function mintRepoKey(admin: SourceAdmin, name: string, now: number 
 /**
  * 앞서 멈춘 init이 원천에 이미 만든 공간(space)·맨 위 문서(root)·.dna(home): 있으면 다시 만들지 않는다. onSpace·onMade는 새로 만든 때마다 곧바로 부른다(부르는 쪽이 자취에 적는다, use-cases/init-source).
  * 공간은 설정 키 없이 만든 것(키 없이 도는 원천, 공간을 만들 수 있는 사람 키)도 여기로 이어 받는다: 원천이 "이 키가 만든 공간"을 알려 주지 않는 종류(파일 원천)는 이것 없이는 다시 돌 때마다 공간을 하나 더 만든다
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 export type HomeResume = { space?: { id: string; name: string }; root?: string; home?: string; onMade?(k: "root" | "home", id: string): void; onSpace?(space: { id: string; name: string }): void };
 
@@ -372,7 +372,7 @@ export async function makeHome(p: SourceAdmin, name: string, minted?: { space: {
 
 /**
  * 원천의 필수 부분(규칙·맥락·스펙·제보·메모리·작업 기록, 구성도 14df4ee6 8절)과 의도 바뀐 기록: 새 프로젝트가 .dna 아래에 처음부터 갖는 것(한 곳).
- * 바뀐 기록은 intent add|edit가 쓰기 전에 요구한다: 만들지 않으면 세운 프로젝트가 의도를 하나도 넣지 못한다(rule:dna.one-click, review 2026-11-13).
+ * 바뀐 기록은 intent add|edit가 쓰기 전에 요구한다: 만들지 않으면 세운 프로젝트가 의도를 하나도 넣지 못한다(rule:neuron.one-click, review 2026-11-13).
  * 작업 기록도 .dna의 부분이다: 선언 파일에만 적으면 선언 없이 프로젝트 DB만 읽는 자리(저장소 없는 자리)의 지시 글에 작업 문서 자리가 실리지 않는다(제보 a560102a)
  */
 export const REQUIRED_PARTS = ["rules", "context", "spec", "feedback", "memory", "worklog", "changelog"] as const satisfies readonly PartId[];
@@ -381,7 +381,7 @@ export type RequiredPart = (typeof REQUIRED_PARTS)[number];
 /**
  * 쓰임새: .dna 아래에 필수 부분 가운데 없는 것만 원천 포트로 스키마대로 만든다(어디에 어떻게 두는지는 어댑터 몫). 여러 번 돌려도 같다:
  * 만들다 멈춘 프로젝트를 다시 부르면 빠진 부분만 채운다. fresh면 방금 만든 .dna라 있는 부분을 읽지 않는다
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 export async function ensureParts(source: SourceStore, name: string, fresh = false): Promise<{ ok: true; refs: Partial<Record<RequiredPart, string>>; added: RequiredPart[] } | { ok: false; error: string }> {
   const refs: Partial<Record<RequiredPart, string>> = {};

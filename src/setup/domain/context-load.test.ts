@@ -1,6 +1,6 @@
 /**
  * 맥락 싣기: 실리는 때마다 자리(늘은 지시 글 전문, 경로는 경로 규칙 + 색인, 부를 때는 색인). 경로 규칙을 Claude 규칙 파일로 풀고 사라진 파일을 지우는 것은 Claude 어댑터, 늘 실리는 .claude/rules 세기
- * @intent rule:dna.context-size@1
+ * @intent rule:neuron.context-size@1
  */
 import { describe, expect, it } from "vitest";
 import { snapshotOf } from "../../intent/format";

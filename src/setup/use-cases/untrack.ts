@@ -1,7 +1,7 @@
 /**
  * 쓰임새: 예전에 커밋했던 세션 파일을 git에서 뺀다(파일은 자리에 그대로). 0.189.0부터 지시 글·훅·입구·의도 사본은 세울 때 원천에서 만들고 .gitignore에 두는데,
  * .gitignore는 이미 커밋한 파일을 빼지 않는다: 이식한 저장소가 옛 사본을 계속 커밋하면 하네스가 낡은 글을 읽는다. apply가 이것까지 해서 맞추기 PR 하나로 옮겨진다
- * @intent rule:dna.fix-generator@1 rule:dna.checks-guard@1
+ * @intent rule:neuron.fix-generator@1 rule:neuron.checks-guard@1
  */
 import type { Shell } from "../ports";
 

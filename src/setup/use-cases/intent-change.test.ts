@@ -1,4 +1,4 @@
-/** @intent rule:dna.intent-changes@1 */
+/** @intent rule:neuron.intent-changes@1 */
 import { describe, expect, it } from "vitest";
 import { changeIntent, initLog, intentLog, NO_CHANGELOG, seedLog } from "./intent-change";
 import { memorySource } from "../adapters/memory-source";

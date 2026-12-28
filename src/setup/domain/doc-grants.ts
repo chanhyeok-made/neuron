@@ -112,7 +112,7 @@ export function grantWant(g: DocGrant): KeyWant {
 /**
  * 바라는 것에 받는 것을 더한다(순수): 문서 줄은 문서 하나의 바람(doc), 자리 줄은 그 자리의 바람(공간이면 space). 바람에 이미 있는 자리(neuron 몫 자리·제품 공간·작업 캘린더·남의 규칙 읽기)를
  * 다시 주면 어느 동작이 맞는지 몰라 실패한다
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1
+ * @intent principle:code.ports-adapters@1 rule:neuron.abstract-first@1
  */
 export function withGrants(wants: readonly KeyWant[], grants: readonly DocGrant[]): { ok: true; wants: KeyWant[] } | { ok: false; error: string } {
   const clash = grants.filter((g) => wants.some((w) => w.ref === g.id && !!w.doc === !g.at));

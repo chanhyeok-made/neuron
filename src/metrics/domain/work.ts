@@ -2,7 +2,7 @@
  * 작업 단위 돌아보기(순수): 한 일 동안 어느 규칙 글이 실렸고 어느 규칙이 샜나를 모아, 샌 까닭마다 고칠 곳을 낸다.
  * 시간(2주)이 아니라 일 하나가 단위다: 일을 끝낼 때 `npx neuron review`로 돌아보고, 고칠 것을 원천에 올리고, 다음 일에서 다시 본다(2026-11-03).
  * 기록은 기기 안의 세션 기록(훅·`neuron leak`이 한 줄씩 더한다)이고 코드·대화 내용은 담지 않는다: 규칙 파일 경로·규칙 id·까닭·시각만
- * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 rule:dna.fix-generator@1
+ * @intent rule:neuron.measure-events@1 rule:neuron.checks-guard@1 rule:neuron.fix-generator@1
  */
 import { type EventDraft, type LeakCause, type Shape, UNKNOWN_RULE } from "./event";
 import { NEURON_CLI } from "../../contracts/cli";

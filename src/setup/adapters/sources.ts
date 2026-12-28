@@ -2,7 +2,7 @@
  * 원천 어댑터 고르기(조립 지점이 넘긴 표로): 선언의 종류(kind) → 원천 어댑터(원천 포트 Source와 키 정보, 세우기 SourceAdmin, 프로젝트 DB SourceStore, 키 요청 몸 KeyBodies, 제안함 Proposals).
  * 깔린 종류와 그 구현은 우리 층의 조립 지점(src/our/sources.ts)이 종류마다 한 줄로 단다: 이 파일은 어느 종류도 이름으로 부르지 않는다.
  * 주소·키는 조립 지점이 환경에서 풀어 넘긴다(여기서 환경 변수를 읽지 않는다). 표에 없는 종류는 짐작하지 않고 멈춘다
- * @intent rule:dna.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
  */
 import type { InstalledSourceKind } from "../../contracts/source";
 import type { DocSourceConfig } from "../domain/config";

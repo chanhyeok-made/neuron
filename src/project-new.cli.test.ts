@@ -1,7 +1,7 @@
 /**
  * 문(bin/neuron.mjs)의 project new: 정본이 neuron인 조직에서 이 자리에 neuron 길(확인표·NEURON_KEY)이 없으면
  * 옛 설정 키 길로 떨어져 "설정 키가 없어요"로 가리지 않고, init처럼 neuron 길이 없다는 까닭으로 멈춘다(조정 전화 대화 9d9bbb3b7706350156b3)
- * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
+ * @intent rule:org.source-in-neuron@1 rule:neuron.key-no-fallback@1
  */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";

@@ -14,13 +14,13 @@ export type NeuronReadNames = {
 
 /**
  * 확인표가 없는 문(CI·사람 손)이 neuron에 드는 서비스 열쇠의 환경 이름. 자리는 확인표로, CI는 저장소 비밀 NEURON_KEY(읽기 구성원 dna-ci의 열쇠)로 든다.
- * 둘 다 없으면 원천을 읽지 못했다고 멈춘다(다른 원천으로 돌아가지 않는다, rule:dna.key-no-fallback)
+ * 둘 다 없으면 원천을 읽지 못했다고 멈춘다(다른 원천으로 돌아가지 않는다, rule:neuron.key-no-fallback)
  */
 export const NEURON_KEY_ENV = "NEURON_KEY";
 /** 원천을 읽는 데 바라는 비밀: 조직에 neuron이 있으면 NEURON_KEY(자리는 확인표가 대신한다), 없으면 선언의 원천 키 */
 export const sourceSecretOf = (neuron: unknown, keyEnv: string | undefined): string | undefined => (neuron ? NEURON_KEY_ENV : keyEnv);
 
-/** 조직에 neuron이 있는데 이 문에 neuron 길(확인표·NEURON_KEY)이 없을 때 스크립트가 내는 까닭: 선언의 원천으로 돌아가지 않는다(rule:org.source-in-neuron, rule:dna.key-no-fallback) */
+/** 조직에 neuron이 있는데 이 문에 neuron 길(확인표·NEURON_KEY)이 없을 때 스크립트가 내는 까닭: 선언의 원천으로 돌아가지 않는다(rule:org.source-in-neuron, rule:neuron.key-no-fallback) */
 export const NO_DRAW = `원천 정본은 neuron인데 이 문엔 neuron에 닿을 길이 없어요: 자리는 전화망 확인표 열쇠를 세션에 주고, CI·손은 neuron 읽기 열쇠를 ${NEURON_KEY_ENV}로 줘요. 선언의 원천으로 돌아가지 않아요`;
 /** 조직에 neuron이 있으면 주소·aud와 확인표 자리(환경 이름)·서비스 열쇠 자리, 없으면 null(지금 원천만) */
 export const neuronDrawConf = (neuron: { url: string; aud: string; org?: string } | undefined, env: { assertionUrl: string; assertionKey: string }): { url: string; aud: string; org?: string; urlEnv: string; keyEnv: string; serviceKeyEnv: string } | null =>

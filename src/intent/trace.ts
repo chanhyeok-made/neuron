@@ -22,7 +22,7 @@ const KIND_PREFIX = new RegExp(`^(?:${ID_PREFIX}):`);
 /**
  * 안 쓰게 된 의도 → 이은 의도(속성 "옮긴 곳", 사슬은 끝까지 따라간다). 원천에서 행을 합치거나 다른 층으로 옮기면
  * 옛 id를 가리킨 관계·코드 표시는 이 의도를 가리킨 것으로 읽는다: 가리키는 쪽(이식한 저장소의 원천·코드)을 손으로 고치지 않게
- * @intent rule:dna.versions@1 rule:dna.fix-generator@1
+ * @intent rule:neuron.versions@1 rule:neuron.fix-generator@1
  */
 export function movedMap(intents: readonly Intent[]): Map<string, string> {
   const next = new Map<string, string>();
@@ -101,7 +101,7 @@ export function findings(intents: readonly Intent[], marks: readonly Mark[], byA
 
 /**
  * 관계 순환: 의도들이 서로를 따라 제자리로 돌아온다(기대는 쪽이 어느 쪽인지 없어지고 영향 범위가 끝나지 않는다). 순환 하나에 한 줄
- * @intent rule:dna.seven-layers@2
+ * @intent rule:neuron.seven-layers@1
  */
 export function cycleFindings(intents: readonly Intent[]): Finding[] {
   // 함께 보는 맥락은 서로 가리키는 게 뜻이라(방향 없음) 빼고 본다
@@ -132,7 +132,7 @@ const spaceOf = (id: string) => id.slice(0, id.indexOf(".") + 1 || undefined);
  * 글이 이름으로 가리키는 의도(관계 칸 말고 본문 속 백틱 id)가 없거나 안 쓰는 것이면 다시 볼 것으로 알린다.
  * 확실한 것만: 이름 묶음(종류:묶음.)을 아는 의도만 본다. 다른 저장소의 의도는 그 묶음을 모르니 보지 않는다.
  * 2026-11-04 아래 층 글이 옮겨진 위 층 의도를 이름으로 가리킨 채 남아도 아무 검사도 몰랐다(제보 9b4c4e37)
- * @intent rule:dna.checks-guard@1
+ * @intent rule:neuron.checks-guard@1
  */
 export function mentionFindings(intents: readonly Intent[]): Finding[] {
   const byId = new Map(intents.map((x) => [x.id, x]));

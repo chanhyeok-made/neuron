@@ -1,7 +1,7 @@
 /**
  * 원천 키 포트(SourceAccess) 계약 본문: 같은 시나리오를 어댑터마다 돌린다. 시나리오는 키 셋(맞는 키·반쓰기 공간·남의 키)이고, 어댑터는 시나리오마다 그 키를 답하는 포트를 짓는다.
  * 틀 시험(access.test.ts)은 메모리 안 어댑터로 돌리고, 원천 구현은 자기 구현 시험에서 자기 답 모양으로 같은 키를 적어 이 본문을 부른다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1
  */
 import { expect, it } from "vitest";
 import type { KeyView, SourceAccess } from "../../../contracts/source";

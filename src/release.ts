@@ -5,7 +5,7 @@
  * 같은 판을 이름 둘로 낼 때(옛 이름 겹쳐 내기)는 부르는 쪽이 제품 이름마다 다른 폴더로 부른다
  * 명령 이름은 제품 이름에서 짓고(<제품>-owner·-floor), 묶은 명령은 제 이름(NEURON_COMMAND)으로 쓰는 법을 말한다.
  * 묶기는 esbuild(손으로 쓴 .js 없이 원본 .ts에서만 만든다, principle:meta.one-source). src는 바깥 꾸러미를 가져오지 않아서(층 검사) 저장소에 깔린 esbuild 명령을 부른다
- * @intent rule:dna.abstract-first@1 rule:dna.source-copy@1
+ * @intent rule:neuron.abstract-first@1 rule:neuron.source-copy@1
  */
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";

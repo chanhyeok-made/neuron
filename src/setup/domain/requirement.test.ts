@@ -1,4 +1,4 @@
-/** @intent rule:dna.one-click@3 rule:dna.source-copy@1 principle:code.same-check@1 */
+/** @intent rule:neuron.one-click@1 rule:neuron.source-copy@1 principle:code.same-check@1 */
 import { describe, expect, it } from "vitest";
 import { EXAMPLE_CONFIG as config } from "../../__fixtures__/example-config";
 import { ORG } from "../../contracts/org";

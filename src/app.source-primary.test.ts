@@ -1,7 +1,7 @@
 /**
  * 원천 정본 neuron(키 걷기 2단계, 대화 e2d87d4b7d9755ca36b7): 정본을 정하면 선언의 원천을 짓지 않고 원천 포트·프로젝트 DB·키 사실(남은 날·쓸 수 있나·공간)이 정본에서 온다.
  * 키 자신(whoami·keyName)만 원천 키가 있을 때 부를 때 선언의 원천에 묻는다
- * @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
+ * @intent rule:org.source-in-neuron@1 rule:neuron.key-no-fallback@1
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { declaredDocsFor, noKeySay, portsFor, projectStoreFor, proposalsFor, sourceAdminFor, sourceDocsFor, sourceFor, sourceStoreFor, useSourceBlocked, useSourcePrimary, type SourcePrimary } from "./app";

@@ -4,7 +4,7 @@
  * 매핑(neuron-rows)을 클라이언트에 옮겨 싣지 않으니 입구 스크립트에도 이 보내기만 실린다(옮겨 실린 함수는 가져온 이름을 부르지 않는다).
  * 원천 종류 한 줄(SourceWire: 키·사람이 여는 자리·STORE_CALLS)은 선언을 neuron으로 돌리는 판에 이 보내기 위에 더한다.
  * 닿는 곳: at.where는 neuron 서비스 주소, at.key는 Bearer 값(서비스 열쇠나 전화망 확인표). 바뀐 기록의 까닭은 at.conf.why(글)를 싣는다
- * @intent rule:dna.abstract-first@1 principle:code.one-engine@1 principle:code.one-implementation@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
+ * @intent rule:neuron.abstract-first@1 principle:code.one-engine@1 principle:code.one-implementation@1 principle:data.fail-loudly@1 rule:neuron.key-no-fallback@1
  */
 import type { WireAnswer, WireAt } from "../../contracts/source";
 import type { StoreCall } from "./store-wire";

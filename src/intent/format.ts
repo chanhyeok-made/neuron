@@ -182,7 +182,7 @@ const RETIRED = "안 씀";
  * "title"이면 한 줄 칸이 있어도 굵은 문장과 id만 싣는다(전역 원칙).
  * "line"이면 한 줄 칸이 있는 원칙만 색인으로 싣고 나머지는 전문이다(메타 규칙: 행마다 한 줄을 채운 만큼 줄어든다).
  * drop: 이 id의 의도(### 머리 덩이)는 싣지 않는다(실리는 때가 경로·부를 때인 프로젝트 규칙: 색인과 규칙 파일로 따로 싣는다)
- * @intent rule:dna.nodes@1 rule:dna.context-size@1
+ * @intent rule:neuron.nodes@1 rule:neuron.context-size@1
  */
 /**
  * 적용 조건 칸("서버, 클라이언트 앱")을 조건 하나씩으로. 괄호 안은 그 조건의 설명이라 쉼표·가운뎃점으로 가르지 않는다:
@@ -208,7 +208,7 @@ export function conditionsOf(v: string): string[] {
 
 /**
  * when: 이 저장소에 맞는 적용 조건(선언 intent.when). 있으면 조건이 하나도 맞지 않는 원칙은 싣지 않고 끝에 id만 한 줄로 둔다(부르면 읽어요).
- * 없으면 모두 싣는다. 2026-11-04 조건이 없는 저장소에도 캘린더·출시된 앱 원칙이 실렸다(제보 429bf1af, rule:dna.seven-layers의 "환경·스택은 적용 조건")
+ * 없으면 모두 싣는다. 2026-11-04 조건이 없는 저장소에도 캘린더·출시된 앱 원칙이 실렸다(제보 429bf1af, rule:neuron.seven-layers의 "환경·스택은 적용 조건")
  */
 export function agentText(body: string, opts: AgentTextOptions = {}): string {
   return agentLoads(body, opts).text;
@@ -290,9 +290,9 @@ export function lineOf(x: { text: string; attrs?: IntentAttrs }): string | undef
 
 /**
  * 의도 하나를 부른 글(색인으로 실린 의도를 읽을 때): 글·관계·속성, 그리고 아래 마디(이 의도에 "속한" 의도)는 이름과 한 줄만.
- * 한 번 부르면 한 단계만 내려간다(본문은 그 id로 다시 부른다, rule:dna.nodes). show는 부르는 명령(`… show <id>`). 없으면 null.
+ * 한 번 부르면 한 단계만 내려간다(본문은 그 id로 다시 부른다, rule:neuron.nodes). show는 부르는 명령(`… show <id>`). 없으면 null.
  * `npx neuron intent show`와 `.dna/agent.mjs show`가 이 함수 하나를 쓴다
- * @intent rule:dna.nodes@1 principle:code.one-implementation@1
+ * @intent rule:neuron.nodes@1 principle:code.one-implementation@1
  */
 export function intentShowOf(intents: readonly Intent[], id: string, show: string): string | null {
   const x = intents.find((y) => y.id === id);

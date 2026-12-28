@@ -14,7 +14,7 @@ test("제목·종류·보낸 곳이 있어야 하고, 링크는 https", () => {
   expect(reportProblems({ ...ok, link: "http://x" }).length).toBe(1);
 });
 
-// @intent rule:dna.session-project@1
+// @intent rule:neuron.session-project@1
 test("작업 요청은 주인이 맥락 없이도 판단하게 부모 일 링크와 본문(무엇·왜·끝난 기준)이 있어야 한다", () => {
   const req = { title: "제보함 키 권한 더하기", kind: "request" as const, from: "acme-org/acme-dna", link: "https://claude.ai/code/x", body: "무엇: ...\n왜: ...\n끝난 기준: ..." };
   expect(reportProblems(req)).toEqual([]);

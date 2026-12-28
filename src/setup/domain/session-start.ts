@@ -5,7 +5,7 @@
  * - 메모리 받기는 쪽 수와 상관없이 한 기한(훅 기한 안) 안에서만 기다린다.
  * - 받으면 이 기기의 사본(원천 사본 자리 하나, DNA_HOME/source/<자리>)에 둔다.
  * - 원천이 잠깐 답하지 않으면(passingFailure) 그 사본을 언제 것인지 밝혀 싣는다. 사본이 없으면 받지 못했다고 싣는다.
- *   키·권한 실패와 모양이 다른 답은 사본으로 돌아가지 않는다(rule:dna.key-no-fallback, principle:data.fail-loudly).
+ *   키·권한 실패와 모양이 다른 답은 사본으로 돌아가지 않는다(rule:neuron.key-no-fallback, principle:data.fail-loudly).
  * - 어느 부름이 몇 초 걸렸는지 그 글과 막힘 기록(blocked.log)에 남긴다.
  * @intent principle:code.contain-failure@1 principle:meta.fact-checked@2 principle:meta.measure@3
  */

@@ -1,7 +1,7 @@
 /**
  * neuron에 드는 길(조직 값의 neuron 칸을 받아서): 조직 값(contracts/org)을 가져오지 않는다. 문이 조직 값을 고른 명령은 app.ts가 ORG.neuron으로 부르고,
  * 집(home)이 아직 없는 초안 조직 값의 home new(frame.ts runDraft)는 초안의 neuron으로 부른다: 같은 길 하나(principle:code.one-implementation)
- * @intent rule:dna.key-no-fallback@1 principle:code.side-by-side@1 principle:data.fail-loudly@1 principle:code.one-implementation@1
+ * @intent rule:neuron.key-no-fallback@1 principle:code.side-by-side@1 principle:data.fail-loudly@1 principle:code.one-implementation@1
  */
 import { assembly } from "./assembly";
 import type { Org } from "./contracts/org-shape";
@@ -26,11 +26,11 @@ export const NEURON_ADMIN_GUIDE = {
 } as const;
 
 /**
- * neuron에 드는 길(걸음 2 새 그리기 나란히): 주소와 Bearer 길을 고른다. 고르는 것은 사람이 준 것 하나뿐이고 실패하면 다른 길로 돌아가지 않는다(rule:dna.key-no-fallback).
+ * neuron에 드는 길(걸음 2 새 그리기 나란히): 주소와 Bearer 길을 고른다. 고르는 것은 사람이 준 것 하나뿐이고 실패하면 다른 길로 돌아가지 않는다(rule:neuron.key-no-fallback).
  * - 기본: 이 자리 번호의 전화망 확인표(받는 곳·열쇠 이름은 조립의 전화기 assembly().phone.env, 받는 쪽은 조직 값 neuron.aud). neuron이 번호를 구성원으로 읽어 기록이 자리마다 남는다
  * - keyEnv를 주면(--key-env): 그 환경 변수의 서비스 열쇠. 주소는 NEURON_SERVICE_URL이 있으면 그것(로컬 서버 시험), 없으면 조직 값 neuron.url
  * 없으면 무엇이 없는지 글로(짐작해 비우지 않는다)
- * @intent rule:dna.key-no-fallback@1 principle:code.side-by-side@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.key-no-fallback@1 principle:code.side-by-side@1 principle:data.fail-loudly@1
  */
 export function neuronAccessOf(n: NeuronOrg, env: Env, scope: "read" | "write", keyEnv?: string): { url: string; bearer: NeuronBearer } | { error: string } {
   if (keyEnv) {
@@ -61,7 +61,7 @@ export function neuronStoreAtOf(n: NeuronOrg, env: Env, why?: string, keyEnv?: s
  * - 번호가 있으면 번호(확인표와 그 창구 열쇠는 띄울 때마다 새것이라 가르는 데 쓰지 않는다)
  * - 번호 없이 창구 열쇠만 있으면 그 열쇠로 가르되 이번 띄우기에만 쓴다(ONCE_SCOPE): 다음 띄우기는 이 자리를 다시 찾을 수 없다
  * - 서비스 열쇠(NEURON_KEY)면 그 열쇠의 해시
- * @intent rule:dna.key-no-fallback@1 principle:code.one-implementation@1
+ * @intent rule:neuron.key-no-fallback@1 principle:code.one-implementation@1
  */
 export function neuronScopeOf(env: Env): string {
   const names = assembly().phone.env, number = env[names.number], seat = env[names.assertionKey], service = env[NEURON_KEY_ENV];

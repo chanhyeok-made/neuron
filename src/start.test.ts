@@ -1,7 +1,7 @@
 /**
  * start의 레지스트리 판정: npx @<범위>/<제품>으로 돌면 조직 값에 공개 npm을 넣는다(넣지 않으면 세운 자리의 실행기가 DNA_PACKAGE_DIR을 달라고 멈춘다).
  * 받은 폴더 길은 공개 README 시험(src/our/readme-path.e2e.test.ts)이 덮는다
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 import { describe, expect, it } from "vitest";
 import { startAnswerOf, startArgsOf, startRegistryOf } from "./start";

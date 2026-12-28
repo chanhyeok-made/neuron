@@ -520,7 +520,7 @@ describe("주인인 원천을 고칠 수 있나(owns)", () => {
     expect((await checkProject({ ...config, context: { budget: 99_999 } }, ports(fs, docs(1)))).problems).toEqual([expect.stringContaining("context.why")]);
   });
   it("세션마다 실리는 의도 수: 선언의 context.maxListed가 상한이 되고, 기본보다 크면 까닭을 받는다", async () => {
-    // @intent rule:dna.context-size@1
+    // @intent rule:neuron.context-size@1
     const fs = memory();
     await applyProject(config, ports(fs, docs(1)));
     expect((await checkProject(config, ports(fs, docs(1)))).reports.find((x) => x.by === "context")!.summary).toContain("세션마다 실리는 의도 1개(상한 100:");
@@ -663,7 +663,7 @@ describe("세우기(prepare): 지시 글은 커밋하지 않고 세울 때 원�
     expect(r.partial?.join()).toContain("HTTP 503");
     expect(fs.all[AGENTS_OVERRIDE]).toBe(had);
   });
-  it("키 실패면 지난 글이 있어도 쓰지 않고 그 원천에 기댄 몫(의도)을 걷고 실패한다(rule:dna.key-no-fallback)", async () => {
+  it("키 실패면 지난 글이 있어도 쓰지 않고 그 원천에 기댄 몫(의도)을 걷고 실패한다(rule:neuron.key-no-fallback)", async () => {
     const fs = memory();
     await applyProject(config, ports(fs, docs(1)));
     const r = await prepareProject(config, ports(fs, failing("HTTP 401", "auth")), {});

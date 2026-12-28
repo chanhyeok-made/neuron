@@ -1,7 +1,7 @@
 /**
  * 프로젝트 DB 옮기기(유스케이스): 옛 .dna(종류·사본 이름이 없는 자리)를 선언이 건 대로 프로젝트 DB의 행으로 적는다. 여러 번 돌려도 같다(적은 자리는 loose가 아니다).
  * 선언이 모르는 자리는 적지 않고 돌려준다(check가 parts:loose로 알린다). 설계 문서 119070d6
- * @intent rule:dna.source-copy@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.source-copy@1 principle:data.fail-loudly@1
  */
 import { projectDrift, type ProjectNamesField, type ProjectRecord, type ProjectStore } from "../../contracts/project";
 import type { NeuronConfig, DocSourceConfig } from "../domain/config";
@@ -64,8 +64,8 @@ function projectWith(parts: readonly FoundPart[], declared: NeuronConfig, waive:
 /**
  * 빠진 필수 부분 채우기(유스케이스, project fill): 이 자리 원천 키로 프로젝트 DB를 지금 읽어 빠진 필수 부분만 스키마대로 만든다. 여러 번 돌려도 같다.
  * 선언이 이미 건 부분과 뺀 부분(프로젝트 DB 칸·세션 설정 waive)은 만들지 않는다: 만들면 선언의 자리를 원천 행이 덮거나 뺀 기능이 켜진다.
- * 남의 프로젝트 DB는 채우지 않는다: 그 자리가 자기 키로 돌린다(rule:dna.key-no-fallback)
- * @intent rule:dna.one-click@3 principle:meta.check-over-memory@2
+ * 남의 프로젝트 DB는 채우지 않는다: 그 자리가 자기 키로 돌린다(rule:neuron.key-no-fallback)
+ * @intent rule:neuron.one-click@1 principle:meta.check-over-memory@2
  */
 export async function fillParts(source: SourceStore, declared: NeuronConfig, waive: readonly SessionWaive[] = []): Promise<{ ok: true; added: { part: PartId; ref: string }[]; say: string } | { ok: false; error: string }> {
   const found = await source.parts();

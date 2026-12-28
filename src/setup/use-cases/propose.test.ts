@@ -1,4 +1,4 @@
-/** 제안함(propose.ts) @intent rule:dna.propose-inbox@1 */
+/** 제안함(propose.ts) @intent rule:neuron.propose-inbox@1 */
 import { expect, test } from "vitest";
 import { NEURON_INBOX, GLOBAL_DOCS } from "../modules/intent";
 import type { Proposal, Proposals } from "../ports";

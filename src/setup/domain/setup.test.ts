@@ -1,4 +1,4 @@
-/** 세우기: 모듈마다 낸 것을 하나로, scope project 훅에 문 붙이기(도식 8e) @intent rule:dna.session-project@1 */
+/** 세우기: 모듈마다 낸 것을 하나로, scope project 훅에 문 붙이기(도식 8e) @intent rule:neuron.session-project@1 */
 import { describe, expect, it } from "vitest";
 import { gateHooks, mergeSetups, type Hook } from "./setup";
 

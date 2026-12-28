@@ -1,7 +1,7 @@
 /**
  * 경로 글롭(순수, 한 곳): Claude 규칙 파일의 paths와 같은 문법만(**, *, ?, {a,b}). 계약 경로·맡는 길·경로 규칙이 모두 이 판정을 쓴다.
  * core 꾸러미(dna-core)로 나가서 다른 저장소의 도구도 같은 판정을 가져다 쓴다(principle:code.one-implementation, 2026-11-14)
- * @intent rule:dna.checks-guard@1 principle:code.one-implementation@1
+ * @intent rule:neuron.checks-guard@1 principle:code.one-implementation@1
  */
 
 /** 글롭 → 정규식. **는 폴더를 건너고(0개도), *·?는 한 마디 안에서만 */

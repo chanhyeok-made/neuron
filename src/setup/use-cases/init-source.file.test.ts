@@ -2,7 +2,7 @@
  * 파일 원천(한 기기의 폴더, 키 없이)으로 init이 세우다 멈춘 뒤 다시 돌려도 공간·홈·목록 행·부분이 하나씩인가(조정 대화 76bf7680a066959c2b71 차례 13).
  * 메모리 어댑터 시험(init-source.test.ts)과 같은 꼴: 원천 포트를 부르는 자리마다 한 번씩 멈추고, 같은 기기 자취로 다시 돌려 폴더에 남은 문서를 센다.
  * 파일 원천은 "이 키가 만든 공간"을 알려 주지 않아(키가 없다), 공간도 자취로 이어 받아야 하나다
- * @intent rule:dna.one-click@3 principle:data.no-loss@2 principle:data.fail-loudly@1
+ * @intent rule:neuron.one-click@1 principle:data.no-loss@2 principle:data.fail-loudly@1
  */
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";

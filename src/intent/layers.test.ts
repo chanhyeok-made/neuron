@@ -1,6 +1,6 @@
 /**
  * 층 검사(layers.ts): 관계는 아래에서 위로만
- * @intent rule:dna.seven-layers@2 rule:dna.upper-no-names@1
+ * @intent rule:neuron.seven-layers@1 rule:neuron.upper-no-names@1
  */
 import { describe, expect, it } from "vitest";
 import type { Intent } from "./format";

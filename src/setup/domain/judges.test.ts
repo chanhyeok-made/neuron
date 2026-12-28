@@ -1,6 +1,6 @@
 /**
  * 4층 훅 판정: 켜진 판정마다 때의 훅이 있나, 하네스가 그 훅의 사실을 줄 수 있나
- * @intent principle:code.declared-implemented@1 rule:dna.checks-guard@1
+ * @intent principle:code.declared-implemented@1 rule:neuron.checks-guard@1
  */
 import { describe, expect, it } from "vitest";
 import type { NeuronConfig } from "./config";

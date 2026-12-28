@@ -3,7 +3,7 @@
  * 요구(이 프로젝트에서 갖춰야 할 것)와 만들기(아래 층 결과 → 이 층 결과)는 순수, 보기(지금 실제 상태)는 어댑터, 대조는 순수.
  * "있나"는 요구 × 본 것, "같나"는 만든 것 × 본 것: 인터페이스 값끼리 비교라 글을 어림으로 읽지 않는다.
  * 검사 문(judge)은 층을 모르고 이 모양만 돌린다(설계 문서 14df4ee6, 2026-11-09 승인)
- * @intent principle:code.ports-adapters@1 principle:code.pure-largest@1 rule:dna.checks-guard@1
+ * @intent principle:code.ports-adapters@1 principle:code.pure-largest@1 rule:neuron.checks-guard@1
  */
 
 /** 층 여섯(아래에서 위로)과 그 이름 */

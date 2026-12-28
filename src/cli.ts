@@ -430,7 +430,7 @@ if (initing) {
   console.log(r.wrote ? `${r.file}를 썼어요. 이어서 세울게요.` : `${r.file}가 이미 있어요: 그대로 두고 세울게요.`);
   words.splice(0, 1, "apply");
 }
-/** 원천 키를 고르다 세션 설정이 말한 키 자리가 비었으면 멈춘다(다른 키로 돌지 않는다, rule:dna.key-no-fallback) */
+/** 원천 키를 고르다 세션 설정이 말한 키 자리가 비었으면 멈춘다(다른 키로 돌지 않는다, rule:neuron.key-no-fallback) */
 function keyOrStop(bad: string | undefined): void {
   if (!bad) return;
   console.error(bad);
@@ -762,7 +762,7 @@ const stopGiven = (lines: readonly string[]): never => { for (const l of lines) 
 /**
  * 세션 설정이 준 프로젝트(목록 행)를 읽을 키: 설정이 말한 키 자리(keys.source), 말하지 않았으면 저장소 키 환경 변수, 비었으면 원천을 읽는 다른 길과 같은 sourceKeyOf
  * (클라우드 세션은 키 없이 보내고 환경의 네트워크 시크릿이 붙인다, 저장소 없는 클라우드 자리). 그 키를 둔 환경을 돌려준다.
- * 키 자리가 비었거나 못 쓰는 값이면 짐작하지 않고 멈춘다(rule:dna.key-no-fallback): 어느 프로젝트를 세울지 모르니. 키 없이 도는 원천(keyEnv 없음)은 키를 고르지 않는다
+ * 키 자리가 비었거나 못 쓰는 값이면 짐작하지 않고 멈춘다(rule:neuron.key-no-fallback): 어느 프로젝트를 세울지 모르니. 키 없이 도는 원천(keyEnv 없음)은 키를 고르지 않는다
  */
 function givenKeyEnv(id: string): Env {
   const source = fileDeclared?.intent?.source ?? HOME_SOURCE;
@@ -792,8 +792,8 @@ async function givenProject(id: string, env: Env): Promise<ProjectRecord> {
 /**
  * 세울 때 원천 문서에 기대지 않는 받기(키 자신·바깥 글)는 아래 원천 읽기(세션 설정의 프로젝트 행·프로젝트 DB·선반)와 함께 돌린다: 그 뒤에 따로 줄을 서면 띄우기마다 한 차례가 더 붙는다.
  * 경계: 이 실행이 원천 키를 정한 뒤, 그 키를 둔 환경(env)으로만 띄운다. 정하기 전의 실행 환경에는 세션이 고르지 않은 키(저장소 키·네트워크 시크릿)가 있을 수 있어,
- * 그 키로 키 자신을 묻고 그 답을 그 키의 사본에 두게 된다(2026-11-26 판정, 전화 대화 6830421d728ad01276b7). 정한 키가 비었거나 못 쓰는 값이면 정하는 쪽이 띄우기 전에 멈춘다(rule:dna.key-no-fallback)
- * @intent rule:dna.key-no-fallback@1
+ * 그 키로 키 자신을 묻고 그 답을 그 키의 사본에 두게 된다(2026-11-26 판정, 전화 대화 6830421d728ad01276b7). 정한 키가 비었거나 못 쓰는 값이면 정하는 쪽이 띄우기 전에 멈춘다(rule:neuron.key-no-fallback)
+ * @intent rule:neuron.key-no-fallback@1
  */
 const warm = (c: NeuronConfig | undefined, env: Env) => { if (c && words[0] === "prepare") warmPrepare(c, env === process.env ? ports : portsFor(root, env, (r) => tallyRead(reads, r))); };
 const givenEnv = givenId && !capturedExecution ? givenKeyEnv(givenId) : undefined;
@@ -1193,7 +1193,7 @@ if (cmd === "apply" && config.intent?.home) {
   }
 }
 if (cmd === "render" && words[1] === "sync") {
-  // 걸음 2 자리마다: 이 자리 원천 키로 읽은 원천을 neuron에 들인다(모양은 선언에서). 다른 권한으로 돌아가지 않는다(rule:dna.key-no-fallback). 들인 뒤 render diff로 견준다
+  // 걸음 2 자리마다: 이 자리 원천 키로 읽은 원천을 neuron에 들인다(모양은 선언에서). 다른 권한으로 돌아가지 않는다(rule:neuron.key-no-fallback). 들인 뒤 render diff로 견준다
   if (!config.intent) fail([`선언에 intent가 없어 들일 원천이 없어요`]);
   const store = neuronStoreFor(process.env, opt("key-env"));
   if ("error" in store) fail([store.error]);
@@ -1244,7 +1244,7 @@ if (cmd === "render" && words[1] === "sync") {
 } else if (cmd === "render" && words[1] === "compare") {
   // 걸음 2 나란히: 들이고(sync) 견준(diff) 수를 재기 render.compared로 남긴다. 시작 훅이 뒤에서 띄우던 것은 걷었다: 정본이 neuron이 된 뒤(0.641.0)로는
   // neuron을 neuron과 견줘 늘 같았고, 시작마다 조직 항목 목록을 세 번 더 받아 바깥 전송의 큰 몫이었다(2026-12-26, 전화 대화 0f024e86a9ba5cb03b59). 훅 항목 들이기는 배포 일(frame-sync)이 한다
-  // 길이 없거나 못 읽으면 견주지 않고 그 수만 남긴다(다른 권한으로 돌아가지 않는다, rule:dna.key-no-fallback)
+  // 길이 없거나 못 읽으면 견주지 않고 그 수만 남긴다(다른 권한으로 돌아가지 않는다, rule:neuron.key-no-fallback)
   if (!config.intent) fail([`선언에 intent가 없어 들일 원천이 없어요`]);
   const store = neuronStoreFor(process.env, opt("key-env")), neuron = neuronDocsFor(process.env, opt("key-env"));
   if ("error" in store) fail([store.error]);
@@ -1347,7 +1347,7 @@ if (cmd === "render" && words[1] === "sync") {
   for (const f of gather([r.findings]).findings) (f.level === "error" ? console.error : console.log)(findingLine(f));
   console.log(`${r.ok ? "맞아요" : "어긋났어요"}${r.reports.map((x) => ` · ${x.summary}`).join("")}`);
   // 만든 파일이 선언·원천과 다르면 손으로 고친 것이다(원천에서 고치기)
-  const drift = r.errors.length ? [{ level: "error", rule: "rule:dna.fix-generator" }] : [];
+  const drift = r.errors.length ? [{ level: "error", rule: "rule:neuron.fix-generator" }] : [];
   for (const l of await timed("재기 보내기", () => measure(blocked([...drift, ...r.findings], "dna-check")))) console.log(l);
   for (const l of timingLines()) console.log(l);
   process.exit(r.ok ? 0 : 1);
@@ -1556,7 +1556,7 @@ if (cmd === "render" && words[1] === "sync") {
   console.error(`이 몸은 키가 아니에요: ${REKEY_WAY}`);
 } else if (cmd === "source" && sub === "rows") {
   // source rows <문서 id>…: 이 저장소의 원천 키로 문서(데이터베이스면 칸과 행, 본문·관계 포함)를 JSON으로 낸다. neuron 나란히 보기(걸음 1b)가 지금 길의 원천 행을 받는 문.
-  // 하나라도 못 읽으면 반쯤 낸 것을 주지 않고 멈춘다(빈 값을 없는 행으로 읽지 않게, principle:data.fail-loudly). 다른 권한으로 돌아가지 않는다(rule:dna.key-no-fallback)
+  // 하나라도 못 읽으면 반쯤 낸 것을 주지 않고 멈춘다(빈 값을 없는 행으로 읽지 않게, principle:data.fail-loudly). 다른 권한으로 돌아가지 않는다(rule:neuron.key-no-fallback)
   const ids = words.slice(2);
   if (!ids.length || !config.intent) fail([`쓰는 법: ${NEURON_CLI} source rows <문서 id>… (선언의 intent.source 키로 읽어요)`]);
   const docs = sourceDocsFor(config.intent!.source, process.env);
@@ -1924,7 +1924,7 @@ if (cmd === "render" && words[1] === "sync") {
 } else if (cmd === "project") {
   // 프로젝트 읽기(바깥·사람): 이 자리가 읽는 프로젝트(원천 공간)와 이 자리 선언이 같은지.
   // 원천 정본이 neuron이면(primaryOn) neuron이 이 자리 번호로 프로젝트 DB(intent.home)를 읽는지 묻는다: 원천 키 자신을 원천에 묻지 않는다(키를 묻는 옛 원천 길이 401로 막던 것, 제보 92be33bb)
-  // @intent rule:org.source-in-neuron@1 rule:dna.key-no-fallback@1
+  // @intent rule:org.source-in-neuron@1 rule:neuron.key-no-fallback@1
   // neuron 길이 없으면 원천 키가 가리키는 공간을 원천에 묻는다. 키는 세션 설정의 keys.source가 먼저, 없으면 이 자리 키(환경 변수·기기 키 파일)
   const keyName = sessionRead.kind === "ok" ? sessionRead.config.keys?.source : undefined;
   const keyEnv = config.intent?.source.keyEnv;
@@ -1937,7 +1937,7 @@ if (cmd === "render" && words[1] === "sync") {
     if (!read) fail([`neuron이 프로젝트 DB ${home}를 이 자리 번호로 읽지 못했어요(번호에 그 책을 읽을 권한이 없거나 책이 없어요)`]);
     space = { id: config.intent?.space ?? read! };
   } else {
-    // 정본이 neuron인데 이 문에 neuron 길이 없으면 원천 키로 선언의 원천에 묻지 않는다(rule:dna.key-no-fallback)
+    // 정본이 neuron인데 이 문에 neuron 길이 없으면 원천 키로 선언의 원천에 묻지 않는다(rule:neuron.key-no-fallback)
     const blockedWhy = sourceBlocked(config.intent?.source);
     if (blockedWhy) fail([blockedWhy]);
     const key = (keyName && process.env[keyName]) || (keyEnv && process.env[keyEnv]) || undefined;

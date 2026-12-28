@@ -1,7 +1,7 @@
 /**
  * 원천 부분마다 스키마(순수): 의도(규칙·스펙·맥락·안내)·메모리·제보의 칸 정의를 원천 계약(FieldDef) 하나로 모은다.
  * 칸의 정본은 그대로 각 계약(intent/rows, contracts/memory, contracts/feedback, contracts/fields)이고, 여기는 부분 → 칸으로 잇기만 한다
- * @intent rule:dna.source-copy@1 principle:code.one-implementation@1
+ * @intent rule:neuron.source-copy@1 principle:code.one-implementation@1
  */
 import { FEEDBACK_SCHEMA } from "../../contracts/feedback";
 import { PROJECT_LIST_FIELDS } from "../../contracts/project";

@@ -2,7 +2,7 @@
  * 판이 바뀐 의도를 가리키는 의도는 "다시 볼 것"(순수). 관계 칸은 가리키기만 하고(판을 박지 않는다), 판이 오른 일을 이벤트로 남긴다:
  * apply가 사본의 판이 오른 의도를 보면, 그 의도를 가리키는 의도마다 하나씩 쌓는다. 확인하면(`dna recheck`, 가리키는 쪽의 판을 올림) 닫는다.
  * 열린 것은 check가 알리고, 오래 두면 막는다. 저장하는 것은 사실(바뀐 일·확인한 일)뿐이고 "아직 안 봄"은 계산이다(2026-11-03)
- * @intent rule:dna.versions@1 rule:dna.checks-guard@1 principle:data.facts-only@3
+ * @intent rule:neuron.versions@1 rule:neuron.checks-guard@1 principle:data.facts-only@3
  */
 import type { FindingBody } from "../../contracts/layer";
 import { NEURON_CLI } from "../../contracts/cli";
@@ -89,6 +89,6 @@ export const recheckSay = (r: Recheck) => `다시 볼 것 ${r.from}: ${r.relatio
 export function recheckFindings(open: Rechecks, today: string, grace = RECHECK_GRACE_DAYS): FindingBody[] {
   return Object.values(open).map((r) => {
     const late = days(r.since, today) > grace;
-    return { level: late ? ("error" as const) : ("note" as const), say: late ? `${recheckSay(r)} — ${grace}일 넘게 열려 있어요` : recheckSay(r), rule: "rule:dna.versions" };
+    return { level: late ? ("error" as const) : ("note" as const), say: late ? `${recheckSay(r)} — ${grace}일 넘게 열려 있어요` : recheckSay(r), rule: "rule:neuron.versions" };
   });
 }

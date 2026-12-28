@@ -1,6 +1,6 @@
 /**
  * Codex 훅 디스패처: 맞는 훅만 골라 돌리고 결과를 하나로 합친다
- * @intent rule:dna.checks-guard@1
+ * @intent rule:neuron.checks-guard@1
  */
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

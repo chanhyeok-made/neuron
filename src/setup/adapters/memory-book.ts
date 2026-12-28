@@ -3,7 +3,7 @@
  * 어느 책인지(책 id)와 그 책에 드는 표는 띄우는 쪽(자리)이 정해 넘긴다: 조각은 책을 고르지 않고, 받은 책 하나만 읽고 쓴다(principle:code.know-nothing-now).
  * 색인 그리기·더하기·대체·막기 판정은 모두 서버가 한다(GET /v1/memory/<책>, POST /v1/memory/<책>/facts): 여기는 부르고 글로 옮기기만 한다(principle:code.server-judges).
  * 문은 둘이다: 시작 훅(start, 색인을 맥락으로 싣는다, 못 읽어도 세션은 막지 않는다)과 stdio MCP(Bash 없는 세션도 쓰는 memory_remember·memory_read). HTTP와 Bearer는 포트로 받는다
- * @intent principle:code.one-implementation@1 principle:code.server-judges@3 principle:code.ports-adapters@1 principle:code.contain-failure@1 principle:data.fail-loudly@1 rule:dna.repo-free@1
+ * @intent principle:code.one-implementation@1 principle:code.server-judges@3 principle:code.ports-adapters@1 principle:code.contain-failure@1 principle:data.fail-loudly@1 rule:neuron.repo-free@1
  */
 import { REMEMBER_MAX } from "../../contracts/memory";
 import { bodyLine } from "./http";
@@ -83,7 +83,7 @@ export function contextBook(url: string, bearer: NeuronBearer, book: string, fet
  * "최근 맥락" 절(순수): 기억 색인 아래 싣는다. 맥락 줄은 있었던 일이라 답의 근거로 쓰라고 말하고, 오래되면 빠지니 계속 알아야 할 것은 기억으로 올리라고 말한다(concept:context)
  * "기억이 아니라"로만 밝혔더니 모델이 줄에 실린 선호를 근거로 쓰지 않고 모른다고 답했다(2026-12-18 NPC 재기 G, 대화 b9fb61e8e296451566fa 차례 7)
  * 못 읽었으면 까닭 한 줄, 쌓인 것이 없으면 빈 글(절을 싣지 않는다)
- * @intent concept:context@1 principle:code.contain-failure@1 principle:data.fail-loudly@1 rule:dna.repo-free@1
+ * @intent concept:context@1 principle:code.contain-failure@1 principle:data.fail-loudly@1 rule:neuron.repo-free@1
  */
 export function contextText(r: ContextRead): string {
   if (!r.ok) return `최근 맥락을 싣지 못했어요(세션은 이어 가요): ${r.why}`;
@@ -100,7 +100,7 @@ const HOW = `다음 세션에도 알아야 할 사실(상대가 알려 준 것·
 
 /**
  * 시작 글(순수): 책을 읽었으면 색인과 쓰는 법, 못 읽었으면 까닭 한 줄(세션은 막지 않는다: 기억 없이도 일은 이어진다)
- * @intent principle:code.contain-failure@1 principle:data.fail-loudly@1 rule:dna.repo-free@1
+ * @intent principle:code.contain-failure@1 principle:data.fail-loudly@1 rule:neuron.repo-free@1
  */
 export function startText(book: string, r: Awaited<ReturnType<MemoryBook["read"]>>, context?: ContextRead): string {
   const ctx = context ? contextText(context) : "";

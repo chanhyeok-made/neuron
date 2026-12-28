@@ -2,7 +2,7 @@
  * 쓰임새: 선언 없는 자리(bare)가 git 저장소 안이면 세울 때 만드는 파일을 그 저장소의 info/exclude에 적는다. 저장소에는 아무것도 커밋하지 않으니
  * .gitignore를 고칠 수 없고(고친 것 자체가 바뀐 파일이 된다), 적지 않으면 세운 파일이 추적 안 된 것으로 보여 세션의 커밋에 딸려 간다.
  * 이미 추적하는 파일은 건드리지 않는다(exclude는 추적 안 된 것만 가린다). 작업 트리는 저장소의 exclude 하나를 함께 쓴다
- * @intent rule:dna.one-click@3 principle:code.contain-failure@1
+ * @intent rule:neuron.one-click@1 principle:code.contain-failure@1
  */
 import type { OutsideText, Shell } from "../ports";
 import { withLines } from "../domain/text";

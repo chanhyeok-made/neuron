@@ -2,7 +2,7 @@
  * 스스로 시험 계약(순수, 하네스 이름을 모른다): 모듈이 선언하는 시험 칸, 칸이 읽는 관찰, 칸의 결과.
  * 모듈은 무엇을 볼지만 말하고, 어떻게 띄우고 어디서 읽는지는 자리 어댑터가, 초록인지는 탐침(selftest/domain)이 정한다.
  * 설계: 도식 `dna 스스로 시험 구조`(2026-11-08)
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1
  */
 
 import type { HookFacts, Moment } from "./harness";

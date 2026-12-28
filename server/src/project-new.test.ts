@@ -1,7 +1,7 @@
 /**
  * 새 번호의 project new를 이은 문 전체로: 이은 Emer 조직에 막 든 번호가 neuron에 미리 등록하지 않고 자기 확인표만으로 프로젝트를 세운다(원천 키 없음).
  * 자리가 단추 하나로 이 길을 부른다(전화 대화 954a3e2bee38c88bafb1). 확인표 검증은 assertion.test, 사본 맞추기의 갈래는 emer-copy.test가 본다: 여기는 그 끝이 이어지나만
- * @intent rule:dna.one-click@3 rule:dna.key-no-fallback@1
+ * @intent rule:neuron.one-click@1 rule:neuron.key-no-fallback@1
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";

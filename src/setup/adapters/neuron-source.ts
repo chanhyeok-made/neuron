@@ -1,10 +1,10 @@
 /**
  * neuron 원천 어댑터(걸음 2 새 그리기 나란히): 원천 포트(Source)를 neuron의 항목·관계 줄로 구현한다. 문서는 머리 항목과 행 항목에서 되읽어
- * 원천이 준 모양(SourceDoc) 그대로 돌려주므로, 모으기·모듈 17개는 바꾸지 않고 같은 코드로 돈다(rule:dna.abstract-first: 추상은 그대로, 구현만 더함).
+ * 원천이 준 모양(SourceDoc) 그대로 돌려주므로, 모으기·모듈 17개는 바꾸지 않고 같은 코드로 돈다(rule:neuron.abstract-first: 추상은 그대로, 구현만 더함).
  * 나란히 도는 동안은 읽기만 한다: 쓰기는 지금 길(원천)이 정본이라 여기서 쓰면 정본이 둘이 된다(principle:meta.one-source). 쓰기를 부르면 분명히 실패한다.
  * 읽을 문서 몫만 받는다(GET /v1/docs, 함께 온 읽기는 요청 하나로): 문서 몇 개를 읽으려고 조직의 문서 항목 모두(gzip 3.4MB)를 시작마다 받아
  * 공개 문이 내보내는 양의 88%가 이 서버였다(2026-12-26, 전화 대화 0f024e86a9ba5cb03b59). HTTP는 포트로 받는다(시험은 가짜)
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.side-by-side@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.side-by-side@1 principle:data.fail-loudly@1
  */
 import type { Source } from "../../contracts/source";
 import { DOCS_MAX, docsPath } from "../../contracts/docs-path";

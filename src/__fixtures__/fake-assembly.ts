@@ -2,7 +2,7 @@
  * 시험용 가짜 조립: 우리 층(src/our)도 구현 예도 가져오지 않고 틀의 문(src/frame.ts)이 내는 계약만으로 짓는다.
  * "틀만으로 선다"의 증거: 다른 조립을 가진 쪽이 이 저장소의 코드를 고치지 않고 이 모양만 주면 틀이 선다(조정 전화 대화 db1ba94f22412fb1663d 차례 28)
  * 원천 종류는 "plain" 하나(바깥 없음), 전화기·키 받는 곳·재기의 환경 변수 이름은 FAKE_로 시작해 우리 구현의 이름과 섞이지 않는다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1
  */
 import type { Assembly } from "../frame";
 

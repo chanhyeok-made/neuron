@@ -3,7 +3,7 @@
  * 사본은 원천을 읽었을 때만 쓴다(읽지 못하면 있는 사본이 원천 대신이다). 다른 모듈을 모르고, 에이전트가 없어도 사본은 세운다.
  * neuron이 주인인 전역 문서(메타 규칙·전역 원칙, GLOBAL_DOCS)는 neuron 꾸러미가 그 판의 사본을 함께 싣는다(BUNDLED_DIR): 원천 키가 없는 새 저장소도 처음부터 같은 규칙을 받고,
  * neuron 판을 올리면 새 판이 따라온다. 원천을 읽으면 원천이 앞선다(2026-11-01 원클릭)
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 import { sources } from "../../assembly";
 import { DECLARATION_FILES } from "../../contracts/declaration";
@@ -54,7 +54,7 @@ export const howOf = (org: Pick<Org, "phone"> = ORG) => [
   ...(org.phone ? [SAID_HOW] : []),
 ].join("\n");
 
-/** 전역 문서(메타·전역 원칙)의 주인이 아닌 저장소: 고칠 것은 제안함으로(rule:dna.propose-inbox의 명령은 원칙 글이 아니라 여기에 둔다, meta.no-lower-names) */
+/** 전역 문서(메타·전역 원칙)의 주인이 아닌 저장소: 고칠 것은 제안함으로(rule:neuron.propose-inbox의 명령은 원칙 글이 아니라 여기에 둔다, meta.no-lower-names) */
 export const PROPOSE_HOW = "- 메타 규칙·전역 원칙에서 고칠 것은 이 저장소에서 고치지 않고 `" + NEURON_CLI + " propose \"<제목>\" --link <근거 주소> --notes \"<무엇을 왜>\"`로 제안해요.";
 
 /** 원칙을 색인으로 실을 때(context.split) 전문을 읽는 때와 길 */
@@ -79,7 +79,7 @@ export const NEURON_SPACE = ORG.home.space;
 /**
  * neuron 몫의 자리(순수, 원천 종류마다): 키가 제안함 권한을 받는 자리(종류의 제안함 모습 keyRef), neuron 제보함, 프로젝트 목록.
  * 프로젝트 키·설정 키 주문과 check의 키 모양이 같이 본다. 종류는 이 저장소 원천 선언의 종류(neuron 집과 같은 원천이다)
- * @intent principle:code.same-check@1 rule:dna.abstract-first@1
+ * @intent principle:code.same-check@1 rule:neuron.abstract-first@1
  */
 export function neuronPlacesOf(kind: string | undefined): NeuronPlaces {
   return neuronPlacesAt(kind, ORG.home);
@@ -200,7 +200,7 @@ const orgRulesText = (body: string, topic: string, i: I) => {
 
 const DRAFT = "초안";
 /** 글 문서 원천: 읽기는 되지만 칸(층·실리는 때·상태)과 관계를 적을 자리가 없다. 데이터베이스로 옮길 때까지 알린다(2026-11-03 글 문서 열한 개가 아무 검사 없이 남은 일) */
-export const TEXT_SOURCE = "글 문서예요: 의도 하나가 행 하나인 데이터베이스로 옮겨요(rule:dna.source-copy, 원천에서 그 문서에 칸을 두고 의도마다 하위 페이지)";
+export const TEXT_SOURCE = "글 문서예요: 의도 하나가 행 하나인 데이터베이스로 옮겨요(rule:neuron.source-copy, 원천에서 그 문서에 칸을 두고 의도마다 하위 페이지)";
 /** 지난 사본의 의도를 행 의도 모양으로(초안인 행 대신 둘 때) */
 const asRow = (x: ReturnType<typeof parseIntents>["intents"][number]): RowIntent => ({ id: x.id, kind: x.kind, title: x.title, rev: x.rev, text: x.text, links: x.links.map((l) => ({ relation: l.relation, to: l.to })), ...(x.attrs ? { attrs: x.attrs } : {}) });
 
@@ -220,7 +220,7 @@ export function sourceText(d: SourceDoc, previous?: string | null): { body: stri
 }
 
 /**
- * 바뀐 기록과 원천을 맞대 본다(rule:dna.intent-changes): 주인인 원천의 의도마다 마지막 기록의 지문이 지금 행과 같아야 하고, 기록에 있는 의도가 원천에서 사라지면 안 된다.
+ * 바뀐 기록과 원천을 맞대 본다(rule:neuron.intent-changes): 주인인 원천의 의도마다 마지막 기록의 지문이 지금 행과 같아야 하고, 기록에 있는 의도가 원천에서 사라지면 안 된다.
  * 어긋나면 막는다(기억에 기대지 않는다): 앱에서 손으로 고친 것도 `intent record`로 까닭을 뒤에 적어야 지나간다. 기록을 선언하지 않은 저장소는 만들라고 알리기만 한다
  */
 export function changelogNeeds(i: I, f: Facts): Need[] {
@@ -231,7 +231,7 @@ export function changelogNeeds(i: I, f: Facts): Need[] {
   const docs = editableOf(i).flatMap(({ topic, doc }) => { const d = f.docs[doc]; return d?.rows ? [{ doc, topic, intents: intentsOfRows(d.rows).intents }] : []; });
   return [
     ...problems.map((p) => ({ by: "intent", who: "agent" as const, say: `바뀐 기록 ${i.changelog}: ${p}` })),
-    ...driftLines(changeDrift(docs, entries), NEURON_CLI).map((say) => ({ by: "intent", who: "agent" as const, say: `바뀐 기록: ${say} (rule:dna.intent-changes)`, blocks: true as const })),
+    ...driftLines(changeDrift(docs, entries), NEURON_CLI).map((say) => ({ by: "intent", who: "agent" as const, say: `바뀐 기록: ${say} (rule:neuron.intent-changes)`, blocks: true as const })),
   ];
 }
 
@@ -250,7 +250,7 @@ function latest(i: I, f: Facts, topic: string, doc: string) {
 }
 
 /**
- * 판을 올리지 않고 바뀐 의도: 지난번 세운 사본(세션 자리)과 원천에서 id·판이 같은데 제목·글이 다른 것(rule:dna.versions).
+ * 판을 올리지 않고 바뀐 의도: 지난번 세운 사본(세션 자리)과 원천에서 id·판이 같은데 제목·글이 다른 것(rule:neuron.versions).
  * 사본은 커밋하지 않아 CI에는 없다: 세울 때·자리의 check가 지난 사본과 대조해 알린다
  */
 export function silentEdits(copy: string, source: string): string[] {
@@ -331,7 +331,7 @@ export function spaceNeeds(c: NeuronConfig, f: Facts): Need[] {
  * 제품 공간을 모르면(선언도, 키가 쓰는 공간 하나도 없으면) 보지 않는다. 제품 공간이 DNA면 neuron 자신이다.
  * 빠진 권한은 check가 막는다(2026-11-08: 쓸 때가 돼서야 알게 되지 않게). 넘치는 권한은 알리기만 한다
  * 막을 때는 다시 받는 길(project-key 몸 → 키 요청 → 사본 바꾸기)을 말한다: "키 권한에서 맞춰요"만 적어 받는 저장소가 누가 어떻게 맞추나를 다시 물었다(2026-11-22 한 소비 저장소, 전화 대화 62248189c9ccb64abb9a 차례 1)
- * @intent rule:dna.one-click@3 principle:code.same-check@1
+ * @intent rule:neuron.one-click@1 principle:code.same-check@1
  */
 export function keyNeeds(c: NeuronConfig, f: Facts): Need[] {
   const i = c.intent!;
@@ -356,7 +356,7 @@ export function keyNeeds(c: NeuronConfig, f: Facts): Need[] {
  * 키 모양 빠짐의 지적 자리(순수): 빠진 바람(이름)이 하나일 때만 단다. 새 판이 neuron 몫 자리를 옮기면(제안함, 0.627.0) 모든 이식한 저장소 키에 그 자리가 빠져
  * 바꿈 없는 PR까지 막혔다(2026-12-19 20:37Z부터 한 소비 저장소, 전화 대화 a40dbf3f9371b723bc03). 그 바람의 이름을 검사 문의 STRICTER에 key:<이름>:로 적으면 유예 동안 알리기만 한다.
  * 빠진 자리가 둘 이상이면 달지 않는다: 유예하지 않은 다른 빠짐이 함께 있으면 막아야 한다
- * @intent rule:dna.checks-guard@1
+ * @intent rule:neuron.checks-guard@1
  */
 export const keyGapKey = (name: string) => `key:${name}:`;
 
@@ -431,7 +431,7 @@ export const intentModule: NeuronModule = {
     // 원천 모양 하나: 의도 원천도 데이터베이스(의도 하나 = 행 하나)여야 한다. 글 원천이 남으면 판·관계를 행으로 보지 못한다
     for (const { topic, doc } of docsOf(i)) { const d = f.docs[doc]; const shape = d && notDatabase(`의도 원천 ${topic}`, doc, d); if (shape) needs.push({ by: "intent", who: "agent", say: `${shape}: 의도 하나를 행 하나로 옮겨요` }); }
     // 층을 모르는 문서: 관계 방향을 볼 수 없다(meta.layers). 선언에 layer를 적으면 사라진다
-    for (const d of i.docs) if (!isGlobal(d.doc) && !layerOfTopic(i, d.topic)) needs.push({ by: "intent", who: "agent", say: `intent.docs ${d.topic}의 층을 적어요(layer: ${DECLARED_LAYERS.join("·")}): 층을 알아야 관계 방향을 봐요(rule:dna.seven-layers)` });
+    for (const d of i.docs) if (!isGlobal(d.doc) && !layerOfTopic(i, d.topic)) needs.push({ by: "intent", who: "agent", say: `intent.docs ${d.topic}의 층을 적어요(layer: ${DECLARED_LAYERS.join("·")}): 층을 알아야 관계 방향을 봐요(rule:neuron.seven-layers)` });
     // .dna를 못 읽은 것도 키 실패면 막는다(읽지 못하면 homeProblems는 그 한 줄만 낸다)
     for (const say of homeProblems(c, f)) needs.push({ by: "intent", who: "agent", say });
     needs.push(...spaceNeeds(c, f), ...keyNeeds(c, f));
@@ -458,7 +458,7 @@ export const intentModule: NeuronModule = {
       if (d.fields) needs.push(...shapeNeeds("intent", where, ours ? PART_SCHEMAS.rules : FOREIGN_INTENT_SCHEMA, d.fields, ours));
       const before = previousOf(i, f, topic, doc);
       const silent = before ? silentEdits(before, t.body) : [];
-      if (silent.length) needs.push({ by: "intent", who: "agent", say: `${where}: 판을 올리지 않고 바뀐 의도 ${silent.join(", ")}: 원천에서 그 행의 판을 올려요(rule:dna.versions)` });
+      if (silent.length) needs.push({ by: "intent", who: "agent", say: `${where}: 판을 올리지 않고 바뀐 의도 ${silent.join(", ")}: 원천에서 그 행의 판을 올려요(rule:neuron.versions)` });
       return [{ path: snapshotPath(i, topic), by: "intent", ...scope, what: `사본 ← 판 ${d.revision}`, next: () => snapshotOf(doc, d.revision, t.body) }];
     });
     // 받은 선반의 의도 사본: show가 이 프로젝트 사본과 같이 읽는다(전문은 부를 때). 못 읽으면 있는 사본을 그대로 쓴다
@@ -501,7 +501,7 @@ export const intentModule: NeuronModule = {
     const split = c.context?.split ?? true;
     /**
      * 주입 기본값(3층): 무엇을 싣나는 부분의 층 하나로 정한다(INJECT). 층은 docs의 layer 한 곳에서 온다(옛 역할 목록은 layer가 없을 때만 읽는다)
-     * @intent principle:code.one-implementation@1 rule:dna.seven-layers@2
+     * @intent principle:code.one-implementation@1 rule:neuron.seven-layers@1
      */
     const topicsAt = (layer: keyof typeof INJECT) => docsOf(i).filter((d) => layerOfTopic(i, d.topic) === layer).map((d) => d.topic);
     // 경로로 싣는 의도는 경로 규칙으로 늘 낸다: 파일로 풀지는 하네스 어댑터가 정한다(이 모듈은 하네스를 모른다)

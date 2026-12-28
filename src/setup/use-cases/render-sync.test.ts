@@ -1,4 +1,4 @@
-/** 자리의 원천을 neuron에 들이기: 무엇을 어떤 모양으로는 선언에서, 못 읽으면 쓰지 않고, 메모리는 메모리 길 먼저, 다시 돌리면 쓰기 0 @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1 */
+/** 자리의 원천을 neuron에 들이기: 무엇을 어떤 모양으로는 선언에서, 못 읽으면 쓰지 않고, 메모리는 메모리 길 먼저, 다시 돌리면 쓰기 0 @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 rule:neuron.key-no-fallback@1 */
 import { describe, expect, it } from "vitest";
 import type { NeuronConfig } from "../domain/config";
 import { type ItemOut, MEMORY_ITEM_KIND } from "../domain/neuron-rows";

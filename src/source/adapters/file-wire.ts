@@ -2,7 +2,7 @@
  * 파일 원천 종류: 한 기기의 폴더 하나를 원천으로 쓴다(바깥 계정·키 없이). 요청 짓기·답 읽기와 엔진은 문서 저장 길(store-wire) 하나이고,
  * 이 종류는 저장 짓기(fileStore)·키 없음·사람이 여는 자리·키 묻는 길만 준다(바깥 저장 종류와 같은 길, 틀의 문 storeSourceKind로 원천 칸 한 줄이 된다).
  * 한 기기용이다: 여러 PC가 같은 원천을 쓰려면 SQL·문서 원천 종류를 쓴다(설계 9611e4f1 7차례)
- * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:data.fail-loudly@1
+ * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:data.fail-loudly@1
  */
 import type { KeyProbe, WireAnswer, WireAt } from "../../contracts/source";
 import type { DocStore, StoreDoc } from "./store-wire";

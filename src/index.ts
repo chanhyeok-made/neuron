@@ -3,7 +3,7 @@
  * defineConfig는 명령과 같은 고르기(src/door.ts)로 고른 문의 선언 파일의 문(door 칸 config)이 낸 것이다: 우리 층이 있는 꾸러미는 우리 원천 표로, 틀만 받은 트리는 보기 문의 표로 푼다.
  * 선언은 ESM으로만 읽혀서(bin/alias.mjs 머리말) 맨 위 await를 쓴다. 고르지 못하면 짐작하지 않고 멈춘다.
  * 내보내는 이름은 문과 상관없이 같다(defineConfig·intent, 타입 AgentId·NeuronConfig): 깔린 저장소의 선언이 받는 이름이다(index.test.ts)
- * @intent rule:dna.abstract-first@1 principle:meta.layers@4 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:meta.layers@4 principle:data.fail-loudly@1
  */
 import { doorAt, doorUrl } from "./door";
 import type { defineConfigWith } from "./frame";

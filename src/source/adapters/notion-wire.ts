@@ -2,7 +2,7 @@
  * Notion 원천 종류의 저장 짓기(notionStore)·키·가리키는 자리·키 묻는 길. 요청 짓기·답 읽기와 엔진은 틀의 문서 저장 길 하나이고(파일·SQL과 같은 뜻),
  * 이 파일은 틀의 문(src/frame.ts)에서 모양(DocStore·StoreDoc·KeyProbe)만 가져온다(조정 전화 대화 76bf7680a066959c2b71 차례 37: Notion PR의 틀 고침 0).
  * 키는 Notion 연결(integration) 토큰 하나라 그 연결에 공유된 쪽 전체에 닿는다(행마다의 권한이 없다, neuron이 만들지 않는다)
- * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
+ * @intent principle:code.one-implementation@1 principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:code.one-engine@1 principle:data.fail-loudly@1
  */
 import type { DocStore, KeyProbe, StoreDoc, WireAnswer, WireAt } from "../frame";
 

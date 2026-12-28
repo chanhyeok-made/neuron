@@ -1,7 +1,7 @@
 /**
  * 원천 종류 고르기(틀): 깐 구현 없이, 시험이 지은 표만으로 돈다. 표에 기본 종류가 없으면 kind를 비운 선언은 짐작하지 않고 멈추고,
  * 표에 없는 종류도 멈춘다. 고르는 함수는 어느 종류도 이름으로 부르지 않는다(우리 층의 조립 지점 src/our/sources.ts가 표를 준다)
- * @intent rule:dna.abstract-first@1 principle:data.fail-loudly@1 principle:code.one-engine@1
+ * @intent rule:neuron.abstract-first@1 principle:data.fail-loudly@1 principle:code.one-engine@1
  */
 import { describe, expect, it } from "vitest";
 import type { InstalledSourceKind, KeyProbe, SourceKind, SourceWire } from "../../contracts/source";

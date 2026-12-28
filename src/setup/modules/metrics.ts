@@ -2,7 +2,7 @@
  * 규칙 효과 재기: 보내는 일은 src/metrics가 하고, 이 모듈은 보낼 곳(재기 싱크)을 클라우드 환경에서 열게 하고 옛 칸을 지우라고 알린다.
  * 넣기 키는 코드에 있어(공개해도 되는 ingest 키, 조직 값 metrics, metrics/domain/wire METRIC_SINK) 저장소 비밀이 필요 없다.
  * 교정 묻기 훅은 없앴다(2026-11-05: 돌아보기는 일하는 중이 아니라 나중에 몰아서). 예전 판이 깐 훅 파일은 지운다.
- * @intent rule:dna.checks-guard@1 rule:dna.context-size@1 principle:code.api-compat@3
+ * @intent rule:neuron.checks-guard@1 rule:neuron.context-size@1 principle:code.api-compat@3
  */
 import { METRIC_SINK } from "../../metrics/domain/wire";
 import { type NeuronConfig, metricsOf } from "../domain/config";

@@ -1,7 +1,7 @@
 /**
  * 원클릭: 아무것도 모르는 빈 저장소에서 dna init 하나로(원천 키 없이) 메타 규칙·전역 원칙까지 서고, check가 맞다고 한다.
  * 바깥(원천·PostHog·훅 묶음)은 없다고 두고, neuron 꾸러미의 전역 사본(이 저장소의 intents/)만 읽는다
- * @intent rule:dna.one-click@3
+ * @intent rule:neuron.one-click@1
  */
 import { describe, expect, it } from "vitest";
 import type { NeuronConfig } from "../domain/config";

@@ -6,7 +6,7 @@
  * 실리는 때가 없으면 늘이다(예전 문서 그대로). 상태가 "안 씀"인 맥락은 싣지 않는다
  * 스펙·안내 문서(layer spec·guide)도 같은 길을 쓴다: 실리는 때를 적은 의도만 싣고(explicit), 적지 않은 의도는 사본·검사로만 둔다.
  * 프로젝트 규칙(agentRules)은 적지 않은 행이 전문이고, 경로·부를 때로 적은 행만 이 길로 뺀다
- * @intent rule:dna.context-size@1 rule:dna.one-channel@1
+ * @intent rule:neuron.context-size@1 rule:neuron.one-channel@1
  */
 import { conditionsOf, type Intent, parseIntents } from "../../intent/format";
 import { INTENT_RELATIONS, type IntentRelation } from "../../intent/vocabulary";
@@ -51,7 +51,7 @@ const short = (x: Intent) => x.attrs?.["한 줄"];
 
 /**
  * 색인 줄의 경로: 길면 목록 대신 몇 곳인지만 적어요(경로는 show 글에 있어요).
- * 늘 실리는 글이 경로 목록으로 커지던 것(제보 5dd6f346, rule:dna.context-size). 한도는 경로 두세 개가 들어가는 길이예요
+ * 늘 실리는 글이 경로 목록으로 커지던 것(제보 5dd6f346, rule:neuron.context-size). 한도는 경로 두세 개가 들어가는 길이예요
  */
 export const INDEX_PATHS_MAX = 80;
 function indexPaths(x: ContextIntent): string {

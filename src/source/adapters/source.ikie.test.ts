@@ -1,7 +1,7 @@
 /**
  * 원천 포트(Source) 계약(__fixtures__/source-contract)을 ikie HTTP 어댑터로 돌린다.
  * ikie는 바깥 없이 그 공개 API(문서 읽기·쓰기 길)를 흉내 낸 가짜 fetch 위에서 돌린다
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ikieHttpSource } from "./ikie";

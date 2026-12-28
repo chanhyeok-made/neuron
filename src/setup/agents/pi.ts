@@ -3,7 +3,7 @@
  * 디스패처가 이 자리 입구의 `hooks pi <때>`로 이 표(.dna/pi-hooks.json, Claude 모양)를 돌린다. 세울 때 만들고 커밋하지 않는다.
  * 지시 글은 따로 세우지 않는다: pi는 AGENTS.override.md를 읽으니 agents-md 어댑터가 세운 것을 그대로 싣는다(같은 글을 두 번 두지 않는다).
  * 허락(권한)은 세우지 않는다: pi는 도구마다 묻지 않는다
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1 principle:meta.one-source@3
+ * @intent principle:code.ports-adapters@1 rule:neuron.abstract-first@1 principle:meta.one-source@3
  */
 import { type AgentAdapter, ignoreSessionFiles, loadedFrom, settingsHooks } from "../../frame";
 import { AGENTS_OVERRIDE } from "../domain/harness/codex";

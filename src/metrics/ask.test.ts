@@ -12,7 +12,7 @@ describe("질문", () => {
     expect(askProblems("by-rule", { days: 0 })).toHaveLength(1);
     expect(askProblems("by-rev", { days: 30 })).toHaveLength(1);
     expect(askProblems("by-rev", { days: 30, rule: "x'); drop" })).toHaveLength(1);
-    expect(askProblems("by-rev", { days: 30, rule: "rule:dna.merge-own" })).toEqual([]);
+    expect(askProblems("by-rev", { days: 30, rule: "rule:neuron.merge-own" })).toEqual([]);
   });
   it("답을 글 표로 그린다", () => {
     const t = renderAnswer(questionOf("by-rule")!, { days: 30 }, { columns: ["rule", "blocked", "leaked"], rows: [["principle:meta.one-channel", 3, 1]] });

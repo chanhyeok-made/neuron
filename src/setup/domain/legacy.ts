@@ -6,7 +6,7 @@
  * 본 꾸러미가 지금 내보내는 속 경로(꾸러미 표 CLI_EXPORTS: 틀의 문 frame, 노드 없는 재기 몫 frame/eval)는 살아 있는 길이라 옛 모양이 아니다(대화 165e17cb0c8d66e09a3f 차례 3).
  * 선언 파일(<제품>.config.*)의 neuron 꾸러미 별칭은 옛 모양이 아니다: 선언의 입구이고, 깔지 않은 자리에서는 cli가 돌고 있는 꾸러미로 푼다(bin/alias.mjs).
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 7d
- * @intent rule:dna.checks-guard@1 rule:dna.abstract-first@1
+ * @intent rule:neuron.checks-guard@1 rule:neuron.abstract-first@1
  */
 import { NEURON_PACKAGE, PRODUCT } from "../../contracts/neuron-package";
 import { DECLARATION_FILES } from "../../contracts/declaration";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { changedOfStatus, pathsOfRuleFile, unreadPathRules } from "./glob";
 
-// @intent rule:dna.checks-guard@1
+// @intent rule:neuron.checks-guard@1
 describe("안 읽고 고친 경로 규칙", () => {
   it("규칙 파일의 paths 머리말을 읽고, 없으면 빈 목록이다", () => {
     expect(pathsOfRuleFile('---\npaths:\n  - "db/**"\n  - src/*.ts\ntitle: x\n---\n본문')).toEqual(["db/**", "src/*.ts"]);

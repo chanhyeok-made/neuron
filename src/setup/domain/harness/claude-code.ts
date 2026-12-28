@@ -1,7 +1,7 @@
 /**
  * Claude Code 하네스의 훅 올리기(순수 함수와 입구 스크립트 조각): 사용자 설정(~/.claude/settings.json)에 디스패처 줄만 두고, 디스패처가 돌 때 자리의 세운 설정(.claude/settings.local.json, 커밋하지 않는다)의 훅을 그 자리에서 돌린다.
  * 실행 입구(agent.mjs)는 하나이고, 하네스마다 이 파일 같은 한 파일이 제 구현을 싣는다: 입구는 HARNESS_HOOKS 표로 고른 하네스의 것만 부른다(runtimeOf와 같은 모양)
- * @intent principle:code.ports-adapters@1 rule:dna.checks-guard@1
+ * @intent principle:code.ports-adapters@1 rule:neuron.checks-guard@1
  */
 
 import { CLAUDE_EVENTS, CLAUDE_HOOK_EVENTS, CROSS_PLACE_MODES, DISPATCH_TIMEOUT, factsOfClaudeShape, type HarnessRuntime, type HarnessScript, inputOfClaudeShape, outputOfClaudeShape, readClaudeShapeOutput, readVersion, type ToolKind, type TurnLog } from "../../../frame";
@@ -220,7 +220,7 @@ export const CLAUDE_CODE_RUNTIME = `
 async function runClaude(d, event, bg, sessionDir, inline) {
   const outs = [];
   const user = read(join(env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), "settings.json")) ?? "";
-  // 세션 프로젝트가 정해졌으면 자리마다 그 자리 입구의 문(owned)을 지나게 돌린다: 저장소가 손으로 단 훅도 남의 자리에서 돌지 않는다(rule:dna.session-project).
+  // 세션 프로젝트가 정해졌으면 자리마다 그 자리 입구의 문(owned)을 지나게 돌린다: 저장소가 손으로 단 훅도 남의 자리에서 돌지 않는다(rule:neuron.session-project).
   // 자리 검사 훅(시작 기준·고치기 직전·끝낼 때)은 남의 자리에서 돌아야 막으니 문 없이, 이미 문을 단 훅은 두 번 지나지 않게
   const gated = !!sessionContext(loadState(), pickProject(injected(openedCwdOfInput()))).project;
   // 자리 입구는 자리 폴더 이름이 판마다 다르다(C.placeEntries, 새 이름 먼저)

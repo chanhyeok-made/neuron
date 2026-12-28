@@ -3,7 +3,7 @@
  * 읽는 것은 규칙 쪽 부분(SHARED_PARTS)뿐이다. 그 프로젝트의 메모리·제보·작업 기록은 읽지 않는다: 리뷰가 맞대 볼 것은 규칙이지 남의 기억이 아니다(조정 2026-11-12, 대화 ccdc9116 차례 5).
  * 키는 부분 문서 하나씩 읽기만 받는다(기본 원천의 문서 권한은 그 문서와 그 아래 모두에 가서, .dna를 주면 메모리까지 읽힌다). 그래서 읽는 쪽은 대상의 .dna를 읽지 못하고,
  * 제 키에 받은 문서마다 위 문서(.dna)와 그 행의 종류로 부분을 가른다(SeenDoc). 어느 프로젝트 이름도 모른다: 칸에 값이 있는 행이면 누구든 같은 길이다.
- * @intent principle:meta.one-source@3 principle:data.fail-loudly@1 rule:dna.key-no-fallback@1
+ * @intent principle:meta.one-source@3 principle:data.fail-loudly@1 rule:neuron.key-no-fallback@1
  */
 import type { ProjectRecord } from "../../contracts/project";
 import type { PartId } from "../../contracts/source";

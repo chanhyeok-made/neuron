@@ -2,7 +2,7 @@
  * 저장 종류 하나를 원천 칸 한 줄(InstalledSource)로 짓는다: 문서 저장 원천(파일·SQL·바깥 저장 종류)은 저장 짓기와 선언 쪽·키·사람 할 일만 주고,
  * 원천 길(storeWireOf: 엔진·요청 짓기·답 읽기)·원천 포트(storeSource)·세우기(storeAdmin)·프로젝트 DB(partStore)·제안함(sourceProposals)은 틀이 하나로 짓는다.
  * 틀이 함께 내는 파일·SQL(FILE_SOURCE·SQL_SOURCE)도 이것으로 짓고, 틀 밖의 저장 종류는 문(src/frame.ts)의 이 함수 하나로 원천 칸에 단다(조정 전화 대화 76bf7680a066959c2b71 차례 37)
- * @intent rule:dna.abstract-first@1 principle:code.one-engine@1 principle:code.ports-adapters@1 principle:code.one-implementation@1
+ * @intent rule:neuron.abstract-first@1 principle:code.one-engine@1 principle:code.ports-adapters@1 principle:code.one-implementation@1
  */
 import type { KeyProbe, SourceKind, SourceWire } from "../../contracts/source";
 import { storeSource, type StoreAt } from "../../source/adapters/store-source";

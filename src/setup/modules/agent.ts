@@ -7,7 +7,7 @@ import { PRODUCT } from "../../contracts/neuron-package";
  * - 훅(Claude): edit(파일을 고친 뒤, 코드 파일을 세션에서 처음 고치면 그 파일이 구현하는 의도의 전문을, 닿는 시험이 있으면 올리기 전에 돌릴 명령을 싣는다) · start(세션을 열 때 노출, 세션 환경에 읽기 토큰이 있으면 비공개 neuron을 받을 수 있게 neuron 저장소 주소에만 건다) · tool(셸 명령 뒤, 본문을 연 때) · stop(턴 끝, 호출·도구·토큰) · loaded(규칙 글이 나중에 실린 때)
  * 계산은 모두 순수 함수를 글로 옮겨 싣는다(`npx neuron intent show|leak|review`와 같은 구현 하나). 이름과 숫자만 남기고 코드·대화·명령 글은 남기지 않는다(checkEvent).
  * 재기(metrics)를 켜지 않았으면 기기 기록만 남기고 보내지 않는다. 보내지 못한 이벤트는 기기에 쌓아 두었다가 다음에 함께 보낸다
- * @intent rule:dna.measure-events@1 rule:dna.checks-guard@1 rule:dna.nodes@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.measure-events@1 rule:neuron.checks-guard@1 rule:neuron.nodes@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
  */
 import { assembly, sources } from "../../assembly";
 import { ignoreSessionFiles } from "../domain/session-files";
@@ -553,7 +553,7 @@ const HARNESS_HOOKS = {};
 ${assembly().harnesses.scripts.map((h) => h.runtime).join("\n")}
 const detectedHarnesses = () => Object.keys(HARNESS_HOOKS).filter((h) => HARNESS_HOOKS[h].found());
 // 이 기기에 이 저장소의 원천 키 파일을 둔다(사람 기기에서 연 세션: Claude·Codex). 값은 표준 입력으로 받아 명령 글·세션에 남지 않게
-// 세션의 프로젝트(rule:dna.session-project): 판정은 순수 층(session/domain)이 하고, 여기는 어댑터만 둔다.
+// 세션의 프로젝트(rule:neuron.session-project): 판정은 순수 층(session/domain)이 하고, 여기는 어댑터만 둔다.
 // 주입자: 사람·에이전트가 정한 것(use, 세션 상태에 확정), 환경 선언(PROJECT_ENV). 폴더는 아직 주입하지 않는다(켜는 선언이 없으면 예전 그대로).
 // 세션 상태: 기기 임시 폴더에 세션마다 파일 하나(저장소 둘이 붙은 스레드는 두 입구가 같은 파일을 본다). 자리: 이 입구가 놓인 저장소 하나(자기 자리만 판정한다)
 const statePath = () => (session ? join(tmpdir(), C.sessionDir, sessionStateName(session)) : null);
@@ -600,8 +600,8 @@ async function use() {
   const titles = await received();
   if (titles.length) say(receivedSay(titles));
 }
-// 작업 요청(rule:dna.session-project): 남의 세션이 이 자리 주인의 받은함에 일 자체를 넣는다(무엇·왜·끝난 기준·부모 일 링크). 주인 세션이 맥락으로 판단해 한다.
-// 키는 세션 프로젝트의 키다: 환경의 원천 키, 없으면 이 기기의 그 프로젝트 키 파일. 막히면(403) 다른 키로 돌지 않고 세션 키에 이 받은함 넣기를 더하라고 알린다(rule:dna.key-no-fallback)
+// 작업 요청(rule:neuron.session-project): 남의 세션이 이 자리 주인의 받은함에 일 자체를 넣는다(무엇·왜·끝난 기준·부모 일 링크). 주인 세션이 맥락으로 판단해 한다.
+// 키는 세션 프로젝트의 키다: 환경의 원천 키, 없으면 이 기기의 그 프로젝트 키 파일. 막히면(403) 다른 키로 돌지 않고 세션 키에 이 받은함 넣기를 더하라고 알린다(rule:neuron.key-no-fallback)
 // 받은함 주소: 원천과 같이 바꿔 받는 환경 변수(자리 창구)를 따른다. 사람에게 보이는 링크는 공개 주소(C.inbox.origin) 그대로
 // 보내기(머리글·길)는 원천 길(wire.send)만 안다
 const inboxAt = (key) => ({ where: (C.inbox.originEnv && env[C.inbox.originEnv]) || C.inbox.origin, ...(key ? { key } : {}), conf: C.source ?? {} });
@@ -1060,12 +1060,12 @@ function agentHooks(c: NeuronConfig, org: Pick<Org, "phone"> = ORG): Hook[] {
     { by: "agent", event: "stop" as const, run: run("stop"), async: true, timeoutSec: 15 },
     { by: "agent", event: "instructions-loaded" as const, run: run("loaded"), async: true, timeoutSec: 5, needs: ["loaded"] as const },
     // 고친 뒤: 고칠 때 의도와 닿는 시험 싣기. 실을 글을 돌려줘야 하니 기다린다
-    // 고치기 직전: 세션 프로젝트가 정해졌고 이 자리가 남의 것이면 막는다(rule:dna.session-project). 막아야 하니 기다린다
+    // 고치기 직전: 세션 프로젝트가 정해졌고 이 자리가 남의 것이면 막는다(rule:neuron.session-project). 막아야 하니 기다린다
     { by: "agent", judge: "one-project" as const, event: "before-edit" as const, run: run("place"), timeoutSec: 5, needs: ["edits"] as const },
     { by: "agent", judge: "path-rules" as const, event: "after-edit" as const, run: run("edit"), timeoutSec: 5, needs: ["edits"] as const },
     // 안 읽고 고친 경로 규칙: 막아야 하니 기다린다(git 한 번이라 짧다)
     { by: "agent", judge: "path-rules" as const, event: "stop" as const, run: run("paths"), timeoutSec: 10 },
-    // 끝낼 때 남의 자리에 바뀐 것이 남았나(rule:dna.session-project): 막아야 하니 기다린다(git 한 번)
+    // 끝낼 때 남의 자리에 바뀐 것이 남았나(rule:neuron.session-project): 막아야 하니 기다린다(git 한 번)
     { by: "agent", judge: "one-project" as const, event: "stop" as const, run: run("end"), timeoutSec: 10 },
     // 끝낼 때 사람 말 파일(세션 설정 said)의 판정 없는 사람 글 후보(contracts/said): 알려야 하니 기다린다(파일 하나 읽기)
     ...(org.phone ? [{ by: "agent", judge: "said" as const, event: "stop" as const, run: run("said"), timeoutSec: 15 }] : []),

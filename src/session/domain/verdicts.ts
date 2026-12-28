@@ -1,9 +1,9 @@
 /**
  * 세션 판정 층(순수): 세션이 무엇을 싣고, 어느 일을 시작하고, 어디를 고칠 수 있나를 정한다. 입출력이 없고, 프로젝트가 어디서 왔는지(주입자)도
  * 글이 어떻게 에이전트에 닿는지(런타임)도 모른다. 바깥은 이 함수들에 사실(주입 후보, 자리 목록, 세션 상태, 바뀐 경로)만 넘기고 판정을 받아 그린다.
- * 불변 규칙: 한 세션의 일은 한 프로젝트의 것이고, 남의 자리는 읽기만 한다(rule:dna.session-project).
+ * 불변 규칙: 한 세션의 일은 한 프로젝트의 것이고, 남의 자리는 읽기만 한다(rule:neuron.session-project).
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 4(2026-11-07)
- * @intent rule:dna.session-project@1 rule:dna.abstract-first@1 principle:code.pure-largest@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.session-project@1 rule:neuron.abstract-first@1 principle:code.pure-largest@1 principle:data.fail-loudly@1
  */
 
 import type { SessionConfigRead } from "../../contracts/session-config";

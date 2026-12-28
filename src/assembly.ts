@@ -4,7 +4,7 @@
  * 문(src/frame.ts의 runCli)이 조립을 받아 전역 자리 하나에 두고, 틀의 모듈은 부를 때 assembly()로 읽는다(읽는 때가 부를 때라 가져오는 차례와 상관없다).
  * 자리가 비어 있으면 짐작하지 않고 멈춘다: 문을 거치지 않은 실행이 다른 조직의 구현으로 조용히 돌지 않게.
  * 조정 전화 대화 db1ba94f22412fb1663d 차례 27·28(걸음 9: 문 하나가 조립을 받아 틀에 내려 준다)
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:meta.layers@4 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1 principle:meta.layers@4 principle:data.fail-loudly@1
  */
 import type { HarnessTable } from "./contracts/harness";
 import type { HarnessProbe } from "./contracts/selftest";

@@ -1,4 +1,4 @@
-// @intent rule:dna.fix-generator@1
+// @intent rule:neuron.fix-generator@1
 import { describe, expect, it } from "vitest";
 import type { Files, Releases, Shell } from "../ports";
 import { BODY_LIMIT, clip, fitBody, latestTag, updateNeuron } from "./update";

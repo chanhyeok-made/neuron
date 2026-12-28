@@ -2,7 +2,7 @@
  * 의도를 데이터베이스 문서의 행으로 둘 때(원천 문서 칸): 행 하나가 의도 하나, 칸이 id·종류·판·관계다.
  * 스키마는 neuron이 선언하고 원천은 칸 제약(필수·고유·줄지 않음)으로 쓰는 순간 막는다. 원천은 neuron을 모른다.
  * 행은 지금 사본과 같은 Markdown(format.ts 모양)으로 그려, 그 뒤(사본·지시·검사·impact)는 글 원천과 같은 길 하나로 간다
- * @intent rule:dna.versions@1 rule:dna.checks-guard@1
+ * @intent rule:neuron.versions@1 rule:neuron.checks-guard@1
  */
 import { INTENT_ATTRS, INTENT_KINDS, INTENT_RELATIONS, OLD_ID_PREFIXES, type IntentAttr, type IntentAttrs, type IntentKind, type IntentRelation } from "./vocabulary";
 

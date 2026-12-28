@@ -3,7 +3,7 @@
  * 장소 어댑터(클라우드 환경 글, CI 저장소 비밀)는 이 목록을 제 칸으로 옮기기만 한다: 세울 때(`dna env`·init·secrets)와 볼 때(check)가 같은 목록에서 나온다.
  * 사람 할 일(Need)과 다르다: Need는 지금 빈 곳이고, 이것은 늘 있어야 하는 것이다. 키 권한 조각은 key-shape가 정본이라 여기 두지 않는다.
  * 설계: 도식 "dna 프로젝트와 바인딩" 순서 6(2026-11-07)
- * @intent rule:dna.one-click@3 rule:dna.source-copy@1 principle:code.same-check@1 rule:dna.abstract-first@1
+ * @intent rule:neuron.one-click@1 rule:neuron.source-copy@1 principle:code.same-check@1 rule:neuron.abstract-first@1
  */
 
 /** 채우는 장소: 클라우드 환경(Claude·Codex), 사람 기기, CI(저장소 비밀) */
@@ -59,7 +59,7 @@ export function requirementsText(rs: readonly Requirement[]): string {
 /**
  * 의존 도구 대조(순수): 켜진 기능이 의존하는 도구 역할(required)이 에이전트가 꽂은 목록(plugged)에 있나.
  * 목록을 모르면(undefined) 판정하지 않는다: 짐작해서 통과시키지도 막지도 않는다(principle:data.fail-loudly). 도구 고르기·꽂기는 에이전트 선언 몫이고 여기서 하지 않는다
- * @intent rule:dna.abstract-first@1 principle:data.fail-loudly@1
+ * @intent rule:neuron.abstract-first@1 principle:data.fail-loudly@1
  */
 export function toolsMissing(required: readonly string[], plugged: readonly string[] | undefined): { known: false } | { known: true; missing: string[] } {
   if (plugged === undefined) return { known: false };

@@ -249,7 +249,7 @@ describe("원천 사본 층", () => {
     expect(await snapshotDocs(source(() => ({ ok: false, error: "HTTP 429", cause: "network" })).d, store, fresh).read("rules")).toMatchObject({ ok: true, body: "v2" });
   });
 
-  it("키·권한 실패와 모르는 까닭은 사본으로 돌아가지 않는다(rule:dna.key-no-fallback)", async () => {
+  it("키·권한 실패와 모르는 까닭은 사본으로 돌아가지 않는다(rule:neuron.key-no-fallback)", async () => {
     const store = memStore();
     let t = 0;
     await snapshotDocs(source(() => doc("v1")).d, store, LAUNCH, { now: () => t }).read("rules");

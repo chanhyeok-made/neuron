@@ -152,7 +152,7 @@ export type MemoryAdminKey = { work?: readonly NamedSpace[]; adds?: readonly str
 /**
  * 원천을 처음 세우는 포트(SourceAdmin)를 메모리 안에: 집(공간)과 그 맨 위 문서를 들고, 새 키는 키 자신의 권한 안에 들 때만 만든다(원천이 막는 것처럼).
  * 주문이 키 안에 드나는 neuron의 키 모양 판단(keyShapeGaps)을 그대로 쓴다. 같은 계약 시험(admin.test.ts)을 기본 원천 어댑터와 함께 지킨다
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1
+ * @intent principle:code.ports-adapters@1 rule:neuron.abstract-first@1
  */
 export function memoryAdmin(key: MemoryAdminKey = {}): SourceAdmin & { homes: ReadonlyMap<string, { name: string; top: { id: string; title: string; body: string }[] }> } {
   const homes = new Map<string, { name: string; top: { id: string; title: string; body: string }[] }>(key.made ? [[key.made.id, { name: key.made.name, top: [] }]] : []);
@@ -206,7 +206,7 @@ export function memoryAdmin(key: MemoryAdminKey = {}): SourceAdmin & { homes: Re
 /**
  * 제안함(Proposals)을 메모리 안에: 제안함마다 제안 행(제목·글·저장소·링크·끝남). 없는 제안함에는 내지 못한다(원천이 막는 것처럼).
  * 같은 계약 시험(proposals.test.ts)을 기본 원천 어댑터와 함께 지킨다
- * @intent principle:code.ports-adapters@1 rule:dna.abstract-first@1
+ * @intent principle:code.ports-adapters@1 rule:neuron.abstract-first@1
  */
 export function memoryProposals(inboxes: readonly string[]): Proposals & { rows: ReadonlyMap<string, { inbox: string; p: Proposal; done?: string }> } {
   const rows = new Map<string, { inbox: string; p: Proposal; done?: string }>();

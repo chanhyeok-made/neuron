@@ -1,7 +1,7 @@
 /**
  * 원천 길(SourceWire) 시험: 종류 표는 선언 해석기 표와 같고, 옮겨 실은 글만으로 돌고, 답 모양이 다르면 짐작하지 않는다.
  * 기본 원천 구현의 길(옛 글자 그대로의 요청)과 입구 스크립트가 그 길을 스스로 적지 않는지는 그 구현 시험(같은 폴더의 구현 시험 파일)이 본다
- * @intent principle:code.one-implementation@1 rule:dna.abstract-first@1 principle:data.fail-loudly@1
+ * @intent principle:code.one-implementation@1 rule:neuron.abstract-first@1 principle:data.fail-loudly@1
  */
 import { describe, expect, it, vi } from "vitest";
 import { kindName, sourceWireOf } from "../../__fixtures__/example-assembly";
