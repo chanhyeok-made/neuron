@@ -1,4 +1,4 @@
-/** Claude 모양 훅 명령: 훅 환경 변수(Hook.env)를 명령 앞에 싣는다(작업 기록의 할 일 줄 끄는 신호) @intent rule:neuron.worklog-bundle@1 */
+/** Claude 모양 훅 명령: 훅 환경 변수(Hook.env)를 명령 앞에 싣는다(작업 기록의 할 일 줄 끄는 신호) @intent rule:neuron.worklog-bundle@2 */
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

@@ -3,7 +3,7 @@
  * 훅은 Claude Code의 훅 입력을 읽어 Claude에만 단다. 다른 에이전트는 같은 규칙을 작업 기록 도구 read_guide와 지시 글로 받는다.
  * 어느 구현인지는 원천 종류의 줄이 정하고(조립의 원천 표, 그 종류의 worklog 칸), 이 모듈은 그 자리의 모양(setup/domain/worklog-tool WorklogTool)만 안다.
  * 열린 일 도구와 그 절의 글은 조립의 openWork가 고른다
- * @intent rule:neuron.worklog-bundle@1 rule:neuron.abstract-first@1
+ * @intent rule:neuron.worklog-bundle@2 rule:neuron.abstract-first@1
  */
 import { assembly, sources } from "../../assembly";
 import { ignoreSessionFiles } from "../domain/session-files";
@@ -156,7 +156,7 @@ function docsOnly(c: NeuronConfig, t: WorklogTool, needs: Need[], edits: Contrib
 /**
  * 작업 문서를 쓰는 도구가 없는 원천(workTool 없음, 파일·SQL 원천): 훅 묶음·키·도구 없이, neuron 명령(worklog new·note·find·show, 원천 포트로 쓴다)으로 작업 기록 묶음 아래에 남기라고 알린다.
  * 묶음(worklog.docs)을 모르는 선언이면 남길 자리가 없어 PR 본문에 남기라고 한다
- * @intent rule:neuron.worklog-bundle@1
+ * @intent rule:neuron.worklog-bundle@2
  */
 export function noTool(c: NeuronConfig): Contribution {
   const label = sources().sourceKindOf(c.intent?.source.kind).label;

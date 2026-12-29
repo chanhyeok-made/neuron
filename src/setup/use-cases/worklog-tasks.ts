@@ -22,7 +22,7 @@ export async function setWorklogTasks(source: SourceStore, tasks: boolean): Prom
  * 작업 기록 부분 빼기·되살리기(쓰임새): 필수 부분의 예외를 프로젝트 하나에만, 까닭과 허락 글을 함께 프로젝트 DB의 작업 기록 행에 적는다(행은 남긴다).
  * 뺀 프로젝트는 작업 기록 도구를 바라지 않고(requires --tools) 작업 문서 신호만 단다. 허락 없이는 빼지 않는다: 메타 원칙 meta.worklog의 예외라서다
  * (2026-11-17 조정 허락, 전화 대화 e3644830e1f9efd4d5f3 차례 21: 예외는 그 프로젝트 하나, 선언에 보이게, 시험이 끝나 열쇠를 걷을 때 함께 볼 것)
- * @intent rule:neuron.worklog-bundle@1 principle:meta.worklog@3
+ * @intent rule:neuron.worklog-bundle@2 principle:meta.worklog@3
  */
 export async function setWorklogWaived(source: SourceStore, waive: { why: string; approval: string } | null, approvals: Approvals | NoPhone): Promise<{ ok: true; say: string } | { ok: false; error: string }> {
   if (waive && !waive.why.trim()) return { ok: false, error: "뺀 까닭(--why)이 비었어요: 작업 기록은 필수 부분이라 까닭 없이는 빼지 않아요" };

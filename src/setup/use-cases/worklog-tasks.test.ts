@@ -1,6 +1,6 @@
 /**
  * 작업 기록 행에 적기: 할 일 줄·뺀 까닭(쓰임새, 메모리 원천으로)
- * @intent rule:neuron.worklog-bundle@1 principle:meta.worklog@3
+ * @intent rule:neuron.worklog-bundle@2 principle:meta.worklog@3
  */
 import { describe, expect, it } from "vitest";
 import { memorySource } from "../adapters/memory-source";

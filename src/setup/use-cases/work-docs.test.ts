@@ -1,6 +1,6 @@
 /**
  * 작업 문서 쓰기(원천 포트만): 묶음 아래에 만들고, 덧붙이고, 끝낸 것을 쓴 글에서 읽고, 묶음 밖 문서에는 덧붙이지 않는다
- * @intent rule:neuron.worklog-bundle@1
+ * @intent rule:neuron.worklog-bundle@2
  */
 import { describe, expect, it } from "vitest";
 import { memorySource } from "../adapters/memory-source";
