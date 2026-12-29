@@ -16,7 +16,7 @@
  */
 
 /** 띄운 쪽이 증거 파일 자리를 주는 환경 변수(절대 경로 하나) */
-export const START_PROOF_ENV = "DNA_START_PROOF";
+export const START_PROOF_ENV = "NEURON_START_PROOF";
 /** 자리 입구가 증거를 낼 줄 안다는 표시(입구 글 첫머리에 든다): 띄운 쪽이 옛 판 자리를 가려, 증거를 못 내는 판에서는 기다리지 않게 */
 export const START_PROOF_MARK = "dna-start-proof";
 /**
@@ -179,7 +179,7 @@ export function startFailRead(text: string | null | undefined): StartFail | null
  * 부탁: 2026-11-15 전화 대화 f2601768f9659125f5a4 차례 30·34(enforce 뒤 세션 약 1627개 중 34개에서 열쇠를 여는 1.7~2.4초 사이에 모델이 먼저 전화기를 불러 403 start_unproven,
  * env로 밝히는 모양은 조정 대화 5236e268ba51609bf242 차례 58)
  */
-export const START_OPEN_ENV = "DNA_START_PROOF_OPEN";
+export const START_OPEN_ENV = "NEURON_START_PROOF_OPEN";
 /** 답을 기다리는 상한(밀리초): 열쇠 열기가 1.7~2.4초 걸린 것(차례 30)의 넉넉한 몫 */
 export const START_OPEN_WAIT_MS = 10_000;
 

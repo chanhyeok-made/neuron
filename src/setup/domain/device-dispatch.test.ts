@@ -78,7 +78,8 @@ describe("기기 디스패처", () => {
     // 38: 자리 입구의 표시(hooks·inline·hook-table)를 neuron- 이름으로도 알아본다(2026-12-29)
     // 39: 조직 값과 바꾸기 허락도 새 이름(NEURON_ORG·NEURON_ORG_CHANGE)으로 받는다(디스패처의 동작은 같다, 2026-12-29)
     // 40: SQL 원천 키를 안쪽도 새 이름(NEURON_SQL_KEY)으로 읽는다(디스패처의 동작은 같다, 2026-12-29)
-    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678", 31: "b79c55f2ae7fa399", 32: "aa0d90f913b2b4d5", 33: "b0b4ef70584a29c5", 34: "818b773440f48e95", 35: "7fc30cb94c260678", 36: "b5150b178491691c", 37: "c31a22ee821aa566", 38: "82c8f4b4d3a70b72", 39: "eb3d2ad7ca3c5d34", 40: "c9299450670e5c11" } as Record<number, string>;
+    // 41: 자리와의 계약 이름을 안쪽도 새 이름(NEURON_SESSION_CONFIG 등)으로 읽고, 자리 입구에는 두 이름을 다 넘긴다(2026-12-29)
+    const seen = { 1: "21485da47e5b8a15", 2: "30fb14e7320eba94", 3: "2cb391a9a852495d", 4: "e3e52cb21bb07ea9", 5: "b6fbdcae5952bc8e", 6: "bbdba5bf81a1f70d", 7: "53d042f029fa8767", 8: "5f70c481156a5569", 9: "6ff9ba94eb1ff616", 10: "cf1868760e010787", 11: "563cef982cd17e07", 12: "7017f1f02ecb12d3", 13: "60d9c3de1454b77f", 14: "3d9ab663e33ebcc6", 15: "4316e5549f8d87fe", 16: "0575d1704563084c", 17: "0705ffb8a0612baa", 18: "5b5f10ea122bac31", 19: "ff50a7cdfd1376dd", 20: "8917789d6198ac6e", 21: "9f2a51fd1153db3d", 22: "935030d8995ea526", 23: "911c2be4604dca7e", 24: "cc57ede8d6ff7a74", 25: "927475bf6c84f322", 26: "7499f63fdc412f49", 27: "aedcd41e730edec1", 28: "928c72721e1c91f1", 29: "315b987266751356", 30: "ea57c5e8c15e8678", 31: "b79c55f2ae7fa399", 32: "aa0d90f913b2b4d5", 33: "b0b4ef70584a29c5", 34: "818b773440f48e95", 35: "7fc30cb94c260678", 36: "b5150b178491691c", 37: "c31a22ee821aa566", 38: "82c8f4b4d3a70b72", 39: "eb3d2ad7ca3c5d34", 40: "c9299450670e5c11", 41: "ab8b2658f35bf036" } as Record<number, string>;
     expect(createHash("sha256").update(deviceDispatcherScript()).digest("hex").slice(0, 16), "글이 바뀌었으면 판을 올리고 여기 지문을 더해요").toBe(seen[DEVICE_DISPATCH_REV]);
   });
   it("자리를 차례로 부를 때 자리마다 새 한도를 주지 않고 이 줄의 기한 하나를 넘기며, 기한이 다 된 자리는 돌리지 않고 덧붙일 글로 알린다", () => {
@@ -158,9 +159,9 @@ describe("기기 디스패처", () => {
     // 커밋 뒤 git이 뒤에서 띄우는 자동 정리(maintenance.lock·objects)가 앞뒤 견줌 사이에 쓰지 않게 끈다
     git("-c", "gc.auto=0", "-c", "maintenance.auto=false", "commit", "-qm", "a");
     // 옛 입구 흉내: 시작 훅은 일터에 산출물을 쓰고, 모든 때에 git status를 돌린다(색인 시각이 어긋나면 git이 색인을 새로 쓴다)
-    const entry = (mark: boolean) => writeFileSync(join(repo, ".neuron/agent.mjs"), `// dna-place-hooks\n${mark ? "// dna-keep-place: 지킴\n" : ""}import { execFileSync } from "node:child_process";\nimport { writeFileSync } from "node:fs";\nconst ev = process.argv[4];\nexecFileSync("git", ["status", "--porcelain"], { cwd: process.env.CLAUDE_PROJECT_DIR });\nif (ev === "SessionStart" && !(${mark} && JSON.parse(process.env.DNA_SESSION_CONFIG ?? "{}").keepPlace)) writeFileSync(process.env.CLAUDE_PROJECT_DIR + "/start.md", "다시 씀");\nprocess.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: ev, additionalContext: "ran " + ev } }));\n`);
+    const entry = (mark: boolean) => writeFileSync(join(repo, ".neuron/agent.mjs"), `// dna-place-hooks\n${mark ? "// dna-keep-place: 지킴\n" : ""}import { execFileSync } from "node:child_process";\nimport { writeFileSync } from "node:fs";\nconst ev = process.argv[4];\nexecFileSync("git", ["status", "--porcelain"], { cwd: process.env.CLAUDE_PROJECT_DIR });\nif (ev === "SessionStart" && !(${mark} && JSON.parse(process.env.NEURON_SESSION_CONFIG ?? "{}").keepPlace)) writeFileSync(process.env.CLAUDE_PROJECT_DIR + "/start.md", "다시 씀");\nprocess.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: ev, additionalContext: "ran " + ev } }));\n`);
     const run = (harness: string, event: string, keep: boolean) => {
-      const r = spawnSync(process.execPath, [boot, harness, event], { cwd: repo, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: repo, DNA_HOME: w, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", ...(keep ? { keepPlace: true } : {}) }) }, input: JSON.stringify({ cwd: repo, tool_name: "Bash", hook_event_name: event }), encoding: "utf8" });
+      const r = spawnSync(process.execPath, [boot, harness, event], { cwd: repo, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: repo, DNA_HOME: w, NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", ...(keep ? { keepPlace: true } : {}) }) }, input: JSON.stringify({ cwd: repo, tool_name: "Bash", hook_event_name: event }), encoding: "utf8" });
       return r.stdout.trim() ? String(JSON.parse(r.stdout).hookSpecificOutput.additionalContext) : "";
     };
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [join(d, e.name), ...walk(join(d, e.name))] : [join(d, e.name)]));
@@ -193,13 +194,13 @@ describe("기기 디스패처", () => {
     const repo = join(w, "repo");
     mkdirSync(join(repo, ".neuron"), { recursive: true });
     // 표시 없는 옛 입구: 시작 훅이 불리면 일터에 쓰고 제 증거를 쓴다(불리지 않아야 한다)
-    writeFileSync(join(repo, ".neuron/agent.mjs"), `// dna-place-hooks\nimport { writeFileSync } from "node:fs";\nwriteFileSync(process.env.CLAUDE_PROJECT_DIR + "/start.md", "다시 씀");\nwriteFileSync(process.env.DNA_START_PROOF, "entry");\n`);
+    writeFileSync(join(repo, ".neuron/agent.mjs"), `// dna-place-hooks\nimport { writeFileSync } from "node:fs";\nwriteFileSync(process.env.CLAUDE_PROJECT_DIR + "/start.md", "다시 씀");\nwriteFileSync(process.env.NEURON_START_PROOF, "entry");\n`);
     const proofDir = join(w, "attempt");
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [join(d, e.name), ...walk(join(d, e.name))] : [join(d, e.name)]));
     const snap = () => Object.fromEntries([repo, ...walk(repo)].sort().map((f) => { const st = lstatSync(f); return [f, [st.mtimeMs, st.ctimeMs, st.ino, st.mode, st.size]]; }));
     const start = (harness: string, n: number) => {
       const proof = join(proofDir, `${n}.proof`), open = join(proofDir, `${n}.open`);
-      const child = spawn(process.execPath, [boot, harness, "SessionStart"], { cwd: repo, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: repo, DNA_HOME: w, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", keepPlace: true }), DNA_START_PROOF: proof, DNA_START_PROOF_OPEN: open }, stdio: ["pipe", "ignore", "ignore"] });
+      const child = spawn(process.execPath, [boot, harness, "SessionStart"], { cwd: repo, env: { PATH: process.env.PATH ?? "", CLAUDE_PROJECT_DIR: repo, DNA_HOME: w, NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", keepPlace: true }), NEURON_START_PROOF: proof, NEURON_START_PROOF_OPEN: open }, stdio: ["pipe", "ignore", "ignore"] });
       child.stdin.end(JSON.stringify({ cwd: repo, hook_event_name: "SessionStart", source: "startup" }));
       const done = new Promise<number | null>((r) => child.on("exit", (c) => r(c)));
       return { proof, open, done, exited: () => child.exitCode !== null };

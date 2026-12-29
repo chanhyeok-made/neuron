@@ -4,11 +4,11 @@
  * 프로젝트는 프로젝트 id(projectId: 원천의 프로젝트 목록 자리, 속을 모르는 값) 하나로 고른다(projectOfId): 이름·공간은 짐작하지 않는다(설계 문서 119070d6 판 6).
  * 프로젝트 id 없이 원천 키(keys.source)만 준 옛 모양은 받지 않는다(keyOnlyRefused): 키의 공간으로 고르던 옛 길(projectOfKeySpace)은 세션 생성기가 모두 projectId를 넘겨 2026-12-08에 걷었다.
  * 설계 초안 문서 98a48573의 `4번 인터페이스` 절(2026-11-07), 이름 없이 키로(2026-11-08 한 에이전트 부탁).
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1 principle:data.fixed-ids@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:data.fail-loudly@1 principle:data.fixed-ids@1
  */
 
 /** 세션 설정을 넘기는 환경 변수(JSON 한 줄) */
-export const SESSION_CONFIG_ENV = "DNA_SESSION_CONFIG";
+export const SESSION_CONFIG_ENV = "NEURON_SESSION_CONFIG";
 
 import { hookSuppliersProblem as supplierProblem, type HookSuppliers } from "./hook-suppliers";
 const hookSuppliersProblem = supplierProblem; // 스크립트에는 함께 싣는 이름을 그대로 부른다
@@ -242,7 +242,7 @@ export function keyValueOf(raw: string | null | undefined, from: string): { kind
 
 /**
  * 프로젝트의 원천 키를 고른다(순수, 키를 읽는 곳 모두가 이 하나를 쓴다). 세션 설정이 그 프로젝트의 원천 키 자리(keys.source)를 말했으면 그 환경 변수만 보고,
- * 비었으면 다른 키로 돌지 않고 분명히 실패한다(rule:dna.key-no-fallback). 설정을 읽지 못했어도(bad) 같다. 말하지 않았으면 저장소 키 환경 변수(keyEnv), 그다음 기기 키 파일(deviceKey).
+ * 비었으면 다른 키로 돌지 않고 분명히 실패한다(rule:neuron.key-no-fallback). 설정을 읽지 못했어도(bad) 같다. 말하지 않았으면 저장소 키 환경 변수(keyEnv), 그다음 기기 키 파일(deviceKey).
  * 고른 값은 keyValueOf 하나로 판정한다: 자르지 않고, 못 쓰는 값이면 다음 자리로 돌지 않고 bad(그 자리를 고치게).
  * 기기 키 파일은 한 줄 글이라(agent.mjs key가 값 + 줄바꿈으로 쓴다) 끝 줄바꿈 하나(\n·\r\n)만 파일 모양으로 떼고 판정한다
  */
@@ -260,7 +260,7 @@ export function sourceKeyFor(read: SessionConfigRead, project: string, keyEnv: s
 
 /**
  * 세션 설정이 말한 원천 키(keys.source)의 값(순수, 스스로 완결: 입구 스크립트에도 싣는다). 말하지 않았으면 none.
- * 말했는데 그 환경 변수가 비었으면 bad: 그 키가 가리킬 프로젝트를 모르니 다른 키(이 자리 키·기기 키·클라우드 네트워크 시크릿)로 돌지 않는다(rule:dna.key-no-fallback).
+ * 말했는데 그 환경 변수가 비었으면 bad: 그 키가 가리킬 프로젝트를 모르니 다른 키(이 자리 키·기기 키·클라우드 네트워크 시크릿)로 돌지 않는다(rule:neuron.key-no-fallback).
  * 값은 keyValueOf 하나로 판정한다(자르지 않고, 못 쓰는 값이면 bad)
  */
 export function configKeyOf(read: SessionConfigRead, envName: string, env: Readonly<Record<string, string | undefined>>): { kind: "none" } | { kind: "key"; name: string; key: string } | { kind: "bad"; reason: string } {
@@ -326,7 +326,7 @@ export function projectOfId(read: SessionConfigRead, places: readonly SpacedPlac
 
 /**
  * 프로젝트 id도 이름도 없이 원천 키(keys.source)만 준 세션 설정은 받지 않는다(순수, 스스로 완결: 입구 스크립트에도 싣는다).
- * 키는 읽을 권한일 뿐 프로젝트를 말하지 않는다: 그대로 두면 그 키를 쓰지 않고 다른 키(이 자리 키·기기 키)로 조용히 돈다(rule:dna.key-no-fallback). 그래서 분명히 실패한다
+ * 키는 읽을 권한일 뿐 프로젝트를 말하지 않는다: 그대로 두면 그 키를 쓰지 않고 다른 키(이 자리 키·기기 키)로 조용히 돈다(rule:neuron.key-no-fallback). 그래서 분명히 실패한다
  */
 export function keyOnlyRefused(read: SessionConfigRead): SessionConfigRead {
   if (read.kind !== "ok" || read.config.projectId || read.config.project || !read.config.keys?.source) return read;

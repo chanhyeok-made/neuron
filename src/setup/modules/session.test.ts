@@ -263,18 +263,18 @@ describe("만든 세션 스크립트", () => {
   it("start: 세션 설정이 원천 키 자리를 말하면 그 키로만 부르고, 비었으면 키 없이 보내지 않고 까닭을 넣는다(rule:neuron.key-no-fallback)", async () => {
     const cfg = JSON.stringify({ project: "svc", keys: { source: "KEY_SVC" } });
     got.length = 0;
-    const chosen = await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "repo", DNA_SESSION_CONFIG: cfg, KEY_SVC: "cfg" });
+    const chosen = await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "repo", NEURON_SESSION_CONFIG: cfg, KEY_SVC: "cfg" });
     expect(chosen.code).toBe(0);
     // 키의 공간은 묻지 않는다(프로젝트는 이름·id로 고르고 키는 읽을 권한일 뿐이다, 2026-12-08)
     expect(got.map((g) => g.auth)).toEqual(["Bearer cfg", "Bearer cfg"]);
     got.length = 0;
-    const empty = await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "repo", DNA_SESSION_CONFIG: cfg, CLAUDE_CODE_REMOTE: "true" });
+    const empty = await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "repo", NEURON_SESSION_CONFIG: cfg, CLAUDE_CODE_REMOTE: "true" });
     expect(empty.code).toBe(0);
     expect(got).toEqual([]);
     expect(JSON.parse(empty.out).hookSpecificOutput.additionalContext).toContain("KEY_SVC에 둔다고 했는데 비었어요");
     // 이름 없이 키만 준 설정도 같다: 키 자리가 비면 이 자리 키(SESSION_TEST_KEY)로 돌지 않는다
     got.length = 0;
-    const keysOnly = await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "repo", DNA_SESSION_CONFIG: JSON.stringify({ keys: { source: "KEY_SVC" } }) });
+    const keysOnly = await run(["start"], { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "repo", NEURON_SESSION_CONFIG: JSON.stringify({ keys: { source: "KEY_SVC" } }) });
     expect(keysOnly.code).toBe(0);
     expect(got).toEqual([]);
     expect(JSON.parse(keysOnly.out).hookSpecificOutput.additionalContext).toContain("KEY_SVC에 둔다고 했는데 비었어요");

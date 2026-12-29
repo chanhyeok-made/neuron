@@ -27,7 +27,7 @@ function fixture() {
     const executable = realpathSync(process.execPath);
     return { version: 2, suppliers: [{ id, executable, args: [file], files: [file, executable].map((path) => ({ path, sha256: hash(path) })), hooks: [{ event: "before-tool", tools: ".*", timeoutSec: 5 }, { event: "after-tool", tools: ".*", timeoutSec: 5 }, { event: "session-start", sources: ["compact"], timeoutSec: 5 }] }] };
   };
-  const envFor = (id: string) => ({ PATH: process.env.PATH, HOME: home, DNA_HOME: join(home, id + "-home"), CODEX_HOME: join(home, id + "-codex"), NEURON_CODEX_BIN: codex, DNA_HARNESS: "codex", EXAMPLE_ORG_PLAIN: "1", DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "codex", place: root, hookExecution: { version: 1, directory: join(home, id + "-bundle") }, hookSuppliers: supplier(id) }) });
+  const envFor = (id: string) => ({ PATH: process.env.PATH, HOME: home, DNA_HOME: join(home, id + "-home"), CODEX_HOME: join(home, id + "-codex"), NEURON_CODEX_BIN: codex, NEURON_HARNESS: "codex", EXAMPLE_ORG_PLAIN: "1", NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "codex", place: root, hookExecution: { version: 1, directory: join(home, id + "-bundle") }, hookSuppliers: supplier(id) }) });
   const run = (env: ReturnType<typeof envFor>, args: string[]) => spawnSync(process.execPath, [BIN, ...args, "--root", root, "--declared", declaration], { cwd: root, env, encoding: "utf8", timeout: 40_000 });
   return { home, root, declaration, envFor, run };
 }
@@ -35,7 +35,7 @@ function fixture() {
 it("같은 worktree의 B 준비 뒤에도 A 코드·공급자로 실제 프로젝트를 검사하고 SessionStart는 묶음을 바꾸지 않는다", () => {
   const f = fixture(), a = f.envFor("a"), b = f.envFor("b");
   // B는 기존 방식으로 같은 worktree의 생성 파일을 교체한다.
-  const bc = JSON.parse(b.DNA_SESSION_CONFIG); delete bc.hookExecution; b.DNA_SESSION_CONFIG = JSON.stringify(bc);
+  const bc = JSON.parse(b.NEURON_SESSION_CONFIG); delete bc.hookExecution; b.NEURON_SESSION_CONFIG = JSON.stringify(bc);
   const pa = f.run(a, ["prepare"]); expect(pa.status, pa.stderr + pa.stdout).toBe(0);
   const ab = join(f.home, "a-bundle"), before = readFileSync(join(ab, "manifest.json"), "utf8");
   const pb = f.run(b, ["prepare"]); expect(pb.status, pb.stderr + pb.stdout).toBe(0);
@@ -71,10 +71,10 @@ it("옛 입력을 유지하고 동시 준비·모르는 판·없는 묶음·재�
   });
   expect((await Promise.all([prepare(), prepare()])).sort()).toEqual([0, 1]);
   expect(f.run(a, ["prepare"]).status).not.toBe(0);
-  const changed = { ...a, DNA_SESSION_CONFIG: JSON.stringify({ ...JSON.parse(a.DNA_SESSION_CONFIG), agentId: "different" }) };
+  const changed = { ...a, NEURON_SESSION_CONFIG: JSON.stringify({ ...JSON.parse(a.NEURON_SESSION_CONFIG), agentId: "different" }) };
   expect(f.run(changed, ["install-hooks", "--json"]).status).not.toBe(0);
   for (const override of [{ harness: "pi" }, { place: f.home }, { hookExecution: { version: 2, directory: ab } }]) {
-    expect(f.run({ ...a, DNA_SESSION_CONFIG: JSON.stringify({ ...JSON.parse(a.DNA_SESSION_CONFIG), ...override }) }, ["install-hooks", "--json"]).status).not.toBe(0);
+    expect(f.run({ ...a, NEURON_SESSION_CONFIG: JSON.stringify({ ...JSON.parse(a.NEURON_SESSION_CONFIG), ...override }) }, ["install-hooks", "--json"]).status).not.toBe(0);
   }
   const supplier = join(f.home, "a.mjs"), supplierText = readFileSync(supplier, "utf8");
   writeFileSync(supplier, supplierText + "\n// changed after prepare");
@@ -124,9 +124,9 @@ it("판 2는 공유 목록을 보거나 쓰지 않고 A의 입력·상태로 req
   writeFileSync(join(shared, "keys/untouched"), "key sentinel");
   const registry = join(shared, "places.json"); writeFileSync(registry, "not JSON: must not read or replace");
   for (const [id, env] of [["a", a], ["b", b]] as const) {
-    const c = JSON.parse(env.DNA_SESSION_CONFIG);
+    const c = JSON.parse(env.NEURON_SESSION_CONFIG);
     c.hookExecution = { version: 2, directory: join(f.home, id + "-bundle"), stateDirectory: join(f.home, id + "-state"), places: id === "a" ? [{ root: foreign, project: "other", id: "other-id", space: "other-space" }] : [] };
-    env.DNA_SESSION_CONFIG = JSON.stringify(c); env.DNA_HOME = shared;
+    env.NEURON_SESSION_CONFIG = JSON.stringify(c); env.DNA_HOME = shared;
     const prepared = f.run(env, ["prepare"]); expect(prepared.status, prepared.stdout + prepared.stderr).toBe(0);
   }
   const ab = join(f.home, "a-bundle"), state = join(f.home, "a-state");
@@ -144,7 +144,7 @@ it("판 2는 공유 목록을 보거나 쓰지 않고 A의 입력·상태로 req
   const requires = f.run(a, ["requires", "--tools"]); expect(requires.status, requires.stdout + requires.stderr).toBe(0);
   // 하네스가 B의 설정·tmp를 주어도 A의 결선에서 부르면 A를 유지한다.
   writeFileSync(join(f.root, "actual.txt"), "A actual data");
-  const polluted = { ...a, DNA_SESSION_CONFIG: b.DNA_SESSION_CONFIG, TMPDIR: join(f.home, "b-state/tmp") };
+  const polluted = { ...a, NEURON_SESSION_CONFIG: b.NEURON_SESSION_CONFIG, TMPDIR: join(f.home, "b-state/tmp") };
   for (const event of ["PreToolUse", "PostToolUse", "SessionStart"]) {
     const r = spawnSync(process.execPath, [join(ab, "dispatch.mjs"), "codex", event], { cwd: f.root, env: polluted, input: JSON.stringify({ hook_event_name: event, tool_name: "mcp__test__write", tool_input: {}, source: "compact", cwd: f.root, session_id: "fixed-a" }), encoding: "utf8", timeout: 40_000 });
     expect(r.status, r.stdout + r.stderr).toBe(0); expect(r.stdout + r.stderr).not.toContain("세우지 못했어요");
@@ -180,7 +180,7 @@ it("판 2는 공유 목록을 보거나 쓰지 않고 A의 입력·상태로 req
     expect(readdirSync(join(f.home, "b-state/said"))).toEqual([]);
     expect(readdirSync(shared).sort()).toEqual(["keys", "places.json"]);
   } finally { fakePhone.kill(); await new Promise<void>((r) => fakePhone.once("close", () => r())); }
-  const changed = { ...a, DNA_SESSION_CONFIG: JSON.stringify({ ...JSON.parse(a.DNA_SESSION_CONFIG), hookExecution: { ...JSON.parse(a.DNA_SESSION_CONFIG).hookExecution, places: [] } }) };
+  const changed = { ...a, NEURON_SESSION_CONFIG: JSON.stringify({ ...JSON.parse(a.NEURON_SESSION_CONFIG), hookExecution: { ...JSON.parse(a.NEURON_SESSION_CONFIG).hookExecution, places: [] } }) };
   expect(f.run(changed, ["requires", "--tools"]).status).not.toBe(0);
   renameSync(state, state + "-old"); symlinkSync(join(f.home, "b-state"), state);
   const missing = spawnSync(process.execPath, [join(ab, "dispatch.mjs"), "codex", "PreToolUse"], { env: a, encoding: "utf8" });
@@ -196,7 +196,7 @@ it("판 2의 새 A/B는 준비 전·후 미처리 후보를 첫 Stop부터 알�
   for (const [id, env] of [["a", a], ["b", b]] as const) {
     env.DNA_HOME = shared;
     // 끝 훅은 전화망을 부르지 않고 자리가 준 사람 말 파일(세션 설정 said)만 읽는다. 아래 CLI(said 명령)는 시험 전화 서버를 읽는다
-    env.DNA_SESSION_CONFIG = JSON.stringify({ ...JSON.parse(env.DNA_SESSION_CONFIG), hookExecution: { version: 2, directory: join(f.home, id + "-bundle"), stateDirectory: join(f.home, id + "-state"), places: [] }, said: { version: 1, file: join(f.home, "said.jsonl"), owner: "human" } });
+    env.NEURON_SESSION_CONFIG = JSON.stringify({ ...JSON.parse(env.NEURON_SESSION_CONFIG), hookExecution: { version: 2, directory: join(f.home, id + "-bundle"), stateDirectory: join(f.home, id + "-state"), places: [] }, said: { version: 1, file: join(f.home, "said.jsonl"), owner: "human" } });
     const r = f.run(env, ["prepare"]); expect(r.status, r.stderr + r.stdout).toBe(0);
   }
   const messages = [
@@ -239,7 +239,7 @@ it("판 2의 새 A/B는 준비 전·후 미처리 후보를 첫 Stop부터 알�
 
 it("판 2는 경로 겹침·자리 충돌·잘못된 키 입력을 거절하고 실패한 상태를 재사용하지 않는다", () => {
   const f = fixture(), a = f.envFor("invalid");
-  const c = JSON.parse(a.DNA_SESSION_CONFIG);
+  const c = JSON.parse(a.NEURON_SESSION_CONFIG);
   const places = [join(f.home, "foreign-one"), join(f.home, "foreign-two")];
   for (const p of places) mkdirSync(p);
   const trials = [
@@ -254,15 +254,15 @@ it("판 2는 경로 겹침·자리 충돌·잘못된 키 입력을 거절하고 
   ];
   for (const [i, change] of trials.entries()) {
     const e = { version: 2, directory: join(f.home, "trial-" + i), stateDirectory: join(f.home, "state-" + i), places: [], ...change };
-    const r = f.run({ ...a, DNA_SESSION_CONFIG: JSON.stringify({ ...c, hookExecution: e }) }, ["prepare"]);
+    const r = f.run({ ...a, NEURON_SESSION_CONFIG: JSON.stringify({ ...c, hookExecution: e }) }, ["prepare"]);
     expect(r.status, r.stderr + r.stdout).not.toBe(0);
     expect(existsSync(join(e.directory, "manifest.json"))).toBe(false);
   }
   const e = { version: 2, directory: join(f.home, "good"), stateDirectory: join(f.home, "fresh"), places: [] };
-  const badKey = { ...a, DNA_SESSION_CONFIG: JSON.stringify({ ...c, hookExecution: e, keys: { source: "MISSING_KEY" } }) };
+  const badKey = { ...a, NEURON_SESSION_CONFIG: JSON.stringify({ ...c, hookExecution: e, keys: { source: "MISSING_KEY" } }) };
   expect(f.run(badKey, ["prepare"]).status).not.toBe(0);
   // 키 실패 뒤 같은 상태 디렉터리를 새 시도처럼 되살리지 않는다.
-  const corrected = { ...a, DNA_SESSION_CONFIG: JSON.stringify({ ...c, hookExecution: e }) };
+  const corrected = { ...a, NEURON_SESSION_CONFIG: JSON.stringify({ ...c, hookExecution: e }) };
   expect(f.run(corrected, ["prepare"]).status).not.toBe(0);
   expect(existsSync(join(e.directory, "manifest.json"))).toBe(false);
 }, 120_000);

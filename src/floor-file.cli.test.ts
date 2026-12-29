@@ -20,7 +20,7 @@ const floorIn = (text: string | null, words: readonly string[] = ["floor", "--al
   git("init", "-q", "-b", "main");
   if (text !== null) writeFileSync(join(dir, "floor.json"), text);
   git("add", "-A"); git("commit", "-qm", "a", "--allow-empty");
-  const env = { PATH: process.env.PATH ?? "", HOME: dir, DNA_HOME: join(dir, ".dna"), DNA_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p-1" }) };
+  const env = { PATH: process.env.PATH ?? "", HOME: dir, DNA_HOME: join(dir, ".dna"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", NEURON_SESSION_CONFIG: JSON.stringify({ projectId: "p-1" }) };
   const r = spawnSync(process.execPath, [BIN, ...words], { cwd: dir, encoding: "utf8", env });
   return { status: r.status, text: `${r.stdout}${r.stderr}` };
 };

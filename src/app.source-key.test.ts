@@ -84,14 +84,14 @@ describe("이 기기의 원천 키 파일", () => {
     const files: Record<string, string> = { [deviceKeyFileOf(KEY_SRC, "svc")!]: "file" };
     const read = (rel: string) => files[rel] ?? null;
     const cfg = JSON.stringify({ project: "svc", keys: { source: "KEY_SVC" } });
-    const env: Record<string, string | undefined> = { DNA_SESSION_CONFIG: cfg, KEY_SVC: "chosen", DOCS_KEY: "repo" };
+    const env: Record<string, string | undefined> = { NEURON_SESSION_CONFIG: cfg, KEY_SVC: "chosen", DOCS_KEY: "repo" };
     expect(deviceKeyInto(env, read, "svc", KEY_SRC)).toBeUndefined();
     expect(env.DOCS_KEY).toBe("chosen");
-    const empty: Record<string, string | undefined> = { DNA_SESSION_CONFIG: cfg, DOCS_KEY: "repo" };
+    const empty: Record<string, string | undefined> = { NEURON_SESSION_CONFIG: cfg, DOCS_KEY: "repo" };
     expect(deviceKeyInto(empty, read, "svc", KEY_SRC)).toContain("KEY_SVC에 둔다고 했는데 비었어요");
     expect(empty.DOCS_KEY).toBe("repo");
     // 다른 프로젝트의 세션 설정이면 이 프로젝트 키는 예전처럼 고른다
-    const other: Record<string, string | undefined> = { DNA_SESSION_CONFIG: JSON.stringify({ project: "else", keys: { source: "KEY_ELSE" } }) };
+    const other: Record<string, string | undefined> = { NEURON_SESSION_CONFIG: JSON.stringify({ project: "else", keys: { source: "KEY_ELSE" } }) };
     expect(deviceKeyInto(other, read, "svc", KEY_SRC)).toBeUndefined();
     expect(other.DOCS_KEY).toBe("file");
   });
@@ -113,11 +113,11 @@ describe("이 기기의 원천 키 파일", () => {
 
 describe("스스로 시험의 하네스", () => {
   it("세션 설정이 하네스를 정했으면 그 하네스만 시험하고, 없으면 표 모두", () => {
-    expect(selftestProbesOf({ DNA_SESSION_CONFIG: JSON.stringify({ harness: "claude-code", keys: { source: "K" } }) }).map((p) => p.id)).toEqual(["claude-code"]);
+    expect(selftestProbesOf({ NEURON_SESSION_CONFIG: JSON.stringify({ harness: "claude-code", keys: { source: "K" } }) }).map((p) => p.id)).toEqual(["claude-code"]);
     expect(selftestProbesOf({}).map((p) => p.id)).toEqual(assembly().harnesses.probes.map((p) => p.id));
   });
   it("사람이 고른 하네스(selftest <하네스>…)가 세션 설정보다 먼저다: 깔렸지만 쓰지 않는 하네스를 빼고 본다(조정 대화 6480ba3499862d705631 차례 4의 31)", () => {
-    const cfg = { DNA_SESSION_CONFIG: JSON.stringify({ harness: "claude-code", keys: { source: "K" } }) };
+    const cfg = { NEURON_SESSION_CONFIG: JSON.stringify({ harness: "claude-code", keys: { source: "K" } }) };
     expect(selftestProbesOf(cfg, ["codex"]).map((p) => p.id)).toEqual(["codex"]);
     expect(selftestProbesOf({}, ["claude-code", "pi"]).map((p) => p.id)).toEqual(["claude-code", "pi"]);
   });

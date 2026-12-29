@@ -88,12 +88,12 @@ process.exit(2);
     const config = JSON.stringify({ projectId: "p", hookObservation: { version: 1, endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}/obs`, tokenEnv: "OBS_TOKEN", requestTimeoutMs: 2000, totalWaitBudgetMs: 4000 } });
     try {
       const inherited = { CALL_OBSERVATION_CONTEXT: "x", CALL_OBSERVATION_ALLOWANCE: "y" };
-      const off = await run({ DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p" }), ...inherited });
+      const off = await run({ NEURON_SESSION_CONFIG: JSON.stringify({ projectId: "p" }), ...inherited });
       expect(readFileSync(seen, "utf8")).toBe("- -");
-      const bad = await run({ DNA_SESSION_CONFIG: config, OBS_TOKEN: "t", ...inherited });
+      const bad = await run({ NEURON_SESSION_CONFIG: config, OBS_TOKEN: "t", ...inherited });
       expect(readFileSync(seen, "utf8"), "틀린 context는 켜지 않고 넘기지 않는다").toBe("- -");
       expect(events).toEqual([]);
-      const on = await run({ DNA_SESSION_CONFIG: config, OBS_TOKEN: "t" });
+      const on = await run({ NEURON_SESSION_CONFIG: config, OBS_TOKEN: "t" });
       expect(on).toEqual(off);
       expect(bad).toEqual(off);
       expect(JSON.parse(off.out)).toEqual({ decision: "block", reason: "정책 까닭" });

@@ -5,7 +5,7 @@
  * - 사실(HookFacts): 하네스 어댑터가 하네스 입력에서 읽어 지킴 장치에 넘긴다
  * - 결과(HookResult): 지킴 장치가 돌려주고, 하네스 어댑터가 제 출력 모양으로 쓴다
  * 판정은 지킴 장치에 하나로 있고, 하네스 어댑터는 번역만 한다(설계 초안 문서 98a48573, 2026-11-07).
- * @intent rule:dna.abstract-first@1 principle:code.ports-adapters@1
+ * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1
  */
 
 /**
@@ -17,7 +17,7 @@ export type Harness = string;
 /** 사용자 훅 자리에 단 디스패처 표시: 어느 자리의 디스패처든 세션 자리에서 neuron 저장소를 찾아 그 훅을 돌린다(판·자리 무관) */
 export const DISPATCH_MARK = "# dna-hoist-dispatch";
 /** 하네스가 neuron을 부를 때 저를 밝히는 환경 변수(하네스 어댑터가 훅 명령에 싣는다). 없으면 세션 설정이 정한 것, 그것도 없으면 조립의 첫 하네스로 본다 */
-export const HARNESS_ENV = "DNA_HARNESS";
+export const HARNESS_ENV = "NEURON_HARNESS";
 
 /**
  * 지금 neuron을 부른 하네스(순수, 런타임 입구에 옮겨 실어 스스로 완결): 하네스가 밝힌 것(HARNESS_ENV) → 세션 설정이 정한 것 → 깐 하네스 표의 첫 하네스.

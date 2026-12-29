@@ -108,7 +108,7 @@ const picked = pickHooks(TABLE, event, input);
 let observer = null;
 const after = (ms, f) => { const t = globalThis['setTimeout'](f, ms); return () => globalThis['clearTimeout'](t); };
 try {
-  const plan = observationPlanOf(sessionConfigOf(env.DNA_SESSION_CONFIG), env, outer, Clock.now(), picked.filter((h) => !h.async).map((h) => h.timeout ?? 60));
+  const plan = observationPlanOf(sessionConfigOf(env.NEURON_SESSION_CONFIG), env, outer, Clock.now(), picked.filter((h) => !h.async).map((h) => h.timeout ?? 60));
   if (plan.active) {
     observer = callObserverOf(plan, { post: observationPostOf(plan, globalThis['fetch']), now: () => Clock.now(), iso: () => new Clock().toISOString(), uuid: () => randomUUID() }, { event, session: sessionFingerprintOf(raw, (b) => createHash("sha256").update(b).digest("hex")) });
   }

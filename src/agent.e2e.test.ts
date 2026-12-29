@@ -650,7 +650,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(stamped).not.toBe(made);
     writeFileSync(file, stamped);
     const fire = async (id: string, keepPlace: boolean, version: string | null) =>
-      expect((await r.run(["start"], { session_id: id, hook_event_name: "SessionStart", source: "startup", cwd: r.root }, { DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", ...(keepPlace ? { keepPlace } : {}) }), ...(version ? { DNA_VERSION: version } : {}) })).code).toBe(0);
+      expect((await r.run(["start"], { session_id: id, hook_event_name: "SessionStart", source: "startup", cwd: r.root }, { NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", ...(keepPlace ? { keepPlace } : {}) }), ...(version ? { DNA_VERSION: version } : {}) })).code).toBe(0);
     await fire("kept", true, "9999.0.0");
     await fire("same", true, own);
     await fire("defect", false, "9999.0.0");
@@ -734,12 +734,12 @@ process.exit(2);
     const config = JSON.stringify({ project: "demo", hookObservation: { version: 1, endpoint: `http://127.0.0.1:${(server.address() as { port: number }).port}/obs`, tokenEnv: "OBS_TOKEN", requestTimeoutMs: 2000, totalWaitBudgetMs: 4000 } });
     try {
       const inherited = { CALL_OBSERVATION_CONTEXT: "x", CALL_OBSERVATION_ALLOWANCE: "y" };
-      const off = await fire({ DNA_SESSION_CONFIG: JSON.stringify({ project: "demo" }), ...inherited });
+      const off = await fire({ NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo" }), ...inherited });
       expect(readFileSync(seen, "utf8")).toBe("- -");
-      const bad = await fire({ DNA_SESSION_CONFIG: config, OBS_TOKEN: "t", ...inherited });
+      const bad = await fire({ NEURON_SESSION_CONFIG: config, OBS_TOKEN: "t", ...inherited });
       expect(readFileSync(seen, "utf8"), "틀린 context는 켜지 않고 넘기지 않는다").toBe("- -");
       expect(events).toEqual([]);
-      const on = await fire({ DNA_SESSION_CONFIG: config, OBS_TOKEN: "t" });
+      const on = await fire({ NEURON_SESSION_CONFIG: config, OBS_TOKEN: "t" });
       expect(on).toEqual(off);
       expect(bad).toEqual(off);
       expect(JSON.parse(off.out)).toMatchObject({ decision: "block" });
@@ -825,7 +825,7 @@ process.exit(2);
     // 격리: 세션 생성기가 준 하네스 설정 폴더(CLAUDE_CONFIG_DIR·CODEX_HOME)와 DNA_HOME에만 쓰고 홈은 건드리지 않는다
     const iso = join(r.tmp, "iso"), homeBefore = readFileSync(join(home, ".claude", "settings.json"), "utf8"), placesBefore = readFileSync(join(home, ".dna", "places.json"), "utf8");
     const homeCodexBefore = existsSync(join(home, ".codex"));
-    const isoEnv = { ...H, CLAUDE_CONFIG_DIR: join(iso, "claude"), CODEX_HOME: join(iso, "codex"), DNA_HOME: join(iso, "dna"), DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "claude-code" }) };
+    const isoEnv = { ...H, CLAUDE_CONFIG_DIR: join(iso, "claude"), CODEX_HOME: join(iso, "codex"), DNA_HOME: join(iso, "dna"), NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "claude-code" }) };
     const isoRun = await r.run(["hoist"], null, isoEnv);
     expect(isoRun.code, isoRun.out).toBe(0);
     expect(readFileSync(join(iso, "claude", "settings.json"), "utf8")).toContain(join(iso, "dna", "dispatch.mjs"));
@@ -932,7 +932,7 @@ process.exit(2);
     writeFileSync(sys, "시스템 층에는 쓸 수 없음");
     const codexAt = codex;
     const H = { HOME: home, NEURON_CODEX_SYSTEM_DIR: sys, CODEX_HOME: codex, NEURON_CODEX_BIN: codexTrustFixture(r.tmp) };
-    const cfg = (harness: string) => ({ DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness }) });
+    const cfg = (harness: string) => ({ NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", harness }) });
     // 신뢰를 확인할 Codex가 없으면 파일을 썼어도 성공으로 숨기지 않는다.
     const untrusted = await r.run(["install-hooks", "--json"], null, { ...H, ...cfg("codex"), NEURON_CODEX_BIN: join(r.tmp, "missing-codex") });
     expect([untrusted.code, JSON.parse(untrusted.out).ok]).toEqual([1, false]);
@@ -967,7 +967,7 @@ process.exit(2);
     const r = await repoOf(null);
     const home = join(r.tmp, "pi-home"), piDir = join(r.tmp, "pi-agent"), neuronHome = join(r.tmp, "pi-dna");
     mkdirSync(home, { recursive: true });
-    const H = { HOME: home, DNA_HOME: neuronHome, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "pi" }) };
+    const H = { HOME: home, DNA_HOME: neuronHome, NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "pi" }) };
     // 설정 폴더를 받지 못하면 짐작하지 않고(~/.pi/agent로 가지 않는다) 분명히 멈춘다
     const blind = await r.run(["install-hooks"], null, H);
     expect([blind.code, blind.err.includes("PI_CODING_AGENT_DIR"), existsSync(join(home, ".pi"))]).toEqual([1, true, false]);
@@ -1019,7 +1019,7 @@ process.exit(2);
     expect(spawnSync("git", ["init", "-q"], { cwd: r.root }).status).toBe(0);
     const home = join(r.tmp, "grok-home"), grokDir = join(r.tmp, "grok"), neuronHome = join(r.tmp, "grok-dna");
     mkdirSync(home, { recursive: true });
-    const H = { HOME: home, DNA_HOME: neuronHome, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "grok" }) };
+    const H = { HOME: home, DNA_HOME: neuronHome, NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "grok" }) };
     // 설정 폴더(GROK_HOME)를 받지 못하면 짐작하지 않고(~/.grok로 가지 않는다) 분명히 멈춘다
     const blind = await r.run(["install-hooks"], null, H);
     expect([blind.code, blind.err.includes("GROK_HOME"), existsSync(join(home, ".grok"))]).toEqual([1, true, false]);
@@ -1062,7 +1062,7 @@ process.exit(2);
     expect(spawnSync("git", ["init", "-q"], { cwd: r.root }).status).toBe(0);
     const home = join(r.tmp, "gemini-home"), cliHome = join(r.tmp, "gemini"), neuronHome = join(r.tmp, "gemini-dna");
     mkdirSync(home, { recursive: true });
-    const H = { HOME: home, DNA_HOME: neuronHome, DNA_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "gemini" }) };
+    const H = { HOME: home, DNA_HOME: neuronHome, NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "gemini" }) };
     // 설정 뿌리(GEMINI_CLI_HOME)를 받지 못하면 짐작하지 않고(홈으로 가지 않는다) 분명히 멈춘다
     const blind = await r.run(["install-hooks"], null, H);
     expect([blind.code, blind.err.includes("GEMINI_CLI_HOME"), existsSync(join(home, ".gemini"))]).toEqual([1, true, false]);
@@ -1263,22 +1263,22 @@ process.exit(2);
     expect([unknown.code, unknown.err.includes("place")]).toEqual([1, true]);
   });
 
-  it("세션 설정(DNA_SESSION_CONFIG): 환경 선언보다 앞서 세션 프로젝트를 주고, 모양이 틀리면 시작 글에 알리고 쓰지 않는다", async () => {
+  it("세션 설정(NEURON_SESSION_CONFIG): 환경 선언보다 앞서 세션 프로젝트를 주고, 모양이 틀리면 시작 글에 알리고 쓰지 않는다", async () => {
     const r = await repoOf(null, {}, { guards: false });
     const facts = (session: string) => ({ moment: "before-edit", root: r.root, session, cwd: r.root, edits: ["src/a.ts"] });
     const judge = async (session: string, env: Record<string, string>) => JSON.parse((await r.run(["judge", "place"], facts(session), env)).out);
     // 세션 설정이 환경 선언(DNA_PROJECT)보다 앞선다: Default 환경(다른 프로젝트)이어도 설정이 준 프로젝트로 판정한다
-    expect((await judge("a1", { DNA_SESSION_CONFIG: JSON.stringify({ project: "demo" }), DNA_PROJECT: "other" })).kind).toBe("none");
-    const a2 = await judge("a2", { DNA_SESSION_CONFIG: JSON.stringify({ project: "other", harness: "codex" }), DNA_PROJECT: "demo" });
+    expect((await judge("a1", { NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo" }), DNA_PROJECT: "other" })).kind).toBe("none");
+    const a2 = await judge("a2", { NEURON_SESSION_CONFIG: JSON.stringify({ project: "other", harness: "codex" }), DNA_PROJECT: "demo" });
     expect(a2.kind).toBe("block");
     // 막는 글은 세션 프로젝트가 환경의 어느 설정에서 왔는지 알린다(환경이 틀렸을 수 있다)
-    expect(a2.reason).toContain("이 세션의 프로젝트(other)는 이 환경의 DNA_SESSION_CONFIG에서 왔어요");
+    expect(a2.reason).toContain("이 세션의 프로젝트(other)는 이 환경의 NEURON_SESSION_CONFIG에서 왔어요");
     expect((await judge("a5", { DNA_PROJECT: "other" })).reason).toContain("이 환경의 DNA_PROJECT에서 왔어요");
     // 틀린 설정은 쓰지 않고(다음 주입자로) 세션 시작에 까닭을 알린다
-    expect((await judge("a3", { DNA_SESSION_CONFIG: "{깨짐", DNA_PROJECT: "other" })).kind).toBe("block");
-    const start = await r.run(["start"], { session_id: "a4", hook_event_name: "SessionStart", source: "startup", cwd: r.root }, { DNA_SESSION_CONFIG: '{"project":"demo","who":"x"}' });
+    expect((await judge("a3", { NEURON_SESSION_CONFIG: "{깨짐", DNA_PROJECT: "other" })).kind).toBe("block");
+    const start = await r.run(["start"], { session_id: "a4", hook_event_name: "SessionStart", source: "startup", cwd: r.root }, { NEURON_SESSION_CONFIG: '{"project":"demo","who":"x"}' });
     expect(start.code).toBe(0);
-    expect(JSON.parse(start.out).hookSpecificOutput.additionalContext).toContain("세션 설정(DNA_SESSION_CONFIG)을 읽지 못해 그 프로젝트를 쓰지 않았어요: 모르는 칸: who");
+    expect(JSON.parse(start.out).hookSpecificOutput.additionalContext).toContain("세션 설정(NEURON_SESSION_CONFIG)을 읽지 못해 그 프로젝트를 쓰지 않았어요: 모르는 칸: who");
   });
 
   it("폴더 주입자(도식 8c): 시작 훅이 세션을 연 폴더를 한 번 적고, 뒤의 훅은 지금 폴더가 아니라 연 폴더가 든 자리로 프로젝트를 고른다", async () => {

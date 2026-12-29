@@ -40,7 +40,7 @@ ${embedFunctions([verifiedExecution])}
 verifiedExecution(JSON.parse(regular("manifest.json")),{version:2,directory:B.directory,place:B.place,stateDirectory:B.stateDirectory,input:hash(stable(input)),entry:${JSON.stringify(AGENT_FILE)}},p=>({text:regular(p),executable:!!(lstatSync(join(B.directory,p)).mode&0o111)}),hash,stable);
 for(const d of [B.stateDirectory,...["source","said","tmp"].map(p=>join(B.stateDirectory,p))])if(realpathSync(d)!==d||!lstatSync(d).isDirectory())fail();
 if(realpathSync(input.hookExecution.stateDirectory)!==B.stateDirectory)fail();
-globalThis["process"].env.DNA_SESSION_CONFIG=JSON.stringify(input);
+globalThis["process"].env.NEURON_SESSION_CONFIG=JSON.stringify(input);
 globalThis["process"].env.TMPDIR=join(B.stateDirectory,"tmp");
 `;
 }

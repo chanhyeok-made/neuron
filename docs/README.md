@@ -54,7 +54,7 @@ node .neuron/agent.mjs boot
 ```
 <!-- 따라 하기 시험: 끝 -->
 
-세션을 띄우는 쪽(세션 생성기)이 세션 설정(`DNA_SESSION_CONFIG`)을 주면, `start`가 낸 `프로젝트 id: …` 줄의 값을 `projectId`로 주고 조직 값 파일 경로를 `NEURON_ORG`로 줘요. 파일 원천처럼 키가 없는 원천은 이 값으로만 프로젝트를 골라요. `start --json`은 같은 값을 JSON 한 줄(`org`·`source`·`project.dir`·`project.id`)로 내요.
+세션을 띄우는 쪽(세션 생성기)이 세션 설정(`NEURON_SESSION_CONFIG`)을 주면, `start`가 낸 `프로젝트 id: …` 줄의 값을 `projectId`로 주고 조직 값 파일 경로를 `NEURON_ORG`로 줘요. 파일 원천처럼 키가 없는 원천은 이 값으로만 프로젝트를 골라요. `start --json`은 같은 값을 JSON 한 줄(`org`·`source`·`project.dir`·`project.id`)로 내요.
 
 **나눠 세우기:** `start`는 `home new <이름> --source '<원천 선언 JSON>' --json`(집), 그 답의 `home`을 넣은 조직 값 파일, `NEURON_ORG=<파일> init`(프로젝트)을 잇기만 해요. 집을 다른 원천에 세우거나 조직 값을 손으로 짜려면 이 셋을 따로 불러요.
 

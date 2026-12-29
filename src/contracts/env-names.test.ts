@@ -4,13 +4,13 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { BOTH_ENV, fillBothNames, RENAMED_ENV, renamedAmong, takeNewEnvNames } from "./env-names";
-import { TAKE_NEW_ENV } from "../setup/domain/script";
+import { HAND_BOTH_ENV, TAKE_NEW_ENV } from "../setup/domain/script";
 
 describe("takeNewEnvNames", () => {
   it("새 이름 값을 옛 이름으로 옮기고 새 이름은 지운다. 둘 다 있으면 옛 이름, 목록 밖은 그대로", () => {
-    const env: Record<string, string | undefined> = { NEURON_HOME: "/n", NEURON_ORG: "x", DNA_ORG: "y", NEURON_KEY: "k", NEURON_SESSION_CONFIG: "" };
-    takeNewEnvNames(env, ["DNA_HOME", "DNA_ORG", "DNA_SESSION_CONFIG"]);
-    expect(env).toEqual({ DNA_HOME: "/n", DNA_ORG: "y", NEURON_KEY: "k", DNA_SESSION_CONFIG: "" });
+    const env: Record<string, string | undefined> = { NEURON_HOME: "/n", NEURON_ORG: "x", DNA_ORG: "y", NEURON_KEY: "k", NEURON_SESSION_DIR: "" };
+    takeNewEnvNames(env, ["DNA_HOME", "DNA_ORG", "DNA_SESSION_DIR"]);
+    expect(env).toEqual({ DNA_HOME: "/n", DNA_ORG: "y", NEURON_KEY: "k", DNA_SESSION_DIR: "" });
   });
 
   it("안쪽이 이미 새 이름인 것은 옛 이름으로 온 값을 새 이름으로 옮긴다. 둘 다 있으면 새 이름", () => {
@@ -20,6 +20,20 @@ describe("takeNewEnvNames", () => {
     const both: Record<string, string | undefined> = { DNA_NOTION_KEY: "old", NEURON_NOTION_KEY: "new" };
     takeNewEnvNames(both, RENAMED_ENV);
     expect(both).toEqual({ NEURON_NOTION_KEY: "new" });
+  });
+
+  it("자리와의 계약 이름은 옛 이름으로만 와도 새 이름으로 읽는다", () => {
+    const env: Record<string, string | undefined> = { DNA_HARNESS: "codex", DNA_KEY_IDS: "{}", DNA_SESSION_CONFIG: "c", DNA_START_PROOF: "/p", DNA_START_PROOF_OPEN: "/o" };
+    takeNewEnvNames(env, RENAMED_ENV);
+    expect(env).toEqual({ NEURON_HARNESS: "codex", NEURON_KEY_IDS: "{}", NEURON_SESSION_CONFIG: "c", NEURON_START_PROOF: "/p", NEURON_START_PROOF_OPEN: "/o" });
+  });
+
+  // 옛 이름만 읽는 판(0.649.0 앞)을 부를 수 있는 실행기·디스패처가 새 이름만 넘기면 세션 설정이 소리 없이 버려진다
+  it("다른 판을 부르는 스크립트의 입구 조각은 어느 이름으로 받았든 계약 이름을 둘 다 넘긴다", () => {
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e", `${TAKE_NEW_ENV}\n${HAND_BOTH_ENV}\nconst e = process.env; console.log(JSON.stringify([e.DNA_SESSION_CONFIG, e.NEURON_SESSION_CONFIG, e.DNA_START_PROOF, e.NEURON_START_PROOF, e.DNA_KEY_IDS ?? null]));`], {
+      env: { PATH: process.env.PATH, NEURON_SESSION_CONFIG: "c", DNA_START_PROOF: "/p" }, encoding: "utf8",
+    });
+    expect(JSON.parse(out)).toEqual(["c", "c", "/p", "/p", null]);
   });
 
   it("조직 값과 바꾸기 허락도 새 이름으로 받는다. 자리가 넣은 옛 이름 값이 있으면 셸에 남은 새 이름 값이 이기지 못한다", () => {

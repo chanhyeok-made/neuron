@@ -22,8 +22,8 @@ describe("세션 설정 계약", () => {
     }
   });
   it("틀린 설정은 알릴 글, 없거나 맞으면 없음", () => {
-    expect(sessionConfigNotice(sessionConfigOf("{}"), "DNA_SESSION_CONFIG")).toContain("keys.source");
-    expect(sessionConfigNotice(sessionConfigOf(undefined), "DNA_SESSION_CONFIG")).toBeUndefined();
+    expect(sessionConfigNotice(sessionConfigOf("{}"), "NEURON_SESSION_CONFIG")).toContain("keys.source");
+    expect(sessionConfigNotice(sessionConfigOf(undefined), "NEURON_SESSION_CONFIG")).toBeUndefined();
   });
   it("원천 키 고르기: 세션 설정이 말한 자리 → 저장소 키 환경 변수 → 기기 키 파일, 말한 자리가 비면 돌지 않고 실패", () => {
     const cfg = projectOfId(sessionConfigOf('{"projectId":"H_P","keys":{"source":"K_P"}}'), [{ project: "p", id: "H_P" }]);
@@ -38,9 +38,9 @@ describe("세션 설정 계약", () => {
   });
   it("키만 준 설정의 키 자리가 비면 bad: 그 키가 고를 프로젝트를 모르니 다른 키로 돌지 않는다", () => {
     const keysOnly = sessionConfigOf('{"keys":{"source":"NOPE"}}');
-    expect(configKeyOf(keysOnly, "DNA_SESSION_CONFIG", {})).toMatchObject({ kind: "bad", reason: expect.stringContaining("NOPE에 둔다고 했는데 비었어요") });
-    expect(configKeyOf(keysOnly, "DNA_SESSION_CONFIG", { NOPE: "k" })).toEqual({ kind: "key", name: "NOPE", key: "k" });
-    expect(configKeyOf(sessionConfigOf(undefined), "DNA_SESSION_CONFIG", {})).toEqual({ kind: "none" });
+    expect(configKeyOf(keysOnly, "NEURON_SESSION_CONFIG", {})).toMatchObject({ kind: "bad", reason: expect.stringContaining("NOPE에 둔다고 했는데 비었어요") });
+    expect(configKeyOf(keysOnly, "NEURON_SESSION_CONFIG", { NOPE: "k" })).toEqual({ kind: "key", name: "NOPE", key: "k" });
+    expect(configKeyOf(sessionConfigOf(undefined), "NEURON_SESSION_CONFIG", {})).toEqual({ kind: "none" });
   });
   it("키 값 판정: 자르지 않고, 앞뒤든 안이든 머리글에 못 싣는 글자가 있으면 자리·길이·종류·어디로 실패하되 값은 적지 않는다", () => {
     expect(keyValueOf(undefined, "K")).toEqual({ kind: "none" });
@@ -71,9 +71,9 @@ describe("세션 설정 계약", () => {
     expect(sourceKeyFor(none, "p", "REPO", {}, () => " f\n")).toMatchObject({ kind: "bad", reason: expect.stringContaining("device") });
     expect(sourceKeyFor(none, "p", "REPO", {}, () => "f x")).toMatchObject({ kind: "bad", reason: expect.stringContaining("device") });
     const keysOnly = sessionConfigOf('{"keys":{"source":"K"}}');
-    expect(configKeyOf(keysOnly, "DNA_SESSION_CONFIG", { K: "k" })).toEqual({ kind: "key", name: "K", key: "k" });
-    expect(configKeyOf(keysOnly, "DNA_SESSION_CONFIG", { K: "k\n" }).kind).toBe("bad");
-    expect(configKeyOf(keysOnly, "DNA_SESSION_CONFIG", { K: "k\nk" }).kind).toBe("bad");
+    expect(configKeyOf(keysOnly, "NEURON_SESSION_CONFIG", { K: "k" })).toEqual({ kind: "key", name: "K", key: "k" });
+    expect(configKeyOf(keysOnly, "NEURON_SESSION_CONFIG", { K: "k\n" }).kind).toBe("bad");
+    expect(configKeyOf(keysOnly, "NEURON_SESSION_CONFIG", { K: "k\nk" }).kind).toBe("bad");
   });
   it("이름 없이 원천 키만 줘도 설정이고, 이름도 키도 없으면 실패", () => {
     expect(sessionConfigOf('{"keys":{"source":"K"},"harness":"codex"}')).toEqual({ kind: "ok", config: { keys: { source: "K" }, harness: "codex" } });

@@ -6,7 +6,7 @@ const sessionConfigOf = parseSessionConfig; // 생성 스크립트에는 함께 
  */
 import { fnText } from "./fn-text";
 import { HOOK_BUDGET_ENV, HOOK_DEADLINE_ENV } from "./hook-io";
-import { BOTH_ENV, fillBothNames, RENAMED_ENV, takeNewEnvNames } from "../../contracts/env-names";
+import { BOTH_ENV, fillBothNames, RENAMED_ENV, SEAT_ENV, takeNewEnvNames } from "../../contracts/env-names";
 import type { HarnessRuntime } from "../../contracts/harness";
 import type { KeyProbe, SourceWire } from "../../contracts/source";
 
@@ -20,7 +20,7 @@ export function deviceHomeOf(env: Readonly<Record<string, string | undefined>>, 
 
 /** 가변 원천 사본·말 판정만 시도 상태로 옮긴다. 키는 deviceHomeOf에 남긴다. */
 export function stateHomeOf(env: Readonly<Record<string, string | undefined>>, home: string): string {
-  const r = sessionConfigOf(env.DNA_SESSION_CONFIG);
+  const r = sessionConfigOf(env.NEURON_SESSION_CONFIG);
   if (r.kind === "bad") throw new Error(r.reason);
   return r.kind === "ok" && r.config.hookExecution?.version === 2 ? r.config.hookExecution.stateDirectory : deviceHomeOf(env, home);
 }
@@ -39,6 +39,9 @@ export const deviceKeyFile = (keyName: string): string => `keys/${keyName}`;
 export const takeNewEnvText = (names: readonly string[]): string => `// 다른 이름(NEURON_*·DNA_*)으로 온 환경 변수를 안쪽 이름으로 옮긴다(${"contracts/env-names"})
 { const __name = (f) => f; ${fnText(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(names)}); ${fnText(fillBothNames)}; fillBothNames(globalThis['process'].env, ${JSON.stringify(BOTH_ENV)}); }`;
 export const TAKE_NEW_ENV = takeNewEnvText(RENAMED_ENV);
+/** 다른 판의 neuron을 부르는 스크립트(실행기·기기 디스패처)의 입구 조각: 옮긴 뒤 자리와의 계약 이름은 두 이름을 다 채워, 옛 이름만 읽는 판(0.649.0 앞)도 세션 설정·시작 증거를 받게 한다. TAKE_NEW_ENV 바로 뒤에 둔다 */
+export const HAND_BOTH_ENV = `// 부르는 판이 옛 이름만 읽을 수 있어 자리와의 계약 이름은 두 이름을 다 넘긴다
+{ const __name = (f) => f; ${fnText(fillBothNames)}; fillBothNames(globalThis['process'].env, ${JSON.stringify(SEAT_ENV)}); }`;
 
 /** 기기 디스패처가 자리 입구를 같은 프로세스에서 돌릴 때 훅 입력(표준 입력 글)을 넘기는 전역 이름: 입구는 이것이 있으면 표준 입력 대신 읽는다 */
 export const HOOK_RAW_GLOBAL = "__dnaHookRaw";

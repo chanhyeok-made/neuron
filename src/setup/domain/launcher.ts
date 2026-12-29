@@ -10,7 +10,7 @@ import type { ExecutionBinding } from "./facts";
 import { PRODUCT } from "../../contracts/neuron-package";
 import { BIN_FILES, INSTALLED_NAMES, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, LAUNCH_PACKAGE, launchPackageOf, LAUNCHER_FILE, PACKAGE_DIR_ENV, PACKAGE_DIR_SHOWN, PIN_VERSION, readVersion, SESSION_LAUNCHER_FILE, VERSION_ENV, VERSION_SHOWN } from "./pin";
 import { NEURON_REGISTRY, NO_REGISTRY } from "./update";
-import { embedFunctions, embedValues, TAKE_NEW_ENV } from "./script";
+import { embedFunctions, embedValues, HAND_BOTH_ENV, TAKE_NEW_ENV } from "./script";
 import { NEURON_STAMP } from "./stamp";
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";
 
@@ -78,6 +78,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const { argv, env, execPath, exit, platform, stderr } = globalThis['process'];
 ${TAKE_NEW_ENV}
+${HAND_BOTH_ENV}
 ${embedValues({ VERSION_ENV, PIN_VERSION, LAUNCH_PACKAGE, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, INSTALLED_NAMES, PRODUCT, PACKAGE_DIR_ENV, BIN_FILES })}
 ${embedValues({ NEURON_REGISTRY, NO_REGISTRY })}
 ${embedFunctions([readVersion, launchPackageOf, authFailed, registryArgs, npmUserConfig, isNeuronPackageName, packageDirProblem, ...HOOK_RUN_FUNCTIONS])}

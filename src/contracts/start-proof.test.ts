@@ -46,7 +46,7 @@ describe("시작 훅 증거", () => {
     for (const f of got!.failed) expect(f.stderrTail?.endsWith("\"\n끝") && !f.stderrTail.startsWith("처음")).toBe(true);
   });
   it("열쇠를 열었다는 답(.open): 띄운 쪽이 답 자리를 env로 밝히고, 입구는 열쇠 열기(1.7~2.4초)보다 넉넉히, 하네스 한도 안에서 기다린다", () => {
-    expect(START_OPEN_ENV).toBe("DNA_START_PROOF_OPEN");
+    expect(START_OPEN_ENV).toBe("NEURON_START_PROOF_OPEN");
     expect(START_OPEN_WAIT_MS >= 5_000 && START_OPEN_WAIT_MS <= 30_000).toBe(true);
   });
   it("훅이 없는 자리의 증거(hooks 0)도 읽는다", () => {

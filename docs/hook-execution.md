@@ -1,6 +1,6 @@
 # 실제 프로젝트와 불변 훅 실행 묶음
 
-`DNA_SESSION_CONFIG.hookExecution` 판 1은 같은 worktree를 쓰는 시도들이 실행 코드를 공유하지 않게 한다. `place`는 실제 프로젝트다. 작업 파일 검사, Git, cwd, `CLAUDE_PROJECT_DIR`, 프로젝트 이름과 원천 키 범위는 계속 그 프로젝트를 가리킨다. 훅 실행 코드만 새 디렉터리에 준비한다. 이 칸이 없으면 기존 prepare/install 동작을 유지한다.
+`NEURON_SESSION_CONFIG.hookExecution` 판 1은 같은 worktree를 쓰는 시도들이 실행 코드를 공유하지 않게 한다. `place`는 실제 프로젝트다. 작업 파일 검사, Git, cwd, `CLAUDE_PROJECT_DIR`, 프로젝트 이름과 원천 키 범위는 계속 그 프로젝트를 가리킨다. 훅 실행 코드만 새 디렉터리에 준비한다. 이 칸이 없으면 기존 prepare/install 동작을 유지한다.
 
 ```json
 {
@@ -70,7 +70,7 @@
 후: `A 코드 → A places.json`, `A의 neuron 실행과 자식 → A state/source·said·tmp`.
 
 - `places.json`, 완전히 풀어 캡처한 `declared.json`, 공통 `runtime.mjs`는 묶음 파일이다. manifest에 입력·파일 해시와 정규화한 상태 **경로**를 넣는다. 상태 내용은 해시하거나 봉인하지 않는다.
-- 모든 묶음 입구는 같은 manifest 판정을 거친 뒤 A의 `DNA_SESSION_CONFIG`와 `TMPDIR=stateDirectory/tmp`를 사용한다. 외부가 B 설정이나 TMPDIR을 주어도 A 결선은 바뀌지 않는다. 직접 CLI에 다른 세션 입력을 주면 묶음 입력 불일치로 실패한다.
+- 모든 묶음 입구는 같은 manifest 판정을 거친 뒤 A의 `NEURON_SESSION_CONFIG`와 `TMPDIR=stateDirectory/tmp`를 사용한다. 외부가 B 설정이나 TMPDIR을 주어도 A 결선은 바뀌지 않는다. 직접 CLI에 다른 세션 입력을 주면 묶음 입력 불일치로 실패한다.
 - `requires`, 설치, `prepare --hook`은 캡처한 선언과 목록을 쓴다. SessionStart의 고정 CLI와 `memory-copy` 자식도 같은 상태를 쓴다. 원천 글의 내용은 갱신할 수 있지만 프로젝트 DB·선반에서 실행 선언을 다시 조립하지 않는다. `said` CLI도 캡처 선언과 전용 상태를 쓴다. 캡처 선언으로 받는 CLI 명령은 기존 `--declared` 경로(`prepare`, `requires`, `rules`, `project-key`, `install-hooks`)와 `said`다. 그 밖의 일반 CLI 명령은 이 판 2 경로에서 실패한다. 현재 선언으로 몰래 돌아가거나 선언 명령을 실행할 수 있는 `apply` 등을 새로 허용하지 않는다.
 - `source/`: 기존 원천 사본의 목록·문서·메모리 사본·잠금·막힘 기록. 원천 주소·키별 나누는 법은 그대로다.
 - `said/`: 시도별 대화 판정·알림 파일. 판2는 `since`를 생성하거나 읽지 않고 **현재 대화 전체의 미처리 규칙 후보를 첫 Stop부터 검사**한다. 준비 이전 글도 포함하며, 대화에 남은 원천 판정 refs와 이 시도의 로컬 판정은 제외한다. 새 시도는 다른 시도의 로컬 `not-rule`/알림을 복사하지 않아 같은 과거 후보를 다시 알릴 수 있다. 알림은 기존처럼 한 시도에서 한 글당 한 번이며, 반복 Stop을 무한 차단하는 강제 판정 정책은 아니다. `said` CLI의 기본 목록도 같은 범위다. 판1 및 묶음 없는 기존 기기의 `since` 도입 정책은 유지한다.

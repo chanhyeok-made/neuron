@@ -50,7 +50,7 @@ describe("dna boot", () => {
     m.done();
   });
   it("저장소 없는 자리: 실행기가 없고 세션 설정에 projectId가 있으면 이 dna로 세션 폴더를 prepare하고(한 번) hoist한다", () => {
-    const m = machine({ env: { DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p1" }) } });
+    const m = machine({ env: { NEURON_SESSION_CONFIG: JSON.stringify({ projectId: "p1" }) } });
     expect(cloudBoot(["claude-code", "SessionStart"], m.io())).toBe(0);
     expect(m.calls).toEqual(["/user bare prepare", "/user .neuron/agent.mjs install-hooks"]);
     expect(m.out()).toBe("real claude-code SessionStart");

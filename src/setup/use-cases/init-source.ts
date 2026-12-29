@@ -90,7 +90,7 @@ export async function initOnSource(io: InitSourceIo): Promise<{ ok: true; made: 
     row = t.row = added.id;
     save();
     io.made(`프로젝트 목록의 "${name}" 행(${added.id})`);
-    io.out(`프로젝트 목록에 "${name}" 행을 더했어요. 프로젝트 id: ${added.id}(세션 설정 DNA_SESSION_CONFIG의 projectId)`);
+    io.out(`프로젝트 목록에 "${name}" 행을 더했어요. 프로젝트 id: ${added.id}(세션 설정 NEURON_SESSION_CONFIG의 projectId)`);
   } else if (row) io.out(`프로젝트 목록의 "${name}" 행(${row})은 앞서 더한 그대로예요`);
   io.made(`${io.label} 홈(${made.made.home})과 그 아래 부분`);
   return { ok: true, made: made.made, ...(row ? { row } : {}) };

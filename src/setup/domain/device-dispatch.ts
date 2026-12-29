@@ -10,7 +10,7 @@ import { blockOf, DISPATCH_TIMEOUT, mergeHookOutputs, pickHooks } from "./hook-d
 import { HOOK_RUN_FUNCTIONS } from "./hook-io";
 import { hookSuppliersProblem } from "../../contracts/hook-suppliers";
 import { KEEP_PLACE_MARK, KEEP_PLACE_MARK_LINES, keepPlaceReadyOf, sessionConfigOf } from "../../contracts/session-config";
-import { embedFunctions, embedValues, HOOK_RAW_GLOBAL, TAKE_NEW_ENV, type HarnessScript } from "./script";
+import { embedFunctions, embedValues, HAND_BOTH_ENV, HOOK_RAW_GLOBAL, TAKE_NEW_ENV, type HarnessScript } from "./script";
 import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/neuron-package";
 import { heldStartProofOf, START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, startProofPath } from "../../contracts/start-proof";
@@ -27,7 +27,7 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 40;
+export const DEVICE_DISPATCH_REV = 41;
 
 
 /** 자리 입구가 같은 프로세스에서 불려도 된다는 표시(입구 글에 든다, 0.663.0부터). 없으면 옛 판 자리로 보고 node를 띄워 부른다 */
@@ -158,7 +158,8 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { argv, env, execPath, stdout } from 'node:process';
 ${TAKE_NEW_ENV}
-${embedValues({ SESSION_CONFIG_ENV: "DNA_SESSION_CONFIG", PLACE_ENTRIES, HOOK_RAW_GLOBAL, KEEP_PLACE_MARK, KEEP_PLACE_MARK_LINES, START_PROOF_ENV, START_OPEN_ENV, START_OPEN_WAIT_MS })}
+${HAND_BOTH_ENV}
+${embedValues({ SESSION_CONFIG_ENV: "NEURON_SESSION_CONFIG", PLACE_ENTRIES, HOOK_RAW_GLOBAL, KEEP_PLACE_MARK, KEEP_PLACE_MARK_LINES, START_PROOF_ENV, START_OPEN_ENV, START_OPEN_WAIT_MS })}
 ${embedFunctions([hookSuppliersProblem, sessionConfigOf, keepPlaceReadyOf, placeKeepHeld, startProofPath, heldStartProofOf, placesOf, placeFileOf, placeCall, placeInline, pickHooks, placeLineIdle, blockOf, mergeHookOutputs, ...HOOK_RUN_FUNCTIONS])}
 const [harness = "", event = "", bg = ""] = argv.slice(2);
 let raw = "";
@@ -210,7 +211,7 @@ for (const place of places) {
   if (placeLineIdle(entryText, harness, event, bg === "async", input, (f) => read(place.replace(/\\/+$/, "") + "/" + f), pickHooks)) continue;
   const left = Math.round(outer - globalThis['Date'].now());
   if (left <= 0) { outs.push({ code: null, out: hookSkippedOutput(event, "자리 " + place), err: "" }); continue; }
-  const placeEnv = { CLAUDE_PROJECT_DIR: place, DNA_HARNESS: harness, DNA_SESSION_DIR: dir, DNA_HOOK_DEADLINE: String(Math.round(outer)), ...(keep ? { GIT_OPTIONAL_LOCKS: "0" } : {}) };
+  const placeEnv = { CLAUDE_PROJECT_DIR: place, NEURON_HARNESS: harness, DNA_HARNESS: harness, DNA_SESSION_DIR: dir, DNA_HOOK_DEADLINE: String(Math.round(outer)), ...(keep ? { GIT_OPTIONAL_LOCKS: "0" } : {}) };
   // 자리가 하나이고 입구가 같은 프로세스에서 돌 수 있으면 node를 더 띄우지 않는다: 입구가 제 결과를 내고 프로세스를 끝낸다(placeInline)
   if (placeInline(entryText, places.length)) {
     Object.assign(env, placeEnv);

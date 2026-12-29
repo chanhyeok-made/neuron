@@ -13,7 +13,7 @@ import { shownEnvName } from "../../contracts/env-names";
 /** 이 실행의 조립이 정한 재기 환경 변수 이름(훅에는 바깥이 주는 새 이름 shownEnvName으로 준다) */
 const M = () => assembly().metrics.wire.env;
 /** 자리가 준 사람 말 파일(세션 설정 said). 끝 훅은 이 파일만 읽고 전화망을 부르지 않는다(가짜 서버는 재기 싱크만 받는다) */
-const saidEnv = (root: string, said: Record<string, unknown> | null = { version: 1, file: join(root, "said.jsonl"), owner: OWNER }) => ({ DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p1", ...(said ? { said } : {}) }) });
+const saidEnv = (root: string, said: Record<string, unknown> | null = { version: 1, file: join(root, "said.jsonl"), owner: OWNER }) => ({ NEURON_SESSION_CONFIG: JSON.stringify({ projectId: "p1", ...(said ? { said } : {}) }) });
 
 /**
  * 만든 입구(.neuron/agent.mjs)의 끝 훅 said를 자리가 준 사람 말 파일로 그대로 돌린다(contracts/said)
@@ -62,7 +62,7 @@ describe("끝 훅 said", () => {
     mkdirSync(join(root, ".neuron"), { recursive: true });
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] } } as never, {} as never);
     writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
-    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: harness, ...saidEnv(root) };
+    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), NEURON_HARNESS: harness, ...saidEnv(root) };
     const stop = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root });
 
     // 켜는 날: 옛 후보 40개가 있어도 알리지 않고 시작한 때만 둔다
@@ -114,7 +114,7 @@ describe("끝 훅 said", () => {
     writeFileSync(join(home, "said", "since"), "2026-11-14T00:00:00.000Z\n");
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] }, metrics: {} } as never, {} as never);
     writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
-    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [shownEnvName(M().key)]: "tk", [shownEnvName(M().host)]: url, ...saidEnv(root) };
+    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), NEURON_HARNESS: "claude-code", [shownEnvName(M().key)]: "tk", [shownEnvName(M().host)]: url, ...saidEnv(root) };
     const stop = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root });
     messages = [fresh(55, "항상 실측으로 판단해"), fresh(57, "앞으로 절대 그렇게 하지 마")];
     sent.length = 0;
@@ -157,7 +157,7 @@ describe("소스가 지은 입구의 재기", () => {
         // 판정이 죽는 자리(기기 자리가 파일): hook.ran이 꼭 하나 난다
         writeFileSync(join(root, "broken"), "");
         sent.length = 0;
-        await run(root, { DNA_HOME: join(root, "broken"), TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [shownEnvName(M().host)]: url, ...extra, ...saidEnv(root) }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root }));
+        await run(root, { DNA_HOME: join(root, "broken"), TMPDIR: join(root, "tmp"), NEURON_HARNESS: "claude-code", [shownEnvName(M().host)]: url, ...extra, ...saidEnv(root) }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root }));
         return sent.flatMap((x) => x.body.batch).map((b) => b.event);
       } finally { rmSync(root, { recursive: true, force: true }); }
     };

@@ -35,7 +35,7 @@ export function cloudBoot(args: readonly string[], io: BootIo): number {
       let input: { cwd?: unknown } = {};
       try { input = JSON.parse(io.input); } catch {}
       const dir = io.env.CLAUDE_PROJECT_DIR || (typeof input.cwd === "string" ? input.cwd : "") || io.cwd;
-      const cfg = sessionConfigOf(io.env.DNA_SESSION_CONFIG);
+      const cfg = sessionConfigOf(io.env.NEURON_SESSION_CONFIG);
       const places = placesOf(dir, cfg.kind === "ok" ? cfg.config.place : undefined, (d) => inPlace(io, d, PLACE_MARKERS) !== null, (d) => io.children(d));
       const prepared = new Set<string>();
       if (!places.length && cfg.kind === "ok" && cfg.config.projectId) {
@@ -43,7 +43,7 @@ export function cloudBoot(args: readonly string[], io: BootIo): number {
         const r = io.prepareBare(bare);
         if (r.status === 0) { places.push(bare); prepared.add(bare); } else problems.push(`${bare}: 이 ${PRODUCT}으로 prepare 실패(${r.error?.message ?? `끝난 코드 ${r.status}`})`);
       }
-      if (!places.length && !problems.length) problems.push(`세션 폴더(${dir})에서 ${PRODUCT} 자리(${LAUNCHER_FILE})를 찾지 못했고 세션 설정(DNA_SESSION_CONFIG)에 projectId도 없어요`);
+      if (!places.length && !problems.length) problems.push(`세션 폴더(${dir})에서 ${PRODUCT} 자리(${LAUNCHER_FILE})를 찾지 못했고 세션 설정(NEURON_SESSION_CONFIG)에 projectId도 없어요`);
       for (const place of places) {
         // 입구는 prepare가 세운 뒤에 찾는다(세운 판이 자리 폴더를 정한다)
         for (const step of [...(prepared.has(place) ? [] : ["prepare"]), INSTALL_HOOKS_MODE]) {

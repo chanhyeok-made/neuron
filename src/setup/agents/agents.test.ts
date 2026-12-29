@@ -128,7 +128,7 @@ describe("AGENTS.md", () => {
     expect(Object.keys(codex).sort()).toEqual(["PostToolUse", "SessionStart"]);
     expect(t[".neuron/hook.mjs"]).toContain("TodoWrite");
     // Codex가 부른 훅은 하네스를 밝힌다(재기·번역이 하네스를 짐작하지 않게)
-    expect(t[".neuron/hook.mjs"]).toContain('{ ...env, "DNA_HARNESS": "codex" }');
+    expect(t[".neuron/hook.mjs"]).toContain('{ ...env, "NEURON_HARNESS": "codex" }');
     expect(agentsMd.serves).toEqual(["codex", "pi"]);
     expect(t[".neuron/hook.mjs"]).not.toContain(".neuron/memory.sh");
     expect(t[".neuron/hook.mjs"]).not.toContain(".neuron/loaded.sh");
