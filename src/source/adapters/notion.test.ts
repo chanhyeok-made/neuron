@@ -156,15 +156,21 @@ const fresh = async () => {
   return { at, home: home.id, source: NOTION_SOURCE.adapter({} as never, at) };
 };
 const wireAt = (at: { origin: string; key: string }) => ({ where: at.origin, key: at.key, conf: {} });
-/** 원천 길이 쉬는 시간을 20분의 1로 줄이고, 쉬려던 길이(ms)를 돌려준다: 차례와 다시 묻기는 진짜로 돌고 기다리기만 짧다 */
-const quickNaps = async <T>(work: () => Promise<T>): Promise<{ out: T; naps: number[] }> => {
-  const real = globalThis.setTimeout, naps: number[] = [];
+/** 이 파일 내내 원천 길이 쉬는 시간을 20분의 1로 줄인다: 차례와 다시 묻기는 진짜로 돌고 기다리기만 짧다(새 자리를 만들 때마다 0.5초씩, 파일의 약 12초가 기다리기만 하던 시간이었다) */
+const napped: number[] = [];
+beforeAll(() => {
+  const real = globalThis.setTimeout;
   const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms = 0, ...rest: never[]) => {
     if (!new Error().stack!.includes("notion-wire")) return real(fn, ms, ...rest); // fetch 안의 기한은 건드리지 않는다(넘긴 인자도 그대로)
-    naps.push(ms);
+    napped.push(ms);
     return real(fn, ms / 20, ...rest);
   }) as never);
-  try { return { out: await work(), naps }; } finally { spy.mockRestore(); }
+  return () => spy.mockRestore();
+});
+/** 그 일을 하는 동안 원천 길이 쉬려던 길이(ms)도 돌려준다 */
+const quickNaps = async <T>(work: () => Promise<T>): Promise<{ out: T; naps: number[] }> => {
+  const from = napped.length;
+  return { out: await work(), naps: napped.slice(from) };
 };
 const send = (at: { origin: string; key: string }, call: Record<string, unknown> & { op: string }) => NOTION_SOURCE.wire.send(wireAt(at), call, 10_000);
 

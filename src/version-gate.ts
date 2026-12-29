@@ -5,6 +5,7 @@
  *   "판 겹침" 커밋 상태를 단다. 먼저 돌아 초록이던 PR도 다른 PR이 같은 판으로 먼저 합쳐지면 이것이 빨강으로 바꾼다(시각 말고 main에 들어온 일이 깨운다).
  *   GITHUB_TOKEN(statuses: write, pull-requests: read, contents: read)·GITHUB_REPOSITORY·GITHUB_API_URL을 쓴다.
  *   WAKE_ON_MAIN("가지=워크플로 파일", 빈칸으로 여럿)이 있으면 그 가지의 PR이 열려 있을 때 그 워크플로를 main에서 깨운다(actions: write).
+ *   WAKE_HELD_BY(커밋 상태 이름)가 있으면 그 상태가 아직 기다림인 머리는 깨우지 않는다: 지금 다시 세워도 합칠 수 없고 main이 움직일 때마다 검사만 다시 돈다(그 상태가 초록이 되면 그때 다시 세운다: hands-merge.yml).
  *   STOP_ON_CLASH(워크플로 파일)가 있으면 빨강을 단 PR 머리에서 도는 그 워크플로를 멈춘다: 다시 밀어야만 합칠 수 있어 남은 분이 헛돈다(actions: write).
  *   멈추기는 분을 아끼는 일이라 못 해도 빨강이 아니고 알리기만 한다. 판을 못 읽은 PR은 멈추지 않는다
  * - `npx tsx src/version-gate.ts proven <검사 이름…>`: main push. 이 커밋의 트리를 합친 PR이 이미 그 검사들로 통과했나(판정은 provenByPull).
@@ -136,6 +137,14 @@ async function versionAt(sha: string): Promise<string | null> {
   try { return versionOf(await raw.text()) || null; } catch { return null; }
 }
 
+/** 그 머리의 커밋 상태 context가 기다림인가(못 읽으면 아니다: 다시 세우는 것이 안전한 쪽이다) */
+async function held(context: string | undefined, sha: string): Promise<boolean> {
+  if (!context) return false;
+  const r = await repoCall(`/commits/${sha}/status?per_page=100`);
+  if (!r.ok) { console.log(`::notice::${sha.slice(0, 7)}의 상태를 읽지 못했어요(${r.status}): 기다리지 않고 깨워요`); return false; }
+  return ((await r.json()) as { statuses: { context: string; state: string }[] }).statuses.some((s) => s.context === context && s.state === "pending");
+}
+
 /** 그 머리에서 아직 도는 PR 실행을 멈춘다(그사이 끝났거나 못 멈춰도 실패가 아니다) */
 async function stopRuns(flow: string, sha: string): Promise<void> {
   const r = await repoCall(`/actions/workflows/${flow}/runs?event=pull_request&head_sha=${sha}&per_page=100`);
@@ -171,7 +180,9 @@ async function openPulls(): Promise<string | null> {
     if (s.state === "failure" && head !== null && process.env.STOP_ON_CLASH) await stopRuns(process.env.STOP_ON_CLASH, p.head.sha);
   }
   for (const [ref, flow] of (process.env.WAKE_ON_MAIN ?? "").split(/\s+/).filter(Boolean).map((x) => x.split("="))) {
-    if (!pulls.some((p) => p.head.ref === ref && p.head.repo?.full_name === repo)) continue;
+    const pull = pulls.find((p) => p.head.ref === ref && p.head.repo?.full_name === repo);
+    if (!pull) continue;
+    if (await held(process.env.WAKE_HELD_BY, pull.head.sha)) { console.log(`${ref} PR은 ${process.env.WAKE_HELD_BY}을 기다려요: 그것이 초록이 된 뒤 한 번만 다시 세워요`); continue; }
     const r = await repoCall(`/actions/workflows/${flow}/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main" }) });
     if (r.ok) console.log(`${ref} PR이 열려 있어 ${flow}을 깨웠어요`);
     else failed.push(`${flow}을 깨우지 못했어요(${r.status})`);

@@ -162,6 +162,10 @@ describe("main이 움직이면 열린 PR의 워크플로를 깨운다(version-ga
     expect((await gate(["open-pulls"], pulls("x/copy"), { WAKE_ON_MAIN: "x/copy=copy.yml" })).asked).toContain(wake);
     expect((await gate(["open-pulls"], pulls("other"), { WAKE_ON_MAIN: "x/copy=copy.yml" })).asked).not.toContain(wake);
   }, 60_000);
+  it("WAKE_HELD_BY의 상태가 기다림이면 깨우지 않고, 초록이거나 못 읽으면 깨운다(2026-12-28 하루 19번 헛돎)", async () => {
+    const wakes = async (state: string | null) => (await gate(["open-pulls"], { ...pulls("x/copy"), ...(state ? { "GET /commits/h1/status": { statuses: [{ context: "other", state: "pending" }, { context: "contract", state }] } } : {}) }, { WAKE_ON_MAIN: "x/copy=copy.yml", WAKE_HELD_BY: "contract" })).asked.filter((a) => a.endsWith("/dispatches")).length;
+    expect(await Promise.all([wakes("pending"), wakes("success"), wakes(null)])).toEqual([0, 1, 1]);
+  }, 60_000);
   it("반드시 다시 밀 PR의 도는 실행만 멈춘다: 갈라진 판이 main과 같으면 두고, 끝난 실행도 두고, 못 멈춰도 실패하지 않는다", async () => {
     const at = (fork: string) => ({
       ...pulls("x"),
