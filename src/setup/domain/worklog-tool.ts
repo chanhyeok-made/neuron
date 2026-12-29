@@ -30,6 +30,8 @@ export type WorklogTool = {
   /** 할 일 줄을 끄는 신호: 훅에 주는 환경 변수, 훅이 없는 자리(도구 연결)에 주는 머리글 */
   readonly tasksOffEnv: Readonly<Record<string, string>>;
   readonly tasksOffHeaders: Readonly<Record<string, string>>;
+  /** 할 일 줄을 쓰지 않으면 이 도구가 세션에 없어도 작업 기록을 남길 수 있나(작업 문서를 다른 도구에 쓰는 구현). 없으면 꼭 있어야 한다 */
+  readonly docsWithoutTool?: boolean;
   /** 구현이 정한 글: 묶음을 부르는 이름, 알림, 지시 절 */
   readonly say: {
     /** 알림에서 묶음을 부르는 말 */

@@ -72,6 +72,6 @@ export function deviceEnvText(rs: readonly Requirement[]): string {
     `  ${NEURON_CLI} prepare && node ${AGENT_FILE} install-hooks   # 지시 글, Codex 훅 믿기 허락(없으면 Codex가 저장소 훅을 돌리지 않아요), Claude 디스패처, 이 기기의 자리 목록`,
     "",
     "둘 것:",
-    ...at.map((r) => (r.kind === "secret" ? `  ${r.env}: ${r.device ?? "셸 환경(~/.zshenv 등)"}${r.vault ? ` = {{vault:${r.vault}}}` : ""}` : r.kind === "tool" ? `  도구 역할 ${r.role}: 세션 생성기가 꽂아요` : r.kind === "host" ? `  호스트 ${r.host}` : `  ${r.env}${r.optional ? "(선택)" : ""}: ${r.say}`)),
+    ...at.map((r) => (r.kind === "secret" ? `  ${r.env}: ${r.device ?? "셸 환경(~/.zshenv 등)"}${r.vault ? ` = {{vault:${r.vault}}}` : ""}` : r.kind === "tool" ? `  도구 역할 ${r.role}${r.optional ? "(선택)" : ""}: 세션 생성기가 꽂아요` : r.kind === "host" ? `  호스트 ${r.host}` : `  ${r.env}${r.optional ? "(선택)" : ""}: ${r.say}`)),
   ].join("\n");
 }

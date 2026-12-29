@@ -94,7 +94,7 @@ export const worklogModule: NeuronModule = {
   enabled: (c) => !!c.worklog || signalsOnly(c),
   // 작업 기록 도구는 세션마다 꽂혀 있어야 한다. 여기엔 바라는 도구 이름만 선언하고, 서버·신원으로 꽂는 것은 세션 생성기가 한다(2026-11-10 제보 10e998dc; 2026-11-07 Mac 자리에 없어 작업 기록을 못 남김)
   // 할 일 줄을 쓰지 않으면 그 도구 연결에 할 일 줄을 끄는 머리글을 붙이라고 말한다(정본은 worklog.tasks 하나, 세션 생성기는 옮기기만)
-  requires: (c) => { const role = workToolOf(c); const t = toolOf(c); return signalsOnly(c) || !role || !t ? [] : [{ feature: "작업 기록", kind: "tool", role, say: `작업 할 일·문서·결과 링크를 남기는 도구(${role})`, ...(worklogTasks(c) ? {} : { headers: t.tasksOffHeaders }), places: ["device"] }]; },
+  requires: (c) => { const role = workToolOf(c); const t = toolOf(c); return signalsOnly(c) || !role || !t ? [] : [{ feature: "작업 기록", kind: "tool", role, say: `작업 할 일·문서·결과 링크를 남기는 도구(${role})`, ...(worklogTasks(c) ? {} : { headers: t.tasksOffHeaders, ...(t.docsWithoutTool ? { optional: true } : {}) }), places: ["device"] }]; },
   // 할 일 줄을 쓰지 않아도 작업 기록 훅 묶음은 받아 단다: 할 일 규칙만 끄는 신호(tasksOffEnv)를 주어 문서 규칙은 남긴다. 작업 문서 묶음이 프로젝트 공간에 있나 보려고 그 문서의 공간을 읽는다
   wants: (c) => { const t = toolOf(c); return !t ? {} : signalsOnly(c) ? { remote: packFiles(c, t).map((n) => packUrl(c, t, n)), files: [`${t.packDir}/${t.hooksFile}`] } : ({
     remote: packFiles(c, t).map((n) => packUrl(c, t, n)), files: [`${t.packDir}/${t.hooksFile}`], secrets: [t.keyEnv],

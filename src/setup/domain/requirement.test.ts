@@ -6,7 +6,7 @@ import { repoSecretsOf } from "../ci/github";
 import { requirementsOf } from "../compose";
 import { workToolOf } from "../modules/worklog";
 import type { NeuronConfig } from "./config";
-import { mergeRequirements, type Requirement, requirementsAt, requirementsText, toolsMissing } from "./requirement";
+import { mergeRequirements, type Requirement, requirementsAt, requirementsText, toolsWanted } from "./requirement";
 
 const ci = (r: Requirement[]) => requirementsAt(r, "ci").flatMap((x) => (x.kind === "secret" ? [x.env] : [])).sort();
 
@@ -73,11 +73,22 @@ describe("기능이 장소에 바라는 것", () => {
 });
 
 describe("의존 도구 대조", () => {
+  const tool = (role: string, more: { optional?: boolean; headers?: Record<string, string> } = {}): Requirement => ({ feature: "f", kind: "tool", role, say: "s", ...more, places: ["device"] });
   it("꽂은 목록에 없으면 빠진 것을 낸다", () => {
-    expect(toolsMissing(["docs"], ["phone"])).toEqual({ known: true, missing: ["docs"] });
-    expect(toolsMissing(["docs"], ["phone", "docs"])).toEqual({ known: true, missing: [] });
+    expect(toolsWanted([tool("docs")], ["phone"])).toEqual({ tools: [{ role: "docs" }], missing: ["docs"] });
+    expect(toolsWanted([tool("docs")], ["phone", "docs"])).toEqual({ tools: [{ role: "docs" }], missing: [] });
   });
   it("목록을 모르면 판정하지 않는다(통과시키지도 막지도 않는다)", () => {
-    expect(toolsMissing(["docs"], undefined)).toEqual({ known: false });
+    expect(toolsWanted([tool("docs")], undefined)).toEqual({ tools: [{ role: "docs" }] });
+  });
+  it("없어도 되는 도구는 꽂은 목록에 없으면 바라지 않고, 꽂혀 있으면 머리글째 낸다", () => {
+    const old = tool("old", { optional: true, headers: { a: "1" } });
+    expect(toolsWanted([old], ["phone"])).toEqual({ tools: [], missing: [] });
+    expect(toolsWanted([old], ["old"])).toEqual({ tools: [{ role: "old", optional: true, headers: { a: "1" } }], missing: [] });
+    expect(toolsWanted([old], undefined)).toEqual({ tools: [{ role: "old", optional: true, headers: { a: "1" } }] });
+  });
+  it("한 기능이라도 꼭 바라면 없어도 되는 도구가 아니다(순서와 상관없이)", () => {
+    const a = tool("docs", { optional: true }), b = tool("docs");
+    for (const rs of [[a, b], [b, a]]) expect(toolsWanted(rs, ["phone"])).toEqual({ tools: [{ role: "docs" }], missing: ["docs"] });
   });
 });

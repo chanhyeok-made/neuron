@@ -115,7 +115,7 @@ import { HARNESS_ENV, harnessOf } from "./contracts/harness";
 import { aboveOf, SESSION_DIR_ENV } from "./setup/domain/session-files";
 import { putSecrets, secretsIncomplete, secretsLine } from "./setup/use-cases/secrets";
 import { cloudEnvText, deviceEnvText } from "./setup/domain/places";
-import { requirementsText, toolsMissing } from "./setup/domain/requirement";
+import { requirementsText, toolsWanted } from "./setup/domain/requirement";
 import { environmentOf } from "./setup/use-cases/env";
 import { UPDATE_PRS_STOPPED, updateNeuron } from "./setup/use-cases/update";
 import { hasOwnKey } from "./contracts/own";
@@ -1318,14 +1318,11 @@ if (cmd === "render" && words[1] === "sync") {
 } else if (cmd === "requires") {
   // 선언이 바라는 도구 역할만(--tools): 하네스 판·로그인은 위의 requires <하네스>가 본다
   // headers: 그 도구를 꽂을 때 요청에 붙일 머리글(비밀 아님, 정본은 선언·원천): 세션 생성기가 MCP 설정에 옮긴다
-  const tools = new Map<string, { role: string; vaults?: readonly string[]; headers?: Readonly<Record<string, string>> }>();
-  for (const r of environmentOf(config, gzip64, assembly().harnesses.scripts).requirements) if (r.kind === "tool" && !tools.has(r.role)) tools.set(r.role, { role: r.role, ...(r.vaults ? { vaults: r.vaults } : {}), ...(r.headers ? { headers: r.headers } : {}) });
-  const roles = [...tools.keys()];
-  // 세션 설정이 꽂은 도구 목록(tools)을 줬으면 의존 도구가 빠진 것을 분명히 실패한다(없으면 판정하지 않는다)
-  const judged = toolsMissing(roles, rawSession.kind === "ok" ? rawSession.config.tools : undefined);
-  const missing = judged.known ? judged.missing : [];
-  if (has("json")) console.log(JSON.stringify({ tools: [...tools.values()], ...(judged.known ? { missing } : {}) }));
-  else console.log([roles.length ? roles.map((r) => `도구 역할 ${r}${tools.get(r)!.headers ? ` (머리글 ${Object.entries(tools.get(r)!.headers!).map(([k, v]) => `${k}: ${v}`).join(", ")})` : ""}`).join("\n") : "바라는 도구 역할이 없어요", ...(missing.length ? [`꽂히지 않은 도구: ${missing.join(", ")} (세션 설정 tools에 없어요: 에이전트 선언에서 꽂아요)`] : [])].join("\n"));
+  // 세션 설정이 꽂은 도구 목록(tools)을 줬으면 꼭 있어야 하는데 빠진 것을 분명히 실패한다(없으면 판정하지 않는다)
+  const wanted = toolsWanted(environmentOf(config, gzip64, assembly().harnesses.scripts).requirements, rawSession.kind === "ok" ? rawSession.config.tools : undefined);
+  const missing = wanted.missing ?? [];
+  if (has("json")) console.log(JSON.stringify(wanted));
+  else console.log([wanted.tools.length ? wanted.tools.map((t) => `도구 역할 ${t.role}${t.optional ? "(선택)" : ""}${t.headers ? ` (머리글 ${Object.entries(t.headers).map(([k, v]) => `${k}: ${v}`).join(", ")})` : ""}`).join("\n") : "바라는 도구 역할이 없어요", ...(missing.length ? [`꽂히지 않은 도구: ${missing.join(", ")} (세션 설정 tools에 없어요: 에이전트 선언에서 꽂아요)`] : [])].join("\n"));
   if (missing.length) process.exitCode = 1;
 } else if (cmd === "env") {
   // 기능마다 장소에 바라는 것(requires)과, 그것을 클라우드 환경(Claude·Codex)의 칸으로 옮긴 것: 선언에서 계산한 것을 그대로 보여 준다
