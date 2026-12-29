@@ -31,6 +31,15 @@ import { PRODUCT } from "../../contracts/neuron-package";
 /** 검사가 보는 것 가운데 원천에서 미리 읽어 둔 것: 원천의 사실(2층), 세울 맥락 묶음(3층) */
 /** found: 프로젝트 DB에서 읽은 부분(SourceStore.parts, 못 읽었으면 없다) */
 export type CheckSeen = { /** 오늘(YYYY-MM-DD, 날짜를 보는 검사): 없으면 지금 */ today?: string; facts?: Facts; context?: ContextBundle; found?: ProjectParts; /** 모듈이 만든 가운데 설정에서 대조에 쓰는 것: 훅·경로 규칙 수(4층), 원천 허락이 있나(5층) */ made?: { hooks: readonly Hook[]; pathRules: number; permissions: boolean; workTool: boolean; phone: boolean } };
+/** 지울 날(@until)만 보기: check의 검사 `until`과 선언 없이 도는 `neuron until`이 같이 쓴다. 파일만 읽어 원천도 선언도 필요 없다 */
+export function untilReport(files: Pick<Ports["files"], "list" | "read">, today = new Date().toISOString().slice(0, 10)): { summary: string; findings: readonly FindingBody[] } {
+  // neuron이 만든 사본의 지울 날은 neuron의 것이라 이 저장소에서 막지 않는다(domain/copy neuronCopies)
+  const all = files.list("."), read = (path: string) => files.read(path);
+  const copies = neuronCopies(all, read);
+  const found = untilMarks(all.filter((f) => !copies.has(f)), read);
+  return { summary: `지울 날 표시 ${found.marks.length}곳`, findings: untilFindings(found, today) };
+}
+
 /**
  * 검사 하나: 어느 층의 검사인지, 선언으로 켜는지, 보고 지적을 낸다. 모든 검사가 contracts/layer의 Finding 한 모양을 낸다(구성도 문서 14df4ee6 7절 4a)
  */
@@ -77,11 +86,7 @@ export const CHECKS: readonly Check[] = [
     layer: "project",
     enabled: () => true,
     run(_c, p, seen) {
-      // neuron이 만든 사본의 지울 날은 neuron의 것이라 이 저장소에서 막지 않는다(domain/copy neuronCopies)
-      const all = p.files.list("."), read = (path: string) => p.files.read(path);
-      const copies = neuronCopies(all, read);
-      const found = untilMarks(all.filter((f) => !copies.has(f)), read);
-      return { summary: `지울 날 표시 ${found.marks.length}곳`, findings: untilFindings(found, seen.today ?? new Date().toISOString().slice(0, 10)) };
+      return untilReport(p.files, seen.today);
     },
   },
   {

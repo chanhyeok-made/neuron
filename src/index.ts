@@ -8,7 +8,7 @@
 import { doorAt, doorUrl } from "./door";
 import type { defineConfigWith } from "./frame";
 
-/** DnaConfig: 옛 이름 @until 2027-01-31 */
+/** DnaConfig: 옛 이름 @until 2027-01-31 옛 이름 DnaConfig 내보내기 */
 export { type AgentId, type DnaConfig, type NeuronConfig, intent } from "./frame";
 
 const pick = doorAt();

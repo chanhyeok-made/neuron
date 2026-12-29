@@ -9,7 +9,7 @@ import { PRODUCT } from "../../contracts/neuron-package";
 
 /** SQL 원천 키(DB 토큰)가 든 환경 변수의 기본 이름 */
 export const SQL_KEY_ENV = "NEURON_SQL_KEY";
-/** 선언에 적힌 옛 기본 이름: 입구가 그 값을 새 이름으로 옮기므로(contracts/env-names) 새 이름으로 읽는다. @until 2027-03-31 */
+/** 선언에 적힌 옛 기본 이름: 입구가 그 값을 새 이름으로 옮기므로(contracts/env-names) 새 이름으로 읽는다. @until 2027-03-31 옛 기본 이름 DNA_SQL_KEY 읽기 */
 const OLD_KEY_NAME = "DNA_SQL_KEY";
 /** 선언에 적는 SQL 원천 */
 export type SqlSourceDecl = { kind: "sql"; origin: string; keyEnv?: string; originEnv?: string };

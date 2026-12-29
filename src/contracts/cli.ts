@@ -40,6 +40,7 @@ export const CLI_COMMON = { options: ["root", "config", "declared"], flags: [] }
 export const CLI_COMMANDS = {
   secrets: { options: ["repo"], flags: ["force"] },
   graph: { options: [], flags: ["json"] },
+  until: { options: [], flags: [] }, // 지울 날(@until) 지난 표시만 막기: 선언·프로젝트 없이도 돈다(BARE_COMMANDS보다 먼저 답한다)
   update: { options: ["out"], flags: ["major"] },
   leak: { options: ["cause", "at", "ref", "fixed", "fixed-at"], flags: [] },
   review: { options: ["session"], flags: [] },

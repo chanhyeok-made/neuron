@@ -9,7 +9,7 @@ import type { BoxHome, ProposalBox, SourceConfig, SourceKind } from "../frame";
 
 /** Notion 원천 키(연결 토큰)가 든 환경 변수의 기본 이름 */
 export const NOTION_KEY_ENV = "NEURON_NOTION_KEY";
-/** 선언에 적힌 옛 기본 이름: 입구가 그 값을 새 이름으로 옮기므로(contracts/env-names) 새 이름으로 읽는다. @until 2027-03-31 */
+/** 선언에 적힌 옛 기본 이름: 입구가 그 값을 새 이름으로 옮기므로(contracts/env-names) 새 이름으로 읽는다. @until 2027-03-31 옛 기본 이름 DNA_NOTION_KEY 읽기 */
 const OLD_KEY_NAME = "DNA_NOTION_KEY";
 /** Notion API의 자리 */
 export const NOTION_API = "https://api.notion.com";

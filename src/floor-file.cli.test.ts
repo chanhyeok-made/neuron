@@ -25,6 +25,20 @@ const floorIn = (text: string | null, words: readonly string[] = ["floor", "--al
   return { status: r.status, text: `${r.stdout}${r.stderr}` };
 };
 
+describe("선언도 프로젝트도 없는 저장소의 지울 날", () => {
+  it("지난 @until은 막고, 남은 @until은 지나간다", () => {
+    const run = (date: string) => {
+      const dir = realpathSync(mkdtempSync(join(tmpdir(), "dna-until-")));
+      made.push(dir);
+      spawnSync("git", ["init", "-q"], { cwd: dir });
+      writeFileSync(join(dir, "a.ts"), `// @until ${date} 옛 길 걷기\n`);
+      const r = spawnSync(process.execPath, [BIN, "until"], { cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: dir, EXAMPLE_ORG_PLAIN: "1" } });
+      return [r.status, `${r.stdout}${r.stderr}`.includes("a.ts:1: 지울 날(")];
+    };
+    expect([run("2020-01-01"), run("2999-01-01")]).toEqual([[1, true], [0, false]]);
+  }, 60_000);
+});
+
 describe("선언 없는 저장소의 floor.json", () => {
   it("floor.json의 검사를 돌리고 그 검사가 실패하면 막는다", () => {
     const check = (run: string) => JSON.stringify({ checks: { mine: { why: "시험", instead: "고쳐요", paths: ["**"], run } } });

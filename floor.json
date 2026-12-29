@@ -13,6 +13,14 @@
       "link": "https://ikie.app/docs/0f38384b-e975-4e96-869a-b19bab49d44f",
       "instead": "고쳐서 되살리거나 지워요. 꼭 건너뛰어야 하면 바로 윗줄에 `// skip: <#이슈 번호 또는 주소> <까닭>`을 달거나, 돌 수 없는 조건이면 it.skipIf(<조건>)을 써요"
     },
+    "until": {
+      "run": "node bin/neuron.mjs until",
+      "paths": [
+        "**"
+      ],
+      "why": "남겨 둔 옛 길에 적은 지울 날(@until)이 지나도 아무도 보지 않으면 옛 길이 잊혀 남아요(선언을 걷은 저장소에서는 check가 돌지 않아요)",
+      "instead": "그 옛 길을 걷어요. 더 둘 까닭이 생겼으면 날짜를 미루고 까닭을 고쳐요"
+    },
     "typecheck": {
       "run": "npm run -s typecheck",
       "needs": {
