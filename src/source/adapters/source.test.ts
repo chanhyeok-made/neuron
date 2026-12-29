@@ -2,7 +2,7 @@
  * 원천 포트(Source) 계약 시험: 같은 시험(__fixtures__/source-contract)을 어댑터마다 돌린다(메모리 안, 파일, SQL). 새 원천 종류(예: mysql)는 여기 한 줄을 더하거나 자기 구현 시험에서 같은 계약을 부른다.
  * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-engine@1
  */
-import { afterEach } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import type { Source } from "../../contracts/source";
 import { memorySource } from "../../setup/adapters/memory-source";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FILE_SOURCE, SQL_SOURCE } from "../../setup/adapters/builtin-sources";
 import { hranaGate, type HranaGate } from "./__fixtures__/hrana";
+import { SQL_KIND } from "./sql-kind";
 import { type Make, sourceContract } from "./__fixtures__/source-contract";
 
 /** 파일 원천의 맨 위 문서 id: 원천 자리 id 모양(isSourceRef)이어야 파일 원천이 받는다 */
@@ -43,3 +44,10 @@ const ADAPTERS: [string, Make][] = [
 afterEach(async () => { for (const g of gates.splice(0)) await g.close(); });
 
 for (const [name, make] of ADAPTERS) sourceContract(name, make, KINDS.has(name));
+
+it("SQL 원천: 선언에 옛 기본 키 이름을 적은 곳도 새 이름으로 읽고, 스스로 정한 이름은 그대로 둔다", () => {
+  const keyEnv = (d: object) => SQL_KIND.resolve({ kind: "sql", origin: "https://db.sql.test", ...d });
+  expect(keyEnv({})).toMatchObject({ source: { keyEnv: "NEURON_SQL_KEY" } });
+  expect(keyEnv({ keyEnv: "DNA_SQL_KEY" })).toMatchObject({ source: { keyEnv: "NEURON_SQL_KEY" } });
+  expect(keyEnv({ keyEnv: "MY_DB_KEY" })).toMatchObject({ source: { keyEnv: "MY_DB_KEY" } });
+});

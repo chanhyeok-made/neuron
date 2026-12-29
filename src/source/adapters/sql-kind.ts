@@ -8,7 +8,9 @@ import type { BoxHome, ProposalBox, SourceConfig, SourceKind } from "../../contr
 import { PRODUCT } from "../../contracts/neuron-package";
 
 /** SQL 원천 키(DB 토큰)가 든 환경 변수의 기본 이름 */
-export const SQL_KEY_ENV = "DNA_SQL_KEY";
+export const SQL_KEY_ENV = "NEURON_SQL_KEY";
+/** 선언에 적힌 옛 기본 이름: 입구가 그 값을 새 이름으로 옮기므로(contracts/env-names) 새 이름으로 읽는다. @until 2027-03-31 */
+const OLD_KEY_NAME = "DNA_SQL_KEY";
 /** 선언에 적는 SQL 원천 */
 export type SqlSourceDecl = { kind: "sql"; origin: string; keyEnv?: string; originEnv?: string };
 
@@ -22,7 +24,7 @@ function resolve(d: Readonly<Record<string, unknown>>): ReturnType<SourceKind["r
   else if (!/^https?:\/\/[^/]/.test(d.origin)) problems.push(`intent.source.origin(${d.origin})은 http(s) 주소예요(libsql://이면 https://로 바꿔 적어요)`);
   for (const k of ["keyEnv", "originEnv"] as const) if (d[k] !== undefined && !isText(d[k])) problems.push(`intent.source.${k}는 비지 않은 글이에요`);
   if (problems.length) return { ok: false, problems };
-  return { ok: true, source: { kind: "sql", origin: (d.origin as string).replace(/\/+$/, ""), keyEnv: isText(d.keyEnv) ? d.keyEnv : SQL_KEY_ENV, ...(isText(d.originEnv) ? { originEnv: d.originEnv } : {}) } };
+  return { ok: true, source: { kind: "sql", origin: (d.origin as string).replace(/\/+$/, ""), keyEnv: isText(d.keyEnv) && d.keyEnv !== OLD_KEY_NAME ? d.keyEnv : SQL_KEY_ENV, ...(isText(d.originEnv) ? { originEnv: d.originEnv } : {}) } };
 }
 
 /** 데이터로 받은 선언: SQL 원천의 주소는 neuron이 아는 값이 없어 키가 갈 곳을 믿을 수 없다. 받지 않는다(저장소의 선언으로 쓴다) */

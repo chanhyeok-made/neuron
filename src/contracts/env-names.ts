@@ -6,7 +6,7 @@
  * 목록 밖의 NEURON_*(NEURON_KEY·NEURON_SERVICE_URL 같은 neuron 서비스 이름)는 건드리지 않는다. 재기 싱크 이름은 끼운 싱크가 env 칸으로 정해 이 목록에 적지 않고, 읽는 입구가 renamedAmong으로 골라 같이 옮긴다.
  * 조직 값(DNA_ORG·DNA_ORG_CHANGE)도 두 이름으로 받는다: 자리는 neuron을 부를 때마다 물려받은 조직 값과 바꾸기 허락을 떼고 제 값을 넣는데, 이제 새 이름도 뗀다
  * (자리 kit 2.5513.0, 대화 ab72b47b02b7a5d3c610 차례 9). 안쪽 이름은 아직 옛것이다: 실행기가 고정한 옛 판을 띄우면 그 판은 옛 이름만 읽어, 안쪽을 새 이름으로 두면 준 조직 값이 소리 없이 버려진다
- * 아직 옛 이름인 것은 자리와의 계약(시작 증거·세션 설정·하네스·키 id·기기 자리)이거나, 판이 다른 디스패처·훅 명령·저장소의 훅이 서로 읽는 이름(DNA_HOOK_*·DNA_SESSION_DIR·DNA_START_LEDGER)이거나, 저장소 비밀 이름(DNA_SQL_KEY)이다: 그 쪽과 함께 바꾼다
+ * 아직 옛 이름인 것은 자리와의 계약(시작 증거·세션 설정·하네스·키 id·기기 자리)이거나, 판이 다른 디스패처·훅 명령·저장소의 훅이 서로 읽는 이름(DNA_HOOK_*·DNA_SESSION_DIR·DNA_START_LEDGER)이다: 그 쪽과 함께 바꾼다
  * 꾸러미 읽기 토큰만은 옮기지 않고 두 이름을 다 채운다(fillBothNames): 읽는 쪽이 neuron이 아니라 저장소마다 커밋된 .npmrc의 ${이름}이라, 한쪽을 지우면 아직 다른 이름을 적은 저장소가 401로 막힌다
  * @until 2027-03-31 3단계(바깥이 새 이름만 줌)에서 남은 안쪽 이름을 NEURON_*로 바꾸고 이 옮기기를 걷는다
  * @intent principle:meta.versioned@2 principle:code.one-implementation@1
@@ -17,7 +17,7 @@ export const RENAMED_ENV = [
   "NEURON_AGENT_ID", "NEURON_APP_TOKEN", "NEURON_BOOT", "NEURON_CLAUDE_BIN", "NEURON_CODEX_BIN", "NEURON_CODEX_SYSTEM_DIR", "NEURON_CODEX_WORKSPACE",
   "NEURON_FLOOR_BASE", "NEURON_GEMINI_BIN", "NEURON_GROK_BIN", "DNA_HARNESS", "DNA_HOME", "DNA_HOOK_BUDGET", "DNA_HOOK_DEADLINE", "DNA_HOOK_ENDS",
   "DNA_HOOK_FIRST", "DNA_KEY_IDS", "DNA_ORG", "DNA_ORG_CHANGE", "DNA_PACKAGE_DIR", "NEURON_PI_BIN", "DNA_PROJECT",
-  "NEURON_REPO_SEEN", "NEURON_SECRETS", "NEURON_SELFTEST", "DNA_SESSION", "DNA_SESSION_CONFIG", "DNA_SESSION_DIR", "NEURON_SETUP_KEY", "DNA_SQL_KEY",
+  "NEURON_REPO_SEEN", "NEURON_SECRETS", "NEURON_SELFTEST", "DNA_SESSION", "DNA_SESSION_CONFIG", "DNA_SESSION_DIR", "NEURON_SETUP_KEY", "NEURON_SQL_KEY",
   "DNA_START_LEDGER", "DNA_START_PROOF", "DNA_START_PROOF_OPEN", "NEURON_TIMING", "NEURON_TRACE", "DNA_VERSION",
   "NEURON_NOTION_KEY",
 ] as const;
