@@ -92,7 +92,12 @@ test("처리 적기: 상태 칸만 바꾸고, 고친 곳·까닭은 본문 끝�
   // 덧붙일 것이 없으면 상태만
   expect(await settleReport(port, "r2", "looking", { on })).toEqual({ ok: true });
   expect(appended.length).toBe(1);
-  expect(await settleReport(port, "r1", "dropped", { link: "ftp://x", on })).toEqual({ ok: false, error: "링크는 https 주소예요" });
+  expect(await settleReport(port, "r1", "dropped", { link: "ftp://x", on })).toEqual({ ok: false, error: "고친 곳(--link)은 https 주소나 change:<바뀐 기록 행 id>예요" });
+  expect(appended.length).toBe(1);
+  // PR 없이 원천 규칙만 고쳤으면 바뀐 기록 행을 고친 곳으로 남긴다
+  expect(await settleReport(port, "r3", "fixed", { link: "change:c758ac62-ba70-4e70-adc7-d86cfdcb56a5", on })).toEqual({ ok: true });
+  expect(appended[1]).toEqual(["r3", "2026-11-16 고침: change:c758ac62-ba70-4e70-adc7-d86cfdcb56a5"]);
+  expect(await settleReport(port, "r3", "fixed", { link: "change:c758ac62", on })).toMatchObject({ ok: false });
   expect(await settleReport(null, "r1", "fixed", { on })).toEqual({ ok: false, error: "원천 키가 없거나 받는 함이 행 고치기를 몰라요" });
 });
 
@@ -136,7 +141,7 @@ test("버그를 고침으로 닫으면 샌 규칙을 함께 받아 샌 줄을 �
   const noRule = reportLeak(row("버그"), "fixed", { link: pr });
   expect(noRule.ok).toBe(false);
   expect(!noRule.ok && noRule.error).toContain("--rule <규칙 id> --cause");
-  expect(reportLeak(row("버그"), "fixed", { rule: "unknown", cause: "missing" })).toEqual({ ok: false, error: "샌 줄의 반영한 곳이 없어요: --link <고친 PR>을 함께 줘요" });
+  expect(reportLeak(row("버그"), "fixed", { rule: "unknown", cause: "missing" })).toEqual({ ok: false, error: "샌 줄의 반영한 곳이 없어요: --link <고친 PR|change:<바뀐 기록 행 id>>를 함께 줘요" });
   // 버그가 아닌 것, 고침이 아닌 상태는 규칙 없이 닫는다(고침이 아닌데 규칙을 주면 틀린 것)
   expect(reportLeak(row("바람"), "fixed", { link: pr })).toEqual({ ok: true, leak: null });
   expect(reportLeak(row("버그"), "dropped", {})).toEqual({ ok: true, leak: null });

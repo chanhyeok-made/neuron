@@ -53,6 +53,20 @@ export function renderReport(rs: readonly OpenReport[], id: string): { ok: true;
   return { ok: true, text: [`[${r.state}] ${r.title}`, `종류 ${r.kind || "없음"} · 보낸 곳 ${r.from || "없음"}${r.at ? ` · 들어온 날 ${r.at}` : ""} · 행 ${r.id}${r.link ? ` · ${r.link}` : ""}`, "", r.body || "(본문 없음)"].join("\n") };
 }
 
+/** 고친 곳이 PR이 아니라 원천의 바뀐 기록일 때의 모양: `change:<바뀐 기록 행 id>` */
+const CHANGE_REF = /^change:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+
+/**
+ * 고친 곳(--link)이 받는 모양인가(순수): https 주소(PR 등) 또는 원천의 바뀐 기록 행. 바뀐 기록이면 그 행 id를 돌려줘 부르는 쪽이 실제로 있는지 본다.
+ * 규칙·원천만 고쳐 닫는 제보에는 PR이 없는데 https만 받아서, 거짓 주소를 대지 않으면 닫을 수 없었다(2026-12-29, 전화 대화 f63a743d9557a9dbc41a 차례 5)
+ * @intent principle:meta.fact-checked@2 principle:data.fail-loudly@1
+ */
+export function fixedPlace(link: string): { ok: true; change?: string } | { ok: false; error: string } {
+  const change = CHANGE_REF.exec(link)?.[1];
+  if (change) return { ok: true, change };
+  return /^https:\/\/\S+$/.test(link) ? { ok: true } : { ok: false, error: "고친 곳(--link)은 https 주소나 change:<바뀐 기록 행 id>예요" };
+}
+
 /**
  * 처리 적기: 상태를 바꾸고, 고친 곳(링크)·까닭(notes)은 행 본문 끝에 날짜와 한 줄로 덧붙인다.
  * 링크 칸은 제보자가 단 근거라 덮지 않는다: 2026-11-16 돌아보기에서 `--link <고친 PR>`이 제보자의 스레드·PR 주소를 덮어 근거를 잃었고, --notes는 말없이 버려졌다(principle:data.no-loss, data.fail-loudly).
@@ -61,7 +75,8 @@ export function renderReport(rs: readonly OpenReport[], id: string): { ok: true;
  */
 export async function settleReport(port: FeedbackInbox | null, row: string, state: FeedbackState, why: { link?: string; notes?: string; on: string }): Promise<{ ok: true } | { ok: false; error: string }> {
   const { link, notes, on } = why;
-  if (link !== undefined && !/^https:\/\/\S+$/.test(link)) return { ok: false, error: "링크는 https 주소예요" };
+  const place = link === undefined ? null : fixedPlace(link);
+  if (place && !place.ok) return place;
   if (!port?.setValues) return { ok: false, error: "원천 키가 없거나 받는 함이 행 고치기를 몰라요" };
   const said = [link, notes?.trim()].filter(Boolean).join(" · ");
   if (said) {
@@ -100,9 +115,9 @@ export function reportLeak(r: InboxRow, state: FeedbackState, why: { rule?: stri
   if (state !== "fixed") return why.rule === undefined ? { ok: true, leak: null } : { ok: false, error: `--rule은 고침(fixed)으로 닫을 때만 줘요` };
   if (why.rule === undefined) {
     if (!bug) return { ok: true, leak: null };
-    return { ok: false, error: `버그를 고침으로 닫을 때는 어느 규칙이 왜 샜나를 함께 적어요: ${NEURON_CLI} feedback set ${r.id} fixed --link <고친 PR> --rule <규칙 id> --cause <missing|unfound|misread|ignored> [--fixed-at <고친 PR이 합쳐진 때>](규칙이 없었으면 --rule unknown --cause missing). 상태는 바꾸지 않았어요` };
+    return { ok: false, error: `버그를 고침으로 닫을 때는 어느 규칙이 왜 샜나를 함께 적어요: ${NEURON_CLI} feedback set ${r.id} fixed --link <고친 PR|change:<바뀐 기록 행 id>> --rule <규칙 id> --cause <missing|unfound|misread|ignored> [--fixed-at <고친 PR이 합쳐진 때>](규칙이 없었으면 --rule unknown --cause missing). 상태는 바꾸지 않았어요` };
   }
-  if (!why.link) return { ok: false, error: "샌 줄의 반영한 곳이 없어요: --link <고친 PR>을 함께 줘요" };
+  if (!why.link) return { ok: false, error: "샌 줄의 반영한 곳이 없어요: --link <고친 PR|change:<바뀐 기록 행 id>>를 함께 줘요" };
   const at = createdIso(r.values[FEEDBACK_FIELDS.created]);
   return { ok: true, leak: { rule: why.rule, cause: why.cause, ...(at ? { at } : {}), ref: `feedback:${r.id}`, fixed: why.link, ...(why.fixedAt ? { fixedAt: why.fixedAt } : {}) } };
 }

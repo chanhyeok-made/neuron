@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * 문: neuron init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to neuron] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|drop|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
+ * 문: neuron init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to neuron] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <고친 PR|change:<바뀐 기록 행 id>>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|drop|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
  * 인자를 읽고 → 조립 지점에서 포트를 받아 → 쓰임새를 부르고 → 글로 알리기만 한다
  */
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
@@ -58,7 +58,7 @@ import { BOOT_COMMAND } from "./setup/domain/cloud-boot";
 import { renderVerdicts, verdictFindings } from "./selftest/domain/judge";
 import { findingLine, gather } from "./contracts/layer";
 import { checksOf } from "./setup/use-cases/selftest";
-import { type InboxRow, openReports, renderReport, renderReports, reportLeak, reportRowOf, sameOpenReports, sendFeedback, setFeedbackState, settleReport } from "./feedback/use-cases";
+import { type InboxRow, openReports, renderReport, renderReports, fixedPlace, reportLeak, reportRowOf, sameOpenReports, sendFeedback, setFeedbackState, settleReport } from "./feedback/use-cases";
 import { FEEDBACK_STATES, type FeedbackState } from "./contracts/feedback";
 import { NEURON_FEEDBACK_INBOX } from "./contracts/org";
 import { stateHomeOf, deviceHomeOf } from "./setup/domain/script";
@@ -2092,10 +2092,10 @@ if (cmd === "render" && words[1] === "sync") {
   console.log(one.ok ? one.text : "");
   process.exit(0);
 } else if (cmd === "feedback" && sub === "set" && !opt("kind")) {
-  // 처리 적기: feedback set <행 id> <new|looking|fixed|dropped> [--link <고친 PR>] [--notes <까닭>] [--rule <샌 규칙> --cause <까닭> [--fixed-at <때>]]: 고친 곳·까닭은 본문 끝에(링크 칸은 제보자 것).
+  // 처리 적기: feedback set <행 id> <new|looking|fixed|dropped> [--link <고친 PR|change:<바뀐 기록 행 id>>] [--notes <까닭>] [--rule <샌 규칙> --cause <까닭> [--fixed-at <때>]]: 고친 곳·까닭은 본문 끝에(링크 칸은 제보자 것).
   // 버그를 고침으로 닫으면 샌 줄(rule.leaked, ref feedback:<행 id>)도 남긴다(feedback/use-cases reportLeak): 행을 읽어 종류·들어온 때를 보고, 샌 줄이 틀리면 상태를 바꾸기 전에 멈춘다
   const state = words[3] as FeedbackState;
-  if (!arg || !hasOwnKey(FEEDBACK_STATES, state)) fail([`쓰는 법: ${NEURON_CLI} feedback set <행 id> <${Object.keys(FEEDBACK_STATES).join("|")}> [--link <고친 PR>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭> [--fixed-at <고친 때>]]`]);
+  if (!arg || !hasOwnKey(FEEDBACK_STATES, state)) fail([`쓰는 법: ${NEURON_CLI} feedback set <행 id> <${Object.keys(FEEDBACK_STATES).join("|")}> [--link <고친 PR|change:<바뀐 기록 행 id>>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭> [--fixed-at <고친 때>]]`]);
   if (!config.intent) fail(["선언에 intent(원천)가 없어요"]);
   const inbox = config.feedback?.inbox, src = sourceDocsFor(config.intent!.source, process.env);
   if (!inbox) fail([NO_INBOX]);
@@ -2104,6 +2104,16 @@ if (cmd === "render" && words[1] === "sync") {
   if (!rows.ok) fail([`제보함 ${inbox}을 읽지 못해 제보의 종류를 볼 수 없어요(상태는 바꾸지 않았어요): ${rows.error}${proxiedHint(config.intent!.source, process.env)}`]);
   const row = reportRowOf(rows.ok ? rows.rows ?? [] : [], arg!);
   if (!row) fail([`제보함에 행 ${arg}이 하나로 없어요`]);
+  // 바뀐 기록을 고친 곳으로 대면 그 행이 이 자리의 바뀐 기록에 실제로 있어야 한다(없는 id로 닫히지 않게)
+  const place = opt("link") === undefined ? null : fixedPlace(opt("link")!);
+  if (place && !place.ok) fail([`${place.error}(상태는 바꾸지 않았어요)`]);
+  if (place?.ok && place.change) {
+    const log = config.intent!.changelog;
+    if (!log) fail(["이 자리에 바뀐 기록(intent.changelog)이 없어 change:를 확인할 수 없어요(상태는 바꾸지 않았어요)"]);
+    const changes = await src!.read(log!, { fresh: true });
+    if (!changes.ok) fail([`바뀐 기록 ${log}을 읽지 못해 고친 곳을 확인할 수 없어요(상태는 바꾸지 않았어요): ${changes.error}${proxiedHint(config.intent!.source, process.env)}`]);
+    if (!(changes.ok ? changes.rows ?? [] : []).some((x) => x.id === place.change)) fail([`바뀐 기록에 행 ${place.change}가 없어요(상태는 바꾸지 않았어요): ${NEURON_CLI} intent log로 봐요`]);
+  }
   const planned = reportLeak(row!, state, { rule: opt("rule"), cause: opt("cause"), link: opt("link"), fixedAt: opt("fixed-at") });
   if (!planned.ok) fail([planned.error]);
   const leakAsk = planned.ok ? planned.leak : null;
