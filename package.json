@@ -1,6 +1,6 @@
 {
   "name": "swdid-dna",
-  "version": "0.747.11",
+  "version": "0.747.12",
   "description": "새 프로젝트의 기본 틀(에이전트 지시·훅·권한, 의도 온톨로지, 작업 기록, CI)과 플랫폼 도구(App Store Connect 등). 칸마다 따로 켜고, 부분만 가져다 써도 된다",
   "license": "Apache-2.0",
   "private": true,
@@ -32,8 +32,8 @@
   "scripts": {
     "prepack": "node bin/strip.mjs",
     "test": "vitest run",
-    "typecheck": "tsc",
-    "check": "tsc && vitest run",
+    "typecheck": "node node_modules/typescript7/bin/tsc",
+    "check": "npm run typecheck && vitest run",
     "build:server": "tsx server/scripts/build.ts",
     "build:web": "tsx server/scripts/build-web.ts"
   },
@@ -56,6 +56,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "5.9.3",
+    "typescript7": "npm:typescript@7.1.2",
     "vitest": "^5.0.2"
   }
 }

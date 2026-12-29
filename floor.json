@@ -14,7 +14,7 @@
       "instead": "고쳐서 되살리거나 지워요. 꼭 건너뛰어야 하면 바로 윗줄에 `// skip: <#이슈 번호 또는 주소> <까닭>`을 달거나, 돌 수 없는 조건이면 it.skipIf(<조건>)을 써요"
     },
     "typecheck": {
-      "run": "npx --no-install tsc",
+      "run": "npm run -s typecheck",
       "needs": {
         "node_modules": "npm ci"
       },
