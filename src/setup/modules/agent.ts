@@ -36,7 +36,8 @@ import type { NeuronModule } from "../domain/module";
 import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
 import { SELFTEST_ENV } from "../../contracts/selftest";
-import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, TAKE_NEW_ENV, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, HOOK_RAW_GLOBAL, wireFunctions, wireRuntime } from "../domain/script";
+import { RENAMED_ENV, renamedAmong } from "../../contracts/env-names";
+import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, takeNewEnvText, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, HOOK_RAW_GLOBAL, wireFunctions, wireRuntime } from "../domain/script";
 import { builtCommitOf, LAUNCHER_FILE, runsFromSource } from "../domain/pin";
 import { NEURON_STAMP } from "../domain/stamp";
 import { ownOf } from "../../contracts/own";
@@ -165,7 +166,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 const { argv, env, exit, execPath, stdout, stderr, getuid } = globalThis['process'];
-${TAKE_NEW_ENV}
+${takeNewEnvText([...RENAMED_ENV, ...renamedAmong(Object.values(assembly().metrics.wire.env))])}
 ${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();
 const C = ${JSON.stringify(conf)};

@@ -25,7 +25,7 @@ import { setupSourceLookups } from "./setup/adapters/sources";
 import { type NeuronConfig, type NeuronDeclaration, declarationOf } from "./setup/domain/config";
 import { orgBoot, orgNote, orgSourceBad, PACKAGED_FROM } from "./setup/domain/org-given";
 import { PRODUCT } from "./contracts/neuron-package";
-import { BOTH_ENV, fillBothNames, RENAMED_ENV, takeNewEnvNames } from "./contracts/env-names";
+import { BOTH_ENV, fillBothNames, RENAMED_ENV, renamedAmong, takeNewEnvNames } from "./contracts/env-names";
 
 // ── 입구·조립: 무엇을 끼웠는지(src/assembly.ts)와 그것을 두는 것
 export { installAssembly } from "./assembly";
@@ -171,6 +171,7 @@ export async function openDoor(entry: CliEntry): Promise<{ note: string | null; 
   if (!joined.ok) return stop(joined.error);
   const a = joined.assembly;
   installAssembly(a);
+  takeNewEnvNames(process.env, renamedAmong(Object.values(a.metrics.wire.env))); // 재기 싱크의 이름은 조립을 깐 뒤에야 안다
   // 집 원천 선언(home.source)은 이 조립이 아는 원천 종류 표로 본다
   const kinds = setupSourceLookups(a.sources).SOURCE_KINDS;
   const bad = boot.kind === "given" ? orgSourceBad(boot.given.value, boot.given.from, kinds) : boot.kind === "unset" || boot.kind === "draft" ? null : orgSourceBad(entry.org, PACKAGED_FROM, kinds);

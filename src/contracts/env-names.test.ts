@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { BOTH_ENV, fillBothNames, RENAMED_ENV, takeNewEnvNames } from "./env-names";
+import { BOTH_ENV, fillBothNames, RENAMED_ENV, renamedAmong, takeNewEnvNames } from "./env-names";
 import { TAKE_NEW_ENV } from "../setup/domain/script";
 
 describe("takeNewEnvNames", () => {
@@ -29,6 +29,10 @@ describe("takeNewEnvNames", () => {
     const both: Record<string, string | undefined> = { DNA_ORG: "/seat.json", NEURON_ORG: "/shell.json" };
     takeNewEnvNames(both, RENAMED_ENV);
     expect(both).toEqual({ DNA_ORG: "/seat.json" });
+  });
+
+  it("구현이 정한 이름은 앞이 DNA_·NEURON_인 것만 두 이름으로 받는다", () => {
+    expect(renamedAmong(["DNA_X_KEY", "NEURON_X_HOST", "OTHER_KEY"])).toEqual(["DNA_X_KEY", "NEURON_X_HOST"]);
   });
 
   it("꾸러미 읽기 토큰은 한쪽만 와도 두 이름을 다 채운다. 둘 다 오면 그대로, 없으면 만들지 않는다", () => {

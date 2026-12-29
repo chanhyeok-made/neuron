@@ -1,4 +1,5 @@
 import { NEURON_KEY_ENV } from "./setup/domain/neuron-draw";
+import { shownEnvName } from "./contracts/env-names";
 import { NEURON_PROJECT_LIST } from "./contracts/org";
 export { checkSupplierFiles } from "./setup/adapters/hook-suppliers";
 import { assembly, harnessTable, sources } from "./assembly";
@@ -402,9 +403,9 @@ export function metricsFor(c: NeuronConfig, root: string, env: Env, dna?: string
  */
 export function metricsQueryFor(env: Env): MetricQuery | string {
   const key = env[assembly().metrics.wire.env.queryKey];
-  if (!key) return `${assembly().metrics.wire.env.queryKey}(${assembly().metrics.queryKeySay})가 없어요`;
+  if (!key) return `${shownEnvName(assembly().metrics.wire.env.queryKey)}(${assembly().metrics.queryKeySay})가 없어요`;
   const host = env[assembly().metrics.wire.env.host] || METRIC_SINK.host;
-  if (!host) return `조직 값에 metrics(재기 보낼 곳)가 없고 ${assembly().metrics.wire.env.host}도 없어요: 읽을 곳이 없어요`;
+  if (!host) return `조직 값에 metrics(재기 보낼 곳)가 없고 ${shownEnvName(assembly().metrics.wire.env.host)}도 없어요: 읽을 곳이 없어요`;
   return assembly().metrics.query(host, key);
 }
 

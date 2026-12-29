@@ -8,8 +8,9 @@ import { afterAll, describe, expect, it } from "vitest";
 import { AGENT_FILE } from "../domain/agent-cli";
 import { agentModule } from "./agent";
 import { assembly } from "../../assembly";
+import { shownEnvName } from "../../contracts/env-names";
 
-/** 이 실행의 조립이 정한 재기·전화기 환경 변수 이름 */
+/** 이 실행의 조립이 정한 재기 환경 변수 이름(훅에는 바깥이 주는 새 이름 shownEnvName으로 준다) */
 const M = () => assembly().metrics.wire.env;
 /** 자리가 준 사람 말 파일(세션 설정 said). 끝 훅은 이 파일만 읽고 전화망을 부르지 않는다(가짜 서버는 재기 싱크만 받는다) */
 const saidEnv = (root: string, said: Record<string, unknown> | null = { version: 1, file: join(root, "said.jsonl"), owner: OWNER }) => ({ DNA_SESSION_CONFIG: JSON.stringify({ projectId: "p1", ...(said ? { said } : {}) }) });
@@ -113,7 +114,7 @@ describe("끝 훅 said", () => {
     writeFileSync(join(home, "said", "since"), "2026-11-14T00:00:00.000Z\n");
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] }, metrics: {} } as never, {} as never);
     writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
-    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [M().key]: "tk", [M().host]: url, ...saidEnv(root) };
+    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [shownEnvName(M().key)]: "tk", [shownEnvName(M().host)]: url, ...saidEnv(root) };
     const stop = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root });
     messages = [fresh(55, "항상 실측으로 판단해"), fresh(57, "앞으로 절대 그렇게 하지 마")];
     sent.length = 0;
@@ -156,12 +157,12 @@ describe("소스가 지은 입구의 재기", () => {
         // 판정이 죽는 자리(기기 자리가 파일): hook.ran이 꼭 하나 난다
         writeFileSync(join(root, "broken"), "");
         sent.length = 0;
-        await run(root, { DNA_HOME: join(root, "broken"), TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [M().host]: url, ...extra, ...saidEnv(root) }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root }));
+        await run(root, { DNA_HOME: join(root, "broken"), TMPDIR: join(root, "tmp"), DNA_HARNESS: "claude-code", [shownEnvName(M().host)]: url, ...extra, ...saidEnv(root) }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root }));
         return sent.flatMap((x) => x.body.batch).map((b) => b.event);
       } finally { rmSync(root, { recursive: true, force: true }); }
     };
     expect(await eventsOf({ version: "0.1.0" })).toContain("hook.ran");
     expect(await eventsOf({ version: "0.1.0", private: true })).toEqual([]);
-    expect(await eventsOf({ version: "0.1.0", private: true }, { [M().key]: "tk" })).toContain("hook.ran");
+    expect(await eventsOf({ version: "0.1.0", private: true }, { [shownEnvName(M().key)]: "tk" })).toContain("hook.ran");
   });
 });

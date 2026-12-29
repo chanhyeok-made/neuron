@@ -36,8 +36,9 @@ export const deviceKeyFile = (keyName: string): string => `keys/${keyName}`;
  * 블록 안에 싣는다: 스크립트가 따로 옮겨 실은 함수·__name과 이름이 겹치지 않게
  * @until 2027-03-31 3단계에서 contracts/env-names와 함께 걷는다
  */
-export const TAKE_NEW_ENV = `// 다른 이름(NEURON_*·DNA_*)으로 온 환경 변수를 안쪽 이름으로 옮긴다(${"contracts/env-names"})
-{ const __name = (f) => f; ${fnText(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(RENAMED_ENV)}); ${fnText(fillBothNames)}; fillBothNames(globalThis['process'].env, ${JSON.stringify(BOTH_ENV)}); }`;
+export const takeNewEnvText = (names: readonly string[]): string => `// 다른 이름(NEURON_*·DNA_*)으로 온 환경 변수를 안쪽 이름으로 옮긴다(${"contracts/env-names"})
+{ const __name = (f) => f; ${fnText(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(names)}); ${fnText(fillBothNames)}; fillBothNames(globalThis['process'].env, ${JSON.stringify(BOTH_ENV)}); }`;
+export const TAKE_NEW_ENV = takeNewEnvText(RENAMED_ENV);
 
 /** 기기 디스패처가 자리 입구를 같은 프로세스에서 돌릴 때 훅 입력(표준 입력 글)을 넘기는 전역 이름: 입구는 이것이 있으면 표준 입력 대신 읽는다 */
 export const HOOK_RAW_GLOBAL = "__dnaHookRaw";

@@ -1,6 +1,6 @@
 import { answerOf, type EventKind, type EventRow, type Filter, type MetricQuery, type QuestionArgs, type QuestionId, type TrendAsk, type TrendReader } from "../../frame";
 /**
- * tracer 읽기 어댑터: neuron 프로젝트를 read 범위 키(금고 tracer-read-dna, 환경 변수 DNA_TRACER_QUERY_KEY)로 읽는다.
+ * tracer 읽기 어댑터: neuron 프로젝트를 read 범위 키(금고 tracer-read-dna, 환경 변수 NEURON_TRACER_QUERY_KEY, 안쪽 이름은 아직 DNA_)로 읽는다.
  * 질의 하나가 `POST /v1/query.trends`(기간 전체 한 칸 `interval: "all"`, tracer #182) 하나이고, 원본 줄은 `POST /v1/query.events`를 쪽(1000건)마다 이어 읽는다.
  * 답은 들어오는 이 경계에서 모양을 한 번 보고, 어긋나거나 실패하면 던진다(묻기가 받아 알린다). 질문마다 답을 짓는 법은 domain/answers에 있다
  * @intent principle:code.ports-adapters@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
