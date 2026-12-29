@@ -255,7 +255,7 @@ describe("실행기", () => {
     // 시험 조립의 입구(꾸러미의 입구 bin/neuron.mjs와 같은 가져오기 훅 bin/alias.mjs를 단다). 꾸러미 본 문(".")은 조직이 고르니 틀의 문("/frame")으로 본다
     const cli = join(dirname(fileURLToPath(import.meta.url)), "../../__fixtures__/example-bin.mjs");
     // 세션이 준 neuron 환경(세션 설정·키)은 떼고 빈 자리처럼 돈다
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("DNA_")));
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(DNA|NEURON)_/.test(k)));
     const plan = () => spawnSync(process.execPath, [cli, "plan"], { cwd: root, encoding: "utf8", env });
     writeFileSync(join(root, "neuron.config.ts"), `import { defineConfigWith } from '${DECLARATION_IMPORT}/frame';\nexport default defineConfigWith({ sources: { trusted: [], kinds: {} } })({ project: { name: 't' } });\n`);
     const ok = plan();
