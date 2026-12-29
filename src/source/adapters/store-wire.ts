@@ -32,6 +32,8 @@ export type DocStore = {
   kids(id: string): StoreDoc[] | Promise<StoreDoc[]>;
   all(): StoreDoc[] | Promise<StoreDoc[]>;
   save(d: StoreDoc): void | Promise<void>;
+  /** 문서 하나의 id와 위 문서만(load와 같은 문서, 관계·값은 짓지 않는다): 둘 수 있는 저장만. 없으면 엔진이 load로 읽는다 */
+  head?(id: string): Promise<Pick<StoreDoc, "id" | "parent"> | null>;
   /** 문서 하나를 쓸 수 있나(행마다 권한이 있는 저장만, 없으면 묻지 않는다: 행마다의 권한이 없는 저장은 보이면 쓸 수 있다) */
   writable?(id: string): Promise<boolean>;
   tx(work: () => Promise<WireAnswer>): Promise<WireAnswer>;
@@ -249,11 +251,13 @@ export async function storeAnswer(store: DocStore, call: StoreCall): Promise<Wir
     }
     if (c.op === "all") return ok({ ids: (await store.all()).map((d) => d.id) });
     if (c.op === "space") {
-      let d = await load(c.ref);
+      // 위로 걷기만 하니 머리만 읽는다: 문서마다 관계 줄까지 지어 질의 9번이 들었고, 몰림 때 이 할 일이 1초 넘음의 거의 모두였다(2026-12-29)
+      const head = async (id: unknown): Promise<Pick<Doc, "id" | "parent"> | null> => (store.head && storeRefOk(id) ? store.head(id) : load(id));
+      let d = await head(c.ref);
       if (!d) return missing("문서", c.ref);
       // 쓸 수 있나는 행마다 권한이 있는 저장만 답한다(그 저장의 쓰기와 같은 판정). 답이 없으면 받는 쪽은 보이면 쓸 수 있다고 읽는다
       const writable = store.writable ? await store.writable(d.id) : undefined;
-      for (let i = 0; d.parent && i < 100; i++) { const up = await load(d.parent); if (!up) break; d = up; }
+      for (let i = 0; d.parent && i < 100; i++) { const up = await head(d.parent); if (!up) break; d = up; }
       return ok(writable === undefined ? { space: d.id } : { space: d.id, writable });
     }
     if (c.op === "proposals") return fail(store.name + "엔 따로 된 제안함이 없어요: 제안함은 neuron 집의 부분(데이터베이스)이에요");

@@ -282,8 +282,19 @@ const ofKinds = (kinds?: readonly string[]): [string, readonly unknown[]] =>
 export function door(sql: Sql, opts: DoorOpts = {}) {
   /** 항목을 본문째 읽는 길이 모두 함께 쓰는 줄 사본: 바뀐 줄만 DB에서 받는다 */
   const copy = itemCopy();
+  /**
+   * 원천 요청 하나(거래 하나) 안에서 이미 읽은 줄: 같은 줄을 엔진·쓸 수 있나·주인 사슬이 따로 묻지 않게 한다.
+   * 쓰기 할 일은 잠금(tx)을 잡을 때 버리고 담지 않는다(쓴 뒤 다시 읽는 것이 새 값을 봐야 한다). 거래가 끝나면 함께 사라진다
+   */
+  const readOnce = new WeakMap<Sql, Map<string, Row>>();
   /** 항목 하나. 본문은 사본과 판이 다를 때만 온다(잠금을 잡은 거래 안에서도 볼 줄과 판은 DB가 그 자리에서 정한다) */
-  const rowAt = async (s: Sql, org: string, id: string): Promise<Row | undefined> => (await copy.rows(s, org, "org_id = $1 and id = $2", [id]))[0];
+  const rowAt = async (s: Sql, org: string, id: string): Promise<Row | undefined> => {
+    const once = readOnce.get(s), had = once?.get(id);
+    if (had) return had;
+    const r = (await copy.rows(s, org, "org_id = $1 and id = $2", [id]))[0];
+    if (r) once?.set(id, r);
+    return r;
+  };
   const itemsJsonCache = versionedCache<ItemsJson>(ITEMS_JSON_CACHE_MAX, { of: itemsJsonChars, max: ITEMS_JSON_CACHE_CHARS });
   const pieces = itemPieces({
     heads: (org, kinds) => asOrg(org, (s) => copy.heads(s, org, ...ofKinds(kinds))),
@@ -452,7 +463,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     // 원천 id로: 항목 id 그대로가 먼저, 아니면 의도 항목의 원천 행 id(몸의 row.id)
     const byStoreIds = async (ids: readonly string[]): Promise<ItemOut[]> => {
       if (!ids.length) return [];
-      const rows = out(await copy.rows(s, c.org, STORE_READ_WHERE.byStoreIds, [[...ids], DOC_ITEM_KINDS, INTENT_ITEM_KINDS]));
+      const once = readOnce.get(s);
+      // 항목 id가 맞는 문서 줄이 먼저라, 이미 읽은 그런 줄은 다시 묻지 않는다. 의도의 원천 행 id는 줄 id가 아니라 늘 묻는다
+      const known = ids.flatMap((id) => { const r = once?.get(id); return r && DOC_ITEM_KINDS.includes(r.kind) ? [r] : []; });
+      const have = new Set(known.map((r) => r.id)), ask = ids.filter((id) => !have.has(id));
+      const got = ask.length ? await copy.rows(s, c.org, STORE_READ_WHERE.byStoreIds, [ask, DOC_ITEM_KINDS, INTENT_ITEM_KINDS]) : [];
+      for (const r of got) once?.set(r.id, r);
+      const rows = out([...known, ...got]);
       const byId = new Map(rows.filter((r) => DOC_ITEM_KINDS.includes(r.kind)).map((r) => [r.id, r] as const));
       const byRow = new Map(rows.filter((r) => INTENT_ITEM_KINDS.includes(r.kind)).map((r) => [(r.body as { row?: { id?: string } } | null)?.row?.id, r] as const));
       return ids.flatMap((id) => { const r = byId.get(id) ?? byRow.get(id); return r ? [r] : []; });
@@ -489,7 +506,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         return (await ownerDenied(s, c, { kind: it.kind, body: it.body, scope: it.scope ?? null }, before)) === null;
       },
       // 읽기만 허락한 확인표(scope read)는 쓰기 할 일을 시작하지 못한다(쓰기는 모두 잠금 tx 안에서 put으로 간다)
-      tx: async (work) => { if (c.readOnly) throw new Refused(READ_ONLY); await lockItemWrites(s, c.org); return work(); },
+      tx: async (work) => { if (c.readOnly) throw new Refused(READ_ONLY); await lockItemWrites(s, c.org); readOnce.delete(s); return work(); },
     };
   };
   /**
@@ -1070,6 +1087,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       const written = new Set<string>();
       const answer = await asOrg(c.org, async (raw) => {
         const s = meter ? metered(raw, meter) : raw;
+        readOnce.set(s, new Map());
         return engine.answer(itemsPort(s, c, engine.docKinds, why, written), `조직 ${c.org}`, call);
       });
       if (written.size) opts.onWritten?.({ org: c.org, docs: [...written] });

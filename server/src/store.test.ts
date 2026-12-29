@@ -141,6 +141,10 @@ it("프로젝트 단위 쓰기: 에이전트 확인표는 남의 주인 자리�
   expect((await d.store(other, { op: "space", ref: R })).json).toEqual({ space: P, writable: false });
   expect((await d.store(own, { op: "space", ref: R })).json).toEqual({ space: P, writable: true });
   expect(refusedLog).toHaveLength(5);
+  // 몰려 오는 할 일이라 질의 수를 못 박는다: 줄마다 판 한 번(셋: 행·데이터베이스·프로젝트), 관계 줄과 같은 줄 다시 읽기는 없다(2026-12-29, 앞은 같은 줄을 거듭 물었다)
+  const asked: QueryMeter = { n: 0, ms: 0 };
+  await d.store(own, { op: "space", ref: R }, undefined, asked);
+  expect(asked.n).toBe(3);
 
   // 제 자리와 주인 없는 공용은 쓴다
   expect((await d.store(own, { op: "set", row: R, values: { 메모: "주인이 고침" } })).error).toBeUndefined();

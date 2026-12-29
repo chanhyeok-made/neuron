@@ -226,6 +226,8 @@ function parentOfItem(i: ItemOut): string | null {
   return (isIntentKind(i.kind) ? b.row?.doc : undefined) ?? b.doc ?? b.parent ?? null;
 }
 
+const NO_VIEW: ItemsView = { byId: () => undefined, byStoreId: () => undefined, linksFrom: () => [], rowsOf: () => [] };
+
 /** 항목 위의 문서 저장(엔진 storeAnswer가 본다): 읽을 때마다 항목을 저장 문서로 짓고, 쓸 때 되돌려 포트로 쓴다. 새 문서의 차례는 형제 가운데 가장 큰 것 다음이다 */
 export function neuronDocStore(port: ItemsPort, place: string): DocStore {
   // 찾기는 모두 Map으로 한다: 배열을 훑으면 행·관계 줄 수의 곱이라, 3천 행 데이터베이스 하나를 읽는 데 질의 7번에 400ms가 들었다(운영 op=read 1초 넘음, 2026-12-23)
@@ -261,6 +263,12 @@ export function neuronDocStore(port: ItemsPort, place: string): DocStore {
     load: async (id) => {
       const i = await port.byStoreId(id);
       return i ? ((await docsOf([i]))[0] ?? null) : null;
+    },
+    // 관계 줄 없이 같은 함수로 짓는다: 어느 항목이 문서인가와 위 문서는 load와 같다
+    head: async (id) => {
+      const i = await port.byStoreId(id);
+      const d = i ? storeDocOfItem(i, NO_VIEW) : null;
+      return d && { id: d.id, parent: d.parent };
     },
     loadMany: async (ids) => (ids.length ? docsOf(await port.byStoreIds(ids)) : []),
     kids: async (id) => docsOf(await port.under(id)),
