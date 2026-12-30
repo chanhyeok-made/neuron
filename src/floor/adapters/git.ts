@@ -9,7 +9,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { FloorMemo, FloorPasses, FloorRepo, FloorTree } from "../ports";
 
@@ -98,10 +98,18 @@ export function gitFloorRepo(root: string, env: Readonly<Record<string, string |
   };
 }
 
-/** 통과 기록: 일터마다 git 폴더 안의 파일 하나(커밋되지 않고, 일터를 지우면 함께 사라지는 버려도 되는 캐시) */
+/** 나눠 적은 통과를 두는 날: 마지막으로 쓰인 뒤 이만큼 지나면 다음에 적을 때 걷는다 */
+const SHARED_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * 통과 기록: 일터마다 git 폴더 안의 파일 하나(커밋되지 않고, 일터를 지우면 함께 사라지는 버려도 되는 캐시)와,
+ * 일터끼리 나누는 통과(공용 git 폴더의 neuron-floor-passes/<지문>, 지문 하나가 빈 파일 하나라 같이 적어도 덮지 않는다)
+ */
 export function gitFloorPasses(root: string): FloorPasses {
   const rel = tryGit(root, ["rev-parse", "--git-path", "neuron-floor-passes.json"]);
   const file = rel ? (isAbsolute(rel) ? rel : join(root, rel)) : join(root, ".git", "neuron-floor-passes.json");
+  const common = tryGit(root, ["rev-parse", "--git-common-dir"]);
+  const pool = common ? join(isAbsolute(common) ? common : join(root, common), "neuron-floor-passes") : null;
   const read = (): Record<string, FloorMemo> => {
     if (!existsSync(file)) return {};
     try {
@@ -120,6 +128,14 @@ export function gitFloorPasses(root: string): FloorPasses {
       const tmp = `${file}.${process.pid}.tmp`;
       writeFileSync(tmp, `${JSON.stringify({ v: 2, checks }, null, 2)}\n`);
       renameSync(tmp, file);
+    },
+    shared: (key) => pool !== null && existsSync(join(pool, key)),
+    share(key) {
+      if (!pool) return;
+      mkdirSync(pool, { recursive: true });
+      const f = join(pool, key), now = Date.now();
+      if (existsSync(f)) utimesSync(f, new Date(now), new Date(now)); else writeFileSync(f, "");
+      for (const n of readdirSync(pool)) { const p = join(pool, n); const s = statSync(p, { throwIfNoEntry: false }); if (s && now - s.mtimeMs > SHARED_KEEP_MS) rmSync(p, { force: true }); }
     },
     hash: (input) => createHash("sha256").update(input).digest("hex"),
   };

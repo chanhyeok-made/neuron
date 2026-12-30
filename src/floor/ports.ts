@@ -44,6 +44,12 @@ export interface FloorPasses {
    * 적을 때 지금 기록을 다시 읽어 다른 검사의 기억은 그대로 둔다(같은 일터에서 같이 도는 판끼리 덮지 않게)
    */
   put(id: string, memo: FloorMemo | null): void;
+  /**
+   * 같은 저장소의 다른 일터가 이 입력으로 통과했나(지문으로 찾는다). 통과만 나눈다: 실패는 그 일터의 준비 탓일 수 있다.
+   * share는 통과한 지문을 나눠 적는다
+   */
+  shared(key: string): boolean;
+  share(key: string): void;
   /** 입력 글의 지문 */
   hash(input: string): string;
 }

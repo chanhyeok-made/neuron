@@ -70,4 +70,11 @@ describe("검사 바닥 선언", () => {
     expect(floorProblems({ checks: { a: run({}), bounds: run({ paths: ["**"] }) }, unclaimed: { select: "all", by: ["a"] } })).toEqual([]);
     expect(floorProblems({ checks: { a: run({ paths: ["**", "!ios/**"] }) }, unclaimed: { select: "all" } })).toEqual([]);
   });
+  it("narrow는 돌리는 검사에만, 명령 하나만 적고 모르는 칸은 막는다", () => {
+    const of = (n: unknown) => floorProblems({ checks: { a: { run: "vitest run", paths: ["src/**"], narrow: n } } });
+    expect(of({ run: "node touched.mjs" })).toEqual([]);
+    expect(of({ run: " ", files: ["src/**"] })).toEqual([expect.stringContaining("floor.checks.a.narrow.files는 모르는 칸이에요"), expect.stringContaining("floor.checks.a.narrow.run은 빈 글이 아닌 명령이에요")]);
+    expect(of("node touched.mjs")).toEqual(["floor.checks.a.narrow는 { run }이에요"]);
+    expect(floorProblems({ checks: { a: { ...full, narrow: { run: "x" } } } })).toEqual([expect.stringContaining("narrow는 돌리는 검사(run)에만")]);
+  });
 });

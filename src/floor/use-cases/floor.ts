@@ -7,9 +7,12 @@
  * 판정은 floor/domain, 바깥(git·셸·기록)은 포트
  * @intent principle:meta.check-over-memory@2 principle:code.ports-adapters@1 principle:data.fail-loudly@1
  */
-import { type FloorCheck, type FloorDecl, type FloorPlan, type FloorReport, type FloorScope, floorPaths, floorProblems } from "../contract";
-import { blocks, type CheckResult, type Hit, hitsIn, inputOf, judgeCount, judgeRun, matching, missingNeeds, renderFloor, reportOf, runOrder, scopeOf, selectChecks, selectors } from "../domain/floor";
+import { type FloorCheck, type FloorDecl, type FloorPlan, type FloorReport, type FloorScope, FLOOR_UNSURE, floorPaths, floorProblems } from "../contract";
+import { blocks, type CheckResult, type Hit, hitsIn, inputOf, judgeCount, judgeRun, matching, missingNeeds, narrowCommand, narrowInputOf, renderFloor, reportOf, runOrder, scopeOf, selectChecks, selectors } from "../domain/floor";
 import type { FloorMemo, FloorPasses, FloorRepo, FloorRunner, FloorTree } from "../ports";
+
+/** 일터의 파일이 아직 이 지문 그대로인가 */
+const same = (was: ReadonlyMap<string, string>, work: FloorRepo["work"]): boolean => { const now = work.digest([...was.keys()]); return [...was].every(([p, d]) => now.get(p) === d); };
 
 /** report는 선언이 틀려 돌지 않았으면 없다(검사별 결과가 없다) */
 export type FloorRun = { ok: boolean; text: string; results: readonly CheckResult[]; report?: FloorReport };
@@ -66,7 +69,14 @@ export async function runFloor(decl: FloorDecl | undefined, ports: { repo: Floor
     if (o.ci || (memo === null && passes[id] === undefined)) return;
     try { ports.passes.put(id, memo); } catch (e) { unsaved ??= e instanceof Error ? e.message : String(e); }
   };
+  // 통과를 일터끼리 나누지 못해도 막지 않는다(그 일터의 기록은 put이 따로 적는다)
+  const pass = (id: string, key: string) => { put(id, { key }); if (!o.ci) try { ports.passes.share(key); } catch (e) { unsaved ??= e instanceof Error ? e.message : String(e); } };
+  const known = (id: string, key: string) => !o.ci && ((passes[id]?.key === key && !passes[id]!.fail) || ports.passes.shared(key));
+  // 선언 파일이 바뀌었으면 무엇이 달라졌는지 몰라 좁히지 않는다
+  const declChanged = changed !== null && matching(o.always ?? [], changed).length > 0;
   const workFiles = ports.repo.work.files();
+  let whole: ReadonlyMap<string, string> | undefined;
+  const tree = () => (whole ??= ports.repo.work.digest(workFiles));
   const picks = selectors(checks, { declared: decl!.always, unclaimed: decl!.unclaimed });
   const results: CheckResult[] = [];
   // 막혔거나 앞 검사 때문에 돌지 않은 검사: 그 뒤(after)에 도는 검사는 돌지 않는다
@@ -81,25 +91,40 @@ export async function runFloor(decl: FloorDecl | undefined, ports: { repo: Floor
     // 고르는 경로와 세는 파일은 따로 판정한다(한쪽의 빼기가 다른 쪽을 빼지 않게)
     const touched = [...new Set([...workFiles.filter(picks.get(id)!), ...(c.count ? matching(c.count.files, workFiles) : [])])];
     const digests = ports.repo.work.digest(touched);
-    const key = ports.passes.hash(inputOf(id, c, touched.map((p) => [p, digests.get(p) ?? ""] as const), baseSha, ports.runner.env));
+    const input = inputOf(id, c, touched.map((p) => [p, digests.get(p) ?? ""] as const), baseSha, ports.runner.env);
+    const full = ports.passes.hash(input);
+    if (known(id, full)) { results.push({ id, kind: "cached" }); continue; }
+    // 좁게 돌기: 일터에서 바뀐 경로로 골랐을 때만(--ci·--all은 전체). 좁은 통과의 지문은 전체 통과와 다르다
+    const narrow = c.run === undefined || !c.narrow || o.ci || changed === null ? null : c.narrow;
+    let wide = !narrow ? undefined : declChanged ? "선언 파일이 바뀌었어요" : baseSha === null ? "견줄 기준 판이 없어요" : undefined;
+    const from = narrow && !wide ? baseSha : null;
+    const key = from === null ? full : ports.passes.hash(narrowInputOf(input, from, tree()));
+    if (from !== null && known(id, key)) { results.push({ id, kind: "cached", narrow: true }); continue; }
     const memo = passes[id];
-    if (!o.ci && memo?.key === key) {
-      if (!memo.fail) { results.push({ id, kind: "cached" }); continue; }
-      if (!o.again) { results.push({ id, kind: "run", ok: false, ...memo.fail, remembered: true }); stopped.add(id); continue; }
-    }
+    // 좁은 명령이 못 정해 전체를 돌다 막힌 것은 전체 지문으로 남는다: 두 지문을 모두 본다
+    if (!o.ci && !o.again && memo?.fail && (memo.key === key || memo.key === full)) { results.push({ id, kind: "run", ok: false, ...memo.fail, remembered: true }); stopped.add(id); continue; }
     o.say?.(`${id} 도는 중`);
-    let r: CheckResult;
+    let r: CheckResult, ranKey = key;
     if (c.count) {
       const hits = countIn(ports.repo.work, c.count);
       const was = "tree" in base ? countIn(base.tree, c.count).length : null;
       r = { id, kind: "count", verdict: judgeCount(hits.length, was), hits };
     } else {
       const missing = missingNeeds(c, ports.repo.work.present);
-      r = missing.length ? { id, kind: "unready", missing } : judgeRun(id, await ports.runner.run(c.run));
+      if (missing.length) r = { id, kind: "unready", missing };
+      else {
+        const got = from === null ? null : judgeRun(id, await ports.runner.run(narrowCommand(narrow!, from)));
+        if (got?.kind === "run" && got.code === FLOOR_UNSURE) { wide = "좁은 명령이 닿는 시험을 정하지 못했어요"; ranKey = full; }
+        if (got && !wide) r = got.kind === "run" ? { ...got, narrow: true } : got;
+        else { const all = judgeRun(id, await ports.runner.run(c.run)); r = all.kind === "run" && wide ? { ...all, wide } : all; }
+      }
     }
     results.push(r);
     // 돌린 명령이 막힌 것만 실패로 기억한다: 준비 안 됨은 깔면 풀리고 세기는 싸서 늘 다시 본다
-    if (blocks(r)) { stopped.add(id); put(id, r.kind === "run" ? { key, fail: { code: r.code, tail: r.tail, ms: r.ms } } : null); } else put(id, { key });
+    if (blocks(r)) { stopped.add(id); put(id, r.kind === "run" ? { key: ranKey, fail: { code: r.code, tail: r.tail, ms: r.ms } } : null); }
+    // 도는 동안 파일이 바뀌었으면 무엇을 보고 통과했는지 모른다: 옛 내용의 통과로 적어 다른 일터까지 이어받게 하지 않는다
+    else if (!o.ci && c.run !== undefined && !same(ranKey === full ? digests : tree(), ports.repo.work)) { unsaved ??= `${id}가 도는 동안 파일이 바뀌었어요`; put(id, null); }
+    else pass(id, ranKey);
   }
   // 글과 결과는 선언 차례로(도는 차례는 after가 정한다)
   const at = new Map(Object.keys(checks).map((id, i) => [id, i] as const));

@@ -3,7 +3,7 @@
  * @intent principle:meta.check-over-memory@2 principle:data.facts-only@3 principle:code.decisive-checks@1
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -117,5 +117,16 @@ describe("검사 바닥(진짜 git)", () => {
 
   it("기준 판을 고를 수 없으면 짐작하지 않고 멈춘다", () => {
     expect(() => gitFloorRepo(work, { NEURON_FLOOR_BASE: "없는가지" }).base()).toThrow("NEURON_FLOOR_BASE(없는가지)가 커밋이 아니에요");
+  });
+  it("통과는 공용 git 폴더로 다른 일터와 나누고, 오래 안 쓴 것은 다음에 적을 때 걷는다", () => {
+    const other = join(top, "other"), a = "a".repeat(64), b = "b".repeat(64);
+    git(work, "worktree", "add", "-q", "--detach", other);
+    const mine = gitFloorPasses(work), theirs = gitFloorPasses(other);
+    mine.share(a);
+    expect([theirs.shared(a), theirs.shared(b)]).toEqual([true, false]);
+    const old = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
+    utimesSync(join(work, ".git", "neuron-floor-passes", a), old, old);
+    theirs.share(b);
+    expect([mine.shared(a), mine.shared(b)]).toEqual([false, true]);
   });
 });

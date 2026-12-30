@@ -47,8 +47,22 @@ export type FloorRunCheck = FloorCheckBase & {
   base?: true;
   /** 이 명령의 답을 바꾸는 환경 변수 이름(예: 시험을 나눠 도는 묶음 번호): 그 값을 통과 기록의 입력에 넣어, 일부만 돈 통과가 다른 값의 통과로 쓰이지 않게 한다. 값은 지문으로만 남는다 */
   env?: readonly string[];
+  /** 세션(--ci·--all이 아닐 때)에서 바뀐 것에 닿는 시험만 도는 좁은 길. 없으면 늘 run 전체 */
+  narrow?: FloorNarrow;
   count?: undefined;
 };
+/**
+ * 좁게 돌리기: 고른 검사 안에서도 바뀐 것에 닿는 시험만 돈다. 전체(run)는 CI가 한 번 돈다(대화 f63084588937f5c4a2f6 차례 1).
+ * 어느 시험이 닿나는 이 명령이 정한다: 저장소마다 시험이 파일에 기대는 길(가져오기·글로 읽기·띄우기)이 달라 틀은 모른다. 명령은 기준 판부터 바뀐 것 모두(커밋하지 않은 것·새 파일·지운 파일까지)를 본다.
+ * 명령이 정하지 못하면 FLOOR_UNSURE로 끝난다: 통과도 막힘도 아닌 모름이라 run 전체를 돈다(안 닿음으로 치지 않는다). 기준 판을 모르거나 선언 파일이 바뀌었으면 묻지 않고 전체를 돈다.
+ * 좁은 통과는 전체 통과로 적지 않는다: 지문에 검사의 입력(선언, 고르게 하는 모든 파일의 내용, env 값)과 기준 커밋, 일터의 모든 파일 내용이 들어 그 셋이 모두 같을 때만 이어받는다
+ */
+export type FloorNarrow = {
+  /** 좁게 도는 명령. 뒤에 기준 판의 커밋을 붙여 돌린다(예: "node ci/touched-tests.mjs unit" → "node ci/touched-tests.mjs unit <커밋>") */
+  run: string;
+};
+/** 좁은 명령이 닿는 시험을 정하지 못했다는 끝 코드(sysexits의 EX_TEMPFAIL: 시험 도구가 막힘으로 쓰는 1과 겹치지 않는다) */
+export const FLOOR_UNSURE = 75;
 export type FloorCheck = FloorCountCheck | FloorRunCheck;
 
 /** 검사를 여러 일(job)에 나눌 때 이 판이 맡는 검사(문의 --only·--except): only(이것만)나 except(이것 빼고) 가운데 하나 */
@@ -84,7 +98,8 @@ export type FloorUnclaimed = {
  */
 export type FloorReportCheck =
   | { result: "pass" | "fail"; kind: "count"; now: number; base: number | null }
-  | { result: "pass" | "fail"; kind: "run"; code: number; ms: number }
+  /** narrow: 좁게 돌았으면(--ci에는 없다) true. 이 칸이 있는 pass는 전체 통과가 아니다 */
+  | { result: "pass" | "fail"; kind: "run"; code: number; ms: number; narrow?: true }
   | { result: "unready"; kind: "run"; missing: readonly string[]; code: number | null }
   | { result: "untouched" | "cached"; kind: "count" | "run" }
   | { result: "skipped"; kind: "count" | "run"; after: readonly string[] }
@@ -166,6 +181,15 @@ function needsProblems(v: unknown, at: string): string[] {
   return out;
 }
 
+/** narrow의 모양: 모르는 칸도 막는다(잘못 적은 칸이 조용히 버려지지 않게) */
+function narrowProblems(v: unknown, at: string): string[] {
+  const n = v as Partial<FloorNarrow> & Record<string, unknown>;
+  if (!n || typeof n !== "object" || Array.isArray(n)) return [`${at}는 { run }이에요`];
+  const out = Object.keys(n).filter((k) => k !== "run").map((k) => `${at}.${k}는 모르는 칸이에요(run만 적어요)`);
+  if (typeof n.run !== "string" || !n.run.trim()) out.push(`${at}.run은 빈 글이 아닌 명령이에요(뒤에 기준 커밋이 붙어요)`);
+  return out;
+}
+
 /** 검사가 닿는 경로(세는 검사는 비우면 count.files) */
 function unclaimedProblems(u: unknown, checks: Readonly<Record<string, unknown>>): string[] {
   const v = u as Partial<FloorUnclaimed> & Record<string, unknown>;
@@ -234,11 +258,13 @@ export function floorProblems(decl: unknown): string[] {
       if (empty.length) out.push(`${at}: 세는 검사는 ${empty.join("·")}를 꼭 적어요(막을 때 왜 막는지·근거 주소·대신 쓸 것을 그 자리에서 보여 줘요)`);
       if (c.needs !== undefined) out.push(`${at}.needs는 돌리는 검사(run)에만 적어요(세는 검사는 준비할 것이 없어요)`);
       if (c.base !== undefined) out.push(`${at}.base는 돌리는 검사(run)에만 적어요(세는 검사는 늘 기준 판과 견줘요)`);
+      if (c.narrow !== undefined) out.push(`${at}.narrow는 돌리는 검사(run)에만 적어요(세는 검사는 싸서 늘 다 세어요)`);
       if (c.env !== undefined) out.push(`${at}.env는 돌리는 검사(run)에만 적어요(세는 검사는 환경 변수를 읽지 않아요)`);
     } else {
       if (c.base !== undefined && c.base !== true) out.push(`${at}.base는 true만 적어요(기준 판을 읽는 명령이면)`);
       if (c.env !== undefined && !(Array.isArray(c.env) && c.env.length && c.env.every((x) => typeof x === "string" && ENV_NAME.test(x)))) out.push(`${at}.env는 환경 변수 이름의 목록이에요(하나 이상, 값은 적지 않아요)`);
       if (typeof c.run !== "string" || !c.run.trim()) out.push(`${at}.run은 빈 글이 아닌 명령이에요`);
+      if (c.narrow !== undefined) out.push(...narrowProblems(c.narrow, `${at}.narrow`));
       if (c.needs !== undefined) out.push(...needsProblems(c.needs, `${at}.needs`));
       if (c.paths === undefined) out.push(`${at}: 돌리는 검사는 닿는 경로(paths)를 적어요(바뀐 경로로 고를 수 있게)`);
     }

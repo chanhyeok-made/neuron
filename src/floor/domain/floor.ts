@@ -9,7 +9,7 @@
  * @intent principle:code.decisive-checks@1 principle:data.facts-only@3 principle:code.pure-largest@1 principle:meta.check-over-memory@2
  */
 import { ownsMatcher } from "../../contracts/owns";
-import { type FloorCheck, type FloorCount, type FloorDecl, type FloorReport, type FloorReportCheck, type FloorRunCheck, type FloorScope, floorPaths } from "../contract";
+import { type FloorCheck, type FloorCount, type FloorDecl, type FloorNarrow, type FloorReport, type FloorReportCheck, type FloorRunCheck, type FloorScope, floorPaths } from "../contract";
 
 /** 어긋난 자리 하나 */
 export type Hit = { file: string; line: number; text: string };
@@ -107,14 +107,20 @@ export function inputOf(id: string, check: FloorCheck, files: readonly (readonly
   return JSON.stringify({ v: 1, id, check, files: sorted, ...(check.count || check.base ? { base } : {}), ...(check.run !== undefined && check.env ? { env: check.env.map((n) => [n, env(n)]) } : {}) });
 }
 
-/** 검사 하나가 돈 결과 */
+/** 좁은 명령 한 줄: 뒤에 기준 커밋을 붙인다 */
+export const narrowCommand = (n: FloorNarrow, base: string): string => `${n.run} ${base}`;
+
+/** 좁은 통과의 입력 글: 고르는 결과는 그 검사가 닿는 경로 밖의 바뀜으로도 달라져, 검사의 입력에 기준 커밋과 일터의 모든 파일을 더한다 */
+export const narrowInputOf = (input: string, base: string, tree: ReadonlyMap<string, string>): string => JSON.stringify({ input, narrow: base, tree: [...tree].sort((a, b) => (a[0] < b[0] ? -1 : 1)) });
+
+/** 검사 하나가 돈 결과. narrow: 좁게 돌았다, wide: narrow가 있는데 전체를 돈 까닭 */
 export type CheckResult =
   | { id: string; kind: "untouched" }
-  | { id: string; kind: "cached" }
+  | { id: string; kind: "cached"; narrow?: true }
   | { id: string; kind: "skipped"; after: readonly string[] }
   | { id: string; kind: "elsewhere" }
   | { id: string; kind: "count"; verdict: CountVerdict; hits: readonly Hit[] }
-  | { id: string; kind: "run"; ok: boolean; code: number; tail: string; ms: number; remembered?: true }
+  | { id: string; kind: "run"; ok: boolean; code: number; tail: string; ms: number; remembered?: true; narrow?: true; wide?: string }
   | { id: string; kind: "unready"; missing: readonly { path: string; by: string }[]; code?: number; tail?: string };
 
 /** 셸이 명령을 찾지 못하거나(127) 돌리지 못했을 때(126)의 끝 코드: 검사가 어긋남을 찾은 것이 아니라 일터가 준비되지 않은 것이다 */
@@ -141,7 +147,7 @@ export function renderFloor(checks: Readonly<Record<string, FloorCheck>>, result
   for (const r of results) {
     const c = checks[r.id]!;
     if (r.kind === "untouched") { out.push(`⚪ ${r.id}: 바뀐 경로가 닿지 않아 돌지 않았어요`); continue; }
-    if (r.kind === "cached") { out.push(`🟢 ${r.id}: 같은 입력으로 지난번에 통과해서 다시 돌지 않았어요`); continue; }
+    if (r.kind === "cached") { out.push(`🟢 ${r.id}: 같은 입력으로 지난번에 통과해서 다시 돌지 않았어요${!r.narrow ? "" : "(바뀐 것에 닿는 시험만, 전체는 CI가 돌려요)"}`); continue; }
     if (r.kind === "elsewhere") { out.push(`↪️ ${r.id}: 이 판이 맡지 않았어요(--only·--except, 다른 판에서 돌아요)`); continue; }
     if (r.kind === "skipped") { out.push(`⏸️ ${r.id}: 앞 검사(${r.after.join("·")})가 막혀 돌지 않았어요(통과가 아니에요)`); continue; }
     if (r.kind === "unready") {
@@ -154,7 +160,8 @@ export function renderFloor(checks: Readonly<Record<string, FloorCheck>>, result
       continue;
     }
     if (r.kind === "run") {
-      out.push(r.ok ? `🟢 ${r.id}: 통과(${Math.round(r.ms / 100) / 10}초)` : r.remembered ? `🔴 ${r.id}: 같은 입력으로 지난번에 \`${c.run}\`가 ${r.code}로 끝나 다시 돌지 않았어요(지난 결과예요. 고친 뒤 부르면 다시 돌고, 고침 없이 다시 돌리려면 --again)` : `🔴 ${r.id}: \`${c.run}\`가 ${r.code}로 끝났어요`);
+      if (r.wide) out.push(`↔️ ${r.id}: 닿는 시험만 고르지 못해 전체를 돌렸어요(${r.wide})`);
+      out.push(r.ok ? `🟢 ${r.id}: 통과(${Math.round(r.ms / 100) / 10}초${!r.narrow ? "" : ", 바뀐 것에 닿는 시험만, 전체는 CI가 돌려요"})` : r.remembered ? `🔴 ${r.id}: 같은 입력으로 지난번에 \`${c.run}\`가 ${r.code}로 끝나 다시 돌지 않았어요(지난 결과예요. 고친 뒤 부르면 다시 돌고, 고침 없이 다시 돌리려면 --again)` : `🔴 ${r.id}: \`${c.run}\`가 ${r.code}로 끝났어요`);
       if (!r.ok) { out.push(...why(c)); if (r.tail.trim()) out.push("  출력 끝:", ...r.tail.trimEnd().split("\n").map((l) => `    ${l}`)); }
       continue;
     }
@@ -179,7 +186,7 @@ export function reportOf(checks: Readonly<Record<string, FloorCheck>>, results: 
     if (r.kind === "untouched" || r.kind === "cached" || r.kind === "elsewhere") return { result: r.kind, kind };
     if (r.kind === "skipped") return { result: "skipped", kind, after: r.after };
     if (r.kind === "unready") return { result: "unready", kind: "run", missing: r.missing.map((m) => m.path), code: r.code ?? null };
-    if (r.kind === "run") return { result: r.ok ? "pass" : "fail", kind: "run", code: r.code, ms: Math.round(r.ms) };
+    if (r.kind === "run") return { result: r.ok ? "pass" : "fail", kind: "run", code: r.code, ms: Math.round(r.ms), ...(r.narrow ? { narrow: true as const } : {}) };
     return { result: blocks(r) ? "fail" : "pass", kind: "count", now: r.verdict.now, base: r.verdict.kind === "no-base" ? null : r.verdict.base };
   };
   return { v: 3, ok: !results.some(blocks), base: o.base, select: o.changed === null ? "all" : "changed", changed: o.changed, scope: o.scope ?? null, checks: Object.fromEntries(results.map((r) => [r.id, one(r)])) };
