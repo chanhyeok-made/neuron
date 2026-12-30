@@ -48,6 +48,8 @@ export const sessionMaxOf = (s: NonNullable<NeuronConfig["session"]>) => (s.memo
 /** 이미 neuron을 쓰는 저장소에 세션 잇기를 켜는 명령 */
 export const SESSION_INIT_COMMAND = `${NEURON_CLI} session init`;
 export const REMEMBER_COMMAND = `node ${SESSION_FILE} remember "<한 줄>"`;
+/** remember가 받는 옵션 모두: 명령 목록과 "모르는 옵션" 답이 같은 글을 쓴다 */
+const REMEMBER_USAGE = 'remember [--replaces <행 id>] [--in <묶음 id>] [--checked "<근거>" | --guess] [--distinct] "<한 줄>"';
 /** 사실 여럿을 묶음 한 줄로 접는 명령(사실은 그대로 쓰는 중) */
 export const BUNDLE_COMMAND = `node ${SESSION_FILE} bundle "<요약 한 줄>" <사실 id>…`;
 
@@ -153,7 +155,7 @@ ${PROXY_RESPAWN}
 const Clock = globalThis['Date'];
 const C = ${JSON.stringify(conf)};
 const MEMORY_FIELDS = ${JSON.stringify(MEMORY_FIELDS)}, MEMORY_STATES = ${JSON.stringify(MEMORY_STATES)}, MEMORY_CHECKS = ${JSON.stringify(MEMORY_CHECKS)}, MEMORY_KINDS = ${JSON.stringify(MEMORY_KINDS)}, MEMORY_SCHEMA = ${JSON.stringify(MEMORY_SCHEMA)};
-const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
+const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, REMEMBER_USAGE = ${JSON.stringify(REMEMBER_USAGE)}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
 ${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, NEURON_READ_MS, NEURON_NAMES })}
 ${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleNeuron, missingNeuron, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
@@ -548,6 +550,9 @@ async function remember(args, quiet, session = sessionIdOf(env, HARNESS_TABLE)) 
   let into = null, check = null, basis = "", distinct = false;
   // --checked "<근거>": 확인한 사실과 어떻게 알았나(링크·시험·읽은 곳), --guess: 아직 짐작
   for (let i = 0; i < args.length; i++) if (args[i] === "--replaces") replaces.push(args[++i] ?? ""); else if (args[i] === "--in") into = args[++i] ?? ""; else if (args[i] === "--checked") { check = MEMORY_CHECKS.checked; basis = (args[++i] ?? "").trim(); } else if (args[i] === "--guess") check = MEMORY_CHECKS.guess; else if (args[i] === "--distinct") distinct = true; else words.push(args[i]);
+  // 모르는 옵션은 사실의 글이 아니다(--help도): 저장하지 않고 쓰는 법을 낸다. 옵션 이름이 든 사실은 따옴표로 묶어 한 인자로 준다. 옮기기(quiet)는 옵션 없이 한 줄만 준다
+  const odd = quiet ? undefined : words.find((w) => /^--?[a-zA-Z][\\w-]*(=.*)?$/.test(w));
+  if (odd) fail((odd === "--help" || odd === "-h" ? "" : "모르는 옵션이에요: " + odd + ". 저장하지 않았어요. ") + "쓰는 법: node ${SESSION_FILE} " + REMEMBER_USAGE);
   if (check === MEMORY_CHECKS.checked && !basis) fail("--checked에는 근거(링크·시험·읽은 곳)를 줘요");
   const line = words.join(" ").replace(/\\s+/g, " ").trim();
   if (!line) fail("더할 한 줄을 줘요: node ${SESSION_FILE} remember [--replaces <행 id>] \\"<한 줄>\\"");
@@ -883,7 +888,7 @@ else if (mode === "mirror") await mirror();
 else if (mode === "fold") await fold();
 else if (mode === "memory-copy") await memoryCopy();
 else if (mode === "memory-rows") await memoryRows();
-else fail("명령: start | remember [--replaces <행 id>] [--in <묶음 id>] [--checked \\"<근거>\\" | --guess] [--distinct] \\"<한 줄>\\" | bundle \\"<요약>\\" <사실 id>… | bundle <묶음 id> [--add <id>…] [--remove <id>…] [--title \\"<요약>\\"] | show <행 id> | list | dream [--max <n>] | confirm <행 id> \\"<근거>\\" | forget <행 id>… | migrate | mirror | fold | memory-rows");
+else fail("명령: start | " + REMEMBER_USAGE + " | bundle \\"<요약>\\" <사실 id>… | bundle <묶음 id> [--add <id>…] [--remove <id>…] [--title \\"<요약>\\"] | show <행 id> | list | dream [--max <n>] | confirm <행 id> \\"<근거>\\" | forget <행 id>… | migrate | mirror | fold | memory-rows");
 `;
 }
 

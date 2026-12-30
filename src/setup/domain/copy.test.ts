@@ -2,8 +2,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { FEEDBACK_COPY } from "../../contracts/feedback";
 import { copyModule } from "../modules/copy";
-import { COPY_LIST, copyClosure, copyDirs, copyFiles, copyListOf, copyProblems, importsOf } from "./copy";
+import { COPY_LIST, copyablePaths, copyClosure, copyDirs, copyFiles, copyListOf, copyProblems, importsOf } from "./copy";
 import type { NeuronConfig } from "./config";
 import type { Facts } from "./facts";
 
@@ -89,4 +90,8 @@ describe("사본 모듈", () => {
     expect(w.dirs).toEqual(["lib/dna"]);
     expect(w.bundledDirs).toEqual(expect.arrayContaining(["src/feedback", "src/contracts"]));
   });
+});
+
+it("제보 안내가 권하는 사본 이름은 정말 받을 수 있는 이름이다", () => {
+  expect(Object.keys(copyablePaths())).toContain(FEEDBACK_COPY);
 });

@@ -69,10 +69,13 @@ export function reportRow(r: FeedbackReport): { title: string; body: string; val
 /** 제보 내기 명령(지시 글의 한 줄과 안내가 같은 글) */
 export const FEEDBACK_COMMAND = `${NEURON_CLI} feedback "<제목>" --kind <${REPORT_KINDS.join("|")}> [--link <스레드·PR>] [--notes <글>]`;
 
+/** 제보 명세를 사본으로 받는 이름(받을 수 있는 이름의 정본은 setup/domain/copy.ts의 copyablePaths, 시험이 맞댄다) */
+export const FEEDBACK_COPY = `${PRODUCT}-tools/feedback`;
+
 /** `npx neuron feedback`(인자 없이): 제보를 처리하거나 창구를 만들 때 부르는 안내 */
 export const FEEDBACK_HELP: readonly string[] = [
   `내기: ${FEEDBACK_COMMAND}. ${PRODUCT} 자체(지시 글·훅·${PRODUCT} 명령)의 문제는 --to ${PRODUCT}을 붙여 이 조직 ${PRODUCT} 집(${PRODUCT}을 세운 원천)의 제보함에 내요(저장소 키에 ${PRODUCT} 제보함 넣기가 있어야 해요)`,
   `처리할 제보(${FEEDBACK_STATES.new}·${FEEDBACK_STATES.looking}) 보기: ${NEURON_CLI} feedback list [--all] (한 줄씩), 본문은 ${NEURON_CLI} feedback show <행 id>`,
   "보기 시작하면 " + NEURON_CLI + " feedback set <행 id> looking, 처리하면 " + NEURON_CLI + " feedback set <행 id> fixed|dropped --link <고친 PR|change:<바뀐 기록 행 id>> --notes <까닭>(PR 없이 규칙·원천을 고쳤으면 change:로 바뀐 기록 행을 가리켜요. 본문 끝에 덧붙고, 링크 칸은 제보자 것 그대로). 버그를 고침으로 닫을 때는 --rule <샌 규칙 id> --cause <missing|unfound|misread|ignored> [--fixed-at <고친 PR이 합쳐진 때>]를 함께 줘요: 샌 줄(ref feedback:<행 id>)이 같이 남아 metrics roots에 재발 수·걸린 때로 읽혀요",
-  `서비스의 창구(앱의 의견 보내기, MCP의 제보 도구)는 ${PRODUCT} 제보 명세의 sendFeedback으로 서비스 키를 써서 넣어요(같은 칸·같은 검사). 명세는 선언의 copy에 \`dna-tools/feedback\`을 적으면 ${PRODUCT}이 저장소에 사본으로 써요(꾸러미를 받지 않아도 빌드돼요).`,
+  `서비스의 창구(앱의 의견 보내기, MCP의 제보 도구)는 ${PRODUCT} 제보 명세의 sendFeedback으로 서비스 키를 써서 넣어요(같은 칸·같은 검사). 명세는 선언의 copy에 \`${FEEDBACK_COPY}\`을 적으면 ${PRODUCT}이 저장소에 사본으로 써요(꾸러미를 받지 않아도 빌드돼요).`,
 ];

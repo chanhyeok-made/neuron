@@ -133,6 +133,17 @@ describe("닮은 줄은 버리지 않는다(만든 세션 스크립트, review F
     expect((await run("remember", "--distinct", "주소는 a.b-example")).code).toBe(0);
     expect(st.rows.map((x) => x.title)).toContain("주소는 a.b-example");
   });
+  it("remember: --help와 모르는 옵션은 사실로 저장하지 않고 쓰는 법을 낸다. 옵션 이름이 든 사실은 한 인자로 주면 저장한다", async () => {
+    const before = st.rows.length;
+    for (const args of [["--help"], ["--replace", "00000001", "오타로 잃을 뻔한 사실"]]) {
+      const r = await run("remember", ...args);
+      expect(r.code).toBe(1);
+      expect(r.err).toContain("remember [--replaces <행 id>]");
+    }
+    expect(st.rows).toHaveLength(before);
+    expect((await run("remember", "검사는 --help 없이도 옵션을 알려요")).code).toBe(0);
+    expect(st.rows).toHaveLength(before + 1);
+  });
 });
 
 describe("메모리 데이터베이스(만든 세션 스크립트)", () => {
