@@ -127,6 +127,18 @@ describe("실행기", () => {
     expect([self.stdout.trim(), self.stderr]).toEqual(["self check", ""]);
   });
 
+  it("저장소 꾸러미 이름이 지금 이름이든 제품 이름(neuron)이든 자리의 코드로 돈다: 이름을 바꾸는 사이 실행기의 판과 일터의 이름이 어긋나도 깨지지 않는다", () => {
+    for (const name of [NEURON_PACKAGE, "neuron"]) {
+      const p = place(null);
+      writeFileSync(join(p.root, "package.json"), JSON.stringify({ name, version: "0.1.0" }));
+      mkdirSync(join(p.root, "bin"));
+      writeFileSync(join(p.root, "bin/neuron.mjs"), `console.log("self " + process.argv.slice(2).join(" "));`);
+      mkdirSync(join(p.root, "node_modules", "tsx"), { recursive: true });
+      writeFileSync(join(p.root, "node_modules", "tsx", "package.json"), "{}");
+      expect([name, p.run("check").stdout.trim()]).toEqual([name, "self check"]);
+    }
+  });
+
   it("dna 자리에 의존성이 있으면 받은 꾸러미(NEURON_PACKAGE_DIR)·고정한 판(NEURON_VERSION)보다 자리의 코드가 먼저고, 의존성이 없으면 받은 꾸러미로 띄운다(전화 대화 6b030d757eaf28ccc22b 차례 21)", () => {
     const p = place("0.200.0");
     writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: NEURON_PACKAGE, version: "0.1.0" }));

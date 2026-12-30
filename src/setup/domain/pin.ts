@@ -50,8 +50,11 @@ export const LAUNCH_BEFORE: readonly { readonly version: string; readonly name: 
 export const LAUNCH_BIN_BEFORE: readonly { readonly version: string; readonly name: string }[] = FORMER_PRODUCT ? [{ version: "0.437.0", name: FORMER_PRODUCT }] : [];
 /** 받은 꾸러미 안의 명령 입구: `bin/<제품>.mjs`. 실행기는 꾸러미 폴더(NEURON_PACKAGE_DIR)에 있는 첫 것을 띄운다 */
 export const BIN_FILES: readonly string[] = [`bin/${PRODUCT}.mjs`];
-/** 깔린 neuron 꾸러미 자리로 받는 이름(node_modules 이름·받은 꾸러미 폴더의 package.json name): 틀 자신의 이름(소스 폴더), 받는 이름, 제품 이름(받는 이름을 떼기 전 판) */
-export const INSTALLED_NAMES: readonly string[] = [...new Set([NEURON_PACKAGE, LAUNCH_PACKAGE, ...(PRODUCT_PACKAGE ? [PRODUCT_PACKAGE] : [])])];
+/**
+ * 깔린 neuron 꾸러미 자리로 받는 이름(node_modules 이름·받은 꾸러미 폴더의 package.json name): 틀 자신의 이름(소스 폴더), 받는 이름, 제품 꾸러미 이름(받는 이름을 떼기 전 판).
+ * 범위 없는 제품 이름은 소스 폴더의 다음 이름이다: 깔린 실행기가 먼저 받아 두어야 그 이름으로 바꾼 일터도 자리의 코드로 돈다(조정 대화 6cd37f173d0708d046e1 차례 183)
+ */
+export const INSTALLED_NAMES: readonly string[] = [...new Set([NEURON_PACKAGE, PRODUCT, LAUNCH_PACKAGE, ...(PRODUCT_PACKAGE ? [PRODUCT_PACKAGE] : [])])];
 /** 세션 생성기가 neuron 판을 고정할 때 주는 환경 변수(정확한 판 X.Y.Z). 없으면 최신 판 */
 export const VERSION_ENV = "NEURON_VERSION";
 /**
