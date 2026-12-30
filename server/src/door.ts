@@ -75,6 +75,10 @@ const INVITE_COLS = "id, who, role, by, created_at, expires_at, used_at, revoked
 type Blocked = { ok: false; blocked: true; reason: string };
 /** 에이전트 열쇠 하나(원문 없음): 언제 냈나·끊었나 */
 export type AgentKey = { id: string; who: string; createdAt: string; revokedAt: string | null };
+/** 끊은 문 열쇠: 구성원이 아니라 문서 하나에 매인다 */
+export type DoorKey = { id: string; door: string; createdAt: string; revokedAt: string };
+/** 조직의 서비스 열쇠로 부른 것인가: 문 열쇠의 등록과 끊기가 같은 판정을 쓴다 */
+const orgService = (c: Caller): boolean => c.who === undefined && c.scope === undefined && c.number === undefined && c.door === undefined;
 const keyOut = (r: { id: string; who: string; created_at: Date | string; revoked_at: Date | string | null }): AgentKey => ({ id: r.id, who: r.who, createdAt: iso(r.created_at), revokedAt: r.revoked_at ? iso(r.revoked_at) : null });
 /** 받지 못한 초대의 까닭(상태마다) */
 const NOT_OPEN: Record<Exclude<InviteState, "open">, string> = { used: "이미 받은 초대예요", revoked: "거둔 초대예요", expired: "기한이 지난 초대예요: 초대한 사람에게 새 초대를 부탁해요" };
@@ -671,7 +675,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      * @intent principle:code.server-judges@1 principle:data.fail-loudly@1
      */
     async doorKey(c: Caller, id: string, door: string, keyHash: string): Promise<{ ok: true; key: { id: string; door: string } } | Blocked> {
-      if (c.who !== undefined || c.scope !== undefined || c.number !== undefined || c.door !== undefined) return { ok: false, blocked: true, reason: "문 열쇠는 조직의 서비스 열쇠로만 등록해요" };
+      if (!orgService(c)) return { ok: false, blocked: true, reason: "문 열쇠는 조직의 서비스 열쇠로만 등록해요" };
       if (!ID.test(id) || !ID.test(door)) return { ok: false, blocked: true, reason: "열쇠 id·문서 id 모양이 아니에요" };
       if (!/^[0-9a-f]{64}$/.test(keyHash)) return { ok: false, blocked: true, reason: "keyHash는 열쇠 값의 sha256(소문자 hex 64자)이에요" };
       return asOrg(c.org, async (s) => {
@@ -772,13 +776,23 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         return { ok: true, keys: rows.map(keyOut) } as const;
       });
     },
-    /** 에이전트 열쇠 끊기: 내가 줄 수 있는 역할의 에이전트 것만, 끊은 때를 사실로 적는다(끊은 열쇠는 곧바로 막힌다) */
-    async revokeKey(c: Caller, id: string): Promise<{ ok: true; key: AgentKey } | Blocked> {
+    /**
+     * 열쇠 끊기: 에이전트 열쇠는 내가 줄 수 있는 역할의 것만, 문 열쇠는 등록과 같이 조직의 서비스 열쇠로만.
+     * 끊은 때를 사실로 적는다(끊은 열쇠는 곧바로 막힌다)
+     */
+    async revokeKey(c: Caller, id: string): Promise<{ ok: true; key: AgentKey | DoorKey } | Blocked> {
       return asOrg(c.org, async (s) => {
         const may = await mayGive(s, c);
         if (!may.length) return { ok: false, blocked: true, reason: "에이전트 열쇠는 조직의 주인·관리만 끊어요" } as const;
-        const [k] = await s.query<{ who: string | null; kind: string | null; revoked_at: Date | string | null }>(
-          "select k.who, m.kind, k.revoked_at from keys k left join members m on m.org_id = k.org_id and m.who = k.who where k.org_id = $1 and k.id = $2 for update of k", [c.org, id]);
+        const [k] = await s.query<{ who: string | null; door: string | null; kind: string | null; revoked_at: Date | string | null }>(
+          "select k.who, k.door, m.kind, k.revoked_at from keys k left join members m on m.org_id = k.org_id and m.who = k.who where k.org_id = $1 and k.id = $2 for update of k", [c.org, id]);
+        if (k?.door) {
+          if (!orgService(c)) return { ok: false, blocked: true, reason: "문 열쇠는 조직의 서비스 열쇠로만 끊어요" } as const;
+          if (k.revoked_at) return { ok: false, blocked: true, reason: "이미 끊은 열쇠예요" } as const;
+          const [r] = await s.query<{ id: string; door: string; created_at: Date | string; revoked_at: Date | string }>(
+            "update keys set revoked_at = clock_timestamp() where org_id = $1 and id = $2 returning id, door, created_at, revoked_at", [c.org, id]);
+          return { ok: true, key: { id: r!.id, door: r!.door, createdAt: iso(r!.created_at), revokedAt: iso(r!.revoked_at) } } as const;
+        }
         if (!k || k.kind !== "agent" || !k.who) return { ok: false, blocked: true, reason: `없는 에이전트 열쇠예요: ${id}` } as const;
         const role = await roleOf(s, c.org, k.who);
         if (!role || !may.includes(role)) return { ok: false, blocked: true, reason: `이 계정은 ${may.join("·")} 역할의 에이전트 열쇠만 끊어요` } as const;

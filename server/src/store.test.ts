@@ -193,6 +193,18 @@ it("문 열쇠는 원천 요청 길에서 그 문서와 바로 아래 행만 읽
   expect((await d.getItem(c, OTHER))).toMatchObject({ ok: true, item: { line: "남의 것" } });
   // 다른 길은 부르지 못한다
   expect((await fetch(`${base}/v1/items`, { headers: { authorization: `Bearer ${raw}` } })).status).toBe(403);
+
+  // 끊기도 서비스 열쇠만: 끊으면 그 값은 곧바로 막히고, 두 번 끊지 않는다
+  expect((await d.revokeKey({ org, who: "npc" }, "hub-fb")).ok).toBe(false);
+  expect((await d.revokeKey({ org, door: FB }, "hub-fb")).ok).toBe(false);
+  const read = () => fetch(`${base}/v1/store`, { method: "POST", headers: { authorization: `Bearer ${raw}`, "content-type": "application/json" }, body: JSON.stringify({ call: { op: "doc", ref: FB } }) });
+  expect((await read()).status).toBe(200);
+  const cut = () => fetch(`${base}/v1/keys/hub-fb`, { method: "DELETE", headers: { authorization: `Bearer ${key}` } });
+  const first = await cut();
+  expect(first.status).toBe(200);
+  expect(await first.json()).toMatchObject({ ok: true, key: { id: "hub-fb", door: FB, revokedAt: expect.any(String) } });
+  expect((await read()).status).toBe(401);
+  expect((await cut()).status).toBe(409);
 });
 
 it("새 행을 받지 않는 문서(open closed)는 더하기와 옮겨 오기를 누구에게나 막고, 읽기와 있던 행 고치기는 그대로다", async () => {
