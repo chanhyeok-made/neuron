@@ -208,6 +208,18 @@ describe("미리 받기는 정한 키로만", () => {
     } finally { p.close(); }
   }, 120_000);
 
+  // 자리는 일터를 옛 커밋으로 되살리는데 neuron은 최신 판이다: 세션에 내지 않는 모듈의 옛 선언이 세션을 막으면 main을 고쳐도 풀리지 않는다(전화 대화 d6c9ad26d4d62bff983c 차례 1)
+  it("걷은 사본 이름(dna-tools/feedback)이 적힌 옛 선언으로도 지시 글을 세우고 0으로 끝난다", async () => {
+    const p = await place((_k, url) => ok(url));
+    try {
+      const file = join(p.repo, "neuron.config.ts");
+      writeFileSync(file, readFileSync(file, "utf8").replace('project: { name: "demo" },', 'project: { name: "demo" }, copy: { dir: "lib/copied", paths: ["dna-tools/feedback"] },'));
+      expect(readFileSync(file, "utf8")).toContain("dna-tools/feedback");
+      expect(await p.run({ project: "demo" })).toBe(0);
+      expect(readFileSync(join(p.repo, "CLAUDE.local.md"), "utf8")).toContain("데모 규칙이에요.");
+    } finally { p.close(); }
+  }, 120_000);
+
   // 자리가 일터를 그대로 이어 받으라고 하면(keepInstructions) 원천이 바뀌어도 지시 글의 내용·stat을 그대로 둔다(전화 대화 0c15825ed44c7c5593cc 차례 6)
   it("keepInstructions가 있으면 원천이 바뀌어도 지시 글을 그대로 두고, 없으면 새로 쓴다", async () => {
     let rule = "처음 규칙이에요.";

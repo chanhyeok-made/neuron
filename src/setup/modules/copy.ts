@@ -5,13 +5,14 @@
  * @intent principle:meta.one-source@3 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
 import { COPY_LIST, copyDirs, copyFiles, copyListOf, copyProblems, listedCopies } from "../domain/copy";
-import type { NeuronModule, Need } from "../domain/module";
+import type { CommitModule, Need } from "../domain/module";
 import { PRODUCT } from "../../contracts/neuron-package";
 
 const dirOf = (d: string) => d.replace(/\/+$/, "");
 
-export const copyModule: NeuronModule = {
+export const copyModule: CommitModule = {
   id: "copy",
+  session: false,
   enabled: (c) => !!c.copy,
   problems: (c) => copyProblems(c.copy!),
   wants: (c) => ({ bundledDirs: [...new Set(c.copy!.paths.flatMap(copyDirs))], files: [`${dirOf(c.copy!.dir)}/${COPY_LIST}`], dirs: [dirOf(c.copy!.dir)] }),

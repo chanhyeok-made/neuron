@@ -16,7 +16,7 @@ import { type ExecutionBinding, type Facts, productSpaceOf, type ReadCause, unre
 import { keyScopeSay } from "../domain/key-shape";
 import type { Section } from "../domain/setup";
 import { type NeuronModule, type Need, needFindings } from "../domain/module";
-import { MODULES } from "../modules";
+import { MODULES, SESSION_MODULES } from "../modules";
 import { workToolOf } from "../modules/worklog";
 import type { Ports } from "../ports";
 import { gatherFacts, warmFacts } from "./facts";
@@ -199,8 +199,8 @@ const noteModule = (section: Section): NeuronModule => ({ id: "neuron-dropped", 
  * neuron install-hooks가 일터의 입구 파일을 실행하지 않고 같은 글을 일터 밖에서 돌리려고 쓴다
  */
 export async function sessionFileTexts(c: NeuronConfig, p: Ports, paths: readonly string[], harness?: Harness, tools: readonly ToolSpec[] = [], hookSuppliers?: HookSuppliers): Promise<Record<string, string | null>> {
-  const facts = { ...(await gatherFacts(c, p, MODULES, tools, "session")), ...(harness ? { harness } : {}), hookSuppliers };
-  const edits = compose(c, facts).edits;
+  const facts = { ...(await gatherFacts(c, p, SESSION_MODULES, tools, "session")), ...(harness ? { harness } : {}), hookSuppliers };
+  const edits = compose(c, facts, SESSION_MODULES).edits;
   return Object.fromEntries(paths.map((path) => {
     const e = edits.find((x) => x.path === path && !x.remove);
     return [path, e ? e.next(p.files.read(path)) : null];
@@ -212,7 +212,7 @@ export async function sessionFileText(c: NeuronConfig, p: Ports, path: string, h
 }
 
 /** 세우기 전에 원천 문서에 기대지 않는 바깥 받기를 미리 띄운다(prepare와 같은 모듈·같은 몫, facts warmFacts) */
-export const warmPrepare = (c: NeuronConfig, p: Ports): void => warmFacts(c, p, MODULES, "session");
+export const warmPrepare = (c: NeuronConfig, p: Ports): void => warmFacts(c, p, SESSION_MODULES, "session");
 
 /**
  * sealedInstructions: 세운 지시 글을 자리(가두기 밖의 준비)가 세우고 세션 안에서는 쓰기를 막는다(install-hooks --json의 sealed, 전화 대화 0c15825ed44c7c5593cc 차례 1).
@@ -222,15 +222,15 @@ export const warmPrepare = (c: NeuronConfig, p: Ports): void => warmFacts(c, p, 
  */
 export async function prepareProject(c: NeuronConfig, p: Ports, session: { project?: string; bad?: string; harness?: Harness; unread?: boolean; above?: string; hookSuppliers?: HookSuppliers; hookExecution?: ExecutionBinding; contextOnly?: boolean; toolHookItems?: Facts["toolHookItems"]; sealedInstructions?: boolean; confined?: boolean; keepPlace?: boolean; hide?: (paths: readonly string[]) => Promise<void> }, tools: readonly ToolSpec[] = []): Promise<PrepareResult> {
   if (session.bad) return { problems: [session.bad], changes: [] };
-  const problems = problemsOf(c, tools);
+  const problems = problemsOf(c, tools, SESSION_MODULES);
   if (problems.length) return { problems, changes: [] };
   // 세션이 고른 하네스의 자리만 세운다(하네스는 작업 환경이 고른다, 저장소·선언은 모른다)
-  const facts = { ...(await gatherFacts(c, p, MODULES, tools, "session")), ...(session.harness ? { harness: session.harness } : {}), ...(session.above ? { above: session.above } : {}), hookSuppliers: session.hookSuppliers, hookExecution: session.hookExecution, ...(session.toolHookItems ? { toolHookItems: session.toolHookItems } : {}) };
+  const facts = { ...(await gatherFacts(c, p, SESSION_MODULES, tools, "session")), ...(session.harness ? { harness: session.harness } : {}), ...(session.above ? { above: session.above } : {}), hookSuppliers: session.hookSuppliers, hookExecution: session.hookExecution, ...(session.toolHookItems ? { toolHookItems: session.toolHookItems } : {}) };
   if (session.project && session.project !== c.project.name) {
     // 맥락(지시 글·경로 규칙·의도 사본)만 걷는다. 지킴 장치(입구·훅)는 둔다: 이 자리 입구가 남의 세션의 고치기를 막는다(걷으면 자리가 지킴 없이 열린다, 2026-11-09 Mac Codex 시험)
     // 세션 폴더에 둔 칸(자리 밖)은 걷지 않는다: 세션 프로젝트의 자리도 같은 글이면 같은 파일을 부른다
     const sealed = new Set(session.sealedInstructions ? instructionFilesOf(c, undefined, facts.harness) : []);
-    const paths = [...new Set(compose(c, facts).edits.filter((e) => e.at === "session" && e.serves === "context" && !outsidePlace(e.path) && !sealed.has(e.path)).map((e) => e.path))].filter((path) => p.files.read(path) !== null);
+    const paths = [...new Set(compose(c, facts, SESSION_MODULES).edits.filter((e) => e.at === "session" && e.serves === "context" && !outsidePlace(e.path) && !sealed.has(e.path)).map((e) => e.path))].filter((path) => p.files.read(path) !== null);
     // keepPlace: 걷지 않고 걷을 것을 held로만 알린다
     if (session.keepPlace) return { problems: [], changes: [], ...(paths.length ? { held: paths } : {}), skipped: `이 세션의 프로젝트는 ${session.project}예요(이 자리는 ${c.project.name})` };
     for (const path of paths) p.files.remove(path);
@@ -244,12 +244,12 @@ export async function prepareProject(c: NeuronConfig, p: Ports, session: { proje
   // 걷는 것은 그 문서를 원한 모듈의 몫뿐이다(principle:code.contain-failure): 제보함 하나가 404라고 규칙 전부가 꺼지지 않게.
   // 네트워크 실패만 지난번 세운 지시 글을 두고 그렇다고 알린다. 지난 글이 없으면 키 실패와 같다
   // 세울 때 만드는 지시 파일만(사람이 커밋한 CLAUDE.md·AGENTS.md는 건드리지 않는다)
-  const sessionPaths = new Set(compose(c, facts).edits.filter(inScope("session")).map((e) => e.path));
+  const sessionPaths = new Set(compose(c, facts, SESSION_MODULES).edits.filter(inScope("session")).map((e) => e.path));
   const instructions = instructionFilesOf(c, undefined, facts.harness).filter((path) => sessionPaths.has(path));
   const noOld = failed.length > 0 && instructions.some((path) => p.files.read(path) === null);
   // 다시 지을 때는 지난 글을 쓰지 않으니, 네트워크로 못 읽은 문서도 그 모듈째 뺀다(꾸러미 사본이 대신하는 spare는 빼지 않는다)
   const rebuild = unread.length > 0 || noOld;
-  const dropped = rebuild ? modulesWanting(c, Object.keys(facts.docErrors ?? {}).filter((id) => !facts.spare?.includes(id))) : [];
+  const dropped = rebuild ? modulesWanting(c, Object.keys(facts.docErrors ?? {}).filter((id) => !facts.spare?.includes(id)), SESSION_MODULES) : [];
   // 키 없이 도는 원천(keyEnv 없음)은 고칠 키가 없다: 원천 자리가 이 기기에서 읽히나를 본다
   const keyless = !!c.intent && !c.intent.source.keyEnv;
   const fix = unread.length ? (keyless ? `원천 자리(${c.intent!.source.origin})가 이 기기에 있고 읽히나 봐요(다른 권한으로 읽지 않아요).` : "원천 키를 고쳐요(다른 권한으로 읽지 않아요).") : "원천이 다시 닿으면 다시 세워요(지난번 세운 지시 글이 없어 지난 글로 견디지 못해요).";
@@ -258,7 +258,7 @@ export async function prepareProject(c: NeuronConfig, p: Ports, session: { proje
   const keyEnv = c.intent?.source.keyEnv;
   const scope = unread.length && keyEnv && facts.keyViews?.[keyEnv] ? keyScopeSay(keyEnv, facts.keyViews[keyEnv], productSpaceOf(c.intent, facts)) : undefined;
   const why = !rebuild ? "" : unread.length ? (keyless ? `원천 자리(${c.intent!.source.origin})를 읽지 못해 ${lost}열렸어요: ${fix} ${unread.join("; ")}` : `원천 키가 없거나 막혀 ${lost}열렸어요: ${scope ? `${scope.lead} ` : ""}${fix} ${unread.join("; ")}.${scope?.tail ? ` ${scope.tail}` : ""}`) : `원천을 못 읽었고 지난번 세운 지시 글도 없어 ${lost}열렸어요: ${failed.join("; ")}`;
-  const modules = rebuild ? [noteModule(droppedSection(dropped, `${fix} ${(unread.length ? unread : failed).join("; ")}`)), ...MODULES.filter((m) => !dropped.includes(m))] : MODULES;
+  const modules = rebuild ? [noteModule(droppedSection(dropped, `${fix} ${(unread.length ? unread : failed).join("; ")}`)), ...SESSION_MODULES.filter((m) => !dropped.includes(m))] : SESSION_MODULES;
   const plan = planOf(c, p, facts, "session", modules);
   const edits = session.hookExecution || session.contextOnly ? compose(c, facts, modules).edits : [];
   const contexts = new Set(edits.filter((e) => e.at === "session" && e.serves === "context").map((e) => e.path));

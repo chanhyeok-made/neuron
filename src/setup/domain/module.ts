@@ -35,7 +35,7 @@ export type Contribution = {
   needs?: Need[];
 };
 
-export interface NeuronModule {
+interface ModuleBase {
   id: string;
   /** 선언에 이 모듈이 켜져 있나 */
   enabled(c: NeuronConfig): boolean;
@@ -44,7 +44,6 @@ export interface NeuronModule {
   wants?(c: NeuronConfig): Wants;
   /** 이 기능이 장소(클라우드 환경·기기·CI)에 바라는 것(선언에서만 계산한다). CI 장소의 비밀은 CI 단계가 check에 넘긴다 */
   requires?(c: NeuronConfig): Requirement[];
-  contribute(c: NeuronConfig, f: Facts): Contribution;
   /** 이 모듈이 제대로 도는지 보는 스스로 시험 칸(neuron selftest). 무엇을 볼지만 말하고 띄우는 법은 모른다 */
   checks?(c: NeuronConfig): Check[];
   /**
@@ -53,3 +52,22 @@ export interface NeuronModule {
    */
   pin?(c: NeuronConfig, f: Facts): Facts;
 }
+
+/** 세션을 세울 때(prepare)도 부르는 모듈 */
+interface SessionModule extends ModuleBase {
+  session?: undefined;
+  contribute(c: NeuronConfig, f: Facts): Contribution;
+}
+
+/**
+ * 세션에 내는 것이 없는 모듈(커밋하는 파일·할 것·바라는 것만): prepare는 이 모듈을 부르지 않는다. 그 칸이 틀린 선언도 세션은 서고, 틀린 것은 apply·check가 막는다.
+ * 세션에 내는 것(지시 글·훅, 세울 때 만드는 파일)이 없음은 contribute의 타입이 지킨다.
+ * 2026-12-30: 옛 커밋으로 되살린 일터의 선언에 걷은 사본 이름이 있어, 사본과 상관없는 세션이 일곱 번 뜨지 못했다(대화 d6c9ad26d4d62bff983c 차례 1)
+ * @intent principle:code.contain-failure@1
+ */
+export interface CommitModule extends ModuleBase {
+  session: false;
+  contribute(c: NeuronConfig, f: Facts): { setup?: undefined; edits?: (FileEdit & { at?: undefined })[]; needs?: Need[] };
+}
+
+export type NeuronModule = SessionModule | CommitModule;

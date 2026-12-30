@@ -722,6 +722,13 @@ describe("세우기(prepare): 지시 글은 커밋하지 않고 세울 때 원�
       expect([fs.all[AGENTS_OVERRIDE]!.includes("사실만 저장한다"), fs.all[AGENTS_OVERRIDE]!.includes("빠진 몫")]).toEqual([true, false]);
     });
   });
+  // 세션 준비(prepare)는 이 선언을 보지 않는다(src/prepare.cli.test.ts): 커밋되는 쪽은 그대로 막아야 걷은 이름을 저장소가 고친다
+  it("걷은 사본 이름이 적힌 선언은 plan·check가 막는다", async () => {
+    const old = defineConfig({ ...config, copy: { dir: "lib/copied", paths: ["dna-tools/feedback"] } });
+    const at = ports(memory(), docs(1));
+    expect((await planProject(old, at)).problems.join()).toContain("모르는 경로가 있어요: dna-tools/feedback");
+    expect((await checkProject(old, at)).problems.join()).toContain("모르는 경로가 있어요: dna-tools/feedback");
+  });
   it("check도 같은 문: 키 실패(모르는 까닭 포함)면 원천을 못 읽은 것으로 실패하고, 네트워크 실패면 알리기만 한다(2026-11-09 틀린 키 check가 '맞아요'로 끝난 일)", async () => {
     const fs = memory();
     await applyProject(config, ports(fs, docs(1)));
