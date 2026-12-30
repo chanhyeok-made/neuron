@@ -45,12 +45,12 @@ describe("시나리오", () => {
     expect(s.notice).toContain("folder: acme, acme-dna");
   });
 
-  it("3: dna 세션이 acme 파일을 고치려 하면 막고 받은함 요청을 알린다", () => {
+  it("3: dna 세션이 acme 파일을 고치려 하면 막고 그 프로젝트에 맡기라고 알린다", () => {
     const st = startWorkVerdict({ project: "acme-dna", loaded: [] }, "acme-dna");
     if (st.kind !== "ok") throw new Error("시작이 막힘");
     const v = placeVerdict(st.state, "/home/user/acme/apps/web/x.ts", places);
     expect(v.kind).toBe("foreign");
-    if (v.kind === "foreign") expect(v.reason).toContain("acme 받은함");
+    if (v.kind === "foreign") expect(v.reason).toContain("바꿀 일은 acme에 일 자체를 맡겨요");
   });
 
   it("4·12: 자리 없는 일(리서치·빈 폴더)은 작업자와 프로젝트만, 편집은 자리 밖이라 그대로", () => {

@@ -44,8 +44,8 @@ describe("원천의 부분 층", () => {
     expect(f[0]!.fix).toContain("node .neuron/neuron.mjs apply");
   });
 
-  it("필수 부분(규칙·맥락·메모리·작업 기록·제보, 코드가 있으면 스펙)은 없으면 오류, 안내·제품 원칙·허락은 요구하지 않는다(구성도 14df4ee6 8절)", () => {
-    expect(PARTS_LAYER.requires(base).needs.map((n) => [n.part, n.level])).toEqual([["rules", "error"], ["context", "error"], ["spec", "error"], ["memory", "error"], ["worklog", "error"], ["feedback", "error"]]);
+  it("필수 부분(규칙·맥락·메모리·작업 기록, 코드가 있으면 스펙)은 없으면 오류, 제보함·안내·제품 원칙·허락은 요구하지 않는다(구성도 14df4ee6 8절)", () => {
+    expect(PARTS_LAYER.requires(base).needs.map((n) => [n.part, n.level])).toEqual([["rules", "error"], ["context", "error"], ["spec", "error"], ["memory", "error"], ["worklog", "error"]]);
     const noCode = { ...base, intent: { ...base.intent, code: undefined } } as unknown as NeuronConfig;
     expect(PARTS_LAYER.requires(noCode).needs.some((n) => n.part === "spec")).toBe(false);
   });

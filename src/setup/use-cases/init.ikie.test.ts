@@ -110,12 +110,11 @@ describe("dna init + ikie(원천 키가 있을 때)", () => {
     expect(spec!.at).toMatchObject({ title: "스펙 · fresh", parentId: home!.at.id });
     expect(specFields!.at.docId).toBe(spec!.at.id);
     expect((specRelations!.at.fields as IkieFieldInput[]).every((f) => f.type === "relation" && f.target === (f.name === "구체화하는 원칙" || f.name === "따르는 원칙" ? null : spec!.at.id))).toBe(true);
-    const [feedback, boxFields] = ikie.made.slice(13);
-    expect(feedback!.at).toMatchObject({ title: "제보 · fresh", parentId: home!.at.id });
-    expect(boxFields!.at).toMatchObject({ docId: feedback!.at.id });
+    // 제보함은 만들지 않는다(필수 부분이 아니다)
+    expect(ikie.made.some((m) => (m.at as { values?: { 종류?: string } }).values?.종류 === "제보")).toBe(false);
     // 만든 부분은 모두 같은 판정(shapeProblems)을 지난다
-    for (const [part, ref] of [["rules", rules!.at.id], ["context", context!.at.id], ["spec", spec!.at.id], ["feedback", feedback!.at.id]] as const) expect(shapeProblems(PART_SCHEMAS[part], ikie.fieldsOf.get(ref as string)!)).toEqual([]);
-    const [memoryDoc] = ikie.made.slice(15);
+    for (const [part, ref] of [["rules", rules!.at.id], ["context", context!.at.id], ["spec", spec!.at.id]] as const) expect(shapeProblems(PART_SCHEMAS[part], ikie.fieldsOf.get(ref as string)!)).toEqual([]);
+    const [memoryDoc] = ikie.made.slice(13);
     expect(memoryDoc!.at).toMatchObject({ title: "메모리 · fresh", parentId: home!.at.id });
     // 작업 기록도 .dna의 부분 행: 선언 없이 프로젝트 DB만 읽는 자리(저장소 없는 자리)도 작업 문서 자리를 안다(제보 a560102a).
     // ikie에선 칸 없는 그냥 문서(작업 문서의 부모): 칸을 두면 필수 칸이 값 없는 작업 문서를 막는다
@@ -126,7 +125,7 @@ describe("dna init + ikie(원천 키가 있을 때)", () => {
     const changelogDoc = ikie.made.find((m) => m.kind === "doc" && (m.at as { values?: { 종류?: string } }).values?.종류 === "바뀐 기록");
     expect(changelogDoc!.at).toMatchObject({ parentId: home!.at.id, values: { 종류: "바뀐 기록", 이름: "changelog" } });
     expect(shapeProblems(PART_SCHEMAS.changelog, ikie.fieldsOf.get(changelogDoc!.at.id as string)!)).toEqual([]);
-    expect(r.made).toEqual({ calendar: { id: "work-cal", name: "Aikie" }, worklog: { id: worklog!.at.id, name: "작업 기록 · fresh" }, home: home!.at.id, rules: rules!.at.id, context: context!.at.id, spec: spec!.at.id, feedback: feedback!.at.id, memory: memoryDoc!.at.id, changelog: changelogDoc!.at.id, space: { id: space!.at.id, name: "fresh" } });
+    expect(r.made).toEqual({ calendar: { id: "work-cal", name: "Aikie" }, worklog: { id: worklog!.at.id, name: "작업 기록 · fresh" }, home: home!.at.id, rules: rules!.at.id, context: context!.at.id, spec: spec!.at.id, memory: memoryDoc!.at.id, changelog: changelogDoc!.at.id, space: { id: space!.at.id, name: "fresh" } });
     const config = await load(initConfig({ name: "fresh", source: HOME_SOURCE, codeRoots: ["src"], made: r.made }));
     expect(config.intent!.docs).toContainEqual({ topic: RULES_TOPIC, doc: r.made.rules, layer: "rule" });
     expect(config.intent!.docs).toContainEqual({ topic: SPEC_TOPIC, doc: r.made.spec, layer: "spec" });
@@ -136,7 +135,7 @@ describe("dna init + ikie(원천 키가 있을 때)", () => {
     expect(config.intent!.home).toBe(r.made.home);
     expect(config.intent!.space).toBe(r.made.space.id);
     expect(config.worklog).toEqual({ calendar: { name: "Aikie", id: "work-cal" }, docs: { name: "작업 기록 · fresh", id: worklog!.at.id } });
-    expect(config.feedback).toEqual({ inbox: r.made.feedback });
+    expect(config.feedback).toBeUndefined();
     expect(config.session).toEqual({ memory: { doc: r.made.memory } });
   });
   it("키가 공간을 만들 수 있으면 제품 공간을 만들고 문서 틀을 그 공간 맨 위에 둔다(할 일에 붙이지 않는다)", async () => {

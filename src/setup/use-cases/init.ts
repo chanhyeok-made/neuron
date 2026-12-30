@@ -52,14 +52,14 @@ export function newConfigFile(packageJson: string | null): string {
   return type === "module" ? CONFIG_FILE : DECLARATION_FILE_MTS;
 }
 
-/** 원천에 만든 틀: 작업 캘린더, 작업 기록 묶음, 프로젝트 규칙 데이터베이스, 제보 데이터베이스, 프로젝트 메모리, 문서 틀을 둔 제품 공간(키가 만들 수 있을 때) */
-export type SourceMade = { /** 작업 캘린더(할 일 줄을 쓸 때만, WORKLOG_TASKS_DEFAULT) */ calendar?: { id: string; name: string }; worklog: { id: string; name: string }; home: string; rules: string; context: string; spec: string; feedback: string; memory: string; /** 의도 바뀐 기록: intent add|edit가 쓰는 곳(없으면 새 프로젝트가 의도를 하나도 넣지 못한다) */ changelog: string; space: { id: string; name: string } };
+/** 원천에 만든 틀: 작업 캘린더, 작업 기록 묶음, 프로젝트 규칙 데이터베이스, 프로젝트 메모리, 문서 틀을 둔 제품 공간(키가 만들 수 있을 때) */
+export type SourceMade = { /** 작업 캘린더(할 일 줄을 쓸 때만, WORKLOG_TASKS_DEFAULT) */ calendar?: { id: string; name: string }; worklog: { id: string; name: string }; home: string; rules: string; context: string; spec: string; memory: string; /** 의도 바뀐 기록: intent add|edit가 쓰는 곳(없으면 새 프로젝트가 의도를 하나도 넣지 못한다) */ changelog: string; space: { id: string; name: string } };
 /** 원천에서 neuron이 읽고 쓰는 문서를 모은 자리의 이름(저장소의 .claude/처럼): intent.home */
 export const HOME_TITLE = ".dna";
 /** .dna 아래 문서 이름: "층 · 저장소"(층이 이름 앞에 보여 사람이 한눈에 가른다) */
 export const homeTitle = (layer: string, name: string) => `${layer} · ${name}`;
 /** .dna의 글: 저장소가 있든 없든 맞는 말로(선언 파일·apply는 저장소 있는 자리의 길일 뿐, 2026-11-10 인프라 주인) */
-export const HOME_BODY = (name: string) => `${name} 프로젝트가 ${PRODUCT}으로 읽고 쓰는 원천이에요. 프로젝트 목록의 행이 이 자리를 가리키고, 이 아래 부분(프로젝트 규칙·스펙·맥락·제보·메모리)을 ${PRODUCT}이 자리를 세울 때(저장소 없는 자리는 \`${NEURON_CLI} prepare\`, 저장소는 \`${NEURON_CLI} apply\`) 지시 글과 의도 사본에 실어요. 작업 문서 같은 그냥 문서는 여기 두지 않아요. 문서 이름은 "층 · 주제"(규칙·스펙·맥락·안내·허락·제보·메모리)로 써서 무엇인지 이름에서 보이게 해요.`;
+export const HOME_BODY = (name: string) => `${name} 프로젝트가 ${PRODUCT}으로 읽고 쓰는 원천이에요. 프로젝트 목록의 행이 이 자리를 가리키고, 이 아래 부분(프로젝트 규칙·스펙·맥락·메모리)을 ${PRODUCT}이 자리를 세울 때(저장소 없는 자리는 \`${NEURON_CLI} prepare\`, 저장소는 \`${NEURON_CLI} apply\`) 지시 글과 의도 사본에 실어요. 작업 문서 같은 그냥 문서는 여기 두지 않아요. 문서 이름은 "층 · 주제"(규칙·스펙·맥락·안내·허락·제보·메모리)로 써서 무엇인지 이름에서 보이게 해요.`;
 /** 프로젝트 메모리 문서(.dna 아래 "메모리 · <이름>"): init과 session init이 같은 모양으로 만든다 */
 /** 선언의 세션 잇기 줄(init과 session init이 같은 글) */
 export const sessionDecl = (memory: string) =>
@@ -75,7 +75,7 @@ export function withSession(config: string, memory: string): string | null {
   const before = config.slice(0, end).replace(/\s*$/, "");
   return `${before}${before.endsWith(",") || before.endsWith("{") ? "" : ","}\n${sessionDecl(memory).replace(/\n$/, "")}${config.slice(end)}`;
 }
-/** 선언의 제보함 줄(init과 feedback init이 같은 글) */
+/** 선언의 제보함 줄(feedback init이 쓴다) */
 export const feedbackDecl = (inbox: string) => `  // 이 서비스에 들어온 제보(고객·에이전트)를 받는 원천의 제보 데이터베이스\n  feedback: { inbox: ${JSON.stringify(inbox)} },\n`;
 /**
  * 이미 neuron을 쓰는 저장소의 선언에 제보함을 더한다(순수): withSession과 같다. 새 판의 빚·다시 볼 것이 이 제보함에 쌓인다
@@ -152,7 +152,7 @@ ${docs}${f.made ? `\n      // 이 저장소의 프로젝트 규칙(원천 데이
     // @intent 표시를 찾는 코드 폴더(init이 흔한 이름 가운데 있는 것을 골랐고, 하나도 없으면 src)와 시험 파일 꼴
     code: { roots: ${JSON.stringify(f.codeRoots).replace(/,/g, ", ")}, test: "\\\\.test\\\\.(ts|tsx|js)$" },
   },${f.made ? `\n  worklog: {\n${f.made.calendar ? `    calendar: { name: ${JSON.stringify(f.made.calendar.name)}, id: ${JSON.stringify(f.made.calendar.id)} },\n` : "    // 할 일 줄은 두지 않아요. 한 일을 어디에 남기나(작업 문서, 원천에 그 도구가 없으면 PR 본문)는 지시 글의 '작업 기록' 절이 말해요\n    tasks: false,\n"}    docs: { name: ${JSON.stringify(f.made.worklog.name)}, id: ${JSON.stringify(f.made.worklog.id)} },\n  },` : ""}
-${f.made ? `${feedbackDecl(f.made.feedback)}${sessionDecl(f.made.memory)}` : ""}${org.metrics ? "  metrics: {},\n" : "  // 재기(metrics)는 켜지 않았어요: 조직 값에 metrics(보낼 곳)가 없어요\n"}});
+${f.made ? `${sessionDecl(f.made.memory)}` : ""}${org.metrics ? "  metrics: {},\n" : "  // 재기(metrics)는 켜지 않았어요: 조직 값에 metrics(보낼 곳)가 없어요\n"}});
 `;
 }
 
@@ -229,7 +229,7 @@ export const enablePart = (source: SourceStore, part: PartId, name: string, topi
 
 /**
  * 쓰임새: 접근 키 하나로 원천에 처음 틀을 만든다. 키가 할 일·문서를 쓸 수 있는 캘린더(하나여야 한다, 여럿이면 고르지 않고 실패)를 작업 캘린더로 적고,
- * 키의 제품 공간(이미 만든 공간이 있으면 그것, 없으면 새로) 맨 위에 문서 "<이름>"과 .dna를 두어 작업 기록 묶음, 프로젝트 규칙 데이터베이스, 제보 데이터베이스, 프로젝트 메모리를 만든다(neuron 저장소와 같은 모양).
+ * 키의 제품 공간(이미 만든 공간이 있으면 그것, 없으면 새로) 맨 위에 문서 "<이름>"과 .dna를 두어 작업 기록 묶음, 프로젝트 규칙 데이터베이스, 프로젝트 메모리를 만든다(neuron 저장소와 같은 모양).
  * 공간을 만들 수 없거나 neuron 제안함에 낼 수 없는 키(공용 키 등)면 아무것도 만들지 않고 실패한다: 개인 문서로 조용히 비켜 가면 제품 공간 없이 세워진다(2026-11-05 한 소비 저장소)
  */
 /** 설정 키가 만드는 프로젝트 키의 이름과 날수 */
@@ -324,8 +324,8 @@ export async function makeProjectHome(p: SourceAdmin, name: string, sourceAt: (h
   // 이어 받은 .dna면 있는 부분을 읽고 빠진 것만 만든다(ensureParts가 여러 번 돌려도 같다)
   const parts = await ensureParts(sourceAt(h.home), name, !resume.home);
   if (!parts.ok) return parts;
-  const { rules, context, spec, feedback, memory, worklog, changelog } = parts.refs as Record<RequiredPart, string>;
-  return { ok: true, made: { ...(h.calendar ? { calendar: h.calendar } : {}), worklog: { id: worklog, name: `작업 기록 · ${name}` }, home: h.home, rules, context, spec, feedback, memory, changelog, space: h.space } };
+  const { rules, context, spec, memory, worklog, changelog } = parts.refs as Record<RequiredPart, string>;
+  return { ok: true, made: { ...(h.calendar ? { calendar: h.calendar } : {}), worklog: { id: worklog, name: `작업 기록 · ${name}` }, home: h.home, rules, context, spec, memory, changelog, space: h.space } };
 }
 
 /**
@@ -371,11 +371,11 @@ export async function makeHome(p: SourceAdmin, name: string, minted?: { space: {
 }
 
 /**
- * 원천의 필수 부분(규칙·맥락·스펙·제보·메모리·작업 기록, 구성도 14df4ee6 8절)과 의도 바뀐 기록: 새 프로젝트가 .dna 아래에 처음부터 갖는 것(한 곳).
+ * 원천의 필수 부분(규칙·맥락·스펙·메모리·작업 기록, 구성도 14df4ee6 8절)과 의도 바뀐 기록: 새 프로젝트가 .dna 아래에 처음부터 갖는 것(한 곳).
  * 바뀐 기록은 intent add|edit가 쓰기 전에 요구한다: 만들지 않으면 세운 프로젝트가 의도를 하나도 넣지 못한다(rule:neuron.one-click, review 2026-11-13).
  * 작업 기록도 .dna의 부분이다: 선언 파일에만 적으면 선언 없이 프로젝트 DB만 읽는 자리(저장소 없는 자리)의 지시 글에 작업 문서 자리가 실리지 않는다(제보 a560102a)
  */
-export const REQUIRED_PARTS = ["rules", "context", "spec", "feedback", "memory", "worklog", "changelog"] as const satisfies readonly PartId[];
+export const REQUIRED_PARTS = ["rules", "context", "spec", "memory", "worklog", "changelog"] as const satisfies readonly PartId[];
 export type RequiredPart = (typeof REQUIRED_PARTS)[number];
 
 /**

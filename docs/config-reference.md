@@ -69,7 +69,7 @@ export default defineConfig({
 | `worklog.docs.name` | 그 문서의 이름 |
 | `worklog.docs.id` | 그 문서의 id |
 | `worklog.tasks` | 할 일 줄을 쓰나. 비우면 `WORKLOG_TASKS_DEFAULT`(쓰지 않음)를 따라요 |
-| `feedback` | 이 서비스에 들어온 제보를 받는 함을 켜요 |
+| `feedback` | 이 서비스에 들어온 제보를 받는 함을 켜요. 필수가 아니에요. 조직의 열린 일 도구가 제보를 받으면(조립의 `openWork.feedback`) 새 제보는 여기 들어오지 않고, 남은 옛 제보를 보고 닫는 데만 써요 |
 | `feedback.inbox` | 제보 데이터베이스의 id(`feedback init`이 만들어요) |
 | `copy` | 따로 내는 꾸러미의 경로를, 꾸러미를 받지 않고 neuron이 만든 사본 파일로 둬요(레지스트리 토큰 없이 빌드할 때) |
 | `copy.dir` | 사본을 둘 폴더 |

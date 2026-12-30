@@ -42,7 +42,17 @@ export type InstalledHarnesses = {
 };
 
 /** 열린 일(목표·기다림·인계)을 맡는 도구와 그 지시 글 한 절. 글이 없으면(null) 싣지 않고 할 것으로 알린다 */
-export type OpenWork = { readonly tool: string; readonly guide: { readonly title: string; readonly body: string } | null };
+export type OpenWork = {
+  readonly tool: string;
+  readonly guide: { readonly title: string; readonly body: string } | null;
+  /**
+   * 제보(제품에서 걸린 것)를 이 도구가 받으면 내는 법 한 줄. 있으면 neuron은 새 제보를 받지 않고 이 글로 안내한다: 제보함을 만들거나 요구하지 않고,
+   * 남은 옛 제보함은 보고 닫기만 한다(feedback list·show·set). 없으면(null) 제보는 원천의 제보함에 쌓인다
+   */
+  readonly feedback: string | null;
+};
+/** 새 제보를 원천의 제보함이 받나(열린 일 도구가 받지 않으면) */
+export const inboxTakesReports = (): boolean => assembly().openWork.feedback === null;
 
 export type Assembly = {
   readonly sources: InstalledSources;

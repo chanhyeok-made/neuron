@@ -42,7 +42,7 @@ export const HARNESS_SCRIPTS: readonly HarnessScript[] = [CLAUDE_CODE_SCRIPT, CO
 export const AGENTS: Record<AgentId, AgentAdapter> = { claude, "agents-md": agentsMd, pi, grok, gemini };
 
 /** 열린 일을 맡는 도구는 고르지 않았다: 지어낸 글을 싣지 않는다(글 null이면 지시 글에 싣지 않고 할 것으로 알린다) */
-export const PUBLIC_OPEN_WORK: OpenWork = { tool: "open-work", guide: null };
+export const PUBLIC_OPEN_WORK: OpenWork = { tool: "open-work", guide: null, feedback: null };
 
 export const PUBLIC_ASSEMBLY: Assembly = {
   sources: PUBLIC_SOURCES,

@@ -29,7 +29,7 @@ import { METRIC_SINK } from "./metrics/domain/wire";
 import { METRIC_SCHEMA } from "./metrics/domain/event";
 import { PLACE_MARKER } from "./contracts/place";
 import { HOOK_FILE } from "./setup/domain/hook-dispatch";
-import { assembly, harnessIds, harnessTable } from "./assembly";
+import { assembly, harnessIds, harnessTable, installAssembly } from "./assembly";
 import { ORG } from "./contracts/org";
 import { SESSION_CONFIG_ENV } from "./contracts/session-config";
 import { START_PROOF_ENV, START_PROOF_FORMAT, START_PROOF_MARK, startFailPath, startFailRead, START_OPEN_ENV, startProofFor, startProofRead } from "./contracts/start-proof";
@@ -459,7 +459,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(fire("SessionStart", { source: "startup" }, { NEURON_PROJECT: "demo" })).not.toContain("b 제품 훅");
     // 자리 검사 훅은 남의 자리에서도 돌아 막는다
     const blocked = fire("PreToolUse", { tool_name: "Write", tool_input: { file_path: join(b, "x.ts") } }, { NEURON_PROJECT: "demo" });
-    expect(blocked).toContain("받은함");
+    expect(blocked).toContain("에 일 자체를 맡겨요");
     // 저장소 안에서 연 세션(로컬 PC): a의 입구만 돌아도 고치려는 파일이 든 b 자리를 알아보고 막는다. b는 세운 자리라 기기 자리 목록이 주인을 알고, 요청은 b의 입구로
     expect(spawnSync(process.execPath, [join(b, AGENT_FILE), "hoist"], { env, encoding: "utf8" }).status).toBe(0);
     const inside = spawnSync(process.execPath, [join(a, AGENT_FILE), "place"], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, NEURON_PROJECT: "demo" }, input: JSON.stringify({ session_id: "gate-in", cwd: a, hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: join(b, "src", "x.ts") } }), encoding: "utf8" }).stdout;
@@ -1214,10 +1214,10 @@ process.exit(2);
     // 다른 자리(other)가 먼저 확정한 세션이 이 자리를 고치면 막는다(이번 8d 스레드에서 샌 길)
     writeFileSync(join(r.tmp, "dna-session", "s8b.json"), JSON.stringify({ loaded: ["/elsewhere/other"], project: "other", fixed: true }));
     expect((await blocked("s8b", own))?.decision).toBe("block");
-    // 환경 주입: 다른 프로젝트의 세션이면 이 자리(남의 자리)를 막고 이 자리 주인의 받은함을 알린다. 상대 경로는 훅의 cwd 기준
+    // 환경 주입: 다른 프로젝트의 세션이면 이 자리(남의 자리)를 막고 이 자리 주인에게 맡기라고 알린다. 상대 경로는 훅의 cwd 기준
     const b = await blocked("s8", "src/a.ts", { NEURON_PROJECT: "other" });
     expect(b?.decision).toBe("block");
-    expect(b?.reason).toContain("demo 받은함에 일 자체를 요청해요");
+    expect(b?.reason).toContain("demo에 일 자체를 맡겨요");
     expect(await blocked("s8", own, { NEURON_PROJECT: "demo" })).toBeNull();
     expect(await blocked("s8", "/elsewhere/x.ts", { NEURON_PROJECT: "other" })).toBeNull();
     // use: 세션 id 없이는 실패, 다른 자리 이름은 그 자리의 입구로 부르라고 실패
@@ -1247,7 +1247,7 @@ process.exit(2);
     // 남의 세션이 이 자리를 고치려 하면 막기, 제 세션이면 아무것도 아님: 훅(place)과 같은 판정이다
     const foreign = await judge("place", { moment: "before-edit", root: r.root, session: "j1", cwd: r.root, edits: ["src/a.ts"] }, { NEURON_PROJECT: "other" });
     expect([foreign.code, foreign.out.kind]).toEqual([0, "block"]);
-    expect(foreign.out.reason).toContain("demo 받은함에 일 자체를 요청해요");
+    expect(foreign.out.reason).toContain("demo에 일 자체를 맡겨요");
     const hook = await r.run(["place"], { session_id: "j1", tool_name: "Edit", cwd: r.root, tool_input: { file_path: own } }, { NEURON_PROJECT: "other" });
     expect(JSON.parse(hook.out).reason).toBe(foreign.out.reason);
     expect((await judge("place", { moment: "before-edit", root: r.root, session: "j2", edits: [own] }, { NEURON_PROJECT: "demo" })).out).toEqual({ kind: "none" });
@@ -1319,7 +1319,7 @@ process.exit(2);
     const b = JSON.parse((await edit(other, join(other.root, "src", "a.ts"))).out) as { decision: string; reason: string };
     expect(b.decision).toBe("block");
     expect(b.reason).toContain("이 세션은 demo의 일을 해요");
-    expect(b.reason).toContain("other 받은함");
+    expect(b.reason).toContain("바꿀 일은 other에");
     // 순서가 거꾸로면 거꾸로 막는다(먼저 고친 자리가 정한다)
     const y = (r: typeof dna, file: string) => r.run(["place"], { session_id: "x2", tool_name: "Write", tool_input: { file_path: file } }, shared);
     expect((await y(other, join(other.root, "b.ts"))).out).toBe("");
@@ -1393,6 +1393,24 @@ process.exit(2);
       const via = await kinded.run(ask, null, { NEURON_SESSION: "q2", NEURON_PROJECT: "other", KEY: "mbd_t0k", [originEnv]: local });
       expect([via.code, got[0]?.url, got[0]?.auth, via.out.includes(`${KIND_ORIGIN}/docs/row1`)]).toEqual([0, `/api/v1/docs/${INBOX}/children`, "Bearer mbd_t0k", true]);
     } finally { server.close(); }
+  });
+
+  // @intent principle:data.fail-loudly@1 rule:neuron.abstract-first@1
+  it("열린 일 도구가 제보를 받는 조직: request는 함에 넣지 않고 주인을 찾는 법을 알리며 실패하고, 남의 자리를 막는 글도 그 법을 알린다", async () => {
+    const before = assembly();
+    installAssembly({ ...before, openWork: { ...before.openWork, feedback: "제보는 큐에 내요" } });
+    try {
+      // 함이 선언에 남아 있어도(옛 행) 새 요청은 받지 않는다. 원천 주소(src.test)에 닿으면 까닭이 달라져 드러난다
+      const r = await repoOf(null, {}, { guards: false, feedback: { inbox: "9148730e-fd74-4b9e-9cb5-ba83d6d55969" } });
+      const no = await r.run(["request", "일", "--what", "가", "--why", "나", "--done", "다", "--link", "https://x.test"], null, { NEURON_SESSION: "q1", NEURON_PROJECT: "other", KEY: "k" });
+      expect([no.code, no.out]).toEqual([1, ""]);
+      expect(no.err).toContain("새 작업 요청을 받지 않아요(넣지 않았어요)");
+      expect(no.err).toContain("node .neuron/neuron.mjs owner demo");
+      const b = await r.run(["place"], { session_id: "q1", tool_name: "Edit", tool_input: { file_path: join(r.root, "src", "a.ts") } }, { NEURON_PROJECT: "other" });
+      const reason = (JSON.parse(b.out) as { reason: string }).reason;
+      expect(reason).toContain("node .neuron/neuron.mjs owner demo");
+      expect(reason).not.toContain(" request ");
+    } finally { installAssembly(before); }
   });
 
   // @intent principle:code.side-by-side@1 principle:data.fail-loudly@1

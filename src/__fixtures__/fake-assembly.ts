@@ -49,7 +49,7 @@ export const FAKE_ASSEMBLY: Assembly = {
     },
   },
   harnesses: { probes: [], scripts: [], agents: {} as Assembly["harnesses"]["agents"] },
-  openWork: { tool: "fake-open-work", guide: null },
+  openWork: { tool: "fake-open-work", guide: null, feedback: null },
   keySink: { env: "FAKE_KEY_SINK" },
 };
 

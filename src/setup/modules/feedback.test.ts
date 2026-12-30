@@ -1,5 +1,6 @@
 /** 제보 모듈: 받는 함을 지시 글 한 구간으로 알리고, 함 id 모양만 본다 */
 import { describe, expect, it } from "vitest";
+import { assembly, installAssembly } from "../../assembly";
 import type { NeuronConfig } from "../domain/config";
 import { NEURON_FEEDBACK_INBOX } from "../../contracts/org";
 import { FEEDBACK_COMMAND, feedbackModule } from "./feedback";
@@ -25,6 +26,13 @@ describe("제보 모듈", () => {
     expect(s.body).toContain("--to neuron");
     const own = feedbackModule.contribute({ ...base, feedback: { inbox: NEURON_FEEDBACK_INBOX } }, {} as never).setup!.sections![0]!;
     expect(own.body).not.toContain("--to neuron");
+  });
+  it("열린 일 도구가 제보를 받는 조직이면 함이 있어도 제보 구간을 싣지 않는다(내는 법은 열린 일 구간에 있다)", () => {
+    const before = assembly();
+    installAssembly({ ...before, openWork: { ...before.openWork, feedback: "제보는 큐에 내요" } });
+    try {
+      expect(feedbackModule.contribute({ ...base, feedback: { inbox: INBOX } }, {} as never).setup).toBeUndefined();
+    } finally { installAssembly(before); }
   });
   it("함의 칸을 명세와 견준다: 선택지가 다르면 알리고, 맞으면 조용하다", async () => {
     const { FEEDBACK_SCHEMA } = await import("../../contracts/feedback");

@@ -48,7 +48,6 @@ function neededParts(c: NeuronConfig): PartNeed[] {
     ...(hasCode(c) ? [need("spec", "코드가 있는데 스펙이 없어요: 무엇을 구현했고 무엇을 시험해야 하는지 잴 기준이 없어요", make, "principle:code.declared-implemented")] : []),
     need("memory", "프로젝트 메모리가 없어요: 세션끼리 이을 곳이 없어 다음 세션이 같은 것을 다시 물어요", make, "rule:neuron.source-copy"),
     need("worklog", "작업 기록이 없어요: 부탁마다 무엇을 왜 했는지 남길 곳이 없어 다음 사람과 에이전트가 다시 물어요", make, "rule:neuron.worklog-bundle"),
-    need("feedback", "제보함이 없어요: 새 판의 빚·다시 볼 것·에이전트 제보가 쌓일 곳이 없어요", make, "rule:neuron.source-copy"),
   ];
 }
 

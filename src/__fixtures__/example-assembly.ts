@@ -49,6 +49,7 @@ export const {
 export const EXAMPLE_OPEN_WORK = {
   tool: "open-work",
   guide: { title: "열린 일(open-work)", body: "- 일을 시작하거나 이어 하기 전에 open-work의 `read_me`로 내 열린 일을 읽어요." },
+  feedback: null,
 };
 
 export const EXAMPLE_ASSEMBLY: Assembly = {

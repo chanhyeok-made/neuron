@@ -13,6 +13,7 @@ import type { Need } from "../domain/module";
 import type { NeuronModule } from "../domain/module";
 import { notDatabase, shapeNeeds } from "../domain/source-shape";
 import { NEURON_CLI } from "../../contracts/cli";
+import { inboxTakesReports } from "../../assembly";
 
 
 export const feedbackModule: NeuronModule = {
@@ -34,6 +35,8 @@ export const feedbackModule: NeuronModule = {
     if (shape) needs.push({ by: "feedback", who: "agent", say: shape });
     // 빠진 칸·선택지는 apply가 `dna fields`로 더한다. 나머지 칸 어긋남은 알리기만
     if (d?.fields?.length) needs.push(...shapeNeeds("feedback", `제보함 ${inbox}`, PART_SCHEMAS.feedback, d.fields));
+    // 열린 일 도구가 제보를 받으면 내는 법은 그 도구의 절에 있다: 남은 옛 제보함은 상태를 바꿀 수 있나만 본다
+    if (!inboxTakesReports()) return { needs };
     // 늘 실리는 글엔 내는 법 한 줄만, 처리·창구는 부를 때(`npx neuron feedback`) 준다(meta.progressive, 2026-11-05 한 소비 저장소의 지시 글 상한)
     // 저장소 이름을 적는다: 프로젝트 스레드는 저장소 여럿의 지시 글을 함께 싣는데 "이 서비스"로만 적으면 다른 저장소의 제보함을 제 것으로 읽는다(2026-11-05 한 소비 저장소 세션이 neuron 저장소 제보함을 읽음)
     const body = [
