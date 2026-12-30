@@ -165,7 +165,7 @@ describe("oldHoisted", () => {
 describe("dispatcherOwns: 저장소 훅 하나는 한 길로만 돈다", () => {
   // Claude 세션 하나를 본떠 저장소 B의 SessionStart 훅이 몇 번 도는지 센다. 판이 셋(건너뛰기 없음 ~0.105, 옛 건너뛰기 0.106~0.107, 지금)이고,
   // 사용자 설정은 hoist 차례에 따라 여러 모양이며, 세션은 저장소 위 폴더나 B 안에서 뜬다. 옛 길(글 그대로 옮긴 훅·others·저장소 설정)은 옛 판 코드 그대로 본뜬다
-  const home = mkdtempSync(join(tmpdir(), "dna-owner-")), A = join(home, "w/a"), B = join(home, "w/b"), C = join(home, "w/c"), W = join(home, "w");
+  const home = mkdtempSync(join(tmpdir(), "neuron-owner-")), A = join(home, "w/a"), B = join(home, "w/b"), C = join(home, "w/c"), W = join(home, "w");
   for (const r of [A, B, C]) { mkdirSync(join(r, ".dna"), { recursive: true }); writeFileSync(join(r, ".dna/say.sh"), "echo ran", { mode: 0o755 }); }
   mkdirSync(join(home, ".claude"));
   const run = '"$CLAUDE_PROJECT_DIR"/.dna/say.sh';

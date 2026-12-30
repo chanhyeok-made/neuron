@@ -1,5 +1,5 @@
 /**
- * 검사 바닥 문의 낱말: 두 문(dna floor·dna-floor)이 같은 판정을 쓴다
+ * 검사 바닥 문의 낱말: 두 문(neuron floor·neuron-floor)이 같은 판정을 쓴다
  * @intent principle:data.fail-loudly@1
  */
 import { describe, expect, it } from "vitest";

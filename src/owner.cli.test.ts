@@ -1,5 +1,5 @@
 /**
- * `dna owner`는 어느 폴더에서든 돈다: 선언·원천 키·전화망 없이 입구가 문에 준 사본 뿌리의 제품 표 사본만 읽는다.
+ * `neuron owner`는 어느 폴더에서든 돈다: 선언·원천 키·전화망 없이 입구가 문에 준 사본 뿌리의 제품 표 사본만 읽는다.
  * 전화망이 죽었을 때 자리(listen)가 고칠 주인을 찾는 길이다(2026-11-12, 전화 대화 eb633939)
  * @intent concept:product@2 principle:data.fail-loudly@1
  */
@@ -16,11 +16,11 @@ const NEURON_OWNER = table.products.find((p) => p.name === "dna")!.owner;
 const BIN = fileURLToPath(new URL("./__fixtures__/example-bin.mjs", import.meta.url));
 // 선언 없는 빈 폴더, 열쇠·세션 설정 없는 환경
 const owner = (...args: string[]) => {
-  const cwd = mkdtempSync(join(tmpdir(), "dna-owner-"));
+  const cwd = mkdtempSync(join(tmpdir(), "neuron-owner-"));
   return spawnSync(process.execPath, [BIN, "owner", ...args], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: cwd } });
 };
 
-describe("dna owner (선언 없는 폴더)", () => {
+describe("neuron owner (선언 없는 폴더)", () => {
   it("--json은 이름이 똑같은 제품의 주인 번호를 JSON으로 준다", () => {
     const r = owner("dna", "--json");
     expect(r.status, r.stderr).toBe(0);

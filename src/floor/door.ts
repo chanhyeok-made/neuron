@@ -1,5 +1,5 @@
 /**
- * 검사 바닥의 제 문(dna-floor): neuron을 깔지 않은 저장소에서 부른다. 선언은 저장소 뿌리의 floor.json 하나({ "checks": { … } }, 모양은 contract.ts).
+ * 검사 바닥의 제 문(neuron-floor): neuron을 깔지 않은 저장소에서 부른다. 선언은 저장소 뿌리의 floor.json 하나({ "checks": { … } }, 모양은 contract.ts).
  * neuron을 쓰는 저장소는 같은 틀을 neuron의 문(neuron floor, 선언의 floor)으로 부른다. 문만 다르고 낱말의 뜻(checkFloorArgs)·돌리고 결과를 쓰는 일(floorAt)·틀(runFloor)·포트(floorPortsAt)는 하나다.
  * 선언이 없거나 틀리거나, git 저장소가 아니거나, 모르는 낱말을 받으면 짐작하지 않고 1로 끝난다
  * @intent principle:code.one-implementation@1 principle:data.fail-loudly@1 principle:code.checked-at-boundary@1

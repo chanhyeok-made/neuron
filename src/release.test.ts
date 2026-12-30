@@ -143,7 +143,7 @@ describe("따로 내는 꾸러미", () => {
   });
 
   it("묶은 <제품>-floor는 dna를 깔지 않은 저장소에서 혼자 돈다: floor.json만 두고, 늘면 까닭·근거·대신과 함께 막고, 까닭을 달면 통과한다", () => {
-    const repo = mkdtempSync(join(tmpdir(), "dna-floor-alone-"));
+    const repo = mkdtempSync(join(tmpdir(), "neuron-floor-alone-"));
     const env = { PATH: process.env.PATH ?? "", HOME: repo, GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
     const sh = (cmd: string, ...args: string[]) => spawnSync(cmd, args, { cwd: repo, encoding: "utf8", env });
     const bin = join(out, "floor", "dist", "bin", "ex-floor.mjs");
@@ -195,7 +195,7 @@ describe("따로 내는 꾸러미", () => {
   });
 
   it("묶은 <제품>-owner는 dna를 깔지 않은 폴더에서 혼자 돈다: 묶을 때 실은 그 판의 표로 답하고, 짐작하지 않는다", () => {
-    const dir = mkdtempSync(join(tmpdir(), "dna-owner-alone-"));
+    const dir = mkdtempSync(join(tmpdir(), "neuron-owner-alone-"));
     const bin = join(out, "directory", "dist", "bin", "ex-owner.mjs");
     const run = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH ?? "", HOME: dir } });
     try {

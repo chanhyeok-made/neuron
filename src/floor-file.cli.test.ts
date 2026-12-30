@@ -14,7 +14,7 @@ const made: string[] = [];
 afterEach(() => { for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 const floorIn = (text: string | null, words: readonly string[] = ["floor", "--all"]) => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "dna-floor-file-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "neuron-floor-file-")));
   made.push(dir);
   const git = (...a: string[]) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: dir });
   git("init", "-q", "-b", "main");

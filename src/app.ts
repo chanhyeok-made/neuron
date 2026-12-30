@@ -550,7 +550,7 @@ export const evalModelFor = (spec: string, env: Env, app: string): { kind: "ok";
 export { nodeBootIo } from "./setup/adapters/boot-io";
 export { gzip64 } from "./setup/adapters/gzip";
 
-/** 검사 바닥의 포트: 저장소는 git(기준 판은 CI가 준 PR 기준 가지나 원격 기본 가지와의 갈래), 명령은 저장소 뿌리의 셸, 통과 기록은 git 폴더 안 파일. 잇는 곳은 검사 바닥 안 한 곳(따로 선 문 dna-floor도 같은 것을 부른다) */
+/** 검사 바닥의 포트: 저장소는 git(기준 판은 CI가 준 PR 기준 가지나 원격 기본 가지와의 갈래), 명령은 저장소 뿌리의 셸, 통과 기록은 git 폴더 안 파일. 잇는 곳은 검사 바닥 안 한 곳(따로 선 문 neuron-floor도 같은 것을 부른다) */
 export { floorPortsAt } from "./floor/adapters";
 
 export { executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./setup/adapters/hook-execution";

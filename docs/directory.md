@@ -18,7 +18,7 @@
 | 읽는 곳 | 길 |
 | --- | --- |
 | neuron을 쓰는 저장소 | `node .neuron/neuron.mjs owner <말> [--json]` |
-| neuron을 쓰지 않는 곳(꾸러미 받기) | `npx --no-install dna-owner <말> [--json]`(의존 `<범위>/<제품>-directory`). 묶은 명령에 표가 실려 있어 다른 파일·키 없이 돌아요 |
+| neuron을 쓰지 않는 곳(꾸러미 받기) | `npx --no-install neuron-owner <말> [--json]`(의존 `<범위>/<제품>-directory`). 묶은 명령에 표가 실려 있어 다른 파일·키 없이 돌아요 |
 | neuron을 쓰지 않는 곳(코드에서) | `<범위>/<제품>-directory/directory`의 `parseProductsJson`·`productsOfJson`·`findProducts`·`ownerAnswer` |
 | 파일을 직접 | neuron 저장소 main의 `intents/products.json`을 아래 모양대로 읽어요 |
 
@@ -52,7 +52,7 @@
 
 ## 주인 찾기 답의 모양(형식 1)
 
-`owner <말> --json`과 `dna-owner <말> --json`은 같은 것을 내요.
+`owner <말> --json`과 `neuron-owner <말> --json`은 같은 것을 내요.
 
 ```json
 { "format": 1, "query": "<말>", "products": [
@@ -78,5 +78,5 @@
 ## 따로 선 단위
 
 - `src/directory`는 다른 neuron 폴더를 가져오지 않아요. 층 검사(`src/layers.test.ts`)가 막아요.
-- 묶은 명령과 내보내는 경로가 `src/directory` 밖에 닿지 않는지는 `src/release.test.ts`가 봐요. 빈 폴더에서 `dna-owner`가 도는지도 같은 시험이 봐요.
+- 묶은 명령과 내보내는 경로가 `src/directory` 밖에 닿지 않는지는 `src/release.test.ts`가 봐요. 빈 폴더에서 `neuron-owner`가 도는지도 같은 시험이 봐요.
 - neuron의 다른 층은 `src/directory/index.ts` 한 문으로만 가져와요.

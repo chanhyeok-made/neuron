@@ -12,7 +12,7 @@ import { runFloor } from "../use-cases/floor";
 import { gitFloorPasses, gitFloorRepo } from "./git";
 import { shellFloorRunner } from "./shell";
 
-const top = mkdtempSync(join(tmpdir(), "dna-floor-"));
+const top = mkdtempSync(join(tmpdir(), "neuron-floor-"));
 afterAll(() => rmSync(top, { recursive: true, force: true }));
 const ENV = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", GIT_CONFIG_NOSYSTEM: "1", HOME: top };
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...ENV }, stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -87,7 +87,7 @@ describe("검사 바닥(진짜 git)", () => {
 
   it("통과 기록은 커밋되지 않는 git 폴더 안에 둔다", () => {
     expect(existsSync(join(work, ".git", "neuron-floor-passes.json"))).toBe(true);
-    expect(git(work, "status", "--porcelain")).not.toContain("dna-floor");
+    expect(git(work, "status", "--porcelain")).not.toContain("neuron-floor");
   });
 
   it("PR에서 받은 것이 합침 커밋이면 첫 부모를 기준 판으로 쓴다: 열쇠도 받아 오기도 없이(fetch-depth 2, persist-credentials: false)", async () => {

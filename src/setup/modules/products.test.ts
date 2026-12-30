@@ -27,7 +27,7 @@ describe("제품 표 모듈", () => {
     const text = e.next(null)!;
     expect(text).toContain(`원천 문서 ${TABLE} · 판 4`);
     expect(text).toContain("## 전화망\n- 맡은 것: 글 주고받기\n- 주인: a1\n\n## 지시 글\n- 주인: b2\n- 기대는 제품: 전화망");
-    // 같은 판의 기계 사본은 행 id로 기댐을 잇는다(문지기·dna owner가 읽는다)
+    // 같은 판의 기계 사본은 행 id로 기댐을 잇는다(문지기·neuron owner가 읽는다)
     const json = out.edits![1]!;
     expect(json.path).toBe(PRODUCTS_JSON);
     expect(JSON.parse(json.next(null)).products[1]).toEqual({ id: "지시 글", name: "지시 글", owner: "b2", relies: ["전화망"], projects: [], does: "", resources: "" });

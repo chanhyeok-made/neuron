@@ -100,8 +100,8 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   "evals/ports": { may: ["evals/domain"] },
   "evals/use-cases": { may: ["evals/domain", "evals/ports"] },
   "evals/adapters": { may: ["evals/domain", "evals/ports"] },
-  // 검사 바닥(src/floor, 따로 선 꾸러미 dna-floor): 선언의 모양(contract)과 판정(domain)은 순수, git·셸·통과 기록은 어댑터, 제 문(door·bin)은 floor.json을 읽는다.
-  // neuron의 다른 층(세우기·의도·세션)을 가져오지 않는다: 바깥은 core의 글롭·맡는 길 판정(glob·owns)(꾸러미 표 시험이 dna-floor가 가져오는 파일을 따라가 본다)
+  // 검사 바닥(src/floor, 따로 선 꾸러미 neuron-floor): 선언의 모양(contract)과 판정(domain)은 순수, git·셸·통과 기록은 어댑터, 제 문(door·bin)은 floor.json을 읽는다.
+  // neuron의 다른 층(세우기·의도·세션)을 가져오지 않는다: 바깥은 core의 글롭·맡는 길 판정(glob·owns)(꾸러미 표 시험이 neuron-floor가 가져오는 파일을 따라가 본다)
   "floor/contract": { may: [] },
   "floor/domain": { may: ["floor/domain", "floor/contract", "contracts"] },
   "floor/ports": { may: ["floor/domain"] },
@@ -116,7 +116,7 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   "publish/adapters": { may: ["publish/domain", "publish/ports"], nodeOk: true },
   "publish/door": { may: ["publish/use-cases", "publish/adapters"], nodeOk: true },
   // neuron의 문(cli)도 검사 바닥을 제 문(door)으로만 부른다: 낱말의 뜻·결과 쓰기가 두 문에 하나다
-  // 주인 지도(src/directory, 따로 선 꾸러미 dna-directory): 읽는 계약(contract)은 아무것도 가져오지 않고, 판정(domain)·문(door)은 순수, 입구(bin)만 기계 사본을 묶어 싣는다.
+  // 주인 지도(src/directory, 따로 선 꾸러미 neuron-directory): 읽는 계약(contract)은 아무것도 가져오지 않고, 판정(domain)·문(door)은 순수, 입구(bin)만 기계 사본을 묶어 싣는다.
   // neuron의 다른 층(지시 글 생성기·훅·의도 사본·조직 값)을 가져오지 않는다: neuron 안의 다른 층은 이 단위를 문(index)으로만 가져온다
   "directory/contract": { may: [] },
   "directory/domain": { may: ["directory/contract", "directory/domain"] },
@@ -195,7 +195,7 @@ describe("꾸러미 경계", () => {
     const from = packageOf(f.rel);
     for (const m of f.text.matchAll(/from "(\.[^"]+)"/g)) {
       const rel = relative(SRC, join(SRC, f.rel, "..", m[1]!));
-      // 주인 지도의 기계 사본(src 밖)은 꾸러미 파일이 아니라 dna-owner를 묶을 때 함께 싣는 글이다(층 검사가 입구 bin만 가져오게 막는다)
+      // 주인 지도의 기계 사본(src 밖)은 꾸러미 파일이 아니라 neuron-owner를 묶을 때 함께 싣는 글이다(층 검사가 입구 bin만 가져오게 막는다)
       if (rel === "../intents/products.json") continue;
       const to = packageOf(rel);
       expect(PACKAGE_MAY[from].includes(to), `${f.rel} → ${m[1]}: ${from} 꾸러미는 ${to} 꾸러미를 가져오지 않아요`).toBe(true);

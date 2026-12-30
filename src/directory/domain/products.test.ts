@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { findProducts, ownersJsonOf, productProblems, productsJsonOf, productsOfJson, productsOfRows, renderOwners, renderProductsCopy } from "./products";
 
-const HINT = { none: "주인을 모르면 조정에게 물어요", cli: "dna owner <말>" };
+const HINT = { none: "주인을 모르면 조정에게 물어요", cli: "neuron owner <말>" };
 /** 원천 행(제목·칸 값)으로 표를 짓는다: 행 id는 제목 */
 const table = (...rows: [string, Record<string, string>][]) => productsOfRows(rows.map(([title, values]) => ({ id: title, title, values })));
 
@@ -104,7 +104,7 @@ describe("사본", () => {
       { id: "r1", name: "추적", owner: "c3", relies: [], projects: [], does: "지연 기록", resources: "", expected: "SDK처럼 준다 (가람 2026-11-12)" },
       { id: "r2", name: "감시", owner: "d4", relies: ["r1"], projects: ["운영"], does: "", resources: "" },
     ] } });
-    // 읽는 쪽(dna owner·dna-owner)이 기계 사본에서 되읽으면 같은 제품이다
+    // 읽는 쪽(neuron owner·neuron-owner)이 기계 사본에서 되읽으면 같은 제품이다
     expect(r.ok && productsOfJson(r.json)).toEqual(products);
   });
   it("행 id가 없거나 표가 틀리면 기계 사본을 만들지 않는다", () => {

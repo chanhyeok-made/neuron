@@ -545,7 +545,7 @@ if (words[0] === "feedback" && words[1] === "set" && argv.includes("--to")) {
   process.exit(1);
 }
 // owner: 주인 찾기(어느 폴더에서든). 꾸러미에 실린 주인 지도의 기계 사본(intents/products.json)만 읽어서, 선언·원천·키·전화망을 보지 않고 먼저 답한다.
-// 답은 주인 지도의 문(directory/door.ts ownerAnswer) 하나가 만든다: 따로 선 명령 dna-owner와 같은 함수다.
+// 답은 주인 지도의 문(directory/door.ts ownerAnswer) 하나가 만든다: 따로 선 명령 neuron-owner와 같은 함수다.
 // 전화망이 죽었을 때 자리(listen)가 고칠 주인을 찾는 길이라, 원천을 읽는 아래 세우기보다 앞에 둔다(2026-11-12 전화 대화 eb633939).
 // 답은 writeSync로 다 쓰고 끝낸다(macOS의 파이프는 비동기라 console.log 뒤 exit는 긴 답을 자를 수 있다)
 if (words[0] === "owner") {
@@ -750,7 +750,7 @@ const repoFloor = ((): ReturnType<typeof floorOfText> | undefined => {
 // floor [--all] [--again] [--ci [--changed]] [--only|--except <검사 id,…>] [--report <파일>] [--plan]: 검사 바닥 한 문(--plan은 돌리지 않고 고를 검사를 JSON으로). 선언 파일이 바뀌면 모든 검사를 고른다(검사의 뜻이 바뀌었을 수 있다). 선언의 floor 칸만 읽고 원천·키·전화망을 보지 않는다(CI·턴 끝·사람이 같은 문을 부른다). 막거나 선언이 틀리면 1로 끝난다(src/floor)
 if (words[0] === "floor") {
   try {
-    // 낱말의 뜻·돌리고 결과를 쓰는 일은 제 문(dna-floor)과 하나(floor/door)
+    // 낱말의 뜻·돌리고 결과를 쓰는 일은 제 문(neuron-floor)과 하나(floor/door)
     // --only·--except는 여러 번 줄 수 있다(값이 빠진 낱말은 빈 글로 받아 checkFloorArgs가 까닭을 낸다)
     const many = (k: "only" | "except") => (argv.includes(`--${k}`) ? { [k]: argv.flatMap((w, i) => (w === `--${k}` ? [argv[i + 1] ?? ""] : [])) } : {});
     const a = { ci: has("ci"), all: has("all"), changed: has("changed"), again: has("again"), plan: has("plan"), ...(argv.includes("--report") ? { report: opt("report") ?? "" } : {}), ...many("only"), ...many("except") };
