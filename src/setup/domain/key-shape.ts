@@ -161,6 +161,12 @@ function overreadOf(wants: readonly KeyWant[], k: KeyView, shut: readonly { ref:
  * "project-key로 몸을 내 키를 다시 받아요(사람 허락 카드)"로만 적어, 받는 저장소가 project-key를 돌리고 카드가 왜 안 뜨나를 다시 물었다(2026-11-22 한 소비 저장소, 전화 대화 43fd67a7e60141d11028 차례 1)
  */
 export const REKEY_WAY = `\`${NEURON_CLI} project-key\`가 키 요청 몸(JSON)을 내고, 키를 받는 곳(자리)이 그 몸을 원천 키 요청에 올려 키를 다시 받아요(사람 허락 카드 하나). project-key 자신은 키도 카드도 만들지 않아요`;
+/**
+ * 선반을 새로 받은 자리의 키 안내(순수, 한 곳): 먼저 세워 보고, 못 읽을 때만 키를 다시 받는다. 원천이 행마다 막지 않으면(neuron의 조직 키) 받던 키로 그대로 읽힌다.
+ * "처음 받으면 키를 다시 받아야 읽혀요"로 적어 두어, 이미 읽히는 자리에 사람 허락 카드를 보낼 뻔했다(2026-12-31 전화 대화 4749f4dc4a779d54ebbe 차례 2)
+ * @intent principle:meta.fact-checked@1 principle:code.one-implementation@1
+ */
+export const SHELF_KEY_WAY = `키는 대개 그대로 둬요: 그 자리의 prepare가 "선반을 읽지 못했어요"라고 할 때만 다시 받아요(${REKEY_WAY})`;
 
 /**
  * 읽기 넘침 글(순수, check와 `project-key check`가 같은 글): 닫힌 자리 읽기는 이 자리가 지금 다시 받을 것, 넣기만 바란 자리 읽기는 다음에 받을 때 좁아질 것.

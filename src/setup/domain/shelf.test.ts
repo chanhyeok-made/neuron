@@ -57,6 +57,11 @@ describe("선반 절(받는 줄의 깊이로 그리기)", () => {
     expect(shown).toBeLessThan(40);
     expect(r.body).toContain(`- ${40 - shown}줄 더: \`dna shelf show "운영 배움"\``);
   });
+  it("넘친 줄이 모두 태그로 고른 것이면 그 태그로 거른 목록을 가리킨다", () => {
+    const rows = Array.from({ length: 40 }, (_, k) => mem(`m${String(k).padStart(2, "0")}aaaaaaa`, `배움 ${k} `.padEnd(60, "가"), k % 2 ? "배포" : "열쇠", "열 때 한 줄이 여기 있어요"));
+    const r = shelfSection({ ...base, memory: { doc: "M", rows: [...rows, mem("z1aaaaaaa", "고르지 않은 배움", "ios")] }, lines: [{ shelf: S, depth: "ref", tags: ["배포", "열쇠"] }] });
+    expect(r.body).toMatch(/줄 더: `dna shelf show "운영 배움" --when "배포, 열쇠"`/);
+  });
   it("line 메모리 줄이 상한을 넘으면 최근 것부터 싣고 넘친 줄은 ref 줄로 내린다", () => {
     const rows = Array.from({ length: 80 }, (_, k) => mem(`m${String(k).padStart(2, "0")}aaaaaaa`, `배움 ${k} `.padEnd(60, "가"), undefined, undefined, `2026-${k < 40 ? "11" : "12"}-${String(k % 28 + 1).padStart(2, "0")}`));
     const r = shelfSection({ ...base, memory: { doc: "M", rows }, lines: [{ shelf: S, depth: "line" }] });

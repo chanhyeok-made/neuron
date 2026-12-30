@@ -8,6 +8,8 @@ import type { FoundPart, SourceStore } from "../../contracts/source";
 import type { NeuronConfig } from "../domain/config";
 import { MEMORY_FIELDS, MEMORY_STATES } from "../../contracts/memory";
 import { changeReceives, newShelf, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./shelves";
+import { VOCAB_FIELDS } from "../../contracts/vocab";
+import { vocabOf } from "../domain/vocab";
 
 const S = "bcaae1db-8261-494f-8c9a-d3bcc3fc3a37";
 const shelf: ProjectRecord = { id: S, name: "운영 배움", home: "H-S", kind: "shelf" };
@@ -118,6 +120,14 @@ describe("선반 메모리의 열 때(shelf remember --open, shelf show)", () =>
   it("앞자리를 주면 그 행의 전문을, 안 주면 쓰는 중인 행마다 ref 줄을 보인다", () => {
     expect(shelfMemoryView(rows, "show", "aa11")).toEqual({ ok: true, text: "무엇: SwiftUI 반복 애니메이션은 메인 스레드를 써요\n열 때: 타이핑이 끊길 때\n적용 조건: ios, mac\n근거: 앱 PR 2565\n날짜: 2026-12-19 · 상태: 쓰는 중 · 행 aa11bbbbcccc" });
     expect(shelfMemoryView(rows, "show")).toEqual({ ok: true, text: "- 열 때: 타이핑이 끊길 때 → SwiftUI 반복 애니메이션은 메인 스레드를 써요 `show aa11bbbb`" });
+  });
+  it("--when을 주면 그 태그 가운데 하나라도 맞는 행만 보인다(표가 있으면 위 낱말까지, 표에 없는 태그는 실패)", () => {
+    expect(shelfMemoryView(rows, "show", undefined, { tags: "서버, mac" })).toEqual({ ok: true, text: "- 열 때: 타이핑이 끊길 때 → SwiftUI 반복 애니메이션은 메인 스레드를 써요 `show aa11bbbb`" });
+    expect(shelfMemoryView(rows, "show", undefined, { tags: "서버" })).toEqual({ ok: true, text: "서버에 맞는 배움이 없어요" });
+    const { vocab } = vocabOf([{ id: "w1", title: "화면", values: { [VOCAB_FIELDS.axis]: "영역" } }, { id: "w2", title: "ios", values: { [VOCAB_FIELDS.axis]: "영역", [VOCAB_FIELDS.parent]: ["w1"] } }]);
+    expect(shelfMemoryView(rows, "show", undefined, { tags: "화면", vocab })).toMatchObject({ ok: true, text: expect.stringContaining("show aa11bbbb") });
+    expect(shelfMemoryView(rows, "show", undefined, { tags: "없는말", vocab })).toMatchObject({ ok: false, error: expect.stringContaining("없는말") });
+    expect(shelfMemoryView(rows, "show", "aa11", { tags: "ios" })).toMatchObject({ ok: false });
   });
   it("앞자리가 여럿에 맞거나 없으면 실패한다", () => {
     expect(shelfMemoryView(rows, "show", "aa")).toEqual({ ok: false, error: "aa로 시작하는 행이 2개예요: 더 길게 줘요" });

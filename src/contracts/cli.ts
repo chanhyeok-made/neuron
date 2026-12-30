@@ -83,7 +83,7 @@ export const CLI_COMMANDS = {
   // receive [--bundle] <프로젝트|묶음> ["<선반 행 id>:<깊이>[; 번호=…][; 태그=…][; 왜=…]"… ["빼기:<조직 규칙 id>[; 번호=…]; 왜=…"]… ["묶음:<묶음 행 id>[; 번호=…]"]… | --clear]: 목록 칸 "받는 선반"(받는 선반과 깊이, 뺀 조직 규칙, 받는 묶음, domain/receives) 보기·바꾸기. --bundle은 묶음 행(없으면 만든다)
   // receive --bundle: 고를 수 있는 묶음 목록 · receive --ask "<줄>"… --why "<까닭>" --link <근거>: 이 자리가 받고 싶은 줄을 신청 · receive --grant <신청 id>: 목록 주인이 허락(use-cases/receive-ask)
   receive: { options: ["why", "link", "grant"], flags: ["clear", "bundle", "ask"] },
-  // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"] [--open "<열 때>"] | shelf show <선반> [<행 id 앞자리>]: 선반 보기·세우기·메모리 한 줄·메모리 보기(use-cases/shelves)
+  // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"] [--open "<열 때>"] | shelf show <선반> [<행 id 앞자리> | --when "<태그>, …"]: 선반 보기·세우기·메모리 한 줄·메모리 보기(use-cases/shelves)
   shelf: { options: ["when", "open"], flags: [] },
   // learn add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | learn find <낱말,…> | learn missed <행 id 앞자리> --why <적지 않음|태그 안 맞음|실렸는데 안 엶> [--note <글>] | learn drop <행 id 앞자리> --why <까닭> [--by <고친 행>]
   // | learn words | learn word add <낱말> --axis <영역|관심> [--parent <위 낱말>] [--means <뜻>] [--same <같은 말,…>]: 선반 배움과 분류 표(use-cases/learn). 선반이 여럿이면 --shelf <선반>

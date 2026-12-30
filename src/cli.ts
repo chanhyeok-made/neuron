@@ -72,7 +72,7 @@ import { confirmRechecks, RECHECK_FILE, type Recheck, readRechecks, recheckSay, 
 import { toolHelp } from "./contracts/tool";
 import { FEEDBACK_HELP } from "./contracts/feedback";
 import { type NeuronConfig, withSessionWhen, worklogTasks } from "./setup/domain/config";
-import { inheritedWork, keyCheckSay, keySpaceOf, REKEY_WAY } from "./setup/domain/key-shape";
+import { inheritedWork, keyCheckSay, keySpaceOf, REKEY_WAY, SHELF_KEY_WAY } from "./setup/domain/key-shape";
 import { productSpaceOf } from "./setup/domain/facts";
 import { changedLines, renderChanges } from "./setup/domain/edit";
 import { loadsReport } from "./setup/domain/context-bundle";
@@ -1621,7 +1621,7 @@ if (cmd === "render" && words[1] === "sync") {
 } else if (cmd === "receive") {
   // "받는 선반" 칸(목록 행, domain receives): receive <프로젝트>는 지금 칸, 뒤에 줄을 주면 칸을 통째로 바꾸고 --clear는 비운다(목록 주인 neuron이).
   // --bundle이면 프로젝트 대신 묶음 행(종류 묶음)의 칸이고, 없는 묶음이면 줄을 판정한 뒤 만든다.
-  // 그 프로젝트 자리에서는 domain이 막는다(스스로 넓히지 않게). 키는 바꾸지 않는다: 받는 자리가 project-key로 다시 받아야 선반이 읽힌다
+  // 그 프로젝트 자리에서는 domain이 막는다(스스로 넓히지 않게). 키는 바꾸지 않는다: 받는 자리가 선반을 못 읽을 때만 project-key로 다시 받는다
   // 새 묶음은 목록에 행을 더한다: project new처럼 설정 키(setupKeyEnvOf)로만 열리고, 키가 없으면 addBundle이 없어 domain이 쓰기 키 없음으로 막는다
   const receiveSource = config.intent?.source ?? HOME_SOURCE;
   const store = projectStoreFor(receiveSource, process.env, has("bundle") ? setupKeyEnvOf(receiveSource) : undefined);
@@ -1634,7 +1634,7 @@ if (cmd === "render" && words[1] === "sync") {
     if (!port) fail([noKeySay(receiveSource, config.project.name)]);
     const r = await askReceives({ projects: store!, proposals: port! }, config.project.id, words.slice(1), { ...(opt("why") ? { why: opt("why")! } : {}), ...(opt("link") ? { link: opt("link")! } : {}) });
     if (!r.ok) fail([r.error, `쓰는 법: ${NEURON_CLI} receive --ask "<줄>"… --why "<까닭>" [--link <근거>] (고를 것: ${NEURON_CLI} receive --bundle, ${NEURON_CLI} shelf)`]);
-    else console.log(`${r.project}의 신청을 냈어요: ${r.id}. 목록 주인(${PRODUCT})이 보고 허락하거나 까닭을 적어 닫아요. 선반을 처음 받으면 허락 뒤 키를 다시 받아요(${REKEY_WAY})`);
+    else console.log(`${r.project}의 신청을 냈어요: ${r.id}. 목록 주인(${PRODUCT})이 보고 허락하거나 까닭을 적어 닫아요. 허락되면 다음 prepare부터 실려요. ${SHELF_KEY_WAY}`);
     process.exit(0);
   }
   if (opt("grant")) {
@@ -1648,7 +1648,7 @@ if (cmd === "render" && words[1] === "sync") {
     else {
       console.log(`${r.project.name}의 "받는 선반"에 신청한 줄을 더했어요(까닭: ${r.why || "없음"}):\n${r.text}`);
       if (r.closeError) console.error(`신청은 닫지 못했어요(${r.closeError}): ${NEURON_CLI} propose close ${opt("grant")} --notes "허락함"`);
-      console.log(`그 자리${r.project.number ? `(번호 ${r.project.number})` : ""}에 전화로 알려요: 선반을 처음 받으면 키를 다시 받아야 읽혀요(${REKEY_WAY})`);
+      console.log(`그 자리${r.project.number ? `(번호 ${r.project.number})` : ""}에 전화로 알려요: 다음 prepare부터 실려요. ${SHELF_KEY_WAY}`);
     }
     process.exit(0);
   }
@@ -1687,7 +1687,7 @@ if (cmd === "render" && words[1] === "sync") {
   const label = bundle ? `묶음 ${ok.project.name}` : ok.project.name;
   console.log(ok.created ? `${label}을 목록에 새로 만들었어요(\`${ok.project.id}\`)` : ok.same ? `${label}의 "받는 선반"은 이미 그대로예요` : `${label}의 "받는 선반"을 바꿨어요`);
   show(label, ok.receives, ok.excludes, ok.bundles, ok.all, ok.allBundles);
-  if (!ok.same) console.log(`키는 그대로예요: ${bundle ? "이 묶음을 받는 자리" : ok.project.name}에서 선반이 새로 붙었으면 키를 다시 받아야 선반이 읽혀요(${REKEY_WAY}). 지시 글은 그 자리의 다음 prepare부터 바뀌어요(목록 사본은 10분, 바로 보려면 --fresh)`);
+  if (!ok.same) console.log(`${SHELF_KEY_WAY}. 지시 글은 ${bundle ? "이 묶음을 받는 자리" : ok.project.name}의 다음 prepare부터 바뀌어요(목록 사본은 10분, 바로 보려면 --fresh)`);
 } else if (cmd === "shelf") {
   // 선반(목록에서 종류가 선반인 행, use-cases/shelves): shelf는 선반과 받는 쪽, shelf new <이름>은 이 자리 공간에 선반을 세우고, shelf remember <선반> "<줄>" [--when "a, b"] [--open "<열 때>"]는 선반 메모리에 한 줄, shelf show <선반> [<행 id 앞자리>]는 선반 메모리 보기.
   // 선반의 규칙·맥락은 intent add|edit|retire … --shelf <선반>으로 고친다(같은 바꾸기 길, 바뀐 기록은 선반 것)
@@ -1723,7 +1723,7 @@ if (cmd === "render" && words[1] === "sync") {
   }
   if (sub === "remember" || sub === "show") {
     const line = words[3];
-    if (!arg || (sub === "remember" && !line)) fail([sub === "show" ? `쓰는 법: ${NEURON_CLI} shelf show <선반> [<행 id 앞자리>]` : `쓰는 법: ${NEURON_CLI} shelf remember <선반> "<한 줄>" [--when "<적용 조건>, …"] [--open "<열 때: 증상과 짓는 일>"]`]);
+    if (!arg || (sub === "remember" && !line)) fail([sub === "show" ? `쓰는 법: ${NEURON_CLI} shelf show <선반> [<행 id 앞자리> | --when "<태그>, …"]` : `쓰는 법: ${NEURON_CLI} shelf remember <선반> "<한 줄>" [--when "<적용 조건>, …"] [--open "<열 때: 증상과 짓는 일>"]`]);
     const all = await store!.all!({ fresh: true });
     if (!all.ok) fail([all.error]);
     const sh = shelfAsked((all as Extract<typeof all, { ok: true }>).projects, arg!);
@@ -1734,24 +1734,24 @@ if (cmd === "render" && words[1] === "sync") {
     if (!parts.ok) fail([`선반 ${shelf.name}을 읽지 못했어요: ${(parts as { error: string }).error}`, NO_FALLBACK]);
     const memory = (parts as Extract<typeof parts, { ok: true }>).parts.filter((x) => x.part === "memory");
     if (memory.length !== 1) fail([`선반 ${shelf.name}에 메모리 부분이 ${memory.length}개예요(하나여야 해요)`]);
+    // 분류 표가 있는 선반이면 적용 조건도 배움의 태그와 같은 표로 판정한다
+    const table = (parts as Extract<typeof parts, { ok: true }>).parts.find((x) => x.part === "vocab");
+    const tagTable = table && opt("when") ? await vocabAt(at!, table.ref, shelf.name) : undefined;
+    if (tagTable && !tagTable.ok) fail([tagTable.error, NO_FALLBACK]);
     if (sub === "show") {
       const rows = await at!.rows(memory[0]!.ref);
       if (!rows.ok) fail([`선반 ${shelf.name}의 메모리를 읽지 못했어요: ${(rows as { error: string }).error}`, NO_FALLBACK]);
-      const v = shelfMemoryView((rows as Extract<typeof rows, { ok: true }>).rows, `${NEURON_CLI} shelf show "${shelf.name}"`, line);
+      const v = shelfMemoryView((rows as Extract<typeof rows, { ok: true }>).rows, `${NEURON_CLI} shelf show "${shelf.name}"`, line, opt("when") !== undefined ? { tags: opt("when")!, ...(tagTable?.ok ? { vocab: tagTable.vocab } : {}) } : undefined);
       if (!v.ok) fail([(v as { error: string }).error]);
       console.log((v as Extract<typeof v, { ok: true }>).text);
       process.exit(0);
     }
-    // 분류 표가 있는 선반이면 적용 조건도 배움의 태그와 같은 표로 판정한다
-    const table = (parts as Extract<typeof parts, { ok: true }>).parts.find((x) => x.part === "vocab");
-    const v = table && opt("when") ? await vocabAt(at!, table.ref, shelf.name) : undefined;
-    if (v && !v.ok) fail([v.error, NO_FALLBACK]);
-    const r = await shelfRemember(at!, memory[0]!.ref, line!, opt("when"), new Date().toISOString().slice(0, 10), opt("open"), v?.ok ? v.vocab : undefined);
+    const r = await shelfRemember(at!, memory[0]!.ref, line!, opt("when"), new Date().toISOString().slice(0, 10), opt("open"), tagTable?.ok ? tagTable.vocab : undefined);
     if (!r.ok) fail([r.error, NO_FALLBACK]);
     console.log(`선반 ${shelf.name} 메모리에 더했어요: ${line}${opt("when") ? ` (적용 조건 ${opt("when")})` : ""}${opt("open") ? ` (열 때 ${opt("open")})` : ""}`);
     process.exit(0);
   }
-  fail([`쓰는 법: ${NEURON_CLI} shelf [new <이름> | remember <선반> "<줄>" [--when …] [--open …] | show <선반> [<행 id 앞자리>]]`]);
+  fail([`쓰는 법: ${NEURON_CLI} shelf [new <이름> | remember <선반> "<줄>" [--when …] [--open …] | show <선반> [<행 id 앞자리> | --when "<태그>, …"]]`]);
 } else if (cmd === "learn") {
   // 배움(선반 메모리 행 하나가 배움 하나, use-cases/learn): add는 분류 표로 태그를 판정해 덧붙이고, find는 태그(위 낱말 펼침)로 찾고, missed는 놓침 한 줄을 덧붙이고,
   // tag·up·find --mine은 이 프로젝트 자기 메모리(use-cases/own-memory), drop은 틀린 배움을 안 씀(대체됨)으로 걷고 까닭 한 줄을 남기고(쓰기 키, 막히면 선반 주인을 알린다), words는 분류 표 보기, word add는 표에 낱말 더하기(표 주인). 선반은 --shelf, 안 주면 목록의 하나뿐인 선반

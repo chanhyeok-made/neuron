@@ -75,6 +75,7 @@ export function shelfSection(x: {
   const memLines: string[] = [];
   const memFull: MemoryRow[] = [];
   const memRefs: MemoryRow[] = [];
+  const tagsBy = new Map<string, readonly string[]>();
   let memIndex = 0, refOver = 0;
   if (x.memory) {
     const folded = foldedIds(x.memory.rows);
@@ -87,6 +88,7 @@ export function shelfSection(x: {
       const why = whyOf(r.line);
       const key = `${r.depth}\n${why ?? ""}`;
       by.set(key, { depth: r.depth, count: (by.get(key)?.count ?? 0) + 1, ...(why ? { why } : {}) });
+      tagsBy.set(row.id, r.line?.tags ?? []);
       if (r.depth === "index") memIndex++;
       else if (r.depth === "ref") memRefs.push(row);
       else memFull.push(row);
@@ -105,18 +107,22 @@ export function shelfSection(x: {
   // ref 메모리 줄: 최근 것부터 상한까지(넘친 줄은 세어 다 보는 명령을 적는다)
   const refLines: string[] = [];
   let refChars = 0;
+  const overTags: (readonly string[])[] = [];
   for (const row of [...memRefs].sort((a, b) => memoryAddedAt(b).localeCompare(memoryAddedAt(a)))) {
     const l = refLine(row, x.showRow);
-    if (refChars + l.length + 1 > REF_MAX) { refOver++; continue; }
+    if (refChars + l.length + 1 > REF_MAX) { refOver++; overTags.push(tagsBy.get(row.id) ?? []); continue; }
     refLines.push(l);
     refChars += l.length + 1;
   }
+  // 넘친 줄이 모두 태그로 고른 것이면 그 태그로 거른 목록을 가리킨다(선반 전체를 열면 고르지 않은 배움이 섞인다). 태그 없는 줄이 섞이면 전체 목록
+  const moreTags = overTags.every((t) => t.length) ? [...new Set(overTags.flat())] : [];
+  const showMore = `${x.showRow}${moreTags.length ? ` --when "${moreTags.join(", ")}"` : ""}`;
   const blocks = [
     `선반 **${x.shelf.name}**(\`${x.shelf.id}\`)에서 받은 것이에요. 이 선반은 고치지 않고 주인에게 부탁해요. 한 줄·id만 실린 의도의 전문은 \`${x.show}\`로 읽어요.`,
     ...full,
     [...line, ...ref, ...(index.length ? [`- 부를 때 읽는 것: ${index.join(" ")}`] : [])].join("\n"),
     memLines.length ? `선반 메모리:\n${memLines.join("\n")}` : "",
-    refLines.length || refOver ? `선반 배움(열 때가 맞으면 끝의 명령으로 전문을 읽어요):\n${[...refLines, ...(refOver ? [`- ${refOver}줄 더: \`${x.showRow}\``] : [])].join("\n")}` : "",
+    refLines.length || refOver ? `선반 배움(열 때가 맞으면 끝의 명령으로 전문을 읽어요):\n${[...refLines, ...(refOver ? [`- ${refOver}줄 더: \`${showMore}\``] : [])].join("\n")}` : "",
     memIndex ? `- 선반 메모리 ${memIndex}줄은 이 세션에 싣지 않았어요(선반 메모리 ${x.memory!.doc})` : "",
   ].filter(Boolean);
   return { body: items.length || memory.length ? blocks.join("\n\n") : "", items, memory, problems };

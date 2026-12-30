@@ -5,7 +5,7 @@
  * 설계 문서 3700bfd1(2026-11-22)
  * @intent principle:data.fail-loudly@1 principle:code.ports-adapters@1 principle:meta.layers@4
  */
-import { tagsChecked, unknownTagsSay, type Vocab } from "../domain/vocab";
+import { expandedTags, tagsChecked, unknownTagsSay, type Vocab } from "../domain/vocab";
 import { liveMemory, memoryDate, MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX, type MemoryRow } from "../../contracts/memory";
 import type { Bundle, BundleUse, ProjectRecord, ProjectStore, Receive, RuleExclude } from "../../contracts/project";
 import type { Result } from "../../contracts/source";
@@ -106,7 +106,7 @@ export async function newShelf(p: NewShelfPorts, name: string, owner: { name: st
 
 /**
  * "받는 선반" 칸 바꾸기(쓰임새, neuron receive): 판정은 domain changedReceives, 쓰기는 목록 포트 하나(목록 주인 neuron의 키). 같으면 쓰지 않는다.
- * 키는 바꾸지 않는다: 받는 쪽이 project-key로 몸을 내 키를 다시 받아야(사람 허락 카드) 선반이 읽힌다
+ * 키는 바꾸지 않는다: 받는 쪽이 선반을 못 읽을 때만 키를 다시 받는다(SHELF_KEY_WAY)
  */
 export async function changeReceives(p: { projects: ProjectStore }, callerId: string | undefined, ask: string, lines: readonly string[], opts: { bundle?: boolean } = {}): Promise<Result<{ project: Pick<ProjectRecord, "id" | "name">; receives: Receive[]; excludes: RuleExclude[]; bundles: BundleUse[]; same: boolean; created?: boolean; all: readonly ProjectRecord[]; allBundles: readonly Bundle[] }>> {
   if (!p.projects.all) return { ok: false, error: "이 원천은 프로젝트 목록 전체를 주지 않아요" };
@@ -187,11 +187,25 @@ export async function shelfRemember(store: SourceStore, memory: string, line: st
 
 /**
  * 선반 메모리 보기(순수, neuron shelf show <선반> [<행 id 앞자리>]): 앞자리를 주면 그 행 하나의 전문(무엇·열 때·적용 조건·근거·확인), 안 주면 쓰는 중인 행마다 ref 줄.
+ * only를 주면 그 태그 가운데 하나라도 맞는 행만(받는 줄의 태그와 같은 판정: 표가 있으면 같은 말·위 낱말까지, 표에 없는 태그는 실패).
  * 받는 깊이 ref가 싣는 줄의 끝 명령이 이것이다. 앞자리가 둘 이상에 맞거나 없으면 짐작하지 않고 실패한다
  */
-export function shelfMemoryView(rows: readonly MemoryRow[], read: string, prefix?: string): Result<{ text: string }> {
+export function shelfMemoryView(rows: readonly MemoryRow[], read: string, prefix?: string, only?: { tags: string; vocab?: Vocab }): Result<{ text: string }> {
+  if (prefix && only) return { ok: false, error: "행 id 앞자리와 --when은 같이 쓰지 않아요: 하나만 줘요" };
   if (!prefix) {
-    const live = liveMemory(rows);
+    let live = liveMemory(rows);
+    if (only) {
+      const { vocab } = only;
+      const want = vocab ? tagsChecked(vocab, conditionsOf(only.tags)) : { ok: true as const, tags: conditionsOf(only.tags) };
+      if (!want.ok) return { ok: false, error: unknownTagsSay(want.unknown) };
+      if (!want.tags.length) return { ok: false, error: "--when에 태그가 비었어요" };
+      live = live.filter((r) => {
+        const w = r.values[MEMORY_FIELDS.when];
+        const tags = typeof w === "string" ? conditionsOf(w) : [];
+        return (vocab ? expandedTags(vocab, tags) : tags).some((t) => want.tags.includes(t));
+      });
+      if (!live.length) return { ok: true, text: `${want.tags.join(", ")}에 맞는 배움이 없어요` };
+    }
     return { ok: true, text: live.length ? live.map((r) => refLine(r, read)).join("\n") : "선반 메모리에 쓰는 중인 줄이 없어요" };
   }
   const hit = rows.filter((r) => r.id.startsWith(prefix));
