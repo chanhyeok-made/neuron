@@ -1,7 +1,7 @@
 /** @intent principle:code.same-check@1 principle:data.fail-loudly@1 */
 import { describe, expect, it } from "vitest";
 import { VOCAB_FIELDS } from "../../contracts/vocab";
-import { expandedTags, tagsChecked, vocabOf, vocabText } from "./vocab";
+import { conditionChecked, expandedTags, tagsChecked, vocabOf, vocabText } from "./vocab";
 
 const row = (id: string, title: string, axis: string, parent?: string, same?: string) => ({ id, title, values: { [VOCAB_FIELDS.axis]: axis, ...(parent ? { [VOCAB_FIELDS.parent]: [parent] } : {}), ...(same ? { [VOCAB_FIELDS.same]: same } : {}) } });
 const rows = [row("a", "apple", "영역"), row("b", "ios", "영역", "a"), row("c", "성능", "관심", undefined, "느림"), row("d", "렌더링", "관심", "c")];
@@ -28,5 +28,18 @@ describe("분류 표", () => {
   });
   it("보기는 축마다 위 낱말 아래에 들여 쓴다", () => {
     expect(vocabText(vocabOf(rows).vocab)).toBe("영역:\n- apple\n  - ios\n관심:\n- 성능 (같은 말 느림)\n  - 렌더링");
+  });
+});
+
+describe("규칙의 적용 조건 판정", () => {
+  const v = vocabOf([{ id: "s", title: "서버", values: { [VOCAB_FIELDS.axis]: "영역", [VOCAB_FIELDS.same]: "백엔드" } }, { id: "o", title: "옛 판", values: { [VOCAB_FIELDS.axis]: "관심" } }]).vocab;
+  it("같은 말은 이름으로 바로잡고, 괄호 설명은 글 그대로 두고, 선언에 적은 조건은 표에 없어도 받는다", () => {
+    expect(conditionChecked(v, "백엔드")).toEqual({ ok: true, text: "서버" });
+    expect(conditionChecked(v, "옛 판(배포 사이, 저장한 데이터)")).toEqual({ ok: true, text: "옛 판(배포 사이, 저장한 데이터)" });
+    expect(conditionChecked(v, "서버, 우리 조건", new Set(["우리 조건"]))).toEqual({ ok: true, text: "서버, 우리 조건" });
+  });
+  it("표에도 선언에도 없으면 막는다", () => {
+    expect(conditionChecked(v, "서버, 서바")).toMatchObject({ ok: false, unknown: [{ tag: "서바" }] });
+    expect(conditionChecked(v, "몰라(설명)")).toMatchObject({ ok: false });
   });
 });

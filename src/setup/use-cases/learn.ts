@@ -11,8 +11,8 @@ import { NEURON_CLI } from "../../contracts/cli-name";
 import type { FoundPart, Result, SourceStore } from "../../contracts/source";
 import { conditionsOf } from "../../intent/format";
 import { refLine } from "../domain/shelf";
-import { expandedTags, tagsChecked, vocabOf, type Vocab } from "../domain/vocab";
-import type { ProjectRecord } from "../../contracts/project";
+import { expandedTags, tagsChecked, unknownTagsSay, vocabOf, type Vocab } from "../domain/vocab";
+import type { ProjectRecord, ProjectStore } from "../../contracts/project";
 import { shelfAsked } from "./shelves";
 
 /** 배움을 둘 선반: --shelf로 주면 그것, 안 주면 목록의 선반이 하나일 때만 그것(여럿이면 짐작하지 않는다) */
@@ -32,7 +32,7 @@ export function learnParts(parts: readonly FoundPart[], shelf: string): Result<{
 }
 
 /** 분류 표 읽기: 문제가 있으면 싣기처럼 알리기만 하지 않고 멈춘다(틀린 표로 쓰면 틀린 태그가 쌓인다) */
-async function vocabAt(store: SourceStore, ref: string | undefined, shelf: string): Promise<Result<{ vocab: Vocab }>> {
+export async function vocabAt(store: SourceStore, ref: string | undefined, shelf: string): Promise<Result<{ vocab: Vocab }>> {
   if (!ref) return { ok: false, error: `선반 ${shelf}에 분류 표가 없어요: 표 주인이 \`${NEURON_CLI} learn word add "${shelf}" <낱말> --axis <영역|관심>\`로 첫 낱말을 넣으면 생겨요` };
   const rows = await store.rows(ref);
   if (!rows.ok) return { ok: false, error: `선반 ${shelf}의 분류 표를 읽지 못했어요: ${rows.error}` };
@@ -40,6 +40,23 @@ async function vocabAt(store: SourceStore, ref: string | undefined, shelf: strin
   if (v.problems.length) return { ok: false, error: `선반 ${shelf}의 분류 표가 틀려 있어요(${v.problems.join("; ")}): 표 주인에게 고쳐 달라고 해요` };
   return { ok: true, vocab: v.vocab };
 }
+
+/** 배움 선반 하나를 연다(선반 고르기 → 부분 → 메모리·분류 표 자리): learn과 규칙 적용 조건 판정이 같은 길로 연다 */
+export async function openLearnShelf(p: { projects: Pick<ProjectStore, "all">; sourceAt(home: string): SourceStore | null | undefined }, asked?: string): Promise<Result<{ shelf: { id: string; name: string; home: string }; at: SourceStore; refs: { memory: string; vocab?: string } }>> {
+  if (!p.projects.all) return { ok: false, error: "이 원천은 프로젝트 목록 전체를 주지 않아요" };
+  const all = await p.projects.all();
+  if (!all.ok) return all;
+  const sh = learnShelf(all.projects, asked);
+  if (!sh.ok) return sh;
+  const at = p.sourceAt(sh.shelf.home);
+  const parts = at ? await at.parts() : { ok: false as const, error: "원천 키가 없어요" };
+  if (!at || !parts.ok) return { ok: false, error: `선반 ${sh.shelf.name}을 읽지 못했어요: ${parts.ok ? "원천이 없어요" : parts.error}` };
+  const refs = learnParts(parts.parts, sh.shelf.name);
+  return refs.ok ? { ok: true, shelf: sh.shelf, at, refs: { memory: refs.memory, ...(refs.vocab ? { vocab: refs.vocab } : {}) } } : refs;
+}
+
+/** 태그가 표에 없을 때 갈 길: 있는 낱말로 바꾸거나 새 낱말을 제안한다(배움·메모리·적용 조건이 같은 글) */
+export const WORD_WAY = `표의 낱말로 바꾸거나(\`${NEURON_CLI} learn words\`), 이 낱말을 쓸 것이 둘 이상이면 \`${NEURON_CLI} propose "분류 표 낱말 <낱말>: <뜻 한 줄>" --link <근거> --notes "<축, 위 낱말, 쓸 배움·규칙>"\`로 제안해요`;
 
 export type LearnInput = { what: string; opens?: string; tags?: string; basis?: string; guess?: boolean };
 
@@ -57,10 +74,7 @@ export async function learnAdd(store: SourceStore, at: { memory: string; vocab?:
   const v = await vocabAt(store, at.vocab, shelf);
   if (!v.ok) return v;
   const t = tagsChecked(v.vocab, tags);
-  if (!t.ok) {
-    const say = t.unknown.map((u) => `"${u.tag}"${u.near ? `(가까운 낱말: ${u.near})` : ""}`).join(", ");
-    return { ok: false, error: `분류 표에 없는 태그예요: ${say}. 표의 낱말로 바꾸거나(\`${NEURON_CLI} learn words "${shelf}"\`), 이 낱말을 쓸 배움이 둘 이상이면 \`${NEURON_CLI} propose "분류 표 낱말 <낱말>: <뜻 한 줄>" --link <근거> --notes "<축, 위 낱말, 쓸 배움>"\`로 제안해요` };
-  }
+  if (!t.ok) return { ok: false, error: `${unknownTagsSay(t.unknown)}. ${WORD_WAY}` };
   // 빠진 칸만 더한다: 덧붙이기만 하는 키(표 주인이 아닌 에이전트)는 칸을 더하지 못하니, 칸이 있으면 부르지 않는다
   const seen = await store.fields(at.memory);
   if (!seen.ok) return { ok: false, error: `선반 메모리의 칸을 읽지 못했어요(더하지 않았어요): ${seen.error}` };
@@ -82,7 +96,7 @@ export async function learnAdd(store: SourceStore, at: { memory: string; vocab?:
 /** 배움 찾기(learn find, 순수): 쓰는 중인 행 가운데 태그(같은 말·위 낱말 펼침)가 맞는 것, 최근 것부터 ref 줄로. 표에 없는 태그는 짐작하지 않고 실패한다 */
 export function learnFind(rows: readonly MemoryRow[], vocab: Vocab, ask: string, read: string): Result<{ text: string; count: number }> {
   const want = tagsChecked(vocab, conditionsOf(ask));
-  if (!want.ok) return { ok: false, error: `분류 표에 없는 태그예요: ${want.unknown.map((u) => `"${u.tag}"${u.near ? `(가까운 낱말: ${u.near})` : ""}`).join(", ")}` };
+  if (!want.ok) return { ok: false, error: unknownTagsSay(want.unknown) };
   const hit = liveMemory(rows).filter((r) => {
     const w = r.values[MEMORY_FIELDS.when];
     const tags = expandedTags(vocab, typeof w === "string" ? conditionsOf(w) : []);

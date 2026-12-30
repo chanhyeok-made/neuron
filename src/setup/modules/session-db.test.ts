@@ -4,7 +4,7 @@
  */
 import { FIELDS_COMMAND } from "../../contracts/fields";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -208,6 +208,31 @@ describe("메모리 데이터베이스(만든 세션 스크립트)", () => {
     expect(st.calls.filter((x) => x.includes("/rows"))).toEqual([`GET /api/v1/docs/${DB}/rows where={"상태":"쓰는 중"}`]);
     // 메모리 문서는 하위 목록 없이 받는다(읽는 길의 쿼리), 행 길에는 그 쿼리를 싣지 않는다(2026-11-15 children 38KB)
     expect(st.calls.filter((x) => x.startsWith(`GET /api/v1/docs/${DB}`) && !x.includes("/rows"))).toEqual([`GET /api/v1/docs/${DB} children=false`]);
+  });
+  it("remember --tags: 저장한 새 행 id와 태그를 neuron 명령(learn tag)에 넘긴다. 태그가 안 달려도 사실은 저장돼 있고, 다시 할 명령을 알린다", async () => {
+    const repo = join(dir, "repo"), placed = join(repo, ".neuron/session/session.mjs"), log = join(repo, "called");
+    mkdirSync(join(repo, ".neuron/session"), { recursive: true });
+    writeFileSync(placed, readFileSync(script));
+    const cli = (code: number) => writeFileSync(join(repo, ".neuron/neuron.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2))); ${code ? 'console.error("분류 표에 없는 태그"); process.exit(1)' : 'console.log("태그를 달았어요")'}`);
+    const at = (...args: string[]) => new Promise<{ code: number; out: string; err: string }>((done) => {
+      const p = spawn(process.execPath, [placed, ...args], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
+      let out = "", err = "";
+      p.stdout.on("data", (d) => { out += d; });
+      p.stderr.on("data", (d) => { err += d; });
+      p.on("close", (code) => done({ code: code ?? 1, out, err }));
+    });
+    cli(0);
+    const ok = await at("remember", "시뮬레이터는 하나만 띄운다", "--tags", "ios, 시험");
+    expect(ok.code, ok.err).toBe(0);
+    expect(JSON.parse(readFileSync(log, "utf8"))).toEqual(["learn", "tag", "00000004-row", "ios, 시험"]);
+    expect(st.rows.at(-1)!.title).toBe("시뮬레이터는 하나만 띄운다");
+    expect(ok.out).toContain("태그를 달았어요");
+    cli(1);
+    const no = await at("remember", "인증서는 해마다 바꾼다", "--tags", "없는말");
+    expect(no.code).toBe(1);
+    expect(st.rows.at(-1)!.title).toBe("인증서는 해마다 바꾼다");
+    expect(no.err).toContain("사실은 저장했지만 태그를 달지 못했어요: 분류 표에 없는 태그");
+    expect(no.err).toContain('learn tag 00000005 "없는말"');
   });
   it("쪽 경계에서 같은 행이 또 와도 한 번만 싣고, 그 행을 가리켜 show·--replaces할 수 있다", async () => {
     // 2026-11-15 기본 원천의 커서가 경계를 포함해 200행 넘는 메모리에서 한 줄이 두 번 실렸다(전화 대화 c6dcf89b4f9210df1c0c 차례 17)

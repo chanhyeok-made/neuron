@@ -49,7 +49,7 @@ export const sessionMaxOf = (s: NonNullable<NeuronConfig["session"]>) => (s.memo
 export const SESSION_INIT_COMMAND = `${NEURON_CLI} session init`;
 export const REMEMBER_COMMAND = `node ${SESSION_FILE} remember "<한 줄>"`;
 /** remember가 받는 옵션 모두: 명령 목록과 "모르는 옵션" 답이 같은 글을 쓴다 */
-const REMEMBER_USAGE = 'remember [--replaces <행 id>] [--in <묶음 id>] [--checked "<근거>" | --guess] [--distinct] "<한 줄>"';
+const REMEMBER_USAGE = 'remember [--replaces <행 id>] [--in <묶음 id>] [--checked "<근거>" | --guess] [--distinct] [--tags "<낱말,…>"] "<한 줄>"';
 /** 사실 여럿을 묶음 한 줄로 접는 명령(사실은 그대로 쓰는 중) */
 export const BUNDLE_COMMAND = `node ${SESSION_FILE} bundle "<요약 한 줄>" <사실 id>…`;
 
@@ -547,9 +547,9 @@ async function remember(args, quiet, session = sessionIdOf(env, HARNESS_TABLE)) 
   // --replaces는 여러 번 줄 수 있다: 여러 줄을 한 줄로 합친다
   const replaces = [];
   const words = [];
-  let into = null, check = null, basis = "", distinct = false;
+  let into = null, check = null, basis = "", distinct = false, tags = "";
   // --checked "<근거>": 확인한 사실과 어떻게 알았나(링크·시험·읽은 곳), --guess: 아직 짐작
-  for (let i = 0; i < args.length; i++) if (args[i] === "--replaces") replaces.push(args[++i] ?? ""); else if (args[i] === "--in") into = args[++i] ?? ""; else if (args[i] === "--checked") { check = MEMORY_CHECKS.checked; basis = (args[++i] ?? "").trim(); } else if (args[i] === "--guess") check = MEMORY_CHECKS.guess; else if (args[i] === "--distinct") distinct = true; else words.push(args[i]);
+  for (let i = 0; i < args.length; i++) if (args[i] === "--replaces") replaces.push(args[++i] ?? ""); else if (args[i] === "--in") into = args[++i] ?? ""; else if (args[i] === "--checked") { check = MEMORY_CHECKS.checked; basis = (args[++i] ?? "").trim(); } else if (args[i] === "--guess") check = MEMORY_CHECKS.guess; else if (args[i] === "--distinct") distinct = true; else if (args[i] === "--tags") { tags = (args[++i] ?? "").trim(); if (!tags) fail("--tags에는 분류 표의 낱말을 줘요(쉼표로 여럿)"); } else words.push(args[i]);
   // 모르는 옵션은 사실의 글이 아니다(--help도): 저장하지 않고 쓰는 법을 낸다. 옵션 이름이 든 사실은 따옴표로 묶어 한 인자로 준다. 옮기기(quiet)는 옵션 없이 한 줄만 준다
   const odd = quiet ? undefined : words.find((w) => /^--?[a-zA-Z][\\w-]*(=.*)?$/.test(w));
   if (odd) fail((odd === "--help" || odd === "-h" ? "" : "모르는 옵션이에요: " + odd + ". 저장하지 않았어요. ") + "쓰는 법: node ${SESSION_FILE} " + REMEMBER_USAGE);
@@ -591,7 +591,7 @@ async function remember(args, quiet, session = sessionIdOf(env, HARNESS_TABLE)) 
   // 닮은 줄은 건너뛰지 않고 쓰는 쪽에 묻는다(옮기기(quiet)는 물을 쪽이 없어 그대로 더한다: 사실을 버리지 않는다)
   const near = quiet || distinct ? undefined : live.find((r) => !gone(r) && similarFact(r.title, line));
   if (near) fail("닮은 줄이 있어요: " + memoryLine(near, m.rows) + "\\n같은 사실이면 --replaces " + near.id.slice(0, 8) + "로 바꾸고, 다른 사실이면 --distinct를 붙여 더해요");
-  const next = { id: "00000000", title: line, values: { [MEMORY_FIELDS.date]: today(), [MEMORY_FIELDS.state]: MEMORY_STATES.live, ...(check ? { [MEMORY_FIELDS.check]: check } : {}), ...(basis ? { [MEMORY_FIELDS.basis]: basis, [MEMORY_FIELDS.checkedOn]: today() } : {}) } };
+  const next = { id: "00000000", title: line, values: { [MEMORY_FIELDS.date]: today(), [MEMORY_FIELDS.state]: MEMORY_STATES.live, ...(check ? { [MEMORY_FIELDS.check]: check } : {}), ...(basis ? { [MEMORY_FIELDS.basis]: basis, [MEMORY_FIELDS.checkedOn]: today() } : {}), ...(old.length === 1 && old[0].values[MEMORY_FIELDS.when] ? { [MEMORY_FIELDS.when]: old[0].values[MEMORY_FIELDS.when] } : {}) } };
   // 바꾸는 사실이 묶음에 들었으면(--in을 주지 않았으면) 새 행이 그 묶음을 이어받는다: 대체는 같은 사실의 새 판이라 주제가 같다(제보 584e0174)
   const heir = !bundle && old.length ? live.find((r) => isBundle(r) && old.some((o) => membersOf(r).includes(o.id))) ?? null : null;
   if (heir) bundle = heir;
@@ -614,6 +614,17 @@ async function remember(args, quiet, session = sessionIdOf(env, HARNESS_TABLE)) 
     if (r.error) fail("새 줄은 더했지만 " + o.id + "를 대체됨으로 두지 못했어요(" + why(r.error) + "). 원천에서 그 행의 상태를 대체됨으로 바꿔요");
   }
   stdout.write("메모리에 더했어요: " + line + (bundle ? " (" + (heir ? "바꾼 행의 " : "") + "묶음 " + bundle.id.slice(0, 8) + "에 넣음: 요약이 이 사실을 담는지 다시 봐요)" : "") + (old.length ? " (" + old.map((o) => o.id.slice(0, 8)).join("·") + "를 대체)" : "") + (after.over ? "\\n" + overNote(after) : "") + (!bundle && after.size > MEMORY_FOLD_AT ? "\\n색인 " + after.size + "자가 접기 물금 " + MEMORY_FOLD_AT + "자를 넘어요: 끝내기 전에 이 사실을 맞는 묶음에 넣어요(node ${SESSION_FILE} bundle <묶음 id> --add " + String(madeId ?? "<행 id>").slice(0, 8) + "). 다음엔 remember --in <묶음 id>로 바로 넣어요" : "") + "\\n");
+  // 태그: 분류 표로 판정하는 길은 neuron 명령 하나(learn tag)라 부르기만 한다. 태그가 안 달려도 사실은 이미 저장됐다
+  if (tags) {
+    const again = "${NEURON_CLI} learn tag " + String(madeId ?? "<행 id>").slice(0, 8) + " \\"" + tags + "\\"";
+    if (!madeId) fail("사실은 저장했지만 새 행 id가 없어 태그를 달지 못했어요: " + again);
+    const { fileURLToPath } = await import("node:url");
+    const { execFile } = await import("node:child_process");
+    const root = ${place ? JSON.stringify(place + "/") : 'fileURLToPath(new URL("../..", import.meta.url))'};
+    const t = await new Promise((ok) => execFile(globalThis['process'].execPath, [root + "${LAUNCHER_FILE}", "learn", "tag", madeId, tags], { cwd: root, env, timeout: 60000 }, (e, out, err) => ok({ ok: !e, say: String(e ? err || e.message : out).trim() })));
+    if (!t.ok) fail("사실은 저장했지만 태그를 달지 못했어요: " + t.say + "\\n다시: " + again);
+    stdout.write(t.say + "\\n");
+  }
 }
 /**
  * fold(Claude Stop 훅): 이 세션이 묶지 않고 더한 사실이 남았고 색인이 물금을 넘었으면 한 번 막고, 그 사실과 넣을 만한 묶음·명령을 준다.

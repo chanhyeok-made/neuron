@@ -80,8 +80,10 @@ import { DEFAULT_CONTEXT_BUDGET } from "./setup/domain/context";
 import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
 import { adoptLoose, BARE_INTENT, bareDeclaration, trackedCodeRoots, changeNames, skillNamesProblem, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
-import { learnAdd, learnDrop, learnFind, learnMissed, learnParts, learnShelf, wordAdd } from "./setup/use-cases/learn";
-import { vocabOf, vocabText } from "./setup/domain/vocab";
+import { learnAdd, learnDrop, learnFind, learnMissed, openLearnShelf, vocabAt, wordAdd, WORD_WAY } from "./setup/use-cases/learn";
+import { conditionChecked, unknownTagsSay, vocabText } from "./setup/domain/vocab";
+import { MEMORY_SHOW, raiseMemory, tagMemory } from "./setup/use-cases/own-memory";
+import { askReceives, bundleList, grantReceives } from "./setup/use-cases/receive-ask";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
 import { bundlesText, excludesText, receivesText } from "./setup/domain/receives";
 import { RECEIVE_DEPTHS } from "./contracts/project";
@@ -565,17 +567,19 @@ if (words[0] === "project" && words[1] === "new") {
   };
   const name = words[2];
   const number = opt("number");
+  // 주제 묶음(선택): 새 자리가 이름 하나로 받을 것을 고른다
+  const group = opt("group");
   // 정본 neuron이면 원천 키를 만들지 않는다: 이 자리의 확인표로 목록을 읽고, 집·부분·행을 neuron에 짓는다(키 걷기 3-3)
   if (primaryOn) {
-    if (!name || !number) done({ ok: false, error: `쓰는 법: ${NEURON_CLI} project new <이름> --number <번호(16자리)> [--json]` });
+    if (!name || !number) done({ ok: false, error: `쓰는 법: ${NEURON_CLI} project new <이름> --number <번호(16자리)> [--group <묶음 이름>] [--json]` });
     const admin = sourceAdminFor(HOME_SOURCE, process.env)!;
     const store = projectStoreFor(HOME_SOURCE, process.env, null);
     if (!store?.all || !store.add) done({ ok: false, error: `${sourceLabelOf(HOME_SOURCE)}의 프로젝트 목록을 열지 못했어요: 조직 값의 projects를 봐요` });
     done(await newProject({
-      projects: { all: store!.all!.bind(store), add: store!.add!.bind(store) },
+      projects: { all: store!.all!.bind(store), add: store!.add!.bind(store), ...(store!.setReceives ? { setReceives: store!.setReceives.bind(store) } : {}) },
       home: () => makeHome(admin, name!),
       sourceAt: (home) => sourceStoreFor(HOME_SOURCE, home, process.env)!,
-    }, name!, number!));
+    }, name!, number!, group));
   }
   // init처럼 정본 neuron 길이 막혔으면 그 까닭으로 멈춘다: 옛 설정 키 길로 떨어져 "설정 키가 없어요"로 가리지 않는다(조정 전화 대화 9d9bbb3b7706350156b3)
   const blocked = sourceBlocked(HOME_SOURCE);
@@ -583,13 +587,13 @@ if (words[0] === "project" && words[1] === "new") {
   const setupKeyEnv = setupKeyEnvOf(HOME_SOURCE) ?? "";
   if (!setupKeyEnv || !HOME_SOURCE.keyEnv) done({ ok: false, error: `${sourceLabelOf(HOME_SOURCE)}는 ${PRODUCT}이 키를 만들지 않는 원천이에요: 새 프로젝트는 그 저장소에서 ${NEURON_CLI} init으로 세워요(설정 키가 없어요)` });
   const repoKeyEnv = HOME_SOURCE.keyEnv!;
-  if (!name || !number) done({ ok: false, error: `쓰는 법: ${NEURON_CLI} project new <이름> --number <번호(16자리)> [--json] (${setupKeyEnv}가 든 자리에서)` });
+  if (!name || !number) done({ ok: false, error: `쓰는 법: ${NEURON_CLI} project new <이름> --number <번호(16자리)> [--group <묶음 이름>] [--json] (${setupKeyEnv}가 든 자리에서)` });
   const setupSource = { ...HOME_SOURCE, keyEnv: setupKeyEnv };
   const setup = sourceAdminFor(HOME_SOURCE, process.env, setupKeyEnv);
   const store = projectStoreFor(setupSource, process.env, setupKeyEnv);
   if (!setup || !process.env[setupKeyEnv] || !store?.all || !store.add) done({ ok: false, error: `${setupKeyEnv}(설정 키)가 없어요: 새 프로젝트는 설정 키가 든 자리(${PRODUCT} 줄의 환경)에서 세워요` });
   done(await newProject({
-    projects: { all: store!.all!.bind(store), add: store!.add!.bind(store) },
+    projects: { all: store!.all!.bind(store), add: store!.add!.bind(store), ...(store!.setReceives ? { setReceives: store!.setReceives.bind(store) } : {}) },
     keys: {
       mint: () => mintRepoKey(setup!, name!),
       // 받는 곳에만 넘긴다(키 파일로 돌아가지 않는다): 이름은 판정이 `dna-source-<이름>`으로 그대로 됨을 본 뒤에만 쓰인다
@@ -598,7 +602,7 @@ if (words[0] === "project" && words[1] === "new") {
     // .dna와 부분은 init처럼 방금 만든 프로젝트 키로 만든다(설정 키는 새 공간을 읽지 못한다)
     home: (space, key) => makeHome(sourceAdminFor(HOME_SOURCE, { ...process.env, [repoKeyEnv]: key })!, name!, { space: space! }),
     sourceAt: (home, key) => sourceStoreFor(HOME_SOURCE, home, { ...process.env, [repoKeyEnv]: key })!,
-  }, name!, number!));
+  }, name!, number!, group));
 }
 // home new: 빈 곳에 neuron 집을 세운다(home-new.ts, 조직 값 없이도 도는 문). 조직 값이 있으면 그 집 원천과 전역 원칙 주제로
 if (words[0] === "home" && words[1] === "new") await runHomeNew({ name: words[2], json: has("json"), source: opt("source") }, { home: HOME_SOURCE, topics: ORG.home.principles.map((p) => p.topic) });
@@ -1624,6 +1628,36 @@ if (cmd === "render" && words[1] === "sync") {
   if (!store?.all) fail([noKeySay(receiveSource, config.project.name)]);
   const [who, ...lines] = words.slice(1);
   const bundle = has("bundle");
+  // 신청(받는 자리에서)·허락(목록 주인이)·묶음 목록(누구나): 판정과 쓰기는 use-cases/receive-ask
+  if (has("ask")) {
+    const port = proposalsFor(receiveSource, process.env);
+    if (!port) fail([noKeySay(receiveSource, config.project.name)]);
+    const r = await askReceives({ projects: store!, proposals: port! }, config.project.id, words.slice(1), { ...(opt("why") ? { why: opt("why")! } : {}), ...(opt("link") ? { link: opt("link")! } : {}) });
+    if (!r.ok) fail([r.error, `쓰는 법: ${NEURON_CLI} receive --ask "<줄>"… --why "<까닭>" [--link <근거>] (고를 것: ${NEURON_CLI} receive --bundle, ${NEURON_CLI} shelf)`]);
+    else console.log(`${r.project}의 신청을 냈어요: ${r.id}. 목록 주인(${PRODUCT})이 보고 허락하거나 까닭을 적어 닫아요. 선반을 처음 받으면 허락 뒤 키를 다시 받아요(${REKEY_WAY})`);
+    process.exit(0);
+  }
+  if (opt("grant")) {
+    if (!config.intent) fail(["선언에 intent(원천)가 없어요"]);
+    const gate = proposalsReadGate(config.intent!);
+    if (gate) fail([gate]);
+    const port = proposalsFor(receiveSource, process.env);
+    if (!port) fail([noKeySay(receiveSource, config.project.name)]);
+    const r = await grantReceives({ projects: store!, proposals: port! }, config.project.id, opt("grant")!);
+    if (!r.ok) fail([r.error, NO_FALLBACK]);
+    else {
+      console.log(`${r.project.name}의 "받는 선반"에 신청한 줄을 더했어요(까닭: ${r.why || "없음"}):\n${r.text}`);
+      if (r.closeError) console.error(`신청은 닫지 못했어요(${r.closeError}): ${NEURON_CLI} propose close ${opt("grant")} --notes "허락함"`);
+      console.log(`그 자리${r.project.number ? `(번호 ${r.project.number})` : ""}에 전화로 알려요: 선반을 처음 받으면 키를 다시 받아야 읽혀요(${REKEY_WAY})`);
+    }
+    process.exit(0);
+  }
+  if (bundle && !who) {
+    const all = await store!.all!();
+    if (!all.ok) fail([all.error]);
+    else console.log(bundleList(all.bundles ?? [], all.projects));
+    process.exit(0);
+  }
   if (!who) fail([`쓰는 법: ${NEURON_CLI} receive [--bundle] <프로젝트|묶음> ["<선반 행 id>:<깊이>[; 번호=<16자리>][; 태그=a, b][; 왜=<글>]"… ["빼기:<조직 규칙 id>[; 번호=<16자리>]; 왜=<글>"]… ["묶음:<묶음 행 id>[; 번호=<16자리>]"]… | --clear] (깊이: ${RECEIVE_DEPTHS.join(", ")}, 빼기는 까닭을 꼭 적고 메타 원칙은 못 빼요. 묶음 안에는 묶음 줄·번호를 두지 않아요)`]);
   const named = (all: readonly { id: string; name: string }[], id: string) => all.find((p) => p.id === id)?.name ?? "목록에 없음";
   const show = (name: string, rs: Parameters<typeof receivesText>[0], xs: Parameters<typeof excludesText>[0], us: Parameters<typeof bundlesText>[0], all: readonly { id: string; name: string }[], bs: readonly { id: string; name: string }[]) =>
@@ -1708,7 +1742,11 @@ if (cmd === "render" && words[1] === "sync") {
       console.log((v as Extract<typeof v, { ok: true }>).text);
       process.exit(0);
     }
-    const r = await shelfRemember(at!, memory[0]!.ref, line!, opt("when"), new Date().toISOString().slice(0, 10), opt("open"));
+    // 분류 표가 있는 선반이면 적용 조건도 배움의 태그와 같은 표로 판정한다
+    const table = (parts as Extract<typeof parts, { ok: true }>).parts.find((x) => x.part === "vocab");
+    const v = table && opt("when") ? await vocabAt(at!, table.ref, shelf.name) : undefined;
+    if (v && !v.ok) fail([v.error, NO_FALLBACK]);
+    const r = await shelfRemember(at!, memory[0]!.ref, line!, opt("when"), new Date().toISOString().slice(0, 10), opt("open"), v?.ok ? v.vocab : undefined);
     if (!r.ok) fail([r.error, NO_FALLBACK]);
     console.log(`선반 ${shelf.name} 메모리에 더했어요: ${line}${opt("when") ? ` (적용 조건 ${opt("when")})` : ""}${opt("open") ? ` (열 때 ${opt("open")})` : ""}`);
     process.exit(0);
@@ -1716,34 +1754,54 @@ if (cmd === "render" && words[1] === "sync") {
   fail([`쓰는 법: ${NEURON_CLI} shelf [new <이름> | remember <선반> "<줄>" [--when …] [--open …] | show <선반> [<행 id 앞자리>]]`]);
 } else if (cmd === "learn") {
   // 배움(선반 메모리 행 하나가 배움 하나, use-cases/learn): add는 분류 표로 태그를 판정해 덧붙이고, find는 태그(위 낱말 펼침)로 찾고, missed는 놓침 한 줄을 덧붙이고,
-  // drop은 틀린 배움을 안 씀(대체됨)으로 걷고 까닭 한 줄을 남기고(쓰기 키, 막히면 선반 주인을 알린다), words는 분류 표 보기, word add는 표에 낱말 더하기(표 주인). 선반은 --shelf, 안 주면 목록의 하나뿐인 선반
-  const usage = `쓰는 법: ${NEURON_CLI} learn [add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | find <낱말,…> | missed <행 id 앞자리> --why <까닭> [--note <글>] | drop <행 id 앞자리> --why <까닭> [--by <고친 행 id 앞자리>] | words | word add <낱말> --axis <영역|관심> [--parent <위>] [--means <뜻>] [--same <같은 말,…>]] [--shelf <선반>]`;
-  if (!sub || !["add", "find", "missed", "drop", "words", "word"].includes(sub) || (sub === "word" && arg !== "add")) fail([usage]);
+  // tag·up·find --mine은 이 프로젝트 자기 메모리(use-cases/own-memory), drop은 틀린 배움을 안 씀(대체됨)으로 걷고 까닭 한 줄을 남기고(쓰기 키, 막히면 선반 주인을 알린다), words는 분류 표 보기, word add는 표에 낱말 더하기(표 주인). 선반은 --shelf, 안 주면 목록의 하나뿐인 선반
+  const usage = `쓰는 법: ${NEURON_CLI} learn [add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | find <낱말,…> | missed <행 id 앞자리> --why <까닭> [--note <글>] | drop <행 id 앞자리> --why <까닭> [--by <고친 행 id 앞자리>] | find --mine <낱말,…> | tag <메모리 행 id> <낱말,…> | up <메모리 행 id> --open "<열 때>" [--tags <낱말,…>] [--basis <근거>] [--by <선반 배움 id>] (메모리를 선반으로: 모든 프로젝트가 읽어도 되는 것만) | words | word add <낱말> --axis <영역|관심> [--parent <위>] [--means <뜻>] [--same <같은 말,…>]] [--shelf <선반>]`;
+  if (!sub || !["add", "find", "missed", "drop", "words", "word", "tag", "up"].includes(sub) || (sub === "word" && arg !== "add")) fail([usage]);
   const src = config.intent?.source ?? HOME_SOURCE;
   const store = projectStoreFor(src, process.env, null);
   if (!store?.all) fail([noKeySay(src, config.project.name)]);
-  const all = await store!.all!();
-  if (!all.ok) fail([all.error, NO_FALLBACK]);
-  const sh = learnShelf((all as Extract<typeof all, { ok: true }>).projects, opt("shelf"));
-  if (!sh.ok) fail([sh.error]);
-  const shelf = (sh as Extract<typeof sh, { ok: true }>).shelf;
-  const at = sourceStoreFor(src, shelf.home, process.env);
-  const parts = at ? await at.parts() : { ok: false as const, error: "원천 키가 없어요" };
-  if (!parts.ok) fail([`선반 ${shelf.name}을 읽지 못했어요: ${(parts as { error: string }).error}`, NO_FALLBACK]);
-  const found = (parts as Extract<typeof parts, { ok: true }>).parts;
-  const lp = learnParts(found, shelf.name);
-  if (!lp.ok) fail([lp.error]);
-  const refs = lp as Extract<typeof lp, { ok: true }>;
+  const o = await openLearnShelf({ projects: store!, sourceAt: (home) => sourceStoreFor(src, home, process.env) }, opt("shelf"));
+  if (!o.ok) fail([o.error, NO_FALLBACK]);
+  const { shelf, at, refs } = o as Extract<typeof o, { ok: true }>;
   const today = new Date().toISOString().slice(0, 10);
   const read = `${NEURON_CLI} shelf show "${shelf.name}"`;
   const vocabRows = async () => {
-    if (!refs.vocab) fail([`선반 ${shelf.name}에 분류 표가 없어요: 표 주인이 \`${NEURON_CLI} learn word add <낱말> --axis <영역|관심>\`로 첫 낱말을 넣으면 생겨요`]);
-    const r = await at!.rows(refs.vocab!);
-    if (!r.ok) fail([`선반 ${shelf.name}의 분류 표를 읽지 못했어요: ${(r as { error: string }).error}`, NO_FALLBACK]);
-    const v = vocabOf((r as Extract<typeof r, { ok: true }>).rows);
-    if (v.problems.length) fail([`선반 ${shelf.name}의 분류 표가 틀려 있어요: ${v.problems.join("; ")}`]);
-    return v.vocab;
+    const v = await vocabAt(at, refs.vocab, shelf.name);
+    if (!v.ok) fail([v.error, NO_FALLBACK]);
+    return (v as Extract<typeof v, { ok: true }>).vocab;
   };
+  // 이 프로젝트 자기 메모리(find --mine·tag·up): 자리는 선언의 session.memory 하나
+  const own = () => {
+    const memory = config.session?.memory?.doc, mine = config.intent?.home ? sourceStoreFor(src, config.intent.home, process.env) : null;
+    if (!memory || !mine) fail(["이 자리에 프로젝트 메모리가 없어요(선언의 session.memory·intent.home)"]);
+    return { memory: memory!, own: mine! };
+  };
+  if (sub === "tag") {
+    if (!arg || !words[3]) fail([usage]);
+    const r = await tagMemory({ ...own(), shelf: at, ...(refs.vocab ? { vocab: refs.vocab } : {}), shelfName: shelf.name }, arg!, words.slice(3).join(","));
+    if (!r.ok) fail([r.error, NO_FALLBACK]);
+    else console.log(`메모리 ${r.id.slice(0, 8)}에 태그를 달았어요(${r.tags.join(", ")}): ${r.title}`);
+    process.exit(0);
+  }
+  if (sub === "up") {
+    if (!arg) fail([usage]);
+    const text = sourceFor(src, process.env)?.source;
+    if (!text) fail([noKeySay(src, config.project.name)]);
+    const r = await raiseMemory({ ...own(), text: text!, shelf: at, at: refs, shelfName: shelf.name }, arg!, { ...(opt("open") ? { opens: opt("open")! } : {}), ...(opt("tags") ? { tags: opt("tags")! } : {}), ...(opt("basis") ? { basis: opt("basis")! } : {}), ...(opt("by") ? { by: opt("by")! } : {}) }, today);
+    if (!r.ok) fail([r.error, NO_FALLBACK]);
+    else console.log(`${r.added ? `선반 ${shelf.name}에 배움 \`${r.learn.slice(0, 8)}\`로 올렸어요` : `선반 ${shelf.name}의 배움 \`${r.learn.slice(0, 8)}\`에 이었어요`}. 메모리 ${r.id.slice(0, 8)}은 이제 그 배움을 가리켜요(원문은 행 본문에 있어요): ${r.title}`);
+    process.exit(0);
+  }
+  if (sub === "find" && has("mine")) {
+    if (!arg) fail([usage]);
+    const m = own();
+    const rows = await m.own.rows(m.memory);
+    if (!rows.ok) fail([`메모리를 읽지 못했어요: ${rows.error}`, NO_FALLBACK]);
+    const r = learnFind((rows as Extract<typeof rows, { ok: true }>).rows, await vocabRows(), arg!, MEMORY_SHOW);
+    if (!r.ok) fail([r.error]);
+    else console.log(r.text);
+    process.exit(0);
+  }
   if (sub === "add") {
     if (!arg) fail([usage]);
     const r = await learnAdd(at!, refs, shelf.name, { what: arg!, ...(opt("open") ? { opens: opt("open")! } : {}), ...(opt("tags") ? { tags: opt("tags")! } : {}), ...(opt("basis") ? { basis: opt("basis")! } : {}), guess: has("guess") }, today);
@@ -1758,7 +1816,7 @@ if (cmd === "render" && words[1] === "sync") {
     if (!name) fail([usage]);
     const r = await wordAdd(at!, refs, () => enablePart(at!, "vocab", shelf.name), { name: name!, ...(opt("axis") ? { axis: opt("axis")! } : {}), ...(opt("parent") ? { parent: opt("parent")! } : {}), ...(opt("means") ? { means: opt("means")! } : {}), ...(opt("same") ? { same: opt("same")! } : {}) });
     if (!r.ok) fail([r.error, NO_FALLBACK]);
-    console.log(`선반 ${shelf.name}의 분류 표에 ${name}을 더했어요${(r as Extract<typeof r, { ok: true }>).made ? "(분류 표를 새로 만들었어요)" : ""}`);
+    console.log(`선반 ${shelf.name}의 분류 표에 낱말을 더했어요: ${name}${(r as Extract<typeof r, { ok: true }>).made ? "(분류 표를 새로 만들었어요)" : ""}`);
     process.exit(0);
   }
   const rows = await at!.rows(refs.memory);
@@ -1809,6 +1867,18 @@ if (cmd === "render" && words[1] === "sync") {
   const meta = { why: opt("why"), link: opt("link"), approval: opt("approval"), by, ...(heard ? { heard } : {}) };
   const pairs = (name: "attr" | "rel") => opts(name).map((x) => { const k = x.indexOf("="); return k < 1 ? fail([`--${name}은 <이름>=<값>이에요(받은 것 ${x})`])! : [x.slice(0, k).trim(), x.slice(k + 1).trim()] as const; });
   const attrs = Object.fromEntries(pairs("attr"));
+  if (attrs["적용 조건"]?.trim()) {
+    // 규칙의 적용 조건도 배움의 태그와 같은 분류 표의 낱말이다. 표를 읽지 못하는 자리는 막지 않고 판정 못 했다고 알린다(원천을 고치는 일과 표를 읽는 일은 다른 권한)
+    const store = projectStoreFor(i.source, process.env, null);
+    const o = store ? await openLearnShelf({ projects: store, sourceAt: (home) => sourceStoreFor(i.source, home, process.env) }) : { ok: false as const, error: noKeySay(i.source, config.project.name) };
+    const v = o.ok ? await vocabAt(o.at, o.refs.vocab, o.shelf.name) : o;
+    if (!v.ok) console.error(`적용 조건을 분류 표로 판정하지 못했어요(그대로 적어요): ${v.error}`);
+    else {
+      const c = conditionChecked(v.vocab, attrs["적용 조건"], new Set([...(config.intent.when ?? []), ...Object.keys(config.intent.whenPaths ?? {})]));
+      if (!c.ok) fail([`적용 조건: ${unknownTagsSay(c.unknown)}. ${WORD_WAY}`]);
+      else attrs["적용 조건"] = c.text;
+    }
+  }
   const relPairs = pairs("rel");
   const links = relPairs.length ? relPairs.flatMap(([relation, to]) => to.split(",").map((t) => t.trim()).filter(Boolean).map((t) => ({ relation: relation as IntentRelation, to: t }))) : undefined;
   const patch = { ...(opt("title") !== undefined ? { title: opt("title") } : {}), ...(opt("text") !== undefined ? { text: opt("text") } : {}), ...(Object.keys(attrs).length ? { attrs } : {}), ...(links ? { links } : {}) };

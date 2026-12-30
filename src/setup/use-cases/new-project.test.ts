@@ -143,3 +143,26 @@ describe("dna project new: 대화 없이, 같은 번호로 두 번 불러도 하
     expect(w.projects).toHaveLength(0);
   });
 });
+
+describe("주제 묶음으로 시작하기(--group)", () => {
+  const bundle = { id: "2c6bb829-0b7e-4c1a-9a51-6f2f1a0c9d11", name: "iOS 앱", receives: [], excludes: [] };
+  const grouped = (fail = false) => {
+    const w = world({ keyless: true });
+    const set: unknown[] = [];
+    const ports: NewProjectPorts = { ...w.ports, projects: { ...w.ports.projects, all: async () => ({ ok: true, projects: [...w.projects], bundles: [bundle] }), setReceives: async (...a) => { set.push(a); return fail ? { ok: false, error: "HTTP 500" } : { ok: true }; } } };
+    return { w, set, ports };
+  };
+  it("이름으로 고른 묶음을 새 행에 붙인다", async () => {
+    const g = grouped();
+    expect(await newProject(g.ports, "financer", N, "iOS 앱")).toMatchObject({ ok: true, created: true });
+    expect(g.set).toEqual([["row-1", [], [], [{ bundle: bundle.id }]]]);
+  });
+  it("없는 묶음이면 아무것도 만들지 않고, 붙이지 못하면 프로젝트는 지우지 말고 붙일 명령을 준다", async () => {
+    const none = grouped();
+    const r = await newProject(none.ports, "financer", N, "안드로이드");
+    expect(r.ok ? "" : r.error).toContain("iOS 앱");
+    expect(none.w.count.homes).toBe(0);
+    const f = await newProject(grouped(true).ports, "financer", N, "iOS 앱");
+    expect(f.ok ? "" : f.error).toContain(`receive financer "묶음:${bundle.id}"`);
+  });
+});

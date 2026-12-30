@@ -21,7 +21,7 @@ export { NEURON_CLI };
  * routine(옛 이름 retro)은 이 번호의 전화 깨움과 그 대화만 읽는다(2026-12-27: 선언을 걷은 뒤 루틴 깨움이 시키는 첫 명령이 막혔다, 대화 541f668c652b1c260997)
  * floor는 저장소 뿌리의 floor.json이 바닥이다(선언이 없으면 문은 그 파일만 읽는다)
  */
-export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source", "copies", "routine", "retro"];
+export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source", "copies", "routine", "retro", "shelf", "receive"];
 
 /** 명령(첫 두 말)이 선언 없는 자리에서 도는가: <부분> init은 선언에 쓰니 아니다 */
 export const runsBare = (words: readonly string[]): boolean => BARE_COMMANDS.includes(words[0] ?? "") && words[1] !== "init";
@@ -65,7 +65,8 @@ export const CLI_COMMANDS = {
   start: { options: ["notion", "at"], flags: ["json"] },
   // project [--json]: 이 자리의 프로젝트 읽기 · project new <이름> --number <번호> [--json]: 새 에이전트의 프로젝트를 대화 없이(설정 키, contracts/project NewProjectJson)
   places: { options: ["input"], flags: ["json"] },
-  project: { options: ["number"], flags: ["json", "clear"] },
+  // project new … --group <묶음 이름>: 세우면서 주제 묶음을 받게 한다
+  project: { options: ["number", "group"], flags: ["json", "clear"] },
   "setup-key": { options: ["work", "name"], flags: [] },
   // project-key [--read <프로젝트>:<부분>=<id>]…: 이미 선 프로젝트 키를 키 요청으로 다시 받을 몸(남의 규칙 읽기 포함). project-key check: 이 자리 키가 모양과 맞나
   "project-key": { options: ["name", "read"], flags: ["json"] },
@@ -80,12 +81,14 @@ export const CLI_COMMANDS = {
   // render diff --server: neuron 길을 자리에서 그리지 않고 neuron 서버 그리기(POST /v1/renders)로 받아 견준다(걸음 2 ②)
   render: { options: ["key-env", "approval"], flags: ["json", "server"] },
   // receive [--bundle] <프로젝트|묶음> ["<선반 행 id>:<깊이>[; 번호=…][; 태그=…][; 왜=…]"… ["빼기:<조직 규칙 id>[; 번호=…]; 왜=…"]… ["묶음:<묶음 행 id>[; 번호=…]"]… | --clear]: 목록 칸 "받는 선반"(받는 선반과 깊이, 뺀 조직 규칙, 받는 묶음, domain/receives) 보기·바꾸기. --bundle은 묶음 행(없으면 만든다)
-  receive: { options: [], flags: ["clear", "bundle"] },
+  // receive --bundle: 고를 수 있는 묶음 목록 · receive --ask "<줄>"… --why "<까닭>" --link <근거>: 이 자리가 받고 싶은 줄을 신청 · receive --grant <신청 id>: 목록 주인이 허락(use-cases/receive-ask)
+  receive: { options: ["why", "link", "grant"], flags: ["clear", "bundle", "ask"] },
   // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"] [--open "<열 때>"] | shelf show <선반> [<행 id 앞자리>]: 선반 보기·세우기·메모리 한 줄·메모리 보기(use-cases/shelves)
   shelf: { options: ["when", "open"], flags: [] },
   // learn add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | learn find <낱말,…> | learn missed <행 id 앞자리> --why <적지 않음|태그 안 맞음|실렸는데 안 엶> [--note <글>] | learn drop <행 id 앞자리> --why <까닭> [--by <고친 행>]
   // | learn words | learn word add <낱말> --axis <영역|관심> [--parent <위 낱말>] [--means <뜻>] [--same <같은 말,…>]: 선반 배움과 분류 표(use-cases/learn). 선반이 여럿이면 --shelf <선반>
-  learn: { options: ["open", "tags", "basis", "shelf", "why", "note", "axis", "parent", "means", "same", "by"], flags: ["guess"] },
+  // | learn find --mine <낱말,…>: 이 프로젝트 메모리에서 찾기 | learn tag <메모리 행 id> <낱말,…>: 이 프로젝트 메모리에 태그 | learn up <메모리 행 id> --open "<열 때>" [--tags …] [--basis …] [--by <선반 배움 id>]: 메모리를 선반 배움으로 올리고 원래 행은 가리킴으로(use-cases/own-memory)
+  learn: { options: ["open", "tags", "basis", "shelf", "why", "note", "axis", "parent", "means", "same", "by"], flags: ["guess", "mine"] },
   rules: { options: [], flags: ["json", "shared"] },
   // declared --json: 선언 파일을 풀어 JSON 한 줄로(가둔 채 돌려 밖의 명령에 --declared로 준다)
   declared: { options: [], flags: ["json"] },

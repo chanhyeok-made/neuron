@@ -88,6 +88,22 @@ export function tagsChecked(v: Vocab, tags: readonly string[]): { ok: true; tags
   return unknown.length ? { ok: false, unknown } : { ok: true, tags: out };
 }
 
+/** 표에 없는 태그를 알리는 글(더하기·찾기·메모리 태그·적용 조건이 같은 글을 쓴다) */
+export const unknownTagsSay = (unknown: readonly { tag: string; near?: string }[]): string => `분류 표에 없는 태그예요: ${unknown.map((u) => `"${u.tag}"${u.near ? `(가까운 낱말: ${u.near})` : ""}`).join(", ")}`;
+
+/**
+ * 규칙의 적용 조건 글 판정(intent add|edit): 배움의 태그와 같은 표로 본다. 괄호 설명은 뗀 이름이 표에 있으면 되고(글은 그대로 둔다), 괄호가 없으면 같은 말을 표의 이름으로 바로잡는다.
+ * declared는 이 프로젝트가 선언(intent.when·whenPaths)에 적은 조건 이름이다: 그 이름은 글자 그대로 맞춰 쓰이니 표에 없어도 받고 바꾸지 않는다
+ */
+export function conditionChecked(v: Vocab, text: string, declared: ReadonlySet<string> = new Set()): { ok: true; text: string } | { ok: false; unknown: { tag: string; near?: string }[] } {
+  const names = conditionsOf(text);
+  const fine = (t: string) => declared.has(t) || v.byKey.has(key(t));
+  const bad = names.filter((t) => !fine(t) && !(/[)）]$/.test(t) && names.some((n) => n !== t && t.startsWith(n) && fine(n))));
+  if (bad.length) { const t = tagsChecked(v, bad); return { ok: false, unknown: t.ok ? [] : t.unknown }; }
+  if (/[(（]/.test(text)) return { ok: true, text: text.trim() };
+  return { ok: true, text: [...new Set(names.map((n) => (declared.has(n) ? n : tagName(v, n))))].join(", ") };
+}
+
 /** 받는 줄의 태그 하나를 표의 이름으로(같은 말 → 이름). 표에 없으면 그대로(옛 줄을 끊지 않는다) */
 export const tagName = (v: Vocab, tag: string): string => v.byKey.get(key(tag))?.name ?? tag;
 

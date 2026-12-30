@@ -5,6 +5,7 @@
  * 설계 문서 3700bfd1(2026-11-22)
  * @intent principle:data.fail-loudly@1 principle:code.ports-adapters@1 principle:meta.layers@4
  */
+import { tagsChecked, unknownTagsSay, type Vocab } from "../domain/vocab";
 import { liveMemory, memoryDate, MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX, type MemoryRow } from "../../contracts/memory";
 import type { Bundle, BundleUse, ProjectRecord, ProjectStore, Receive, RuleExclude } from "../../contracts/project";
 import type { Result } from "../../contracts/source";
@@ -162,11 +163,16 @@ export function shelfIntent(i: I, shelf: Pick<ProjectRecord, "id" | "name" | "ho
 
 /**
  * 선반 메모리 한 줄(쓰임새, neuron shelf remember): 사실 행 하나. 적용 조건을 주면 그 태그로 받는 줄의 깊이를 가르고(domain receives depthOf),
- * 열 때를 주면 받는 깊이 ref가 그 한 줄을 싣는다(domain shelf refLine). 두 칸 모두 처음 쓰는 줄이 칸을 더한다
+ * 선반에 분류 표가 있으면(vocab) 적용 조건도 배움의 태그와 같은 판정을 지난다. 열 때를 주면 받는 깊이 ref가 그 한 줄을 싣는다(domain shelf refLine). 두 칸 모두 처음 쓰는 줄이 칸을 더한다
  */
-export async function shelfRemember(store: SourceStore, memory: string, line: string, whenText: string | undefined, today: string, opensText?: string): Promise<Result<{ id: string }>> {
+export async function shelfRemember(store: SourceStore, memory: string, line: string, whenText: string | undefined, today: string, opensText?: string, vocab?: Vocab): Promise<Result<{ id: string }>> {
   const t = line.trim();
-  const when = whenText ? conditionsOf(whenText) : [];
+  let when = whenText ? conditionsOf(whenText) : [];
+  if (when.length && vocab) {
+    const c = tagsChecked(vocab, when);
+    if (!c.ok) return { ok: false, error: unknownTagsSay(c.unknown) };
+    when = c.tags;
+  }
   const opens = opensText?.trim() ?? "";
   if (!t) return { ok: false, error: "더할 한 줄을 줘요" };
   if (t.length > REMEMBER_MAX) return { ok: false, error: `한 줄은 ${REMEMBER_MAX}자까지예요(${t.length}자)` };

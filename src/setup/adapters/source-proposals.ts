@@ -13,7 +13,7 @@ import type { Proposals } from "../ports";
 export function sourceProposals(src: Pick<Source, "add" | "rows" | "read" | "set" | "append">): Proposals {
   return {
     async send(box, p) {
-      const r = await src.add(box, { title: p.title, body: p.notes ?? "", values: { ...(p.repo ? { [F.repo]: p.repo } : {}), [F.link]: p.link, [F.state]: PROPOSAL_STATES.open } }, { appendOnly: true });
+      const r = await src.add(box, { title: p.title, body: p.notes ?? "", values: { ...(p.repo ? { [F.repo]: p.repo } : {}), ...(p.link ? { [F.link]: p.link } : {}), [F.state]: PROPOSAL_STATES.open } }, { appendOnly: true });
       return r.ok ? { ok: true, id: r.id } : { ok: false, error: r.error };
     },
     async open(box) {

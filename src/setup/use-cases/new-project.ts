@@ -7,11 +7,12 @@
  * 2026-11-16 조정(전화 대화 ae7c9e717061cfe9a57f 차례 1): 새 번호마다 neuron 세션에 대화로 부탁해 세우는 쪽이 멈췄다
  * @intent rule:neuron.one-click@1 principle:data.fixed-ids@1 principle:data.fail-loudly@1 principle:data.no-loss@2
  */
-import { AGENT_NUMBER, type NameTakenRow, type NewProjectJson, type ProjectRecord, type ProjectStore } from "../../contracts/project";
+import { AGENT_NUMBER, type Bundle, type NameTakenRow, type NewProjectJson, type ProjectRecord, type ProjectStore } from "../../contracts/project";
 import type { SourceStore } from "../../contracts/source";
 import { SINK_PREFIX, sinkNameOf } from "../domain/key-sink";
 import { ensureParts, repoKeyName } from "./init";
 import { PRODUCT } from "../../contracts/neuron-package";
+import { NEURON_CLI } from "../../contracts/cli-name";
 
 /** 판정(순수): 그 번호의 행이 있으면 그것, 없으면 만든다. 이름만 같은 행(번호가 비었거나 다름)은 짐작해 잇지 않고 멈춘다 */
 export function newProjectStep(projects: readonly ProjectRecord[], name: string, number: string): { kind: "exists"; project: ProjectRecord } | { kind: "make" } | { kind: "bad"; error: string } | { kind: "taken"; error: string; rows: readonly NameTakenRow[] } {
@@ -31,7 +32,7 @@ export type HeldKey = { ok: true; keyRef: string } | { ok: false; error: string 
 
 export type NewProjectPorts = {
   /** 목록(설정 키로 연 목록: 읽기·행 더하기) */
-  projects: Required<Pick<ProjectStore, "all" | "add">>;
+  projects: Required<Pick<ProjectStore, "all" | "add">> & Pick<ProjectStore, "setReceives">;
   /**
    * 원천 키로 권한을 나누는 원천이면: 설정 키로 프로젝트 키와 공간을 만들고(init mintRepoKey), 만든 키를 받는 곳(`dna-source-<이름>`)에 넘긴다.
    * 받는 곳이 없는 환경이면 hold가 빠진 것(사람이 읽을 글): 키 파일로 돌아가지 않고 만들기 전에 그 글로 실패한다.
@@ -47,7 +48,11 @@ export type NewProjectPorts = {
   sourceAt(home: string, key: string | undefined): SourceStore;
 };
 
-export async function newProject(p: NewProjectPorts, name: string, number: string): Promise<NewProjectJson> {
+/**
+ * group은 주제 묶음의 이름(id도)이다: 새 자리가 줄을 하나씩 고르지 않고 묶음 하나로 시작한다. 묶음이 없거나 틀렸으면 아무것도 만들기 전에 멈추고,
+ * 이미 있는 프로젝트에는 묶음을 더하지 않는다(받는 칸은 receive로 고친다)
+ */
+export async function newProject(p: NewProjectPorts, name: string, number: string, group?: string): Promise<NewProjectJson> {
   const all = await p.projects.all({ fresh: true });
   if (!all.ok) return all;
   const step = newProjectStep(all.projects, name, number);
@@ -58,6 +63,21 @@ export async function newProject(p: NewProjectPorts, name: string, number: strin
     const pr = step.project;
     return { ok: true, created: false, projectId: pr.id, name: pr.name, number, space: null, home: pr.home, key: null, parts: { added: [] } };
   }
+  let bundle: Bundle | undefined;
+  if (group !== undefined) {
+    bundle = all.bundles?.find((x) => x.id === group || x.name === group);
+    if (!bundle) return { ok: false, error: `묶음 "${group}"가 없어 아무것도 만들지 않았어요(묶음: ${all.bundles?.map((x) => x.name).join(", ") || "없음"})` };
+    if (bundle.error) return { ok: false, error: `묶음 ${bundle.name}의 칸이 틀려 있어 아무것도 만들지 않았어요: ${bundle.error}` };
+    if (!p.projects.setReceives) return { ok: false, error: "이 자리의 프로젝트 목록은 받는 칸을 고칠 수 없어 묶음을 붙이지 못해요. 아무것도 만들지 않았어요" };
+  }
+  const made = await make(p, name, number);
+  if (!made.ok || !bundle) return made;
+  const w = await p.projects.setReceives!(made.projectId, [], [], [{ bundle: bundle.id }]);
+  return w.ok ? made : { ok: false, error: `프로젝트 "${name}"(${made.projectId})는 다 세웠지만 묶음 ${bundle.name}을 붙이지 못했어요(${w.error}). 지우지 말고 \`${NEURON_CLI} receive ${name} "묶음:${bundle.id}"\`로 붙여요` };
+}
+
+/** 판정이 끝난 새 프로젝트 만들기: 키를 나누는 원천이면 키·공간·받는 곳부터 */
+async function make(p: NewProjectPorts, name: string, number: string): Promise<NewProjectJson> {
   if (!p.keys) return finish(p, name, number, undefined, null, null, "목록에 행을 더하지 않았어요. 만든 공간은 원천에서 지우고 다시 불러요");
   const { mint, hold } = p.keys;
   if ("missing" in hold) return { ok: false, error: `키 받는 곳이 없어(${hold.missing}) 아무것도 만들지 않았어요: 새 프로젝트는 받는 곳이 있는 자리 환경(${PRODUCT} 줄)에서 세워요` };
