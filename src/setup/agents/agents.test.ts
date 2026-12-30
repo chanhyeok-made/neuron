@@ -80,13 +80,13 @@ describe("Claude", () => {
     const s = JSON.parse(text(claude.edits(setup, { name: "p" }, []))[".claude/settings.local.json"]!);
     expect(Object.keys(s.hooks).sort()).toEqual(["InstructionsLoaded", "PostToolUse", "SessionStart"]);
     expect(s.hooks.PostToolUse.map((e: { matcher: string }) => e.matcher)).toEqual(["TodoWrite", "Edit|MultiEdit|Write|NotebookEdit"]);
-    expect(s.hooks.SessionStart[0].hooks[0].command).toBe(`${HOIST_SKIP}DNA_HOOK_BUDGET=30 "$CLAUDE_PROJECT_DIR"/.neuron/pack/pack-hook.sh session-start`);
+    expect(s.hooks.SessionStart[0].hooks[0].command).toBe(`${HOIST_SKIP}NEURON_HOOK_BUDGET=30 "$CLAUDE_PROJECT_DIR"/.neuron/pack/pack-hook.sh session-start`);
     expect(s.permissions.allow).toEqual(["Bash(npx dna:*)"]);
   });
   it("사람이 말한 때와 도구를 쓰기 전 훅도 Claude 이름으로 옮긴다", () => {
     const hooks = settingsHooks({}, [{ by: "m", event: "user-prompt", run: ".neuron/m.sh prompt" }, { by: "m", event: "before-tool", run: ".neuron/m.sh bash", needs: ["shell"] }], CLAUDE_HOOKS);
     expect(Object.keys(hooks).sort()).toEqual(["PreToolUse", "UserPromptSubmit"]);
-    expect(hooks.PreToolUse).toEqual([{ matcher: "Bash", hooks: [{ type: "command", command: `${HOIST_SKIP}DNA_HOOK_BUDGET=60 "$CLAUDE_PROJECT_DIR"/.neuron/m.sh bash`, timeout: 60 }] }]);
+    expect(hooks.PreToolUse).toEqual([{ matcher: "Bash", hooks: [{ type: "command", command: `${HOIST_SKIP}NEURON_HOOK_BUDGET=60 "$CLAUDE_PROJECT_DIR"/.neuron/m.sh bash`, timeout: 60 }] }]);
   });
   it("도구 훅이 붙을 도구를 말하지 않으면 짐작하지 않고 멈춘다", () => {
     expect(() => settingsHooks({}, [{ by: "m", event: "before-tool", run: ".neuron/m.sh none" }], CLAUDE_HOOKS)).toThrow(/needs에 shell/);

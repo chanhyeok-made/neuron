@@ -7,10 +7,10 @@ import { BOTH_ENV, fillBothNames, RENAMED_ENV, renamedAmong, takeNewEnvNames } f
 import { HAND_BOTH_ENV, TAKE_NEW_ENV } from "../setup/domain/script";
 
 describe("takeNewEnvNames", () => {
-  it("새 이름 값을 옛 이름으로 옮기고 새 이름은 지운다. 둘 다 있으면 옛 이름, 목록 밖은 그대로", () => {
-    const env: Record<string, string | undefined> = { NEURON_HOME: "/n", NEURON_ORG: "x", DNA_ORG: "y", NEURON_KEY: "k", NEURON_SESSION_DIR: "" };
-    takeNewEnvNames(env, ["DNA_HOME", "DNA_ORG", "DNA_SESSION_DIR"]);
-    expect(env).toEqual({ DNA_HOME: "/n", DNA_ORG: "y", NEURON_KEY: "k", DNA_SESSION_DIR: "" });
+  it("안쪽이 아직 옛 이름인 것은 새 이름 값을 옛 이름으로 옮기고 새 이름은 지운다. 둘 다 있으면 옛 이름, 목록 밖은 그대로", () => {
+    const env: Record<string, string | undefined> = { NEURON_A: "/n", NEURON_ORG: "x", DNA_ORG: "y", NEURON_KEY: "k", NEURON_B: "" };
+    takeNewEnvNames(env, ["DNA_A", "DNA_ORG", "DNA_B"]);
+    expect(env).toEqual({ DNA_A: "/n", DNA_ORG: "y", NEURON_KEY: "k", DNA_B: "" });
   });
 
   it("안쪽이 이미 새 이름인 것은 옛 이름으로 온 값을 새 이름으로 옮긴다. 둘 다 있으면 새 이름", () => {
@@ -28,12 +28,24 @@ describe("takeNewEnvNames", () => {
     expect(env).toEqual({ NEURON_HARNESS: "codex", NEURON_KEY_IDS: "{}", NEURON_SESSION_CONFIG: "c", NEURON_START_PROOF: "/p", NEURON_START_PROOF_OPEN: "/o" });
   });
 
+  it("기기 자리·꾸러미·판·프로젝트·세션·훅 이름도 옛 이름으로만 오면 새 이름으로 읽고, 둘 다 오면 새 이름이 이긴다", () => {
+    const env: Record<string, string | undefined> = {
+      DNA_HOME: "/h", DNA_PACKAGE_DIR: "/p", DNA_VERSION: "1.2.3", DNA_PROJECT: "a", DNA_SESSION: "s", DNA_SESSION_DIR: "/d", DNA_START_LEDGER: "/l",
+      DNA_HOOK_BUDGET: "60", DNA_HOOK_DEADLINE: "1", NEURON_HOOK_DEADLINE: "2", DNA_HOOK_ENDS: "1", DNA_HOOK_FIRST: "1",
+    };
+    takeNewEnvNames(env, RENAMED_ENV);
+    expect(env).toEqual({
+      NEURON_HOME: "/h", NEURON_PACKAGE_DIR: "/p", NEURON_VERSION: "1.2.3", NEURON_PROJECT: "a", NEURON_SESSION: "s", NEURON_SESSION_DIR: "/d", NEURON_START_LEDGER: "/l",
+      NEURON_HOOK_BUDGET: "60", NEURON_HOOK_DEADLINE: "2", NEURON_HOOK_ENDS: "1", NEURON_HOOK_FIRST: "1",
+    });
+  });
+
   // 옛 이름만 읽는 판(0.649.0 앞)을 부를 수 있는 실행기·디스패처가 새 이름만 넘기면 세션 설정이 소리 없이 버려진다
   it("다른 판을 부르는 스크립트의 입구 조각은 어느 이름으로 받았든 계약 이름을 둘 다 넘긴다", () => {
-    const out = execFileSync(process.execPath, ["--input-type=module", "-e", `${TAKE_NEW_ENV}\n${HAND_BOTH_ENV}\nconst e = process.env; console.log(JSON.stringify([e.DNA_SESSION_CONFIG, e.NEURON_SESSION_CONFIG, e.DNA_START_PROOF, e.NEURON_START_PROOF, e.DNA_KEY_IDS ?? null]));`], {
-      env: { PATH: process.env.PATH, NEURON_SESSION_CONFIG: "c", DNA_START_PROOF: "/p" }, encoding: "utf8",
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e", `${TAKE_NEW_ENV}\n${HAND_BOTH_ENV}\nconst e = process.env; console.log(JSON.stringify([e.DNA_SESSION_CONFIG, e.NEURON_SESSION_CONFIG, e.DNA_START_PROOF, e.NEURON_START_PROOF, e.DNA_KEY_IDS ?? null, e.DNA_HOME, e.NEURON_HOME]));`], {
+      env: { PATH: process.env.PATH, NEURON_SESSION_CONFIG: "c", DNA_START_PROOF: "/p", NEURON_HOME: "/h" }, encoding: "utf8",
     });
-    expect(JSON.parse(out)).toEqual(["c", "c", "/p", "/p", null]);
+    expect(JSON.parse(out)).toEqual(["c", "c", "/p", "/p", null, "/h", "/h"]);
   });
 
   it("조직 값과 바꾸기 허락도 새 이름으로 받는다. 자리가 넣은 옛 이름 값이 있으면 셸에 남은 새 이름 값이 이기지 못한다", () => {
@@ -61,12 +73,12 @@ describe("takeNewEnvNames", () => {
 
   it("만든 스크립트의 입구 조각은 스스로 돈다", () => {
     const out = execFileSync(process.execPath, ["--input-type=module", "-e", `${TAKE_NEW_ENV}\nconsole.log(JSON.stringify([process.env.DNA_HOME ?? null, process.env.NEURON_HOME ?? null, process.env.NEURON_NPM_TOKEN ?? null]));`], {
-      env: { PATH: process.env.PATH, NEURON_HOME: "/n", DNA_NPM_TOKEN: "t" }, encoding: "utf8",
+      env: { PATH: process.env.PATH, DNA_HOME: "/n", DNA_NPM_TOKEN: "t" }, encoding: "utf8",
     });
-    expect(JSON.parse(out)).toEqual(["/n", null, "t"]);
+    expect(JSON.parse(out)).toEqual([null, "/n", "t"]);
   });
 
-  // 새 환경 변수 이름(DNA_*)을 더하고 목록에 빠뜨리면 바깥이 새 이름으로 준 값을 조용히 못 읽는다
+  // 새 환경 변수 이름을 더하고 목록에 빠뜨리면 바깥이 새 이름으로 준 값을 조용히 못 읽는다
   it("src의 환경 변수 이름 상수(…_ENV = \"DNA_…\")는 모두 목록에 있다", () => {
     const files = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : /\.ts$/.test(n) && !/\.test\.ts$/.test(n) ? [p] : []; });
     const named = new Set<string>();

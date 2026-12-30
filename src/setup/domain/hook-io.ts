@@ -47,7 +47,7 @@ export function factsOfClaudeShape(moment: Moment, input: unknown, env: Readonly
   const ti = i.tool_input as Record<string, unknown> | undefined;
   const cwd = str(i.cwd);
   const facts: HookFacts = { moment, root: env.CLAUDE_PROJECT_DIR || cwd || "" };
-  const session = str(i.session_id) ?? (env.DNA_SESSION || undefined); // 하네스가 환경에 둔 세션 id는 runtimeOf가 그 하네스 줄(sessionEnv)로 더한다
+  const session = str(i.session_id) ?? (env.NEURON_SESSION || undefined); // 하네스가 환경에 둔 세션 id는 runtimeOf가 그 하네스 줄(sessionEnv)로 더한다
   if (session) facts.session = session;
   if (cwd) facts.cwd = cwd;
   const source = str(i.source);
@@ -132,9 +132,9 @@ export function harnessEnvOf(env: Readonly<Record<string, string | undefined>>, 
   return { ...(session ? { session } : {}), cloud: rows.some((r) => !!r.cloud && env[r.cloud.env] === r.cloud.value) };
 }
 
-/** 세션 id: 바깥이 준 것(DNA_SESSION)이 먼저, 없으면 하네스가 알려 준 것(깐 하네스 표). 둘 다 없으면 undefined */
+/** 세션 id: 바깥이 준 것(NEURON_SESSION)이 먼저, 없으면 하네스가 알려 준 것(깐 하네스 표). 둘 다 없으면 undefined */
 export function sessionIdOf(env: Readonly<Record<string, string | undefined>>, table: Parameters<typeof harnessEnvOf>[1]): string | undefined {
-  return env.DNA_SESSION || harnessEnvOf(env, table).session || undefined;
+  return env.NEURON_SESSION || harnessEnvOf(env, table).session || undefined;
 }
 
 /**
@@ -145,13 +145,14 @@ export function sessionIdOf(env: Readonly<Record<string, string | undefined>>, t
 
  * @intent principle:code.contain-failure@1
  */
-export const HOOK_DEADLINE_ENV = "DNA_HOOK_DEADLINE";
+export const HOOK_DEADLINE_ENV = "NEURON_HOOK_DEADLINE";
 /** 기한 앞에 남겨 두는 때(ms): 바깥 기다림을 멈춘 뒤 사본으로 세우고 글을 쓰고 끝내는 몫. hookWaitMs 안의 값과 같다(시험이 본다) */
 export const HOOK_RESERVE_MS = 5000;
 
 /** 훅을 돌리는 쪽이 훅에 줄 환경(순수, 스스로 완결: 입구에 옮겨 싣는다): 지금부터 시간 한도(초) 뒤가 기한 */
 export function hookDeadlineEnvOf(timeoutSec: number, now: number): Record<string, string> {
-  return { DNA_HOOK_DEADLINE: String(Math.round(now + timeoutSec * 1000)) }; // 이름은 HOOK_DEADLINE_ENV와 같다(시험이 본다)
+  const at = String(Math.round(now + timeoutSec * 1000));
+  return { NEURON_HOOK_DEADLINE: at, DNA_HOOK_DEADLINE: at }; // 이름은 HOOK_DEADLINE_ENV와 같다(시험이 본다). 두 이름을 다 쓰는 까닭은 hookRunOf
 }
 
 /** 환경 변수 값 → 기한(epoch ms). 비었거나 숫자가 아니면 null(기한 없음: 짐작하지 않는다) */
@@ -175,12 +176,12 @@ export function hookWaitMs(maxMs: number, deadline: number | null, now: number):
  * 2026-11-16 재기(작업 문서 fee1dabc): 직접 돈 훅은 기한이 없어 원천을 하네스 한도 끝까지 기다리다 끊겼다
  * @intent principle:code.contain-failure@1
  */
-export const HOOK_BUDGET_ENV = "DNA_HOOK_BUDGET";
+export const HOOK_BUDGET_ENV = "NEURON_HOOK_BUDGET";
 /**
  * 먼저 혼자 도는 훅의 표시(Hook.first): 세우기가 명령 앞에 이 이름=1을 싣고, 훅을 함께 돌리는 디스패처가 명령 글에서 읽는다(hook-dispatch hookWavesOf, 시험이 이름을 맞댄다).
  * 명령 앞에 싣는 까닭: Claude 모양 훅 설정에는 훅마다 neuron 칸을 더할 자리가 없고, 명령 글은 하네스가 그대로 돌려준다
  */
-export const HOOK_FIRST_ENV = "DNA_HOOK_FIRST";
+export const HOOK_FIRST_ENV = "NEURON_HOOK_FIRST";
 /** 훅 선언이 시간 한도를 말하지 않았을 때의 한도(초): 세우기가 하네스 설정에 이 값을 적고, 돌리는 쪽도 같은 값을 쓴다 */
 export const HOOK_DEFAULT_SEC = 60;
 
@@ -189,22 +190,24 @@ export const HOOK_DEFAULT_SEC = 60;
  * 이름은 HOOK_DEADLINE_ENV·HOOK_BUDGET_ENV와 같다(시험이 본다)
  */
 export function hookOuterOf(env: Readonly<Record<string, string | undefined>>, start: number, lineSec?: number): number | null {
-  const given = hookDeadlineOf(env.DNA_HOOK_DEADLINE);
+  const given = hookDeadlineOf(env.NEURON_HOOK_DEADLINE);
   if (given !== null) return given;
-  const budget = Number((env.DNA_HOOK_BUDGET ?? "").trim());
-  if (env.DNA_HOOK_BUDGET && Number.isFinite(budget) && budget > 0) return Math.round(start + budget * 1000);
+  const budget = Number((env.NEURON_HOOK_BUDGET ?? "").trim());
+  if (env.NEURON_HOOK_BUDGET && Number.isFinite(budget) && budget > 0) return Math.round(start + budget * 1000);
   return lineSec ? Math.round(start + lineSec * 1000) : null;
 }
 
 /**
  * 훅 하나를 돌릴 때(순수): 제 한도(초)와 바깥 기한(outer) 가운데 먼저 오는 것까지. 훅에 줄 환경(기한)과 끊을 때(ms)를 같이 낸다.
  * 바깥 기한이 이미 다 됐으면 null(돌리지 않는다: 돌려도 바깥이 끊어 끝 코드 없이 사라진다). 훅을 차례로 돌리는 쪽(디스패처·자리 입구·boot)이 모두 이 하나로 정한다
+ * 훅에는 기한을 두 이름으로 준다: 돌릴 훅이 옛 이름만 읽는 판이면, 물려받은 옛 이름의 낡은 기한이 새 기한을 이긴다(contracts/env-names SEAT_ENV와 같은 까닭)
  * @intent principle:code.contain-failure@1
  */
 export function hookRunOf(timeoutSec: number, outer: number | null, now: number): { ms: number; env: Record<string, string> } | null {
   const own = timeoutSec * 1000;
   const ms = Math.round(outer === null ? own : Math.min(own, outer - now));
-  return ms > 0 ? { ms, env: { DNA_HOOK_DEADLINE: String(Math.round(now + ms)) } } : null; // 이름은 HOOK_DEADLINE_ENV와 같다(시험이 본다)
+  const at = String(Math.round(now + ms));
+  return ms > 0 ? { ms, env: { NEURON_HOOK_DEADLINE: at, DNA_HOOK_DEADLINE: at } } : null; // 이름은 HOOK_DEADLINE_ENV와 같다(시험이 본다)
 }
 
 /** 바깥 기한이 다 돼 돌리지 않은 훅의 출력(Claude 모양): 조용히 빠지지 않고 덧붙일 글로 알린다 */

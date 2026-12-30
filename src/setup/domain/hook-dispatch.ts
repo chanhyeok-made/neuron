@@ -21,7 +21,7 @@ export const HOOK_FILE = `${PLACE_DIR}/hook.mjs`;
  * 까닭: 디스패처는 안의 훅이 실패해도 합쳐 0으로 끝나서, 입구가 끝 코드로 "모두 끝까지 돌았다"를 가를 수 없어 Codex 손의 시작 증거가 꺼져 있었다
  * (조정 2026-11-23 전화 대화 7bdaac816be30acf6b7b 차례 1: 꼭지 5 훈련에서 Codex 줄로 뜬 marketing 세션에 start_proof가 없었다)
  */
-export const HOOK_ENDS_ENV = "DNA_HOOK_ENDS";
+export const HOOK_ENDS_ENV = "NEURON_HOOK_ENDS";
 /** 디스패처가 끝들을 싣는 칸 */
 export const HOOK_ENDS_KEY = "dnaHookEnds";
 
@@ -72,14 +72,16 @@ export function pickHooks(table: Readonly<Record<string, readonly DispatchHook[]
 }
 
 /**
- * 한 때에 돌 훅들을 물결로 나눈다(순수, 스스로 완결: 입구에 옮겨 싣는다). 자리 파일을 바꿀 수 있는 훅(명령 앞 DNA_HOOK_FIRST=1, Hook.first)은 받은 차례대로 하나씩 먼저,
+ * 한 때에 돌 훅들을 물결로 나눈다(순수, 스스로 완결: 입구에 옮겨 싣는다). 자리 파일을 바꿀 수 있는 훅(명령 앞 NEURON_HOOK_FIRST=1, Hook.first)은 받은 차례대로 하나씩 먼저,
  * 나머지는 한 물결로 함께 돈다. 물결마다 훅의 차례(받은 목록의 자리)를 돌려준다(결과는 돌리는 쪽이 받은 차례로 다시 늘어놓는다).
  * 함께 도는 까닭: 하네스는 한 때의 훅을 함께 돌리는데(Claude Code) 디스패처가 하나씩 돌려, 서로 기다릴 것 없는 시작 훅들의 원천 읽기가 줄지어 쌓였다
  * (2026-11-26 자리 기록: 사본이 따뜻한데도 시작 훅 셋이 원천을 차례로 6번 읽어 약 1.3초, 전화 대화 56be89deb4e207daa3f5 차례 13).
  * 이름은 HOOK_FIRST_ENV와 같다(시험이 본다)
+ * @until 2027-03-31 옛 판이 세운 훅 표가 없으면 옛 이름 DNA_HOOK_FIRST를 알아보는 것을 걷는다(contracts/env-names와 함께)
  */
 export function hookWavesOf(commands: readonly string[]): number[][] {
-  const first = /(?:^|\s)DNA_HOOK_FIRST=1\s/;
+  // 옛 판이 세운 훅 표에는 옛 이름이 적혀 있다: 명령 글에서 읽어 takeNewEnvNames가 옮겨 주지 않으니 여기서 둘 다 알아본다
+  const first = /(?:^|\s)(?:NEURON|DNA)_HOOK_FIRST=1\s/;
   const lone: number[] = [], rest: number[] = [];
   commands.forEach((c, i) => (first.test(String(c)) ? lone : rest).push(i));
   return [...lone.map((i) => [i]), ...(rest.length ? [rest] : [])];

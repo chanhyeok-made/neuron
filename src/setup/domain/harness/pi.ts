@@ -110,7 +110,7 @@ export function piTurnLogOf(lines: readonly string[]): TurnLog | null {
 }
 
 /**
- * 싣개 한 줄(순수): install-hooks 때 풀린 본문의 절대 경로를 적는다(자리가 DNA_HOME을 뿌리 안으로 주어도 그 자리를 가리킨다).
+ * 싣개 한 줄(순수): install-hooks 때 풀린 본문의 절대 경로를 적는다(자리가 NEURON_HOME을 뿌리 안으로 주어도 그 자리를 가리킨다).
  * 끝 주석의 디스패처 표시(DISPATCH_MARK)는 selftest의 hoist 판정이 사용자 훅 자리에서 찾는 글이다: 없으면 단 싣개도 "디스패처가 없어요"로 빨강이었다(조정 대화 6480ba3499862d705631 차례 1의 18).
  * 입구 스크립트에 실려 가져온 이름을 쓰지 않고 글자로 적는다(deviceCommand와 같다): 같은 글인지는 시험(pi.test.ts)이 본다
  */

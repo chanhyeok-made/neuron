@@ -27,7 +27,7 @@ function fixture() {
     const executable = realpathSync(process.execPath);
     return { version: 2, suppliers: [{ id, executable, args: [file], files: [file, executable].map((path) => ({ path, sha256: hash(path) })), hooks: [{ event: "before-tool", tools: ".*", timeoutSec: 5 }, { event: "after-tool", tools: ".*", timeoutSec: 5 }, { event: "session-start", sources: ["compact"], timeoutSec: 5 }] }] };
   };
-  const envFor = (id: string) => ({ PATH: process.env.PATH, HOME: home, DNA_HOME: join(home, id + "-home"), CODEX_HOME: join(home, id + "-codex"), NEURON_CODEX_BIN: codex, NEURON_HARNESS: "codex", EXAMPLE_ORG_PLAIN: "1", NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "codex", place: root, hookExecution: { version: 1, directory: join(home, id + "-bundle") }, hookSuppliers: supplier(id) }) });
+  const envFor = (id: string) => ({ PATH: process.env.PATH, HOME: home, NEURON_HOME: join(home, id + "-home"), CODEX_HOME: join(home, id + "-codex"), NEURON_CODEX_BIN: codex, NEURON_HARNESS: "codex", EXAMPLE_ORG_PLAIN: "1", NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "codex", place: root, hookExecution: { version: 1, directory: join(home, id + "-bundle") }, hookSuppliers: supplier(id) }) });
   const run = (env: ReturnType<typeof envFor>, args: string[]) => spawnSync(process.execPath, [BIN, ...args, "--root", root, "--declared", declaration], { cwd: root, env, encoding: "utf8", timeout: 40_000 });
   return { home, root, declaration, envFor, run };
 }
@@ -126,7 +126,7 @@ it("판 2는 공유 목록을 보거나 쓰지 않고 A의 입력·상태로 req
   for (const [id, env] of [["a", a], ["b", b]] as const) {
     const c = JSON.parse(env.NEURON_SESSION_CONFIG);
     c.hookExecution = { version: 2, directory: join(f.home, id + "-bundle"), stateDirectory: join(f.home, id + "-state"), places: id === "a" ? [{ root: foreign, project: "other", id: "other-id", space: "other-space" }] : [] };
-    env.NEURON_SESSION_CONFIG = JSON.stringify(c); env.DNA_HOME = shared;
+    env.NEURON_SESSION_CONFIG = JSON.stringify(c); env.NEURON_HOME = shared;
     const prepared = f.run(env, ["prepare"]); expect(prepared.status, prepared.stdout + prepared.stderr).toBe(0);
   }
   const ab = join(f.home, "a-bundle"), state = join(f.home, "a-state");
@@ -194,7 +194,7 @@ it("판 2의 새 A/B는 준비 전·후 미처리 후보를 첫 Stop부터 알�
   writeFileSync(join(shared, "said/since"), "2099-01-01T00:00:00Z");
   writeFileSync(join(shared, "said", conv + ".json"), JSON.stringify({ settled: [1, 4], nudged: [1, 4] }));
   for (const [id, env] of [["a", a], ["b", b]] as const) {
-    env.DNA_HOME = shared;
+    env.NEURON_HOME = shared;
     // 끝 훅은 전화망을 부르지 않고 자리가 준 사람 말 파일(세션 설정 said)만 읽는다. 아래 CLI(said 명령)는 시험 전화 서버를 읽는다
     env.NEURON_SESSION_CONFIG = JSON.stringify({ ...JSON.parse(env.NEURON_SESSION_CONFIG), hookExecution: { version: 2, directory: join(f.home, id + "-bundle"), stateDirectory: join(f.home, id + "-state"), places: [] }, said: { version: 1, file: join(f.home, "said.jsonl"), owner: "human" } });
     const r = f.run(env, ["prepare"]); expect(r.status, r.stderr + r.stdout).toBe(0);

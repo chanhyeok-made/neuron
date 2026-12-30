@@ -1,9 +1,9 @@
-/** neuron 판: 고정한 판(DNA_VERSION) 읽기와 의존성 판 @intent principle:data.fail-loudly@1 */
+/** neuron 판: 고정한 판(NEURON_VERSION) 읽기와 의존성 판 @intent principle:data.fail-loudly@1 */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BUILT_COMMIT_FIELD, builtCommitOf, exactVersionOf, launchPackageOf, manifestVersion, readVersion, UNKNOWN_COMMIT } from "./pin";
 
-describe("고정한 판(DNA_VERSION)", () => {
+describe("고정한 판(NEURON_VERSION)", () => {
   it("받을 이름: 이름을 바꾸기 전 판이면 옛 이름, 바꾼 판부터와 최신 판은 지금 이름, 바꾼 적이 없으면 늘 지금 이름", () => {
     const before = [{ version: "0.430.0", name: "@o/old" }];
     const of = (v: string | undefined) => launchPackageOf(v, "@o/new", before);

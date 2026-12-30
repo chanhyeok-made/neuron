@@ -273,9 +273,9 @@ async function send(events) {
   return "error" in r ? { error: r.error, queued: r.queued, dropped: r.dropped } : null;
 }
 // ── 훅 ──
-// 일부러 그대로 둔 앞 판 입구로 도나: 일터를 그대로 두라는 세션(keepPlace)이고, 이 입구의 판이 이 세션이 준비한 꾸러미의 판(DNA_VERSION)과 다르다. 하나라도 모르면 싣지 않는다(뜻하지 않은 옛 입구를 가리지 않는다)
+// 일부러 그대로 둔 앞 판 입구로 도나: 일터를 그대로 두라는 세션(keepPlace)이고, 이 입구의 판이 이 세션이 준비한 꾸러미의 판(NEURON_VERSION)과 다르다. 하나라도 모르면 싣지 않는다(뜻하지 않은 옛 입구를 가리지 않는다)
 function keptEntry() {
-  const c = sessionConfigOf(env[C.sessionConfigEnv]), ready = env.DNA_VERSION?.trim();
+  const c = sessionConfigOf(env[C.sessionConfigEnv]), ready = env.NEURON_VERSION?.trim();
   return c.kind === "ok" && c.config.keepPlace === true && !!dna && fits(C.shape.version, ready) && ready !== dna;
 }
 async function start(f) {
@@ -521,7 +521,7 @@ function installDevice() {
   const to = deviceFile(C.device.file), had = read(to), rev = deviceRevOf(had);
   if (rev > C.device.rev || (rev === C.device.rev && had === C.device.script)) return to;
   try { mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, C.device.script, { mode: 0o755 }); chmodSync(to, 0o755); }
-  catch (e) { fail("기기 디스패처를 두지 못했어요(" + (e?.code ?? e) + "): " + to + ". 기기 ${PRODUCT} 자리는 DNA_HOME으로 바꿀 수 있어요"); }
+  catch (e) { fail("기기 디스패처를 두지 못했어요(" + (e?.code ?? e) + "): " + to + ". 기기 ${PRODUCT} 자리는 NEURON_HOME으로 바꿀 수 있어요"); }
   say("기기 디스패처를 뒀어요(판 " + C.device.rev + "): " + to);
   return to;
 }
@@ -589,7 +589,7 @@ function placeOne(f, file) {
 }
 // 세션의 프로젝트를 이 자리의 프로젝트로 정한다(첫 일이 확정하고, 확정 뒤 다른 프로젝트는 새 세션에서). 이름은 받지 않고 이 입구의 자리에서 읽어 오타가 끼지 않게 한다
 async function use() {
-  if (!session) fail("세션 id를 몰라요(하네스가 알려 주지 않았고 DNA_SESSION도 없어요). 세션 안에서 불러요");
+  if (!session) fail("세션 id를 몰라요(하네스가 알려 주지 않았고 NEURON_SESSION도 없어요). 세션 안에서 불러요");
   const want = argv[3];
   if (want && want !== C.project) fail("이 입구는 " + C.project + "의 자리예요. " + want + "의 일이면 그 자리의 입구로 불러요: node <" + want + " 저장소>/" + C.useCmd.replace(/^node /, ""));
   const st = loadState();

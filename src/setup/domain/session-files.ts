@@ -59,7 +59,7 @@ export function sharedSectionsOf(rendered: readonly { id: string; text: string }
 }
 
 /** 기기 디스패처가 자리 훅에 넘기는 세션 폴더(하네스가 세션을 연 폴더, domain/device-dispatch) */
-export const SESSION_DIR_ENV = "DNA_SESSION_DIR";
+export const SESSION_DIR_ENV = "NEURON_SESSION_DIR";
 
 /** 자리에서 세션 폴더까지의 상대 경로(rel)가 위로만 가면 그 경로, 아니면(같은 폴더·아래·옆) 없다(순수) */
 export const aboveOf = (rel: string | undefined): string | undefined => (rel && /^\.\.(\/\.\.)*$/.test(rel.replace(/\\/g, "/").replace(/\/+$/, "")) ? rel.replace(/\\/g, "/").replace(/\/+$/, "") : undefined);

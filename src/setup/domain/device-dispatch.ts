@@ -2,7 +2,7 @@
  * 기기 디스패처(순수 함수와 스크립트 글): 하네스 사용자 설정에 단 neuron 훅이 부르는, 어느 저장소에도 기대지 않는 스크립트 하나(기기 neuron 자리/dispatch.mjs).
  * 하는 일은 셋뿐이다: 세션 자리에서 neuron 자리를 찾고, 자리마다 그 자리 입구(`<자리 폴더>/agent.mjs hooks <하네스> <때>`)를 그 자리 판으로 부르고, 결과를 하나로 합친다.
  * 훅 표·판정·하네스 입력 모양은 모른다(자리 입구가 안다). 사용자 설정의 명령 글은 판과 상관없이 늘 같아서, 한 번 달면 저장소를 옮기거나 판을 올려도 다시 달지 않고
- * Codex 믿기 허락(명령 글 해시)도 한 번이면 된다. 기기 neuron 자리는 DNA_HOME으로 바꿔 격리된 자리(시험·다른 사용자)에서 따로 돈다.
+ * Codex 믿기 허락(명령 글 해시)도 한 번이면 된다. 기기 neuron 자리는 NEURON_HOME으로 바꿔 격리된 자리(시험·다른 사용자)에서 따로 돈다.
  * 설계 문서 75cd28f9(2026-11-08 결정: 모두 설정으로 정하고, 의존 없이 격리된 환경에서 돈다)
  * @intent principle:code.ports-adapters@1 rule:neuron.checks-guard@1
  */
@@ -16,7 +16,7 @@ import { PRODUCT } from "../../contracts/neuron-package";
 import { heldStartProofOf, START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, startProofPath } from "../../contracts/start-proof";
 
 /** 기기 neuron 자리를 바꾸는 환경 변수(없으면 홈/.dna) */
-export const DEVICE_HOME_ENV = "DNA_HOME";
+export const DEVICE_HOME_ENV = "NEURON_HOME";
 /** 기기 디스패처 파일 이름(기기 neuron 자리 아래) */
 export const DEVICE_DISPATCH_FILE = "dispatch.mjs";
 /** 자리 입구의 훅 문: `.dna/agent.mjs hooks <하네스> <때> [async]` */
@@ -27,7 +27,7 @@ export const PLACE_HOOKS_MARK = "dna-place-hooks";
  * 스크립트 판: 스크립트 글이 바뀌면 올린다(시험이 글의 지문으로 막는다). 기기엔 낮은 판과 같은 판의 다른 글만 덮어쓴다
  * (판이 섞인 자리들이 저마다 hoist해도 낮은 판이 높은 판을 덮지 않게)
  */
-export const DEVICE_DISPATCH_REV = 41;
+export const DEVICE_DISPATCH_REV = 42;
 
 
 /** 자리 입구가 같은 프로세스에서 불려도 된다는 표시(입구 글에 든다, 0.663.0부터). 없으면 옛 판 자리로 보고 node를 띄워 부른다 */
@@ -211,7 +211,7 @@ for (const place of places) {
   if (placeLineIdle(entryText, harness, event, bg === "async", input, (f) => read(place.replace(/\\/+$/, "") + "/" + f), pickHooks)) continue;
   const left = Math.round(outer - globalThis['Date'].now());
   if (left <= 0) { outs.push({ code: null, out: hookSkippedOutput(event, "자리 " + place), err: "" }); continue; }
-  const placeEnv = { CLAUDE_PROJECT_DIR: place, NEURON_HARNESS: harness, DNA_HARNESS: harness, DNA_SESSION_DIR: dir, DNA_HOOK_DEADLINE: String(Math.round(outer)), ...(keep ? { GIT_OPTIONAL_LOCKS: "0" } : {}) };
+  const placeEnv = { CLAUDE_PROJECT_DIR: place, NEURON_HARNESS: harness, DNA_HARNESS: harness, NEURON_SESSION_DIR: dir, DNA_SESSION_DIR: dir, NEURON_HOOK_DEADLINE: String(Math.round(outer)), DNA_HOOK_DEADLINE: String(Math.round(outer)), ...(keep ? { GIT_OPTIONAL_LOCKS: "0" } : {}) };
   // 자리가 하나이고 입구가 같은 프로세스에서 돌 수 있으면 node를 더 띄우지 않는다: 입구가 제 결과를 내고 프로세스를 끝낸다(placeInline)
   if (placeInline(entryText, places.length)) {
     Object.assign(env, placeEnv);

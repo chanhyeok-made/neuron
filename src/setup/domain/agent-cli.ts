@@ -21,7 +21,7 @@ export const USE_COMMAND = `node ${AGENT_FILE} use`;
 export const REQUEST_COMMAND = `node <자리>/${AGENT_FILE} request "<제목>" --what "<무엇>" --why "<왜>" --done "<끝난 기준>" --link <이 일의 주소>`;
 /** 세션 상태(세션의 프로젝트)를 두는 기기 임시 폴더 이름 */
 /** 환경이 세션 프로젝트를 선언하는 환경 변수(주입자 env) */
-export const PROJECT_ENV = "DNA_PROJECT";
+export const PROJECT_ENV = "NEURON_PROJECT";
 export const SESSION_DIR = "dna-session";
 export const SHOW_COMMAND = `node ${AGENT_FILE} show <id>`;
 export const LEAK_COMMAND = `node ${AGENT_FILE} leak <규칙 id> --cause <까닭> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]]`;

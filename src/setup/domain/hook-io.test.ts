@@ -35,7 +35,7 @@ describe("Claude 모양 훅 입출력(Claude Code·Codex)", () => {
     expect(factsOfClaudeShape("instructions-loaded", { file_path: "/r/.claude/rules/a.md", load_reason: "path_glob_match" }, env).loaded).toEqual({ file: "/r/.claude/rules/a.md", reason: "path_glob_match" });
     expect(factsOfClaudeShape("stop", { stop_hook_active: true }, env).again).toBe(true);
     // 세션 id는 입력, 없으면 환경(빈 값은 건너뛴다), 자리 뿌리는 훅 명령이 둔 변수, 없으면 cwd
-    expect(factsOfClaudeShape("stop", {}, { CLAUDE_CODE_SESSION_ID: "", DNA_SESSION: "d" }).session).toBe("d");
+    expect(factsOfClaudeShape("stop", {}, { CLAUDE_CODE_SESSION_ID: "", NEURON_SESSION: "d" }).session).toBe("d");
     expect(factsOfClaudeShape("stop", { cwd: "/w" }, {}).root).toBe("/w");
   });
   it("결과 → 출력: 직전 막기는 permissionDecision과 옛 decision을 함께, 끝낼 때 막기는 decision만, 덧붙일 글은 그 때의 훅 이름으로", () => {
@@ -63,16 +63,16 @@ describe("하네스가 환경 변수로 알려 주는 것", () => {
     expect(harnessEnvOf({ A_SID: "c", A_REMOTE: "true" }, table)).toEqual({ session: "c", cloud: true });
     expect(harnessEnvOf({ A_REMOTE: "yes" }, table)).toEqual({ cloud: false });
     expect(harnessEnvOf({}, table)).toEqual({ cloud: false });
-    expect(sessionIdOf({ A_SID: "c", DNA_SESSION: "d" }, table)).toBe("d");
+    expect(sessionIdOf({ A_SID: "c", NEURON_SESSION: "d" }, table)).toBe("d");
     expect(sessionIdOf({ A_SID: "c" }, table)).toBe("c");
     expect(sessionIdOf({ A_SID: "" }, table)).toBeUndefined();
     expect(sessionIdOf({ A_SID: "c" }, {})).toBeUndefined();
     expect([harnessEnvOf, sessionIdOf, runtimeOf, factsOfClaudeShape].map(String).join("\n")).not.toMatch(/CLAUDE_CODE_/);
   });
-  it("사실의 세션 id: 입력이 준 것 → 바깥이 준 것(DNA_SESSION) → 고른 하네스 줄의 변수(sessionEnv). 다른 하네스의 변수는 읽지 않는다", () => {
+  it("사실의 세션 id: 입력이 준 것 → 바깥이 준 것(NEURON_SESSION) → 고른 하네스 줄의 변수(sessionEnv). 다른 하네스의 변수는 읽지 않는다", () => {
     const table = { "a-one": { factsOf: factsOfClaudeShape, outputOf: outputOfClaudeShape, sessionEnv: "A_SID" }, "b-two": { factsOf: factsOfClaudeShape, outputOf: outputOfClaudeShape } };
-    expect(runtimeOf("a-one", table).factsOf("stop", { session_id: "s" }, { A_SID: "c", DNA_SESSION: "d" }).session).toBe("s");
-    expect(runtimeOf("a-one", table).factsOf("stop", {}, { A_SID: "c", DNA_SESSION: "d" }).session).toBe("d");
+    expect(runtimeOf("a-one", table).factsOf("stop", { session_id: "s" }, { A_SID: "c", NEURON_SESSION: "d" }).session).toBe("s");
+    expect(runtimeOf("a-one", table).factsOf("stop", {}, { A_SID: "c", NEURON_SESSION: "d" }).session).toBe("d");
     expect(runtimeOf("a-one", table).factsOf("stop", {}, { A_SID: "c" }).session).toBe("c");
     expect(runtimeOf("b-two", table).factsOf("stop", {}, { A_SID: "c" }).session).toBeUndefined();
   });
@@ -80,9 +80,9 @@ describe("하네스가 환경 변수로 알려 주는 것", () => {
 
 // 훅 기한: 훅을 부른 쪽이 끊을 때를 알리고, 훅은 그 앞(남길 몫)까지만 바깥을 기다린다(전화 대화 3437c6bb31eabe2fbe7c)
 describe("훅 기한", () => {
-  it("부른 쪽은 끊을 때를 이름 하나로 넘기고, 훅은 그 값을 읽는다", () => {
+  it("부른 쪽은 끊을 때를 새 이름과 옛 이름에 같은 값으로 넘기고(옛 이름만 읽는 판의 훅도 부른다), 훅은 새 이름을 읽는다", () => {
     const env = hookDeadlineEnvOf(15, 1_000);
-    expect(Object.keys(env)).toEqual([HOOK_DEADLINE_ENV]);
+    expect(env).toEqual({ NEURON_HOOK_DEADLINE: "16000", DNA_HOOK_DEADLINE: "16000" });
     expect(hookDeadlineOf(env[HOOK_DEADLINE_ENV])).toBe(16_000);
     for (const bad of [undefined, "", " ", "x", "0", "-5"]) expect(hookDeadlineOf(bad)).toBeNull();
   });
@@ -100,8 +100,8 @@ describe("훅 기한", () => {
     expect(hookOuterOf({ [HOOK_BUDGET_ENV]: "0" }, 1_000)).toBeNull();
   });
   it("훅 하나는 제 한도와 바깥 기한 가운데 먼저 오는 것까지 돌고, 바깥 기한이 다 됐으면 돌리지 않는다", () => {
-    expect(hookRunOf(60, null, 1_000)).toEqual({ ms: 60_000, env: { [HOOK_DEADLINE_ENV]: "61000" } });
-    expect(hookRunOf(60, 21_000, 1_000)).toEqual({ ms: 20_000, env: { [HOOK_DEADLINE_ENV]: "21000" } });
+    expect(hookRunOf(60, null, 1_000)).toEqual({ ms: 60_000, env: { NEURON_HOOK_DEADLINE: "61000", DNA_HOOK_DEADLINE: "61000" } });
+    expect(hookRunOf(60, 21_000, 1_000)).toEqual({ ms: 20_000, env: { NEURON_HOOK_DEADLINE: "21000", DNA_HOOK_DEADLINE: "21000" } });
     expect(hookRunOf(60, 1_000, 1_000)).toBeNull();
     expect(hookRunOf(60, 500, 1_000)).toBeNull();
     // 차례로 돌 때: 앞 훅이 한도를 다 쓰면 뒤 훅은 남은 때만 받는다(합이 바깥 기한을 넘지 않는다)

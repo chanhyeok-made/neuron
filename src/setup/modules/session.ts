@@ -335,7 +335,7 @@ async function memoryVia(w, live, opt, mark) {
   return { db: true, intro, rows, dropped, fieldNames: fields.map((f) => f.name.normalize("NFC")), ...(stamp !== undefined ? { stamp } : {}) };
 }
 /**
- * 메모리 사본(이 기기): ${PRODUCT} 명령의 원천 사본과 같은 자리(DNA_HOME/source/<자리>, 자리는 원천 주소와 키마다 snapshotSeed)에 둔다.
+ * 메모리 사본(이 기기): ${PRODUCT} 명령의 원천 사본과 같은 자리(NEURON_HOME/source/<자리>, 자리는 원천 주소와 키마다 snapshotSeed)에 둔다.
  * 시작 훅이 받으면 두고, 원천이 잠깐 답하지 않으면 언제 것인지 밝혀 싣는다(domain/session-start). 못 두거나 못 읽어도 시작을 막지 않는다
  */
 async function copyDir() {

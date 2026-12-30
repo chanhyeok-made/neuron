@@ -31,7 +31,7 @@ describe("사본 자리: 클라우드 환경", () => {
     expect(e.secrets.find((x) => x.host === "docs.example")).toEqual({ host: "docs.example", vault: VAULT, env: "DOCS_KEY", header: { name: "Authorization", value: `Bearer {{vault:${VAULT}}}` } });
     expect(e.secrets.find((x) => x.host === NPM_HOST)).toMatchObject({ vault: "dna-npm-read", env: "NEURON_NPM_TOKEN" });
     expect(e.secrets).toHaveLength(2);
-    expect(e.values).toEqual([{ env: "DNA_PROJECT", say: expect.any(String), optional: true }]);
+    expect(e.values).toEqual([{ env: "NEURON_PROJECT", say: expect.any(String), optional: true }]);
     expect(e.setup).toBe(cloudSetupText(gzip64, HARNESS_SCRIPTS));
   });
   it("원천·재기가 없으면 꾸러미 길만 연다", () => {
@@ -41,7 +41,7 @@ describe("사본 자리: 클라우드 환경", () => {
     const t = cloudEnvText(cloudEnvOf(withSource));
     expect(t).not.toContain("x-docs-key");
     expect(t).toContain(`  DOCS_KEY = {{vault:${VAULT}}}  → docs.example`);
-    expect(t).toContain("  DNA_PROJECT(선택): ");
+    expect(t).toContain("  NEURON_PROJECT(선택): ");
   });
   it("작업 기록의 도구 역할은 기기 몫이라 클라우드 환경 칸에 없다(클라우드는 접었고, 꽂는 법은 세션 생성기 몫)", () => {
     expect(cloudEnvOf({ ...withSource, worklog: {} } as NeuronConfig).tools).toEqual([]);

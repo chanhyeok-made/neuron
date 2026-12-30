@@ -50,8 +50,8 @@ describe("클라우드 세우기", () => {
   it("설정 스크립트는 몇 줄(씨앗만)이고 클라우드 설정 칸의 상한(줄마다 200바이트, 100줄) 안에 들며, 같은 글은 늘 같다", () => {
     const t = cloudSetupText(gzip64, HARNESS_SCRIPTS);
     expect(t.split("\n").every((l) => Buffer.byteLength(l) <= SETUP_LINE_MAX)).toBe(true);
-    // 씨앗만 싣는 몫(설정 칸 상한 100줄보다 훨씬 작게). 0.430.1에 옛 판의 받을 이름 고르기(launchPackageOf)가 들어 25줄 언저리라 30으로 둔다
-    expect(t.split("\n").length).toBeLessThanOrEqual(30);
+    // 씨앗만 싣는 몫(설정 칸 상한 100줄보다 훨씬 작게). 0.430.1에 옛 판의 받을 이름 고르기(launchPackageOf)가 들어 25줄 언저리, 0.747.27에 옛 판에 두 이름을 넘기는 조각(HAND_BOTH_ENV)이 들어 31줄이라 35로 둔다
+    expect(t.split("\n").length).toBeLessThanOrEqual(35);
     expect(cloudSetupText(gzip64, HARNESS_SCRIPTS)).toBe(t);
   });
   it("설정 스크립트는 씨앗을 두고, 사람이 단 훅은 두고 hoist가 달 것과 같은 디스패처 훅을 단다", () => {
@@ -105,17 +105,17 @@ describe("클라우드 세우기", () => {
     expect(existsSync(join(m.home, ".dna", BOOT_FAILED_FILE))).toBe(false);
     m.done();
   }, 30_000);
-  it("세션 생성기가 판을 고정했으면(DNA_VERSION) 그 판을 부르고(이름을 바꾸기 전 판은 옛 이름으로), 판 모양이 아니면 부르지 않고 알린다", () => {
+  it("세션 생성기가 판을 고정했으면(NEURON_VERSION) 그 판을 부르고(이름을 바꾸기 전 판은 옛 이름으로), 판 모양이 아니면 부르지 않고 알린다", () => {
     const m = machine();
     m.place("a");
-    const env = { ...m.fakeNpm(true), DNA_VERSION: "0.300.1" };
+    const env = { ...m.fakeNpm(true), NEURON_VERSION: "0.300.1" };
     expect(spawnSync("sh", ["-c", cloudSetupText(gzip64, HARNESS_SCRIPTS)], { env }).status).toBe(0);
     m.hook("SessionStart", false, env);
     expect(readFileSync(m.log, "utf8")).toContain(`--package=${NEURON_REGISTRY!.scope}/dna@0.300.1 -- dna boot`);
-    m.hook("SessionStart", false, { ...env, DNA_VERSION: "0.430.0" });
+    m.hook("SessionStart", false, { ...env, NEURON_VERSION: "0.430.0" });
     expect(readFileSync(m.log, "utf8")).toContain(`--package=${LAUNCH_PACKAGE}@0.430.0 -- dna boot`);
     rmSync(join(m.home, ".dna", BOOT_FAILED_FILE));
-    expect(m.hook("SessionStart", false, { ...env, DNA_VERSION: "latest" }).stdout).toContain("NEURON_VERSION(latest)");
+    expect(m.hook("SessionStart", false, { ...env, NEURON_VERSION: "latest" }).stdout).toContain("NEURON_VERSION(latest)");
     m.done();
   });
   it("레지스트리의 dna를 못 부르면 세션 시작에 한 번 까닭을 알리고, 다른 훅은 레지스트리를 다시 부르지 않고 조용하다", () => {

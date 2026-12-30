@@ -40,7 +40,7 @@ function place(files: Record<string, string>) {
   writeFileSync(join(bin, "npm"), `#!/bin/sh\necho '{"optionalDependencies":{"@acme/dna":"x"}}' > package.json\necho '{}' > package-lock.json\nmkdir -p node_modules/@acme/dna\necho fail >&2\nexit 1\n`);
   chmodSync(join(bin, "npm"), 0o755);
   const run = (env: Record<string, string> = {}) =>
-    spawnSync(process.execPath, [BIN, "init"], { cwd: repo, encoding: "utf8", env: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: home, DNA_HOME: join(home, ".dna"), EXAMPLE_ORG_PLAIN: "1", ...env } });
+    spawnSync(process.execPath, [BIN, "init"], { cwd: repo, encoding: "utf8", env: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: home, NEURON_HOME: join(home, ".dna"), EXAMPLE_ORG_PLAIN: "1", ...env } });
   return { repo, run };
 }
 

@@ -134,7 +134,7 @@ describe("훅을 사용자 설정으로 올리기", () => {
     const repoSettings = { hooks: settingsHooks({}, [{ by: "t", event: "session-start", run: ".dna/say.sh" }], CLAUDE_HOOKS) };
     const repoCmd = repoSettings.hooks.SessionStart![0]!.hooks[0]!.command;
     expect(repoCmd.startsWith(HOIST_SKIP)).toBe(true);
-    expect(hoistFree(repoCmd)).toBe('DNA_HOOK_BUDGET=60 "$CLAUDE_PROJECT_DIR"/.dna/say.sh');
+    expect(hoistFree(repoCmd)).toBe('NEURON_HOOK_BUDGET=60 "$CLAUDE_PROJECT_DIR"/.dna/say.sh');
     // v0.106~0.107 저장소 훅의 옛 글도 뗀다(새 디스패처가 옛 판 저장소의 표를 읽는다)
     expect(hoistFree('grep -qsF "# dna-hoist:$CLAUDE_PROJECT_DIR\\"" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" || x')).toBe("x");
     const sh = (cmd: string, cwd: string) => spawnSync("sh", ["-c", cmd], { cwd, env: { PATH: process.env.PATH ?? "", HOME: home, CLAUDE_PROJECT_DIR: cwd }, encoding: "utf8" }).stdout.trim();

@@ -271,7 +271,7 @@ describe("명령 publish", () => {
   it("선언 파일도 프로젝트도 없는 저장소에서 넣는다", { timeout: 60_000 }, () => {
     const { root, target, tree, A } = setup();
     const bin = fileURLToPath(new URL("../__fixtures__/example-bin.mjs", import.meta.url));
-    const env = { PATH: process.env.PATH ?? "", HOME: root, DNA_HOME: join(root, ".dna"), GIT_CONFIG_GLOBAL: "/dev/null" };
+    const env = { PATH: process.env.PATH ?? "", HOME: root, NEURON_HOME: join(root, ".dna"), GIT_CONFIG_GLOBAL: "/dev/null" };
     const r = spawnSync(process.execPath, [bin, "publish", tree, "--to", target, "--source", A, "--title", "v1", "--as", "publisher <publisher@example.invalid>"], { cwd: join(root, "source"), encoding: "utf8", env });
     expect([r.status, git(["log", "--format=%s", "main"], target)], `${r.stdout}${r.stderr}`).toEqual([0, "v1"]);
   });

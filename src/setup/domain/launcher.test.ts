@@ -1,4 +1,4 @@
-/** 실행기(자리 폴더의 실행기) 끝에서 끝: 만든 글을 실제 node로 돌려, 고정한 판(DNA_VERSION)·자리·최신 판 가운데 어느 neuron을 띄우는지 본다 @intent principle:data.fail-loudly@1 */
+/** 실행기(자리 폴더의 실행기) 끝에서 끝: 만든 글을 실제 node로 돌려, 고정한 판(NEURON_VERSION)·자리·최신 판 가운데 어느 neuron을 띄우는지 본다 @intent principle:data.fail-loudly@1 */
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +13,7 @@ import { NEURON_PACKAGE, PRODUCT } from "../../contracts/neuron-package";
 const made: string[] = [];
 afterEach(() => { for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
-/** 실행기를 둔 자리 하나와, 넘겨받은 인자를 적는 가짜 npm. version은 생성기가 준 DNA_VERSION(없으면 최신 판) */
+/** 실행기를 둔 자리 하나와, 넘겨받은 인자를 적는 가짜 npm. version은 생성기가 준 NEURON_VERSION(없으면 최신 판) */
 function place(version: string | null) {
   const root = mkdtempSync(join(tmpdir(), "dna-launch-"));
   made.push(root);
@@ -24,11 +24,9 @@ function place(version: string | null) {
   writeFileSync(join(bin, "npm"), `#!/bin/sh\necho "npm $*"\necho "cwd $(pwd)"\n`);
   chmodSync(join(bin, "npm"), 0o755);
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` } as Record<string, string | undefined>;
-  delete env.DNA_VERSION;
-  delete env[PACKAGE_DIR_ENV];
-  delete env.DNA_HOOK_DEADLINE;
-  delete env.DNA_HOOK_BUDGET;
-  if (version !== null) env.DNA_VERSION = version;
+  // 시험을 돌리는 세션이 준 판·꾸러미·기한이 어느 이름으로 와 있든 실행기에 새지 않게 두 이름을 다 뗀다
+  for (const n of ["VERSION", "PACKAGE_DIR", "HOOK_DEADLINE", "HOOK_BUDGET"]) { delete env[`NEURON_${n}`]; delete env[`DNA_${n}`]; }
+  if (version !== null) env.NEURON_VERSION = version;
   return { root, env, run: (...args: string[]) => spawnSync(process.execPath, [join(root, LAUNCHER_FILE), ...args], { cwd: tmpdir(), encoding: "utf8", env }) };
 }
 
@@ -62,7 +60,7 @@ describe("실행기", () => {
     expect([r.status, r.stdout.includes("npm")]).toEqual([2, false]);
   });
 
-  it("깔린 꾸러미 자리(DNA_PACKAGE_DIR)를 받으면 레지스트리에 가지 않고 그것을 자리에서 띄우고, 쓸 수 없으면 레지스트리로 돌아가지 않고 멈춘다", () => {
+  it("깔린 꾸러미 자리(NEURON_PACKAGE_DIR)를 받으면 레지스트리에 가지 않고 그것을 자리에서 띄우고, 쓸 수 없으면 레지스트리로 돌아가지 않고 멈춘다", () => {
     const p = place("0.200.0");
     const pkgRoot = mkdtempSync(join(tmpdir(), "dna-pkg-"));
     made.push(pkgRoot);
@@ -129,7 +127,7 @@ describe("실행기", () => {
     expect([self.stdout.trim(), self.stderr]).toEqual(["self check", ""]);
   });
 
-  it("dna 자리에 의존성이 있으면 받은 꾸러미(DNA_PACKAGE_DIR)·고정한 판(DNA_VERSION)보다 자리의 코드가 먼저고, 의존성이 없으면 받은 꾸러미로 띄운다(전화 대화 6b030d757eaf28ccc22b 차례 21)", () => {
+  it("dna 자리에 의존성이 있으면 받은 꾸러미(NEURON_PACKAGE_DIR)·고정한 판(NEURON_VERSION)보다 자리의 코드가 먼저고, 의존성이 없으면 받은 꾸러미로 띄운다(전화 대화 6b030d757eaf28ccc22b 차례 21)", () => {
     const p = place("0.200.0");
     writeFileSync(join(p.root, "package.json"), JSON.stringify({ name: NEURON_PACKAGE, version: "0.1.0" }));
     mkdirSync(join(p.root, "bin"));
@@ -215,20 +213,20 @@ describe("실행기", () => {
   it("훅으로 불렸으면(예산만 받아도) 받아 띄우기를 그 기한에 끊고 분명히 실패하며, 띄운 dna에는 뜬 때의 기한을 넘긴다(직접 돈 훅이 npm exec에 걸려 끝 코드 없이 끊김, 작업 문서 fee1dabc)", () => {
     const p = place(null);
     const npm = join(p.root, "fake-bin", "npm");
-    writeFileSync(npm, `#!/bin/sh\necho "deadline $DNA_HOOK_DEADLINE"\n`);
+    writeFileSync(npm, `#!/bin/sh\necho "deadline $NEURON_HOOK_DEADLINE"\n`);
     const before = Date.now();
-    p.env.DNA_HOOK_BUDGET = "30";
+    p.env.NEURON_HOOK_BUDGET = "30";
     const seen = Number(/deadline (\d+)/.exec(p.run("prepare").stdout)?.[1]);
     expect(seen).toBeGreaterThanOrEqual(before + 29_000);
     expect(seen).toBeLessThanOrEqual(Date.now() + 30_000);
     writeFileSync(npm, `#!/bin/sh\nexec sleep 30\n`);
-    p.env.DNA_HOOK_BUDGET = "1";
+    p.env.NEURON_HOOK_BUDGET = "1";
     const r = p.run("prepare");
     expect(Date.now() - before).toBeLessThan(15_000);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("훅 기한 안에");
-    delete p.env.DNA_HOOK_BUDGET;
-    writeFileSync(npm, `#!/bin/sh\necho "deadline [$DNA_HOOK_DEADLINE]"\n`);
+    delete p.env.NEURON_HOOK_BUDGET;
+    writeFileSync(npm, `#!/bin/sh\necho "deadline [$NEURON_HOOK_DEADLINE]"\n`);
     expect(p.run("prepare").stdout).toContain("deadline []");
   });
 

@@ -21,7 +21,7 @@ const h = (x: Partial<NonNullable<Observation["harness"]>> = {}): Observation =>
 const c = (probe: Check["probe"], expect?: string): Check => ({ id: probe, title: probe, probe, perHarness: probe !== "pin", ...(expect ? { expect } : {}) });
 
 describe("판정", () => {
-  it("판: 고정한 판(DNA_VERSION)이 있으면 도는 판과 같아야 초록, 고정하지 않았으면 최신 판으로 초록", () => {
+  it("판: 고정한 판(NEURON_VERSION)이 있으면 도는 판과 같아야 초록, 고정하지 않았으면 최신 판으로 초록", () => {
     expect(judge(c("pin"), base).state).toBe("ok");
     expect(judge(c("pin"), { ...base, pin: "0.9.0" })).toMatchObject({ state: "fail", why: "고정한 판 0.9.0, 도는 판 1.0.0" });
     expect(judge(c("pin"), { ...base, pin: null })).toMatchObject({ state: "ok", why: "고정하지 않음(최신 판 1.0.0)" });

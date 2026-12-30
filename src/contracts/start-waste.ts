@@ -10,7 +10,7 @@
  */
 
 /** 자리 입구가 기록 파일 자리(절대 경로 하나)를 아래 훅에 주는 환경 변수 */
-export const START_LEDGER_ENV = "DNA_START_LEDGER";
+export const START_LEDGER_ENV = "NEURON_START_LEDGER";
 
 /**
  * 기록 한 줄(JSON 한 줄). 원천 문서 하나를 받은 때마다: doc(받은 문서 id) · superseded(받은 행 가운데 쓰는 중이 아닌 행 수, 아는 쪽만).

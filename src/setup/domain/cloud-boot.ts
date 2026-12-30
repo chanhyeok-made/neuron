@@ -14,7 +14,7 @@ import { DISPATCH_TIMEOUT } from "./hook-dispatch";
 import { LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, LAUNCH_PACKAGE, launchPackageOf, PIN_VERSION, readVersion, VERSION_ENV } from "./pin";
 import { registryArgs } from "./launcher";
 import { NEURON_REGISTRY, NO_REGISTRY } from "./update";
-import { deviceHomeOf, embedFunctions, embedValues, type CloudSeat, type HarnessScript, TAKE_NEW_ENV } from "./script";
+import { deviceHomeOf, embedFunctions, embedValues, type CloudSeat, type HarnessScript, HAND_BOTH_ENV, TAKE_NEW_ENV } from "./script";
 import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 씨앗의 표시(판 표시가 없어 deviceRevOf가 0으로 읽는다: hoist가 늘 덮어쓴다) */
@@ -48,6 +48,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { argv, env, stdout, stderr } from 'node:process';
 ${TAKE_NEW_ENV}
+${HAND_BOTH_ENV}
 ${embedValues({ DISPATCH_FILE: DEVICE_DISPATCH_FILE, SEATS: seats, PRODUCT, LAUNCH_PACKAGE, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, VERSION_ENV, PIN_VERSION, NEURON_REGISTRY, NO_REGISTRY, BOOT_COMMAND, FAILED: BOOT_FAILED_FILE, MARK: CLOUD_BOOT_MARK, SEED_LOCK: SEED_LOCK_DIR, STALE_MS: SEED_LOCK_STALE_MS })}
 ${embedFunctions([deviceCommand, deviceSettingsOf, deviceHomeOf, dispatchLinesOf, registryArgs, readVersion, launchPackageOf])}
 const home = deviceHomeOf(env, homedir()), self = join(home, DISPATCH_FILE), failed = join(home, FAILED);
@@ -107,5 +108,5 @@ export function cloudSetupText(gzip64: Gzip64, hs: readonly HarnessScript[]): st
   const b64 = gzip64(cloudBootScript(seats));
   const width = SETUP_LINE_MAX - 4;
   const lines = Array.from({ length: Math.ceil(b64.length / width) }, (_, i) => b64.slice(i * width, (i + 1) * width));
-  return [`d="\${DNA_HOME:-$HOME/.dna}"; mkdir -p "$d"`, `base64 -d <<'DNA_BOOT' | gunzip > "$d/${DEVICE_DISPATCH_FILE}"`, ...lines, "DNA_BOOT", `node "$d/${DEVICE_DISPATCH_FILE}" ${CLOUD_BOOT_SETUP}`].join("\n");
+  return [`d="\${NEURON_HOME:-\${DNA_HOME:-$HOME/.dna}}"; mkdir -p "$d"`, `base64 -d <<'DNA_BOOT' | gunzip > "$d/${DEVICE_DISPATCH_FILE}"`, ...lines, "DNA_BOOT", `node "$d/${DEVICE_DISPATCH_FILE}" ${CLOUD_BOOT_SETUP}`].join("\n");
 }

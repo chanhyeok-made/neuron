@@ -176,7 +176,7 @@ export const PIN_TOUCHES: readonly string[] = ["package.json", "package-lock.jso
 export async function pinNeuron(p: { files: { read(p: string): string | null; write(p: string, t: string): void }; shell: Shell }, name: string, version: string): Promise<{ ok: true; pinned: string | null } | { ok: false; error: string }> {
   const pkg = p.files.read("package.json");
   // Node가 아닌 자리는 꾸러미로 걸지 않는다: 실행기가 최신 판을 받아 띄운다(apply가 둘을 세운다, 도식 7c·8b)
-  // 레지스트리가 없는 조직도 걸지 않는다: 받을 곳이 없고, 실행기가 받은 꾸러미 폴더(DNA_PACKAGE_DIR)를 띄운다
+  // 레지스트리가 없는 조직도 걸지 않는다: 받을 곳이 없고, 실행기가 받은 꾸러미 폴더(NEURON_PACKAGE_DIR)를 띄운다
   if (pkg === null || hasNeuron(pkg) || !NEURON_REGISTRY) return { ok: true, pinned: null };
   // 레지스트리에서 받는다: .npmrc에 neuron 구간(주소·토큰 환경 변수)을 먼저 둔다(apply도 같은 구간을 세운다)
   p.files.write(".npmrc", withNpmrc(p.files.read(".npmrc")));

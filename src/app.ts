@@ -304,7 +304,7 @@ export function sessionConfigNowFor(env: Env, places: readonly SpacedPlace[]): S
 export const noKeySay = (s: DocSourceConfig, name: string): string => sourceBlocked(s) ?? (!s.keyEnv
   // 키 없이 도는 원천(keyEnv 없음, 예: 파일 원천)엔 넣을 키·금고가 없다: 없는 키 이름(undefined)과 키 파일을 말하지 않는다(제보 53de57ea)
   ? `키 없이 도는 원천(${sourceLabelOf(s)}, ${s.origin})이에요: 원천 키로 읽는 길이 없어요. 넣을 키가 없으니 키를 찾지 말고, 프로젝트는 선언의 project.id(세션 설정의 projectId)로 골라요`
-  : `원천 키가 없어요: 이 기기엔 ${s.keyEnv}도 키 파일(~/.dna/${deviceKeyFileOf(s, name)}, DNA_HOME이 있으면 그 아래)도 없어요. 사람에게 이 저장소의 원천 키(금고 ${sourceKeyNameOf(s, name)})를 \`${DEVICE_KEY_COMMAND}\`로 넣어 달라고 해요(값은 표준 입력으로). ${NO_FALLBACK}`);
+  : `원천 키가 없어요: 이 기기엔 ${s.keyEnv}도 키 파일(~/.dna/${deviceKeyFileOf(s, name)}, NEURON_HOME이 있으면 그 아래)도 없어요. 사람에게 이 저장소의 원천 키(금고 ${sourceKeyNameOf(s, name)})를 \`${DEVICE_KEY_COMMAND}\`로 넣어 달라고 해요(값은 표준 입력으로). ${NO_FALLBACK}`);
 
 /** 원천에 막히면 무엇을 볼지: 키 없이 보냈으면 클라우드 환경의 네트워크 시크릿, 어느 쪽이든 우회하지 않는다 */
 /**
@@ -387,7 +387,7 @@ export const repoOf = (root: string, env: Env): string | undefined => env.GITHUB
 export function metricsFor(c: NeuronConfig, root: string, env: Env, dna?: string): { sink: MetricSink; queue: MetricQueue; stamp: Stamp; due: () => boolean } | null {
   if (!metricsOf(c)) return null;
   const run = env.GITHUB_RUN_ID && env.GITHUB_REPOSITORY ? `${env.GITHUB_SERVER_URL ?? "https://github.com"}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined;
-  const session = env.DNA_SESSION || run || harnessEnvOf(env, harnessTable()).session || undefined;
+  const session = env.NEURON_SESSION || run || harnessEnvOf(env, harnessTable()).session || undefined;
   const host = env[assembly().metrics.wire.env.host] || METRIC_SINK.host, key = env[assembly().metrics.wire.env.key] || METRIC_SINK.key;
   // 조직 값에 재기 싱크 칸이 없고 환경 변수도 없으면 보낼 곳이 없다: 재기를 켠 선언은 plan·check가 이미 멈춘다(setup/modules/org orgGaps). 여기서 지어내지 않는다
   if (!host || !key) return null;

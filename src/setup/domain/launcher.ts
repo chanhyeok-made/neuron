@@ -1,9 +1,9 @@
 import type { ExecutionBinding } from "./facts";
 /**
  * 실행기(.neuron/neuron.mjs): neuron cli를 띄운다. 저장소에 neuron을 깔지 않아도 돈다(Node가 아닌 저장소, 저장소 없는 자리).
- * 판(2026-11-09 결정: CI·세션은 늘 최신 판): 이 자리가 neuron 꾸러미 자신이고 의존성이 깔려 있으면 자리의 코드(받은 꾸러미·고정한 판보다 먼저, 세션 준비 prepare는 빼요), 아니면 받은 꾸러미(DNA_PACKAGE_DIR), 생성기가 준 DNA_VERSION(정확한 판), 레지스트리의 최신 판.
+ * 판(2026-11-09 결정: CI·세션은 늘 최신 판): 이 자리가 neuron 꾸러미 자신이고 의존성이 깔려 있으면 자리의 코드(받은 꾸러미·고정한 판보다 먼저, 세션 준비 prepare는 빼요), 아니면 받은 꾸러미(NEURON_PACKAGE_DIR), 생성기가 준 NEURON_VERSION(정확한 판), 레지스트리의 최신 판.
  * 훅이 부르는 세션 사본(SESSION_LAUNCHER_FILE)은 자리의 코드로 돌지 않는다: 2026-12-17 0.567.0 가지 일터에서 새 판이 적은 훅(memory context --book)을 옛 코드가 몰라 1로 끝나 시작 훅 증거가 없었다(대화 49c88730ad76210388cf).
- * DNA_VERSION이 판 모양이 아니면 짐작하지 않고 멈춘다. 판 읽기는 pin.ts의 readVersion을 글로 옮겨 싣는다(구현 하나).
+ * NEURON_VERSION이 판 모양이 아니면 짐작하지 않고 멈춘다. 판 읽기는 pin.ts의 readVersion을 글로 옮겨 싣는다(구현 하나).
  * 레지스트리 키는 neuron 모듈의 requires(꾸러미 받기)가 장소에 바라는 그대로다. 레지스트리 자리는 .npmrc 없이도 npm에 넘긴다(저장소 없는 자리).
  * @intent principle:data.fail-loudly@1 principle:code.one-implementation@1
  */
@@ -41,7 +41,7 @@ export function authFailed(npmStderr: string): boolean {
 /**
  * neuron 꾸러미의 이름인가(순수): 조직 값에서 지은 이름(names)이거나, 범위가 무엇이든 제품 이름의 꾸러미(<범위>/<제품>·<제품>)다.
  * 레지스트리가 없는 조직은 범위를 몰라 공개 레지스트리에 낸 꾸러미(예: npmjs의 <범위>/<제품>)의 이름을 지을 수 없다: 제품 이름으로 알아본다
- * (2026-12-01 깨끗한 자리 시험: registry 없는 조직의 실행기가 npmjs에서 받은 꾸러미를 DNA_PACKAGE_DIR로 거절했다, 대화 90304c0d7ae949375c5f 차례 1)
+ * (2026-12-01 깨끗한 자리 시험: registry 없는 조직의 실행기가 npmjs에서 받은 꾸러미를 NEURON_PACKAGE_DIR로 거절했다, 대화 90304c0d7ae949375c5f 차례 1)
  * 제품 이름에 접미를 단 이름(<범위>/<제품>-<접미>, 조직 값을 실은 받는 이름 registry.launch의 모양)도 받는다: 준 조직 값(DNA_ORG)이 꾸러미의 조직 값을 통째로 갈면
  * 그 꾸러미가 나간 받는 이름을 names가 모른다(2026-12-23 회사 Mac: 레지스트리 없는 초안 조직 값으로 받는 이름 꾸러미를 거절, 대화 16cac9ff149e48c89325 차례 25).
  * 명령 입구가 없는 꾸러미(<제품>-frame 등)는 packageDirProblem의 입구 검사가 막는다
@@ -53,7 +53,7 @@ export function isNeuronPackageName(name: unknown, names: readonly string[], pro
 }
 
 /**
- * 깔린 꾸러미 자리(DNA_PACKAGE_DIR)를 써도 되나(순수): 안 되면 까닭. 절대 경로이고, neuron 꾸러미(이름, isNeuronPackageName)이고, 명령 입구(BIN_FILES 중 하나)가 있고, 판을 고정했으면 그 판이어야 한다.
+ * 깔린 꾸러미 자리(NEURON_PACKAGE_DIR)를 써도 되나(순수): 안 되면 까닭. 절대 경로이고, neuron 꾸러미(이름, isNeuronPackageName)이고, 명령 입구(BIN_FILES 중 하나)가 있고, 판을 고정했으면 그 판이어야 한다.
  * 안 되면 레지스트리로 돌아가지 않는다: 준 쪽은 받기 토큰을 뺐을 수 있고, 다른 판을 조용히 띄우게 된다
  */
 export function packageDirProblem(dir: string, pkg: { name?: unknown; version?: unknown } | null, hasBin: boolean, names: readonly string[], product: string, want: string | undefined, bins: readonly string[]): string | null {
@@ -90,7 +90,7 @@ const args = argv.slice(2);
 // 훅으로 불렸으면(받은 기한, 하네스가 직접 돌려 받은 예산) 그 기한까지만 기다린다: 예산은 이 실행기가 뜬 때의 기한으로 바꿔 넘겨(${PRODUCT}이 늦게 떠도 같은 기한), 띄운 것도 그때 끊는다.
 // 받아 띄우기(npm exec)가 레지스트리에 걸려 멈추면 하네스가 끝 코드 없이 끊었다(2026-11-16 재기, 작업 문서 fee1dabc). 훅이 아니면 기한이 없다
 const hookOuter = hookOuterOf(env, globalThis['performance'].timeOrigin);
-const hookEnv = hookOuter === null ? env : { ...env, DNA_HOOK_DEADLINE: String(hookOuter) };
+const hookEnv = hookOuter === null ? env : { ...env, NEURON_HOOK_DEADLINE: String(hookOuter), DNA_HOOK_DEADLINE: String(hookOuter) };
 const hookLeft = (spare = 0) => (hookOuter === null ? undefined : Math.max(1, Math.round(hookOuter - globalThis['Date'].now() - spare)));
 const late = (r, what) => r.error?.code === 'ETIMEDOUT' && (stderr.write('${PRODUCT} 실행기: 훅 기한 안에 ' + what + '가 끝나지 않아 끊었어요' + '\\n'), true);
 const run = (cmd, argv, shell = false) => { const r = spawnSync(cmd, argv, { stdio: 'inherit', cwd: root, shell, env: hookEnv, timeout: hookLeft() }); if (late(r, 'dna')) exit(1); if (r.error) { stderr.write('${PRODUCT} 실행기: ' + cmd + '를 띄우지 못했어요(' + r.error.message + ')' + '\\n'); exit(2); } exit(r.status ?? 1); };
@@ -102,7 +102,7 @@ const versionOf = (dir) => { try { return JSON.parse(read(join(dir, 'package.jso
 // 꾸러미 폴더의 명령 입구
 const binIn = (dir) => { for (const f of BIN_FILES) { const p = join(dir, ...f.split('/')); if (existsSync(p)) return p; } return null; };
 // 이 자리가 ${PRODUCT} 꾸러미 자신이고 의존성(소스를 띄우는 tsx)이 깔려 있으면 자리의 코드로 돈다: 받은 꾸러미·고정한 판보다 먼저.
-// ${PRODUCT}의 PR은 그 PR의 코드로 검사한다(자리가 모든 세션에 DNA_PACKAGE_DIR·DNA_VERSION을 줘도).
+// ${PRODUCT}의 PR은 그 PR의 코드로 검사한다(자리가 모든 세션에 NEURON_PACKAGE_DIR·NEURON_VERSION을 줘도).
 // 세션 안에서 도는 실행기라 자리의 코드를 돌려도 가두기 안이다(가두기 밖의 준비는 실행기를 거치지 않고 받은 꾸러미의 명령 입구를 부른다)
 // 세션 준비(prepare)는 자리의 코드로 돌리지 않는다: 옛 가지의 일터면 세션 입구·지시 글을 옛 판으로 다시 짓는다(2026-11-18 원천 사본이 낡았다는 알림).
 // 자리 밖 준비처럼 받은 꾸러미·고정한 판·최신 판으로 짓는다. PR의 코드로 볼 것(check·plan·apply)은 그대로 자리의 코드다

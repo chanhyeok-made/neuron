@@ -92,7 +92,7 @@ describe("만든 세션 스크립트", () => {
   const script = join(dir, "session.mjs");
   writeFileSync(script, sessionModule.contribute(full, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   const run = (args: string[], env: Record<string, string>) => new Promise<{ code: number; out: string; err: string }>((done) => {
-    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), ...env }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), ...env }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
     p.stdout.on("data", (d) => { out += d; });
     p.stderr.on("data", (d) => { err += d; });
@@ -119,7 +119,7 @@ describe("만든 세션 스크립트", () => {
     writeFileSync(kinded, sessionModule.contribute(decl, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
     got.length = 0;
     const out = await new Promise<string>((done) => {
-      const p = spawn(process.execPath, [kinded, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), [originEnv]: origin, SESSION_TEST_KEY: "mbd_t0k" }, stdio: ["ignore", "pipe", "ignore"] });
+      const p = spawn(process.execPath, [kinded, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), [originEnv]: origin, SESSION_TEST_KEY: "mbd_t0k" }, stdio: ["ignore", "pipe", "ignore"] });
       let o = "";
       p.stdout.on("data", (d) => { o += d; });
       p.on("close", () => done(o));
@@ -132,7 +132,7 @@ describe("만든 세션 스크립트", () => {
     writeFileSync(owner, sessionModule.contribute({ ...full, intent: { ...full.intent!, owns: ["meta"] } }, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
     got.length = 0;
     const r = await new Promise<{ out: string }>((done) => {
-      const p = spawn(process.execPath, [owner, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "ignore"] });
+      const p = spawn(process.execPath, [owner, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "ignore"] });
       let out = "";
       p.stdout.on("data", (d) => { out += d; });
       p.on("close", () => done({ out }));
@@ -147,11 +147,11 @@ describe("만든 세션 스크립트", () => {
     const self = full.project.name;
     // 환경이 다른 프로젝트를 주입: 아무것도 싣지 않고 원천에도 묻지 않는다
     got.length = 0;
-    const other = await run(["start"], { ...env, DNA_PROJECT: "other-project" });
+    const other = await run(["start"], { ...env, NEURON_PROJECT: "other-project" });
     expect(other).toMatchObject({ code: 0, out: "" });
     expect(got).toEqual([]);
     // 이 자리 프로젝트를 주입하거나 주입이 없으면 예전처럼 싣는다
-    for (const injected of [{ DNA_PROJECT: self }, {}] as Record<string, string>[]) {
+    for (const injected of [{ NEURON_PROJECT: self }, {}] as Record<string, string>[]) {
       const r = await run(["start"], { ...env, ...injected });
       expect(JSON.parse(r.out).hookSpecificOutput.additionalContext).toContain("- 사실 하나");
     }
@@ -163,7 +163,7 @@ describe("만든 세션 스크립트", () => {
     writeFileSync(state, JSON.stringify({ project: "other-project", fixed: true, loaded: [] }));
     try {
       const fed = await new Promise<{ out: string }>((done) => {
-        const p = spawn(process.execPath, [script, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), ...env, TMPDIR: tmpdir() }, stdio: ["pipe", "pipe", "ignore"] });
+        const p = spawn(process.execPath, [script, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), ...env, TMPDIR: tmpdir() }, stdio: ["pipe", "pipe", "ignore"] });
         let out = "";
         p.stdout.on("data", (d) => { out += d; });
         p.on("close", () => done({ out }));
@@ -178,7 +178,7 @@ describe("만든 세션 스크립트", () => {
     mkdirSync(stateDir, { recursive: true });
     const repo = join(dir, "repo");
     const feed = (session: string, input: Record<string, unknown>) => new Promise<string>((done) => {
-      const p = spawn(process.execPath, [script, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), ...env, TMPDIR: tmpdir(), CLAUDE_PROJECT_DIR: repo }, stdio: ["pipe", "pipe", "ignore"] });
+      const p = spawn(process.execPath, [script, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), ...env, TMPDIR: tmpdir(), CLAUDE_PROJECT_DIR: repo }, stdio: ["pipe", "pipe", "ignore"] });
       let out = "";
       p.stdout.on("data", (d) => { out += d; });
       p.on("close", () => done(out));
@@ -217,7 +217,7 @@ describe("만든 세션 스크립트", () => {
     const file = join(here, ".neuron/session/session.mjs");
     writeFileSync(file, readFileSync(script, "utf8"));
     const start = (env: Record<string, string>) => new Promise<string>((done) => {
-      const p = spawn(process.execPath, [file, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", ...env }, stdio: ["ignore", "pipe", "pipe"] });
+      const p = spawn(process.execPath, [file, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", ...env }, stdio: ["ignore", "pipe", "pipe"] });
       let out = "";
       p.stdout.on("data", (d) => { out += d; });
       p.on("close", () => done(out));
@@ -248,7 +248,7 @@ describe("만든 세션 스크립트", () => {
     expect(JSON.parse(down.out).hookSpecificOutput.additionalContext).toContain("받지 못했어요");
   });
   // 2026-11-15 원천이 한 읽기에 10~30초 걸려 이 훅이 15초에 끊기고(code null) 시작 훅 증거가 서지 않았다(전화 대화 3437c6bb31eabe2fbe7c)
-  it("start: 원천이 답하지 않으면 훅 기한(DNA_HOOK_DEADLINE)에서 남길 몫 전에 기다리기를 멈추고 0으로 끝난다", async () => {
+  it("start: 원천이 답하지 않으면 훅 기한(NEURON_HOOK_DEADLINE)에서 남길 몫 전에 기다리기를 멈추고 0으로 끝난다", async () => {
     const silent = createServer(() => { /* 답하지 않는다 */ });
     await new Promise<void>((r) => silent.listen(0, "127.0.0.1", r));
     try {
@@ -287,14 +287,14 @@ describe("만든 세션 스크립트", () => {
     expect(withProxy).not.toBe(made);
     writeFileSync(proxied, withProxy);
     got.length = 0;
-    const p = spawn(process.execPath, [proxied, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [proxied, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     p.stdout.on("data", (d) => { out += d; });
     await new Promise((r) => p.on("close", r));
     expect(JSON.parse(out).hookSpecificOutput.additionalContext).toContain("- 프록시로 읽은 사실");
     // 프록시가 없으면 401: 까닭과 함께 원천 연결 도구로 읽으라고 한다
     writeFileSync(proxied, sessionModule.contribute(read, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
-    const q = spawn(process.execPath, [proxied, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin }, stdio: ["ignore", "pipe", "pipe"] });
+    const q = spawn(process.execPath, [proxied, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin }, stdio: ["ignore", "pipe", "pipe"] });
     let out2 = "";
     q.stdout.on("data", (d) => { out2 += d; });
     await new Promise((r) => q.on("close", r));
@@ -318,7 +318,7 @@ describe("만든 세션 스크립트", () => {
     // 사람 기기(클라우드가 아님): 머리를 붙일 프록시가 없으니 이 기기에 키 파일을 두라고 한다
     const home = join(dir, "home");
     const local = await go({ HOME: home });
-    expect(local).toContain(`키 파일(${home}/.dna/keys/${KEY_FILE})도 없어요`); // 실제 자리(기기 neuron 자리, DNA_HOME이면 그 아래)
+    expect(local).toContain(`키 파일(${home}/.dna/keys/${KEY_FILE})도 없어요`); // 실제 자리(기기 neuron 자리, NEURON_HOME이면 그 아래)
     expect(local).toContain("node .neuron/agent.mjs key");
     expect(local).not.toContain("헤더 추가");
     // 키 파일이 있으면 그 키로 읽고 묻지 않는다
@@ -337,7 +337,7 @@ describe("만든 세션 스크립트", () => {
     const go = (inbox: string, env: Record<string, string>) => new Promise<string>((done) => {
       const file = join(dir, `inbox-${inbox}.mjs`);
       writeFileSync(file, sessionModule.contribute({ ...base, feedback: { inbox }, session: { brief: { path: "/agent/brief" } } }, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
-      const p = spawn(process.execPath, [file, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+      const p = spawn(process.execPath, [file, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, ...env }, stdio: ["ignore", "pipe", "pipe"] });
       let out = "";
       p.stdout.on("data", (d) => { out += d; });
       p.on("close", () => done(JSON.parse(out).hookSpecificOutput.additionalContext));
@@ -361,7 +361,7 @@ describe("만든 세션 스크립트", () => {
     const read: NeuronConfig = { ...base, session: { memory: { doc: DOC } } };
     const viaProxy = join(dir, "via-proxy.mjs");
     writeFileSync(viaProxy, sessionModule.contribute(read, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
-    const p = spawn(process.execPath, [viaProxy, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: "http://docs.invalid", HTTPS_PROXY: at, HTTP_PROXY: at }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [viaProxy, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: "http://docs.invalid", HTTPS_PROXY: at, HTTP_PROXY: at }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     p.stdout.on("data", (d) => { out += d; });
     await new Promise((r) => p.on("close", r));
@@ -375,7 +375,7 @@ describe("만든 세션 스크립트", () => {
     const fact = join(mem, "fact.md");
     writeFileSync(fact, "---\nname: fact\ndescription: 새 사실 한 줄\nmetadata:\n  type: project\n---\n\n본문\n");
     const go = (file: string) => new Promise<number>((done) => {
-      const p = spawn(process.execPath, [script, "mirror"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", CLAUDE_PROJECT_DIR: join(dir, "repo") }, stdio: ["pipe", "ignore", "ignore"] });
+      const p = spawn(process.execPath, [script, "mirror"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", CLAUDE_PROJECT_DIR: join(dir, "repo") }, stdio: ["pipe", "ignore", "ignore"] });
       p.stdin.end(JSON.stringify({ tool_input: { file_path: file } }));
       p.on("close", (c) => done(c ?? 1));
     });
@@ -403,7 +403,7 @@ describe("만든 세션 스크립트", () => {
     const mem = join(dir, "memory", "fail");
     mkdirSync(mem, { recursive: true });
     writeFileSync(join(mem, "f.md"), "---\nname: f\ndescription: 못 옮길 사실\n---\n");
-    const p = spawn(process.execPath, [script, "mirror"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: "http://127.0.0.1:1", SESSION_TEST_KEY: "k", CLAUDE_PROJECT_DIR: join(dir, "repo") }, stdio: ["pipe", "pipe", "ignore"] });
+    const p = spawn(process.execPath, [script, "mirror"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: "http://127.0.0.1:1", SESSION_TEST_KEY: "k", CLAUDE_PROJECT_DIR: join(dir, "repo") }, stdio: ["pipe", "pipe", "ignore"] });
     let out = "";
     p.stdout.on("data", (d) => { out += d; });
     p.stdin.end(JSON.stringify({ tool_input: { file_path: join(mem, "f.md") } }));
@@ -413,7 +413,7 @@ describe("만든 세션 스크립트", () => {
     expect(h.additionalContext).toMatch(/^메모리 옮기기: .*옮기지 못했어요\. 메모리를 읽지 못했어요/);
   });
   it("remember·bundle·migrate·mirror: 세션 프로젝트가 이 자리가 아니면 이 자리 메모리에 쓰지 않는다(저장소 위 폴더에서 디스패처가 자리마다 돌림, 1.0 검증 매트릭스)", async () => {
-    const env = { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_PROJECT: "other-project" };
+    const env = { SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", NEURON_PROJECT: "other-project" };
     got.length = 0;
     const r = await run(["remember", "남의", "메모리"], env);
     expect(r.code).toBe(1);
@@ -426,7 +426,7 @@ describe("만든 세션 스크립트", () => {
     const mem = join(dir, "memory", "foreign");
     mkdirSync(mem, { recursive: true });
     writeFileSync(join(mem, "f.md"), "---\nname: f\ndescription: 남의 자리로 옮기면 안 될 사실\n---\n");
-    const p = spawn(process.execPath, [script, "mirror"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), ...env, CLAUDE_PROJECT_DIR: join(dir, "repo") }, stdio: ["pipe", "pipe", "ignore"] });
+    const p = spawn(process.execPath, [script, "mirror"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), ...env, CLAUDE_PROJECT_DIR: join(dir, "repo") }, stdio: ["pipe", "pipe", "ignore"] });
     let out = "";
     p.stdout.on("data", (d) => { out += d; });
     p.stdin.end(JSON.stringify({ session_id: `t-${process.pid}-mirror`, tool_input: { file_path: join(mem, "f.md") } }));

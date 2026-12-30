@@ -11,10 +11,12 @@ import { CALL_OBSERVATION_ALLOWANCE_ENV, CALL_OBSERVATION_CALLER_FUNCTIONS, CALL
  * 훅 명령이 이 자리 입구의 판정 하나를 부르는 꼴인가(순수): 세우기가 만든 꼴(예산 변수 하나 + 자리 루트/입구 + 판정 이름, hook-settings의 command)만 알아보고 { file, mode }를,
  * 다른 꼴(다른 변수가 붙음·셸 글·모르는 입구·모르는 판정)은 모두 null을 돌려준다. 루트는 "$CLAUDE_PROJECT_DIR"(dir로 푼다)나 홑따옴표 폴더(hookRoot)다.
  * 모르는 꼴을 짐작하지 않는다: null이면 부르는 쪽이 지금처럼 셸로 띄운다(principle:data.fail-loudly). 훅 스크립트에 실리므로 내장만 쓴다
+ * @until 2027-03-31 옛 판이 세운 훅 표가 없으면 옛 이름 DNA_HOOK_BUDGET을 알아보는 것을 걷는다(contracts/env-names와 함께)
  * @intent principle:meta.fix-at-source@1
  */
 export function inlineHookOf(command: string, dir: string, entries: readonly string[], modes: readonly string[]): { file: string; mode: string } | null {
-  const m = /^DNA_HOOK_BUDGET=\d+ (?:"\$CLAUDE_PROJECT_DIR"|'([^']*)')\/(\S+) ([a-z]+)$/.exec(command.trim());
+  // 옛 판이 세운 훅 표의 옛 이름도 알아본다(hookWavesOf와 같은 까닭)
+  const m = /^(?:NEURON|DNA)_HOOK_BUDGET=\d+ (?:"\$CLAUDE_PROJECT_DIR"|'([^']*)')\/(\S+) ([a-z]+)$/.exec(command.trim());
   if (!m) return null;
   const [, quoted, rel, mode] = m;
   if (!rel || !mode || !entries.includes(rel) || !modes.includes(mode)) return null;

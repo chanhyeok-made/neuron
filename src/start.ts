@@ -11,8 +11,8 @@ import { makeHome, UNSET_TOPICS } from "./home-new";
  * - 집과 조직 값은 <폴더>(기본 ~/.neuron/<이름>)에 둔다. 그 폴더에 org.json이 있으면 다시 세우지 않고 그 값을 쓴다(다시 불러도 같은 집).
  * - 원천은 파일(<폴더>/home)이 기본이고, --notion이면 그 Notion 쪽(키는 NEURON_NOTION_KEY, home new와 같은 길)이다.
  * - 프로젝트는 지금 폴더가 저장소(.git)이거나 이미 선 자리(.neuron)면 거기, 아니면 <폴더>/work에 세운다(사람의 홈 같은 곳에 지시 글을 흩지 않게).
- * - 레지스트리: 받은 폴더(DNA_PACKAGE_DIR)로 돌면 조직 값에 넣지 않고(그 폴더를 쓴다), 범위 있는 꾸러미(npx @<범위>/<제품>)로 돌면 공개 npm을 넣는다:
- *   넣지 않으면 세운 자리의 실행기가 DNA_PACKAGE_DIR을 달라고 멈춘다(2026-12-07 npx로 세운 자리에서 확인).
+ * - 레지스트리: 받은 폴더(NEURON_PACKAGE_DIR)로 돌면 조직 값에 넣지 않고(그 폴더를 쓴다), 범위 있는 꾸러미(npx @<범위>/<제품>)로 돌면 공개 npm을 넣는다:
+ *   넣지 않으면 세운 자리의 실행기가 NEURON_PACKAGE_DIR을 달라고 멈춘다(2026-12-07 npx로 세운 자리에서 확인).
  * 처음 쓰는 사람의 걸음이 길었다(조정 대화 b2c5c85992df56668426 차례 1): 받기·설치·집·조직 값 손으로·init을 따로 했다.
  * @intent rule:neuron.one-click@1 principle:data.fail-loudly@1
  */
@@ -57,7 +57,7 @@ export async function runStart(args: StartArgs): Promise<never> {
   const orgFile = join(dir, "org.json");
   const said: string[] = [];
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { name: string };
-  const registry = startRegistryOf(pkg.name, process.env.DNA_PACKAGE_DIR);
+  const registry = startRegistryOf(pkg.name, process.env.NEURON_PACKAGE_DIR);
   let source: unknown;
   if (existsSync(orgFile)) {
     let org: { name?: unknown; home?: { source?: unknown } };

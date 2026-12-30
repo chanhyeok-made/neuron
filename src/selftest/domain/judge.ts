@@ -10,7 +10,7 @@ type Seen = { ok: boolean; why: string } | { skip: string };
 type H = NonNullable<Observation["harness"]>;
 
 const PROBE: Record<Probe, (c: Check, o: Observation) => Seen> = {
-  // 판은 늘 최신(고정하지 않음) 또는 세션 생성기가 준 DNA_VERSION: 고정했으면 그 판으로 돌아야 한다
+  // 판은 늘 최신(고정하지 않음) 또는 세션 생성기가 준 NEURON_VERSION: 고정했으면 그 판으로 돌아야 한다
   pin: (_c, o) => (o.pin === null ? { ok: true, why: `고정하지 않음(최신 판 ${o.version})` } : o.pin === o.version ? { ok: true, why: o.pin } : { ok: false, why: `고정한 판 ${o.pin}, 도는 판 ${o.version}` }),
   boot: (c, o) => withHarness(o, (h) => (h.boot === undefined ? { skip: "boot를 못 돌렸어요" } : h.boot.includes(c.expect ?? "") ? { ok: true, why: `"${c.expect}" 있음` } : { ok: false, why: `boot 글에 "${c.expect}"가 없어요` })),
   instructions: (_c, o) => withHarness(o, (h) => {

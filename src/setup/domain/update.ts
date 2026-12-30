@@ -17,7 +17,7 @@ export const NEURON_REPO: string | null = ORG.repo ?? null;
  * 토큰은 읽기 전용이고 환경 변수로만 준다(CI 비밀·세션 환경 변수). 없으면 npm이 선택 의존 neuron을 건너뛴다
  */
 export type NeuronRegistry = { readonly name: string; readonly scope: string; readonly url: string; readonly tokenEnv: string };
-/** 레지스트리가 없는 조직(조직 값에 registry가 없다)은 null: 받은 꾸러미 폴더(DNA_PACKAGE_DIR)로만 돈다(contracts/org-shape) */
+/** 레지스트리가 없는 조직(조직 값에 registry가 없다)은 null: 받은 꾸러미 폴더(NEURON_PACKAGE_DIR)로만 돈다(contracts/org-shape) */
 export const NEURON_REGISTRY: NeuronRegistry | null = ORG.registry ? { name: LAUNCH_PACKAGE, scope: ORG.registry.scope, url: ORG.registry.url, tokenEnv: ORG.registry.tokenEnv } : null;
 /** 레지스트리가 없는 조직에서 레지스트리가 있어야 하는 일(판 목록 읽기, 꾸러미로 걸기·올리기)을 부르면 짐작하지 않고 멈추는 글 */
 export const NO_REGISTRY = `이 조직은 ${PRODUCT} 꾸러미 레지스트리가 없어요(조직 값에 registry가 없어요): 받은 꾸러미 폴더를 ${PACKAGE_DIR_SHOWN}로 주고 돌려요. 판을 올리려면 그 폴더를 새 판으로 바꿔요`;

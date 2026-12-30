@@ -1,5 +1,5 @@
 /**
- * neuron 판(순수): CI·세션은 늘 최신 판으로 돈다(2026-11-09 결정). 세션 생성기만 DNA_VERSION으로 정확한 판을 고정할 수 있다.
+ * neuron 판(순수): CI·세션은 늘 최신 판으로 돈다(2026-11-09 결정). 세션 생성기만 NEURON_VERSION으로 정확한 판을 고정할 수 있다.
  * 예전엔 자리 파일(.dna/pin.json)에 판을 박았다: apply가 그 파일을 걷는다(OLD_PIN_FILE).
  * @intent principle:data.fail-loudly@1 rule:neuron.abstract-first@1
  */
@@ -45,15 +45,15 @@ export const LAUNCH_BEFORE: readonly { readonly version: string; readonly name: 
 ];
 /**
  * 옛 판의 명령 이름(LAUNCH_BEFORE와 같은 꼴, launchPackageOf로 고른다): 명령을 제품 이름으로 내기(0.437.0) 전에 난 판에는 옛 이름의 명령만 있다.
- * 판을 고정한 부름(DNA_VERSION)이 그 판을 띄울 때만 쓴다
+ * 판을 고정한 부름(NEURON_VERSION)이 그 판을 띄울 때만 쓴다
  */
 export const LAUNCH_BIN_BEFORE: readonly { readonly version: string; readonly name: string }[] = FORMER_PRODUCT ? [{ version: "0.437.0", name: FORMER_PRODUCT }] : [];
-/** 받은 꾸러미 안의 명령 입구: `bin/<제품>.mjs`. 실행기는 꾸러미 폴더(DNA_PACKAGE_DIR)에 있는 첫 것을 띄운다 */
+/** 받은 꾸러미 안의 명령 입구: `bin/<제품>.mjs`. 실행기는 꾸러미 폴더(NEURON_PACKAGE_DIR)에 있는 첫 것을 띄운다 */
 export const BIN_FILES: readonly string[] = [`bin/${PRODUCT}.mjs`];
 /** 깔린 neuron 꾸러미 자리로 받는 이름(node_modules 이름·받은 꾸러미 폴더의 package.json name): 틀 자신의 이름(소스 폴더), 받는 이름, 제품 이름(받는 이름을 떼기 전 판) */
 export const INSTALLED_NAMES: readonly string[] = [...new Set([NEURON_PACKAGE, LAUNCH_PACKAGE, ...(PRODUCT_PACKAGE ? [PRODUCT_PACKAGE] : [])])];
 /** 세션 생성기가 neuron 판을 고정할 때 주는 환경 변수(정확한 판 X.Y.Z). 없으면 최신 판 */
-export const VERSION_ENV = "DNA_VERSION";
+export const VERSION_ENV = "NEURON_VERSION";
 /**
  * 새 판을 받을 때 함께 올리는 의존성: package.json에 걸린 이름 → 받는 꾸러미(레지스트리 이름). 이름이 같으면 그대로, 다르면 별칭(npm:<받는 꾸러미>@판)으로 건다.
  * 선언이 가져오는 이름은 본 꾸러미(받는 이름이 따로 있으면 그 이름의 별칭), 제품 코드가 가져오는 core·tools는 제 이름
@@ -71,12 +71,12 @@ export const PIN_VERSION = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
  * 이미 깔린 neuron 꾸러미 자리(절대 경로, 명령 입구 BIN_FILES가 든 폴더): 있으면 실행기가 레지스트리에 가지 않고 그것을 띄운다.
  * 세션을 띄우는 쪽(자리)이 준비 때 판을 받아 깔고, 세션 env에서 받기 토큰을 뺄 수 있게 한다(전화 대화 6b030d757eaf28ccc22b, 2026-11-13)
  */
-export const PACKAGE_DIR_ENV = "DNA_PACKAGE_DIR";
+export const PACKAGE_DIR_ENV = "NEURON_PACKAGE_DIR";
 /** 글에 적는 이름 */
 export const PACKAGE_DIR_SHOWN = shownEnvName(PACKAGE_DIR_ENV);
 export const VERSION_SHOWN = shownEnvName(VERSION_ENV);
 
-/** 고정한 판 읽기(DNA_VERSION 값): 없으면 최신 판(version 없음), 판 모양이 아니면 짐작하지 않고 까닭을 돌려준다 */
+/** 고정한 판 읽기(NEURON_VERSION 값): 없으면 최신 판(version 없음), 판 모양이 아니면 짐작하지 않고 까닭을 돌려준다 */
 export function readVersion(value: string | undefined): { version?: string } | { error: string } {
   const v = value?.trim();
   if (!v) return {};

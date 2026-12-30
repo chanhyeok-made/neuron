@@ -98,7 +98,7 @@ describe("닮은 줄은 버리지 않는다(만든 세션 스크립트, review F
   const script = join(dir, "session.mjs");
   writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   const run = (...args: string[]) => new Promise<{ code: number; out: string; err: string }>((done) => {
-    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
     p.stdout.on("data", (d) => { out += d; });
     p.stderr.on("data", (d) => { err += d; });
@@ -142,7 +142,7 @@ describe("메모리 데이터베이스(만든 세션 스크립트)", () => {
   const script = join(dir, "session.mjs");
   writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   const run = (...args: string[]) => new Promise<{ code: number; out: string; err: string }>((done) => {
-    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
     p.stdout.on("data", (d) => { out += d; });
     p.stderr.on("data", (d) => { err += d; });
@@ -232,7 +232,7 @@ describe("메모리 데이터베이스(만든 세션 스크립트)", () => {
     const at = join(dir, "start-ledger.jsonl");
     writeFileSync(at, "");
     const out = await new Promise<string>((done) => {
-      const p = spawn(process.execPath, [script, "start"], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", [START_LEDGER_ENV]: at }, stdio: ["ignore", "pipe", "ignore"] });
+      const p = spawn(process.execPath, [script, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", [START_LEDGER_ENV]: at }, stdio: ["ignore", "pipe", "ignore"] });
       let o = "";
       p.stdout.on("data", (d) => { o += d; });
       p.on("close", () => done(o));
@@ -303,7 +303,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
   const script = join(dir, "session.mjs");
   writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   const run = (args: string[], env: Record<string, string> = {}) => new Promise<{ code: number; out: string; err: string }>((done) => {
-    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), ...env }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", NEURON_HOME: join(dir, "home"), ...env }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
     p.stdout.on("data", (d) => { out += d; });
     p.stderr.on("data", (d) => { err += d; });
@@ -313,10 +313,10 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
   // neuron 명령의 원천 사본과 같은 자리(주소·키마다)
   const place = (home = join(dir, "home")) => join(home, SNAPSHOT_DIR, snapshotScope(origin, "k"));
   const copyAt = (home?: string) => (JSON.parse(readFileSync(join(place(home), memoryCopyName(DB)), "utf8")) as { at: number }).at;
-  // 사본을 기대는 시험은 제 기기 자리(DNA_HOME)에 먼저 받아 둔다: 앞 시험이 둔 사본이나 앞 시험이 떼어 낸 자식에 기대지 않는다
+  // 사본을 기대는 시험은 제 기기 자리(NEURON_HOME)에 먼저 받아 둔다: 앞 시험이 둔 사본이나 앞 시험이 떼어 낸 자식에 기대지 않는다
   const ownCopy = async (name: string) => {
     const home = join(dir, name);
-    expect(ctxOf(await run(["start"], { DNA_HOME: home }))).toContain("- 사실 8");
+    expect(ctxOf(await run(["start"], { NEURON_HOME: home }))).toContain("- 사실 8");
     return home;
   };
   // 훅 기한: 지금부터 7초 뒤(남길 몫 5초를 빼면 원천을 2초만 기다린다)
@@ -341,7 +341,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
       st.docDelay = 300;
       st.calls.length = 0;
       st.answered.length = 0;
-      expect(ctxOf(await run(["start"], { DNA_HOME: home }))).toContain("- 사실 8");
+      expect(ctxOf(await run(["start"], { NEURON_HOME: home }))).toContain("- 사실 8");
       return st.answered[0];
     };
     // 문서 답 앞에 표(이 원천은 모른다: 404)·문서·첫 쪽, 세 부름이 와 있다
@@ -352,7 +352,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
   it("원천이 느리면 쪽이 몇이든 기한까지만 기다리고, 사본을 언제 것인지 밝혀 싣고, 부름마다 걸린 때를 글과 막힘 기록에 남긴다", async () => {
     const home = await ownCopy("home-slow");
     st.delay = 800;
-    const r = await run(["start"], { ...deadline(), DNA_HOME: home });
+    const r = await run(["start"], { ...deadline(), NEURON_HOME: home });
     st.delay = 0;
     const ctx = ctxOf(r);
     // 다섯 쪽을 다 기다리면 4초가 걸린다: 기한(2초)에서 멈춘다. 보통 셋째 쪽(1.6~2.4초)에서 끊기지만, 기계가 한 부름에서 멈추면 더 앞에서 끊긴다(2026-12-28 PR 1033 CI: 1쪽에서 3.0초). 몇째인지도 걸린 시간도 보지 않고, 다섯째 쪽까지 못 가고 끊긴 것만 본다(아래 부름 줄)
@@ -368,7 +368,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
     const home = await ownCopy("home-refresh");
     const before = copyAt(home);
     st.delay = 700;
-    await run(["start"], { ...deadline(), DNA_HOME: home });
+    await run(["start"], { ...deadline(), NEURON_HOME: home });
     st.delay = 0;
     const until = Date.now() + 8_000;
     while (copyAt(home) === before && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
@@ -376,7 +376,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
   }, 15_000);
   it("사본이 없으면 받지 못했다고 싣고 부름을 밝힌다", async () => {
     st.delay = 700;
-    const r = await run(["start"], { ...deadline(), DNA_HOME: join(dir, "empty") });
+    const r = await run(["start"], { ...deadline(), NEURON_HOME: join(dir, "empty") });
     st.delay = 0;
     const ctx = ctxOf(r);
     expect(ctx).toContain("받지 못했어요");
@@ -390,7 +390,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
       const home = await ownCopy("home-stamp");
       const rowsAsked = async () => {
         st.calls.length = 0;
-        const ctx = ctxOf(await run(["start"], { DNA_HOME: home }));
+        const ctx = ctxOf(await run(["start"], { NEURON_HOME: home }));
         return { ctx, rows: st.calls.filter((x) => x.includes("/rows")).length, stamps: st.calls.filter((x) => x.includes("doc-revisions")).length };
       };
       // 표 없는 사본: 표를 묻고 모든 쪽을 받아 표와 함께 둔다
@@ -402,7 +402,7 @@ describe("시작 훅의 메모리 기한과 사본(만든 세션 스크립트)",
       expect(same).toMatchObject({ rows: 0, stamps: 1 });
       expect(same.ctx).toContain("- 사실 8");
       // 행이 바뀌었다: 다시 받아 새 줄을 싣는다
-      expect((await run(["remember", "표 시험 새 사실"], { DNA_HOME: home })).code).toBe(0);
+      expect((await run(["remember", "표 시험 새 사실"], { NEURON_HOME: home })).code).toBe(0);
       const changed = await rowsAsked();
       expect(changed.rows).toBeGreaterThan(0);
       expect(changed.ctx).toContain("표 시험 새 사실");
@@ -429,7 +429,7 @@ describe("메모리 묶음(만든 세션 스크립트): 사실은 그대로 두�
   writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   /** stdin이 있으면 훅 입력으로 준다(없으면 닫는다) */
   const runInput = (extra: Record<string, string>, stdin: string | null, ...args: string[]) => new Promise<{ code: number; out: string; err: string }>((done) => {
-    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", ...extra }, stdio: [stdin === null ? "ignore" : "pipe", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", ...extra }, stdio: [stdin === null ? "ignore" : "pipe", "pipe", "pipe"] });
     let out = "", err = "";
     p.stdout!.on("data", (d) => { out += d; });
     p.stderr!.on("data", (d) => { err += d; });
@@ -559,7 +559,7 @@ describe("메모리 묶음(만든 세션 스크립트): 사실은 그대로 두�
   it("접기(끝 훅 fold): 물금을 넘은 채 이 세션이 묶지 않고 더한 사실이 남으면 한 번만 막고(이어 가는 끝이어도), 두 번째엔 보낸다. 더한 것이 없거나 묶음에 넣어 더한 세션은 막지 않는다", async () => {
     // 한 세션은 제가 더한 만큼만 지고, 막기는 딱 한 번이다(조정 2026-11-15, 전화 대화 d3cd1214e36d9cdc961c 차례 3)
     const tmp = mkdtempSync(join(tmpdir(), "dna-fold-"));
-    const as = (session: string, ...args: string[]) => runWith({ DNA_SESSION: session, TMPDIR: tmp }, ...args);
+    const as = (session: string, ...args: string[]) => runWith({ NEURON_SESSION: session, TMPDIR: tmp }, ...args);
     restore(st, bundled);
     overflow();
     const b = st.rows.find((x) => x.values.f3 === "o31")!;
@@ -567,7 +567,7 @@ describe("메모리 묶음(만든 세션 스크립트): 사실은 그대로 두�
     expect(added.code, added.err).toBe(0);
     expect(added.out).toContain("물금");
     // 남의 훅이 첫 끝을 막아 이어 가는 끝(stop_hook_active)이어도 건너뛰지 않는다: 고리는 asked 표시가 막는다
-    const first = await runInput({ DNA_SESSION: "s1", TMPDIR: tmp }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: true }), "fold");
+    const first = await runInput({ NEURON_SESSION: "s1", TMPDIR: tmp }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: true }), "fold");
     expect(first.code, first.err).toBe(0);
     const out = JSON.parse(first.out) as { decision: string; reason: string };
     expect(out.decision).toBe("block");
@@ -575,7 +575,7 @@ describe("메모리 묶음(만든 세션 스크립트): 사실은 그대로 두�
     expect(out.reason).toContain("bundle");
     // 같은 까닭으로 두 번 막지 않는다
     expect((await as("s1", "fold")).out).toBe("");
-    expect((await runInput({ DNA_SESSION: "s1", TMPDIR: tmp }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: true }), "fold")).out).toBe("");
+    expect((await runInput({ NEURON_SESSION: "s1", TMPDIR: tmp }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: true }), "fold")).out).toBe("");
     expect((await as("s2", "fold")).out).toBe("");
     expect((await as("s3", "remember", "--in", b.id.slice(0, 8), "묶음에 바로 넣은 접기 사실")).code).toBe(0);
     expect((await as("s3", "fold")).out).toBe("");
@@ -595,7 +595,7 @@ describe("메모리 꿈꾸기(만든 세션 스크립트): dream은 볼 행을 �
   const script = join(dir, "session.mjs");
   writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
   const run = (...args: string[]) => new Promise<{ code: number; out: string; err: string }>((done) => {
-    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", DNA_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [script, ...args], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k" }, stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
     p.stdout.on("data", (d) => { out += d; });
     p.stderr.on("data", (d) => { err += d; });
@@ -838,7 +838,7 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
   const script = join(dir, "session.mjs");
   const envNames = assembly().phone.env;
   const run = (env: Record<string, string>, file = script) => new Promise<{ out: string }>((done) => {
-    const p = spawn(process.execPath, [file, "start"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat", ...env }, stdio: ["ignore", "pipe", "ignore"] });
+    const p = spawn(process.execPath, [file, "start"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", NEURON_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat", ...env }, stdio: ["ignore", "pipe", "ignore"] });
     let out = "";
     p.stdout.on("data", (d) => { out += d; });
     p.on("close", () => done({ out }));
@@ -852,7 +852,7 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
     // 조직 값의 neuron 주소를 가짜 neuron으로 바꿔 싣는다(주소는 조직 값 한 곳에서만 온다)
     writeFileSync(script, sessionModule.contribute(config, { secrets: {} } as never).edits![0]!.next(null).replace(JSON.stringify(ORG.neuron!.url), JSON.stringify(neuronAt)));
     st.body = "소개\n\n- 사실 가\n- 사실 나";
-    await new Promise<void>((done) => spawn(process.execPath, [script, "migrate"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home") }, stdio: "ignore" }).on("close", () => done()));
+    await new Promise<void>((done) => spawn(process.execPath, [script, "migrate"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", NEURON_HOME: join(dir, "home") }, stdio: "ignore" }).on("close", () => done()));
   });
   beforeEach(() => { st.calls = []; nst.calls = []; nst.scopes = []; nst.orgs = []; nst.down = false; });
   afterAll(() => { server.close(); neuron.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -883,7 +883,7 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
   // @intent principle:data.fixed-ids@1
   it("확인표가 있으면 remember는 neuron에 바로 쓰고(쓰기 확인표), 지금 원천에는 쓰지 않는다. neuron이 못 받으면 지금 원천으로 돌아가 쓰지 않고 실패한다", async () => {
     const r = await new Promise<{ code: number; out: string }>((done) => {
-      const p = spawn(process.execPath, [script, "remember", "neuron에", "바로", "쓰는", "사실"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat" }, stdio: ["ignore", "pipe", "ignore"] });
+      const p = spawn(process.execPath, [script, "remember", "neuron에", "바로", "쓰는", "사실"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", NEURON_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat" }, stdio: ["ignore", "pipe", "ignore"] });
       let out = "";
       p.stdout.on("data", (d) => { out += d; });
       p.on("close", (c) => done({ code: c ?? 1, out }));
@@ -893,14 +893,14 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
     expect(nst.scopes).toContain("write");
     expect(st.calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
     nst.down = true; nst.calls = [];
-    const down = await new Promise<number>((done) => spawn(process.execPath, [script, "remember", "neuron이", "못", "받는", "사실"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", DNA_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat" }, stdio: "ignore" }).on("close", (c) => done(c ?? 1)));
+    const down = await new Promise<number>((done) => spawn(process.execPath, [script, "remember", "neuron이", "못", "받는", "사실"], { env: { PATH: process.env.PATH ?? "", SESSION_TEST_ORIGIN: origin, SESSION_TEST_KEY: "k", NEURON_HOME: join(dir, "home"), [envNames.assertionUrl]: neuronAt + "/assert", [envNames.assertionKey]: "seat" }, stdio: "ignore" }).on("close", (c) => done(c ?? 1)));
     expect(down).toBe(1);
     expect(st.calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
   });
 
   // @intent rule:org.source-in-neuron@1 principle:data.fail-loudly@1
   it("조직에 neuron이 있는데 확인표도 NEURON_KEY도 없으면 선언의 원천에 읽지도 쓰지도 않고 까닭(NO_DRAW)을 말한다", async () => {
-    const bare = { [envNames.assertionUrl]: "", [envNames.assertionKey]: "", DNA_HOME: join(dir, "bare-home") };
+    const bare = { [envNames.assertionUrl]: "", [envNames.assertionKey]: "", NEURON_HOME: join(dir, "bare-home") };
     st.calls = [];
     const ctx = ctxOf(await run(bare));
     expect(ctx).toContain(NO_DRAW);
@@ -922,7 +922,7 @@ describe("메모리 읽기는 neuron 먼저(걸음 8의 2), 쓰기는 neuron에 
     expect(st.calls.filter((c) => c.includes(DB))).toEqual([]);
     const w = startWasteOf(ctx, readFileSync(at, "utf8"), DB);
     expect([w.via, w.fallback, w.fellBack]).toEqual(["neuron", "unread", 1]);
-    const bare = ctxOf(await run({ DNA_HOME: join(dir, "home-none") }));
+    const bare = ctxOf(await run({ NEURON_HOME: join(dir, "home-none") }));
     expect(bare).not.toContain("- 사실 나");
     expect(bare).toContain("프로젝트 메모리(" + DB + ")를 받지 못했어요(메모리를 neuron에서 읽지 못했어요(unread: HTTP 500");
     expect(st.calls.filter((c) => c.includes(DB))).toEqual([]);

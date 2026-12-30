@@ -17,6 +17,6 @@ export const PRODUCT: string = own.product;
 export const FORMER_PRODUCT: string | null = own.former ?? null;
 /**
  * 제품 이름으로 처음 낸 판(since): 이보다 앞 판은 옛 이름(former)으로만 나 있다. 레지스트리에 난 사실이라 겹쳐 내기를 걷어도 남는다:
- * 옛 판을 고정한 부름(DNA_VERSION)은 옛 이름으로 받는다(pin.ts launchPackageOf, 2026-11-22 깔린 저장소의 검사가 난 적 없는 새 이름의 0.416.0을 받으려 했다, 대화 093e48122cf9ce5c4602)
+ * 옛 판을 고정한 부름(NEURON_VERSION)은 옛 이름으로 받는다(pin.ts launchPackageOf, 2026-11-22 깔린 저장소의 검사가 난 적 없는 새 이름의 0.416.0을 받으려 했다, 대화 093e48122cf9ce5c4602)
  */
 export const PRODUCT_SINCE: string | null = own.since ?? null;

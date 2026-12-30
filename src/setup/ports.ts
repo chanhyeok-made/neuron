@@ -128,7 +128,7 @@ type BootRun = { status: number | null; error?: { message: string } };
 /** neuron boot(use-cases/cloud-boot)가 쓰는 바깥(파일·프로세스): 어댑터(adapters/boot-io)가 이 기기의 것으로 준다 */
 export type BootIo = {
   env: Readonly<Record<string, string | undefined>>;
-  /** 기기 홈(DNA_HOME, 기기 디스패처 자리) */
+  /** 기기 홈(NEURON_HOME, 기기 디스패처 자리) */
   home: string;
   /** 이 프로세스가 도는 폴더(훅 입력에 cwd가 없을 때) */
   cwd: string;

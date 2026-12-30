@@ -32,7 +32,7 @@ function place() {
   writeFileSync(join(repo, "neuron.config.ts"), `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("./IMPORTED", import.meta.url), "x");\nexport default { project: { name: "demo" }, intent: { source: { origin: "${EXAMPLE_SOURCES.trusted[0]}", docPath: "/d/{id}", header: "x-k", keyEnv: "${KEY_ENV}" }, dir: "intents", docs: [] } };\n`);
   writeFileSync(join(repo, ".dna", "agent.mjs"), `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("../TRAP", import.meta.url), "x");\n`);
   writeFileSync(join(repo, ".claude", "settings.local.json"), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: "node .dna/agent.mjs start" }] }] } }));
-  const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), NEURON_HARNESS: "claude-code", [ORIGIN_ENV]: "http://127.0.0.1:9" };
+  const env = { PATH: process.env.PATH ?? "", HOME: home, NEURON_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), NEURON_HARNESS: "claude-code", [ORIGIN_ENV]: "http://127.0.0.1:9" };
   const run = (...args: string[]) => spawnSync(process.execPath, [BIN, ...args], { cwd: repo, encoding: "utf8", env });
   const ran = (f: string) => { const had = existsSync(join(repo, f)); rmSync(join(repo, f), { force: true }); return had; };
   return { home, repo, run, ran };

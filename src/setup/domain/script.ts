@@ -11,11 +11,11 @@ import type { HarnessRuntime } from "../../contracts/harness";
 import type { KeyProbe, SourceWire } from "../../contracts/source";
 
 /**
- * 기기 neuron 자리(순수, 한 곳): 기기에 두는 neuron 파일(디스패처·자리 목록·원천 키 파일)은 모두 이 아래다. DNA_HOME이 있으면 그곳(세션 생성기가 뿌리마다 격리해 준다),
+ * 기기 neuron 자리(순수, 한 곳): 기기에 두는 neuron 파일(디스패처·자리 목록·원천 키 파일)은 모두 이 아래다. NEURON_HOME이 있으면 그곳(세션 생성기가 뿌리마다 격리해 준다),
  * 없으면 홈/.dna. 자리를 따로 셈하는 곳이 생기면 격리가 한 곳씩 새므로(2026-11-08 제보: 자리 목록만 홈에 썼다) 모두 이 함수로 얻는다. 훅 스크립트에 옮겨 실어 스스로 완결
  */
 export function deviceHomeOf(env: Readonly<Record<string, string | undefined>>, home: string): string {
-  return (env.DNA_HOME || home.replace(/\/+$/, "") + "/.dna").replace(/\/+$/, "");
+  return (env.NEURON_HOME || home.replace(/\/+$/, "") + "/.dna").replace(/\/+$/, "");
 }
 
 /** 가변 원천 사본·말 판정만 시도 상태로 옮긴다. 키는 deviceHomeOf에 남긴다. */

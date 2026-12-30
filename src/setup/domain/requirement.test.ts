@@ -43,7 +43,7 @@ describe("기능이 장소에 바라는 것", () => {
   it("저장소 없는 자리(bare)는 클라우드 환경에 세션 설정의 프로젝트 id를 바란다(선택 아님), 저장소 자리는 여럿일 때만 이름", () => {
     const of = (c: NeuronConfig) => requirementsOf(c).find((r) => r.feature === "세션 프로젝트 주입");
     expect(of({ ...config, bare: true, project: { name: "x", id: "P1" } })).toEqual({ feature: "세션 프로젝트 주입", kind: "value", env: "NEURON_SESSION_CONFIG", say: expect.stringMatching(/^\{"projectId":"P1"\}/), places: ["cloud"] });
-    expect(of(config)).toMatchObject({ env: "DNA_PROJECT", optional: true });
+    expect(of(config)).toMatchObject({ env: "NEURON_PROJECT", optional: true });
   });
 
   it("작업 기록을 켜면 그 도구(MCP)가 클라우드와 기기에 붙어 있어야 한다고 적는다(전화망이 깨우는 기기 자리도)", () => {

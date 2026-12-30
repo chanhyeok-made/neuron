@@ -36,7 +36,7 @@ describe("prepare의 실패 까닭", () => {
     mkdirSync(join(home, "claude"));
     writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
     writeFileSync(join(repo, "neuron.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${EXAMPLE_SOURCES.trusted[0]}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [] } };\n`);
-    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: "http://127.0.0.1:9", NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", when: ["x"] }) };
+    const env = { PATH: process.env.PATH ?? "", HOME: home, NEURON_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: "http://127.0.0.1:9", NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", when: ["x"] }) };
     // 쓰지 않은 사본 자리는 멈춘 prepare도 걷는다(대화 78e4d286a69150fa1664)
     const idle = join(home, ".dna", "source", "aaaaaaaaaaaaaaa1");
     mkdirSync(idle, { recursive: true });
@@ -73,7 +73,7 @@ describe("느린 원천과 시작 훅", () => {
       mkdirSync(join(home, "claude"));
       writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
       writeFileSync(join(repo, "neuron.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
-      const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: origin, DOCS_KEY: "k", NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo" }) };
+      const env = { PATH: process.env.PATH ?? "", HOME: home, NEURON_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: origin, DOCS_KEY: "k", NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo" }) };
       const run = (args: string[], more: Record<string, string> = {}) => new Promise<{ code: number | null; out: string }>((done) => {
         const p = spawn(process.execPath, [BIN, ...args], { cwd: repo, env: { ...env, ...more } });
         let out = "";
@@ -117,7 +117,7 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
     made.push(home);
     const place = join(home, "place");
     mkdirSync(place);
-    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: "http://127.0.0.1:9", NEURON_SESSION_CONFIG: JSON.stringify({ projectId: "p-1", harness: "pi" }) };
+    const env = { PATH: process.env.PATH ?? "", HOME: home, NEURON_HOME: join(home, ".dna"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: "http://127.0.0.1:9", NEURON_SESSION_CONFIG: JSON.stringify({ projectId: "p-1", harness: "pi" }) };
     return { place, env };
   };
   it("원천 키가 없어 세션 설정의 프로젝트를 못 읽으면 prepare는 1, prepare --hook은 0이고 까닭을 시작 글로 싣는다", () => {
@@ -177,7 +177,7 @@ describe("미리 받기는 정한 키로만", () => {
     writeFileSync(join(repo, "package.json"), JSON.stringify({ type: "module" }));
     writeFileSync(join(repo, "neuron.config.ts"), `export default { project: { name: "demo" }, intent: { source: { origin: "${origin}", docPath: "/d/{id}", header: "x-k", keyEnv: "DOCS_KEY" }, dir: "intents", docs: [{ topic: "demo", doc: "doc-1", layer: "rule" }] } };\n`);
     // 실행 환경에는 저장소 키(DOCS_KEY)가 있고, 세션 설정은 다른 키 자리(SESSION_KEY)를 말한다
-    const env = { PATH: process.env.PATH ?? "", HOME: home, DNA_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: origin, DOCS_KEY: "repo-key" };
+    const env = { PATH: process.env.PATH ?? "", HOME: home, NEURON_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: origin, DOCS_KEY: "repo-key" };
     const run = (session: object, more: Record<string, string> = {}, args: string[] = []) => new Promise<number | null>((done) => {
       const p = spawn(process.execPath, [BIN, "prepare", ...args], { cwd: repo, env: { ...env, NEURON_SESSION_CONFIG: JSON.stringify(session), ...more } });
       p.stdout.resume();
@@ -272,7 +272,7 @@ describe("미리 받기는 정한 키로만", () => {
     const chain = async (keep: boolean) => [
       await call(keep, [BIN, "prepare", "--fresh"]),
       await call(keep, [join(p.repo, ".neuron", "agent.mjs"), "install-hooks"]),
-      await call(keep, [join(env.DNA_HOME, "dispatch.mjs"), h, "SessionStart"], JSON.stringify({ session_id: `s-${keep}`, cwd: p.repo, hook_event_name: "SessionStart", source: "startup" })),
+      await call(keep, [join(env.NEURON_HOME, "dispatch.mjs"), h, "SessionStart"], JSON.stringify({ session_id: `s-${keep}`, cwd: p.repo, hook_event_name: "SessionStart", source: "startup" })),
     ];
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? (d.name === "node_modules" ? [] : [join(dir, d.name), ...walk(join(dir, d.name))]) : [join(dir, d.name)]));
     const snap = () => Object.fromEntries([p.repo, ...walk(p.repo)].sort().map((f) => { const st = lstatSync(f); return [f, [st.isFile() ? readFileSync(f, "utf8") : st.isSymbolicLink() ? readlinkSync(f) : "", st.mtimeMs, st.ctimeMs, st.ino, st.mode]]; }));

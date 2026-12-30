@@ -13,8 +13,8 @@ const hook: Hook = { by: "worklog", event: "stop", run: ".dna/pack/pack-hook.sh 
 describe("훅 환경 변수", () => {
   it("명령 앞(옮긴 훅 건너뛰기 뒤)에 NAME=값으로 싣고, 훅 예산(시간 한도 초)도 늘 싣는다", () => {
     const cmd = settingsHooks({}, [hook], shape).Stop![0]!.hooks[0]!.command;
-    expect(cmd).toBe(`${HOIST_SKIP}WORK_TASKS=off DNA_HOOK_BUDGET=60 "$CLAUDE_PROJECT_DIR"/.dna/pack/pack-hook.sh stop`);
-    expect(settingsHooks({}, [{ ...hook, env: undefined, timeoutSec: 20 }], shape).Stop![0]!.hooks[0]!).toEqual({ type: "command", command: `${HOIST_SKIP}DNA_HOOK_BUDGET=20 "$CLAUDE_PROJECT_DIR"/.dna/pack/pack-hook.sh stop`, timeout: 20 });
+    expect(cmd).toBe(`${HOIST_SKIP}WORK_TASKS=off NEURON_HOOK_BUDGET=60 "$CLAUDE_PROJECT_DIR"/.dna/pack/pack-hook.sh stop`);
+    expect(settingsHooks({}, [{ ...hook, env: undefined, timeoutSec: 20 }], shape).Stop![0]!.hooks[0]!).toEqual({ type: "command", command: `${HOIST_SKIP}NEURON_HOOK_BUDGET=20 "$CLAUDE_PROJECT_DIR"/.dna/pack/pack-hook.sh stop`, timeout: 20 });
   });
   it("셸에 그대로 실을 수 없는 이름·값은 감싸 짐작하지 않고 멈춘다", () => {
     expect(envPrefix({ A_1: "off", B: "x/y:z" })).toBe("A_1=off B=x/y:z ");

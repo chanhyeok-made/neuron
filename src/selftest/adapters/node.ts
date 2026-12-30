@@ -83,7 +83,7 @@ export function nodeSelftestPlace(o: { root: string; version: string; workDir: s
     base: async (commands): Promise<Observation> => ({
       root: o.root,
       version: o.version,
-      pin: process.env.DNA_VERSION?.trim() || null,
+      pin: process.env.NEURON_VERSION?.trim() || null,
       commands: Object.fromEntries(commands.map((c) => { const r = spawnSync("sh", ["-c", c.command], { cwd: o.root, env: { ...env, [SELFTEST_ENV]: "1" }, encoding: "utf8", timeout: 120_000 }); return [c.id, { code: r.status, out: `${r.stdout ?? ""}${r.stderr ?? ""}` }]; })),
     }),
     harnesses: () => o.probes.map((p) => p.id),

@@ -2,6 +2,7 @@
  * 훅 이름(hookIdOf): 재기에 싣는 이름은 neuron이 세운 스크립트의 자리와 문뿐이고, 명령 글은 싣지 않는다
  * @intent rule:neuron.measure-events@1
  */
+import { inlineHookOf } from "./hook-loop";
 import { describe, expect, it } from "vitest";
 import { checkEvent, SHAPE } from "../../metrics/domain/event";
 import { blockedHooks, hookIdOf, hookWavesOf, inputPrintOf, judgedOf, mergeHookOutputs, windowStartText } from "./hook-dispatch";
@@ -70,7 +71,12 @@ describe("훅 물결(hookWavesOf)", () => {
   it("first가 없으면 한 물결, 훅이 없으면 물결도 없고, 인자에 같은 글이 있어도 이름=1 꼴이 아니면 표시가 아니다", () => {
     expect(hookWavesOf(["x", "y"])).toEqual([[0, 1]]);
     expect(hookWavesOf([])).toEqual([]);
-    expect(hookWavesOf(["echo DNA_HOOK_FIRST=0 x", "echo XDNA_HOOK_FIRST=1 x"])).toEqual([[0, 1]]);
+    expect(hookWavesOf(["echo NEURON_HOOK_FIRST=0 x", "echo XNEURON_HOOK_FIRST=1 x"])).toEqual([[0, 1]]);
+  });
+  it("옛 판이 세운 훅 표의 옛 이름도 알아본다: 먼저 도는 표시는 혼자 돌고, 이 자리 판정은 자식 없이 돈다", () => {
+    expect(hookWavesOf(["x", "DNA_HOOK_FIRST=1 y", "z"])).toEqual([[1], [0, 2]]);
+    const at = { file: "/r/.neuron/agent.mjs", mode: "guard" };
+    for (const name of ["NEURON", "DNA"]) expect(inlineHookOf(`${name}_HOOK_BUDGET=60 "$CLAUDE_PROJECT_DIR"/.neuron/agent.mjs guard`, "/r", [".neuron/agent.mjs"], ["guard"])).toEqual(at);
   });
 });
 

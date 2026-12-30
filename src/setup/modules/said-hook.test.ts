@@ -62,7 +62,7 @@ describe("끝 훅 said", () => {
     mkdirSync(join(root, ".neuron"), { recursive: true });
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] } } as never, {} as never);
     writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
-    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), NEURON_HARNESS: harness, ...saidEnv(root) };
+    const env = { NEURON_HOME: home, TMPDIR: join(root, "tmp"), NEURON_HARNESS: harness, ...saidEnv(root) };
     const stop = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root });
 
     // 켜는 날: 옛 후보 40개가 있어도 알리지 않고 시작한 때만 둔다
@@ -114,7 +114,7 @@ describe("끝 훅 said", () => {
     writeFileSync(join(home, "said", "since"), "2026-11-14T00:00:00.000Z\n");
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://docs.example", keyEnv: "K" }, docs: [] }, metrics: {} } as never, {} as never);
     writeFileSync(join(root, AGENT_FILE), c.edits!.find((e) => e.path === AGENT_FILE)!.next!(""));
-    const env = { DNA_HOME: home, TMPDIR: join(root, "tmp"), NEURON_HARNESS: "claude-code", [shownEnvName(M().key)]: "tk", [shownEnvName(M().host)]: url, ...saidEnv(root) };
+    const env = { NEURON_HOME: home, TMPDIR: join(root, "tmp"), NEURON_HARNESS: "claude-code", [shownEnvName(M().key)]: "tk", [shownEnvName(M().host)]: url, ...saidEnv(root) };
     const stop = JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root });
     messages = [fresh(55, "항상 실측으로 판단해"), fresh(57, "앞으로 절대 그렇게 하지 마")];
     sent.length = 0;
@@ -129,7 +129,7 @@ describe("끝 훅 said", () => {
     const broken = join(root, "broken");
     writeFileSync(broken, "");
     sent.length = 0;
-    const r = await run(root, { ...env, DNA_HOME: broken }, stop);
+    const r = await run(root, { ...env, NEURON_HOME: broken }, stop);
     expect(r.out).toContain("said");
     // 죽은 까닭(파일 자리에 폴더를 못 만듦)을 알림에 싣는다: 받은 세션이 짐작으로 원인을 찾지 않게
     expect(r.out).toMatch(/까닭: [^)]*(ENOTDIR|EEXIST)/);
@@ -137,7 +137,7 @@ describe("끝 훅 said", () => {
 
     // 같은 세션의 다음 끝에서 또 죽으면 다시 알리지 않는다(끝 알림이 세션을 끝없이 깨우지 않게). 죽음은 그대로 남긴다
     sent.length = 0;
-    const again = await run(root, { ...env, DNA_HOME: broken }, stop);
+    const again = await run(root, { ...env, NEURON_HOME: broken }, stop);
     expect(again.out).not.toContain("예외로 멈춰");
     expect(sent.flatMap((x) => x.body.batch).find((b) => b.event === "hook.ran")?.properties).toMatchObject({ judges: ["said"], crashed: "judge" });
   });
@@ -157,7 +157,7 @@ describe("소스가 지은 입구의 재기", () => {
         // 판정이 죽는 자리(기기 자리가 파일): hook.ran이 꼭 하나 난다
         writeFileSync(join(root, "broken"), "");
         sent.length = 0;
-        await run(root, { DNA_HOME: join(root, "broken"), TMPDIR: join(root, "tmp"), NEURON_HARNESS: "claude-code", [shownEnvName(M().host)]: url, ...extra, ...saidEnv(root) }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root }));
+        await run(root, { NEURON_HOME: join(root, "broken"), TMPDIR: join(root, "tmp"), NEURON_HARNESS: "claude-code", [shownEnvName(M().host)]: url, ...extra, ...saidEnv(root) }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: false, cwd: root }));
         return sent.flatMap((x) => x.body.batch).map((b) => b.event);
       } finally { rmSync(root, { recursive: true, force: true }); }
     };

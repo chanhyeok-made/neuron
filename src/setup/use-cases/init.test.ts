@@ -38,7 +38,7 @@ describe("dna init", () => {
     expect(r.problems).toEqual([]);
     for (const g of GLOBAL_DOCS) expect(fs.all[`intents/${g.topic}.md`]).toBe(bundledReal.read(`intents/${g.topic}.md`));
     expect(fs.all["AGENTS.override.md"]).toMatch(/## 메타 규칙: meta[\s\S]*## 원칙: principles-data[\s\S]*## 원칙: principles-code/);
-    // 판은 박지 않고(늘 최신 판, 생성기만 DNA_VERSION으로 고정) 실행기가 선다. 실행기 머리엔 만든 판이 적힌다
+    // 판은 박지 않고(늘 최신 판, 생성기만 NEURON_VERSION으로 고정) 실행기가 선다. 실행기 머리엔 만든 판이 적힌다
     expect(fs.all[OLD_PIN_FILE]).toBeUndefined();
     expect(fs.all[LAUNCHER_FILE]).toContain(VERSION_ENV);
     expect(fs.all[LAUNCHER_FILE]).toContain(`(dna ${JSON.parse(bundledReal.read("package.json")!).version})`);

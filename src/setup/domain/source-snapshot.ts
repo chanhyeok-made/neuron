@@ -10,7 +10,7 @@
  */
 import { NEURON_CLI } from "../../contracts/cli-name";
 
-/** 기기 자리(DNA_HOME) 아래 원천 사본 자리 폴더: 그 아래 자리마다(snapshotSeed의 해시) 한 폴더. neuron 명령의 사본과 세션 잇기의 메모리 사본이 함께 쓴다 */
+/** 기기 자리(NEURON_HOME) 아래 원천 사본 자리 폴더: 그 아래 자리마다(snapshotSeed의 해시) 한 폴더. neuron 명령의 사본과 세션 잇기의 메모리 사본이 함께 쓴다 */
 export const SNAPSHOT_DIR = "source";
 /**
  * 이번 띄우기에만 쓰는 사본 자리의 표시: 번호가 없어 띄울 때마다 새것인 확인표 창구 열쇠로만 가른 자리는 다음 띄우기가 다시 찾을 수 없다.
