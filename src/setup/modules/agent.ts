@@ -492,9 +492,9 @@ async function bootText(h) {
 }
 // 클라우드 환경의 설정 스크립트가 부른다: 이 저장소 훅을 사용자 설정(기본 ~/.claude/settings.json, --to <파일>)에 옮겨 적어 위 폴더에서 뜬 세션에서도 돌게 한다
 // 이 기기의 ${PRODUCT} 자리 목록(기기 ${PRODUCT} 자리/places.json, hoist가 자리마다 더한다): 저장소 안에서 연 세션이 끝낼 때 다른 자리에 남긴 것을 본다. 이 자리와 없어진 폴더는 뺀다
-const placesFile = () => C.execution?.version === 2 ? codeAt("places.json") : join(deviceHomeOf(env, homedir()), "places.json");
-const deviceFile = (rel) => join(deviceHomeOf(env, homedir()), rel);
-const stateFile = (rel) => join(stateHomeOf(env, homedir()), rel);
+const placesFile = () => C.execution?.version === 2 ? codeAt("places.json") : join(deviceHomeOf(env, homedir(), existsSync), "places.json");
+const deviceFile = (rel) => join(deviceHomeOf(env, homedir(), existsSync), rel);
+const stateFile = (rel) => join(stateHomeOf(env, homedir(), existsSync), rel);
 function devicePlaces() { if (C.execution?.version === 2) return C.execution.places.filter((p) => p.root !== root); try { const j = JSON.parse(read(placesFile()) ?? "[]"); return Array.isArray(j) ? j.filter((p) => p && typeof p.root === "string" && typeof p.project === "string" && p.root !== root && ${JSON.stringify(PLACE_DIRS)}.some((d) => existsSync(join(p.root, d)))) : []; } catch { return []; } }
 // 이 기기의 다른 자리 가운데 남의 것(프로젝트가 이 자리와 다르거나 주인을 모르는 것): 시작 기준과 끝 훑기는 여기만 본다.
 // 끝 훅은 제 세션(세션 프로젝트 = 이 자리 프로젝트)일 때만 다른 자리를 보고, 그때 막는 것은 프로젝트가 다른 자리뿐이다(endVerdict).

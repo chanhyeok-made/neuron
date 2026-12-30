@@ -4,7 +4,12 @@
  * @intent rule:neuron.one-click@1
  */
 import { describe, expect, it } from "vitest";
-import { startAnswerOf, startArgsOf, startRegistryOf } from "./start";
+import { DEVICE_DIRS } from "./contracts/device-home";
+import { SAID_DIR } from "./contracts/said";
+import { deviceKeyFile } from "./setup/domain/script";
+import { SNAPSHOT_DIR } from "./setup/domain/source-snapshot";
+import { INIT_TRAIL_DIR } from "./setup/use-cases/init-source";
+import { startAnswerOf, startArgsOf, startNameTaken, startRegistryOf, startsHere } from "./start";
 
 describe("start", () => {
   it("범위 있는 꾸러미로 돌면 공개 npm, 받은 폴더나 범위 없는 이름이면 없음", () => {
@@ -20,5 +25,17 @@ describe("start", () => {
   });
   it("값을 받는 옵션의 값은 이름이 아니다", () => {
     expect(startArgsOf(["start", "--notion", "https://notion.so/x", "acme", "--json"])).toEqual({ name: "acme", json: true, notion: "https://notion.so/x", at: undefined });
+  });
+  it("기본 폴더가 기기 파일의 폴더와 겹치는 이름은 받지 않는다(--at이면 받는다)", () => {
+    expect([...DEVICE_DIRS].sort()).toEqual([deviceKeyFile("K").split("/")[0], SNAPSHOT_DIR, INIT_TRAIL_DIR, SAID_DIR].sort());
+    expect(startNameTaken("keys", undefined)).toBe(true);
+    expect(startNameTaken("keys", "/x/keys")).toBe(false);
+    expect(startNameTaken("acme", undefined)).toBe(false);
+  });
+  it("홈처럼 기기 자리 .neuron만 있는 폴더에는 프로젝트를 세우지 않는다", () => {
+    const has = (...paths: string[]) => (p: string) => paths.includes(p);
+    expect(startsHere("/h", has("/h/.neuron", "/h/.neuron/keys"))).toBe(false);
+    expect(startsHere("/r", has("/r/.git"))).toBe(true);
+    expect(startsHere("/r", has("/r/.neuron", "/r/.neuron/neuron.mjs"))).toBe(true);
   });
 });

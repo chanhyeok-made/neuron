@@ -48,10 +48,12 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { argv, env, stdout, stderr } from 'node:process';
 ${TAKE_NEW_ENV}
-${HAND_BOTH_ENV}
 ${embedValues({ DISPATCH_FILE: DEVICE_DISPATCH_FILE, SEATS: seats, PRODUCT, LAUNCH_PACKAGE, LAUNCH_BEFORE, LAUNCH_BIN_BEFORE, VERSION_ENV, PIN_VERSION, NEURON_REGISTRY, NO_REGISTRY, BOOT_COMMAND, FAILED: BOOT_FAILED_FILE, MARK: CLOUD_BOOT_MARK, SEED_LOCK: SEED_LOCK_DIR, STALE_MS: SEED_LOCK_STALE_MS })}
 ${embedFunctions([deviceCommand, deviceSettingsOf, deviceHomeOf, dispatchLinesOf, registryArgs, readVersion, launchPackageOf])}
-const home = deviceHomeOf(env, homedir()), self = join(home, DISPATCH_FILE), failed = join(home, FAILED);
+const home = deviceHomeOf(env, homedir(), existsSync), self = join(home, DISPATCH_FILE), failed = join(home, FAILED);
+// 부르는 판이 기기 자리의 기본 폴더를 다르게 셈해도(옛 판은 홈/.dna) 씨앗을 둔 이 폴더에 세우게 자리를 넘긴다
+env.NEURON_HOME = home;
+${HAND_BOTH_ENV}
 const [harness = "", event = "", bg = ""] = argv.slice(2);
 const exit = (c) => globalThis['process'].exit(c);
 if (harness === ${JSON.stringify(CLOUD_BOOT_SETUP)}) {
@@ -108,5 +110,5 @@ export function cloudSetupText(gzip64: Gzip64, hs: readonly HarnessScript[]): st
   const b64 = gzip64(cloudBootScript(seats));
   const width = SETUP_LINE_MAX - 4;
   const lines = Array.from({ length: Math.ceil(b64.length / width) }, (_, i) => b64.slice(i * width, (i + 1) * width));
-  return [`d="\${NEURON_HOME:-\${DNA_HOME:-$HOME/.dna}}"; mkdir -p "$d"`, `base64 -d <<'DNA_BOOT' | gunzip > "$d/${DEVICE_DISPATCH_FILE}"`, ...lines, "DNA_BOOT", `node "$d/${DEVICE_DISPATCH_FILE}" ${CLOUD_BOOT_SETUP}`].join("\n");
+  return [`d="\${NEURON_HOME:-\${DNA_HOME:-$HOME/.neuron}}"; mkdir -p "$d"`, `base64 -d <<'DNA_BOOT' | gunzip > "$d/${DEVICE_DISPATCH_FILE}"`, ...lines, "DNA_BOOT", `node "$d/${DEVICE_DISPATCH_FILE}" ${CLOUD_BOOT_SETUP}`].join("\n");
 }

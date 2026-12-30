@@ -268,7 +268,7 @@ const ownCode = realPath(fileURLToPath(new URL("..", import.meta.url))) === real
 const configPath = resolve(root, opt("config") ?? configFileOf((f) => existsSync(join(root, f))) ?? newConfigFile(ports.files.read("package.json")));
 const configName = basename(configPath);
 /** 홈 아래 파일 하나(이 기기의 원천 키 파일): 없으면 null */
-const readDevice = (rel: string): string | null => { try { return readFileSync(join(deviceHomeOf(process.env, homedir()), rel), "utf8"); } catch { return null; } };
+const readDevice = (rel: string): string | null => { try { return readFileSync(join(deviceHomeOf(process.env, homedir(), existsSync), rel), "utf8"); } catch { return null; } };
 // 원천 사본(기기 한 곳, 제보 92a07516): 세션을 띄우는 길은 원천을 띄울 때마다 묻지 않고 사본으로 답하고, 원천이 잠깐 막히면 지난 사본으로 연다.
 // 정책은 setup/domain/source-snapshot. 잘 안 바뀌는 문서(프로젝트 목록·프로젝트 DB 자리)는 아는 대로 더한다
 const stableDocs = new Set<string>([NEURON_PROJECT_LIST]);
@@ -278,7 +278,7 @@ const servedReads = new Map<string, number>();
 /** 그 가운데 원천의 표로 바뀌지 않았음을 확인하고 쓴 문서 */
 const checkedReads = new Set<string>();
 useSourceSnapshots({
-  dir: join(stateHomeOf(process.env, homedir()), SNAPSHOT_DIR),
+  dir: join(stateHomeOf(process.env, homedir(), existsSync), SNAPSHOT_DIR),
   // 훅으로 불렸으면 부른 쪽이 끊기 전(남길 몫을 뺀 때)까지만 원천을 기다리고 사본으로 끝까지 돈다(전화 대화 3437c6bb31eabe2fbe7c).
   // 하네스가 직접 돌린 훅은 기한 대신 예산(HOOK_BUDGET_ENV)을 받는다: 뜬 때 + 예산이 기한이다(실행기는 받은 예산을 제가 뜬 때의 기한으로 바꿔 넘긴다)
   policy: snapshotPolicyOf(words[0], stableDocs, has("fresh"), ((d) => (d === null ? null : d - HOOK_RESERVE_MS))(hookOuterOf(process.env, performance.timeOrigin))),
@@ -291,7 +291,7 @@ if (words[0] === "prepare") process.on("exit", () => void sweepSourceSnapshots()
 process.on("exit", () => { if (words[0] !== "prepare" && staleReads.length) console.error(staleSay(staleReads, Date.now())); });
 // boot: 클라우드 씨앗이 첫 훅에서 부르는 세우기 차례(선언·원천을 읽기 전에, 선언 없는 자리에서도). 자리마다 prepare → install-hooks 뒤 진짜 디스패처에 훅을 넘긴다.
 // 자리의 prepare는 지금 돌고 있는 입구(process.argv[1]: 조직의 명령 입구)로 부른다: 틀은 어느 조직의 입구인지 모른다
-if (words[0] === BOOT_COMMAND) process.exit(cloudBoot(words.slice(1), nodeBootIo(process.env, deviceHomeOf(process.env, homedir()), process.argv[1]!)));
+if (words[0] === BOOT_COMMAND) process.exit(cloudBoot(words.slice(1), nodeBootIo(process.env, deviceHomeOf(process.env, homedir(), existsSync), process.argv[1]!)));
 // memory start | context | end | mcp: 기억 책과 그 짝 맥락 책 한 조각(setup/adapters/memory-book). 선언·저장소 없이 돈다: 책 id는 띄운 쪽이 NEURON_MEMORY_BOOK이나 --book으로(프로젝트 세션은 훅 선언이 원천 메모리 문서 id를), 표는 전화기 env의 확인표 길(neuronAccessFor)로 받는다.
 // start는 시작 훅(기억 색인과 최근 맥락, 못 읽어도 세션을 막지 않는다), context는 최근 맥락만(기억을 따로 싣는 프로젝트 세션의 시작 훅),
 // end는 끝 훅(새 대화 기록을 맥락 한 줄로 맥락 책에만 쓴다, concept:context), mcp는 stdio MCP(memory_remember·memory_read)
@@ -394,7 +394,7 @@ if (initing) {
   const label = sourceLabelOf(HOME_SOURCE);
   // 원천에 세우는 차례는 use-cases/init-source: 만든 것마다 이 기기의 자취에 적어, 멈춘 뒤 다시 돌리면 이어 받는다(키·공간·홈·목록 행은 하나씩).
   // 다 세우고 끝 코드 0으로 끝나면 자취를 걷는다(apply가 뒤에서 멈추면 저장소의 선언도 되돌아가니 자취는 남아야 한다)
-  const trails = initTrailsAt(join(deviceHomeOf(process.env, homedir()), INIT_TRAIL_DIR));
+  const trails = initTrailsAt(join(deviceHomeOf(process.env, homedir(), existsSync), INIT_TRAIL_DIR));
   // 정본 neuron이면 원천 키를 만들지 않는다: 집·부분·목록 행을 이 자리의 확인표로 neuron에 짓는다(키 걷기 3-3)
   const withSetup = !primaryOn && setupKeyEnv !== null && initsWithSetupKey(existsSync(configPath), process.env, setupKeyEnv);
   const repo = repoOf(root, process.env);
@@ -404,7 +404,7 @@ if (initing) {
     sink: keySinkFor(process.env),
     keyFile: {
       write(secret) {
-        const file = join(deviceHomeOf(process.env, homedir()), deviceKeyFileOf(HOME_SOURCE, name)!);
+        const file = join(deviceHomeOf(process.env, homedir(), existsSync), deviceKeyFileOf(HOME_SOURCE, name)!);
         mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
         writeFileSync(file, secret, { mode: 0o600 });
         console.log(`키 파일 ${file}: 금고 \`${sourceKeyNameOf(HOME_SOURCE, name)}\`에도 넣어요`);
@@ -911,7 +911,7 @@ async function measure(drafts: readonly EventDraft[]): Promise<string[]> {
   return [...r.problems.map((p) => `재기: ${p}`), recordLine(r)].filter(Boolean);
 }
 /** 사람 말 판정 하나(contracts/said): 정하고 재기 이벤트를 보낸다. 못 정하면 까닭을 알리고 false */
-const saidPorts = () => ({ phone: saidPhoneFor(process.env), store: { ...saidStoreAt(join(stateHomeOf(process.env, homedir()), SAID_DIR), SAID_SINCE_FILE), ...(capturedExecution?.version === 2 ? { since: () => null } : {}) }, now: () => Date.now() });
+const saidPorts = () => ({ phone: saidPhoneFor(process.env), store: { ...saidStoreAt(join(stateHomeOf(process.env, homedir(), existsSync), SAID_DIR), SAID_SINCE_FILE), ...(capturedExecution?.version === 2 ? { since: () => null } : {}) }, now: () => Date.now() });
 async function settleSaidNow(req: SettleRequest): Promise<boolean> {
   const r = await settleSaid(saidPorts(), { ...req, via: saidViaOpt });
   for (const l of r.lines) (r.ok ? console.log : console.error)(l);
@@ -1327,7 +1327,7 @@ if (cmd === "render" && words[1] === "sync") {
 } else if (cmd === "env") {
   // 기능마다 장소에 바라는 것(requires)과, 그것을 클라우드 환경(Claude·Codex)의 칸으로 옮긴 것: 선언에서 계산한 것을 그대로 보여 준다
   const e = environmentOf(config, gzip64, assembly().harnesses.scripts);
-  console.log(`${requirementsText(e.requirements)}\n\n${cloudEnvText(e.cloud)}\n\n${deviceEnvText(e.requirements)}\n\n${SNAPSHOT_BOUND_SAY}(사본 자리: ${join(stateHomeOf(process.env, homedir()), "source")})`);
+  console.log(`${requirementsText(e.requirements)}\n\n${cloudEnvText(e.cloud)}\n\n${deviceEnvText(e.requirements)}\n\n${SNAPSHOT_BOUND_SAY}(사본 자리: ${join(stateHomeOf(process.env, homedir(), existsSync), "source")})`);
 } else if (cmd === "secrets") {
   // CI가 읽는 비밀을 선언에서 읽어 환경 변수 값으로 넣는다(App 열쇠는 기본 가지에 묶은 환경에). --force면 있는 것도 바꾼다
   const r = await planProject(config, ports, tools());

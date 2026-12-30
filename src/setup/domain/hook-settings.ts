@@ -22,9 +22,9 @@ export const DISPATCH_TIMEOUT = 900;
  */
 export type HookShape = { provides: readonly Need[]; editTools: string; shellTools: string };
 const escaped = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** 기기 neuron 자리의 폴더 이름(dnaHomeOf의 기본 자리): 기기 디스패처 줄이 부른다. 이미 적힌 옛 자리 폴더의 훅 줄도 이것으로 알아보고 걷는다 */
+/** 기기 neuron 자리의 옛 폴더 이름(홈/.dna, deviceHomeOf): 이미 적힌 훅 줄을 이것으로 알아보고 걷는다. 새 이름 .neuron은 자리 폴더 이름(PLACE_DIRS)과 같아 거기서 온다 */
 const DEVICE_HOME_DIR = ".dna";
-/** neuron이 세운 훅 명령의 표시: 모든 훅은 자리 폴더(contracts/place PLACE_DIRS)나 기기 홈(DEVICE_HOME_DIR) 아래 스크립트, 아니면 neuron 명령을 부른다 */
+/** neuron이 세운 훅 명령의 표시: 모든 훅은 자리 폴더(contracts/place PLACE_DIRS)나 기기 자리의 옛 폴더(DEVICE_HOME_DIR) 아래 스크립트, 아니면 neuron 명령을 부른다 */
 export const MANAGED = new RegExp(`/(?:${[...PLACE_DIRS, DEVICE_HOME_DIR].map(escaped).join("|")})/|^(?:${[...new Set([NEURON_CLI, ...PLACE_MARKERS.map((m) => `node ${m}`)])].map(escaped).join("|")}) |^npx dna `);
 /**
  * 저장소 훅 앞에 붙는 건너뛰기: 사용자 설정에 이 저장소 자리로 옮긴 훅(neuron hoist)이 있으면 그쪽이 돌므로 저장소 훅은 건너뛴다.

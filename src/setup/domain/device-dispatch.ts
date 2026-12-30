@@ -15,7 +15,7 @@ import { PLACE_ENTRIES, placeFileOf } from "../../contracts/place";
 import { PRODUCT } from "../../contracts/neuron-package";
 import { heldStartProofOf, START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, startProofPath } from "../../contracts/start-proof";
 
-/** 기기 neuron 자리를 바꾸는 환경 변수(없으면 홈/.dna) */
+/** 기기 neuron 자리를 바꾸는 환경 변수(없으면 홈/.neuron, 정하는 곳은 script의 deviceHomeOf) */
 export const DEVICE_HOME_ENV = "NEURON_HOME";
 /** 기기 디스패처 파일 이름(기기 neuron 자리 아래) */
 export const DEVICE_DISPATCH_FILE = "dispatch.mjs";

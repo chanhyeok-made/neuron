@@ -12,17 +12,21 @@ import type { KeyProbe, SourceWire } from "../../contracts/source";
 
 /**
  * 기기 neuron 자리(순수, 한 곳): 기기에 두는 neuron 파일(디스패처·자리 목록·원천 키 파일)은 모두 이 아래다. NEURON_HOME이 있으면 그곳(세션 생성기가 뿌리마다 격리해 준다),
- * 없으면 홈/.dna. 자리를 따로 셈하는 곳이 생기면 격리가 한 곳씩 새므로(2026-11-08 제보: 자리 목록만 홈에 썼다) 모두 이 함수로 얻는다. 훅 스크립트에 옮겨 실어 스스로 완결
+ * 없으면 홈/.neuron. 옛 이름 폴더(홈/.dna)만 쓰던 기기는 옮길 때까지 그 폴더를 그대로 쓴다: 새 폴더에 기기 파일(디스패처·자리 목록·키)이 하나라도 있으면 새 폴더다(`neuron start`가 홈/.neuron/<이름>을 만들어서 폴더가 있는 것만으로는 옮긴 것이 아니다).
+ * 자리를 따로 셈하는 곳이 생기면 격리가 한 곳씩 새므로(2026-11-08 제보: 자리 목록만 홈에 썼다) 모두 이 함수로 얻는다. 훅 스크립트에 옮겨 실어 스스로 완결
+ * @until 2027-03-31 옛 폴더(홈/.dna)를 보는 갈래와 exists를 걷는다
  */
-export function deviceHomeOf(env: Readonly<Record<string, string | undefined>>, home: string): string {
-  return (env.NEURON_HOME || home.replace(/\/+$/, "") + "/.dna").replace(/\/+$/, "");
+export function deviceHomeOf(env: Readonly<Record<string, string | undefined>>, home: string, exists: (path: string) => boolean): string {
+  if (env.NEURON_HOME) return env.NEURON_HOME.replace(/\/+$/, "");
+  const h = home.replace(/\/+$/, ""), now = h + "/.neuron", old = h + "/.dna";
+  return !["dispatch.mjs", "places.json", "keys"].some((f) => exists(now + "/" + f)) && exists(old) ? old : now;
 }
 
 /** 가변 원천 사본·말 판정만 시도 상태로 옮긴다. 키는 deviceHomeOf에 남긴다. */
-export function stateHomeOf(env: Readonly<Record<string, string | undefined>>, home: string): string {
+export function stateHomeOf(env: Readonly<Record<string, string | undefined>>, home: string, exists: (path: string) => boolean): string {
   const r = sessionConfigOf(env.NEURON_SESSION_CONFIG);
   if (r.kind === "bad") throw new Error(r.reason);
-  return r.kind === "ok" && r.config.hookExecution?.version === 2 ? r.config.hookExecution.stateDirectory : deviceHomeOf(env, home);
+  return r.kind === "ok" && r.config.hookExecution?.version === 2 ? r.config.hookExecution.stateDirectory : deviceHomeOf(env, home, exists);
 }
 
 /**
@@ -39,7 +43,7 @@ export const deviceKeyFile = (keyName: string): string => `keys/${keyName}`;
 export const takeNewEnvText = (names: readonly string[]): string => `// 다른 이름(NEURON_*·DNA_*)으로 온 환경 변수를 안쪽 이름으로 옮긴다(${"contracts/env-names"})
 { const __name = (f) => f; ${fnText(takeNewEnvNames)}; takeNewEnvNames(globalThis['process'].env, ${JSON.stringify(names)}); ${fnText(fillBothNames)}; fillBothNames(globalThis['process'].env, ${JSON.stringify(BOTH_ENV)}); }`;
 export const TAKE_NEW_ENV = takeNewEnvText(RENAMED_ENV);
-/** 다른 판의 neuron을 부르는 스크립트(실행기·기기 디스패처)의 입구 조각: 옮긴 뒤 자리와의 계약 이름은 두 이름을 다 채워, 옛 이름만 읽는 판(0.649.0 앞)도 세션 설정·시작 증거를 받게 한다. TAKE_NEW_ENV 바로 뒤에 둔다 */
+/** 다른 판의 neuron을 부르는 스크립트(실행기·기기 디스패처)의 입구 조각: 옮긴 뒤 자리와의 계약 이름은 두 이름을 다 채워, 옛 이름만 읽는 판(0.649.0 앞)도 세션 설정·시작 증거를 받게 한다. TAKE_NEW_ENV 뒤, 다른 판을 부르기 전에 둔다 */
 export const HAND_BOTH_ENV = `// 부르는 판이 옛 이름만 읽을 수 있어 자리와의 계약 이름은 두 이름을 다 넘긴다
 { const __name = (f) => f; ${fnText(fillBothNames)}; fillBothNames(globalThis['process'].env, ${JSON.stringify(SEAT_ENV)}); }`;
 

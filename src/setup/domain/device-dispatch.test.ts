@@ -35,9 +35,14 @@ describe("기기 디스패처", () => {
     expect(placeCall("/w/a/.dna/agent.mjs", "옛 입구", "claude-code", "Stop", true)).toBeNull();
     expect(placeCall("/w/a/.dna/agent.mjs", null, "codex", "Stop", false)).toBeNull();
   });
-  it("기기 dna 자리와 판: NEURON_HOME이 먼저이고, 판은 스크립트 첫머리에서 읽는다", () => {
-    expect(deviceHomeOf({ NEURON_HOME: "/iso/" }, "/h")).toBe("/iso");
-    expect(deviceHomeOf({}, "/h/")).toBe("/h/.dna");
+  it("기기 neuron 자리와 판: NEURON_HOME이 먼저이고, 판은 스크립트 첫머리에서 읽는다", () => {
+    const has = (...paths: string[]) => (p: string) => paths.includes(p);
+    expect(deviceHomeOf({ NEURON_HOME: "/iso/" }, "/h", has("/h/.dna"))).toBe("/iso");
+    expect(deviceHomeOf({}, "/h/", has())).toBe("/h/.neuron");
+    // 옛 폴더만 쓰던 기기는 그대로 쓴다. neuron start가 만든 홈/.neuron/<이름>만으로는 옮긴 것이 아니다
+    expect(deviceHomeOf({}, "/h", has("/h/.dna", "/h/.neuron", "/h/.neuron/helper"))).toBe("/h/.dna");
+    // 새 폴더에 기기 파일이 하나라도 있으면 새 폴더다(옛 판이 옛 폴더를 다시 만들어도 돌아가지 않는다)
+    for (const f of ["dispatch.mjs", "places.json", "keys"]) expect(deviceHomeOf({}, "/h", has("/h/.dna", `/h/.neuron/${f}`))).toBe("/h/.neuron");
     expect(deviceRevOf(deviceDispatcherScript())).toBe(DEVICE_DISPATCH_REV);
     expect(deviceRevOf(null)).toBe(0);
   });
@@ -227,7 +232,7 @@ describe("기기 디스패처", () => {
     const ready = (t: string | null) => (t?.includes("// dna-keep-place:") ? "yes" as const : "unknown" as const);
     expect([placeKeepHeld("// dna-place-hooks", true, "SessionStart", ready), placeKeepHeld(null, true, "SessionStart", ready), placeKeepHeld("// dna-place-hooks", true, "PreToolUse", ready), placeKeepHeld("// dna-place-hooks", false, "SessionStart", ready), placeKeepHeld("// dna-keep-place: x", true, "SessionStart", ready)]).toEqual([true, true, false, false, false]);
   });
-  it("기기 dna 자리는 deviceHomeOf 한 곳에서만 셈한다: 홈/.dna를 따로 짜 맞추는 곳이 생기면 NEURON_HOME 격리가 그 자리에서 샌다", () => {
+  it("기기 neuron 자리는 deviceHomeOf 한 곳에서만 셈한다: 홈/.dna를 따로 짜 맞추는 곳이 생기면 NEURON_HOME 격리가 그 자리에서 샌다", () => {
     const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") ? [join(d, e.name)] : []));
     const hits = files("src").filter((f) => /homedir\(\)[^;]*"\.dna|\/\.dna"/.test(readFileSync(f, "utf8")));
     expect(hits).toEqual(["src/setup/domain/script.ts"]);

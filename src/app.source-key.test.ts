@@ -97,7 +97,7 @@ describe("이 기기의 원천 키 파일", () => {
   });
   it("키가 아무 데도 없으면 키 파일 자리와 두는 명령을 말하고, 우회하지 말라고 한다", () => {
     const say = noKeySay(S, "svc");
-    expect(say).toContain(`~/.dna/${deviceKeyFileOf(S, "svc")}`);
+    expect(say).toContain(`~/.neuron/${deviceKeyFileOf(S, "svc")}`);
     expect(say).toContain("node .neuron/agent.mjs key");
     expect(say).toContain("다른 기기(금고의 키");
   });
@@ -106,7 +106,7 @@ describe("이 기기의 원천 키 파일", () => {
     expect(say).toContain("키 없이 도는 원천");
     expect(say).toContain("/srv/acme");
     expect(say).not.toContain("undefined");
-    expect(say).not.toContain("~/.dna/");
+    expect(say).not.toContain("~/.neuron/");
   });
 });
 

@@ -32,10 +32,10 @@ function machine() {
     const p = join(dir, name);
     mkdirSync(join(p, ".neuron"), { recursive: true });
     const real = `#!/usr/bin/env node\n// dna-device-dispatch rev ${DEVICE_DISPATCH_REV}\nimport { readFileSync } from "node:fs";\nconst i = readFileSync(0, "utf8");\nprocess.stdout.write("real " + process.argv.slice(2).join(" ") + " " + i);\n`;
-    const agent = `import { appendFileSync, writeFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(log)}, ${JSON.stringify(name)} + " install-hooks\\n");\nwriteFileSync(${JSON.stringify(join(home, ".dna", "dispatch.mjs"))}, ${JSON.stringify(real)});\n`;
+    const agent = `import { appendFileSync, writeFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(log)}, ${JSON.stringify(name)} + " install-hooks\\n");\nwriteFileSync(${JSON.stringify(join(home, ".neuron", "dispatch.mjs"))}, ${JSON.stringify(real)});\n`;
     writeFileSync(join(p, ".neuron/neuron.mjs"), `import { appendFileSync, writeFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(log)}, ${JSON.stringify(name)} + " prepare\\n");\n${prepareFails ? "process.exit(3);" : `writeFileSync(".neuron/agent.mjs", ${JSON.stringify(agent)});`}\n`);
   };
-  const hook = (event: string, bg = false, e: Record<string, string | undefined> = env) => spawnSync("node", [join(home, ".dna", "dispatch.mjs"), "claude-code", event, ...(bg ? ["async"] : [])], { env: e, input: JSON.stringify({ cwd: dir }), encoding: "utf8" });
+  const hook = (event: string, bg = false, e: Record<string, string | undefined> = env) => spawnSync("node", [join(home, ".neuron", "dispatch.mjs"), "claude-code", event, ...(bg ? ["async"] : [])], { env: e, input: JSON.stringify({ cwd: dir }), encoding: "utf8" });
   /** 레지스트리 대신 가짜 npm: 받은 인자를 적고, `-- neuron …`는 이 저장소의 neuron으로 돌린다(fails면 레지스트리를 못 부른 것처럼 끝난다) */
   const fakeNpm = (fails = false) => {
     const bin = join(w, "bin");
@@ -61,7 +61,7 @@ describe("클라우드 세우기", () => {
     writeFileSync(join(m.conf, "settings.json"), JSON.stringify(mine));
     const r = spawnSync("sh", ["-c", cloudSetupText(gzip64, HARNESS_SCRIPTS)], { env: m.env, encoding: "utf8" });
     expect(r.status).toBe(0);
-    const boot = join(m.home, ".dna", "dispatch.mjs");
+    const boot = join(m.home, ".neuron", "dispatch.mjs");
     expect(readFileSync(boot, "utf8")).toContain(CLOUD_BOOT_MARK);
     const settings = JSON.parse(readFileSync(join(m.conf, "settings.json"), "utf8"));
     expect(settings).toEqual(deviceSettingsOf(mine, boot, "claude-code", dispatchLinesOf(CLAUDE_CODE_CONF.claudeEvents), 900));
@@ -85,14 +85,22 @@ describe("클라우드 세우기", () => {
     ]);
     m.done();
   }, 30_000);
+  it("씨앗은 제가 놓인 기기 자리를 부르는 판에 넘긴다: 기본 폴더를 다르게 셈하는 옛 판도 씨앗 자리에 디스패처를 둔다", () => {
+    const m = machine(), env = m.fakeNpm(), seen = join(m.w, "seen");
+    writeFileSync(join(m.w, "bin", "npm"), `#!/bin/sh\nprintf '%s %s' "$NEURON_HOME" "$DNA_HOME" > '${seen}'\n`, { mode: 0o755 });
+    expect(spawnSync("sh", ["-c", cloudSetupText(gzip64, HARNESS_SCRIPTS)], { env }).status).toBe(0);
+    m.hook("SessionStart", false, env);
+    expect(readFileSync(seen, "utf8")).toBe(`${join(m.home, ".neuron")} ${join(m.home, ".neuron")}`);
+    m.done();
+  });
   it("세션 시작의 기다리는 훅과 따로 도는 훅이 함께 와도 레지스트리는 한 번만 부르고, 둘 다 진짜 디스패처가 받으며, 지난 실패 표시는 걷는다", async () => {
     const m = machine();
     m.place("a");
     const env = m.fakeNpm();
     expect(spawnSync("sh", ["-c", cloudSetupText(gzip64, HARNESS_SCRIPTS)], { env }).status).toBe(0);
-    writeFileSync(join(m.home, ".dna", BOOT_FAILED_FILE), "지난 세션\n");
+    writeFileSync(join(m.home, ".neuron", BOOT_FAILED_FILE), "지난 세션\n");
     const run = (bg: boolean) => new Promise<string>((done) => {
-      const c = spawn("node", [join(m.home, ".dna", "dispatch.mjs"), "claude-code", "SessionStart", ...(bg ? ["async"] : [])], { env });
+      const c = spawn("node", [join(m.home, ".neuron", "dispatch.mjs"), "claude-code", "SessionStart", ...(bg ? ["async"] : [])], { env });
       let out = "";
       c.stdout.on("data", (d) => { out += d; });
       c.on("close", () => done(out));
@@ -102,7 +110,7 @@ describe("클라우드 세우기", () => {
     expect(sync).toContain("real claude-code SessionStart");
     expect(bg).toContain("real claude-code SessionStart async");
     expect(readFileSync(m.log, "utf8").split("\n").filter((l) => l.startsWith("npm "))).toHaveLength(1);
-    expect(existsSync(join(m.home, ".dna", BOOT_FAILED_FILE))).toBe(false);
+    expect(existsSync(join(m.home, ".neuron", BOOT_FAILED_FILE))).toBe(false);
     m.done();
   }, 30_000);
   it("세션 생성기가 판을 고정했으면(NEURON_VERSION) 그 판을 부르고(이름을 바꾸기 전 판은 옛 이름으로), 판 모양이 아니면 부르지 않고 알린다", () => {
@@ -114,7 +122,7 @@ describe("클라우드 세우기", () => {
     expect(readFileSync(m.log, "utf8")).toContain(`--package=${NEURON_REGISTRY!.scope}/dna@0.300.1 -- dna boot`);
     m.hook("SessionStart", false, { ...env, NEURON_VERSION: "0.430.0" });
     expect(readFileSync(m.log, "utf8")).toContain(`--package=${LAUNCH_PACKAGE}@0.430.0 -- dna boot`);
-    rmSync(join(m.home, ".dna", BOOT_FAILED_FILE));
+    rmSync(join(m.home, ".neuron", BOOT_FAILED_FILE));
     expect(m.hook("SessionStart", false, { ...env, NEURON_VERSION: "latest" }).stdout).toContain("NEURON_VERSION(latest)");
     m.done();
   });

@@ -300,7 +300,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     // 설정 스크립트가 돌 때는 a만 있었다
     expect(spawnSync(process.execPath, [join(a, AGENT_FILE), "hoist"], { env, encoding: "utf8" }).status).toBe(0);
     // hoist는 이 기기의 자리 목록에 자리를 더한다(끝낼 때 다른 자리에 남긴 것을 보는 기준)
-    expect(JSON.parse(readFileSync(join(home, ".dna", "places.json"), "utf8"))).toContainEqual({ root: a, project: "demo" });
+    expect(JSON.parse(readFileSync(join(home, ".neuron", "places.json"), "utf8"))).toContainEqual({ root: a, project: "demo" });
     // b는 나중에 클론된다: 시작 글·메모리 옮기기(Write 뒤, 따로 도는 훅)·턴 끝 막기 훅이 있다
     // 자리마다 제 입구가 제 훅을 돌린다(기기 디스패처는 자리를 찾아 부르기만)
     cpSync(r.root, b, { recursive: true });
@@ -318,7 +318,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     for (const e of ["PreToolUse", "PostToolUse", "UserPromptSubmit", "InstructionsLoaded"]) for (const bg of [false, true]) expect(dispatch(e, bg).length, e).toBeLessThanOrEqual(1);
     const wrote = (bg: boolean) => (lineOf("PostToolUse", bg)[0]?.matcher ?? "").split("|").includes("Write");
     expect(wrote(true), "b의 Write 훅은 a의 줄에 없다").toBe(false);
-    const fire = (event: string, bg: boolean, input: object, cwd = parent) => spawnSync("sh", ["-c", `node '${join(home, ".dna", "dispatch.mjs")}' claude-code ${event}${bg ? " async" : ""}`], { cwd, env: { ...env, CLAUDE_PROJECT_DIR: cwd }, input: JSON.stringify(input), encoding: "utf8" }).stdout.trim();
+    const fire = (event: string, bg: boolean, input: object, cwd = parent) => spawnSync("sh", ["-c", `node '${join(home, ".neuron", "dispatch.mjs")}' claude-code ${event}${bg ? " async" : ""}`], { cwd, env: { ...env, CLAUDE_PROJECT_DIR: cwd }, input: JSON.stringify(input), encoding: "utf8" }).stdout.trim();
     const started = JSON.parse(fire("SessionStart", false, { source: "startup" })).hookSpecificOutput.additionalContext;
     expect(started).toContain(`${b} ${b}`);
     // hoist하지 않은 b의 시작 훅이 제 표가 줄에 덮이지 않은 것을 보고 줄을 다시 달고 한 번 알린다(Claude는 다음 세션부터 읽는다)
@@ -395,7 +395,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const own = () => (existsSync(log) ? readFileSync(log, "utf8").split("\n") : []).filter((l) => / \S*agent\.mjs [a-z]+$/.test(" " + l) && !/ hooks /.test(" " + l));
     const counts: number[] = [];
     for (const n of [0, 50, 2000]) {
-      writeFileSync(join(home, ".dna", "places.json"), JSON.stringify([{ root: a, project: "demo" }, ...Array.from({ length: n }, (_, i) => ({ root: join(parent, "p" + i), project: i % 2 ? "demo" : "other" }))]));
+      writeFileSync(join(home, ".neuron", "places.json"), JSON.stringify([{ root: a, project: "demo" }, ...Array.from({ length: n }, (_, i) => ({ root: join(parent, "p" + i), project: i % 2 ? "demo" : "other" }))]));
       writeFileSync(log, "");
       writeFileSync(every, "");
       rmSync(spool, { force: true });
@@ -418,7 +418,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     writeFileSync(log, "");
     writeFileSync(every, "");
     rmSync(spool, { force: true });
-    spawnSync(process.execPath, [join(home, ".dna", "dispatch.mjs"), "codex", "PostToolUse"], { cwd: a, env: { ...env, NODE_OPTIONS: `--require ${counter}` }, input: JSON.stringify({ session_id: "inline-codex", cwd: a, hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Update File: x.ts\n*** End Patch" } }), encoding: "utf8" });
+    spawnSync(process.execPath, [join(home, ".neuron", "dispatch.mjs"), "codex", "PostToolUse"], { cwd: a, env: { ...env, NODE_OPTIONS: `--require ${counter}` }, input: JSON.stringify({ session_id: "inline-codex", cwd: a, hook_event_name: "PostToolUse", tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Update File: x.ts\n*** End Patch" } }), encoding: "utf8" });
     expect(judges(), "Codex 고치기").toEqual(["edit"]);
     expect(readFileSync(every, "utf8").split("\n").filter(Boolean).map((l) => l.replace(/^\S*\//, "")), "Codex 고치기").toEqual(["dispatch.mjs codex PostToolUse"]);
     // Codex에서도 고치기만이 아니라 Bash 뒤와 끝의 판정이 Claude와 같게 모두 돈다. 떼어 띄운 async 판정(tool·stop)은 디스패처가 끝난 뒤 적히므로 기다려 본다
@@ -427,7 +427,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
       ["Stop", ["end", "learn", "paths", "said", "stop"], { stop_hook_active: false }],
     ] as const) {
       rmSync(spool, { force: true });
-      spawnSync(process.execPath, [join(home, ".dna", "dispatch.mjs"), "codex", event], { cwd: a, env, input: JSON.stringify({ session_id: "inline-codex", cwd: a, hook_event_name: event, ...input }), encoding: "utf8" });
+      spawnSync(process.execPath, [join(home, ".neuron", "dispatch.mjs"), "codex", event], { cwd: a, env, input: JSON.stringify({ session_id: "inline-codex", cwd: a, hook_event_name: event, ...input }), encoding: "utf8" });
       await expect.poll(judges, { timeout: 10_000, message: "Codex " + event }).toEqual(want);
     }
     // 세션 프록시가 있으면 입구가 스스로 한 번 다시 뜬다(PROXY_RESPAWN): 같은 프로세스에서 불렸어도 넘겨받은 훅 입력을 그 자식에게 넘겨 판정이 그대로 돈다
@@ -581,7 +581,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     rmSync(proofAt);
     // Codex도 같은 판정으로 증거를 낸다: 시작 훅은 Codex 훅 디스패처 한 줄이지만, 입구가 디스패처에게 안의 훅마다의 끝을 받아 가른다(hook-dispatch HOOK_ENDS_ENV).
     // 2026-11-23 앞에는 디스패처가 안의 실패를 합쳐 0으로 끝나 가를 수 없어 꺼 두었다(전화 대화 7bdaac816be30acf6b7b 차례 1)
-    const codexFire = () => spawnSync(process.execPath, [join(home, ".dna", "dispatch.mjs"), "codex", "SessionStart"], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, CLAUDE_PROJECT_DIR: r.root, [START_PROOF_ENV]: proofAt }, input: JSON.stringify({ session_id: "proof-codex", cwd: r.root, hook_event_name: "SessionStart", source: "startup" }), encoding: "utf8" });
+    const codexFire = () => spawnSync(process.execPath, [join(home, ".neuron", "dispatch.mjs"), "codex", "SessionStart"], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, CLAUDE_PROJECT_DIR: r.root, [START_PROOF_ENV]: proofAt }, input: JSON.stringify({ session_id: "proof-codex", cwd: r.root, hook_event_name: "SessionStart", source: "startup" }), encoding: "utf8" });
     expect(startProofFor("codex", harnessTable())).toBe(true);
     const dispatcherAt = join(r.root, HOOK_FILE), dispatcher = readFileSync(dispatcherAt, "utf8");
     const tableOf = (text: string) => JSON.parse(/^const TABLE = (.*);$/m.exec(text)![1]!) as Record<string, { command: string; async?: boolean }[]>;
@@ -794,9 +794,9 @@ process.exit(2);
     const bad = await r.run(["key"], " k1\n", { HOME: home });
     expect(bad.code).toBe(1);
     expect(bad.err).toContain("앞에 빈칸 1개");
-    expect(existsSync(join(home, ".dna", "keys", keyNameOf(undefined, "demo")!))).toBe(false);
+    expect(existsSync(join(home, ".neuron", "keys", keyNameOf(undefined, "demo")!))).toBe(false);
     expect((await r.run(["key"], "k1\n", { HOME: home })).code).toBe(0);
-    const f = join(home, ".dna", "keys", keyNameOf(undefined, "demo")!);
+    const f = join(home, ".neuron", "keys", keyNameOf(undefined, "demo")!);
     expect(readFileSync(f, "utf8")).toBe("k1\n");
     expect(statSync(f).mode & 0o777).toBe(0o600);
   });
@@ -823,16 +823,16 @@ process.exit(2);
     expect((await r.run(["hoist"], null, H)).code).toBe(0);
     expect((await r.run(["install-hooks"], null, H)).code, "새 이름도 같은 일(훅 수가 늘지 않는다)").toBe(0);
     // 격리: 세션 생성기가 준 하네스 설정 폴더(CLAUDE_CONFIG_DIR·CODEX_HOME)와 NEURON_HOME에만 쓰고 홈은 건드리지 않는다
-    const iso = join(r.tmp, "iso"), homeBefore = readFileSync(join(home, ".claude", "settings.json"), "utf8"), placesBefore = readFileSync(join(home, ".dna", "places.json"), "utf8");
+    const iso = join(r.tmp, "iso"), homeBefore = readFileSync(join(home, ".claude", "settings.json"), "utf8"), placesBefore = readFileSync(join(home, ".neuron", "places.json"), "utf8");
     const homeCodexBefore = existsSync(join(home, ".codex"));
     const isoEnv = { ...H, CLAUDE_CONFIG_DIR: join(iso, "claude"), CODEX_HOME: join(iso, "codex"), NEURON_HOME: join(iso, "dna"), NEURON_SESSION_CONFIG: JSON.stringify({ project: "demo", harness: "claude-code" }) };
     const isoRun = await r.run(["hoist"], null, isoEnv);
     expect(isoRun.code, isoRun.out).toBe(0);
     expect(readFileSync(join(iso, "claude", "settings.json"), "utf8")).toContain(join(iso, "dna", "dispatch.mjs"));
     expect(existsSync(join(home, ".codex")), "격리 설치는 기존 홈의 Codex 자리를 건드리지 않는다").toBe(homeCodexBefore);
-    // 기기 neuron 자리(자리 목록·디스패처)도 모두 NEURON_HOME 아래: 홈의 ~/.dna는 그대로(2026-11-08 교환원 제보: 자리 목록만 홈에 썼다)
+    // 기기 neuron 자리(자리 목록·디스패처)도 모두 NEURON_HOME 아래: 홈의 ~/.neuron은 그대로(2026-11-08 교환원 제보: 자리 목록만 홈에 썼다)
     expect(JSON.parse(readFileSync(join(iso, "dna", "places.json"), "utf8")).map((p: { root: string }) => p.root)).toContain(r.root);
-    expect(readFileSync(join(home, ".dna", "places.json"), "utf8")).toBe(placesBefore);
+    expect(readFileSync(join(home, ".neuron", "places.json"), "utf8")).toBe(placesBefore);
     expect(readFileSync(join(home, ".claude", "settings.json"), "utf8")).toBe(homeBefore);
     // --json(InstallHooksJson): 사람이 읽는 줄은 stderr로, stdout은 JSON 한 줄. sealed는 이번에 그대로 둔 파일(같은 판·같은 글의 디스패처)도 늘 싣는다
     const asJson = await r.run(["install-hooks", "--json"], null, isoEnv);
@@ -898,7 +898,7 @@ process.exit(2);
     // Codex 훅에도 기기 디스패처 한 줄만(판·자리와 상관없이 같은 글이라 믿기 허락이 한 번이면 된다). 저장소 훅 글(hello.sh)은 옮기지 않는다
     expect(JSON.stringify(codexHooks)).not.toContain("hello.sh");
     const codexStart = codexHooks.hooks.SessionStart.flatMap((g: { hooks: { command: string }[] }) => g.hooks).map((h: { command: string }) => h.command);
-    expect(codexStart).toEqual([`node '${join(home, ".dna", "dispatch.mjs")}' codex SessionStart # dna-hoist-dispatch`]);
+    expect(codexStart).toEqual([`node '${join(home, ".neuron", "dispatch.mjs")}' codex SessionStart # dna-hoist-dispatch`]);
     // 돌 때 세션 자리(저장소 안이나 바로 위)에서 자리를 찾아 그 자리 Codex 훅 파일의 훅(사람이 단 hello.sh도)을 저장소 자리에서 돌린다
     const csh = (cwd: string) => spawnSync("sh", ["-c", codexStart[0]], { cwd, env: { PATH: process.env.PATH, HOME: home }, input: JSON.stringify({ cwd }), encoding: "utf8" }).stdout;
     expect(csh(r.root)).toContain(`메모리 ${r.root} ${r.root}`);
@@ -1474,8 +1474,8 @@ process.exit(2);
       mkdirSync(join(nb, ".neuron"), { recursive: true });
       writeFileSync(join(nb, ".neuron", "agent.mjs"), "");
       spawnSync("git", ["init", "-q"], { cwd: nb });
-      mkdirSync(join(home, ".dna"), { recursive: true });
-      writeFileSync(join(home, ".dna", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }]));
+      mkdirSync(join(home, ".neuron"), { recursive: true });
+      writeFileSync(join(home, ".neuron", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }]));
       const mine = { NEURON_PROJECT: "demo", HOME: home };
       await r.run(["start"], { session_id: "e4", source: "startup" }, mine);
       const endMine = async () => { const o = await r.run(["end"], { session_id: "e4" }, mine); return o.out ? (JSON.parse(o.out) as { decision: string; reason: string }) : null; };
@@ -1504,7 +1504,7 @@ process.exit(2);
       for (const n of [3, 30]) {
         const own = Array.from({ length: n }, (_, i) => join(r.tmp, `own-${n}-${i}`));
         for (const d of own) { mkdirSync(join(d, ".neuron"), { recursive: true }); writeFileSync(join(d, ".neuron", "agent.mjs"), ""); spawnSync("git", ["init", "-q"], { cwd: d }); writeFileSync(join(d, "dirty.txt"), "제 프로젝트의 다른 일터에서 고치는 중"); }
-        writeFileSync(join(home, ".dna", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }, ...own.map((root) => ({ root, project: "demo" }))]));
+        writeFileSync(join(home, ".neuron", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }, ...own.map((root) => ({ root, project: "demo" }))]));
         writeFileSync(log, "");
         await r.run(["start"], { session_id: `e5-${n}`, source: "startup" }, counted);
         expect((await r.run(["end"], { session_id: `e5-${n}` }, counted)).out).toBe("");

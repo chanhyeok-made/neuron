@@ -160,9 +160,9 @@ ${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, 
 ${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleNeuron, missingNeuron, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 // 키: 환경 변수, 없으면 이 기기의 키 파일(사람 기기에서 연 세션: Claude·Codex), 둘 다 없으면 키 없이(클라우드면 네트워크 시크릿이 붙인다)
-const { readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
+const { existsSync, readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
 // 키 없이 도는 원천(keyEnv·keyFile이 null)은 키를 찾지 않는다
-const fileKey = () => { if (!C.keyFile) return undefined; try { return readFileSync(deviceHomeOf(env, homedir()) + "/" + C.keyFile, "utf8"); } catch { return undefined; } };
+const fileKey = () => { if (!C.keyFile) return undefined; try { return readFileSync(deviceHomeOf(env, homedir(), existsSync) + "/" + C.keyFile, "utf8"); } catch { return undefined; } };
 // 세션 설정이 이 프로젝트의 원천 키 자리를 말했으면 그것만 본다: 비었으면 키 없이 보내지 않는다(네트워크 시크릿이 다른 키를 붙이면 우회가 된다, rule:neuron.key-no-fallback)
 // 이 훅을 부른 하네스의 번역 하나(아래는 어느 모양인지 모른다)
 const H = runtimeOf(harnessOf(env[C.harnessEnv], (() => { const r = sessionConfigOf(env[C.sessionConfigEnv]); return r.kind === "ok" ? r.config.harness : undefined; })(), Object.keys(HARNESS_TABLE)), HARNESS_TABLE);
@@ -172,12 +172,12 @@ ${drawRuntime(conf.draw ? sources().neuronRead : null)}
 ${keyProbeRuntime(keyAsk)}
 ${SESSION_CONFIG_NOW_RUNTIME}
 // 프로젝트 id를 준 세션 설정은 그 id를 가리키는 자리로 프로젝트를 고른다: 이 자리와 이 기기의 다른 자리(hoist가 적은 것)
-const devicePlacesOf = () => { if (C.execution?.version === 2) return C.execution.places; try { const j = JSON.parse(readFileSync(deviceHomeOf(env, homedir()) + "/places.json", "utf8")); return Array.isArray(j) ? j.filter((p) => p && typeof p.project === "string") : []; } catch { return []; } };
+const devicePlacesOf = () => { if (C.execution?.version === 2) return C.execution.places; try { const j = JSON.parse(readFileSync(deviceHomeOf(env, homedir(), existsSync) + "/places.json", "utf8")); return Array.isArray(j) ? j.filter((p) => p && typeof p.project === "string") : []; } catch { return []; } };
 const configNow = () => sessionConfigNow(() => [{ project: C.project, ...(C.id ? { id: C.id } : {}), ...(C.space ? { space: C.space } : {}) }, ...devicePlacesOf()]);
 const sourceKey = sourceKeyFor(configNow(), C.project, C.keyEnv ?? undefined, env, fileKey);
 const key = sourceKey.kind === "key" ? sourceKey.key : undefined;
 const cloud = harnessEnvOf(env, HARNESS_TABLE).cloud;
-const noKey = "이 기기엔 " + C.keyEnv + "도 키 파일(" + deviceHomeOf(env, homedir()) + "/" + C.keyFile + ")도 없어요. 사람에게 이 저장소의 원천 키를 " + C.keyCmd + "로 넣어 달라고 해요(값은 표준 입력으로)";
+const noKey = "이 기기엔 " + C.keyEnv + "도 키 파일(" + deviceHomeOf(env, homedir(), existsSync) + "/" + C.keyFile + ")도 없어요. 사람에게 이 저장소의 원천 키를 " + C.keyCmd + "로 넣어 달라고 해요(값은 표준 입력으로)";
 const origin = (C.originEnv && env[C.originEnv]) || C.origin;
 // 원천에 보내는 자리: 키가 환경에 없으면 키 없이 보낸다(클라우드면 세션 환경의 네트워크 시크릿이 원천 주소로 가는 요청에 붙인다, 세션은 키를 보지 못한다).
 // 어떤 머리글로 붙이나·어디로 보내나는 원천 길(wire.send)만 안다
@@ -342,7 +342,7 @@ async function memoryVia(w, live, opt, mark) {
  */
 async function copyDir() {
   const { createHash } = await import("node:crypto");
-  return stateHomeOf(env, homedir()) + "/" + SNAPSHOT_DIR + "/" + createHash("sha256").update(snapshotSeed(origin, key ?? "", keyIdOf(env, key ?? ""))).digest("hex").slice(0, 16);
+  return stateHomeOf(env, homedir(), existsSync) + "/" + SNAPSHOT_DIR + "/" + createHash("sha256").update(snapshotSeed(origin, key ?? "", keyIdOf(env, key ?? ""))).digest("hex").slice(0, 16);
 }
 async function keepCopy(m) {
   try {
