@@ -9,8 +9,11 @@ import { answerOf, type EventKind, type EventRow, type Filter, type MetricQuery,
 /** tracer가 한 번에 주는 원본 줄 수(넘기면 400). 한 질문이 읽는 쪽의 상한: 그 넘게 쌓이면 기간을 줄이라고 알린다 */
 export const EVENTS_PAGE = 1000;
 export const EVENTS_PAGES_MAX = 200;
-/** 한 질문의 질의를 한 번에 몇 개까지 함께 보내나(두 속성 묶기는 질의가 수십 개다) */
-export const PARALLEL = 6;
+/**
+ * 한 질문의 질의를 한 번에 몇 개까지 함께 보내나(두 속성 묶기는 질의가 수십 개다). 명령을 여럿 함께 띄우면 그 수만큼 곱해진다:
+ * 6이던 2026-12-30 03:06Z에 명령 13개가 질의 392개를 한꺼번에 보냈고, 그 27초에 tracer의 수집 응답 180건이 1초를 넘었다(전화 대화 0e08986c78b0381e5a64 차례 3)
+ */
+export const PARALLEL = 2;
 
 type Window = { from: string; to: string };
 type Post = (path: string, body: unknown) => Promise<unknown>;

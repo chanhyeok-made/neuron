@@ -18,6 +18,17 @@ describe("묻기", () => {
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe("Bearer trc_read_k");
     expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ event: "rule.blocked", from: "2026-10-16T00:00:00.000Z", to: "2026-11-15T00:00:00.000Z", interval: "all", measure: "total", breakdown: "rev", filters: [{ key: "rule", operator: "eq", value: "rule:neuron.merge-own" }] });
   });
+  it("질문 하나는 질의를 한 번에 둘까지만 함께 보낸다", async () => {
+    let busy = 0, most = 0, sent = 0;
+    const fake = (async () => {
+      sent++; busy++; most = Math.max(most, busy);
+      await new Promise((done) => setTimeout(done, 1));
+      busy--;
+      return Response.json({ series: [{ label: "stop", points: [{ value: 1 }] }] });
+    }) as unknown as typeof fetch;
+    expect((await ask(tracerQuery("https://t.example", "k", fake), "hooks", { days: 7 })).ok).toBe(true);
+    expect([sent, most]).toEqual([6, 2]);
+  });
   it("tracer가 거절하거나 답 모양이 다르면 실패로 알린다(조용히 빈 표를 내지 않는다)", async () => {
     const refused = (async () => Response.json({ error: "forbidden", message: "read scope" }, { status: 403 })) as unknown as typeof fetch;
     expect(await ask(tracerQuery("https://t.example", "k", refused), "by-rule", { days: 7 })).toEqual({ ok: false, error: "tracer query.trends 403: read scope" });
