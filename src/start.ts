@@ -79,7 +79,7 @@ export async function runStart(args: StartArgs): Promise<never> {
   const projectDir = startProjectDir(cwd, existsSync(join(cwd, ".git")) || existsSync(join(cwd, ".neuron")), dir);
   mkdirSync(projectDir, { recursive: true });
   // init은 같은 입구(process.argv[1])로 따로 띄운다: 조직 값을 이 실행 중에 바꾸지 않는다(문이 이미 열렸다)
-  const init = spawnSync(process.execPath, [process.argv[1]!, "init"], { cwd: projectDir, env: { ...process.env, DNA_ORG: orgFile }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const init = spawnSync(process.execPath, [process.argv[1]!, "init"], { cwd: projectDir, env: { ...process.env, NEURON_ORG: orgFile }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const out = `${init.stdout ?? ""}${init.stderr ?? ""}`;
   if (init.status !== 0) return stop(`프로젝트를 세우지 못했어요(${projectDir}, init 끝 코드 ${init.status}):\n${out.trim()}\n집과 조직 값은 남았어요(${orgFile}): 고친 뒤 같은 명령을 다시 불러요`);
   const projectId = /프로젝트 id: ([^\s(]+)/.exec(out)?.[1];

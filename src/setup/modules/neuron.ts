@@ -68,7 +68,7 @@ export const neuronModule: NeuronModule = {
 };
 
 /**
- * 받은 조직 값의 사본(.dna/org.json): 설치하는 쪽이 DNA_ORG로 준 값을 적어, CI·세션·훅이 환경 변수 없이 같은 조직으로 돈다(문 bin/neuron.mjs가 이 파일을 읽는다).
+ * 받은 조직 값의 사본(.dna/org.json): 설치하는 쪽이 NEURON_ORG로 준 값을 적어, CI·세션·훅이 환경 변수 없이 같은 조직으로 돈다(문 bin/neuron.mjs가 이 파일을 읽는다).
  * 값을 주지 않은 설치(꾸러미 값)는 파일을 두지 않는다: 꾸러미 값은 새 판으로 퍼지고, 사본을 두면 그 판을 가린다.
  * 저장소 없는 자리(bare)는 세울 때 만든다(다음 세우기도 이 파일을 읽는다)
  */

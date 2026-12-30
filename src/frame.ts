@@ -3,7 +3,7 @@
  * 문이 내는 것은 약속이다: 끼울 자리의 계약과 구현이 꼭 써야 하는 받침뿐이고, 이름 하나하나가 계약 글 docs/frame-door.md의 목록에 뜻과 함께 있다(검사 src/frame-door.test.ts가 문과 글을 맞춘다).
  * 이 저장소의 구현 예·우리 층도 틀에는 이 문으로만 닿는다(core·tools 꾸러미에 드는 구현은 cli 꾸러미를 가져올 수 없어 그 꾸러미 몫의 문 src/contracts/frame.ts·src/source/frame.ts로). 아직 문 밖으로 닿는 길은 우리 층 표(src/our/frame.json reach)에 까닭·걷는 조건과 함께 있다(검사 src/framework-code.test.ts).
  * - runCli(entry): 명령의 입구. 문을 열고(openDoor) 명령(cli.ts)을 돌린다.
- * - openDoor(entry): 조직 값을 고르고(준 값 DNA_ORG·.dna/org.json, 없으면 entry.org) 조립을 받아(조직 값 harnesses가 가리킨 하네스 모듈을 하네스 표 뒤에 붙여) 틀에 내려 준다. 명령이 아닌 스크립트(받는 번호 올리기 등)도 이것으로 연다.
+ * - openDoor(entry): 조직 값을 고르고(준 값 NEURON_ORG·.dna/org.json, 없으면 entry.org) 조립을 받아(조직 값 harnesses가 가리킨 하네스 모듈을 하네스 표 뒤에 붙여) 틀에 내려 준다. 명령이 아닌 스크립트(받는 번호 올리기 등)도 이것으로 연다.
  * - defineConfigWith(assembly): 선언 파일의 문을 짓는다(선언의 원천을 그 조립의 종류 표로 푼다).
  * 조립은 늦게 받는다(entry.assembly는 함수): 구현의 모듈은 읽히는 때 조직 값을 굳히니, 조직 값을 고르기 전에 읽으면 준 값이 소리 없이 버려진다(0.382.0~0.389.0에 그랬다).
  * 그래서 이 파일과 이 파일이 가져오는 것은 조직 값(contracts/org.ts)을 읽지 않는다: 읽으면 org.ts가 멈춘다(문이 고르기 전에 읽었어요). 문을 연 뒤의 조직 값·제품 표는 orgNow·productsNow로 늦게 읽는다.
@@ -121,7 +121,7 @@ export function useOrgDefault(org: unknown): void {
 
 /**
  * 명령 줄 없이 입구 하나를 연다(서버 그리기처럼 꾸러미를 가져다 그리는 프로세스): 입구의 조직 값을 기본값 자리에, 조립과 사본 뿌리를 둔다.
- * 준 조직 값(DNA_ORG·org.json)은 읽지 않는다: 이 프로세스는 입구의 조직 값으로만 그린다(자리와 다르면 부르는 쪽이 지문으로 가른다).
+ * 준 조직 값(NEURON_ORG·org.json)은 읽지 않는다: 이 프로세스는 입구의 조직 값으로만 그린다(자리와 다르면 부르는 쪽이 지문으로 가른다).
  * 입구의 조직 값이 바깥 하네스 모듈을 가리키면 열지 않고 멈춘다(여기는 저장소 뿌리가 없어 풀 곳이 없다)
  */
 export async function openEntry(entry: CliEntry): Promise<void> {
@@ -157,7 +157,7 @@ export async function openDoor(entry: CliEntry): Promise<{ note: string | null; 
       return stop(`${PRODUCT} 조직 값 파일 ${path}을 읽지 못했어요: ${(e as Error)?.message ?? e}`);
     }
   };
-  // DNA_ORG의 경로는 지금 폴더 기준, 자리의 org.json은 루트 기준
+  // NEURON_ORG의 경로는 지금 폴더 기준, 자리의 org.json은 루트 기준
   // 실행기(자리 표시)가 있으면 이미 선 자리: 사본이 없으면 기본값의 조직으로 서 있다
   const boot = orgBoot(process.env, (p) => read(resolve(p)), () => read(resolve(root, ORG_FILE)), entry.org, () => PLACE_MARKERS.some((m) => existsSync(resolve(root, m))));
   if (boot.kind === "bad") return stop(boot.message);
@@ -202,7 +202,7 @@ async function loadHarnessModules(pointers: readonly string[], root: string): Pr
 /** 명령의 입구: 문을 열고 이 실행의 인자(process.argv)로 명령 하나를 돌린다 */
 export async function runCli(entry: CliEntry): Promise<void> {
   fillBothNames(process.env, BOTH_ENV);
-  takeNewEnvNames(process.env, RENAMED_ENV); // 다른 이름으로 온 환경 변수를 안쪽 이름으로, 조직 값(DNA_ORG)을 읽기 전에
+  takeNewEnvNames(process.env, RENAMED_ENV); // 다른 이름으로 온 환경 변수를 안쪽 이름으로, 조직 값(NEURON_ORG)을 읽기 전에
   const { note, unset, draft } = await openDoor(entry);
   // start: 처음 쓰는 사람의 한 명령(집·조직 값 파일·프로젝트). 자기 조직 값 파일을 쓰고 읽으니 문이 고른 조직 값과 상관없이 돈다(start.ts)
   if (process.argv[2] === "start") { const { runStart, startArgsOf } = await import("./start"); return runStart(startArgsOf(process.argv.slice(2))); }
@@ -216,7 +216,7 @@ export async function runCli(entry: CliEntry): Promise<void> {
 type OrgDraftGiven = { value: OrgDraft; from: string };
 
 /**
- * 초안 조직 값(DNA_ORG에 home 없이 neuron 조직만): 그 neuron 조직에 집을 세우는 home new만 연다. 조직 값 자리에 두지 않아 조직 값을 읽는 모듈(cli.ts)은 돌지 않고,
+ * 초안 조직 값(NEURON_ORG에 home 없이 neuron 조직만): 그 neuron 조직에 집을 세우는 home new만 연다. 조직 값 자리에 두지 않아 조직 값을 읽는 모듈(cli.ts)은 돌지 않고,
  * neuron 길은 초안의 neuron 칸으로 짓는다(neuron-access, 조직 값을 고른 명령과 같은 길). 집 원천은 표의 기본 종류에 정본 neuron이 덮인 것: 조직 값 파일의 home에 source를 두지 않는다
  * 부탁: 조정 대화 8fef9ce81b4713b6cd5b 차례 1(회사 neuron 조직 o-72d02a5170ae의 home new가 초안으로 막힘)
  * @intent principle:data.fail-loudly@1 rule:neuron.key-no-fallback@1
@@ -239,7 +239,7 @@ async function runDraft(draft: OrgDraftGiven): Promise<void> {
 }
 
 /**
- * 조직 값을 아직 안 줌(입구의 기본값이 null이고 DNA_ORG·사본도 없음): 조직 값 없이 되는 일(home new: 집을 세워 조직 값의 home을 얻는다)만 열고,
+ * 조직 값을 아직 안 줌(입구의 기본값이 null이고 NEURON_ORG·사본도 없음): 조직 값 없이 되는 일(home new: 집을 세워 조직 값의 home을 얻는다)만 열고,
  * 나머지 명령은 짐작한 조직으로 돌지 않고 조직 값을 달라고 멈춘다. home new는 조직 값을 읽지 않는 모듈(home-new.ts)로 돈다(cli.ts는 조직 값을 읽는다)
  * @intent principle:data.fail-loudly@1
  */

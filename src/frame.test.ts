@@ -1,7 +1,7 @@
 /**
  * 틀만으로 선다: 우리 것이 아닌 조립(시험용 가짜, src/__fixtures__/fake-assembly.ts)을 틀의 문(src/frame.ts)에 주면 이 저장소의 코드를 고치지 않고 틀이 선다.
  * - 선언 파일의 문(defineConfigWith)은 그 조립의 원천 종류 표로 선언을 푼다: 가짜 종류는 받고 그 조립이 모르는 종류는 막는다
- * - 명령의 입구(runCli)는 그 조립의 이름(전화기 환경 변수)과 그 입구가 준 조직 값으로 돈다. 준 조직 값(DNA_ORG)이 있으면 그것이 이긴다(0.382.0~0.389.0에는 소리 없이 버려졌다)
+ * - 명령의 입구(runCli)는 그 조립의 이름(전화기 환경 변수)과 그 입구가 준 조직 값으로 돈다. 준 조직 값(NEURON_ORG)이 있으면 그것이 이긴다(0.382.0~0.389.0에는 소리 없이 버려졌다)
  * - 틀 밖의 저장 종류(src/__fixtures__/fake-store-kind.ts)는 문만 가져와 원천 칸 한 줄을 짓고, 틀의 원천 계약 시험을 그대로 통과하며 입구 스크립트에 옮겨 실려 돈다
  * 조정 전화 대화 db1ba94f22412fb1663d 차례 28의 끝난 기준, 대화 76bf7680a066959c2b71 차례 37의 끝난 기준 3
  * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:meta.layers@4 principle:data.fail-loudly@1
@@ -56,9 +56,9 @@ describe("틀만으로 선다(가짜 조립)", () => {
     expect(r.stdout + r.stderr).toContain(`조정(${FAKE_ORG.people.coordinator})`);
   }, 60_000);
 
-  it("준 조직 값(DNA_ORG)이 있으면 그것으로 돈다", () => {
+  it("준 조직 값(NEURON_ORG)이 있으면 그것으로 돈다", () => {
     const given = { ...FAKE_ORG, name: "beta", people: { ...FAKE_ORG.people, coordinator: "beta-coord" } };
-    const r = run(["owner", "zzz"], { DNA_ORG: JSON.stringify(given) });
+    const r = run(["owner", "zzz"], { NEURON_ORG: JSON.stringify(given) });
     expect(r.stdout + r.stderr).toContain("조정(beta-coord)");
     expect(r.stdout + r.stderr).not.toContain(FAKE_ORG.people.coordinator);
   }, 60_000);
@@ -100,9 +100,9 @@ describe("조직 값을 아직 안 줌(입구의 기본값 null)", () => {
     expect(bare.stderr).toContain("조직 값을 아직 주지 않았으면 --source로 세울 원천을 줘요");
   }, 60_000);
 
-  it("조직 값을 주면(DNA_ORG) 그것으로 돈다", () => {
+  it("조직 값을 주면(NEURON_ORG) 그것으로 돈다", () => {
     const given = { ...FAKE_ORG, home: { ...FAKE_ORG.home, source: { kind: "file", origin: mkdtempSync(join(tmpdir(), "dna-unset-given-")) } } };
-    const r = runUnset(["owner", "zzz"], { DNA_ORG: JSON.stringify(given) }).r;
+    const r = runUnset(["owner", "zzz"], { NEURON_ORG: JSON.stringify(given) }).r;
     expect(r.stdout + r.stderr).toContain(`조정(${FAKE_ORG.people.coordinator})`);
   }, 60_000);
 });
@@ -124,7 +124,7 @@ describe("초안 조직 값(home 없이 neuron 조직만, 대화 8fef9ce81b4713b
   /** 조직 값을 주지 않는 입구로 돌린다(조직 값 계약을 가져오면 그 입구에서 멈춘다: 초안 길이 조직 값을 읽지 않는다는 증거) */
   const runDraft = (args: string[], at: string, org?: string) => new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
     const cwd = repo();
-    const p = spawn(process.execPath, ["--import", TSX, DRAFT, ...args], { cwd, env: { PATH: process.env.PATH ?? "", HOME: cwd, DNA_ORG: draftOf(at, org), FAKE_ASSERTION_URL: `${at}/assert`, FAKE_ASSERTION_KEY: "seat" } });
+    const p = spawn(process.execPath, ["--import", TSX, DRAFT, ...args], { cwd, env: { PATH: process.env.PATH ?? "", HOME: cwd, NEURON_ORG: draftOf(at, org), FAKE_ASSERTION_URL: `${at}/assert`, FAKE_ASSERTION_KEY: "seat" } });
     let stdout = "", stderr = "";
     p.stdout.on("data", (d) => { stdout += d; });
     p.stderr.on("data", (d) => { stderr += d; });

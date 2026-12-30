@@ -1,7 +1,7 @@
 /**
  * 계약: 조직 값(org). neuron을 세운 조직마다 다른 값(꾸러미 레지스트리, neuron 저장소, 새 판 받기 GitHub App, 전화망 받는 번호, 사람·역할 이름,
  * neuron 집의 전역 문서 id, 재기 주소)의 정본은 데이터 파일 org.json 한 곳이다. 코드는 이 값을 읽기만 하고 조직 이름·주소를 모른다.
- * 다른 조직(회사)은 꾸러미를 다시 굽지 않고 자기 조직 값을 준다: 환경 변수 DNA_ORG(파일 경로나 JSON 글)나 저장소의 .dna/org.json(apply가 DNA_ORG로 받은 값을 적는 사본).
+ * 다른 조직(회사)은 꾸러미를 다시 굽지 않고 자기 조직 값을 준다: 환경 변수 NEURON_ORG(파일 경로나 JSON 글)나 저장소의 .dna/org.json(apply가 NEURON_ORG로 받은 값을 적는 사본).
  * 문(틀의 입구 runCli, src/frame.ts)이 그 값을 읽어 모양을 보고(domain/org-given) 전역 자리에 두면 여기가 그 값을 쓴다. 주지 않으면 입구가 준 기본값이다(우리 층은 org.json, docs/new-org.md).
  * 틀은 기본값 파일을 가져오지 않는다: 문이 입구가 준 기본값(entry.org)을 ORG_DEFAULT_SLOT에 둔다. 문이 고르기 전에 여기를 읽으면 멈춘다(값이 굳어 준 값을 버리지 않게).
  * 이식한 저장소의 선언에 적지 않는 까닭: 저장소마다 적으면 같은 값이 저장소 수만큼 퍼진다(principle:meta.one-source).
@@ -27,7 +27,7 @@ const packaged = slots[Symbol.for(ORG_DEFAULT_SLOT)];
 if (packaged === undefined) throw new Error(`${PRODUCT} 조직 값을 문이 고르기 전에 읽었어요: 틀은 입구(src/frame.ts의 runCli)가 조직 값을 고른 뒤에 구현을 읽어요. 입구보다 먼저 구현(조립 지점·명령)을 가져오는 곳을 고쳐요`);
 /** 입구가 준 기본값(값을 주지 않은 설치의 조직). 입구가 null을 주면 기본 조직이 없다(조직 값을 아직 안 줌: 틀만 받은 설치) */
 export const PACKAGE_ORG: Org | null = packaged === null ? null : orgOf(packaged);
-/** 문이 고른 값: 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json). 문이 이미 모양을 봤다. 주지 않았으면 비어 있다 */
+/** 문이 고른 값: 설치하는 쪽이 준 값(NEURON_ORG·.dna/org.json). 문이 이미 모양을 봤다. 주지 않았으면 비어 있다 */
 const given = slots[Symbol.for(ORG_SLOT)] as OrgGiven | undefined;
 /**
  * 이 실행의 조직 값: 준 값이 있으면 그 값 통째로(꾸러미 값과 섞지 않는다: 섞으면 남의 조직의 전화 주인·레지스트리가 조용히 끼어든다), 없으면 꾸러미 값.

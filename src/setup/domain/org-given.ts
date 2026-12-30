@@ -1,6 +1,6 @@
 /**
  * 조직 값 받기(순수): 설치하는 쪽이 준 조직 값을 들어오는 경계(문: 틀의 입구 runCli, src/frame.ts)에서 한 번 읽고 모양을 본다. 꾸러미를 다시 굽지 않고 다른 조직이 neuron을 쓰게 한다.
- * 고르는 차례: 환경 변수 DNA_ORG(파일 경로나 {로 시작하는 JSON 글) → 지금 폴더의 .dna/org.json(apply가 만든 사본) → 꾸러미 값.
+ * 고르는 차례: 환경 변수 NEURON_ORG(파일 경로나 {로 시작하는 JSON 글) → 지금 폴더의 .dna/org.json(apply가 만든 사본) → 꾸러미 값.
  * 준 값은 통째로 쓴다(꾸러미 값과 칸마다 섞지 않는다): 섞으면 빠뜨린 칸이 남의 조직 값으로 조용히 채워진다(principle:data.fail-loudly).
  * 틀리면 모듈을 읽다 쌓임 글(stack)로 죽지 않고, 어디서 온 값의 어느 칸이 틀렸는지 사람이 읽을 글로 멈춘다.
  * 고르기(orgBoot)는 원천 종류 표 없이 모양만 보고, 집 원천 선언(home.source)은 문이 조립을 읽은 뒤 그 종류 표로 본다(orgSourceBad):
@@ -18,7 +18,7 @@ export const PACKAGED_FROM = `입구가 준 조직 기본값(${PRODUCT} 꾸러�
 /**
  * 문이 읽은 결과: 준 값(given), 주지 않음(none, 꾸러미 값), 조직 값을 아직 안 줌(unset: 주지 않았고 입구의 기본값도 null, 틀만 받은 설치), 틀림(bad, 사람이 읽을 글).
  * unset은 틀린 것이 아니라 분명한 상태다: 문은 그 상태에서 조직 값 없이 되는 일(home new)만 열고 나머지는 조직 값을 달라고 멈춘다(가짜 값으로 돌지 않는다)
- * draft는 DNA_ORG로 준 초안 조직 값(home 없이 neuron 조직만): 문은 그 neuron 조직에 집을 세우는 home new만 연다(조직 값 자리에 두지 않는다: 빈 집 값으로 돌지 않게)
+ * draft는 NEURON_ORG로 준 초안 조직 값(home 없이 neuron 조직만): 문은 그 neuron 조직에 집을 세우는 home new만 연다(조직 값 자리에 두지 않는다: 빈 집 값으로 돌지 않게)
  */
 export type OrgBoot = { kind: "given"; given: OrgGiven } | { kind: "draft"; draft: { value: OrgDraft; from: string } } | { kind: "none" } | { kind: "unset" } | { kind: "bad"; message: string };
 
@@ -54,10 +54,10 @@ export function orgSourceBad(value: unknown, from: string, kinds: SourceKinds): 
 export const orgNote = (g: OrgGiven) => `${PRODUCT} 조직 값: ${g.value.name}(${g.from})`;
 
 /**
- * 준 조직 값을 고른다(순수). readPath(path)는 DNA_ORG가 가리킨 파일(지금 폴더 기준)의 글, readOrgFile()은 루트의 .dna/org.json 글(없으면 둘 다 null).
+ * 준 조직 값을 고른다(순수). readPath(path)는 NEURON_ORG가 가리킨 파일(지금 폴더 기준)의 글, readOrgFile()은 루트의 .dna/org.json 글(없으면 둘 다 null).
  * standing()은 루트가 이미 neuron이 선 자리인가(실행기 .dna/dna.mjs가 있나): 사본이 없이 선 자리는 꾸러미 값의 조직으로 서 있다.
  * packaged는 입구가 준 기본값: 값을 주지 않을 때도 모양을 본다(기본값이 틀려도 쌓임 글 대신 이 글로 멈춘다). null이면 기본 조직이 없다(주지 않으면 unset). 집 원천 선언은 여기서 보지 않는다(orgSourceBad).
- * DNA_ORG가 서 있는 조직(사본, 없으면 꾸러미 값)과 다르면 DNA_ORG_CHANGE=1 없이는 멈춘다: 셸에 남은 DNA_ORG가 남의 저장소에 사본을 쓰거나 사본을 덮지 못하게(한 기기에서 두 조직을 쓸 때)
+ * NEURON_ORG가 서 있는 조직(사본, 없으면 꾸러미 값)과 다르면 NEURON_ORG_CHANGE=1 없이는 멈춘다: 셸에 남은 NEURON_ORG가 남의 저장소에 사본을 쓰거나 사본을 덮지 못하게(한 기기에서 두 조직을 쓸 때)
  */
 export function orgBoot(env: Readonly<Record<string, string | undefined>>, readPath: (path: string) => string | null, readOrgFile: () => string | null, packaged: unknown, standing: () => boolean = () => false): OrgBoot {
   const parse = (from: string, text: string): { ok: true; value: Org } | { ok: false; boot: OrgBoot } => {

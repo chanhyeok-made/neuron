@@ -1,5 +1,5 @@
 /**
- * 계약: 조직 값의 모양(순수). 값은 담지 않는다: 꾸러미의 기본값(org.json)과 설치하는 쪽이 준 값(DNA_ORG, 저장소 .dna/org.json)이 같은 검사를 지난다.
+ * 계약: 조직 값의 모양(순수). 값은 담지 않는다: 꾸러미의 기본값(org.json)과 설치하는 쪽이 준 값(NEURON_ORG, 저장소 .dna/org.json)이 같은 검사를 지난다.
  * 값을 고르는 곳(contracts/org.ts)과 가른 까닭: 문(틀의 입구 runCli, src/frame.ts)이 값을 고르기 전에 이 검사를 불러야 하는데, org.ts를 먼저 읽으면 그때 값이 굳는다(ESM은 모듈을 한 번만 읽는다).
  * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
@@ -8,23 +8,23 @@ import { NEURON_PACKAGE } from "./neuron-package";
 import { PLACE_DIR } from "./place";
 
 /** 설치하는 쪽이 조직 값을 주는 환경 변수: 파일 경로(지금 폴더 기준)나 JSON 글({로 시작) */
-export const ORG_ENV = "DNA_ORG";
+export const ORG_ENV = "NEURON_ORG";
 /** 글에 적는 이름 */
 export const ORG_SHOWN = shownEnvName(ORG_ENV);
-/** 서 있는 저장소의 조직 값(사본, 사본이 없으면 꾸러미 값)과 다른 DNA_ORG를 일부러 줄 때 함께 주는 환경 변수("1"): 셸에 남은 DNA_ORG가 남의 저장소 조직을 조용히 바꾸지 못하게 한다 */
-export const ORG_CHANGE_ENV = "DNA_ORG_CHANGE";
+/** 서 있는 저장소의 조직 값(사본, 사본이 없으면 꾸러미 값)과 다른 NEURON_ORG를 일부러 줄 때 함께 주는 환경 변수("1"): 셸에 남은 NEURON_ORG가 남의 저장소 조직을 조용히 바꾸지 못하게 한다 */
+export const ORG_CHANGE_ENV = "NEURON_ORG_CHANGE";
 export const ORG_CHANGE_SHOWN = shownEnvName(ORG_CHANGE_ENV);
-/** 저장소에 neuron이 만드는 조직 값 사본(DNA_ORG로 받은 값을 apply가 적는다): CI·세션이 환경 변수 없이 같은 조직을 읽는다 */
+/** 저장소에 neuron이 만드는 조직 값 사본(NEURON_ORG로 받은 값을 apply가 적는다): CI·세션이 환경 변수 없이 같은 조직을 읽는다 */
 export const ORG_FILE = `${PLACE_DIR}/org.json`;
-/** 문이 고른 조직 값을 org.ts에 넘기는 자리(전역 하나): 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json). 비어 있으면 입구가 준 기본값(ORG_DEFAULT_SLOT)이다 */
+/** 문이 고른 조직 값을 org.ts에 넘기는 자리(전역 하나): 설치하는 쪽이 준 값(NEURON_ORG·.dna/org.json). 비어 있으면 입구가 준 기본값(ORG_DEFAULT_SLOT)이다 */
 export const ORG_SLOT = `${NEURON_PACKAGE}.org`;
 /**
  * 조립이 고른 조직 기본값(우리 층은 src/contracts/org.json)을 org.ts에 넘기는 자리(전역 하나). 틀은 기본값 파일을 가져오지 않는다.
  * 문(runCli)이 구현을 읽기 전에 ORG_SLOT과 함께 둔다. 비어 있을 때 org.ts를 읽으면 짐작하지 않고 멈춘다: 구현의 모듈이 조직 값을 읽으면 그때 값이 굳어,
- * 문이 고르기 전에 읽힌 org.ts는 준 값을 소리 없이 버린다(0.382.0~0.389.0의 문이 원천 표를 먼저 읽어 DNA_ORG·.dna/org.json을 버렸다, 대화 db1ba94f22412fb1663d)
+ * 문이 고르기 전에 읽힌 org.ts는 준 값을 소리 없이 버린다(0.382.0~0.389.0의 문이 원천 표를 먼저 읽어 NEURON_ORG·.dna/org.json을 버렸다, 대화 db1ba94f22412fb1663d)
  */
 export const ORG_DEFAULT_SLOT = `${NEURON_PACKAGE}.org-default`;
-/** 문(runCli)이 조직 값을 고른 뒤 늘(값을 주지 않았어도) 켜는 자리: 명령(cli.ts)은 이것이 꺼져 있으면 돌지 않는다. 문을 건너뛰면 DNA_ORG·.dna/org.json을 읽지 않아 꾸러미 조직으로 조용히 돈다(2026-11-19 src/cli.ts를 바로 불러 꾸러미 조직의 원천에 시험 프로젝트를 세움) */
+/** 문(runCli)이 조직 값을 고른 뒤 늘(값을 주지 않았어도) 켜는 자리: 명령(cli.ts)은 이것이 꺼져 있으면 돌지 않는다. 문을 건너뛰면 NEURON_ORG·.dna/org.json을 읽지 않아 꾸러미 조직으로 조용히 돈다(2026-11-19 src/cli.ts를 바로 불러 꾸러미 조직의 원천에 시험 프로젝트를 세움) */
 export const DOOR_SLOT = `${NEURON_PACKAGE}.door`;
 /**
  * 조직이 싣는 꾸러미 사본의 뿌리(입구가 문에 준다): 전역 사본(intents/ 메타·전역 원칙), 주인 지도의 기계 사본(intents/products.json), 스킬 선반(skills/).
@@ -35,7 +35,7 @@ export const COPIES_SLOT = `${NEURON_PACKAGE}.copies`;
 export const COPIES_DIRS = ["intents", "skills"] as const;
 /** 문이 둔 꾸러미 사본의 뿌리(없으면 own: 틀 꾸러미 자신의 폴더) */
 export const copiesRootOr = (own: string): string => ((globalThis as Record<symbol, unknown>)[Symbol.for(COPIES_SLOT)] as string | undefined) ?? own;
-/** 문이 고른 조직 값과 그 값이 온 곳(사람이 읽는 글: "DNA_ORG(/path/org.json)", ".dna/org.json") */
+/** 문이 고른 조직 값과 그 값이 온 곳(사람이 읽는 글: "NEURON_ORG(/path/org.json)", ".dna/org.json") */
 export type OrgGiven = { value: Org; from: string };
 
 /** neuron 집의 전역 문서 하나: 원천 문서 id */
@@ -177,7 +177,7 @@ export function orgProblems(x: unknown): string[] {
   need("app", a === undefined || isObj(a) && isText(a.name) && isText(a.id) && Number.isInteger(a.actor) && isText(a.keyVault) && isText(a.environment));
   need("ways", x.ways === undefined || texts(x.ways));
   need("harnesses", x.harnesses === undefined || texts(x.harnesses) && (x.harnesses as string[]).every(isModulePointer));
-  // @until 2027-01-31 옛 칸 이름(OLD_WAYS) 받기를 걷는다: 설치하는 쪽이 준 값(DNA_ORG·.dna/org.json 사본)에 옛 이름이 남았을 수 있어 그때까지 한 줄짜리 ways로 받는다(waysOfGiven)
+  // @until 2027-01-31 옛 칸 이름(OLD_WAYS) 받기를 걷는다: 설치하는 쪽이 준 값(NEURON_ORG·.dna/org.json 사본)에 옛 이름이 남았을 수 있어 그때까지 한 줄짜리 ways로 받는다(waysOfGiven)
   need(OLD_WAYS, x[OLD_WAYS] === undefined || isText(x[OLD_WAYS]));
   if (x.ways !== undefined && x[OLD_WAYS] !== undefined) out.push(`ways와 옛 칸 ${OLD_WAYS}가 같이 있어요: 하나(ways)만 둬요`);
   need("people", isObj(p) && isText(p.approver) && isText(p.coordinator));

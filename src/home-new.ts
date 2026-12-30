@@ -8,7 +8,7 @@ import { PRODUCT } from "./contracts/neuron-package";
 
 /**
  * home new: 빈 곳에 neuron 집(메타·전역 원칙·제안함·제보함·제품 표·프로젝트 목록)을 세운다(어느 폴더에서든, 파일을 쓰지 않는다). 원천 키(공간 만들기를 켠 키)로 세우고,
- * 답의 home 칸을 자기 조직 값 파일에 넣어 DNA_ORG로 준다(꾸러미를 다시 굽지 않는다, use-cases/neuron-home). 쓰는 법은 docs/new-org.md.
+ * 답의 home 칸을 자기 조직 값 파일에 넣어 NEURON_ORG로 준다(꾸러미를 다시 굽지 않는다, use-cases/neuron-home). 쓰는 법은 docs/new-org.md.
  * --source '<원천 선언 JSON>'을 주면 그 원천에 세우고(조직 값이 아직 없는 곳: 키 없이 도는 파일 원천 같은), 답의 home에 그 선언을 source로 싣는다.
  * 조직 값(ORG)을 읽지 않는다: 조직 값을 아직 주지 않은 문도 이것만은 연다. 집 원천과 전역 원칙 주제는 부르는 쪽이 준다(조직 값이 있으면 그 값, 없으면 home은 null·주제는 UNSET_TOPICS)
  */

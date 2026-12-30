@@ -93,7 +93,7 @@ describe("조직 값", () => {
   it("틀린 값은 짐작하지 않고 값이 온 곳을 가리켜 멈춘다", () => {
     const o = clone();
     delete (o as { people?: unknown }).people;
-    expect(() => orgOf(o, "DNA_ORG(acme.json)")).toThrow(/DNA_ORG\(acme\.json\).*people/);
+    expect(() => orgOf(o, "NEURON_ORG(acme.json)")).toThrow(/NEURON_ORG\(acme\.json\).*people/);
     expect(() => orgOf(o)).toThrow(/입구가 준 기본값.*people/);
   });
   it("레지스트리·저장소가 없는 조직(받은 꾸러미 폴더로만 돈다)도 맞는 값이다: 있으면 모양을 본다(조정 대화 6480ba3499862d705631 차례 1의 16)", () => {

@@ -23,11 +23,11 @@ describe("ORG", () => {
   });
   it("자리에 준 값이 있으면 그 값 통째로, apply는 .neuron/org.json 사본을 만든다", async () => {
     const value = { ...JSON.parse(JSON.stringify(raw)), name: "acme", registry: { ...raw.registry, scope: "@acme", url: "https://npm.acme.test/" } };
-    g[slot] = { value, from: "DNA_ORG(acme.json)" };
+    g[slot] = { value, from: "NEURON_ORG(acme.json)" };
     vi.resetModules();
     const { ORG, ORG_FROM } = await import("./org");
     expect(ORG.name).toBe("acme");
-    expect(ORG_FROM).toBe("DNA_ORG(acme.json)");
+    expect(ORG_FROM).toBe("NEURON_ORG(acme.json)");
     const { NEURON_REGISTRY, npmrcBlock } = await import("../setup/domain/update");
     expect(NEURON_REGISTRY!.name).toBe(`@acme/${PRODUCT}`);
     expect(npmrcBlock()).toContain("@acme:registry=https://npm.acme.test/");

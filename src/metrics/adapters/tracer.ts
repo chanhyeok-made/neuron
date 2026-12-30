@@ -39,4 +39,4 @@ export function tracerRequestOf(host: string, key: string, body: unknown): { url
  * batchMax: tracer가 한 번에 받는 수(1000, 2026-11-15 전화 대화 4cf6401b3251a278e480 차례 11). 쌓인 것은 1MB(약 3천 건)까지 한 번에 나가서 나눠 보낸다.
  * env: 깔린 저장소·금고 사본이 읽는 이름(0.388.0 앞에는 틀의 METRIC_SINK에 있었다, 이름은 그대로)
  */
-export const TRACER_WIRE: MetricWire = { bodiesOf: tracerBatchesOf, requestOf: tracerRequestOf, batchMax: 1000, env: { key: "DNA_TRACER_KEY", host: "DNA_TRACER_HOST", queryKey: "DNA_TRACER_QUERY_KEY" }, uses: [tracerBatchOf] };
+export const TRACER_WIRE: MetricWire = { bodiesOf: tracerBatchesOf, requestOf: tracerRequestOf, batchMax: 1000, env: { key: "NEURON_TRACER_KEY", host: "NEURON_TRACER_HOST", queryKey: "NEURON_TRACER_QUERY_KEY" }, uses: [tracerBatchOf] };

@@ -4,8 +4,8 @@
  * 지우는 까닭: neuron이 아래 프로세스에 안쪽 이름으로 덮어쓰거나 지운 값을, 남은 다른 이름이 아래 입구에서 되살리지 않게(옮기기는 늘 한쪽으로만).
  * 둘 다 있으면 안쪽 이름이 이긴다: neuron 자신이 아래 프로세스에 쓰는 이름이라서.
  * 목록 밖의 NEURON_*(NEURON_KEY·NEURON_SERVICE_URL 같은 neuron 서비스 이름)는 건드리지 않는다. 재기 싱크 이름은 끼운 싱크가 env 칸으로 정해 이 목록에 적지 않고, 읽는 입구가 renamedAmong으로 골라 같이 옮긴다.
- * 조직 값(DNA_ORG·DNA_ORG_CHANGE)도 두 이름으로 받는다: 자리는 neuron을 부를 때마다 물려받은 조직 값과 바꾸기 허락을 떼고 제 값을 넣는데, 이제 새 이름도 뗀다
- * (자리 kit 2.5513.0, 대화 ab72b47b02b7a5d3c610 차례 9). 안쪽 이름은 아직 옛것이다: 실행기가 고정한 옛 판을 띄우면 그 판은 옛 이름만 읽어, 안쪽을 새 이름으로 두면 준 조직 값이 소리 없이 버려진다
+ * 조직 값과 바꾸기 허락(NEURON_ORG·NEURON_ORG_CHANGE)도 안쪽이 새 이름이다: 실행기가 고정한 옛 판은 옛 이름만 읽어, 새 이름만 넘기면 준 조직 값이 소리 없이 버려지므로 두 이름을 다 넘긴다(SEAT_ENV).
+ * 자리는 neuron을 부를 때마다 물려받은 두 이름을 떼고 제 값을 넣는다(자리 kit 2.5513.0부터, 대화 ab72b47b02b7a5d3c610 차례 9)
  * 자리와의 계약(시작 증거·세션 설정·하네스·키 id)은 안쪽도 새 이름이다. 판이 다른 자리 입구·꾸러미를 부르는 실행기와 기기 디스패처는 두 이름을 다 넘긴다(SEAT_ENV): 0.649.0 앞 판은 옛 이름만 읽는다
  * 기기 자리(NEURON_HOME)와 디스패처·훅 명령·저장소의 훅이 서로 읽는 이름(NEURON_HOOK_*·NEURON_SESSION_DIR·NEURON_START_LEDGER)도 안쪽이 새 이름이고, 판이 다를 수 있는 쪽에는 같은 까닭으로 두 이름을 다 넘긴다.
  * 자리는 물려받은 두 이름을 다 떼거나 제 값으로 덮는다(대화 ab72b47b02b7a5d3c610 차례 44): 안쪽 이름이 이기므로, 한쪽만 떼면 남의 값이 들어온다
@@ -18,7 +18,7 @@
 export const RENAMED_ENV = [
   "NEURON_AGENT_ID", "NEURON_APP_TOKEN", "NEURON_BOOT", "NEURON_CLAUDE_BIN", "NEURON_CODEX_BIN", "NEURON_CODEX_SYSTEM_DIR", "NEURON_CODEX_WORKSPACE",
   "NEURON_FLOOR_BASE", "NEURON_GEMINI_BIN", "NEURON_GROK_BIN", "NEURON_HARNESS", "NEURON_HOME", "NEURON_HOOK_BUDGET", "NEURON_HOOK_DEADLINE", "NEURON_HOOK_ENDS",
-  "NEURON_HOOK_FIRST", "NEURON_KEY_IDS", "DNA_ORG", "DNA_ORG_CHANGE", "NEURON_PACKAGE_DIR", "NEURON_PI_BIN", "NEURON_PROJECT",
+  "NEURON_HOOK_FIRST", "NEURON_KEY_IDS", "NEURON_ORG", "NEURON_ORG_CHANGE", "NEURON_PACKAGE_DIR", "NEURON_PI_BIN", "NEURON_PROJECT",
   "NEURON_REPO_SEEN", "NEURON_SECRETS", "NEURON_SELFTEST", "NEURON_SESSION", "NEURON_SESSION_CONFIG", "NEURON_SESSION_DIR", "NEURON_SETUP_KEY", "NEURON_SQL_KEY",
   "NEURON_START_LEDGER", "NEURON_START_PROOF", "NEURON_START_PROOF_OPEN", "NEURON_TIMING", "NEURON_TRACE", "NEURON_VERSION",
   "NEURON_NOTION_KEY",
@@ -51,7 +51,7 @@ export const BOTH_ENV: readonly (readonly [string, string])[] = [["NEURON_NPM_TO
  * @until 2027-03-31 옛 이름만 읽는 판(0.649.0 앞)을 고정한 곳이 없으면 위 옮기기와 함께 걷는다
  */
 export const SEAT_ENV: readonly (readonly [string, string])[] = [
-  "HARNESS", "HOME", "HOOK_BUDGET", "HOOK_DEADLINE", "HOOK_ENDS", "HOOK_FIRST", "KEY_IDS", "PACKAGE_DIR", "PROJECT", "SESSION", "SESSION_CONFIG", "SESSION_DIR",
+  "HARNESS", "HOME", "HOOK_BUDGET", "HOOK_DEADLINE", "HOOK_ENDS", "HOOK_FIRST", "KEY_IDS", "ORG", "ORG_CHANGE", "PACKAGE_DIR", "PROJECT", "SESSION", "SESSION_CONFIG", "SESSION_DIR",
   "START_LEDGER", "START_PROOF", "START_PROOF_OPEN", "VERSION",
 ].map((n) => [`NEURON_${n}`, `DNA_${n}`] as const);
 
