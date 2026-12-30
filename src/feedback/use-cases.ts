@@ -107,14 +107,15 @@ export function createdIso(v: unknown): string | undefined {
  * 고침으로 닫는 제보가 남길 샌 줄(순수). 제보함은 사람·에이전트가 잡은 고장이 들어오는 곳이라(사람과 다른 에이전트·다른 저장소 세션이 낸다),
  * 버그를 고침으로 닫을 때 어느 규칙이 왜 샜나를 함께 적게 한다: 잡은 쪽은 제보만 내고 `leak`을 부르는 기억에 기대지 않는다(2026-11-27, 전화 대화 ee2eebb41080282e7d9e 차례 5).
  * 샌 때는 제보가 들어온 때(본 때라 실제로 샌 때보다 늦을 수 있다: 걸린 때를 줄여 잴 뿐 부풀리지 않는다), ref는 제보 행(`feedback:<행 id>`), 반영한 곳은 고친 링크.
- * 버그가 아닌 제보(바람·질문)는 규칙을 주면 적고, 안 주면 적지 않는다
+ * 버그가 아닌 제보(바람·질문)는 규칙을 주면 적고, 안 주면 적지 않는다.
+ * 새 제보를 받지 않는 함(open: false)은 남은 옛 행을 비우기만 한다: 버그도 규칙을 주면 적고, 안 주면 그냥 닫는다. 꼭 받으면 모르는 까닭을 지어 적거나 고친 것을 "안 함"으로 닫게 된다(2026-12-31, 전화 대화 e6d11111fd3bce8a214b 차례 5)
  * @intent principle:meta.check-over-memory@2 principle:meta.measure@3 principle:data.fail-loudly@1
  */
-export function reportLeak(r: InboxRow, state: FeedbackState, why: { rule?: string; cause?: string; link?: string; fixedAt?: string }): { ok: true; leak: ReportLeak | null } | { ok: false; error: string } {
+export function reportLeak(r: InboxRow, state: FeedbackState, why: { rule?: string; cause?: string; link?: string; fixedAt?: string }, box: { open: boolean }): { ok: true; leak: ReportLeak | null } | { ok: false; error: string } {
   const bug = r.values[FEEDBACK_FIELDS.kind] === FEEDBACK_KINDS.bug;
   if (state !== "fixed") return why.rule === undefined ? { ok: true, leak: null } : { ok: false, error: `--rule은 고침(fixed)으로 닫을 때만 줘요` };
   if (why.rule === undefined) {
-    if (!bug) return { ok: true, leak: null };
+    if (!bug || !box.open) return { ok: true, leak: null };
     return { ok: false, error: `버그를 고침으로 닫을 때는 어느 규칙이 왜 샜나를 함께 적어요: ${NEURON_CLI} feedback set ${r.id} fixed --link <고친 PR|change:<바뀐 기록 행 id>> --rule <규칙 id> --cause <missing|unfound|misread|ignored> [--fixed-at <고친 PR이 합쳐진 때>](규칙이 없었으면 --rule unknown --cause missing). 상태는 바꾸지 않았어요` };
   }
   if (!why.link) return { ok: false, error: "샌 줄의 반영한 곳이 없어요: --link <고친 PR|change:<바뀐 기록 행 id>>를 함께 줘요" };

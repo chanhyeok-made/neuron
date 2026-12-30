@@ -134,18 +134,21 @@ test("dna가 내는 행의 짝: 같은 제목·보낸 곳의 열린 행만(닫�
 test("버그를 고침으로 닫으면 샌 규칙을 함께 받아 샌 줄을 짓고, 규칙이 없으면 닫지 않는다", () => {
   const row = (kind: string) => ({ id: "dc1d9b01-2593-4afb-95fa-a8c194fa7631", title: "판 겹침", body: "", values: { [FEEDBACK_FIELDS.kind]: kind, [FEEDBACK_FIELDS.created]: "2026-11-16 03:12:00.5+00" } });
   const pr = "https://github.com/o/r/pull/537";
-  expect(reportLeak(row("버그"), "fixed", { rule: "principle:meta.check-over-memory", cause: "ignored", link: pr, fixedAt: "2026-11-17T09:00Z" })).toEqual({
+  expect(reportLeak(row("버그"), "fixed", { rule: "principle:meta.check-over-memory", cause: "ignored", link: pr, fixedAt: "2026-11-17T09:00Z" }, { open: true })).toEqual({
     ok: true,
     leak: { rule: "principle:meta.check-over-memory", cause: "ignored", at: "2026-11-16T03:12:00.500Z", ref: "feedback:dc1d9b01-2593-4afb-95fa-a8c194fa7631", fixed: pr, fixedAt: "2026-11-17T09:00Z" },
   });
-  const noRule = reportLeak(row("버그"), "fixed", { link: pr });
+  const noRule = reportLeak(row("버그"), "fixed", { link: pr }, { open: true });
   expect(noRule.ok).toBe(false);
   expect(!noRule.ok && noRule.error).toContain("--rule <규칙 id> --cause");
-  expect(reportLeak(row("버그"), "fixed", { rule: "unknown", cause: "missing" })).toEqual({ ok: false, error: "샌 줄의 반영한 곳이 없어요: --link <고친 PR|change:<바뀐 기록 행 id>>를 함께 줘요" });
+  expect(reportLeak(row("버그"), "fixed", { rule: "unknown", cause: "missing" }, { open: true })).toEqual({ ok: false, error: "샌 줄의 반영한 곳이 없어요: --link <고친 PR|change:<바뀐 기록 행 id>>를 함께 줘요" });
   // 버그가 아닌 것, 고침이 아닌 상태는 규칙 없이 닫는다(고침이 아닌데 규칙을 주면 틀린 것)
-  expect(reportLeak(row("바람"), "fixed", { link: pr })).toEqual({ ok: true, leak: null });
-  expect(reportLeak(row("버그"), "dropped", {})).toEqual({ ok: true, leak: null });
-  expect(reportLeak(row("버그"), "looking", { rule: "unknown" }).ok).toBe(false);
+  expect(reportLeak(row("바람"), "fixed", { link: pr }, { open: true })).toEqual({ ok: true, leak: null });
+  expect(reportLeak(row("버그"), "dropped", {}, { open: true })).toEqual({ ok: true, leak: null });
+  expect(reportLeak(row("버그"), "looking", { rule: "unknown" }, { open: true }).ok).toBe(false);
+  // 새 제보를 받지 않는 함의 옛 버그 행: 규칙 없이도 고침으로 닫히고, 규칙을 주면 그대로 적는다
+  expect(reportLeak(row("버그"), "fixed", {}, { open: false })).toEqual({ ok: true, leak: null });
+  expect(reportLeak(row("버그"), "fixed", { rule: "unknown", cause: "missing", link: pr }, { open: false })).toMatchObject({ ok: true, leak: { rule: "unknown", cause: "missing" } });
 });
 
 test("제보 행은 id 앞부분으로도 찾고, 생성시각은 원천의 꼴도 읽는다", () => {

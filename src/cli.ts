@@ -2164,7 +2164,7 @@ if (cmd === "render" && words[1] === "sync") {
   process.exit(0);
 } else if (cmd === "feedback" && sub === "set" && !opt("kind")) {
   // 처리 적기: feedback set <행 id> <new|looking|fixed|dropped> [--link <고친 PR|change:<바뀐 기록 행 id>>] [--notes <까닭>] [--rule <샌 규칙> --cause <까닭> [--fixed-at <때>]]: 고친 곳·까닭은 본문 끝에(링크 칸은 제보자 것).
-  // 버그를 고침으로 닫으면 샌 줄(rule.leaked, ref feedback:<행 id>)도 남긴다(feedback/use-cases reportLeak): 행을 읽어 종류·들어온 때를 보고, 샌 줄이 틀리면 상태를 바꾸기 전에 멈춘다
+  // 버그를 고침으로 닫으면 샌 줄(rule.leaked, ref feedback:<행 id>)도 남긴다. 새 제보를 받지 않는 함이면 규칙을 줄 때만(feedback/use-cases reportLeak): 행을 읽어 종류·들어온 때를 보고, 샌 줄이 틀리면 상태를 바꾸기 전에 멈춘다
   const state = words[3] as FeedbackState;
   if (!arg || !hasOwnKey(FEEDBACK_STATES, state)) fail([`쓰는 법: ${NEURON_CLI} feedback set <행 id> <${Object.keys(FEEDBACK_STATES).join("|")}> [--link <고친 PR|change:<바뀐 기록 행 id>>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭> [--fixed-at <고친 때>]]`]);
   if (!config.intent) fail(["선언에 intent(원천)가 없어요"]);
@@ -2185,7 +2185,7 @@ if (cmd === "render" && words[1] === "sync") {
     if (!changes.ok) fail([`바뀐 기록 ${log}을 읽지 못해 고친 곳을 확인할 수 없어요(상태는 바꾸지 않았어요): ${changes.error}${proxiedHint(config.intent!.source, process.env)}`]);
     if (!(changes.ok ? changes.rows ?? [] : []).some((x) => x.id === place.change)) fail([`바뀐 기록에 행 ${place.change}가 없어요(상태는 바꾸지 않았어요): ${NEURON_CLI} intent log로 봐요`]);
   }
-  const planned = reportLeak(row!, state, { rule: opt("rule"), cause: opt("cause"), link: opt("link"), fixedAt: opt("fixed-at") });
+  const planned = reportLeak(row!, state, { rule: opt("rule"), cause: opt("cause"), link: opt("link"), fixedAt: opt("fixed-at") }, { open: inboxTakesReports() });
   if (!planned.ok) fail([planned.error]);
   const leakAsk = planned.ok ? planned.leak : null;
   if (leakAsk) { const pre = leakOf(leakAsk, new Date().toISOString(), SHAPE); if ("error" in pre) fail([`${pre.error}(상태는 바꾸지 않았어요)`]); }
