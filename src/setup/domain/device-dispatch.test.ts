@@ -8,7 +8,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { deviceHomeOf } from "./script";
+import { deviceHomeOf, oldHomeNotice } from "./script";
 import { startProofRead } from "../../contracts/start-proof";
 import { DEVICE_DISPATCH_REV, deviceDispatcherScript, deviceRevOf, placeCall, placeInline, placeKeepHeld, placesOf, placeTableLine } from "./device-dispatch";
 import type { HarnessScript } from "./script";
@@ -232,9 +232,18 @@ describe("기기 디스패처", () => {
     const ready = (t: string | null) => (t?.includes("// dna-keep-place:") ? "yes" as const : "unknown" as const);
     expect([placeKeepHeld("// dna-place-hooks", true, "SessionStart", ready), placeKeepHeld(null, true, "SessionStart", ready), placeKeepHeld("// dna-place-hooks", true, "PreToolUse", ready), placeKeepHeld("// dna-place-hooks", false, "SessionStart", ready), placeKeepHeld("// dna-keep-place: x", true, "SessionStart", ready)]).toEqual([true, true, false, false, false]);
   });
-  it("기기 neuron 자리는 deviceHomeOf 한 곳에서만 셈한다: 홈/.dna를 따로 짜 맞추는 곳이 생기면 NEURON_HOME 격리가 그 자리에서 샌다", () => {
+  it("옛 폴더를 쓰는 기기에만 옮기는 명령을 알린다: 새 폴더가 이미 있으면 mv 한 줄을 권하지 않는다", () => {
+    const has = (...ps: string[]) => (p: string) => ps.includes(p);
+    expect(oldHomeNotice({}, "/h/", has("/h/.dna"))).toContain("mv ~/.dna ~/.neuron && ln -s ~/.neuron ~/.dna");
+    const both = oldHomeNotice({}, "/h", has("/h/.dna", "/h/.neuron"));
+    expect(both).toContain("안의 것을 그리로 옮긴 뒤");
+    expect(both).not.toContain("mv ~/.dna");
+    expect([oldHomeNotice({}, "/h", has()), oldHomeNotice({}, "/h", has("/h/.dna", "/h/.neuron", "/h/.neuron/keys")), oldHomeNotice({ NEURON_HOME: "/iso" }, "/h", has("/h/.dna"))]).toEqual([undefined, undefined, undefined]);
+  });
+  it("기기 neuron 자리는 deviceHomeOf 한 곳에서만 셈한다: 홈/.neuron이나 홈/.dna를 따로 짜 맞추는 곳이 생기면 NEURON_HOME 격리가 그 자리에서 샌다", () => {
     const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") ? [join(d, e.name)] : []));
-    const hits = files("src").filter((f) => /homedir\(\)[^;]*"\.dna|\/\.dna"/.test(readFileSync(f, "utf8")));
-    expect(hits).toEqual(["src/setup/domain/script.ts"]);
+    const hits = files("src").filter((f) => /homedir\(\)[^;\n]*["\/]\.(dna|neuron)\b|(\bh|\bhome|\$HOME|\$\{HOME\})( \+ ")?\/\.(dna|neuron)\b/.test(readFileSync(f, "utf8")));
+    // script: 정하는 곳. cloud-boot: 클라우드 환경에 붙이는 셸 첫 줄(늘 새 컨테이너라 옛 폴더가 없다). start: 새 도우미의 집 홈/.neuron/<이름>(기기 파일이 아니다)
+    expect(hits.sort()).toEqual(["src/setup/domain/cloud-boot.ts", "src/setup/domain/script.ts", "src/start.ts"]);
   });
 });

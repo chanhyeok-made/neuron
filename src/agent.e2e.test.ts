@@ -1279,6 +1279,11 @@ process.exit(2);
     const start = await r.run(["start"], { session_id: "a4", hook_event_name: "SessionStart", source: "startup", cwd: r.root }, { NEURON_SESSION_CONFIG: '{"project":"demo","who":"x"}' });
     expect(start.code).toBe(0);
     expect(JSON.parse(start.out).hookSpecificOutput.additionalContext).toContain("세션 설정(NEURON_SESSION_CONFIG)을 읽지 못해 그 프로젝트를 쓰지 않았어요: 모르는 칸: who");
+    // 기기 파일이 아직 옛 폴더에만 있는 기기는 시작 글이 옮기는 명령을 알린다(domain/script oldHomeNotice)
+    const oldHome = join(r.tmp, "old-home");
+    mkdirSync(join(oldHome, ".dna"), { recursive: true });
+    const moved = await r.run(["start"], { session_id: "a6", hook_event_name: "SessionStart", source: "startup", cwd: r.root }, { HOME: oldHome });
+    expect(JSON.parse(moved.out).hookSpecificOutput.additionalContext).toContain("mv ~/.dna ~/.neuron && ln -s ~/.neuron ~/.dna");
   });
 
   it("폴더 주입자(도식 8c): 시작 훅이 세션을 연 폴더를 한 번 적고, 뒤의 훅은 지금 폴더가 아니라 연 폴더가 든 자리로 프로젝트를 고른다", async () => {

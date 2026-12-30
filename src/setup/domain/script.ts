@@ -22,6 +22,18 @@ export function deviceHomeOf(env: Readonly<Record<string, string | undefined>>, 
   return !["dispatch.mjs", "places.json", "keys"].some((f) => exists(now + "/" + f)) && exists(old) ? old : now;
 }
 
+/**
+ * 이 기기가 아직 옛 폴더(홈/.dna)를 쓰면 시작 글에 실을 한 줄(순수): 옮기는 명령을 알린다. NEURON_HOME을 받은 세션과 이미 옮긴 기기에는 없다.
+ * 새 폴더가 이미 있으면(`neuron start`가 만든 것) mv가 옛 폴더를 그 안에 넣어 버려서, 안의 것을 옮기라고만 한다. 훅 스크립트에 옮겨 실어 스스로 완결
+ * @until 2027-03-31 deviceHomeOf의 옛 폴더 갈래와 함께 걷는다
+ */
+export function oldHomeNotice(env: Readonly<Record<string, string | undefined>>, home: string, exists: (path: string) => boolean): string | undefined {
+  const h = home.replace(/\/+$/, "");
+  if (env.NEURON_HOME || deviceHomeOf(env, home, exists) !== h + "/.dna") return undefined;
+  const how = exists(h + "/.neuron") ? "~/.neuron이 이미 있으니 ~/.dna 안의 것을 그리로 옮긴 뒤 빈 ~/.dna를 지우고 ln -s ~/.neuron ~/.dna" : "mv ~/.dna ~/.neuron && ln -s ~/.neuron ~/.dna";
+  return "이 기기는 neuron 기기 파일(디스패처·자리 목록·키)을 아직 옛 폴더 ~/.dna에 둬요. 2027-03-31 뒤의 판은 그 폴더를 보지 않아요. 스스로 옮기지 말고 이 기기의 주인에게 한 번 알려요: " + how;
+}
+
 /** 가변 원천 사본·말 판정만 시도 상태로 옮긴다. 키는 deviceHomeOf에 남긴다. */
 export function stateHomeOf(env: Readonly<Record<string, string | undefined>>, home: string, exists: (path: string) => boolean): string {
   const r = sessionConfigOf(env.NEURON_SESSION_CONFIG);
