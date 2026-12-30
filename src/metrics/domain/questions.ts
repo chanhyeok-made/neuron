@@ -8,7 +8,8 @@ import { PRODUCT } from "../../contracts/neuron-package";
 
 export type QuestionArgs = { days: number; rule?: string };
 export type Question = { id: string; title: string; needsRule?: boolean; columns: readonly string[] };
-export type Answer = { columns: readonly string[]; rows: readonly (readonly (string | number | null)[])[] };
+/** cut은 상한을 넘어 뺀 뒤쪽 줄 수(빼지 않았으면 없다) */
+export type Answer = { columns: readonly string[]; rows: readonly (readonly (string | number | null)[])[]; cut?: number };
 
 const QUESTION_LIST = [
   { id: "by-rule", title: "규칙마다 막은 횟수와 샌 횟수", columns: ["rule", "blocked", "leaked"] },
@@ -73,5 +74,7 @@ export function renderAnswer(q: Question, a: QuestionArgs, ans: Answer): string 
   if (!ans.rows.length) return `${head}\n(아직 없어요)`;
   const cells = [ans.columns.map(String), ...ans.rows.map((r) => r.map((v) => (v === null ? "-" : String(v))))];
   const widths = ans.columns.map((_, i) => Math.max(...cells.map((r) => (r[i] ?? "").length)));
-  return [head, ...cells.map((r) => r.map((v, i) => v.padEnd(widths[i]!)).join("  ").trimEnd())].join("\n");
+  // 뺀 줄이 있으면 표보다 먼저 알린다: 말없이 빼면 보이는 줄을 전부로 읽는다
+  const cut = ans.cut ? [`앞 ${ans.rows.length}줄만 보여요. 뒤 ${ans.cut}줄은 뺐어요(--days를 줄이면 줄 수가 줄어요)`] : [];
+  return [head, ...cut, ...cells.map((r) => r.map((v, i) => v.padEnd(widths[i]!)).join("  ").trimEnd())].join("\n");
 }

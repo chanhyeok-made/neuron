@@ -63,6 +63,13 @@ describe("질문마다 답 짓기", () => {
     });
     expect((await answerOf(r, "context", { days: 7 })).rows).toEqual([["o/r", "0.301.0", 3, 1200, 6, 300]]);
   });
+  it("500줄을 넘으면 앞 500줄만 주고 뺀 줄 수를 표 앞에 알린다. 딱 500줄이면 알리지 않는다", async () => {
+    const answer = (size: number) => answerOf(fakeReader(() => Object.fromEntries(Array.from({ length: size }, (_, i) => [`c${i}`, 1]))), "commands", { days: 7 });
+    const over = await answer(503);
+    expect([over.rows.length, over.cut]).toEqual([500, 3]);
+    expect(renderAnswer(questionOf("commands")!, { days: 7 }, over).split("\n")[1]).toContain("앞 500줄만 보여요. 뒤 3줄은 뺐어요");
+    expect((await answer(500)).cut).toBeUndefined();
+  });
   it("실패한 명령은 끝 코드가 있고 0이 아닌 것만 센다. 속성이 없는 나눔은 빈 칸(null)이다", async () => {
     const r = fakeReader((a): Vals => (a.measure === "total" ? (has(a, "exit") ? { prepare: 1 } : { prepare: 5, "": 2 }) : { prepare: a.measure === "max" ? 900.4 : 120.6, "": null }));
     const rows = (await answerOf(r, "commands", { days: 7 })).rows;

@@ -328,8 +328,9 @@ export const RECIPES: Record<QuestionId, Recipe> = {
   },
 };
 
-/** 질문 하나의 답: 짓고 줄 수를 상한까지 자른다 */
+/** 질문 하나의 답: 짓고 줄 수를 상한까지 자른다. 뺀 줄 수는 cut에 적는다 @intent principle:data.fail-loudly@1 */
 export async function answerOf(r: TrendReader, id: QuestionId, a: QuestionArgs): Promise<Answer> {
   const q = QUESTIONS.find((x) => x.id === id)!;
-  return { columns: q.columns, rows: (await RECIPES[id](r, a)).slice(0, LIMIT) };
+  const rows = await RECIPES[id](r, a);
+  return { columns: q.columns, rows: rows.slice(0, LIMIT), ...(rows.length > LIMIT ? { cut: rows.length - LIMIT } : {}) };
 }
