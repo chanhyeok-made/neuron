@@ -90,8 +90,8 @@ export function payloadIdsOnly(payload: Record<string, unknown>): Record<string,
   return out;
 }
 
-/** 주인 표시 칸(문서 몸): owner는 그 아래(부모 사슬) 항목의 주인 번호, open "add"는 남도 바로 아래에 새 행만 더할 수 있다는 뜻 */
-export const OWNER_MARK = "owner", OPEN_MARK = "open", OPEN_ADD = "add";
+/** 주인 표시 칸(문서 몸): owner는 그 아래(부모 사슬) 항목의 주인 번호, open "add"는 남도 바로 아래에 새 행만 더할 수 있다는 뜻, open "closed"는 항목·원천 요청 길로는 누구도 바로 아래에 새 행을 두지 못한다는 뜻(읽기와 있던 행 고치기는 그대로, 기억 더하기와 승인된 제안은 이 표시를 보지 않는다) */
+export const OWNER_MARK = "owner", OPEN_MARK = "open", OPEN_ADD = "add", OPEN_CLOSED = "closed";
 
 /** 한 쓰기의 주인 자리(서버가 부모 사슬을 걸어 채운다): 있던 자리의 가장 가까운 주인(자기 포함), 쓸 자리의 가장 가까운 주인(부모부터), 쓸 자리 바로 위가 열어 둔 문인가, 주인 표시를 바꾸나 */
 export type OwnerAt = { isNew: boolean; beforeOwner: string | null; afterOwner: string | null; openAdd: boolean; markChanged: boolean };

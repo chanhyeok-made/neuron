@@ -8,7 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX, rowTag } from "../../src/contracts/memory";
 import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } from "../../src/contracts/context";
-import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, OPEN_ADD, OPEN_MARK, OWNER_MARK, type OwnerAt, ownerRefusal, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
+import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, OPEN_ADD, OPEN_CLOSED, OPEN_MARK, OWNER_MARK, type OwnerAt, ownerRefusal, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { type CopyRow, itemCopy } from "./item-copy";
 import { lockItemWrites } from "./item-lock";
@@ -348,6 +348,16 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   /** 책에 쓰기(메모리 길): 책 자리의 가장 가까운 주인(책 자기부터)을 항목 쓰기와 같은 판정으로 본다 */
   const bookOwnerDenied = async (s: Sql, c: Caller, book: string): Promise<string | null> =>
     c.kind === "agent" ? ownerRefusal(c, { isNew: false, beforeOwner: (await ownerUp(s, c.org, book)).owner, afterOwner: null, openAdd: false, markChanged: false }) : null;
+  /**
+   * 닫은 자리 판정(쓰기 전): 바로 위 문서가 새 행을 받지 않으면(open "closed") 거기에 새로 두거나 옮겨 오는 쓰기를 누구에게나 막는다.
+   * 쓰기 잠금을 잡은 거래 안에서 읽고 표시도 같은 잠금 안에서 달린다: 표시가 저장되면 앞서 받은 더하기는 이미 끝났고 뒤의 더하기는 모두 거절된다(뒤늦게 저장되는 행이 없다)
+   * @intent principle:code.same-check@1 principle:data.no-loss@2
+   */
+  const closedDenied = async (s: Sql, org: string, it: { kind: string; body?: unknown; scope?: string | null }, before: Row | undefined): Promise<string | null> => {
+    const up = parentOfRow(it.kind, it.body, it.scope ?? before?.scope_id ?? null);
+    if (up === null || (before && parentOfRow(before.kind, before.body, before.scope_id) === up)) return null;
+    return markOf((await rowAt(s, org, up))?.body, OPEN_MARK) === OPEN_CLOSED ? `문서 ${up}는 새 행을 받지 않아요(닫은 자리)` : null;
+  };
   /** 주인 판정(쓰기 전): 확인표로 든 에이전트만 사슬을 건다(사람·열쇠는 판정이 받으니 읽지 않는다) */
   const ownerDenied = async (s: Sql, c: Caller, it: { kind: string; body?: unknown; scope?: string | null }, before: Row | undefined): Promise<string | null> =>
     c.kind === "agent" ? ownerRefusal(c, await ownerAt(s, c.org, it, before)) : null;
@@ -382,6 +392,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     // 프로젝트 단위 쓰기(주인 표시): 에이전트는 남의 주인 자리에 쓰지 못한다(쓸 수 있나 묻기와 같은 판정)
     const notOwner = refusedAt(c, it.id, await ownerDenied(s, c, { kind: it.kind, body: it.body, scope: it.scope ?? c.scope ?? null }, before));
     if (notOwner) throw new Refused(notOwner);
+    const closed = await closedDenied(s, c.org, { kind: it.kind, body: it.body, scope: it.scope ?? c.scope ?? null }, before);
+    if (closed) throw new Refused(closed);
     const [row] = await s.query<Row>(
       `insert into items(org_id, id, kind, line, body, scope_id) values ($1, $2, $3, $4, $5, $6)
        on conflict (org_id, id) do update set kind = excluded.kind, line = excluded.line, body = excluded.body, scope_id = coalesce(excluded.scope_id, items.scope_id), rev = items.rev + 1, updated_at = now()

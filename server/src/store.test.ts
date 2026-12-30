@@ -195,6 +195,23 @@ it("문 열쇠는 원천 요청 길에서 그 문서와 바로 아래 행만 읽
   expect((await fetch(`${base}/v1/items`, { headers: { authorization: `Bearer ${raw}` } })).status).toBe(403);
 });
 
+it("새 행을 받지 않는 문서(open closed)는 더하기와 옮겨 오기를 누구에게나 막고, 읽기와 있던 행 고치기는 그대로다", async () => {
+  const org = "org-s", c = { org }, BOX = "cbaaaaaaaaaaaaaaaa", R = "cbr1aaaaaaaaaaaaaa", ELSE = "ceaaaaaaaaaaaaaaaa", door = { org, door: BOX };
+  const body = { revision: 1, body: "", fields: [field("종류")] };
+  for (const id of [BOX, ELSE]) await d.putItem(c, { id, kind: "doc", line: "함", body: { ...body, rowKind: "row" } });
+  expect((await d.store(door, { op: "add", ref: BOX, id: R, row: { title: "앞", values: { 종류: "bug" } } })).error).toBeUndefined();
+  expect((await d.store(c, { op: "add", ref: ELSE, id: "cer1aaaaaaaaaaaaaa", row: { title: "딴 곳", values: {} } })).error).toBeUndefined();
+  await d.putItem(c, { id: BOX, kind: "doc", line: "함", body: { ...body, rowKind: "row", open: "closed" } });
+
+  for (const who of [door, c]) expect((await d.store(who, { op: "add", ref: BOX, row: { title: "뒤", values: {} } })).error).toContain("새 행을 받지 않아요");
+  const other = await d.getItem(c, "cer1aaaaaaaaaaaaaa");
+  if (!other.ok) throw new Error("행이 없어요");
+  const { scope: _none, ...moved } = other.item;
+  await expect(d.putItem(c, { ...moved, body: { ...moved.body, doc: BOX } })).rejects.toThrow("새 행을 받지 않아요");
+  expect((await d.store(c, { op: "set", row: R, values: { 종류: "wish" } })).error).toBeUndefined();
+  expect((await d.store(door, { op: "read", ref: BOX })).json).toMatchObject({ children: [R], rows: [{ id: R, title: "앞", values: { 종류: "wish" } }] });
+});
+
 it("가장 느린 질의의 이름표는 조직 조건 뒤 찾는 조건 40자예요(값 없이 자리표만)", () => {
   expect(queryWhat("select id from items where org_id = $1 and body->'row'->>'id' = $2 and kind = any($3::text[])")).toBe("body->'row'->>'id' = $2 and kind = any($");
   expect(queryWhat("select set_config('neuron.org', $1, true)")).toBe("select set_config('neuron.org', $1, true");
