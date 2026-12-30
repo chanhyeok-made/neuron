@@ -22,9 +22,9 @@ describe("제보 모듈", () => {
     expect(s.body).toContain(FEEDBACK_COMMAND);
     expect(s.body).toContain(`svc에 들어온 제보`);
     // neuron 자체의 문제는 neuron 제보함으로(이식한 저장소만, neuron 자신의 함이면 같은 곳이라 싣지 않는다)
-    expect(s.body).toContain("--to dna");
+    expect(s.body).toContain("--to neuron");
     const own = feedbackModule.contribute({ ...base, feedback: { inbox: NEURON_FEEDBACK_INBOX } }, {} as never).setup!.sections![0]!;
-    expect(own.body).not.toContain("--to dna");
+    expect(own.body).not.toContain("--to neuron");
   });
   it("함의 칸을 명세와 견준다: 선택지가 다르면 알리고, 맞으면 조용하다", async () => {
     const { FEEDBACK_SCHEMA } = await import("../../contracts/feedback");

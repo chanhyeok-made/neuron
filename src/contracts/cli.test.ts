@@ -7,7 +7,7 @@ import { CLI_COMMANDS, CLI_FLAGS, NEURON_CLI, runsBare, unknownOptions } from ".
 
 describe("unknownOptions", () => {
   it("명령이 받는 것과 공통(root·config)은 지나간다", () => {
-    expect(unknownOptions("feedback", ["feedback", "제목", "--kind", "bug", "--to", "dna", "--root", "."])).toEqual([]);
+    expect(unknownOptions("feedback", ["feedback", "제목", "--kind", "bug", "--to", "neuron", "--root", "."])).toEqual([]);
     expect(unknownOptions("update", ["update", "--major", "--out", "x"])).toEqual([]);
     expect(unknownOptions("graph", ["graph", "--json"])).toEqual([]);
     expect(unknownOptions("leak", ["leak", "unknown", "--cause", "missing", "--at", "2026-11-10T03:50:51Z"])).toEqual([]);
