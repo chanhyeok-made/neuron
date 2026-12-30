@@ -110,6 +110,7 @@ describe("만든 스크립트", () => {
 
 describe("slot.sh: 무거운 일 문의 손님", () => {
   const HELD = ORG.macDesk!.held;
+  const STEP = ORG.macDesk!.step!;
   const KEY = "ab".repeat(32);
   // 유닉스 소켓 길은 104자까지라 긴 시험 임시 폴더를 쓰지 못한다
   const dir = mkdtempSync("/tmp/slot-");
@@ -123,6 +124,7 @@ describe("slot.sh: 무거운 일 문의 손님", () => {
   writeFileSync(join(dir, "keys", `slot-${userInfo().username}`), `${KEY}\n`);
   const env: NodeJS.ProcessEnv = { ...process.env, NEURON_RUNNER_DESK: dir };
   delete env[HELD];
+  delete env[STEP];
 
   type Ask = { kind: string; who: string; label: string; all?: boolean; run: { id: string; pid: number }; running?: boolean; forMs?: number };
   type Seen = { ask: Ask; auth: string | undefined; path: string | undefined; open: boolean; res: ServerResponse };
@@ -215,6 +217,18 @@ describe("slot.sh: 무거운 일 문의 손님", () => {
   it("이미 칸을 쥔 일 안이면 문에 묻지 않고 바로 돈다", async () => {
     const seen = await desk((s) => line(s, { stop: "물으면 안 돼요" }));
     expect(await run(["--", "perl", "-e", "print getpriority(0, 0)"], { [HELD]: "1", NEURON_RUNNER_NICE: "19" }).done).toMatchObject({ code: 0, out: "19", err: "" }); // 19(Linux의 끝값): 시험이 이미 낮은 우선순위로 돌아도 같다
+    expect(seen).toEqual([]);
+  }, 20_000);
+  it("러너가 감싸개를 주면 문에 직접 묻지 않고 받은 명령을 그 감싸개로 넘기고, 칸을 쥔 안에서는 다시 넘기지 않는다", async () => {
+    const seen = await desk((s) => line(s, { stop: "물으면 안 돼요" }));
+    const step = join(dir, "a step.sh"); // 진짜 감싸개의 길에도 빈칸이 있다
+    writeFileSync(step, `#!/bin/sh\necho "감싸개 $# $1 $2"\nshift\nexport ${HELD}=1\nexec "$@"\n`);
+    chmodSync(step, 0o755);
+    const r = run(["all", "--", slot, "--", "perl", "-e", "print join q( ), $$, getpriority(0, 0), @ARGV; exit 7", "가 나"], { [STEP]: step, NEURON_RUNNER_NICE: "19" });
+    expect(await r.done).toMatchObject({ code: 7, out: `감싸개 7 -- ${slot}\n${r.p.pid} 19 가 나`, err: "" });
+    const none = await run(["--", "echo", "돌면 안 돼요"], { [STEP]: join(dir, "없음") }).done;
+    expect(none).toMatchObject({ code: 75, out: "" });
+    expect(none.err).toContain("감싸개를 못 불렀어요");
     expect(seen).toEqual([]);
   }, 20_000);
   it("옛 이름의 환경 변수도 읽고, 둘 다 있으면 새 이름이 이긴다", async () => {

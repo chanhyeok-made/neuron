@@ -42,7 +42,7 @@ export type OrgGiven = { value: Org; from: string };
 export type OrgDoc = { doc: string };
 
 /** 조직의 Mac에 선 무거운 일 문의 자리(Org.macDesk) */
-export type MacDesk = { dir: string; held: string };
+export type MacDesk = { dir: string; held: string; step?: string };
 export type Org = {
   /** 조직 이름(사람이 읽는 메모, 판정에 쓰지 않는다) */
   name: string;
@@ -100,7 +100,8 @@ export type Org = {
   standIn?: string;
   /**
    * 조직의 Mac에 선 무거운 일 문: 세션·러너·slot.sh가 한 줄에 서서 함께 도는 무거운 일의 수를 문이 정한다(손님은 setup/modules/runner의 slot.sh).
-   * dir는 문의 폴더(그 안의 run/desk.sock에 잇고 keys/slot-<macOS 계정>의 열쇠로 묻는다), held는 이미 칸을 쥔 일 안이라는 환경 변수 이름. 문이 없는 조직은 칸째 뺀다
+   * dir는 문의 폴더(그 안의 run/desk.sock에 잇고 keys/slot-<macOS 계정>의 열쇠로 묻는다), held는 이미 칸을 쥔 일 안이라는 환경 변수 이름. 문이 없는 조직은 칸째 뺀다.
+   * step(비울 수 있다)은 러너가 칸 받는 감싸개의 절대 경로를 주는 환경 변수 이름: 러너 계정에는 slot 열쇠가 없어, 그 값이 있으면 slot.sh가 문에 직접 묻지 않고 `<감싸개> -- <명령>`으로 넘긴다
    */
   macDesk?: MacDesk;
   /**
@@ -186,7 +187,8 @@ export function orgProblems(x: unknown): string[] {
   if (isObj(ph) && "url" in ph) out.push("phone.url은 걷은 칸이에요: 전화망 주소는 조직 값에 두지 않고 전화기를 쓰는 실행 곳의 설정(전화 구현의 주소 환경 변수)에서 받아요. 조직 값에서 그 칸을 빼요");
   // 두 값은 만든 셸 스크립트에 그대로 실린다: 셸이 다르게 읽을 글자를 받지 않는다
   const md = x.macDesk;
-  need("macDesk", md === undefined || isObj(md) && isText(md.dir) && /^\/[\w .\/-]+$/.test(md.dir) && isText(md.held) && /^[A-Z][A-Z0-9_]*$/.test(md.held));
+  need("macDesk", md === undefined || isObj(md) && isText(md.dir) && /^\/[\w .\/-]+$/.test(md.dir) && isText(md.held) && /^[A-Z][A-Z0-9_]*$/.test(md.held)
+    && (md.step === undefined || isText(md.step) && /^[A-Z][A-Z0-9_]*$/.test(md.step) && md.step !== md.held));
   need("standIn", x.standIn === undefined || isText(x.standIn) && compiles(x.standIn));
   const sink = (t: unknown) => t === undefined || isObj(t) && isText(t.host) && /^https?:\/\//.test(t.host) && isText(t.key);
   need("metrics", sink(x.metrics));

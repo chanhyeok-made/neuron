@@ -40,20 +40,27 @@ const HEAD = `# ${PRODUCT}이 만든다` + NEURON_STAMP + ". 고치지 말고 " 
 const DESK_PERL = String.raw`
   use strict; use warnings;
   use Errno; use IO::Socket::UNIX; use JSON::PP; use POSIX (); use Time::HiRes qw(time sleep);
-  my ($desk, $heldName, $label, $mode) = splice @ARGV, 0, 4;
+  my ($desk, $heldName, $stepName, $label, $mode) = splice @ARGV, 0, 5;
   sub say_ { print STDERR "무거운 일 문: $_[0]\n" }
   sub stop_ { say_("$_[0]. 명령을 시작하지 않았어요"); exit NOT_RUN }
   # 받은 명령과 그 아래(xcodebuild가 여는 swift-frontend 여럿)를 낮은 우선순위로 돌린다: 칸은 같이 도는 명령 수만 막고
   # 명령 하나가 여는 병렬 컴파일은 막지 못해, 바쁠 때 세션 몫을 눌렀다(2026-12-24 14Z, 대화 3655d310675ae7fa5a3a). 한가할 때는 그대로 빠르다
   my $nice = $ENV{NEURON_RUNNER_NICE} // $ENV{DNA_RUNNER_NICE} // NICE;
   stop_("NEURON_RUNNER_NICE가 0~20의 정수가 아니에요: $nice") unless $nice =~ /^([0-9]|1[0-9]|20)$/;
+  sub nice_ { setpriority(0, 0, $nice) or stop_("우선순위를 낮추지 못했어요: $!") if $nice > getpriority(0, 0) }
   sub run_ {
-    setpriority(0, 0, $nice) or stop_("우선순위를 낮추지 못했어요: $!") if $nice > getpriority(0, 0);
+    nice_();
     $ENV{$heldName} = 1; # 안에서 또 부른 slot.sh가 제 칸을 기다리지 않게
     { no warnings; exec @ARGV } print STDERR "$ARGV[0]: $!\n"; exit 127;
   }
   # 이미 칸을 쥔 일(러너 잡의 시작 훅, 칸을 받은 명령) 안이면 묻지 않는다
   run_() if $ENV{$heldName};
+  # 러너가 칸 받는 감싸개를 주면 거기로 넘긴다: 러너 계정에는 slot 열쇠가 없다. 칸을 쥐었다는 표시는 칸을 받은 감싸개가 단다.
+  # 이 스크립트가 아니라 받은 명령을 바로 넘겨, 문의 기록에 그 명령의 이름이 남는다
+  if (my $step = $stepName && $ENV{$stepName}) {
+    nice_();
+    { no warnings; exec { $step } $step, "--", @ARGV } stop_("칸 받는 감싸개를 못 불렀어요: $step: $!");
+  }
 
   my $who = getpwuid($<) // stop_("계정 이름을 몰라요(uid $<)");
   my $lost = $ENV{NEURON_RUNNER_DESK_LOST} // $ENV{DNA_RUNNER_DESK_LOST} // LOST; # 시험만 줄인다
@@ -164,7 +171,7 @@ ${HEAD}
 # 무거운 명령(xcodebuild·시험)을 이 Mac의 무거운 일 문 하나에 줄 세워 돌린다. 몇 개가 함께 도는지는 문이 정한다: 여기서 따로 세지 않는다(문 하나로 모으기, 2026-12-26).
 # 쓰기: ${SLOT_FILE} [one|all] -- 명령...   one(기본)은 보통 무게, all은 이 Mac을 혼자 쓴다고 문에 알린다(무게는 문이 정한다)
 # 칸을 받으면 명령을 낮은 우선순위(nice ${NICE}, NEURON_RUNNER_NICE로 바꿈)로 돌리고, 명령이 끝나거나 죽으면 칸이 풀린다.
-# ${desk.held}이 있으면 이미 칸을 쥔 일 안이라 묻지 않고 바로 돌린다. 문에 ${LOST_SECONDS / 60}분 못 닿으면 돌리지 않고 까닭을 남기며 ${NOT_RUN}로 끝난다
+# ${desk.held}이 있으면 이미 칸을 쥔 일 안이라 묻지 않고 바로 돌린다.${desk.step ? ` ${desk.step}(러너가 주는 감싸개의 경로)이 있으면 그 감싸개로 칸을 받는다(all도 보통 무게).` : ""} 문에 ${LOST_SECONDS / 60}분 못 닿으면 돌리지 않고 까닭을 남기며 ${NOT_RUN}로 끝난다
 mode=one
 if [ "$1" = one ] || [ "$1" = all ]; then mode=$1; shift; fi
 [ "$1" = -- ] && shift
@@ -172,7 +179,7 @@ if [ "$1" = one ] || [ "$1" = all ]; then mode=$1; shift; fi
 # CI의 git은 Xcode git 기본값(credential.helper osxkeychain)을 읽지 않는다: 서비스 러너는 로그인 키체인에 닿지 못해 Mac에 창을 띄운다
 export GIT_CONFIG_NOSYSTEM=1
 label=$(printf '%s' "${project}:$(basename -- "\${1%% *}")" | LC_ALL=C tr -c 'A-Za-z0-9._:@-' - | cut -c1-64)
-exec perl -e '${DESK_PERL}' "\${NEURON_RUNNER_DESK:-\${DNA_RUNNER_DESK:-${desk.dir}}}" ${desk.held} "$label" "$mode" "$@"
+exec perl -e '${DESK_PERL}' "\${NEURON_RUNNER_DESK:-\${DNA_RUNNER_DESK:-${desk.dir}}}" ${desk.held} "${desk.step ?? ""}" "$label" "$mode" "$@"
 `;
 
 const cacheScript = (ns: string, days: number) => `#!/bin/sh

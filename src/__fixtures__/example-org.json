@@ -23,7 +23,7 @@
     }
   },
   "standIn": "mbd_[A-Za-z0-9_-]+",
-  "macDesk": { "dir": "/Library/Application Support/example-desk", "held": "EXAMPLE_HEAVY_HELD" },
+  "macDesk": { "dir": "/Library/Application Support/example-desk", "held": "EXAMPLE_HEAVY_HELD", "step": "EXAMPLE_HEAVY_STEP" },
   "neuron": { "url": "https://neuron.example.test", "aud": "neuron-example", "org": "example" },
   "metrics": { "host": "https://metrics.example.test", "key": "trc_ing_example" },
   "home": {
