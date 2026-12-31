@@ -9,9 +9,9 @@ import { ikieKeyView } from "../../source/adapters/ikie-key";
 import type { Can } from "../../contracts/source";
 import { IKIE_KEY_BODIES, IKIE_KEY_FIX, ikieAdmin, ikieKeyShapeOf, ikieMintGaps, type IkieApi, type IssuerAccess, type KeyMint } from "./ikie-setup";
 
-const dna: NeuronPlaces = { proposals: "dna-cal", proposalsPart: false, inbox: "dna-inbox", projects: "dna-projects" };
+const dna: NeuronPlaces = { proposals: "dna-cal", proposalsPart: false, projects: "dna-projects" };
 const W = { items: "write", docs: "write", propose: "write" };
-const master: IssuerAccess = { all: W, picked: [{ id: "work", ...W }], docs: [{ id: "dna-inbox", access: "write" }, { id: "dna-projects", access: "write" }], makeSpace: W, makeKeys: true };
+const master: IssuerAccess = { all: W, picked: [{ id: "work", ...W }], docs: [{ id: "dna-projects", access: "write" }], makeSpace: W, makeKeys: true };
 
 describe("ikie 키 요청 몸", () => {
   it("설정 키 몸은 그 키로 만들 프로젝트 키를 품는다(빠진 권한이 없다)", () => {
@@ -99,7 +99,7 @@ describe("ikieAdmin(SourceAdmin)", () => {
 });
 
 describe("dna 키 주문은 원천 종류를 모른다", () => {
-  it("프로젝트 키 주문의 자리는 dna 말(작업 캘린더·제안함·제보함·목록)", () => {
-    expect(repoKeyWants("work", dna).map((w) => w.name)).toEqual(["작업 캘린더", "제안함", "제보함", "프로젝트 목록"]);
+  it("프로젝트 키 주문의 자리는 dna 말(작업 캘린더·제안함·목록)", () => {
+    expect(repoKeyWants("work", dna).map((w) => w.name)).toEqual(["작업 캘린더", "제안함", "프로젝트 목록"]);
   });
 });

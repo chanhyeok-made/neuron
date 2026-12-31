@@ -1,9 +1,8 @@
 /**
- * 원천 부분마다 스키마(순수): 의도(규칙·스펙·맥락·안내)·메모리·제보의 칸 정의를 원천 계약(FieldDef) 하나로 모은다.
- * 칸의 정본은 그대로 각 계약(intent/rows, contracts/memory, contracts/feedback, contracts/fields)이고, 여기는 부분 → 칸으로 잇기만 한다
+ * 원천 부분마다 스키마(순수): 의도(규칙·스펙·맥락·안내)·메모리의 칸 정의를 원천 계약(FieldDef) 하나로 모은다.
+ * 칸의 정본은 그대로 각 계약(intent/rows, contracts/memory, contracts/fields)이고, 여기는 부분 → 칸으로 잇기만 한다
  * @intent rule:neuron.source-copy@1 principle:code.one-implementation@1
  */
-import { FEEDBACK_SCHEMA } from "../../contracts/feedback";
 import { PROJECT_LIST_FIELDS } from "../../contracts/project";
 import { COMMON_FIELDS } from "../../contracts/fields";
 import { MEMORY_SCHEMA } from "../../contracts/memory";
@@ -60,7 +59,6 @@ const intentFields = (part: PartId): readonly FieldDef[] => INTENT_SCHEMA.map((f
 
 const common: readonly FieldDef[] = COMMON_FIELDS.map((f) => ({ name: f.name, type: f.type }));
 const memoryFields: readonly FieldDef[] = MEMORY_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.options ? { options: f.options } : {}), ...(f.self ? { to: "self" as const } : {}), ...(f.later ? { optional: true as const, seed: true as const } : {}) }));
-const feedbackFields: readonly FieldDef[] = FEEDBACK_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.required ? { required: true } : {}), ...(f.options ? { options: f.options } : {}) }));
 
 /** 의도 층의 행 종류: 행이 의도다. 맥락 층(context)만 의도 항목이 아닌 일반 행으로 둔다(부분 세우기와 들이기 syncParts가 같이 쓴다) */
 export const intentRowsOf = (layer: string | undefined): "row" | "intent" => (layer === "context" ? "row" : "intent");
@@ -70,7 +68,7 @@ const intentPart = (part: PartId): PartSchema => ({ part, fields: [...intentFiel
  */
 export const FOREIGN_INTENT_SCHEMA: PartSchema = { part: "rules", fields: intentFields("rules").map(({ options: _o, to: _t, ...f }) => f), rows: "intent" };
 
-/** 부분 → 스키마. 메모리·제보 스키마에는 공통 칸이 이미 들어 있고, 허락은 규칙·종류 칸만(까닭은 행 제목) */
+/** 부분 → 스키마. 메모리 스키마에는 공통 칸이 이미 들어 있고, 허락은 규칙·종류 칸만(까닭은 행 제목) */
 export const PART_SCHEMAS: Readonly<Record<PartId, PartSchema>> = {
   rules: intentPart("rules"),
   principles: intentPart("principles"),
@@ -79,7 +77,6 @@ export const PART_SCHEMAS: Readonly<Record<PartId, PartSchema>> = {
   guide: intentPart("guide"),
   memory: { part: "memory", fields: memoryFields, rows: "memory" },
   worklog: { part: "worklog", fields: WORKLOG_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.required ? { required: true } : {}), ...(f.options ? { options: f.options } : {}) })), rows: "row" },
-  feedback: { part: "feedback", fields: feedbackFields, rows: "row" },
   permissions: { part: "permissions", fields: PERMISSION_SCHEMA.map((f) => ({ name: f.name, type: f.type, required: true, ...("options" in f ? { options: f.options } : {}) })), rows: "permission" },
   vault: { part: "vault", fields: common, rows: "row" },
   changelog: { part: "changelog", fields: [...CHANGE_SCHEMA.map((f) => ({ name: f.name, type: f.type, ...(f.required ? { required: true } : {}), ...(f.options ? { options: f.options } : {}) })), ...common], rows: "change" },

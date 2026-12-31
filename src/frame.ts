@@ -37,7 +37,7 @@ export type { AgentId, DocSourceConfig, NeuronConfig, NeuronConfig as DnaConfig 
 export * as intent from "./intent";
 
 // ── 원천 자리: 원천 종류 계약(docs/source-adapter.md), 틀이 함께 내는 종류, 원천 구현의 받침
-// core·tools 꾸러미 몫의 문(그 꾸러미에 드는 구현은 이쪽으로 닿는다): 조직 값·제품 표 모양(core), 원천 계약·HTTP 받침·제보 받는 함(tools)
+// core·tools 꾸러미 몫의 문(그 꾸러미에 드는 구현은 이쪽으로 닿는다): 조직 값·제품 표 모양(core), 원천 계약·HTTP 받침(tools)
 export type * from "./contracts/frame";
 export * from "./source/frame";
 export type { DocSource, Proposals, SourceKeyInfo } from "./setup/ports";

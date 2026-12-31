@@ -1,6 +1,6 @@
 /** 사람이 부르는 원천 명령의 키: 환경 변수, 없고 클라우드 세션이면 키 없이(네트워크 시크릿이 붙인다) */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deviceKeyFileOf, deviceKeyInto, selftestProbesOf, feedbackInboxFor, noKeySay, sourceAdminFor, portsFor, proposalsFor, proxiedHint, sourceDocsFor, sourceKeyOf, unreadFixSay } from "./app";
+import { deviceKeyFileOf, deviceKeyInto, selftestProbesOf, noKeySay, sourceAdminFor, portsFor, proposalsFor, proxiedHint, sourceDocsFor, sourceKeyOf, unreadFixSay } from "./app";
 import { assembly } from "./assembly";
 
 const S = { origin: "https://docs.example", docPath: "/docs/{id}", header: "x-doc-key", keyEnv: "DOCS_KEY" };
@@ -12,7 +12,6 @@ describe("sourceKeyOf", () => {
     expect(sourceKeyOf(S, { DOCS_KEY: "k", CLAUDE_CODE_REMOTE: "true" })).toBe("k");
     expect(sourceKeyOf(S, { CLAUDE_CODE_REMOTE: "true" })).toBe("");
     expect(sourceKeyOf(S, {})).toBeUndefined();
-    expect(feedbackInboxFor(S, {})).toBeNull();
     expect(proposalsFor(S, {})).toBeNull();
     expect(sourceDocsFor(S, {})).toBeNull();
   });
@@ -22,9 +21,10 @@ describe("sourceKeyOf", () => {
     vi.stubGlobal("fetch", async (_u: string, init: { headers: Record<string, string> }) => { seen.push(init.headers); return new Response(JSON.stringify({ body: "", revision: 1, children: [] })); });
     const env = { CLAUDE_CODE_REMOTE: "true" };
     await sourceDocsFor(S, env)!.read("d");
-    await feedbackInboxFor(S, env)!.setValues!("r", { 상태: "고침" });
+    await proposalsFor(S, env)!.close!("r", "받음");
     expect(seen[0]).toEqual({});
-    expect(seen[1]).toEqual({ "content-type": "application/json" });
+    expect(seen.length).toBeGreaterThan(1);
+    for (const h of seen) expect(Object.keys(h).filter((k) => k !== "content-type")).toEqual([]);
   });
 
   it("막히면 키 없이 보냈을 때만 네트워크 시크릿을 보라고 하고, 어느 쪽이든 우회하지 말라고 한다", () => {

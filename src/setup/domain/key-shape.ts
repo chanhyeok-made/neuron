@@ -2,8 +2,8 @@
  * 저장소 키의 모양(한 곳, 원천 종류를 모른다): 이식한 저장소의 원천 키가 무엇을 할 수 있어야 하고 무엇은 없어야 하나를 neuron 부분 이름과 권한(KeyWant)으로.
  * 프로젝트 키는 이 권한(repoKeyOrder)으로 만들고(사람이 앱에서, 또는 init이 설정 키로), check가 실제 키를 같은 권한과 견준다(keyShapeGaps).
  * 원천의 권한 모양(캘린더·공간·문서 권한, 설정 키 안에 드나)은 원천 어댑터만 안다(SourceAdmin.standing의 mint, KeyBodies): 2026-11-18 설계 9611e4f1 4차례에 domain에서 옮겼다.
- * 모양: 제품 공간 쓰기, 작업 캘린더 쓰기, 제안함 넣기, neuron 제보함 넣기, 프로젝트 목록 읽기. 그 밖의 쓰기는 없고, neuron 몫 자리·neuron 공간을 바라는 것보다 넓게 읽지 않는다.
- * neuron 자신(제품 공간이 DNA인 저장소)은 DNA가 제 공간이라 제안함 읽기·넣기·제보함 넣기·목록 읽기를 따로 갖지 않는다.
+ * 모양: 제품 공간 쓰기, 작업 캘린더 쓰기, 제안함 넣기, 프로젝트 목록 읽기. 그 밖의 쓰기는 없고, neuron 몫 자리·neuron 공간을 바라는 것보다 넓게 읽지 않는다.
+ * neuron 자신(제품 공간이 DNA인 저장소)은 DNA가 제 공간이라 제안함 읽기·넣기·목록 읽기를 따로 갖지 않는다.
  * 2026-11-09: 프로젝트 목록 읽기를 모양에 더함(세션이 프로젝트 id로 서려면 목록을 읽어야 하는데, 키마다 사람이 손으로 더했다)
  * @intent rule:neuron.one-click@1 principle:code.same-check@1 rule:neuron.abstract-first@1
  * 2026-11-06: 한 소비 저장소의 세션 환경이 neuron 저장소 키를 붙였는데 키의 뜻이 어디에도 드러나지 않아 check가 원천 문서를 탓했다("키마다의 의도가 잘 드러나지 않아")
@@ -13,12 +13,12 @@ import type { Can, Grant, KeyGrants, KeyOrder, KeyView, KeyWant } from "./source
 export type { KeyWant } from "./source-schema";
 
 /**
- * neuron 몫의 자리: 제안함(넣기), neuron 제보함(넣기), 프로젝트 목록(읽기).
+ * neuron 몫의 자리: 제안함(넣기), 프로젝트 목록(읽기).
  * proposalsPart는 제안함이 집의 부분(문서 하나)인가: 그러면 키 권한도 문서 하나에 건다. 아니면 원천 고유의 자리(키 권한은 그 자리 전체).
  * 어느 쪽인지는 제안함 표(domain/source-config PROPOSAL_BOXES)의 종류마다 줄만 가른다
  */
-export type NeuronPlaces = { proposals: string; proposalsPart: boolean; inbox: string; projects: string;
-  /** 넣기 자리(제안함·제보함)가 원천 키 밖(정본 neuron)에만 있다: 키 모양이 그 넣기를 바라지 않는다(조직 값 home.addsInStore) */ addsOffKey?: true;
+export type NeuronPlaces = { proposals: string; proposalsPart: boolean; projects: string;
+  /** 넣기 자리(제안함)가 원천 키 밖(정본 neuron)에만 있다: 키 모양이 그 넣기를 바라지 않는다(조직 값 home.addsInStore) */ addsOffKey?: true;
   /** 전역 문서(메타·전역 원칙)의 id: 모든 프로젝트 키가 문서 하나씩 읽는다 */ globals?: readonly string[];
   /** 조직 규칙 원천(조직 값 home.rules)의 id: 모든 프로젝트 키가 문서 하나씩 읽는다. 전역 문서와 이름을 갈라 키 요청을 받는 쪽이 층을 헷갈리지 않는다 */ orgRules?: readonly string[];
   /** 전역 문서가 놓인 neuron 공간: 그 공간 읽기도 전역 문서 읽기를 채운다(옛 키가 공간째 읽는다) */ space?: string };
@@ -27,7 +27,7 @@ export type KeyExpect = { space: string; work?: string; places: NeuronPlaces; ow
 
 /**
  * 저장소 키가 제품 공간 밖에서 바라는 것(순수, 한 곳, 원천 종류를 모른다): 작업 캘린더 쓰기(할 일 줄을 쓰는 프로젝트만, 모든 자리 쓰기로도 채워진다),
- * 제안함 넣기(집의 부분이면 문서 하나에), 제보함 넣기(쓰기로 넣어도 넘치지 않는다), 프로젝트 목록 읽기. 제보함·목록은 자리 전체가 아니라 문서 하나다.
+ * 제안함 넣기(집의 부분이면 문서 하나에), 프로젝트 목록 읽기. 목록은 자리 전체가 아니라 문서 하나다.
  * 키를 만들 때(init mintRepoKey, 키 요청 몸)와 check가 키를 견줄 때(keyWants)가 같이 쓴다. "작업 캘린더"는 선언 칸(worklog.calendar)의 이름이라 그대로 둔다
  * @intent rule:neuron.one-click@1 principle:code.same-check@1
  */
@@ -38,10 +38,9 @@ export function repoKeyWants(work: string | undefined, places: NeuronPlaces): Ke
     // 이식한 저장소 키가 남의 제안을 고치거나 끝낼 수 있다(조정 전화 대화 46bb7a577d098631af8f 차례 31). 캘린더 갈래도 넣기만이다: 읽기를 바라면 그 캘린더에 붙은 neuron 문서를
     // 모든 프로젝트 키가 읽었다(2026-11-22 조정이 좁히기로 정함, 전화 대화 962b7670eada60672068 차례 12. 원천이 읽기 없는 넣기를 받는 것은 대화 0009e029d4797d98a79a 차례 2)
     // 넣기 자리가 정본(neuron)에만 있으면(조직 값 home.addsInStore) 원천 키에 바라지 않는다: 0.626.0이 제안함을 정본 부분으로 옮긴 뒤 원천에 없는 그 자리 넣기를 바라
-    // 아무도 키를 다시 받지 못했다(제보함의 원천 사본도 허락 계정이 줄 수 없다, 전화 대화 d2e919ba70f25d0fa841 차례 4)
+    // 아무도 키를 다시 받지 못했다(전화 대화 d2e919ba70f25d0fa841 차례 4)
     ...(places.addsOffKey ? [] : [
       places.proposalsPart ? ({ ref: places.proposals, name: "제안함", can: ["add"], doc: true } as const) : ({ ref: places.proposals, name: "제안함", can: ["add"] } as const),
-      { ref: places.inbox, name: "제보함", can: ["add"], may: ["write"], doc: true } as const,
     ]),
     { ref: places.projects, name: "프로젝트 목록", can: ["read"], doc: true },
     // 전역 문서는 문서 하나씩 읽는다: neuron 공간 읽기를 닫으면(0.424.0) 공간에 놓인 이 문서들도 닫혀, 좁힌 키의 prepare가 메타·전역 원칙을 404로 못 읽고 옛 사본에 기댔다
@@ -101,14 +100,14 @@ export function keySpaceOf(k: KeyView): string | undefined {
 }
 
 /**
- * 저장소 키가 가져야 할 권한(순수, neuron 부분에서): 제품 공간 쓰기, 작업 캘린더 쓰기(모든 자리 쓰기로도), owner가 아니면 제안함 넣기, 제보함 넣기, 프로젝트 목록 읽기.
- * owner(neuron 자신)는 제안함이 제 것이라 쓰기도 넘치지 않는다. 제보함은 쓰기로 넣어도 넘치지 않는다(넣기를 품는다)
+ * 저장소 키가 가져야 할 권한(순수, neuron 부분에서): 제품 공간 쓰기, 작업 캘린더 쓰기(모든 자리 쓰기로도), owner가 아니면 제안함 넣기, 프로젝트 목록 읽기.
+ * owner(neuron 자신)는 제안함이 제 것이라 쓰기도 넘치지 않는다
  * @intent rule:neuron.one-click@1 rule:neuron.abstract-first@1
  */
 export function keyWants(e: KeyExpect): KeyWant[] {
   const space = spaceWant(e.space);
   const all = repoKeyWants(e.work, e.places);
-  // owner(neuron 자신)는 제안함이 제 것이라 쓰기도 넘치지 않고, 제보함·목록을 따로 바라지 않는다
+  // owner(neuron 자신)는 제안함이 제 것이라 쓰기도 넘치지 않고, 목록을 따로 바라지 않는다
   return e.owner ? [space, ...all.filter((w) => w.ref === e.work), { ref: e.places.proposals, name: "제안함", can: [], may: ["write"], ...(e.places.proposalsPart ? { doc: true as const } : {}) }] : [space, ...all];
 }
 
@@ -130,7 +129,7 @@ export function keyShapeGaps(wants: readonly KeyWant[], k: KeyView, shut: readon
   const label = (w: KeyWant) => `${w.name}(${k.grants.find((g) => g.ref === w.ref)?.name ?? w.ref})`;
   const lacks = (w: KeyWant) => w.can.filter((c) => !k.grants.some((g) => covers(w, g) && meets(g, c, w)));
   const missing = wants.flatMap((w) => lacks(w).map((c) => `${label(w)} ${CAN_SAY[c]}`));
-  // 빠진 바람의 이름(겹침 없이, 제안함·제보함 같은 neuron 몫 자리의 뜻): 검사 문이 새 판이 바꾼 바람(gate STRICTER의 key:<이름>:)을 유예하는 데 쓴다.
+  // 빠진 바람의 이름(겹침 없이, 제안함 같은 neuron 몫 자리의 뜻): 검사 문이 새 판이 바꾼 바람(gate STRICTER의 key:<이름>:)을 유예하는 데 쓴다.
   // id가 아니라 이름인 것은 자리 id가 조직 값이라 틀(검사 문)에 적을 수 없어서다
   const missingAt = [...new Set(wants.filter((w) => lacks(w).length).map((w) => w.name))];
   const writable = new Set(wants.filter((w) => w.can.includes("write") || w.may?.includes("write")).map((w) => w.ref));

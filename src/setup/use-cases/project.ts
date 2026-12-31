@@ -131,7 +131,7 @@ export async function trackedCodeRoots(shell: Shell): Promise<string[]> {
 }
 
 /**
- * 선언 없는 자리의 선언(순수): 프로젝트 목록의 행 하나와 원천 읽는 곳만으로 프로젝트 층을 세운다. 부분(의도 문서·메모리·제보함·허락)은 withSourceProject가 프로젝트 DB에서 채운다.
+ * 선언 없는 자리의 선언(순수): 프로젝트 목록의 행 하나와 원천 읽는 곳만으로 프로젝트 층을 세운다. 부분(의도 문서·메모리·허락)은 withSourceProject가 프로젝트 DB에서 채운다.
  * 코드 뿌리(roots)는 저장소에서 읽은 것을 받는다(trackedCodeRoots). CI·derive는 없다: 저장소에 맞는 사실이라 선언이 있는 자리에서만 말한다. 검사 바닥만은 저장소의 floor.json(floor)이 있으면 싣는다
  * 재기는 init이 쓰는 선언과 같게 조직 값에 보낼 곳(metrics)이 있으면 켠다: 끄면 이 자리의 시작 훅·세우기가 재기에 하나도 닿지 않아
  * 자리 넘기기(걸음 4·8)의 수를 못 잰다(2026-12-11 저장소 없는 자리 13곳이 11-01부터 session.started 0, 대화 63f5be317c5ed412f6fe 차례 151)

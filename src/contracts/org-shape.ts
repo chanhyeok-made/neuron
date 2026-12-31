@@ -105,7 +105,7 @@ export type Org = {
    */
   macDesk?: MacDesk;
   /**
-   * neuron 집(neuron이 주인인 원천 문서): 메타, 전역 원칙, 제안함(집의 부분 하나, 원천 종류가 자기 모양으로 둘 수도 있다), neuron 공간(키의 제안 쓰기를 보는 자리), neuron 제보함, 제품 표, 프로젝트 목록.
+   * neuron 집(neuron이 주인인 원천 문서): 메타, 전역 원칙, 제안함(집의 부분 하나, 원천 종류가 자기 모양으로 둘 수도 있다), neuron 공간(키의 제안 쓰기를 보는 자리), 제품 표, 프로젝트 목록.
    * source는 집이 선 원천의 선언(이식한 저장소 선언의 intent.source와 같은 모양, 종류마다의 해석기가 읽는다): 새 프로젝트와 `dna home new`가 이 원천에 서고,
    * 선언이 원천을 적지 않은 자리도 이 원천을 읽는다. 비우면 기본 원천의 지금 값이다(설계 9611e4f1 6차례 c)
    */
@@ -122,12 +122,11 @@ export type Org = {
     proposals: string;
     source?: Readonly<Record<string, unknown>>;
     /**
-     * 넣기 자리(제안함·제보함)가 선언의 원천이 아니라 정본(neuron)에만 있다: 원천 키 모양과 키 요청 몸이 그 넣기를 바라지 않는다.
+     * 넣기 자리(제안함)가 선언의 원천이 아니라 정본(neuron)에만 있다: 원천 키 모양과 키 요청 몸이 그 넣기를 바라지 않는다.
      * 그 원천엔 그 자리가 없거나 허락 계정이 줄 수 없어, 바라면 아무도 키를 다시 받지 못한다
      */
     addsInStore?: true;
     space: string;
-    feedback: string;
     products: string;
     projects: string;
   };
@@ -206,7 +205,7 @@ export function orgProblems(x: unknown): string[] {
       }
     }
   }
-  need("home", isObj(h) && (h.owner === undefined || isText(h.owner)) && doc(h.meta) && Array.isArray(h.principles) && h.principles.every((g) => doc(g) && isText((g as { topic?: unknown }).topic)) && isText(h.proposals) && (h.source === undefined || isObj(h.source)) && (h.addsInStore === undefined || h.addsInStore === true) && isText(h.space) && isText(h.feedback) && isText(h.products) && isText(h.projects));
+  need("home", isObj(h) && (h.owner === undefined || isText(h.owner)) && doc(h.meta) && Array.isArray(h.principles) && h.principles.every((g) => doc(g) && isText((g as { topic?: unknown }).topic)) && isText(h.proposals) && (h.source === undefined || isObj(h.source)) && (h.addsInStore === undefined || h.addsInStore === true) && isText(h.space) && isText(h.products) && isText(h.projects));
   return out;
 }
 

@@ -8,8 +8,8 @@ import { PLACE_DIR } from "../../contracts/place";
 
 export const AGENT_FILE = `${PLACE_DIR}/agent.mjs`;
 /** 에이전트가 부르는 명령(모양 그대로 지시 글에 실린다) */
-export const AGENT_MODES = ["show", "leak", "review", "boot", "key", "use", "request"] as const;
-/** 훅이 부르는 명령. guard는 예전 훅 표가 턴 끝에 부르는 이름이라 남긴다(아무것도 하지 않는다, @until 2027-01-31 guard 이름 걷기) */
+export const AGENT_MODES = ["show", "leak", "review", "boot", "key", "use"] as const;
+/** 훅이 부르는 명령. guard(턴 끝)와 inbox(받은 작업 요청, 세션 시작)는 예전 훅 표가 부르는 이름이라 남긴다(아무것도 하지 않는다, @until 2027-01-31 guard·inbox 이름 걷기) */
 export const HOOK_MODES = ["start", "tool", "stop", "loaded", "edit", "guard", "paths", "place", "end", "inbox", "owned", "said", "learn"] as const;
 /** 훅 모드가 붙는 때(contracts/harness MOMENTS): 하네스 입력을 사실로 읽을 때 쓴다. owned는 세션 프로젝트 문(세션 시작의 작업 기록 안내를 감싼다) */
 export const MODE_MOMENTS = { start: "session-start", tool: "after-tool", stop: "stop", loaded: "instructions-loaded", edit: "after-edit", guard: "stop", paths: "stop", place: "before-edit", end: "stop", inbox: "session-start", owned: "session-start", said: "stop", learn: "stop" } as const satisfies Record<(typeof HOOK_MODES)[number], string>;
@@ -17,8 +17,6 @@ export const MODE_MOMENTS = { start: "session-start", tool: "after-tool", stop: 
 export const CROSS_PLACE_MODES: readonly (typeof HOOK_MODES)[number][] = ["start", "place", "end"];
 /** 세션의 프로젝트를 이 입구의 자리 프로젝트로 정하는 명령(rule:neuron.session-project, 명시 주입자) */
 export const USE_COMMAND = `node ${AGENT_FILE} use`;
-/** 남의 자리 주인 받은함에 작업 요청을 넣는 명령(그 자리의 입구로 부른다) */
-export const REQUEST_COMMAND = `node <자리>/${AGENT_FILE} request "<제목>" --what "<무엇>" --why "<왜>" --done "<끝난 기준>" --link <이 일의 주소>`;
 /** 세션 상태(세션의 프로젝트)를 두는 기기 임시 폴더 이름 */
 /** 환경이 세션 프로젝트를 선언하는 환경 변수(주입자 env) */
 export const PROJECT_ENV = "NEURON_PROJECT";

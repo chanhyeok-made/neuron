@@ -30,7 +30,7 @@ export function ikieKeyNeeded(): boolean {
 }
 /**
  * 키 없이 도는 세션: 세션 환경의 네트워크 시크릿(프록시)이 원천 머리글을 붙이나. 선언의 읽는 길(conf.docPath)로 문서 하나를 머리글 없이 읽어 401·403이면 붙지 않은 것이다.
- * 꾸러미(apply·check·제보)가 그 길과 머리글(conf.header)로 읽어서다. 닿지 못하면 모른다(null)
+ * 꾸러미(apply·check)가 그 길과 머리글(conf.header)로 읽어서다. 닿지 못하면 모른다(null)
  */
 export async function ikieUnkeyedSay(at: WireAt, ref: string, waitMs: number): Promise<{ missing: string; fix: string } | null> {
   const docPath = typeof at.conf.docPath === "string" ? at.conf.docPath : "", header = typeof at.conf.header === "string" ? at.conf.header : "";

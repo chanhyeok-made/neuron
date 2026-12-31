@@ -75,7 +75,7 @@ describe("입구 스크립트는 원천 길을 실어 쓴다", () => {
   it("agent.mjs: ikie 길이 없다", () => {
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source, docs: [] } } as never, {} as never);
     const text = c.edits!.find((e) => e.path === AGENT_FILE)!.next!("");
-    expect(text).toContain("const wire = { send: ikieSend");
+    expect(text).not.toContain("ikieSend");
     expect(ownPaths(text)).toEqual([]);
   });
 });

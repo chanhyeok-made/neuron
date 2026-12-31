@@ -93,7 +93,7 @@ describe("돌아보기", () => {
 });
 
 describe("세우기", () => {
-  it("의도를 켠 저장소면 선언 없이 켜지고, 어느 하네스에나 입구와 훅 아홉을 낸다(돌아보기는 일하는 세션에 싣지 않는다)(나중에 실린 글은 loaded, 고치기 직전 자리 판정은 place, 끝낼 때 판정은 paths·end·said·learn, 받은함이 있으면 inbox도)", () => {
+  it("의도를 켠 저장소면 선언 없이 켜지고, 어느 하네스에나 입구와 훅 아홉을 낸다(돌아보기는 일하는 세션에 싣지 않는다)(나중에 실린 글은 loaded, 고치기 직전 자리 판정은 place, 끝낼 때 판정은 paths·end·said·learn)", () => {
     expect(agentModule.enabled({ project: { name: "x" } } as never)).toBe(false);
     expect(agentModule.enabled({ project: { name: "x" }, intent: {} } as never)).toBe(true);
     const c = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents" } } as never, {} as never);
@@ -113,10 +113,9 @@ describe("세우기", () => {
     expect(codexHooks.PostToolUse?.find((e) => e.matcher === CODEX_HOOKS.editTools)?.hooks[0]?.command).toContain(`${AGENT_FILE} edit`);
     expect(codexHooks.InstructionsLoaded).toBeUndefined();
     // 끈 저장소엔 달지 않는다
-    // 받은함을 선언한 저장소엔 세션 열 때 받은 요청 싣기(inbox)를 기다리는 훅으로 단다
-    const withInbox = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents", source: { origin: "https://o", docPath: "/d/{id}", header: "h", keyEnv: "K" } }, feedback: { inbox: "9148730e-fd74-4b9e-9cb5-ba83d6d55969" } } as never, {} as never);
-    expect(withInbox.setup!.hooks!.find((h) => h.run === `${AGENT_FILE} inbox`)).toMatchObject({ event: "session-start", timeoutSec: 10 });
-    expect(withInbox.setup!.hooks!.find((h) => h.run === `${AGENT_FILE} inbox`)?.async).toBeFalsy();
+    // 걷은 제보함이 옛 선언에 남아 있어도 받은함 훅(inbox)을 달지 않는다
+    const old = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents" }, feedback: { inbox: "9148730e-fd74-4b9e-9cb5-ba83d6d55969" } } as never, {} as never);
+    expect(old.setup!.hooks!.map((h) => h.run)).toEqual(c.setup!.hooks!.map((h) => h.run));
     const off = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents" }, guards: false } as never, {} as never);
     expect(off.setup!.hooks!.map((h) => h.run)).not.toContain(`${AGENT_FILE} guard`);
     const codex = agentModule.contribute({ project: { name: "x" }, intent: { dir: "intents" } } as never, {} as never);

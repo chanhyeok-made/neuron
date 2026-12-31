@@ -161,7 +161,7 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
       const mode = new RegExp(`${AGENT_FILE.replace(/\./g, "\\.")}"?\\s+(\\w+)`).exec(c)?.[1];
       if (mode) expect(HOOK_MODES as readonly string[]).toContain(mode);
     }
-    // 받은 요청 싣기(inbox)는 받은함(feedback)을 선언한 저장소에만, 문(owned)은 scope project 훅(작업 기록)이 있을 때만 붙고, guard는 예전 훅 표의 이름이라 새 표에 달지 않는다
+    // inbox·guard는 예전 훅 표의 이름이라 새 표에 달지 않고, 문(owned)은 scope project 훅(작업 기록)이 있을 때만 붙는다
     expect(commands.filter((c) => c.includes(AGENT_FILE)).length).toBe(HOOK_MODES.length - 3);
     // 지시 글은 없는 neuron 명령을 부르지 않는다(사람이 쓰는 문)
     const cli = readFileSync(join(import.meta.dirname, "cli.ts"), "utf8").split("\n")[2]!;
@@ -460,11 +460,12 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     // 자리 검사 훅은 남의 자리에서도 돌아 막는다
     const blocked = fire("PreToolUse", { tool_name: "Write", tool_input: { file_path: join(b, "x.ts") } }, { NEURON_PROJECT: "demo" });
     expect(blocked).toContain("에 일 자체를 맡겨요");
-    // 저장소 안에서 연 세션(로컬 PC): a의 입구만 돌아도 고치려는 파일이 든 b 자리를 알아보고 막는다. b는 세운 자리라 기기 자리 목록이 주인을 알고, 요청은 b의 입구로
+    // 저장소 안에서 연 세션(로컬 PC): a의 입구만 돌아도 고치려는 파일이 든 b 자리를 알아보고 막는다. b는 세운 자리라 기기 자리 목록이 주인을 알고, 주인 찾는 법을 알린다
     expect(spawnSync(process.execPath, [join(b, AGENT_FILE), "hoist"], { env, encoding: "utf8" }).status).toBe(0);
     const inside = spawnSync(process.execPath, [join(a, AGENT_FILE), "place"], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, NEURON_PROJECT: "demo" }, input: JSON.stringify({ session_id: "gate-in", cwd: a, hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: join(b, "src", "x.ts") } }), encoding: "utf8" }).stdout;
     expect(JSON.parse(inside).hookSpecificOutput.permissionDecision).toBe("deny");
-    expect(inside).toContain(join(b, ".neuron", "agent.mjs"));
+    expect(inside).toContain("node .neuron/neuron.mjs owner ");
+    expect(inside).not.toContain(" request ");
     // 자기 자리 파일과 neuron 자리 밖 파일은 막지 않는다
     for (const f of [join(a, "src", "y.ts"), join(parent, "loose", "z.ts")]) expect(spawnSync(process.execPath, [join(a, AGENT_FILE), "place"], { cwd: a, env: { ...env, CLAUDE_PROJECT_DIR: a, NEURON_PROJECT: "demo" }, input: JSON.stringify({ session_id: "gate-in", cwd: a, hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: f } }), encoding: "utf8" }).stdout).not.toContain("deny");
     // Codex apply_patch: a에서 연 Codex 세션은 a의 Codex 디스패처(.neuron/hook.mjs, 편집 줄은 Codex 어댑터가 준 apply_patch)로 place를 돌리고,
@@ -1354,206 +1355,107 @@ process.exit(2);
     expect((await r.run(["owned"], { session_id: "g1" })).code).toBe(0);
   });
 
-  it("작업 요청: 남의 세션이 이 자리 입구로 이 자리 주인 받은함에 일 자체를 넣는다(세션 프로젝트의 키로, 막히면 다른 키로 돌지 않고 알린다)", async () => {
-    const INBOX = "9148730e-fd74-4b9e-9cb5-ba83d6d55969";
-    const got: { url: string; auth: string; body: { title: string; body: string; values: Record<string, string> } }[] = [];
-    let status = 200;
-    const server = createServer((q, res) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => { got.push({ url: String(q.url), auth: String(q.headers.authorization ?? ""), body: JSON.parse(b) }); res.statusCode = status; res.end(JSON.stringify({ id: "row1" })); }); });
-    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
-    const local = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    try {
-      const r = await repoOf(null, {}, { guards: false, feedback: { inbox: INBOX } });
-      const f = join(r.root, AGENT_FILE);
-      writeFileSync(f, readFileSync(f, "utf8").replaceAll("https://src.test", local));
-      const ask = ["request", "제보함 키 권한", "--what", "키에 넣기 권한", "--why", "요청이 막혀요", "--done", "요청이 들어가요", "--link", "https://claude.ai/code/x"];
-      // 세션 프로젝트를 모르면, 제 프로젝트면, 빠진 것이 있으면 넣지 않는다
-      expect((await r.run(ask, null, { NEURON_SESSION: "q1" })).err).toContain("먼저 정해요");
-      expect((await r.run(ask, null, { NEURON_SESSION: "q1", NEURON_PROJECT: "demo" })).err).toContain("그냥 해요");
-      expect((await r.run(ask.slice(0, 6), null, { NEURON_SESSION: "q1", NEURON_PROJECT: "other" })).err).toContain("빠진 것: 끝난 기준");
-      expect((await r.run(ask.slice(0, 8), null, { NEURON_SESSION: "q1", NEURON_PROJECT: "other" })).err).toContain("부모 일");
-      expect(got).toEqual([]);
-      // 넣기: 세션 프로젝트(other)의 키, 종류 작업 요청, 보낸 곳은 세션 프로젝트, 본문은 무엇·왜·끝난 기준
-      const ok = await r.run(ask, null, { NEURON_SESSION: "q1", NEURON_PROJECT: "other", KEY: "k-other" });
-      expect([ok.code, ok.out.includes("demo 받은함에 작업 요청을 넣었어요(행 row1)")]).toEqual([0, true]);
-      expect(got[0]).toEqual({ url: `/api/v1/docs/${INBOX}/children`, auth: "Bearer k-other", body: { title: "제보함 키 권한", body: "무엇: 키에 넣기 권한\n왜: 요청이 막혀요\n끝난 기준: 요청이 들어가요", values: { 종류: "작업 요청", 상태: "새로", "보낸 곳": "other", "보낸 사람": "session q1", 링크: "https://claude.ai/code/x" } } });
-      // 막히면 권한을 더하라고 알린다
-      status = 403;
-      const no = await r.run(ask, null, { NEURON_SESSION: "q1", NEURON_PROJECT: "other", KEY: "k-other" });
-      expect([no.code, no.err.includes("other의 키에 demo 받은함")]).toEqual([1, true]);
-      // 고치기 직전 막을 때 그 자리의 요청 명령을 함께 알린다
-      const b = await r.run(["place"], { session_id: "q1", tool_name: "Edit", tool_input: { file_path: join(r.root, "src", "a.ts") } }, { NEURON_PROJECT: "other" });
-      expect(JSON.parse(b.out).reason).toContain(`요청: node ${f} request`);
-      // 기본 원천 종류의 기본 주소를 적은 자리는 originEnv가 없어도 그 종류가 바꿔 받는 변수(자리 창구)로 넣고, 사람에게 보이는 링크는 공개 주소 그대로
-      status = 200;
-      const kindSource = { origin: KIND_ORIGIN, docPath: "/docs/{id}", header: "x-key", keyEnv: "KEY" };
-      const originEnv = sourceOriginEnv(kindSource)!;
-      expect(originEnv).toBeTruthy();
-      const kinded = await repoOf(null, {}, { guards: false, feedback: { inbox: INBOX }, intent: { ...configOf(null).intent!, source: kindSource } });
-      got.length = 0;
-      const via = await kinded.run(ask, null, { NEURON_SESSION: "q2", NEURON_PROJECT: "other", KEY: "mbd_t0k", [originEnv]: local });
-      expect([via.code, got[0]?.url, got[0]?.auth, via.out.includes(`${KIND_ORIGIN}/docs/row1`)]).toEqual([0, `/api/v1/docs/${INBOX}/children`, "Bearer mbd_t0k", true]);
-    } finally { server.close(); }
+  // @intent principle:data.fail-loudly@1 principle:code.api-compat@1
+  it("걷은 request는 아무것도 넣지 않고 주인을 찾는 법을 알리며 실패하고, 남의 자리를 막는 글도 그 법을 알린다", async () => {
+    // 옛 제보함이 선언에 남아 있어도 같다. 원천 주소(src.test)에 닿으면 까닭이 달라져 드러난다
+    const r = await repoOf(null, {}, { guards: false, feedback: { inbox: "9148730e-fd74-4b9e-9cb5-ba83d6d55969" } });
+    const no = await r.run(["request", "일", "--what", "가", "--why", "나", "--done", "다", "--link", "https://x.test"], null, { NEURON_SESSION: "q1", NEURON_PROJECT: "other", KEY: "k" });
+    expect([no.code, no.out]).toEqual([1, ""]);
+    expect(no.err).toContain("request 명령은 걷었어요(넣지 않았어요)");
+    expect(no.err).toContain("node .neuron/neuron.mjs owner demo");
+    const b = await r.run(["place"], { session_id: "q1", tool_name: "Edit", tool_input: { file_path: join(r.root, "src", "a.ts") } }, { NEURON_PROJECT: "other" });
+    const reason = (JSON.parse(b.out) as { reason: string }).reason;
+    expect(reason).toContain("node .neuron/neuron.mjs owner demo");
+    expect(reason).not.toContain(" request ");
+    // 앞 판이 단 훅 표가 부르는 inbox는 조용히 끝난다
+    expect(await r.run(["inbox"], { session_id: "q2", source: "startup" }, { NEURON_PROJECT: "demo" })).toMatchObject({ code: 0, out: "" });
   });
 
-  // @intent principle:data.fail-loudly@1 rule:neuron.abstract-first@1
-  it("열린 일 도구가 제보를 받는 조직: request는 함에 넣지 않고 주인을 찾는 법을 알리며 실패하고, 남의 자리를 막는 글도 그 법을 알린다", async () => {
-    const before = assembly();
-    installAssembly({ ...before, openWork: { ...before.openWork, feedback: "제보는 큐에 내요" } });
-    try {
-      // 함이 선언에 남아 있어도(옛 행) 새 요청은 받지 않는다. 원천 주소(src.test)에 닿으면 까닭이 달라져 드러난다
-      const r = await repoOf(null, {}, { guards: false, feedback: { inbox: "9148730e-fd74-4b9e-9cb5-ba83d6d55969" } });
-      const no = await r.run(["request", "일", "--what", "가", "--why", "나", "--done", "다", "--link", "https://x.test"], null, { NEURON_SESSION: "q1", NEURON_PROJECT: "other", KEY: "k" });
-      expect([no.code, no.out]).toEqual([1, ""]);
-      expect(no.err).toContain("새 작업 요청을 받지 않아요(넣지 않았어요)");
-      expect(no.err).toContain("node .neuron/neuron.mjs owner demo");
-      const b = await r.run(["place"], { session_id: "q1", tool_name: "Edit", tool_input: { file_path: join(r.root, "src", "a.ts") } }, { NEURON_PROJECT: "other" });
-      const reason = (JSON.parse(b.out) as { reason: string }).reason;
-      expect(reason).toContain("node .neuron/neuron.mjs owner demo");
-      expect(reason).not.toContain(" request ");
-    } finally { installAssembly(before); }
-  });
-
-  // @intent principle:code.side-by-side@1 principle:data.fail-loudly@1
-  it("받은함은 확인표 자리가 있으면 neuron에서만 읽는다(지금 원천은 묻지 않고, neuron이 못 답해도 지금 원천으로 돌아가 읽지 않는다)", async () => {
-    const INBOX = "9148730e-fd74-4b9e-9cb5-ba83d6d55969";
-    const asked: string[] = [], nAsked: string[] = [];
-    let down = false;
-    const server = createServer((q, res) => { asked.push(decodeURIComponent(String(q.url))); res.end(JSON.stringify({ rows: [{ id: "r1", title: "지금 원천 요청" }] })); });
-    const neuron = createServer(async (q, res) => {
-      let raw = "";
-      for await (const ch of q) raw += ch;
-      if (q.url === "/assert") return res.end(JSON.stringify({ token: "t", exp: new Date(Date.now() + 600_000).toISOString() }));
-      const call = (JSON.parse(raw) as { call: { op: string; ref: string; where?: unknown } }).call;
-      nAsked.push(`${call.op} ${call.ref} ${JSON.stringify(call.where)} ${q.headers.authorization}`);
-      if (down) { res.statusCode = 500; return res.end("down"); }
-      if (call.op === "add") return res.end(JSON.stringify({ json: { id: "n9" } }));
-      res.end(JSON.stringify({ json: { rows: [{ id: "n1", title: "neuron 요청" }] } }));
-    });
-    await Promise.all([server, neuron].map((x) => new Promise<void>((ok) => x.listen(0, "127.0.0.1", ok))));
-    const at = (x: typeof server) => `http://127.0.0.1:${(x.address() as { port: number }).port}`;
-    try {
-      const r = await repoOf(null, {}, { guards: false, feedback: { inbox: INBOX } }, { neuron: true });
-      const f = join(r.root, AGENT_FILE);
-      writeFileSync(f, readFileSync(f, "utf8").replaceAll("https://src.test", at(server)).replace(JSON.stringify(ORG.neuron!.url), JSON.stringify(at(neuron))));
-      const e = assembly().phone.env, seat = { NEURON_PROJECT: "demo", [e.assertionUrl]: at(neuron) + "/assert", [e.assertionKey]: "seat" };
-      const ctx = async () => JSON.parse((await r.run(["inbox"], { session_id: "n1", source: "startup" }, seat)).out).hookSpecificOutput.additionalContext as string;
-      expect(await ctx()).toContain("「neuron 요청」");
-      expect([nAsked, asked]).toEqual([[`rows ${INBOX} {"종류":"작업 요청","상태":"새로"} Bearer t`], []]);
-      down = true;
-      const fell = await r.run(["inbox"], { session_id: "n1", source: "startup" }, seat);
-      expect(fell.out).not.toContain("지금 원천 요청");
-      expect(asked).toEqual([]);
-      // 쓰기 넘김 2단계: 확인표가 있으면 작업 요청도 neuron 받은함에 바로 넣는다(지금 원천에는 넣지 않고, 원천 키도 묻지 않는다)
-      down = false; asked.length = 0; nAsked.length = 0;
-      const ask = ["request", "칸 하나", "--what", "칸 더하기", "--why", "필요해요", "--done", "칸이 있어요", "--link", "https://claude.ai/code/x"];
-      const put = await r.run(ask, null, { ...seat, NEURON_SESSION: "q1", NEURON_PROJECT: "other" });
-      expect([put.code, put.out.includes("(행 n9)")]).toEqual([0, true]);
-      expect([nAsked, asked]).toEqual([[`add ${INBOX} undefined Bearer t`], []]);
-    } finally { server.close(); neuron.close(); }
-  });
-
-  it("끝낼 때와 열 때(rule:neuron.session-project): 남의 세션이 이 자리에 새로 바꾼 것이 남으면 한 번 막고, 이 자리의 세션이면 받은 작업 요청을 싣는다", async () => {
-    const INBOX = "9148730e-fd74-4b9e-9cb5-ba83d6d55969";
-    const asked: string[] = [];
-    const server = createServer((q, res) => { asked.push(decodeURIComponent(String(q.url))); res.end(JSON.stringify({ rows: [{ id: "r1", title: "칸 하나 더해 줘요" }] })); });
-    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
-    const local = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    try {
-      const r = await repoOf(null, {}, { guards: false, feedback: { inbox: INBOX } });
-      const f = join(r.root, AGENT_FILE);
-      writeFileSync(f, readFileSync(f, "utf8").replaceAll("https://src.test", local));
-      expect(r.fs.all[".claude/settings.local.json"]).toContain(`${AGENT_FILE} end`);
-      const git = (...a: string[]) => spawnSync("git", a, { cwd: r.root, encoding: "utf8" });
-      writeFileSync(join(r.root, ".gitignore"), "tmp/\n"); // 시험의 기기 임시 폴더가 저장소 안이라 뺀다
-      git("init", "-q"); git("add", "-A"); git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base");
-      writeFileSync(join(r.root, "before.txt"), "세션 전부터");
-      const other = { NEURON_PROJECT: "other" };
-      await r.run(["start"], { session_id: "e1", source: "startup" }, other);
-      const end = async (env: Record<string, string> = other, active = false) => { const o = await r.run(["end"], { session_id: "e1", stop_hook_active: active }, env); return o.out ? (JSON.parse(o.out) as { decision: string; reason: string }) : null; };
-      // 세션 전부터 바뀌어 있던 것만이면 막지 않는다
-      expect(await end()).toBeNull();
-      writeFileSync(join(r.root, "src", "x.ts"), "남의 세션이 셸로 고침");
-      // 이 자리의 세션이거나 프로젝트를 모르면 막지 않는다
-      expect(await end({ NEURON_PROJECT: "demo" })).toBeNull();
-      expect(await end({})).toBeNull();
-      // 남의 훅이 첫 끝을 막아 이어 가는 끝(stop_hook_active)도 건너뛰지 않는다
-      const b = await end(other, true);
-      expect(b?.decision).toBe("block");
-      expect(b?.reason).toContain("(demo)에 바뀐 것이 남았어요");
-      expect(b?.reason).toContain(`요청: node ${f} request`);
-      // 한 번만 막는다: 고리는 end-blocked 표시가 막는다
-      expect(await end()).toBeNull();
-      expect(await end(other, true)).toBeNull();
-      // 열 때: 환경이 이 자리의 프로젝트를 주입했을 때만 받은함을 읽는다
-      expect((await r.run(["inbox"], { session_id: "e2", source: "startup" }, other)).out).toBe("");
-      expect(asked).toEqual([]);
-      const o = await r.run(["inbox"], { session_id: "e2", source: "startup" }, { NEURON_PROJECT: "demo" });
-      expect(JSON.parse(o.out).hookSpecificOutput.additionalContext).toContain("새 작업 요청 1개가 있어요(남의 세션이 맡긴 일): 「칸 하나 더해 줘요」");
-      expect(asked).toEqual([`/api/v1/docs/${INBOX}/rows?where={"종류":"작업 요청","상태":"새로"}`]);
-      // use로 이 자리를 정할 때도 알린다
-      expect((await r.run(["use"], null, { NEURON_SESSION: "e3" })).out).toContain("새 작업 요청 1개");
-      // 제 세션(저장소 안에서 연 로컬 세션): 이 기기의 자리 목록에 있는 다른 자리에 셸로 쓴 것도 끝낼 때 결과로 잡고, 요청은 그 자리의 입구로
-      const home = join(r.tmp, "places-home"), nb = join(r.tmp, "b");
-      mkdirSync(join(nb, ".neuron"), { recursive: true });
-      writeFileSync(join(nb, ".neuron", "agent.mjs"), "");
-      spawnSync("git", ["init", "-q"], { cwd: nb });
-      mkdirSync(join(home, ".neuron"), { recursive: true });
-      writeFileSync(join(home, ".neuron", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }]));
-      const mine = { NEURON_PROJECT: "demo", HOME: home };
-      await r.run(["start"], { session_id: "e4", source: "startup" }, mine);
-      const endMine = async () => { const o = await r.run(["end"], { session_id: "e4" }, mine); return o.out ? (JSON.parse(o.out) as { decision: string; reason: string }) : null; };
-      expect(await endMine()).toBeNull();
-      writeFileSync(join(nb, "x.txt"), "셸로 남의 자리에 씀");
-      // 답하지 않는 자리(git이 멈춤)는 기한 안에서 넘어간다: 짐작해 막지 않고, 훅이 한도에 끊기지 않는다(2026-12-01 자리 실측: 10초 한도에 끊김)
-      const bin = join(r.tmp, "slow-git-bin"), real = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
-      mkdirSync(bin, { recursive: true });
-      writeFileSync(join(bin, "git"), `#!/bin/sh\nif [ "$(pwd -P)" = "${realpathSync(nb)}" ]; then sleep 30; fi\nexec "${real}" "$@"\n`);
-      chmodSync(join(bin, "git"), 0o755);
-      const t0 = Date.now();
-      const slow = await r.run(["end"], { session_id: "e4" }, { ...mine, PATH: bin + ":" + (process.env.PATH ?? ""), [HOOK_DEADLINE_ENV]: String(Date.now() + HOOK_RESERVE_MS + 1500) });
-      expect([slow.out, Date.now() - t0 < 15000]).toEqual(["", true]);
-      const m = await endMine();
-      expect(m?.decision).toBe("block");
-      expect(m?.reason).toContain(`${nb}(other)에 바뀐 것이 남았어요`);
-      expect(m?.reason).toContain(`요청: node ${join(nb, ".neuron", "agent.mjs")} request`);
-      // 자리 수 예산: 제 프로젝트의 다른 자리(대화마다 생기는 일터)가 3곳이든 30곳이든 시작·끝 훅이 띄우는 git 수가 같다.
-      // 훑는 곳은 남의 자리뿐이다(2026-12-23 자리 실측: 제 프로젝트 자리 1,752곳에 세션이 뜨고 질 때마다 git status, 1분에 887번)
-      const log = join(r.tmp, "git-cwd.log"), countBin = join(r.tmp, "count-git-bin");
-      mkdirSync(countBin, { recursive: true });
-      writeFileSync(join(countBin, "git"), `#!/bin/sh\npwd -P >> "${log}"\nexec "${real}" "$@"\n`);
-      chmodSync(join(countBin, "git"), 0o755);
-      const counted = { ...mine, PATH: countBin + ":" + (process.env.PATH ?? "") };
-      const spawned: number[] = [];
-      for (const n of [3, 30]) {
-        const own = Array.from({ length: n }, (_, i) => join(r.tmp, `own-${n}-${i}`));
-        for (const d of own) { mkdirSync(join(d, ".neuron"), { recursive: true }); writeFileSync(join(d, ".neuron", "agent.mjs"), ""); spawnSync("git", ["init", "-q"], { cwd: d }); writeFileSync(join(d, "dirty.txt"), "제 프로젝트의 다른 일터에서 고치는 중"); }
-        writeFileSync(join(home, ".neuron", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }, ...own.map((root) => ({ root, project: "demo" }))]));
-        writeFileSync(log, "");
-        await r.run(["start"], { session_id: `e5-${n}`, source: "startup" }, counted);
-        expect((await r.run(["end"], { session_id: `e5-${n}` }, counted)).out).toBe("");
-        const cwds = readFileSync(log, "utf8").split("\n").filter(Boolean), owns = new Set(own.map((d) => realpathSync(d)));
-        expect(cwds.filter((c) => owns.has(c))).toEqual([]);
-        // 남의 자리는 시작(기준)과 끝에 한 번씩 본다
-        expect(cwds.filter((c) => c === realpathSync(nb)).length).toBe(2);
-        spawned.push(cwds.length);
-        // 제 프로젝트 자리가 많아도 남의 자리에 새로 쓴 것은 전처럼 막는다
-        writeFileSync(join(nb, `y-${n}.txt`), "셸로 남의 자리에 씀");
-        const blocked = JSON.parse((await r.run(["end"], { session_id: `e5-${n}` }, counted)).out) as { decision: string; reason: string };
-        expect([blocked.decision, blocked.reason.includes(`${nb}(other)에 바뀐 것이 남았어요`)]).toEqual(["block", true]);
-      }
-      expect(spawned[1]).toBe(spawned[0]);
-      // 어느 남의 자리를 훑을지는 자리가 준 사실로 가른다: 쓰기 가둠(confinement)에 들지 않는 남의 자리는 훑지 않고, 든 곳은 전처럼 잡는다.
-      // 세션 설정이 가둠도 자리 목록도 말하지 않으면 훑지 않고 시작 글에 한 번 알린다(짐작해 기기 목록 전부를 훑지 않는다)
-      const conf = (c: object) => ({ ...counted, [SESSION_CONFIG_ENV]: JSON.stringify({ project: "demo", ...c }) });
-      for (const [sid, c, sees] of [["e6", { confinement: { version: 1, by: "os", write: [join(realpathSync(r.root), "src")] } }, false], ["e7", { confinement: { version: 1, by: "os", write: [realpathSync(r.tmp)] } }, true], ["e8", {}, false]] as const) {
-        writeFileSync(log, "");
-        const started = await r.run(["start"], { session_id: sid, source: "startup" }, conf(c));
-        expect(started.out.includes("이 세션은 다른 자리를 보지 않아요")).toBe(sid === "e8");
-        writeFileSync(join(nb, `z-${sid}.txt`), "셸로 남의 자리에 씀");
-        const out = (await r.run(["end"], { session_id: sid }, conf(c))).out;
-        expect([readFileSync(log, "utf8").split("\n").includes(realpathSync(nb)), out ? (JSON.parse(out) as { decision: string }).decision : null]).toEqual(sees ? [true, "block"] : [false, null]);
-      }
-    } finally { server.close(); }
+  it("끝낼 때(rule:neuron.session-project): 남의 세션이 이 자리에 새로 바꾼 것이 남으면 한 번 막는다", async () => {
+    const r = await repoOf(null, {}, { guards: false });
+    expect(r.fs.all[".claude/settings.local.json"]).toContain(`${AGENT_FILE} end`);
+    const git = (...a: string[]) => spawnSync("git", a, { cwd: r.root, encoding: "utf8" });
+    writeFileSync(join(r.root, ".gitignore"), "tmp/\n"); // 시험의 기기 임시 폴더가 저장소 안이라 뺀다
+    git("init", "-q"); git("add", "-A"); git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base");
+    writeFileSync(join(r.root, "before.txt"), "세션 전부터");
+    const other = { NEURON_PROJECT: "other" };
+    await r.run(["start"], { session_id: "e1", source: "startup" }, other);
+    const end = async (env: Record<string, string> = other, active = false) => { const o = await r.run(["end"], { session_id: "e1", stop_hook_active: active }, env); return o.out ? (JSON.parse(o.out) as { decision: string; reason: string }) : null; };
+    // 세션 전부터 바뀌어 있던 것만이면 막지 않는다
+    expect(await end()).toBeNull();
+    writeFileSync(join(r.root, "src", "x.ts"), "남의 세션이 셸로 고침");
+    // 이 자리의 세션이거나 프로젝트를 모르면 막지 않는다
+    expect(await end({ NEURON_PROJECT: "demo" })).toBeNull();
+    expect(await end({})).toBeNull();
+    // 남의 훅이 첫 끝을 막아 이어 가는 끝(stop_hook_active)도 건너뛰지 않는다
+    const b = await end(other, true);
+    expect(b?.decision).toBe("block");
+    expect(b?.reason).toContain("(demo)에 바뀐 것이 남았어요");
+    expect(b?.reason).toContain("node .neuron/neuron.mjs owner demo");
+    // 한 번만 막는다: 고리는 end-blocked 표시가 막는다
+    expect(await end()).toBeNull();
+    expect(await end(other, true)).toBeNull();
+    // 제 세션(저장소 안에서 연 로컬 세션): 이 기기의 자리 목록에 있는 다른 자리에 셸로 쓴 것도 끝낼 때 결과로 잡고
+    const home = join(r.tmp, "places-home"), nb = join(r.tmp, "b");
+    mkdirSync(join(nb, ".neuron"), { recursive: true });
+    writeFileSync(join(nb, ".neuron", "agent.mjs"), "");
+    spawnSync("git", ["init", "-q"], { cwd: nb });
+    mkdirSync(join(home, ".neuron"), { recursive: true });
+    writeFileSync(join(home, ".neuron", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }]));
+    const mine = { NEURON_PROJECT: "demo", HOME: home };
+    await r.run(["start"], { session_id: "e4", source: "startup" }, mine);
+    const endMine = async () => { const o = await r.run(["end"], { session_id: "e4" }, mine); return o.out ? (JSON.parse(o.out) as { decision: string; reason: string }) : null; };
+    expect(await endMine()).toBeNull();
+    writeFileSync(join(nb, "x.txt"), "셸로 남의 자리에 씀");
+    // 답하지 않는 자리(git이 멈춤)는 기한 안에서 넘어간다: 짐작해 막지 않고, 훅이 한도에 끊기지 않는다(2026-12-01 자리 실측: 10초 한도에 끊김)
+    const bin = join(r.tmp, "slow-git-bin"), real = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "git"), `#!/bin/sh\nif [ "$(pwd -P)" = "${realpathSync(nb)}" ]; then sleep 30; fi\nexec "${real}" "$@"\n`);
+    chmodSync(join(bin, "git"), 0o755);
+    const t0 = Date.now();
+    const slow = await r.run(["end"], { session_id: "e4" }, { ...mine, PATH: bin + ":" + (process.env.PATH ?? ""), [HOOK_DEADLINE_ENV]: String(Date.now() + HOOK_RESERVE_MS + 1500) });
+    expect([slow.out, Date.now() - t0 < 15000]).toEqual(["", true]);
+    const m = await endMine();
+    expect(m?.decision).toBe("block");
+    expect(m?.reason).toContain(`${nb}(other)에 바뀐 것이 남았어요`);
+    expect(m?.reason).toContain("node .neuron/neuron.mjs owner <프로젝트>");
+    // 자리 수 예산: 제 프로젝트의 다른 자리(대화마다 생기는 일터)가 3곳이든 30곳이든 시작·끝 훅이 띄우는 git 수가 같다.
+    // 훑는 곳은 남의 자리뿐이다(2026-12-23 자리 실측: 제 프로젝트 자리 1,752곳에 세션이 뜨고 질 때마다 git status, 1분에 887번)
+    const log = join(r.tmp, "git-cwd.log"), countBin = join(r.tmp, "count-git-bin");
+    mkdirSync(countBin, { recursive: true });
+    writeFileSync(join(countBin, "git"), `#!/bin/sh\npwd -P >> "${log}"\nexec "${real}" "$@"\n`);
+    chmodSync(join(countBin, "git"), 0o755);
+    const counted = { ...mine, PATH: countBin + ":" + (process.env.PATH ?? "") };
+    const spawned: number[] = [];
+    for (const n of [3, 30]) {
+      const own = Array.from({ length: n }, (_, i) => join(r.tmp, `own-${n}-${i}`));
+      for (const d of own) { mkdirSync(join(d, ".neuron"), { recursive: true }); writeFileSync(join(d, ".neuron", "agent.mjs"), ""); spawnSync("git", ["init", "-q"], { cwd: d }); writeFileSync(join(d, "dirty.txt"), "제 프로젝트의 다른 일터에서 고치는 중"); }
+      writeFileSync(join(home, ".neuron", "places.json"), JSON.stringify([{ root: nb, project: "other" }, { root: r.root, project: "demo" }, ...own.map((root) => ({ root, project: "demo" }))]));
+      writeFileSync(log, "");
+      await r.run(["start"], { session_id: `e5-${n}`, source: "startup" }, counted);
+      expect((await r.run(["end"], { session_id: `e5-${n}` }, counted)).out).toBe("");
+      const cwds = readFileSync(log, "utf8").split("\n").filter(Boolean), owns = new Set(own.map((d) => realpathSync(d)));
+      expect(cwds.filter((c) => owns.has(c))).toEqual([]);
+      // 남의 자리는 시작(기준)과 끝에 한 번씩 본다
+      expect(cwds.filter((c) => c === realpathSync(nb)).length).toBe(2);
+      spawned.push(cwds.length);
+      // 제 프로젝트 자리가 많아도 남의 자리에 새로 쓴 것은 전처럼 막는다
+      writeFileSync(join(nb, `y-${n}.txt`), "셸로 남의 자리에 씀");
+      const blocked = JSON.parse((await r.run(["end"], { session_id: `e5-${n}` }, counted)).out) as { decision: string; reason: string };
+      expect([blocked.decision, blocked.reason.includes(`${nb}(other)에 바뀐 것이 남았어요`)]).toEqual(["block", true]);
+    }
+    expect(spawned[1]).toBe(spawned[0]);
+    // 어느 남의 자리를 훑을지는 자리가 준 사실로 가른다: 쓰기 가둠(confinement)에 들지 않는 남의 자리는 훑지 않고, 든 곳은 전처럼 잡는다.
+    // 세션 설정이 가둠도 자리 목록도 말하지 않으면 훑지 않고 시작 글에 한 번 알린다(짐작해 기기 목록 전부를 훑지 않는다)
+    const conf = (c: object) => ({ ...counted, [SESSION_CONFIG_ENV]: JSON.stringify({ project: "demo", ...c }) });
+    for (const [sid, c, sees] of [["e6", { confinement: { version: 1, by: "os", write: [join(realpathSync(r.root), "src")] } }, false], ["e7", { confinement: { version: 1, by: "os", write: [realpathSync(r.tmp)] } }, true], ["e8", {}, false]] as const) {
+      writeFileSync(log, "");
+      const started = await r.run(["start"], { session_id: sid, source: "startup" }, conf(c));
+      expect(started.out.includes("이 세션은 다른 자리를 보지 않아요")).toBe(sid === "e8");
+      writeFileSync(join(nb, `z-${sid}.txt`), "셸로 남의 자리에 씀");
+      const out = (await r.run(["end"], { session_id: sid }, conf(c))).out;
+      expect([readFileSync(log, "utf8").split("\n").includes(realpathSync(nb)), out ? (JSON.parse(out) as { decision: string }).decision : null]).toEqual(sees ? [true, "block"] : [false, null]);
+    }
   });
 
   it("끝낼 때 남길 배움(learn): 이 세션이 시작한 뒤 이 자리에 커밋했을 때만 한 번 묻고, 시작 전 커밋·받은 갈래의 커밋은 세지 않는다", async () => {

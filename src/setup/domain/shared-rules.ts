@@ -1,6 +1,6 @@
 /**
  * 남의 프로젝트 규칙 읽기(순수, 판정 한 곳): 프로젝트 목록 행의 "읽는 프로젝트"(ProjectRecord.reads)가 정본이고, 무엇을 읽어도 되나·키가 맞나·누구를 묻나는 모두 여기서 나온다.
- * 읽는 것은 규칙 쪽 부분(SHARED_PARTS)뿐이다. 그 프로젝트의 메모리·제보·작업 기록은 읽지 않는다: 리뷰가 맞대 볼 것은 규칙이지 남의 기억이 아니다(조정 2026-11-12, 대화 ccdc9116 차례 5).
+ * 읽는 것은 규칙 쪽 부분(SHARED_PARTS)뿐이다. 그 프로젝트의 메모리·작업 기록은 읽지 않는다: 리뷰가 맞대 볼 것은 규칙이지 남의 기억이 아니다(조정 2026-11-12, 대화 ccdc9116 차례 5).
  * 키는 부분 문서 하나씩 읽기만 받는다(기본 원천의 문서 권한은 그 문서와 그 아래 모두에 가서, .dna를 주면 메모리까지 읽힌다). 그래서 읽는 쪽은 대상의 .dna를 읽지 못하고,
  * 제 키에 받은 문서마다 위 문서(.dna)와 그 행의 종류로 부분을 가른다(SeenDoc). 어느 프로젝트 이름도 모른다: 칸에 값이 있는 행이면 누구든 같은 길이다.
  * @intent principle:meta.one-source@3 principle:data.fail-loudly@1 rule:neuron.key-no-fallback@1
@@ -80,7 +80,7 @@ export function readerGaps(self: ProjectRecord, all: readonly ProjectRecord[], s
   // 키마다 받은 문서가 없는 원천(권한은 조직 판정, byKey false)은 넘치는 것을 가르지 않는다: 키가 더 받은 것이 아니라 조직이 보이게 한 것이다
   const extra = byKey === false ? [] : seen.flatMap((d) => {
     const p = d.parent ? homes.get(d.parent) : undefined;
-    // 넣기(append)는 남의 것을 읽지 못한다(기본 원천의 KeyDocLevel): 남의 받은함에 작업 요청을 넣는 권한이라 읽기 판정에 들지 않는다
+    // 넣기(append)는 남의 것을 읽지 못한다(기본 원천의 KeyDocLevel): 남의 함에 행을 넣기만 하는 권한이라 읽기 판정에 들지 않는다
     if (!p || d.access === "append") return [];
     const name = d.title ?? d.id;
     if (!reads.has(p.id)) return [`${p.name}의 ${name}(${d.access}): "읽는 프로젝트"에 없어요`];
@@ -96,7 +96,7 @@ export type GivenPart = { project: string; part: string; ref: string };
 
 /**
  * 읽는 키가 받을 문서(순수, 키 몸을 낼 때): 준 부분마다 "읽는 프로젝트" 칸에 있는 프로젝트의 규칙 쪽 부분인지 보고 읽기만 준다.
- * 칸에 없는 프로젝트, 규칙 쪽이 아닌 부분(메모리·제보…)을 주면 몸을 내지 않고 실패한다(키가 칸보다 넓어지지 않게).
+ * 칸에 없는 프로젝트, 규칙 쪽이 아닌 부분(메모리·작업 기록…)을 주면 몸을 내지 않고 실패한다(키가 칸보다 넓어지지 않게).
  * 대상은 하나씩 따로 본다: 칸에 있는데 이번에 규칙 id를 주지 않은 대상(저장소를 아직 못 받음 등)은 키에서 빠지고 later에 그대로 실려
  * 읽는 쪽이 듣는다(조용히 빼지 않는다). 대상 하나의 사정이 나머지의 키를 막지 않게(조정 2026-11-16, 전화 대화 0eed42d4cde21f903458 차례 8).
  * id가 정말 그 프로젝트의 부분인지는 읽는 쪽이 볼 수 없어서, 받은 뒤 readerGaps(check)가 위 문서로 다시 가른다

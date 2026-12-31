@@ -18,7 +18,7 @@ const dna = neuronPlacesOf(ORG.home.source?.kind as string | undefined);
 function world() {
   const admin = memoryAdmin({
     adds: [dna.proposals, NEURON_SPACE],
-    issuer: { grants: [{ ref: "*", can: ["read", "add", "write"] }, { ref: dna.proposals, can: ["read", "add"] }, { ref: dna.inbox, can: ["read", "add", "write"], doc: true }, { ref: dna.projects, can: ["read", "add", "write"], doc: true }, ...(dna.globals ?? []).map((ref) => ({ ref, can: ["read"] as const, doc: true as const }))] },
+    issuer: { grants: [{ ref: "*", can: ["read", "add", "write"] }, { ref: dna.proposals, can: ["read", "add"] }, { ref: dna.projects, can: ["read", "add", "write"], doc: true }, ...(dna.globals ?? []).map((ref) => ({ ref, can: ["read"] as const, doc: true as const }))] },
   });
   const sources = new Map<string, ReturnType<typeof memorySource>>();
   const sourceAt = (home: string) => sources.get(home) ?? sources.set(home, memorySource()).get(home)!;

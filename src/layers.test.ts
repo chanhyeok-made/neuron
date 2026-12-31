@@ -25,7 +25,7 @@ const files = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(j
 function layerOf(rel: string): string {
   if (rel === "../intents/products.json.ts" || rel === "../intents/products.json") return "data:products.json";
   const parts = rel.replace(/\.ts$/, "").split("/");
-  if (parts[0] === "setup" || parts[0] === "metrics" || parts[0] === "feedback" || parts[0] === "session" || parts[0] === "selftest" || parts[0] === "testaudit" || parts[0] === "evals" || parts[0] === "floor" || parts[0] === "publish" || parts[0] === "directory" || parts[0] === "source") return `${parts[0]}/${parts[1]}`;
+  if (parts[0] === "setup" || parts[0] === "metrics" || parts[0] === "session" || parts[0] === "selftest" || parts[0] === "testaudit" || parts[0] === "evals" || parts[0] === "floor" || parts[0] === "publish" || parts[0] === "directory" || parts[0] === "source") return `${parts[0]}/${parts[1]}`;
   if (parts[0] === "tools") {
     if (parts.length === 2) return "tools";
     if (parts.length === 3) return parts[2] === "index" ? `tools/${parts[1]}` : `tools/${parts[1]}/${parts[2]}`;
@@ -73,15 +73,10 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   "metrics/use-cases": { may: ["metrics/domain", "metrics/ports"] },
   "metrics/adapters": { may: ["metrics/domain", "metrics/ports"], nodeOk: true },
   "metrics/mcp": { may: ["metrics/domain"] },
-  // 제보(feedback): 계약은 contracts, 쓰임새는 포트만, 어댑터만 바깥(fetch)을 부른다. index는 꾸러미의 문(@<조직 범위>/dna-tools/feedback)
-  "feedback/ports": { may: ["contracts"] },
-  "feedback/use-cases": { may: ["contracts", "feedback/ports"] },
-  "feedback/adapters": { may: ["contracts", "feedback/ports", "feedback/adapters", "source/adapters"], nodeOk: true },
-  // 원천 어댑터(source/adapters): 원천 계약(contracts/source)만 알고 바깥(fetch)을 부른다. 세우기·제보 어댑터가 그 위에 선다
+  // 원천 어댑터(source/adapters): 원천 계약(contracts/source)만 알고 바깥(fetch)을 부른다. 세우기 어댑터가 그 위에 선다
   "source/adapters": { may: ["contracts", "source/adapters"] },
-  // 틀의 문 가운데 tools 꾸러미 몫(source/frame.ts): 원천 계약(core 몫의 문)·HTTP 받침·제보 받는 함을 다시 낸다
-  "source/frame": { may: ["contracts", "source/adapters", "feedback/ports", "feedback/adapters"] },
-  "feedback/index": { may: ["contracts", "feedback/ports", "feedback/use-cases"] },
+  // 틀의 문 가운데 tools 꾸러미 몫(source/frame.ts): 원천 계약(core 몫의 문)·HTTP 받침을 다시 낸다
+  "source/frame": { may: ["contracts", "source/adapters"] },
   // 세션 판정 층(session/domain): 순수하고 어떤 어댑터도 가져오지 않는다(rule:neuron.abstract-first의 import 방향 한 줄)
   "session/domain": { may: ["session/domain", "contracts"] },
   // 스스로 시험: 판정은 순수, 쓰임새는 포트만, 자리 어댑터만 바깥(프로세스·파일)을 부르고 하네스 이름은 표(contracts의 HarnessProbe)로만 받는다
@@ -123,8 +118,8 @@ const ALLOWED: Record<string, { may: string[]; nodeOk?: boolean }> = {
   "directory/door": { may: ["directory/contract", "directory/domain"] },
   "directory/index": { may: ["directory/contract", "directory/domain", "directory/door"] },
   "directory/bin": { may: ["directory/door", "data:products.json"], nodeOk: true },
-  app: { may: ["assembly", "source-access", "neuron-access", "source/adapters", "selftest/ports", "selftest/adapters", "testaudit/domain", "testaudit/ports", "testaudit/adapters", "evals/ports", "evals/adapters", "floor/ports", "floor/adapters", "feedback/ports", "feedback/adapters", "setup/adapters", "setup/domain", "setup/ports", "tools", "tools/*", "tools/*/adapters", "contracts", "metrics/ports", "metrics/adapters"] },
-  cli: { may: ["app", "assembly", "home-new", "selftest/domain", "selftest/use-cases", "testaudit/domain", "testaudit/use-cases", "evals/domain", "evals/use-cases", "floor/door", "publish/door", "feedback/use-cases", "setup/domain", "setup/use-cases", "contracts", "metrics/domain", "metrics/use-cases", "metrics/mcp", "directory/index"], nodeOk: true },
+  app: { may: ["assembly", "source-access", "neuron-access", "source/adapters", "selftest/ports", "selftest/adapters", "testaudit/domain", "testaudit/ports", "testaudit/adapters", "evals/ports", "evals/adapters", "floor/ports", "floor/adapters", "setup/adapters", "setup/domain", "setup/ports", "tools", "tools/*", "tools/*/adapters", "contracts", "metrics/ports", "metrics/adapters"] },
+  cli: { may: ["app", "assembly", "home-new", "selftest/domain", "selftest/use-cases", "testaudit/domain", "testaudit/use-cases", "evals/domain", "evals/use-cases", "floor/door", "publish/door", "setup/domain", "setup/use-cases", "contracts", "metrics/domain", "metrics/use-cases", "metrics/mcp", "directory/index"], nodeOk: true },
   // 조립의 계약(assembly): 끼울 자리마다 무엇을 끼웠는지의 모양과 그것을 두고 읽는 전역 자리 하나. 구현·우리 층을 이름으로 모른다
   assembly: { may: ["contracts", "metrics/ports", "setup/adapters", "setup/domain", "setup/ports"] },
   // 원천에 닿는 길(키·주소·어댑터·사본): 조직 값을 읽지 않는다(app이 다시 내보낸다)

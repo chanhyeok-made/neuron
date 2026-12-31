@@ -4,7 +4,6 @@
     {"glob":"src/source/adapters/ikie*.ts","part":"구현 예","why":"원천 종류 하나(ikie)의 구현"},
     {"glob":"src/setup/adapters/ikie-*.ts","part":"구현 예","why":"원천 종류 하나(ikie)의 세우기·관리 구현"},
     {"glob":"src/{source,setup}/adapters/notion*.ts","part":"구현 예","why":"원천 종류 하나(Notion)의 구현: 문서 저장 종류라 틀의 문만 가져온다(선언 쪽·저장 짓기는 tools 몫의 문 src/source/frame.ts, 원천 칸 한 줄은 src/frame.ts의 storeSourceKind)"},
-    {"glob":"src/feedback/adapters/http*.ts","part":"구현 예","why":"원천 종류 하나(ikie) 위의 제보 받는 함: 공개 이름(dna-tools의 feedback/http)이라 파일 이름에 종류를 적지 않는다"},
     {"glob":"src/setup/adapters/phone-approvals*.ts","part":"구현 예","why":"허락·판정 묻기 포트의 전화망 구현과 그 구현의 시험"},
     {"glob":"src/setup/adapters/seat-key-sink.ts","part":"구현 예","why":"키 받는 곳 자리(KeySinkPlace)의 구현 하나: 자리가 준 받는 명령의 환경 변수 이름"},
     {"glob":"src/{contracts/receivers,receivers}*.ts","part":"구현 예","why":"전화망 구현 하나의 받는 번호 목록 올리기(그 전화망의 주소 환경 변수를 읽는다, 조정 전화 대화 db1ba94f22412fb1663d 차례 28)"},

@@ -2,7 +2,7 @@
  * 꾸러미 표(순수, 한 곳): 저장소의 폴더가 어느 꾸러미에 드나, 꾸러미끼리 무엇을 가져와도 되나, 따로 내는 꾸러미의 모양.
  * 층 검사(layers.test.ts)가 경계를 막고, 내기(release.ts)가 같은 표로 꾸러미를 고른다: 막는 것과 내는 것이 같은 표에서 나온다.
  * 꾸러미 이름은 표에 적지 않는다: 부르는 쪽이 준 범위와 제품 이름에서 짓는다(packageName: `<범위>/<제품>`, `<범위>/<제품>-<꾸러미>`).
- * directory: 주인 지도의 읽는 계약과 판정·찾기(따로 선 명령 neuron-owner, 기계 사본을 묶어 싣는다). core: 계약·순수 판정(입출력 없음). tools: 제품 코드가 가져다 쓰는 것(제보 보내기, 플랫폼 도구). floor: 검사 바닥(따로 선 명령 neuron-floor). cli: 나머지(명령·어댑터·세우기).
+ * directory: 주인 지도의 읽는 계약과 판정·찾기(따로 선 명령 neuron-owner, 기계 사본을 묶어 싣는다). core: 계약·순수 판정(입출력 없음). tools: 제품 코드가 가져다 쓰는 것(플랫폼 도구). floor: 검사 바닥(따로 선 명령 neuron-floor). cli: 나머지(명령·어댑터·세우기).
  * 의존 방향은 cli → tools → core → directory, cli → floor → core(floor는 core의 글롭·맡는 길 판정만 쓴다). directory는 아무 꾸러미도 가져오지 않는다. neuron 꾸러미(= cli)는 선언의 입구(".")와 틀의 문(./frame, 노드 없는 재기 몫 ./frame/eval)만 내보낸다(CLI_EXPORTS): 옛 속 경로(./intent·./feedback)는 이식한 저장소가 옮긴 뒤 v0.133.0에서 지웠다(도식 7d-3).
  * 꾸러미마다 내보내는 경로는 이 표 한 곳에 둔다(본 꾸러미의 package.json에서 빌리지 않는다).
  * 따로 내는 꾸러미는 가져오는 꾸러미의 파일을 함께 싣는다(상대 경로가 그대로 맞게, 제품이 transpilePackages에 하나만 적게).
@@ -46,9 +46,9 @@ export const SUBPACKAGES = {
     exports: { "./intent": "./src/intent/index.ts", "./contracts/tool": "./src/contracts/tool.ts", "./contracts/permissions": "./src/contracts/permissions.ts", "./contracts/owns": "./src/contracts/owns.ts" },
   },
   tools: {
-    // source: 원천 어댑터(기본 원천 HTTP). 제보 보내기(feedback/http)가 그 위에 서서 함께 싣는다
-    description: "제품 코드가 가져다 쓰는 도구(제보 보내기, 플랫폼 도구). 본 꾸러미 없이", folders: ["feedback", "tools", "source"], with: ["core", "directory"],
-    exports: { "./tools/asc": "./src/tools/asc/index.ts", "./tools/asc/http": "./src/tools/asc/adapters/http.ts", "./feedback": "./src/feedback/index.ts", "./feedback/http": "./src/feedback/adapters/http.ts" },
+    // source: 원천 어댑터(기본 원천 HTTP). 틀의 문 가운데 이 꾸러미 몫(source/frame.ts)이 여기 선다
+    description: "제품 코드가 가져다 쓰는 도구(플랫폼 도구). 본 꾸러미 없이", folders: ["tools", "source"], with: ["core", "directory"],
+    exports: { "./tools/asc": "./src/tools/asc/index.ts", "./tools/asc/http": "./src/tools/asc/adapters/http.ts" },
   },
   floor: {
     // 검사 바닥: neuron 안에 있지만 따로 선 단위(조정 대화 12572f49e544c7dd7e87 차례 2). neuron을 깔지 않은 저장소가 이 꾸러미 하나로 `neuron-floor`를 부른다(선언은 floor.json)

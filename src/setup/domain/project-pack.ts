@@ -35,7 +35,6 @@ const PART_OF_LAYER = new Map<string, PartId>(Object.entries(INTENT_LAYERS).map(
 /** 원천에서 모은 프로젝트 층: 의도 문서 목록과 neuron이 쓰는 데이터베이스 자리. 원천 주소·자리 칸은 여기 없다(어댑터·자리 선언 몫) */
 export type ProjectFromParts = {
   docs: { topic: string; doc: string; layer: string }[];
-  feedback?: { inbox: string };
   memory?: string;
   permissions?: { doc: string };
   /** 의도 바뀐 기록(intent.changelog) */
@@ -54,14 +53,14 @@ export function projectFromParts(all: readonly FoundPart[]): ProjectFromParts {
   // 뺀 부분(waived)은 걸지 않는다: 그 기능이 켜지지 않는다(작업 기록이면 작업 문서 신호만, worklog signalsOnly). 뺄 수 없는 부분에 적힌 까닭은 짐작해 따르지 않고 알린다
   for (const p of all) if (p.waived && !WAIVABLE_PARTS.includes(p.part)) problems.push(`${p.part} 부분(${p.ref})에 뺀 까닭이 적혔는데 이 부분은 뺄 수 없어요(뺄 수 있는 것: ${WAIVABLE_PARTS.join(", ")}): 칸을 비워요`);
   const parts = all.filter((p) => !(p.waived && WAIVABLE_PARTS.includes(p.part)));
-  /** 하나여야 하는 부분(제보함·메모리·허락): 여럿이면 짐작하지 않는다 */
+  /** 하나여야 하는 부분(메모리·허락): 여럿이면 짐작하지 않는다 */
   const one = (part: PartId): string | undefined => {
     const refs = parts.filter((p) => p.part === part).map((p) => p.ref);
     if (refs.length > 1) problems.push(`${part} 부분이 프로젝트 DB에 여럿이에요(${refs.join(", ")}): 하나로 합쳐요`);
     return refs.length === 1 ? refs[0] : undefined;
   };
   const docs = parts.flatMap((p) => (hasOwnKey(INTENT_LAYERS, p.part) ? [{ topic: p.topic, doc: p.ref, layer: INTENT_LAYERS[p.part] }] : []));
-  const inbox = one("feedback"), memory = one("memory"), allow = one("permissions"), changelog = one("changelog"), vocab = one("vocab");
+  const memory = one("memory"), allow = one("permissions"), changelog = one("changelog"), vocab = one("vocab");
   const names = parts.filter((p) => p.part === "vault").map((p) => p.topic);
   const work = one("worklog");
   const workPart = parts.find((p) => p.part === "worklog");
@@ -69,7 +68,7 @@ export function projectFromParts(all: readonly FoundPart[]): ProjectFromParts {
   // 할 일 줄을 쓰나: 원천의 작업 기록 행이 정본(비면 선언·기본값을 따른다)
   const workTasks = work && workPart?.tasks !== undefined ? { tasks: workPart.tasks } : {};
   const waived = [...new Set(all.filter((p) => p.waived && WAIVABLE_PARTS.includes(p.part)).map((p) => p.part))];
-  return { docs, waived, ...(names.length ? { vault: { names } } : {}), ...(work ? { worklog: { docs: { name: workName, id: work }, ...workTasks } } : {}), ...(inbox ? { feedback: { inbox } } : {}), ...(memory ? { memory } : {}), ...(allow ? { permissions: { doc: allow } } : {}), ...(changelog ? { changelog } : {}), ...(vocab ? { vocab } : {}), problems };
+  return { docs, waived, ...(names.length ? { vault: { names } } : {}), ...(work ? { worklog: { docs: { name: workName, id: work }, ...workTasks } } : {}), ...(memory ? { memory } : {}), ...(allow ? { permissions: { doc: allow } } : {}), ...(changelog ? { changelog } : {}), ...(vocab ? { vocab } : {}), problems };
 }
 
 /**
@@ -92,7 +91,6 @@ export function withProjectParts(c: NeuronConfig, found: ProjectFromParts): { co
   if (gone.size) stale.push("intent.docs의 원천 부분 문서");
   // 프로젝트 DB의 부분은 곧 이 프로젝트 것이라 주인이다
   const owns = [...new Set([...(intent.owns ?? []).filter((t) => !gone.has(t)), ...found.docs.map((d) => d.topic)])];
-  if (found.feedback && c.feedback) stale.push("feedback.inbox");
   if (found.memory && c.session?.memory) stale.push("session.memory");
   if (found.permissions && c.permissions) stale.push("permissions");
   if (found.changelog && intent.changelog) stale.push("intent.changelog");
@@ -102,7 +100,6 @@ export function withProjectParts(c: NeuronConfig, found: ProjectFromParts): { co
   const config: NeuronConfig = {
     ...c,
     intent: { ...intent, docs: [...kept, ...found.docs], ...(owns.length ? { owns } : {}), ...(found.changelog ? { changelog: found.changelog } : {}) },
-    ...(found.feedback ? { feedback: found.feedback } : {}),
     ...(found.memory ? { session: { ...c.session, memory: { doc: found.memory } } } : {}),
     ...(found.permissions ? { permissions: found.permissions } : {}),
     ...(found.vault ? { vault: found.vault } : {}),
@@ -127,7 +124,6 @@ export function claimsFromConfig(c: NeuronConfig, loose: readonly PartRef[]): { 
     const part = layer ? PART_OF_LAYER.get(layer) : undefined;
     if (part) declared.set(d.doc, { part, topic: d.topic });
   }
-  if (c.feedback?.inbox) declared.set(c.feedback.inbox, { part: "feedback", topic: "feedback" });
   if (c.session?.memory?.doc) declared.set(c.session.memory.doc, { part: "memory", topic: "memory" });
   if (c.permissions?.doc) declared.set(c.permissions.doc, { part: "permissions", topic: "permissions" });
   if (i?.changelog) declared.set(i.changelog, { part: "changelog", topic: "changelog" });

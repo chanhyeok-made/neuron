@@ -12,7 +12,6 @@ import { checkEvent, SHAPE } from "../metrics/domain/event";
 import { packHooks } from "../setup/modules/worklog";
 import type { WorklogTool } from "../setup/domain/worklog-tool";
 import { isPlatform } from "../tools/asc/domain/model";
-import { reportProblems } from "./feedback";
 import { hasOwnKey, ownOf } from "./own";
 import { readPermissions } from "./permissions";
 import { productFieldNamed } from "../directory";
@@ -34,9 +33,6 @@ describe("제 열쇠만 묻기", () => {
   });
   it("F9 재기 계약: 종류 constructor는 터지지 않고 모르는 종류", () => {
     for (const k of INHERITED) expect(checkEvent({ kind: k, source: "cli" }, SHAPE)).toEqual([`모르는 종류 ${k}`]);
-  });
-  it("F10 제보: 종류 toString은 고르라고 한다", () => {
-    for (const k of INHERITED) expect(reportProblems({ title: "t", kind: k as never, from: "x" })).toContain(reportProblems({ title: "t", from: "x" }).find((p) => p.startsWith("종류"))!);
   });
   it("F11 허락: 종류 칸 constructor는 틀린 행", () => {
     for (const k of INHERITED) {

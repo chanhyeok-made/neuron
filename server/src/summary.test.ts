@@ -1,4 +1,4 @@
-/** 조직 요약: 칸 모양으로 제보함·프로젝트 목록을 알아보고 센다(순수), 주소의 조직 id(neuron·Emer)로 부르고 남의 열쇠는 막는다(HTTP) @intent principle:code.checked-at-boundary@1 */
+/** 조직 요약: 칸 모양으로 프로젝트 목록을 알아보고 센다(순수), 주소의 조직 id(neuron·Emer)로 부르고 남의 열쇠는 막는다(HTTP) @intent principle:code.checked-at-boundary@1 */
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";
@@ -7,7 +7,6 @@ import { httpServer } from "./http";
 import { migrate } from "./migrate";
 import { orgSummary } from "./summary";
 
-const INBOX = ["종류", "상태", "보낸 곳", "보낸 사람", "링크", "생성시각"];
 const base = { org: { id: "o", name: "오", linked: null, plan: "free" }, at: "2026-12-24T00:00:00.000Z", members: { people: 1, agents: 2 }, proposals: { waiting: 0, overdue: 0 } };
 
 describe("조직 요약(순수)", () => {
@@ -17,23 +16,9 @@ describe("조직 요약(순수)", () => {
     expect(s.intents).toEqual({ principle: 1, concept: 0, command: 0, rule: 2, context: 0 });
     expect(s.products).toBe(1);
   });
-  it("제보함(제보 칸을 가진 데이터베이스)마다 상태를 세고 새로·보는 중만 열린 것, 빈 상태도 센다", () => {
-    const s = orgSummary({
-      ...base, kinds: [],
-      docs: [{ id: "f", title: "제보 · b", fields: INBOX }, { id: "g", title: "제보 · a", fields: INBOX }, { id: "x", title: "다른 표", fields: ["상태"] }],
-      rows: [
-        { id: "1", doc: "f", title: "", values: { 상태: "새로" } }, { id: "2", doc: "f", title: "", values: { 상태: "보는 중" } },
-        { id: "3", doc: "f", title: "", values: { 상태: "고침" } }, { id: "4", doc: "f", title: "", values: {} },
-        { id: "5", doc: "g", title: "", values: { 상태: "안 함" } }, { id: "6", doc: "x", title: "", values: { 상태: "새로" } },
-      ],
-    });
-    expect(s.feedback).toEqual({
-      open: 2, total: 5,
-      inboxes: [
-        { id: "g", title: "제보 · a", total: 1, open: 0, states: { "안 함": 1 } },
-        { id: "f", title: "제보 · b", total: 4, open: 2, states: { 새로: 1, "보는 중": 1, 고침: 1, "": 1 } },
-      ],
-    });
+  it("판 2: 제보 칸을 주지 않는다(제보 모양의 옛 문서가 있어도 보통 문서로만 센다)", () => {
+    const s = orgSummary({ ...base, kinds: ["doc", "row"], docs: [{ id: "f", title: "제보 · b", fields: ["종류", "상태", "보낸 곳", "보낸 사람", "링크", "생성시각"] }], rows: [{ id: "1", doc: "f", title: "", values: { 상태: "새로" } }] });
+    expect([s.v, s.items.total, "feedback" in s]).toEqual([2, 2, false]);
   });
   it("프로젝트 목록(.dna 칸)의 행을 저장소·번호·종류와 함께 이름 차례로, 빈 칸은 null", () => {
     const s = orgSummary({
@@ -60,8 +45,8 @@ describe("조직 요약(HTTP)", () => {
     await p.owner.tx(async (s) => { await s.query("select set_config('neuron.org', 'org-a', true)"); await s.query("update orgs set emer_org = 'emer-a' where id = 'org-a'"); });
     keyA = await d.issueKey({ org: "org-a" }, "svc");
     keyB = await d.issueKey({ org: "org-b" }, "svc");
-    await d.putItem({ org: "org-a" }, { id: "inbox", kind: "doc", line: "제보", body: { fields: INBOX.map((name) => ({ name, type: "text" })) } });
-    await d.putItem({ org: "org-a" }, { id: "fb-1", kind: "row", line: "고장", body: { doc: "inbox", values: { 상태: "새로" } } });
+    await d.putItem({ org: "org-a" }, { id: "table", kind: "doc", line: "표", body: { fields: [{ name: "상태", type: "text" }] } });
+    await d.putItem({ org: "org-a" }, { id: "row-1", kind: "row", line: "고장", body: { doc: "table", values: { 상태: "새로" } } });
     const s = httpServer(d);
     await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
     url = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
@@ -74,9 +59,9 @@ describe("조직 요약(HTTP)", () => {
   it("neuron 조직 id와 이은 Emer 조직 id가 같은 요약을 주고, 다른 조직의 열쇠는 401", async () => {
     const byId = await get(keyA, "org-a"), byEmer = await get(keyA, "emer-a");
     expect([byId.status, byEmer.status]).toEqual([200, 200]);
-    const a = (await byId.json()) as { org: unknown; feedback: { open: number }; items: { total: number } };
+    const a = (await byId.json()) as { org: unknown; items: { total: number } };
     expect(a.org).toEqual({ id: "org-a", name: null, linked: "emer-a", plan: expect.any(String) });
-    expect([a.feedback.open, a.items.total]).toEqual([1, 2]);
+    expect(a.items.total).toBe(2);
     expect(((await byEmer.json()) as { org: unknown }).org).toEqual(a.org);
     expect((await get(keyB, "org-a")).status).toBe(401);
     expect((await get(keyB, "emer-a")).status).toBe(401);

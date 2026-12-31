@@ -6,8 +6,8 @@
  * @intent principle:code.ports-adapters@1 principle:code.one-engine@1 principle:data.fixed-ids@1
  */
 
-/** 원천의 부분: 규칙·제품 원칙·스펙·맥락·안내는 의도(행 하나가 의도 하나), 메모리는 사실, 제보는 들어온 것, 허락은 에이전트 권한 규칙, 금고는 쓸 금고 이름(행 하나가 금고 하나, 사본 이름이 금고 이름)(구성도 문서 14df4ee6 8절), 분류 표는 선반 배움의 적용 조건 낱말(contracts/vocab) */
-export const PART_IDS = ["rules", "principles", "spec", "context", "guide", "memory", "worklog", "feedback", "permissions", "vault", "products", "changelog", "vocab"] as const;
+/** 원천의 부분: 규칙·제품 원칙·스펙·맥락·안내는 의도(행 하나가 의도 하나), 메모리는 사실, 허락은 에이전트 권한 규칙, 금고는 쓸 금고 이름(행 하나가 금고 하나, 사본 이름이 금고 이름)(구성도 문서 14df4ee6 8절), 분류 표는 선반 배움의 적용 조건 낱말(contracts/vocab) */
+export const PART_IDS = ["rules", "principles", "spec", "context", "guide", "memory", "worklog", "permissions", "vault", "products", "changelog", "vocab"] as const;
 export type PartId = (typeof PART_IDS)[number];
 /**
  * 원천에서 찾은 부분 하나(프로젝트 DB의 행 하나): 무슨 부분이고(part) 어디 있나(ref), 사본 이름(topic: 프로젝트 안에서 겹치지 않는 이름, 예: rules·series), 사람이 보는 이름(name: 제목, 뜻 없음).
@@ -55,7 +55,7 @@ export type SourceRow = { id: string; title: string; body: string; values: Reado
 /** 어댑터만 아는 부분의 자리(문서 원천이면 데이터베이스 문서 id). neuron은 받아 두고 돌려줄 뿐이다 */
 export type PartRef = string;
 /**
- * 원천 자리 id의 모양(한 곳): 선언에 적는 원천 자리(제보함·허락·제품 표·메모리·루틴 방법 문서)를 들어오는 경계에서 한 번 거른다.
+ * 원천 자리 id의 모양(한 곳): 선언에 적는 원천 자리(허락·제품 표·메모리·루틴 방법 문서)를 들어오는 경계에서 한 번 거른다.
  * 원천 종류마다 id를 짓는 법이 달라(문서 원천·파일은 uuid, Notion은 32자 hex) 틀은 한 종류의 모양을 묻지 않고, 글자·숫자·-·_로 된 16~128자만 받는다:
  * 주소·이름·빈 글, 그리고 행의 짧은 이름(id 앞 8자)을 옮겨 적은 것은 id가 아니라 막는다. 그래서 원천 종류는 16자 이상이고 앞 8자가 겹치지 않는 id를 짓는다
  * @intent principle:code.checked-at-boundary@1 principle:meta.one-source@3 rule:neuron.abstract-first@1
@@ -100,7 +100,7 @@ export type NewRow = { title: string; body?: string; values?: Readonly<Record<st
 export type DocStamp = { stamp: string | null; writable?: boolean; space?: string | null };
 /**
  * 원천 포트(종류를 모른다): 문서 하나를 읽고, 데이터베이스에 행·칸·문서를 더하고, 행의 값·글을 바꾼다. ref·row는 어댑터가 준 자리(문서 원천이면 문서 id)다.
- * 원천 종류(문서 원천·Notion·SQL·파일)마다 어댑터 하나가 이것을 구현하고, 조립 지점이 선언의 종류로 고른다. 좁은 이름(DocSource·SourceWrites·FeedbackInbox)은 이것의 보기다.
+ * 원천 종류(문서 원천·Notion·SQL·파일)마다 어댑터 하나가 이것을 구현하고, 조립 지점이 선언의 종류로 고른다. 좁은 이름(DocSource·SourceWrites)은 이것의 보기다.
  * 쓰기는 다시 보내지 않는다(두 번 쓰일 수 있다): 실패하면 부른 쪽이 쓰려던 것을 그대로 보여 준다
  * @intent rule:neuron.abstract-first@1 principle:code.ports-adapters@1 principle:code.one-implementation@1
  */
@@ -115,8 +115,8 @@ export interface Source {
   /** 데이터베이스의 행(데이터베이스가 아니면 실패) */
   rows(ref: PartRef): Promise<Result<{ rows: readonly SourceRow[] }>>;
   /**
-   * 데이터베이스에 행 하나를 더한다(메모리 한 줄, 제보 하나, 의도 하나, 바뀐 기록 한 줄).
-   * appendOnly: 부르는 쪽이 그 데이터베이스에 넣기만 할 수 있다(남의 제보함): 어댑터는 넣기 권한만 드는 길로 보낸다
+   * 데이터베이스에 행 하나를 더한다(메모리 한 줄, 제안 하나, 의도 하나, 바뀐 기록 한 줄).
+   * appendOnly: 부르는 쪽이 그 데이터베이스에 넣기만 할 수 있다(남의 제안함): 어댑터는 넣기 권한만 드는 길로 보낸다
    */
   add(ref: PartRef, row: NewRow, opts?: { appendOnly?: boolean }): Promise<Result<{ id: string }>>;
   /** 있는 행 하나의 칸 값만 바꾼다(보낸 칸만, 나머지는 그대로. 선택은 선택지 이름, 관계는 가리킨 행 id들) */
@@ -142,7 +142,7 @@ export interface SourceStore extends Pick<Source, "rows" | "set"> {
   fields(ref: PartRef): Promise<Result<{ fields: readonly SeenField[] }>>;
   /** 빠진 칸과 있는 칸의 빠진 선택지만 더한다(있는 것은 그대로, 여러 번 돌려도 같다). added는 칸을 더하거나 선택지를 더한 칸 이름 */
   addFields(ref: PartRef, fields: readonly FieldDef[], rows?: RowsAre): Promise<Result<{ added: readonly string[] }>>;
-  /** 행 하나를 더한다(메모리 한 줄, 제보 하나, 작업 요청) */
+  /** 행 하나를 더한다(메모리 한 줄, 제안 하나) */
   add(ref: PartRef, row: NewRow): Promise<Result<{ id: string }>>;
   /** 프로젝트 DB의 행들. loose: 프로젝트 DB 안에 있는데 종류나 사본 이름이 비어 부분으로 읽지 못한 자리(claim으로 적는다) */
   parts(): Promise<Result<ProjectParts>>;

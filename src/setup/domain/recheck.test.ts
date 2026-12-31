@@ -28,7 +28,7 @@ describe("다시 볼 것", () => {
     const one = confirmRechecks(open, "rule:b", "principle:a");
     expect(Object.keys(one.next)).toEqual(["rule:b → principle:z"]);
     expect(confirmRechecks(open, "rule:b").closed).toHaveLength(2);
-    expect(readRechecks(renderRechecks({ ...open, k: { ...open["rule:b → principle:a"]!, report: "r1" } }))).toEqual({ ...open, k: { ...open["rule:b → principle:a"]!, report: "r1" } });
+    expect(readRechecks(renderRechecks(open))).toEqual(open);
     expect(readRechecks("{")).toEqual({});
   });
 

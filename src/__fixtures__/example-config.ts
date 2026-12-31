@@ -27,7 +27,6 @@ export const EXAMPLE_CONFIG: NeuronConfig = {
   },
   worklog: { docs: { name: "example-dna 작업 기록", id: id(9) } },
   session: { memory: { doc: id(10) } },
-  feedback: { inbox: id(11) },
   metrics: {},
   ci: { provider: "github", check: true },
   products: { table: id(13) },

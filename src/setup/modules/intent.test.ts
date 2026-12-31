@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { NeuronConfig } from "../domain/config";
 import { readFileSync } from "node:fs";
 import { CHANGE_HOW, neuronPlacesOf, docsOf, GLOBAL_DOCS, HOME_MISSING, homeProblems, intentModule, keyGapKey, keyNeeds, META_DOC, repoKeyGaps, spaceNeeds } from "./intent";
-import { NEURON_FEEDBACK_INBOX, ORG } from "../../contracts/org";
+import { ORG } from "../../contracts/org";
 import { NEURON_PROJECT_LIST } from "../../contracts/org";
 import { declaredWants } from "../domain/doc-grants";
 import { gate } from "../domain/gate";
@@ -183,21 +183,21 @@ describe("제품 공간(intent.space)", () => {
     expect(keyNeeds(config("prod"), f)).toEqual([{ by: "intent", who: "human", blocks: true, say: expect.stringMatching(/\(남의 키\)가 저장소 키 모양과 달라요\. 빠진 것: 제품 공간\(prod\).*넘치는 것: other 쓰기.*아무 권한이 없어요/) }]);
   });
 
-  it("빠진 권한만 check를 막고, 넘치는 권한은 알리기만 한다(쓸 때가 돼서야 알게 되지 않게, 2026-11-08 dna 제보함 넣기가 빠진 키)", () => {
+  it("빠진 권한만 check를 막고, 넘치는 권한은 알리기만 한다(쓸 때가 돼서야 알게 되지 않게, 2026-11-08 넣기 권한이 빠진 키)", () => {
     const k = cfg([]).source.keyEnv!;
     const calendar = neuronPlacesOf(cfg([]).source.kind).proposals;
     const key = (docs: object[]) => ({ ...(facts({}) as object), keyViews: { [k]: { name: "키", grants: [{ ref: calendar, name: "DNA", can: ["read", "add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: "other", name: "other", can: ["write"] }, ...docs] } } }) as never;
     const globals = (neuronPlacesOf(cfg([]).source.kind).globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }));
-    const extraOnly = keyNeeds(config("prod"), key([{ ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...globals]));
+    const extraOnly = keyNeeds(config("prod"), key([{ ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...globals]));
     expect(extraOnly).toEqual([{ by: "intent", who: "human", say: expect.stringContaining("넘치는 것: other 쓰기") }]);
-    expect(keyNeeds(config("prod"), key([]))).toEqual([{ by: "intent", who: "human", blocks: true, say: expect.stringContaining("빠진 것: 제보함(") }]);
+    expect(keyNeeds(config("prod"), key([]))).toEqual([{ by: "intent", who: "human", blocks: true, say: expect.stringContaining("빠진 것: 프로젝트 목록(") }]);
   });
 
   it("새 판이 옮긴 dna 몫 자리 하나만 빠지면 지적 자리(key)를 달아 검사 문이 유예 동안 알리기만 한다(0.627.0 제안함 옮김, 전화 대화 a40dbf3f9371b723bc03)", () => {
     const k = cfg([]).source.keyEnv!;
     const places = neuronPlacesOf(cfg([]).source.kind);
     const globals = (places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }));
-    const grants = [{ ref: "prod", name: "prod", can: ["write"] }, { ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...globals];
+    const grants = [{ ref: "prod", name: "prod", can: ["write"] }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...globals];
     const needs = keyNeeds(config("prod"), { ...(facts({}) as object), keyViews: { [k]: { name: "키", grants } } } as never);
     expect(needs).toEqual([{ by: "intent", who: "human", blocks: true, key: keyGapKey("제안함"), say: expect.stringContaining("빠진 것: 제안함(") }]);
     const table = { [keyGapKey("제안함")]: "2026-12-19" };
@@ -213,7 +213,7 @@ describe("제품 공간(intent.space)", () => {
   it("선언 없는 자리는 .dna가 놓인 공간으로 모양을 재고, 목록 칸 \"받는 문서\"의 선언은 넘침으로 세지 않는다(전화 대화 962b7670eada60672068 차례 37)", () => {
     const k = cfg([]).source.keyEnv!;
     const places = neuronPlacesOf(cfg([]).source.kind);
-    const grants = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: "lab", name: "lab", can: ["read", "write"] }, { ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...(places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }))];
+    const grants = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: "lab", name: "lab", can: ["read", "write"] }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...(places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }))];
     // 키의 공간(keySpaces)을 모른다(선언한 권한으로 문서 쓰는 공간이 둘이 된 키): .dna가 놓인 공간(placed)이 제품 공간이다
     const f = { ...(facts({}) as object), placed: { home: "prod" }, keyViews: { [k]: { name: "키", grants } } } as never;
     const bare = (more: object) => ({ project: { name: "x", ...more }, bare: true, intent: { ...cfg([]), home: "home" } }) as unknown as NeuronConfig;
@@ -225,7 +225,7 @@ describe("제품 공간(intent.space)", () => {
     const k = cfg([]).source.keyEnv!;
     const places = neuronPlacesOf(cfg([]).source.kind);
     expect(places.globals).toEqual([META_DOC.doc, ...ORG.home.principles.map((p) => p.doc)]);
-    const base = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }];
+    const base = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["write"] }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }];
     const key = (more: object[]) => ({ ...(facts({}) as object), keyViews: { [k]: { name: "키", grants: [...base, ...more] } } }) as never;
     expect(keyNeeds(config("prod"), key([]))).toEqual([{ by: "intent", who: "human", blocks: true, key: keyGapKey("전역 문서"), say: expect.stringContaining(`빠진 것: 전역 문서(${META_DOC.doc}) 읽기`) }]);
     expect(keyNeeds(config("prod"), key(places.globals!.map((ref) => ({ ref, can: ["read"], doc: true }))))).toEqual([]);
@@ -236,7 +236,7 @@ describe("제품 공간(intent.space)", () => {
   it("선언한 권한(목록 칸 \"받는 문서\"의 자리 줄)은 모양 밖이어도 넘침으로 세지 않고, 키에 없으면 빠진 것이며, 선언하지 않은 넘침은 그대로 알린다(전화 대화 962b7670eada60672068 차례 24)", () => {
     const kind = cfg([]).source.kind;
     const places = neuronPlacesOf(kind);
-    const base = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["read", "write"] }, { ref: NEURON_FEEDBACK_INBOX, can: ["add"], doc: true }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...(places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }))];
+    const base = [{ ref: places.proposals, name: "DNA", can: ["add"] }, { ref: "prod", name: "prod", can: ["read", "write"] }, { ref: NEURON_PROJECT_LIST, can: ["read"], doc: true }, ...(places.globals ?? []).map((ref) => ({ ref, can: ["read"], doc: true }))];
     const view = (more: object[]) => ({ name: "키", grants: [...base, ...more] }) as never;
     const line = (id: string, access: string, at: "calendar" | "space") => ({ id, access, at, why: "사람이 남김", approval: "751d164e83e37c0be961#22" }) as never;
     const shared = { ref: "lab", name: "실험실", can: ["read", "write"], part: true };
@@ -270,10 +270,10 @@ describe("제품 공간(intent.space)", () => {
 describe(".dna 자리(intent.home)", () => {
   const rules = { topic: "rules", doc: "rules-db" };
   const principles = { topic: "principles-data", doc: GLOBAL_DOCS[1]!.doc };
-  const config = (home?: string): NeuronConfig => ({ project: { name: "x" }, intent: { ...cfg([principles, rules]), ...(home ? { home } : {}) }, feedback: { inbox: "inbox" } }) as NeuronConfig;
+  const config = (home?: string): NeuronConfig => ({ project: { name: "x" }, intent: { ...cfg([principles, rules]), ...(home ? { home } : {}) } }) as NeuronConfig;
   const facts = (children: string[], extra: object = {}) => ({ secrets: {}, docErrors: {}, files: {}, remote: {}, tools: [], docs: { home: { revision: 1, body: "", children }, ...extra } }) as never;
 
-  it("선언한 원천·제보함이 .dna 바로 아래에 있고 다른 것이 없으면 조용하다(전역 문서는 DNA 공간에 있어 보지 않는다)", () => {
+  it("선언한 원천이 .dna 바로 아래에 있고 다른 것이 없으면 조용하다(전역 문서는 DNA 공간에 있어 보지 않는다)", () => {
     expect(homeProblems(config("home"), facts(["rules-db", "inbox"]))).toEqual([]);
   });
 

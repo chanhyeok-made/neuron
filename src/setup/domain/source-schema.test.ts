@@ -1,5 +1,5 @@
 /**
- * 부분 스키마와 칸 판정 하나(shapeProblems): 의도·메모리·제보 칸을 모두 같은 비교로 본다
+ * 부분 스키마와 칸 판정 하나(shapeProblems): 의도·메모리·허락 칸을 모두 같은 비교로 본다
  * @intent principle:code.one-implementation@1
  */
 import { describe, expect, it } from "vitest";
@@ -19,10 +19,12 @@ describe("부분 스키마", () => {
   });
 
   it("빠진 칸·빠진 선택지만 더하라 하고(add), 종류가 다르거나 이름이 다른 선택지는 사람이 본다", () => {
-    const box = seen(PART_SCHEMAS.feedback.fields.filter((f) => f.name !== "링크").map((f) => (f.name === "종류" ? { ...f, options: ["버그"] } : f.name === "상태" ? { ...f, options: ["새로", "보는 중", "고침", "다른"] } : f)));
-    const p = shapeProblems(PART_SCHEMAS.feedback, box);
-    expect(p.filter((x) => x.add).map((x) => x.add!.name)).toEqual(["종류", "링크"]);
-    expect(p.find((x) => x.say.includes("상태"))?.say).toContain("명세와 달라요");
+    const want = PART_SCHEMAS.permissions;
+    const at = (options: string[], names = ["규칙", "종류"]) => shapeProblems(want, seen(want.fields.filter((f) => names.includes(f.name) || !["규칙", "종류"].includes(f.name)).map((f) => (f.name === "종류" ? { ...f, options } : f))));
+    expect(at(["허락"], ["종류"]).map((x) => x.add?.name)).toEqual(["규칙", "종류"]);
+    const renamed = at(["허락", "막음", "묻기"]);
+    expect(renamed.map((x) => x.add)).toEqual([undefined]);
+    expect(renamed[0]!.say).toContain("명세와 달라요");
   });
 
   it("처음 만들 때는 있어야 할 칸과 seed(상태·옮긴 곳·규칙이 쓰는 관계)를 둔다", () => {

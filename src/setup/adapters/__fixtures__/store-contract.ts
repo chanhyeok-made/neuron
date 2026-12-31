@@ -40,18 +40,18 @@ export function sourceStoreContract(adapters: StoreAdapter[]): void {
 
     it("있는 칸의 빠진 선택지만 더한다(있는 선택지는 그대로)", async () => {
       const s = await make();
-      const kind = PART_SCHEMAS.feedback.fields.find((f) => f.name === "종류")!;
-      const ref = ((await s.provision({ part: "feedback", rows: "row", fields: [{ ...kind, options: ["버그"] }] }, "demo", "feedback")) as { ref: string }).ref;
+      const kind = PART_SCHEMAS.permissions.fields.find((f) => f.name === "종류")!;
+      const ref = ((await s.provision({ part: "permissions", rows: "row", fields: [{ ...kind, options: ["허락"] }] }, "demo", "permissions")) as { ref: string }).ref;
       expect(await s.addFields(ref, [kind])).toMatchObject({ ok: true, added: ["종류"] });
       const got = await s.fields(ref);
-      expect(got.ok && shapeProblems({ part: "feedback", rows: "row", fields: [kind] }, got.fields)).toEqual([]);
+      expect(got.ok && shapeProblems({ part: "permissions", rows: "row", fields: [kind] }, got.fields)).toEqual([]);
       expect(await s.addFields(ref, [kind])).toMatchObject({ ok: true, added: [] });
     });
 
     it("행을 더하면 그 행을 읽는다", async () => {
       const s = await make();
-      const ref = ((await s.provision(PART_SCHEMAS.feedback, "demo", "feedback")) as { ref: string }).ref;
-      const added = await s.add(ref, { title: "버튼이 안 눌려요", body: "글", values: { 종류: "버그" } });
+      const ref = ((await s.provision(PART_SCHEMAS.permissions, "demo", "permissions")) as { ref: string }).ref;
+      const added = await s.add(ref, { title: "버튼이 안 눌려요", body: "글", values: { 규칙: "Bash(ls:*)", 종류: "허락" } });
       expect(added.ok).toBe(true);
       const rows = await s.rows(ref);
       expect(rows.ok && rows.rows.map((r) => [r.title, r.body])).toEqual([["버튼이 안 눌려요", "글"]]);

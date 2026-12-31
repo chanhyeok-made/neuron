@@ -86,7 +86,6 @@ const hookWait = (ms) => hookWaitMs(ms, hookOuterOf(env, globalThis['performance
 
 /**
  * 원천 종류가 고른 키 묻는 길(KeyProbe)을 스크립트에 싣는다: 함수는 keyProbeFunctions로 옮기고(embedFunctions), 이 글이 그 이름을 묶어 \`keyProbe\`로 둔다(원천이 없으면 null).
- * 세션 시작 훅이 붙인 키의 이름을 알릴 때 쓴다(제보함에 못 쓰는 키)
  */
 export function keyProbeFunctions(probe: KeyProbe | undefined): readonly ((...args: never[]) => unknown)[] {
   return probe ? [...probe.uses, probe.homeOfAnswer, probe.nameOfAnswer] : [];

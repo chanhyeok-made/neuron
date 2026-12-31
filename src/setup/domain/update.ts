@@ -78,7 +78,7 @@ export function staleNeuron(installed: string | null, pinnedPackageJson: string 
 
 /**
  * 이 저장소가 neuron 꾸러미를 걸었는데 이 기기에 깔리지 않았으면 건 판(순수). 클라우드 스레드는 설정 스크립트가 npm ci를 하지 않으면 node_modules가 없어
- * npx dna(apply·check·feedback)가 조용히 안 돌았다(2026-11-06 한 소비 저장소 제보 3451bbec). 깔렸거나 걸지 않았으면 null. 훅 스크립트에 실리므로 바깥 것을 쓰지 않는다
+ * npx dna(apply·check)가 조용히 안 돌았다(2026-11-06 한 소비 저장소 제보 3451bbec). 깔렸거나 걸지 않았으면 null. 훅 스크립트에 실리므로 바깥 것을 쓰지 않는다
  */
 export function missingNeuron(installed: string | null, packageJson: string | null): string | null {
   if (installed) return null;

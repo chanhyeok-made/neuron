@@ -8,7 +8,6 @@ import { agentModule } from "./agent";
 import { contractsModule } from "./contracts";
 import { copyModule } from "./copy";
 import { neuronModule } from "./neuron";
-import { feedbackModule } from "./feedback";
 import { floorModule } from "./floor";
 import { intentModule } from "./intent";
 import { metricsModule } from "./metrics";
@@ -22,7 +21,7 @@ import { toolsModule } from "./tools";
 import { vaultModule } from "./vault";
 import { worklogModule, workToolOf } from "./worklog";
 
-export const MODULES: readonly NeuronModule[] = [neuronModule, intentModule, worklogModule, sessionModule, feedbackModule, runnerModule, toolsModule, vaultModule, metricsModule, agentModule, floorModule, permissionsModule, productsModule, contractsModule, orgModule, skillsModule, copyModule];
+export const MODULES: readonly NeuronModule[] = [neuronModule, intentModule, worklogModule, sessionModule, runnerModule, toolsModule, vaultModule, metricsModule, agentModule, floorModule, permissionsModule, productsModule, contractsModule, orgModule, skillsModule, copyModule];
 
 /** 세션을 세울 때(prepare) 부르는 모듈: 세션에 내는 것이 없는 모듈(session: false)은 뺀다 */
 export const SESSION_MODULES: readonly NeuronModule[] = MODULES.filter((m) => m.session !== false);

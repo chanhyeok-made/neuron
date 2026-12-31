@@ -241,7 +241,7 @@ export async function prepareProject(c: NeuronConfig, p: Ports, session: { proje
   const cause = Object.values(facts.docCauses ?? {})[0];
   const causeOf = cause ? { cause } : {};
   // 원천을 못 읽을 때(설계 문서 9c9ab32c 결정, 넓이는 a620e34a): 키·인증 실패나 모르는 까닭이면 지난 글도 쓰지 않고 실패한다(rule:neuron.key-no-fallback).
-  // 걷는 것은 그 문서를 원한 모듈의 몫뿐이다(principle:code.contain-failure): 제보함 하나가 404라고 규칙 전부가 꺼지지 않게.
+  // 걷는 것은 그 문서를 원한 모듈의 몫뿐이다(principle:code.contain-failure): 허락 문서 하나가 404라고 규칙 전부가 꺼지지 않게.
   // 네트워크 실패만 지난번 세운 지시 글을 두고 그렇다고 알린다. 지난 글이 없으면 키 실패와 같다
   // 세울 때 만드는 지시 파일만(사람이 커밋한 CLAUDE.md·AGENTS.md는 건드리지 않는다)
   const sessionPaths = new Set(compose(c, facts, SESSION_MODULES).edits.filter(inScope("session")).map((e) => e.path));

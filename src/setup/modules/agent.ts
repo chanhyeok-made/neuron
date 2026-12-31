@@ -9,7 +9,7 @@ import { PRODUCT } from "../../contracts/neuron-package";
  * 재기(metrics)를 켜지 않았으면 기기 기록만 남기고 보내지 않는다. 보내지 못한 이벤트는 기기에 쌓아 두었다가 다음에 함께 보낸다
  * @intent rule:neuron.measure-events@1 rule:neuron.checks-guard@1 rule:neuron.nodes@1 principle:code.ports-adapters@1 principle:code.one-implementation@1 principle:data.fail-loudly@1
  */
-import { assembly, inboxTakesReports, sources } from "../../assembly";
+import { assembly, sources } from "../../assembly";
 import { ignoreSessionFiles } from "../domain/session-files";
 import { DEFAULT_CODE_EXTS } from "../../intent/config";
 import { INTENT_GRAMMAR, INTENT_READERS } from "../../intent/format";
@@ -18,7 +18,7 @@ import { SIGNAL_FUNCTIONS } from "../../metrics/domain/signal";
 import { capped, deliver, enqueue, sendDue, SPOOL, unsentLines } from "../../metrics/domain/spool";
 import { COUNT_FIELDS, METRIC_SINK } from "../../metrics/domain/wire";
 import { WORK_DIR, WORK_FUNCTIONS, WORK_NAMES } from "../../metrics/domain/work";
-import { AGENT_ROOT_LINE, MODE_MOMENTS, AGENT_FILE, AGENT_MODES, BOOT_COMMAND, BOOT_ENV, CROSS_PLACE_MODES, PROJECT_ENV, REQUEST_COMMAND, SESSION_DIR, USE_COMMAND, DEVICE_KEY_COMMAND, HOIST_MODE, INSTALL_HOOKS_JSON_FLAG, INSTALL_HOOKS_MODE, HOOK_MODES, LEAK_COMMAND, OLD_AGENT_FILES, REVIEW_COMMAND, SHOW_COMMAND, } from "../domain/agent-cli";
+import { AGENT_ROOT_LINE, MODE_MOMENTS, AGENT_FILE, AGENT_MODES, BOOT_COMMAND, BOOT_ENV, CROSS_PLACE_MODES, PROJECT_ENV, SESSION_DIR, USE_COMMAND, DEVICE_KEY_COMMAND, HOIST_MODE, INSTALL_HOOKS_JSON_FLAG, INSTALL_HOOKS_MODE, HOOK_MODES, LEAK_COMMAND, OLD_AGENT_FILES, REVIEW_COMMAND, SHOW_COMMAND, } from "../domain/agent-cli";
 import { type NeuronConfig, metricsOf } from "../domain/config";
 import { GUARD_FUNCTIONS } from "../domain/guard";
 import { FLOOR_COMMAND, floorDeclared } from "../domain/floor-door";
@@ -37,7 +37,7 @@ import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
 import { SELFTEST_ENV } from "../../contracts/selftest";
 import { RENAMED_ENV, renamedAmong } from "../../contracts/env-names";
-import { stateHomeOf, deviceHomeOf, oldHomeNotice, deviceKeyFile, embedFunctions, takeNewEnvText, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, HOOK_RAW_GLOBAL, wireFunctions, wireRuntime } from "../domain/script";
+import { stateHomeOf, deviceHomeOf, oldHomeNotice, deviceKeyFile, embedFunctions, takeNewEnvText, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, metricWireFunctions, metricWireRuntime, PROXY_RESPAWN, HOOK_RAW_GLOBAL } from "../domain/script";
 import { builtCommitOf, LAUNCHER_FILE, runsFromSource } from "../domain/pin";
 import { NEURON_STAMP } from "../domain/stamp";
 import { ownOf } from "../../contracts/own";
@@ -46,10 +46,7 @@ import type { Org } from "../../contracts/org-shape";
 import { PLACE_DIRS, PLACE_ENTRIES, PLACE_MARKERS, placeFileOf } from "../../contracts/place";
 import { VERDICT_FUNCTIONS } from "../../session/domain/verdicts";
 import { HOOK_IO_FUNCTIONS } from "../domain/hook-io";
-import { FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, reportProblems, reportRow } from "../../contracts/feedback";
 import { NEURON_CLI } from "../../contracts/cli";
-import { drawRuntime, neuronDrawConf } from "../domain/neuron-draw";
-import { NEURON_READ_MS } from "../domain/session-start";
 import { factsOfJson, FRESH_CONTEXT_STARTS, HARNESS_ENV, harnessOf, mergeResults, MOMENTS } from "../../contracts/harness";
 import { DEVICE_FOREIGN_CAP, KEEP_PLACE_MARK, SESSION_CONFIG_ENV, SESSION_CONFIG_FUNCTIONS } from "../../contracts/session-config";
 import { START_OPEN_ENV, START_OPEN_WAIT_MS, START_PROOF_ENV, START_PROOF_FUNCTIONS, START_PROOF_MARK } from "../../contracts/start-proof";
@@ -73,8 +70,6 @@ export const BOOT_SAY = `세션 시작 글(훅이 넣는 프로젝트 메모리�
 /** 만든 스크립트의 글(순수 층이라 글로만 든다: 바깥 이름은 따옴표·globalThis로 적어 층 검사가 이 모듈의 가져오기로 읽지 않게) */
 function agentScript(c: NeuronConfig, f: Facts): string {
   const m = metricsOf(c);
-  // 받은함에 넣고 읽는 요청도 같은 종류가 고른다(스크립트는 원천의 길·몸·답 모양을 모른다)
-  const wireAt = c.intent?.source ? sources().sourceWireOf(c.intent.source.kind) : undefined;
   const conf = {
     hookSuppliers: f.hookSuppliers ?? null,
     // 훅 그림자 표(걸음 6b, domain/hook-items): 자리 분배기가 옛 표와 새 표의 판정을 견준다(hook.judged)
@@ -104,10 +99,6 @@ function agentScript(c: NeuronConfig, f: Facts): string {
     // 이 자리 선언이 가리키는 원천 공간(프로젝트의 정체): 키만 준 세션 설정이 이 자리를 고르는 데 쓴다. 선언에 없으면 모른다(check가 적으라고 알린다)
     id: c.project.id ?? null,
     space: c.intent?.space ?? null,
-    origin: c.intent?.source.origin ?? null,
-    originEnv: c.intent?.source ? sources().sourceOriginEnv(c.intent.source) : null,
-    // 선언의 원천(속은 원천 길만 안다): 원천 길(wire.send)이 보낼 자리와 함께 받는다
-    source: c.intent?.source ?? null,
     sessionDir: SESSION_DIR,
     // 자리 표시(6층 계약, 새 자리 폴더 먼저): 고치려는 파일이 든 남의 neuron 자리를 알아본다
     placeMarkers: PLACE_MARKERS,
@@ -119,13 +110,8 @@ function agentScript(c: NeuronConfig, f: Facts): string {
     projectEnv: PROJECT_ENV,
     sessionConfigEnv: SESSION_CONFIG_ENV,
     useCmd: USE_COMMAND,
-    requestCmd: REQUEST_COMMAND,
-    // 받은함이 새 요청을 받나. 열린 일 도구가 제보를 받는 조직이면 받지 않고, 막는 글이 그 자리 주인에게 바로 맡기라고 알린다(남은 옛 행은 세션 열 때 계속 보인다)
-    ownerCmd: inboxTakesReports() ? null : `${NEURON_CLI} owner`,
-    // 받은함(이 자리 주인 프로젝트의 제보함): 남의 세션이 이 입구로 작업 요청을 넣는다. 넣는 키는 세션 프로젝트의 키다(이 자리의 키가 아니다)
-    inbox: c.feedback?.inbox && c.intent?.source ? { id: c.feedback.inbox, origin: c.intent.source.origin, originEnv: sources().sourceOriginEnv(c.intent.source), keyEnv: c.intent.source.keyEnv } : null,
-    // 받은함 읽기의 neuron 길(걸음 8): 받은함이 있고 조직에 neuron이 있을 때만(domain/neuron-draw, session.mjs의 메모리 읽기와 같은 길)
-    draw: c.feedback?.inbox && c.intent?.source ? neuronDrawConf(ORG.neuron, assembly().phone.env) : null,
+    // 남의 자리에 바꿀 일을 맡기는 길: 그 자리 주인을 찾아 바로 보낸다(받은함은 걷었다)
+    ownerCmd: `${NEURON_CLI} owner`,
     spool: SPOOL,
     show: SHOW_COMMAND,
     leak: LEAK_COMMAND,
@@ -137,8 +123,6 @@ function agentScript(c: NeuronConfig, f: Facts): string {
     hoist: HOIST_MODE,
     // 키 없이 도는 원천은 키 파일이 없다(null)
     keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(c.intent ? sources().keyNameOf(c.intent.source.kind, c.project.name) : null),
-    // 다른 프로젝트(세션 프로젝트)의 기기 키 파일: 작업 요청이 그 프로젝트의 키로 넣는다
-    keyFileOf: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(c.intent?.source.kind, "<project>")),
     keyCmd: DEVICE_KEY_COMMAND,
     // 보낼 곳(재기 싱크 하나, metrics/domain/wire METRIC_SINK): 키·주소는 환경 변수(이름은 깐 보내는 길의 env)가 먼저. 수 묶음 칸(COUNT_FIELDS)은 싱크의 길이 필요하면 편다
     // 저장소 소스가 지은 입구(개발하며 재거나 시험하는 실행)는 조직의 넣기 키를 싣지 않는다: 소스로 훅을 되풀이해 잰 24번이 운영 세션 시작으로 세어져 밀림 점검이 울렸다(2026-12-27, 전화 대화 a2c107e91c4ec2486388 차례 38). 보내려면 환경 변수로 키를 준다
@@ -169,15 +153,13 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 const { argv, env, exit, execPath, stdout, stderr, getuid } = globalThis['process'];
 ${takeNewEnvText([...RENAMED_ENV, ...renamedAmong(Object.values(assembly().metrics.wire.env))])}
-${C_PROXY(!!conf.metrics || !!conf.inbox || !!conf.origin)}
+${C_PROXY(!!conf.metrics)}
 const http = globalThis['fetch'], Clock = globalThis['Date'], later = globalThis['setTimeout'], uuid = () => globalThis['crypto'].randomUUID();
 const C = ${JSON.stringify(conf)};
-${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, NEURON_READ_MS, FEEDBACK_FIELDS, FEEDBACK_KINDS, FEEDBACK_STATES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
-${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), ...(conf.draw ? sources().neuronRead.functions : []), ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, ...HOOK_LOOP_FUNCTIONS, harnessOf, mergeResults, factsOfJson, reportProblems, reportRow, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, oldHomeNotice, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
+${embedValues({ ...INTENT_GRAMMAR, ...WORK_NAMES, CLAUDE_EVENTS, MODE_MOMENTS, MOMENTS, ...SAID_VALUES })}
+${embedFunctions([...SIGNAL_FUNCTIONS, ...SAID_FUNCTIONS, ownOf, checkEvent, relayOf, ...metricWireFunctions(assembly().metrics.wire), deliver, capped, unsentLines, enqueue, sendDue, ...INTENT_READERS, ...WORK_FUNCTIONS, ...GUARD_FUNCTIONS, ...VERDICT_FUNCTIONS, placeFileOf, ...SESSION_CONFIG_FUNCTIONS, ...START_PROOF_FUNCTIONS, ...START_WASTE_FUNCTIONS, ...HOOK_IO_FUNCTIONS, ...HOOK_LOOP_FUNCTIONS, harnessOf, mergeResults, factsOfJson, shq, shellCommandOf, hoistFree, hoistSkipOf, ...assembly().harnesses.scripts.flatMap((h) => h.functions), ...harnessTableFunctions(assembly().harnesses.scripts), deviceCommand, deviceSettingsOf, stateHomeOf, deviceHomeOf, oldHomeNotice, deviceRevOf, pickHooks, hookWavesOf, blockOf, blockedHooks, mergeHookOutputs, windowStartText, hookIdOf, inputPrintOf, judgedOf, globRegex, globMatches, globHits, pathsOfRuleFile, changedOfStatus, unreadPathRules])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 ${HOOK_WAIT_RUNTIME}
-${wireRuntime(wireAt)}
-${drawRuntime(conf.draw ? sources().neuronRead : null)}
 ${metricWireRuntime(assembly().metrics.wire)}
 ${SESSION_CONFIG_NOW_RUNTIME}
 const read = (p) => { try { return readFileSync(p, "utf8"); } catch { return null; } };
@@ -571,10 +553,8 @@ const myPlaces = () => [{ root, project: C.project, ...(C.id ? { id: C.id } : {}
 // 프로젝트 id로 프로젝트 이름을 고를 때 보는 자리: 이 자리와 이 기기의 다른 자리(hoist가 적은 것)
 const allPlaces = () => [...myPlaces(), ...devicePlaces()];
 // 고치려는 파일이 든 표시된 자리(위로 올라가며 처음 만난 자리 표시, contracts/place): 어댑터는 파일이 있나만 보고, 주인·판정은 순수 층(knownPlaces·placeVerdict)이 한다
-// 자리 r의 입구(자리 폴더 이름이 판마다 다르다: 새 이름 먼저). 찾지 못하면 이 판이 입구를 두는 자리
-const entryAt = (r) => placeFileOf(r, C.placeEntries, existsSync) ?? join(r, C.agentFile);
 const markedAround = (file) => { const r = enclosingRoot(file, (d) => d === root || placeFileOf(d, C.placeMarkers, existsSync) !== null); return r && r !== root ? [r] : []; };
-// 고치기 직전(PreToolUse: Claude Edit·Write, Codex apply_patch): 이 자리가 세션 프로젝트의 것이 아니면 막고 받은함 요청을 알린다. 프로젝트가 없거나 자리 밖이면 아무것도 하지 않는다
+// 고치기 직전(PreToolUse: Claude Edit·Write, Codex apply_patch): 이 자리가 세션 프로젝트의 것이 아니면 막고 주인에게 맡기는 길을 알린다. 프로젝트가 없거나 자리 밖이면 아무것도 하지 않는다
 function place(f) {
   for (const file of f.edits ?? []) { const r = placeOne(f, file); if (r) return r; }
 }
@@ -582,8 +562,8 @@ function placeOne(f, file) {
   const abs = isAbsolute(file) ? file : join(f.cwd ?? root, file);
   const ctx = sessionContext(loadState(), pickProject(injected(openedCwdOf(f))));
   const v = placeVerdict(ctx.state, abs, knownPlaces(myPlaces(), devicePlaces(), markedAround(abs)));
-  // 요청하는 명령 모양은 입구가 덧붙인다(판정 층은 입구를 모른다). 주인을 모르는 자리는 판정 글이 할 일을 말한다
-  const reason = v.kind === "foreign" ? v.reason + (!v.place.project ? "" : C.ownerCmd ? askOwner(v.place.project) : C.inbox || v.place.root !== root ? "\\n요청: node " + entryAt(v.place.root) + " request \\"<제목>\\" --what \\"<무엇>\\" --why \\"<왜>\\" --done \\"<끝난 기준>\\" --link <이 일의 주소>" : "\\n이 자리 주인은 받은함이 없어요: 사람에게 알려요") : "";
+  // 맡기는 명령 모양은 입구가 덧붙인다(판정 층은 입구를 모른다). 주인을 모르는 자리는 판정 글이 할 일을 말한다
+  const reason = v.kind === "foreign" ? v.reason + (v.place.project ? askOwner(v.place.project) : "") : "";
   const origin = v.kind === "foreign" ? projectOriginNote(ctx.state.project ?? "", ctx.from, { config: C.sessionConfigEnv, env: C.projectEnv }) : undefined;
   if (v.kind === "foreign") return { kind: "block", reason: origin ? reason + "\\n" + origin : reason };
   // 제 자리: 처음 고친 자리가 확정한 세션 상태를 적는다(판정이 바꾼 것만, 세션 id가 있을 때). 뒤의 다른 자리 입구가 같은 상태 파일을 읽어 막는다
@@ -600,46 +580,11 @@ async function use() {
   if (v.kind === "block") fail(v.reason);
   saveState(v.state);
   say("이 세션의 프로젝트를 " + C.project + "로 정했어요. 남의 자리는 읽기만 하고, 바꿀 일은 그 프로젝트에 맡겨요");
-  const titles = await received();
-  if (titles.length) say(receivedSay(titles));
 }
-// 작업 요청(rule:neuron.session-project): 남의 세션이 이 자리 주인의 받은함에 일 자체를 넣는다(무엇·왜·끝난 기준·부모 일 링크). 주인 세션이 맥락으로 판단해 한다.
-// 키는 세션 프로젝트의 키다: 환경의 원천 키, 없으면 이 기기의 그 프로젝트 키 파일. 막히면(403) 다른 키로 돌지 않고 세션 키에 이 받은함 넣기를 더하라고 알린다(rule:neuron.key-no-fallback)
-// 받은함 주소: 원천과 같이 바꿔 받는 환경 변수(자리 창구)를 따른다. 사람에게 보이는 링크는 공개 주소(C.inbox.origin) 그대로
-// 보내기(머리글·길)는 원천 길(wire.send)만 안다
-const inboxAt = (key) => ({ where: (C.inbox.originEnv && env[C.inbox.originEnv]) || C.inbox.origin, ...(key ? { key } : {}), conf: C.source ?? {} });
+// 남의 자리에 바꿀 일을 그 주인에게 맡기는 길(rule:neuron.session-project)
 const askOwner = (project) => "\\n맡기기: " + C.ownerCmd + " " + project + " 로 주인을 찾아 무엇·왜·끝난 기준을 바로 보내요";
-async function request() {
-  if (C.ownerCmd) fail("받은함은 새 작업 요청을 받지 않아요(넣지 않았어요)." + askOwner(C.project));
-  if (!C.inbox) fail(C.project + "에는 받은함(feedback.inbox)이 없어요: 사람에게 알려요");
-  const flag = (n) => { const i = argv.indexOf("--" + n); return i > 2 && typeof argv[i + 1] === "string" ? argv[i + 1] : undefined; };
-  const title = argv[3] && !argv[3].startsWith("--") ? argv[3] : undefined;
-  const st = sessionContext(loadState(), pickProject(injected()));
-  if (!st.project) fail("이 세션의 프로젝트를 몰라요: 제 자리 입구에서 " + C.useCmd + "로 먼저 정해요");
-  if (st.project === C.project) fail("이 세션은 " + C.project + "의 일을 해요: 요청하지 않고 그냥 해요");
-  const parts = [["무엇", flag("what")], ["왜", flag("why")], ["끝난 기준", flag("done")]];
-  const missing = parts.filter(([, v]) => !v || !String(v).trim()).map(([k]) => k);
-  if (missing.length) fail("요청에 빠진 것: " + missing.join("·") + ". " + C.requestCmd);
-  const r = { title, kind: "request", from: st.project, by: session ? "session " + session : "agent", link: flag("link"), body: parts.map(([k, v]) => k + ": " + v).join("\\n") };
-  const bad = reportProblems(r);
-  if (bad.length) fail(bad.join("\\n"));
-  const row = reportRow(r);
-  // 조직에 neuron이 있으면(C.draw) 정본인 neuron 받은함에만 넣는다: 그 길이 없으면 선언의 원천에 넣지 않고 멈춘다. 원천 키는 neuron 없는 조직에서만 본다
-  if (C.draw && !drawWrite) fail("요청을 넣지 못했어요: " + NO_DRAW);
-  const W = drawWrite ?? wire;
-  let res;
-  if (drawWrite) res = await drawWrite.send(drawWrite.addCall(C.inbox.id, row, true), hookWait(15000));
-  else {
-    const sk = sourceKeyFor(sessionConfigNow(allPlaces), st.project, C.inbox.keyEnv, env, () => (C.keyFileOf ? read(deviceFile(C.keyFileOf.replace("<project>", st.project))) : undefined));
-    if (sk.kind === "bad") fail("요청을 넣지 못했어요: " + sk.reason);
-    res = await wire.send(inboxAt(sk.kind === "key" ? sk.key : ""), wire.addCall(C.inbox.id, row, true), hookWait(15000));
-  }
-  if (res.unreached) fail("요청을 넣지 못했어요(" + res.error + ")");
-  if (res.refused) fail("요청을 넣지 못했어요(" + res.error + "): " + st.project + "의 키에 " + C.project + " 받은함(" + C.inbox.id + ") 넣기가 없어요. 다른 키로 돌지 않고 사람에게 그 권한을 더해 달라고 알려요");
-  if (res.error) fail("요청을 넣지 못했어요(" + res.error + " " + (res.text ?? "").slice(0, 200) + ")");
-  const id = W.addedOf(res.json ?? {});
-  say(C.project + " 받은함에 작업 요청을 넣었어요" + (id ? "(행 " + id + ")" : "") + ". 이 일의 작업 기록에 요청 링크를 남겨요: " + wire.docLink(C.inbox.origin, id ?? C.inbox.id));
-}
+// 걷은 명령: 옛 안내 글을 본 세션이 부르면 조용히 넘기지 않고 맡기는 길을 알린다
+function request() { fail("request 명령은 걷었어요(넣지 않았어요)." + askOwner(C.project)); }
 // 끝낼 때(Claude Stop): 이 자리가 남의 자리인데 이 세션에 새로 바뀐 것이 남았으면 한 번 막는다(고치기 직전 훅을 지나지 않는 셸 고치기까지). 시작 기준이 없으면 짐작하지 않고 넘어간다
 async function end(f) {
   if (!session) return;
@@ -661,9 +606,8 @@ async function end(f) {
   const v = endVerdict(ctx.state, changed, mine ? others : myPlaces());
   if (v.kind !== "block") return;
   work({ t: "end-blocked", at: new Clock().toISOString(), root });
-  const entry = entryAt(mine ? others.find((p) => changed.some((f) => f.startsWith(p.root + "/")))?.root ?? root : root);
   const origin = projectOriginNote(ctx.state.project, ctx.from, { config: C.sessionConfigEnv, env: C.projectEnv });
-  return { kind: "block", reason: v.reasons.join("\\n") + (origin ? "\\n" + origin : "") + (C.ownerCmd ? askOwner(mine ? "<프로젝트>" : C.project) : mine || C.inbox ? "\\n요청: node " + entry + " request \\"<제목>\\" --what \\"<무엇>\\" --why \\"<왜>\\" --done \\"<끝난 기준>\\" --link <이 일의 주소>" : "") };
+  return { kind: "block", reason: v.reasons.join("\\n") + (origin ? "\\n" + origin : "") + askOwner(mine ? "<프로젝트>" : C.project) };
 }
 // 끝낼 때(Stop): 세션을 띄운 자리가 사람 말 파일(세션 설정 said)을 주었으면, 그 파일에 든 대화마다 사람 글 가운데 판정이 없는 후보를 한 번 알린다(contracts/said).
 // 전화망은 부르지 않는다: 대화의 글과 사람 번호는 그 주인인 자리가 준 사실이다. 칸이 없으면 돌리지 않고, 파일이 없거나 줄 모양이 틀리면 짐작하지 않고 던진다(hook.ran crashed로 남는다)
@@ -722,29 +666,6 @@ function askLearn() {
   work({ t: "learn-asked", at: new Clock().toISOString(), root });
   return '이 세션에서 커밋했어요. 다른 에이전트도 다시 겪을 배움(증상과 원인, 다음에 열 때)이 있으면 끝내기 전에 한 줄 남겨요: ${NEURON_CLI} learn add "<무엇>" --open "<열 때: 증상 / 짓는 일>" --tags <낱말,…> --basis <PR·문서 주소>(낱말은 ${NEURON_CLI} learn words). 선반에 있던 배움을 못 보고 다시 겪었으면 ${NEURON_CLI} learn missed <행 id> --why "<까닭>"으로 남겨요. 없으면 그대로 끝내요(세션에 한 번 물어요)';
 }
-// 받은 작업 요청(이 자리 주인 받은함의 새 작업 요청): 세션 프로젝트가 이 자리일 때만 읽는다. 못 읽으면 조용히 비운다(시작을 막지 않는다)
-async function received() {
-  if (!C.inbox) return [];
-  const where = { [FEEDBACK_FIELDS.kind]: FEEDBACK_KINDS.request, [FEEDBACK_FIELDS.state]: FEEDBACK_STATES.new };
-  // 확인표가 있으면 정본인 neuron에서만 읽는다(지금 원천으로 돌아가 읽지 않는다). 못 읽으면 조용히 비운다: 받은함은 알림일 뿐이라 시작을 막지 않는다
-  if (drawRead?.ready) {
-    try {
-      const n = await drawRead.send(drawRead.rowsCall(C.inbox.id, where), Math.min(NEURON_READ_MS, hookWait(8000)));
-      return ((n.error ? null : drawRead.rowsOf(n.json)) ?? []).map((x) => x.title);
-    } catch { return []; }
-  }
-  // 조직에 neuron이 있으면 선언의 원천으로 읽지 않는다(그 길이 없으면 받은 요청을 싣지 않는다)
-  if (C.draw) return [];
-  const sk = sourceKeyFor(sessionConfigNow(allPlaces), C.project, C.inbox.keyEnv, env, () => (C.keyFile ? read(deviceFile(C.keyFile)) : undefined));
-  if (sk.kind === "bad") return [];
-  const key = sk.kind === "key" ? sk.key : "";
-  try {
-    const r = await wire.send(inboxAt(key), wire.rowsCall(C.inbox.id, where), hookWait(8000));
-    return r.error ? [] : (wire.rowsOf(r.json) ?? []).map((x) => x.title);
-  } catch { return []; }
-}
-const receivedSay = (titles) => C.project + " 받은함에 새 작업 요청 " + titles.length + "개가 있어요(남의 세션이 맡긴 일): " + titles.slice(0, 5).map((t) => "「" + t + "」").join(", ") + (titles.length > 5 ? " 외" : "") + ". 보기: ${NEURON_CLI} feedback list";
-// 세션 열 때(Claude SessionStart): 환경이 이 자리의 프로젝트를 주입했으면 받은 요청을 싣는다
 // 문(scope project 훅 앞): 이 자리가 세션 프로젝트이거나 프로젝트가 정해지지 않았으면 뒤 명령을 같은 입력으로 돌리고 그 종료 코드로 끝난다
 // 시작 훅 증거(contracts/start-proof): 띄운 쪽이 파일 자리를 주었고 이 자리의 기다리는 시작 훅이 모두 끝까지 돌았을 때만 쓴다.
 // 하나라도 실패하면 쓰지 않는다(지난 증거도 건드리지 않는다: 시도마다 새 자리를 주는 것은 띄운 쪽 몫). 반쯤 쓴 파일이 보이지 않게 옆에 쓰고 옮긴다. 쓰다 실패해도 세션을 막지 않는다
@@ -844,11 +765,6 @@ function owned() {
   const r = spawnSync(file, args, { cwd: root, env: { ...env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify(input), stdio: ["pipe", "inherit", "inherit"] });
   exit(r.status ?? 1);
 }
-async function inbox(f) {
-  if (pickProject(injected(openedCwdOf(f))).project !== C.project && loadState().project !== C.project) return;
-  const titles = await received();
-  if (titles.length) return { kind: "context", text: receivedSay(titles) };
-}
 function deviceKey() {
   if (!C.keyFile) fail("이 저장소엔 둘 원천 키가 없어요(원천(intent)이 없거나 키 없이 도는 원천이에요)");
   // 표준 입력도 한 줄 글이라 끝 줄바꿈 하나만 떼고, 값은 읽는 곳과 같은 keyValueOf로 판정한다(자르지 않는다: 못 쓰는 값을 파일에 두지 않는다)
@@ -885,7 +801,7 @@ async function judged(name, moment, f) {
   // 판정이 죽으면 막지 않고(지킴의 버그가 일을 멈추지 않게) 지나간 것을 세션에 알린다: 조용히 통과하지 않는다
   // 끝(stop)에 싣는 글은 세션을 다시 잇는다: 같은 지킴이 같은 까닭(원천에 못 닿음 등)으로 끝마다 죽으면 알림이 끝없이 세션을 깨운다(원천 확인표가 막힌 동안 한 세션을 7번 깨웠다). 끝에서는 세션마다 지킴 하나에 한 번만 알리고, 표시를 못 쓰면 알리지 않는다(죽음은 hook.ran crashed로 남는다)
   const quiet = crashed && moment === "stop" && !firstCrashNote(name);
-  const shown = crashed && !quiet ? { kind: "context", text: "${PRODUCT} 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요" + (why ? "(까닭: " + why + ")" : "") + ". 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 ${PRODUCT}에 알려요(내는 법: ${NEURON_CLI} feedback)" } : result;
+  const shown = crashed && !quiet ? { kind: "context", text: "${PRODUCT} 지킴(" + name + ")이 예외로 멈춰 이번 판정은 막지 않고 지나갔어요" + (why ? "(까닭: " + why + ")" : "") + ". 이 지킴이 볼 것을 직접 확인하고, 되풀이되면 ${PRODUCT}에 전화로 알려요" } : result;
   try { out = H.outputOf(moment, shown) || null; } catch { crashed ??= "output"; }
   const verdict = result.kind === "block" ? "block" : result.kind === "context" ? "note" : "none";
   const line = [stamp({ kind: "hook.ran", hook: C.shape.types.hook.of.includes(moment) ? moment : "other", verdict, judges: [name], ms: Clock.now() - t0, ...(crashed ? { crashed } : {}), ...(moment === "stop" && f?.again === true ? { again: true } : {}), ...turnTrace() })];
@@ -918,7 +834,7 @@ function firstCrashNote(name) {
   try { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, "", { flag: "wx" }); return true; } catch { return false; }
 }
 // 지킴: 사실을 받아 결과를 돌려준다(없으면 아무것도 아님). 하네스 출력 모양은 모른다
-const JUDGES = { start, tool, stop, edit, guard, paths, place, end, inbox, loaded, said, learn };
+const JUDGES = { start, tool, stop, edit, guard, paths, place, end, loaded, said, learn };
 const judge = async (name, f) => (await ownOf(JUDGES, name)?.(f)) ?? { kind: "none" };
 // 입구에서 죽음(판정 밖: 디스패처·자리 훅 돌리기·합치기·문): 하네스를 막지 않되 조용히 넘기지 않는다(principle:code.contain-failure).
 // 죽은 곳(entry)을 재고, 기다리는 시작 훅이면 아직 증거를 쓰지 않았을 때 증거 대신 .fail을 남기고(띄운 쪽이 그 시도의 까닭을 본다) 세션에 한 줄 알린다.
@@ -942,7 +858,7 @@ async function entryCrashed(e) {
   try { queue([stamp({ kind: "hook.ran", hook: moment && C.shape.types.hook.of.includes(moment) ? moment : "other", verdict: "none", judges: [hz ? "place-hooks" : /^[a-z][a-z0-9.-]{0,60}$/.test(mode ?? "") ? mode : "other"], crashed: "entry", ...turnTrace() })]); } catch {}
   if (starting && hz.splitsAsync) markStartDone();
   if (starting && !proofTried) try { await proveStart(argv[3], [{ hook: "place-hooks", code: null }]); } catch {}
-  if (starting && !spoke) try { const o = runtimeOf(argv[3], HARNESS_TABLE).outputOf("session-start", { kind: "context", text: "${PRODUCT} 자리 훅이 예외로 멈춰 이 자리(" + C.project + ")의 시작 글을 싣지 못했어요(" + String(e?.message ?? e).split("\\n")[0].slice(0, 200) + "). 세션은 막지 않았어요: 되풀이되면 ${PRODUCT}에 알려요(내는 법: ${NEURON_CLI} feedback)" }); if (o) say(o); } catch {}
+  if (starting && !spoke) try { const o = runtimeOf(argv[3], HARNESS_TABLE).outputOf("session-start", { kind: "context", text: "${PRODUCT} 자리 훅이 예외로 멈춰 이 자리(" + C.project + ")의 시작 글을 싣지 못했어요(" + String(e?.message ?? e).split("\\n")[0].slice(0, 200) + "). 세션은 막지 않았어요: 되풀이되면 ${PRODUCT}에 전화로 알려요" }); if (o) say(o); } catch {}
 }
 if (hook) {
   try {
@@ -986,7 +902,7 @@ else if (mode === "boot") await boot();
 else if (mode === C.installHooks || mode === C.hoist) await installHooks();
 else if (mode === "key") deviceKey();
 else if (mode === "use") await use();
-else if (mode === "request") await request();
+else if (mode === "request") request();
 else fail("명령: " + [C.show, C.leak, C.review, C.boot, C.keyCmd].join(" | "));
 exit(0);
 `;
@@ -1054,7 +970,6 @@ export const agentModule: NeuronModule = {
 /**
  * 이 모듈이 다는 훅(설정과 스스로 시험 칸이 같은 목록을 쓴다). 조직마다의 판정(docs/new-org.md "깔리는 훅"이 같은 판정을 사람 글로 싣는다):
  * - said(끝낼 때 판정 없는 사람 글)는 전화로 띄운 세션의 대화 글(자리가 세션 설정 said로 준 파일)을 읽는 훅이라 전화망이 없는 조직(org.phone 없음)에는 달지 않는다(돌아도 할 일이 없다)
- * - inbox(세션 열 때 받은 작업 요청)는 전화가 아니라 그 조직 원천의 제보함(선언의 feedback.inbox)을 읽는다: 파일 원천에서도 돌아 제보함을 둔 선언에만 단다
  * (조정 대화 6480ba3499862d705631 차례 17의 59)
  */
 function agentHooks(c: NeuronConfig, org: Pick<Org, "phone"> = ORG): Hook[] {
@@ -1076,7 +991,5 @@ function agentHooks(c: NeuronConfig, org: Pick<Org, "phone"> = ORG): Hook[] {
     ...(org.phone ? [{ by: "agent", judge: "said" as const, event: "stop" as const, run: run("said"), timeoutSec: 15 }] : []),
     // 끝낼 때 남길 배움 묻기(커밋한 세션에 한 번): 물어야 하니 기다린다(git 한 번)
     ...(org.phone ? [{ by: "agent", judge: "learn" as const, event: "stop" as const, run: run("learn"), timeoutSec: 10 }] : []),
-    // 세션 열 때 받은 작업 요청: 주입된 프로젝트가 이 자리일 때만 원천을 한 번 읽는다. 실을 글이라 기다린다
-    ...(c.feedback?.inbox ? [{ by: "agent", judge: "inbox" as const, event: "session-start" as const, run: run("inbox"), timeoutSec: 10 }] : []),
   ];
 }

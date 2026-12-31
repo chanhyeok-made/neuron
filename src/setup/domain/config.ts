@@ -33,7 +33,7 @@ export type NeuronConfig = {
     principles?: readonly string[];
     /** 이 저장소가 주인인 원천(topic, 메타는 meta): 이 저장소의 키로 고칠 수 있어야 해요. 못 고치면 check가 사람 할 일로 알린다(보호 밖 캘린더에 붙어 잠긴 문서) */
     owns?: readonly string[];
-    /** .dna: 원천에서 neuron이 읽고 쓰는 문서(선언한 원천·제보·메모리)를 모은 자리의 id. 저장소의 .claude/처럼 사람이 neuron 몫을 한눈에 가른다. check가 원천이 그 밖에 있거나 그 안에 그냥 문서가 섞이면 알린다 */
+    /** .dna: 원천에서 neuron이 읽고 쓰는 문서(선언한 원천·메모리)를 모은 자리의 id. 저장소의 .claude/처럼 사람이 neuron 몫을 한눈에 가른다. check가 원천이 그 밖에 있거나 그 안에 그냥 문서가 섞이면 알린다 */
     home?: string;
     /** 제품 공간 id: 주인인 원천(.dna와 그 아래)이 있어야 할 원천의 공간. check가 그 밖(개인 공간 등)에 있는 원천을 알린다. dna init이 만든 공간을 적는다 */
     space?: string;
@@ -69,12 +69,12 @@ export type NeuronConfig = {
    */
   worklog?: { origin?: string; calendar?: { name: string; id: string }; docs?: { name: string; id: string }; tasks?: boolean };
   /**
-   * 제보: 이 서비스에 들어온 제보(고객·에이전트)를 받는 함. inbox는 원천의 제보 데이터베이스 id(칸은 contracts/feedback.ts FEEDBACK_SCHEMA, dna init이 만든다).
-   * 창구(앱의 의견 보내기, 서비스 MCP의 제보 도구)는 서비스의 기능이고, 서비스 서버가 neuron 제보 명세(dna-tools/feedback, 꾸러미나 아래 copy의 사본)로 자기 키를 써서 행을 더한다
+   * 걷은 칸: neuron은 제보를 받지 않는다(제보는 조직의 열린 일 도구로). 적혀 있어도 읽지 않는다: 옛 선언의 타입 검사가 깨지지 않게 타입만 남긴다
+   * @deprecated 선언에서 지워요. @until 2027-01-31 선언의 feedback 칸 걷기
    */
   feedback?: { inbox: string };
   /**
-   * 사본: 따로 내는 꾸러미의 경로(범위 없는 "<꾸러미>/<경로>", 예 "neuron-tools/feedback")를 그 경로가 가져오는 파일까지 dir 아래에 neuron이 만든 파일로 쓴다.
+   * 사본: 따로 내는 꾸러미의 경로(범위 없는 "<꾸러미>/<경로>", 예 "neuron-tools/tools/asc")를 그 경로가 가져오는 파일까지 dir 아래에 neuron이 만든 파일로 쓴다.
    * 꾸러미를 받지 않고(레지스트리 토큰 없이) 빌드하려는 저장소가 쓴다. 정본은 neuron 원본이고 check가 어긋남을 막는다. 들어가는 파일은 dir/<꾸러미>/<경로>.ts(domain/copy.ts)
    */
   copy?: { dir: string; paths: readonly string[] };

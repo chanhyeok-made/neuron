@@ -31,7 +31,6 @@ const entry = (c: NeuronConfig) => !!c.intent;
 export const JUDGES = {
   // 끝낼 때는 이 세션이 묶지 않고 더한 사실을 한 번 접게 한다(색인이 물금을 넘었을 때만, 전화 대화 d3cd1214e36d9cdc961c)
   memory: { say: "메모리 싣기(세션을 열 때)와 더한 사실 접기(끝낼 때)", on: (c) => !!c.session?.memory, moments: ["session-start", "stop"] },
-  inbox: { say: "받은 작업 요청 싣기", on: (c) => !!c.feedback?.inbox, moments: ["session-start"] },
   // 작업 기록 훅 묶음의 판정: 할 일 줄을 쓰면 할 일 시작·결과 링크·끝내기와 작업 문서, 쓰지 않으면(worklog.tasks false) 작업 문서 규칙만(작업 기록 구현이 신호로 가른다)
   worklog: { say: "작업 기록(할 일·작업 문서)", on: (c, m) => !!c.worklog && m.workTool, moments: ["session-start", "stop"] },
   // 작업 문서 신호(남이 늘린 작업 문서를 도구 뒤·끝낼 때 알린다): 작업 기록 부분이 없어도 원천을 쓰는 프로젝트면 켜진다(worklog.ts signalsOnly)

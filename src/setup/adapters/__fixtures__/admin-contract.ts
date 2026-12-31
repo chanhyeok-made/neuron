@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { repoKeyOrder, type NeuronPlaces } from "../../domain/key-shape";
 import type { SourceAdmin } from "../../domain/source-schema";
 
-export const dna: NeuronPlaces = { proposals: "dna-cal", proposalsPart: false, inbox: "dna-inbox", projects: "dna-projects" };
+export const dna: NeuronPlaces = { proposals: "dna-cal", proposalsPart: false, projects: "dna-projects" };
 export const WORK = { id: "work", name: "work-space" };
 
 export function sourceAdminContract(adapters: [string, (full: boolean) => SourceAdmin][]): void {

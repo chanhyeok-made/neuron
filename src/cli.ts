@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * 문: neuron init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback <제목> --kind <bug|wish|question|other> [--link <주소>] [--notes <글>] [--from <보낸 곳>] [--to neuron] | feedback list [--all] | feedback show <행 id> | feedback set <행 id> <new|looking|fixed|dropped> [--link <고친 PR|change:<바뀐 기록 행 id>>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭>] | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|drop|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
+ * 문: neuron init | ci <일> --outcome <job.status> [--woke N] [--merged] | session init | products init | spec init | context init | plan | apply | prepare [--hook] [--loads [--json]] | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | publish <꺼낸 폴더> --to <대상 git 주소> --as "<이름> <메일>" --source <원본 커밋 sha> [--source-name <원본> [--own <길,…>]] [--branch <가지>] [--title <제목>] | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out <폴더>] | leak <규칙 id> --cause <missing|unfound|misread|ignored> [--at <샌 때 UTC ISO 시각>] [--ref <고장·실수를 본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review [--session id] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes <글>] [--repo owner/name] | feedback(걷은 명령: 제보 내는 법만 알려요) | recheck [<의도 id> [<바뀐 의도 id>]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title <제목> [--text <글>] [--attr 이름=값] [--rel 관계=id,id] --why <까닭> [--link <근거>] [--approval <대화>#<차례>] | intent edit <id> [--title] [--text] [--attr] [--rel] --why … | intent retire <id> [--moved-to <id>] --why … | intent record <id> --why … | intent log [<id>|init|seed --why …] | learn [add|find|missed|drop|words|word add] | said [<대화>#<차례> --not-rule --why <까닭> | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   [--root <저장소 루트>] [--config <선언 파일, 기본 neuron.config.ts>]
  * 인자를 읽고 → 조립 지점에서 포트를 받아 → 쓰임새를 부르고 → 글로 알리기만 한다
  */
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
@@ -8,7 +8,7 @@ import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
 import { PART_LABELS, approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronPrimaryFor, sourceBlocked, useSourceBlocked, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
-import { assembly, harnessIds, harnessTable, inboxTakesReports } from "./assembly";
+import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_SHOWN } from "./contracts/org";
 import { copiesRootOr, ORG_FILE } from "./contracts/org-shape";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
@@ -16,7 +16,7 @@ import { homedir, tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { outsideText, initTrailsAt, sweepSourceSnapshots, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, feedbackInboxFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, declaredDocsFor, declaredStoreFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
+import { outsideText, initTrailsAt, sweepSourceSnapshots, useSourceSnapshots, gzip64, nodeBootIo, projectStoreFor, sourceKeyOf, sourceStoreFor, dirsFor, deviceKeyInto, deviceKeyFileOf, sourceKeyNameOf, declarationOf, declaredTrust, HOME_SOURCE, setupKeyEnvOf, sourceLabelOf, sourceOriginOf, devicePlacesOf, keySpaceFor, sessionConfigNowFor, spacedPlaceOf, harnessNamed, harnessNames, harnessRequirements, selftestPlaceFor, testRunnerFor, mutationSourceAt, machineGauge, evalModelFor, sourceAdminFor, keySinkFor, setupKeyBody, projectKeyBody, rulesPortsFor, keyNameSay, NO_FALLBACK, noKeySay, proxiedHint, unreadFixSay, sourceDocsFor, declaredDocsFor, declaredStoreFor, metricsFor, metricsQueryFor, portsFor, proposalsFor, repoOf, sourceWritesFor, approvalsFor, routinePhoneFor, saidPhoneFor, shelfUpstreamFor, saidStoreAt, toolRun, tools, updatePortsFor, floorPortsAt, repoFilesFor, sourceFor } from "./app";
 import { AUDIT_DEFAULTS, renderAudit } from "./testaudit/domain/audit";
 import { checkFloorArgs, FLOOR_FILE, floorAt, floorOfText } from "./floor/door";
 import { publishAt, publishSay } from "./publish/door";
@@ -41,7 +41,6 @@ import { runRoutine } from "./setup/use-cases/routine";
 import { SAID_DIR, SAID_FILE_VERSIONS, SAID_SINCE_FILE, saidRefOf } from "./contracts/said";
 import { saidSettledOf } from "./metrics/domain/observe";
 import { changeIntent, initLog, intentLog, type IntentRelation, seedLog } from "./setup/use-cases/intent-change";
-import type { FeedbackKind } from "./contracts/feedback";
 import { NEURON_PRODUCT_TABLE, OWNER_HINT } from "./contracts/products";
 import { ownerAnswer, PRODUCTS_JSON } from "./directory";
 import { CANDIDATES_INDEX, parseCandidates, parseShelf, renderCandidates, renderShelf, renderUpstream, SHELF_DIR, SHELF_INDEX, SKILL_FILE, skillHead, upstreamVerdict } from "./contracts/skills";
@@ -58,9 +57,6 @@ import { BOOT_COMMAND } from "./setup/domain/cloud-boot";
 import { renderVerdicts, verdictFindings } from "./selftest/domain/judge";
 import { findingLine, gather } from "./contracts/layer";
 import { checksOf } from "./setup/use-cases/selftest";
-import { type InboxRow, openReports, renderReport, renderReports, fixedPlace, reportLeak, reportRowOf, sameOpenReports, sendFeedback, setFeedbackState, settleReport } from "./feedback/use-cases";
-import { FEEDBACK_STATES, type FeedbackState } from "./contracts/feedback";
-import { NEURON_FEEDBACK_INBOX } from "./contracts/org";
 import { stateHomeOf, deviceHomeOf } from "./setup/domain/script";
 import { sinkNameOf } from "./setup/domain/key-sink";
 import { SNAPSHOT_BOUND_SAY, SNAPSHOT_DIR, servedSay, snapshotPolicyOf, staleSay, type StaleUse } from "./setup/domain/source-snapshot";
@@ -70,7 +66,6 @@ import { BOOT_ENV, LEAK_COMMAND, REVIEW_COMMAND } from "./setup/domain/agent-cli
 import { HOOK_RESERVE_MS, hookOuterOf, sessionIdOf } from "./setup/domain/hook-io";
 import { confirmRechecks, RECHECK_FILE, type Recheck, readRechecks, recheckSay, renderRechecks } from "./setup/domain/recheck";
 import { toolHelp } from "./contracts/tool";
-import { FEEDBACK_HELP, FEEDBACK_LEFT_HELP } from "./contracts/feedback";
 import { type NeuronConfig, withSessionWhen, worklogTasks } from "./setup/domain/config";
 import { inheritedWork, keyCheckSay, keySpaceOf, REKEY_WAY, SHELF_KEY_WAY } from "./setup/domain/key-shape";
 import { productSpaceOf } from "./setup/domain/facts";
@@ -92,7 +87,7 @@ import { newProject, newProjectSay } from "./setup/use-cases/new-project";
 import type { NewProjectJson } from "./contracts/project";
 import { initUndoneSay, undoable } from "./setup/use-cases/init-undo";
 import { INIT_TRAIL_DIR, initOnSource } from "./setup/use-cases/init-source";
-import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTargetsOf, fixFields, newConfigFile, codeRootsOf, ignoreModules, neuronPlacesOf, repoKeyGaps, makeHome, mintRepoKey, nameOf, repoKeyName, REPO_KEY_DAYS, NEURON_SHARED_DOCS, SETUP_KEY_NAME, setupKeyWork, PIN_TOUCHES, initsWithSetupKey, pinNeuron, withFeedback, withProducts, withSession, withDocPart, type DocPart, writeInitConfig } from "./setup/use-cases/init";
+import { CONFIG_FILES, configFileOf, declarationProblemsOf, enablePart, fieldTargetsOf, fixFields, newConfigFile, codeRootsOf, ignoreModules, neuronPlacesOf, repoKeyGaps, makeHome, mintRepoKey, nameOf, repoKeyName, REPO_KEY_DAYS, NEURON_SHARED_DOCS, SETUP_KEY_NAME, setupKeyWork, PIN_TOUCHES, initsWithSetupKey, pinNeuron, withProducts, withSession, withDocPart, type DocPart, writeInitConfig } from "./setup/use-cases/init";
 import { runDerive } from "./setup/use-cases/derive";
 import { excludeSessionFiles } from "./setup/use-cases/exclude";
 import { removeOldCopies } from "./setup/use-cases/old-copies";
@@ -199,7 +194,7 @@ if (words[0] === "prepare" && has("hook")) {
 }
 // 모르는 --이름은 버리지 않고 멈춘다(contracts/cli.ts): 버리면 엉뚱한 곳에 써도 잘됐다고 답한다
 // 쓰는 법만 묻는 것(--help, -h)은 어느 명령이든 아무것도 바꾸지 않고 답한다(2026-11-06 한 소비 저장소: update --help가 실제 올리기를 돌렸다)
-const USAGE = "명령: init | until | boot <하네스> <때> [async] | ci <check|update|merge|wake|publish> --outcome <job.status> [--woke N] [--merged] | session init | feedback init | products init | spec init | context init | plan | apply | prepare [--hook] | memory <start|context|end|mcp> [--book <책 id>] (책 id는 --book이나 NEURON_MEMORY_BOOK) | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out 폴더] | leak <규칙 id> --cause <까닭> [--at <샌 때>] [--ref <본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review | routine <이름> | retro | skills [upstream] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes 글] [--repo owner/name] | propose list | propose show <id> | propose close <id> --notes 글 | feedback(제보 내는 법) | feedback <제목> --kind <종류> [--link 주소] [--notes 글] [--to neuron](제보를 받는 열린 일 도구가 없는 조직만) | recheck [의도 id [바뀐 의도 id]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title 제목 --why 까닭 | intent edit|retire|record <id> --why 까닭 [--approval 대화#차례] [--said 대화#차례 [--said-via 전달대화#차례]] | intent log [<id>|init|seed] | said [<대화>#<차례> --not-rule --why 까닭 | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   (--root 루트 --config 선언 파일)";
+const USAGE = "명령: init | until | boot <하네스> <때> [async] | ci <check|update|merge|wake|publish> --outcome <job.status> [--woke N] [--merged] | session init | products init | spec init | context init | plan | apply | prepare [--hook] | memory <start|context|end|mcp> [--book <책 id>] (책 id는 --book이나 NEURON_MEMORY_BOOK) | requires [<하네스>|--tools] [--json] | project [--json] | places resolve --input <JSON 파일> --json | owner <이름> [--json] | repos [--json] | copies | products set <제품> <칸> <값> | products add <제품> <주인 번호> | products rename <제품> <새 이름> | worklog tasks <on|off> | worklog waive --why <까닭> --approval <대화>#<차례> | worklog waive --off | worklog new <부탁> [--why <까닭>] | worklog note <id> <글> [--link <결과>]… [--done] | worklog find [<말>] | worklog show <id> | selftest [<하네스>…] [--json] [--no-launch] | tests [--runner vitest|node|go|swift|xcodebuild [--scheme <이름>] [--destination <글>]] [--over <ms>] [--seeds 1,2|none] [--no-recheck] [--mutation <보고서>] [--all] [--json] | check | fields | graph [--json] | env | secrets [--repo owner/name] [--force] | update [--out 폴더] | leak <규칙 id> --cause <까닭> [--at <샌 때>] [--ref <본 곳>] [--fixed <반영한 곳> [--fixed-at <반영한 때>]] | review | routine <이름> | retro | skills [upstream] | metrics [질문] [--days N] [--rule id] | mcp | propose <제목> --link <스레드·PR> [--notes 글] [--repo owner/name] | propose list | propose show <id> | propose close <id> --notes 글 | feedback(걷은 명령: 제보 내는 법만 알려요) | recheck [의도 id [바뀐 의도 id]] | intent check | intent show <id> | intent impact <id> | intent lint <문서 id> | intent add <주제> <id> --title 제목 --why 까닭 | intent edit|retire|record <id> --why 까닭 [--approval 대화#차례] [--said 대화#차례 [--said-via 전달대화#차례]] | intent log [<id>|init|seed] | said [<대화>#<차례> --not-rule --why 까닭 | --handed <대화> | --intent <id> | --proposal <id>] [--conv <대화>] [--all] | source rows <문서 id>… | tool <도구> <명령>   (--root 루트 --config 선언 파일)";
 if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); process.exit(0); }
 const unknown = unknownOptions(words[0], argv);
 if (unknown.length && words[0] === "places") { writeSync(1, `${JSON.stringify(placesFailure([{ code: "invalid-input", reason: unknown.join("; ") }]))}\n`); process.exit(1); }
@@ -541,9 +536,9 @@ if (words[0] === "eval") {
     fail(`지시 글 재기를 끝내지 못했어요: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
-// feedback set은 제 제보함만 고친다: neuron 제보함 키는 넣기만이라 --to neuron을 받으면 남의 행을 못 찾아 404로 끝났다(2026-11-15 review, 전화 대화 29f827bbbe881c6bd5e6 차례 11). 선언 없이도 같은 답이라 선언을 읽기 전에 막는다
-if (words[0] === "feedback" && words[1] === "set" && argv.includes("--to")) {
-  console.error(`feedback set은 이 서비스의 제보함만 고쳐요(--to를 받지 않아요). ${PRODUCT} 제보함에 낸 제보는 ${PRODUCT}이 닫아요: 전화로 ${PRODUCT}에 행 id와 고친 PR을 알려요`);
+// feedback: 걷은 명령(제보는 열린 일 도구가 받는다). 옛 부름이 조용히 버려지지 않게, 무엇을 붙여 불러도 아무것도 하지 않고 어디에 내는지 알리며 실패한다. 선언 없이도 같은 답이라 선언을 읽기 전에 막는다(principle:data.fail-loudly)
+if (words[0] === "feedback") {
+  console.error(`${PRODUCT}은 제보를 받지 않아요(아무것도 하지 않았어요). ${assembly().openWork.feedback ?? "이 조직에는 제보를 받는 도구가 없어요: 그 제품의 주인에게 전화로 알려요"}`);
   process.exit(1);
 }
 // owner: 주인 찾기(어느 폴더에서든). 꾸러미에 실린 주인 지도의 기계 사본(intents/products.json)만 읽어서, 선언·원천·키·전화망을 보지 않고 먼저 답한다.
@@ -675,24 +670,6 @@ if (words[0] === "session" && words[1] === "init") {
   if (!memory.ok) { console.error(`프로젝트 메모리를 만들지 못했어요: ${memory.error}`); process.exit(1); }
   writeFileSync(configPath, withSession(text, memory.ref)!);
   console.log(`프로젝트 메모리를 만들고(${memory.ref}) ${configName}에 세션 잇기를 더했어요. 이어서 세울게요.`);
-  words.splice(0, 2, "apply");
-}
-// feedback init: 이미 neuron을 쓰는 저장소에 제보함을 켠다. 원천 키로 .dna(intent.home) 아래 제보 데이터베이스를 만들고 칸을 두고 선언에 더한 뒤 이어서 apply한다
-if (words[0] === "feedback" && words[1] === "init" && words.length === 2) {
-  if (!inboxTakesReports()) { console.error(noNewReports()); process.exit(1); }
-  const before: NeuronConfig = declarationOf((await import(`${pathToFileURL(configPath).href}?feedback-init`)).default);
-  keyOrStop(deviceKeyInto(process.env, readDevice, before.project.name, before.intent?.source));
-  if (before.feedback) { console.log("제보함이 이미 있어요(선언의 feedback)"); process.exit(0); }
-  const home = before.intent?.home;
-  if (!home) { console.error("intent.home(원천의 .dna 자리)이 없어요: 제보함을 둘 곳을 몰라요. 선언에 intent.home을 먼저 둬요"); process.exit(1); }
-  const source = sourceStoreFor(before.intent!.source, home, process.env);
-  if (!source) { console.error(noKeySay(before.intent!.source, before.project.name)); process.exit(1); }
-  const text = readFileSync(configPath, "utf8");
-  if (withFeedback(text, "x") === null) { console.error(`${configName}의 끝(defineConfig의 닫는 줄 "});")을 찾지 못했어요: feedback을 손으로 더해요`); process.exit(1); }
-  const box = await enablePart(source, "feedback", before.project.name);
-  if (!box.ok) { console.error(`제보함을 만들지 못했어요: ${box.error}`); process.exit(1); }
-  writeFileSync(configPath, withFeedback(text, box.ref)!);
-  console.log(`제보함을 만들고(${box.ref}) ${configName}에 더했어요. 이어서 세울게요.`);
   words.splice(0, 2, "apply");
 }
 // products init: 제품 표(주인 지도)를 켠다. 원천 키로 .dna(intent.home) 아래 표 데이터베이스를 만들고 칸을 두고 선언에 더한 뒤 이어서 apply한다(표를 꾸러미 사본으로 싣는 곳은 neuron 저장소 하나)
@@ -976,49 +953,9 @@ async function askNow(question: string, days: number, rule?: string): Promise<{ 
 }
 const blocked = (lines: readonly { level: string; rule?: string }[], source: EventSource) => { const rv = revs(); return blockedOf(lines, source, (rule) => rv.get(rule)); };
 
-/** 새 제보를 열린 일 도구가 받는 조직: 옛 함에 넣지 않고 내는 법을 알린다 */
-function noNewReports(): string { return `${PRODUCT}은 새 제보를 받지 않아요(아무것도 내지 않았어요). ${assembly().openWork.feedback}`; }
-/** 제보함이 없을 때(옛 제보를 보고 닫는 명령): 저장소 자리는 선언에 켜고, 선언 없는 자리는 원천의 프로젝트(.dna)에 제보 부분을 더한다 */
-const NO_INBOX = config.bare ? "이 프로젝트(.dna)에 제보함 부분이 없어요: 원천의 .dna에 제보 데이터베이스를 더해요" : "선언에 feedback.inbox가 없어요: `" + NEURON_CLI + " feedback init`으로 제보함을 켜요";
-/** neuron이 내는 행의 짝을 찾으려고 제보함을 읽는다(알릴 것이 있을 때만). 못 읽으면 알리고 짝 없이 낸다 */
-async function inboxRows(inbox: string, n: number): Promise<InboxRow[]> {
-  const src = n && config.intent ? sourceDocsFor(config.intent.source, process.env) : null;
-  if (!src) return [];
-  const r = await src.read(inbox);
-  if (!r.ok) console.log(`제보함을 읽지 못해 같은 행이 있는지 보지 못했어요: ${r.error}`);
-  return r.ok ? [...(r.rows ?? [])] : [];
-}
-/** 닫을 행과, 같은 제목·보낸 곳으로 열려 있는 짝(전에 두 번 낸 행) */
-const withTwins = (rows: readonly InboxRow[], id: string, from: string): string[] => {
-  const title = rows.find((r) => r.id === id)?.title;
-  return [...new Set([id, ...(title ? sameOpenReports(rows, title, from) : [])])];
-};
-
-/**
- * 다시 볼 것을 제보함에 알린다(빚과 같은 흐름): 새 것은 행 하나(종류 기타), 닫힌 것은 그 행을 고침으로. 제보함이 없으면 파일에만 남는다
- */
-async function reportRechecks(d: { added: readonly (Recheck & { key: string })[]; closed: readonly (Recheck & { key: string })[] }) {
-  const inbox = config.feedback?.inbox;
-  if (!inboxTakesReports() && d.added.length) { console.log(`다시 볼 것 ${d.added.length}개를 ${RECHECK_FILE}에 적었어요`); d = { ...d, added: [] }; }
-  if (!inbox || !config.intent) { if (d.added.length) console.log(`다시 볼 것 ${d.added.length}개를 ${RECHECK_FILE}에 적었어요`); return; }
-  const port = feedbackInboxFor(config.intent.source, process.env);
-  const from = repoOf(root, process.env) ?? config.project.name;
-  const rows = await inboxRows(inbox, d.added.length + d.closed.length);
-  const ids: Record<string, string> = {};
-  for (const a of d.added) {
-    const title = `다시 볼 것: ${a.from} ← ${a.to} 판 ${a.rev}`;
-    const same = sameOpenReports(rows, title, from)[0];
-    if (same) { ids[a.key] = same; continue; }
-    const sent = await sendFeedback(port, inbox, { title, kind: "other", from, by: "dna", body: `${recheckSay(a)}\n\n가리키는 의도를 원천에서 다시 읽고, 고칠 것이 있으면 고쳐 판을 올려요(그러면 apply가 닫아요). 고칠 것이 없으면 \`${NEURON_CLI} recheck ${a.from} ${a.to}\`로 닫아요.` });
-    if (sent.ok) ids[a.key] = sent.id; else console.log(`다시 볼 것을 제보함에 알리지 못했어요(${a.key}): ${sent.problems.join(", ")}`);
-  }
-  if (Object.keys(ids).length) {
-    const open = readRechecks(ports.files.read(RECHECK_FILE));
-    for (const [k, id] of Object.entries(ids)) if (open[k]) open[k] = { ...open[k]!, report: id };
-    ports.files.write(RECHECK_FILE, renderRechecks(open));
-    console.log(`다시 볼 것 ${Object.keys(ids).length}개를 제보함에 올렸어요`);
-  }
-  for (const c of d.closed) if (c.report) for (const id of withTwins(rows, c.report, from)) { const r = await setFeedbackState(port, id, "fixed"); if (!r.ok) console.log(`닫은 다시 볼 것의 제보(${id})를 닫지 못했어요: ${r.error}`); }
+/** 새로 생긴 다시 볼 것을 알린다(열린 것은 파일에 남고 recheck 명령이 보인다) */
+function sayRechecks(added: readonly Recheck[]) {
+  if (added.length) console.log(`다시 볼 것 ${added.length}개를 ${RECHECK_FILE}에 적었어요`);
 }
 
 const [cmd, sub, arg] = words;
@@ -1029,7 +966,7 @@ async function foundParts() {
   // 세션 설정의 waive도 같은 행에 얹어 부분 검사가 뺐다고 알린다(프로젝트를 세울 때와 같은 판정)
   return r?.ok ? { parts: withDeclaredWaivers(r.parts, sessionWaive).parts, loose: r.loose } : undefined;
 }
-// fields: 이 저장소가 고치는 neuron 데이터베이스(원천·제보함·메모리)에 부분 스키마의 빠진 칸·선택지를 더한다. check가 빠진 곳을 알리고 apply가 이 명령을 돌린다
+// fields: 이 저장소가 고치는 neuron 데이터베이스(원천·메모리)에 부분 스키마의 빠진 칸·선택지를 더한다. check가 빠진 곳을 알리고 apply가 이 명령을 돌린다
 if (cmd === "fields" && words.length === 1) {
   if (!config.intent) fail(["선언에 intent(원천)가 없어요: 칸을 둘 데이터베이스가 없어요"]);
   const source = sourceStoreFor(config.intent!.source, config.intent!.home ?? "", process.env);
@@ -1289,7 +1226,7 @@ if (cmd === "render" && words[1] === "sync") {
     else if (u.files.length) console.log(`커밋하던 세션 파일 ${u.files.length}개를 git에서 뺐어요(파일은 그대로, 세울 때 원천에서 만들어요): ${u.files.slice(0, 5).join(", ")}${u.files.length > 5 ? " …" : ""}`);
   }
   const rechecks = "rechecks" in r ? (r as Awaited<ReturnType<typeof applyProject>>).rechecks : undefined;
-  if (rechecks) await reportRechecks(rechecks);
+  if (rechecks) sayRechecks(rechecks.added);
   // 고치는 명령이 있는 빈 곳(예: 문서인 메모리를 데이터베이스로): apply가 파일을 쓴 뒤 돌린다. 새 판 받기만으로 기존 저장소도 고쳐진다
   const runs = cmd === "apply" ? [...new Set(r.needs.flatMap((n) => (n.run ? [n.run] : [])))] : [];
   if (runs.length) {
@@ -2133,91 +2070,13 @@ if (cmd === "render" && words[1] === "sync") {
   const settle = picked[0]!;
   const to = settle === "handed" ? opt("handed") : settle === "intent" ? opt("intent") : settle === "proposal" ? opt("proposal") : undefined;
   process.exit((await settleSaidNow({ ref: sub!, settle, ...(to ? { to } : {}), ...(opt("why") ? { why: opt("why") } : {}) })) ? 0 : 1);
-} else if (cmd === "feedback" && sub === "list" && !opt("kind")) {
-  // 처리할 제보(상태 새로·보는 중, --all이면 모두): 언제 볼지는 부르는 쪽(사람·예약 세션)이 정한다
-  const inbox = config.feedback?.inbox;
-  if (!inbox || !config.intent) fail([NO_INBOX]);
-  const src = sourceDocsFor(config.intent!.source, process.env);
-  if (!src) fail([noKeySay(config.intent!.source, config.project.name)]);
-  const r = await src!.read(inbox!);
-  if (!r.ok) fail([`제보함 ${inbox}을 읽지 못했어요: ${r.error}${proxiedHint(config.intent!.source, process.env)}`]);
-  console.log(renderReports(openReports(r.ok ? r.rows ?? [] : [], has("all"))));
-  // neuron 자신의 제보함이면 neuron 제안함(propose로 들어온 것)도 같이 본다: 제보 확인에서 제안이 빠지지 않게(2026-11-06 한 소비 저장소 다섯)
-  if (inbox === NEURON_FEEDBACK_INBOX) {
-    const p = await openProposals(proposalsFor(config.intent!.source, process.env));
-    if (p && !p.ok) console.error(`${PRODUCT} 제안함을 읽지 못했어요: ${p.error}`);
-    else if (p?.ok) for (const l of renderProposals(p.items)) console.log(l);
-  }
-  process.exit(0);
-} else if (cmd === "feedback" && sub === "show" && !opt("kind")) {
-  // 제보 하나 자세히(목록은 한 줄씩이라 본문은 여기서): feedback show <행 id>
-  const inbox = config.feedback?.inbox;
-  if (!inbox || !config.intent) fail([NO_INBOX]);
-  if (!arg) fail(["쓰는 법: " + NEURON_CLI + " feedback show <행 id>"]);
-  const src = sourceDocsFor(config.intent!.source, process.env);
-  if (!src) fail([noKeySay(config.intent!.source, config.project.name)]);
-  const r = await src!.read(inbox!);
-  if (!r.ok) fail([`제보함 ${inbox}을 읽지 못했어요: ${r.error}${proxiedHint(config.intent!.source, process.env)}`]);
-  const one = renderReport(openReports(r.ok ? r.rows ?? [] : [], true), arg!);
-  if (!one.ok) fail([one.error]);
-  console.log(one.ok ? one.text : "");
-  process.exit(0);
-} else if (cmd === "feedback" && sub === "set" && !opt("kind")) {
-  // 처리 적기: feedback set <행 id> <new|looking|fixed|dropped> [--link <고친 PR|change:<바뀐 기록 행 id>>] [--notes <까닭>] [--rule <샌 규칙> --cause <까닭> [--fixed-at <때>]]: 고친 곳·까닭은 본문 끝에(링크 칸은 제보자 것).
-  // 버그를 고침으로 닫으면 샌 줄(rule.leaked, ref feedback:<행 id>)도 남긴다. 새 제보를 받지 않는 함이면 규칙을 줄 때만(feedback/use-cases reportLeak): 행을 읽어 종류·들어온 때를 보고, 샌 줄이 틀리면 상태를 바꾸기 전에 멈춘다
-  const state = words[3] as FeedbackState;
-  if (!arg || !hasOwnKey(FEEDBACK_STATES, state)) fail([`쓰는 법: ${NEURON_CLI} feedback set <행 id> <${Object.keys(FEEDBACK_STATES).join("|")}> [--link <고친 PR|change:<바뀐 기록 행 id>>] [--notes <까닭>] [--rule <샌 규칙 id> --cause <까닭> [--fixed-at <고친 때>]]`]);
-  if (!config.intent) fail(["선언에 intent(원천)가 없어요"]);
-  const inbox = config.feedback?.inbox, src = sourceDocsFor(config.intent!.source, process.env);
-  if (!inbox) fail([NO_INBOX]);
-  if (!src) fail([noKeySay(config.intent!.source, config.project.name)]);
-  const rows = await src!.read(inbox!);
-  if (!rows.ok) fail([`제보함 ${inbox}을 읽지 못해 제보의 종류를 볼 수 없어요(상태는 바꾸지 않았어요): ${rows.error}${proxiedHint(config.intent!.source, process.env)}`]);
-  const row = reportRowOf(rows.ok ? rows.rows ?? [] : [], arg!);
-  if (!row) fail([`제보함에 행 ${arg}이 하나로 없어요`]);
-  // 바뀐 기록을 고친 곳으로 대면 그 행이 이 자리의 바뀐 기록에 실제로 있어야 한다(없는 id로 닫히지 않게)
-  const place = opt("link") === undefined ? null : fixedPlace(opt("link")!);
-  if (place && !place.ok) fail([`${place.error}(상태는 바꾸지 않았어요)`]);
-  if (place?.ok && place.change) {
-    const log = config.intent!.changelog;
-    if (!log) fail(["이 자리에 바뀐 기록(intent.changelog)이 없어 change:를 확인할 수 없어요(상태는 바꾸지 않았어요)"]);
-    const changes = await src!.read(log!, { fresh: true });
-    if (!changes.ok) fail([`바뀐 기록 ${log}을 읽지 못해 고친 곳을 확인할 수 없어요(상태는 바꾸지 않았어요): ${changes.error}${proxiedHint(config.intent!.source, process.env)}`]);
-    if (!(changes.ok ? changes.rows ?? [] : []).some((x) => x.id === place.change)) fail([`바뀐 기록에 행 ${place.change}가 없어요(상태는 바꾸지 않았어요): ${NEURON_CLI} intent log로 봐요`]);
-  }
-  const planned = reportLeak(row!, state, { rule: opt("rule"), cause: opt("cause"), link: opt("link"), fixedAt: opt("fixed-at") }, { open: inboxTakesReports() });
-  if (!planned.ok) fail([planned.error]);
-  const leakAsk = planned.ok ? planned.leak : null;
-  if (leakAsk) { const pre = leakOf(leakAsk, new Date().toISOString(), SHAPE); if ("error" in pre) fail([`${pre.error}(상태는 바꾸지 않았어요)`]); }
-  const r = await settleReport(feedbackInboxFor(config.intent!.source, process.env), row!.id, state, { link: opt("link"), notes: opt("notes"), on: new Date().toISOString().slice(0, 10) });
-  if (!r.ok) fail([`${r.error}${proxiedHint(config.intent!.source, process.env)}`]);
-  console.log(`제보 ${row!.id}을 ${FEEDBACK_STATES[state]}으로 적었어요`);
-  if (leakAsk) { const l = await leak(leakAsk); (l.ok ? console.log : console.error)(`샌 줄(${leakAsk.rule}, ref ${leakAsk.ref}): ${l.text}`); process.exit(l.ok ? 0 : 1); }
-  process.exit(0);
-} else if (cmd === "feedback" && !sub) {
-  console.log((inboxTakesReports() ? FEEDBACK_HELP : [assembly().openWork.feedback!, ...FEEDBACK_LEFT_HELP]).join("\n"));
-  process.exit(0);
-} else if (cmd === "feedback" && !inboxTakesReports()) {
-  // 아무도 보지 않는 옛 함에 조용히 넣지 않는다(principle:data.fail-loudly)
-  fail([noNewReports()]);
-} else if (cmd === "feedback") {
-  // 이 서비스의 제보 데이터베이스(feedback.inbox)에 행 하나, --to neuron면 neuron 제보함에(키는 넣기만): 보낸 곳은 이 저장소(저장소 없는 자리는 프로젝트 이름)
-  if (!config.intent) fail(["선언에 intent(원천)가 없어요: 제보는 원천 키로 내요"]);
-  const to = opt("to");
-  const toSelf = to === PRODUCT;
-  if (to !== undefined && !toSelf) fail([`--to는 ${PRODUCT}만 받아요(${PRODUCT} 자체의 문제를 ${PRODUCT} 제보함에): 이 서비스의 제보는 --to 없이 내요`]);
-  const r = await sendFeedback(feedbackInboxFor(config.intent!.source, process.env), toSelf ? NEURON_FEEDBACK_INBOX : config.feedback?.inbox, { title: sub, kind: opt("kind") as FeedbackKind | undefined, body: opt("notes"), link: opt("link"), from: opt("from") ?? repoOf(root, process.env) ?? config.project.name });
-  if (!r.ok) fail([...r.problems, await keyNameSay(config.intent!.source, process.env, r.problems.join(" ")), proxiedHint(config.intent!.source, process.env)].filter(Boolean));
-  else console.log(`제보를 냈어요(행 ${r.id})`);
-  process.exit(0);
 } else if (cmd === "recheck") {
-  // 다시 볼 것: 인자 없으면 열린 것을 보이고, <from> [<to>]면 확인한 것으로 닫는다(알린 제보 행도 고침으로)
+  // 다시 볼 것: 인자 없으면 열린 것을 보이고, <from> [<to>]면 확인한 것으로 닫는다
   const open = readRechecks(ports.files.read(RECHECK_FILE));
   if (!sub) { const all = Object.values(open); console.log(all.length ? all.map(recheckSay).join("\n") : "다시 볼 것이 없어요"); process.exit(0); }
   const { next, closed } = confirmRechecks(open, sub, arg);
   if (!closed.length) fail([`${sub}${arg ? ` → ${arg}` : ""}에 열린 다시 볼 것이 없어요(\`${NEURON_CLI} recheck\`로 봐요)`]);
   ports.files.write(RECHECK_FILE, renderRechecks(next));
-  await reportRechecks({ added: [], closed });
   console.log(`확인했어요: ${closed.map((c) => c.key).join(", ")}`);
   process.exit(0);
 } else if (cmd === "tool") {

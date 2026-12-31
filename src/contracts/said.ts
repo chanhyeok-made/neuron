@@ -4,7 +4,7 @@ import { PRODUCT } from "./neuron-package";
  * 판정의 정본은 그 사람 글이 있는 대화 안의 글 하나다(refs에 `said:<대화>#<차례>`): 원천을 바꾼 판정(의도·제안·넘김)만 거기 쓰고, "규칙 아님"은 사람에게 알림이 가지 않게
  * 대화에 쓰지 않고 이 기기의 판정 파일과 재기 이벤트(said.settled)에만 남긴다(조정 2026-11-14, 전화 대화 e5f21f218b536416a43c 차례 11).
  * 원 대화 밖으로 받은 서버 인용은 --said-via로 전달 글을 고른다. 원문 refs를 유지하고 판정 글은 전달 대화에 남긴다.
- * 장부 DB를 두지 않은 까닭: 이식한 저장소 키는 neuron 몫으로 제보함 넣기·목록 읽기만 가져(setup/domain/key-shape.ts) 새 DB를 쓰지도 읽지도 못한다(같은 대화 차례 9).
+ * 장부 DB를 두지 않은 까닭: 이식한 저장소 키는 neuron 몫으로 제안함 넣기·목록 읽기만 가져(setup/domain/key-shape.ts) 새 DB를 쓰지도 읽지도 못한다(같은 대화 차례 9).
  * "이 말이 원칙인가"는 딱 갈리지 않아 막는 검사로 두지 않는다. 낱말 거르기(SAID_CUES)는 알릴 후보를 좁히기만 하고, 딱 갈리는 것은 "후보에 판정이 있나" 하나다.
  * 함수는 스스로 완결되어 있다(인자·내장과 같은 파일의 이름만 부른다): 에이전트 입구(.dna/agent.mjs)의 끝 훅에 글로 옮겨 싣는다
  * @intent principle:meta.check-over-memory@2 principle:meta.one-source@3 principle:meta.measure@3 principle:code.decisive-checks@1

@@ -76,7 +76,7 @@ describe("dna rules(쓰임새)", () => {
 
 describe("dna 몫의 공용 자리(NEURON_SHARED_DOCS)", () => {
   // 2026-11-13: 제품 표 쓰기를 가진 키가 "칸에 없는 읽기"로 떠 자리 준비가 막힘으로 보였다(전화 대화 c31a4ac1a93baab55221)
-  it("제품 표·제보함·목록은 읽는 프로젝트 판정에서 빠진다", () => {
+  it("제품 표·목록은 읽는 프로젝트 판정에서 빠진다", () => {
     const dna: ProjectRecord = { id: "PD", name: "acme-dna", home: "HD" };
     const coord: ProjectRecord = { id: "PC", name: "pat", home: "HC" };
     const held: SeenDoc[] = [{ id: NEURON_PRODUCT_TABLE, title: "제품 표 · acme-dna", access: "write", parent: "HD" }];

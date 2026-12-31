@@ -26,7 +26,7 @@ export type PartBindings = Readonly<Partial<Record<PartId, readonly string[]>>>;
 export type PartSeen = { at: Readonly<Record<string, { fields?: readonly SeenField[]; rows?: number; items?: readonly PartItem[]; error?: string }>>; found?: ProjectParts };
 /** 의도 부분의 행 하나(겹침 대조): 제목과 글 */
 export type PartItem = { id: string; title: string; body: string };
-/** 행이 의도인 부분: 같은 의도가 두 부분에 있으면 안 된다(메모리·제보·허락의 행은 의도가 아니다) */
+/** 행이 의도인 부분: 같은 의도가 두 부분에 있으면 안 된다(메모리·허락의 행은 의도가 아니다) */
 export const INTENT_PARTS: readonly PartId[] = ["rules", "principles", "spec", "context", "guide"];
 
 const hasCode = (c: NeuronConfig) => !!c.intent?.code?.roots?.length;
@@ -76,7 +76,6 @@ export function partBindings(c: NeuronConfig): PartBindings {
   set("principles", at("product-principle"));
   set("spec", at("spec"));
   set("guide", at("guide"));
-  set("feedback", c.feedback ? [c.feedback.inbox] : []);
   set("memory", c.session?.memory ? [c.session.memory.doc] : []);
   // 작업 기록은 어댑터가 그리는 자리(기본 원천은 작업 문서 묶음): 선언의 worklog.docs
   set("worklog", c.worklog?.docs ? [c.worklog.docs.id] : []);
@@ -87,7 +86,7 @@ export function partBindings(c: NeuronConfig): PartBindings {
 }
 
 /**
- * 대조(순수): 요구했는데 걸지 않은 부분, 비어 있는 스펙. 칸 모양(shapeProblems)은 지금 모듈마다 보고 있어(intent·session·feedback의 할 것),
+ * 대조(순수): 요구했는데 걸지 않은 부분, 비어 있는 스펙. 칸 모양(shapeProblems)은 지금 모듈마다 보고 있어(intent·session의 할 것),
  * 검사 문 하나로 모을 때(구성도 차례 4) 여기로 옮긴다: 두 곳에서 같은 칸을 알리지 않게
  */
 export function compareParts(req: PartRequires, bound: PartBindings, seen: PartSeen): Finding[] {

@@ -42,6 +42,11 @@ describe("조직 값", () => {
     o.phone.url = "https://phone.example";
     expect(orgProblems(o)).toEqual([expect.stringContaining("phone.url은 걷은 칸이에요")]);
   });
+  it("걷은 제보함 id(home.feedback)가 남은 옛 조직 값도 받는다", () => {
+    const o = clone();
+    o.home.feedback = "old-inbox";
+    expect(orgProblems(o)).toEqual([]);
+  });
   // @intent principle:code.checked-at-boundary@1
   it.each([
     ["topic", { topic: "existing", doc: "rules-now" }],

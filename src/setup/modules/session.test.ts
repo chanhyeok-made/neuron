@@ -22,7 +22,6 @@ const NEURON_DRAW = /"draw":\{[^{}]*\}/, NO_NEURON = '"draw":null';
 
 const DOC = "52f2af86-a319-4ae4-8dd3-f709747afad2";
 const PROBE = "0b9f2c1e-6a77-4d1c-9c55-1f0f3c2a9e10";
-const INBOX_RO = "6c1d0a52-3b8e-4f1a-9d2c-7e5f4a3b2c10", INBOX_RW = "6c1d0a52-3b8e-4f1a-9d2c-7e5f4a3b2c11";
 const source = { origin: "http://127.0.0.1:1", originEnv: "SESSION_TEST_ORIGIN", docPath: "/agent/docs/{id}", header: "x-key", keyEnv: "SESSION_TEST_KEY" };
 const base: NeuronConfig = { project: { name: "svc" }, intent: { source, dir: "intents", docs: [] } as never };
 const full: NeuronConfig = { ...base, session: { memory: { doc: DOC }, brief: { path: "/agent/brief" } } };
@@ -79,8 +78,6 @@ describe("만든 세션 스크립트", () => {
       return res.end(JSON.stringify({ body: "- 프록시로 읽은 사실", revision: 2 }));
     }
     if (req.url === `/agent/docs/${PROBE}`) { if (!req.headers["x-key"]) { res.statusCode = 401; return res.end(); } return res.end(JSON.stringify({ body: "규칙", revision: 1 })); }
-    if (req.url === `/api/v1/docs/${INBOX_RO}?children=false`) return res.end(JSON.stringify({ editable: false }));
-    if (req.url === `/api/v1/docs/${INBOX_RW}?children=false`) return res.end(JSON.stringify({ editable: true }));
     if (req.url === "/api/v1/agent/key") return res.end(JSON.stringify({ name: "다른 저장소 쓰기" }));
     if (req.url === "/agent/brief") return res.end("하는 중: 세션 잇기");
     if (req.url === `/api/v1/docs/${NEURON_INBOX}/rows?where=${encodeURIComponent(JSON.stringify({ 상태: "열림" }))}`) return res.end(JSON.stringify({ rows: [{ id: "p1", title: "제안 하나" }] }));
@@ -332,24 +329,6 @@ describe("만든 세션 스크립트", () => {
     got.length = 0;
     expect(await go({ SESSION_TEST_KEY: "k" })).not.toContain("원천 머리");
     expect(got.some((g) => g.url.includes(PROBE))).toBe(false);
-  });
-  it("제보함: 키 없이 도는 클라우드 세션에서 환경이 붙인 키가 제보함에 못 쓰면 그 키 이름과 고칠 곳을 한 줄 넣는다(check는 CI 키만 본다)", async () => {
-    const go = (inbox: string, env: Record<string, string>) => new Promise<string>((done) => {
-      const file = join(dir, `inbox-${inbox}.mjs`);
-      writeFileSync(file, sessionModule.contribute({ ...base, feedback: { inbox }, session: { brief: { path: "/agent/brief" } } }, { secrets: {} } as never).edits![0]!.next(null).replace(NEURON_DRAW, NO_NEURON));
-      const p = spawn(process.execPath, [file, "start"], { env: { PATH: process.env.PATH ?? "", NEURON_HOME: join(dir, "dna-home"), SESSION_TEST_ORIGIN: origin, ...env }, stdio: ["ignore", "pipe", "pipe"] });
-      let out = "";
-      p.stdout.on("data", (d) => { out += d; });
-      p.on("close", () => done(JSON.parse(out).hookSpecificOutput.additionalContext));
-    });
-    const blocked = await go(INBOX_RO, { CLAUDE_CODE_REMOTE: "true" });
-    expect(blocked).toContain("붙이는 키(다른 저장소 쓰기)로는 이 저장소 제보함(" + INBOX_RO + ")에 쓸 수 없어요");
-    expect(blocked).toContain("다른 키로 돌아 내지 않아요");
-    expect(await go(INBOX_RW, { CLAUDE_CODE_REMOTE: "true" })).not.toContain("제보함");
-    // 키가 있는 세션(사람 기기·CI)은 묻지 않는다: 그 키는 check가 본다
-    got.length = 0;
-    expect(await go(INBOX_RO, { CLAUDE_CODE_REMOTE: "true", SESSION_TEST_KEY: "k" })).not.toContain("제보함");
-    expect(got.some((g) => g.url.includes(INBOX_RO))).toBe(false);
   });
   it("HTTPS_PROXY가 있으면 요청이 그 프록시를 거친다(네트워크 시크릿은 프록시에서만 붙는다)", async () => {
     // http 요청을 프록시로 보내는 길은 Node 판마다 다르다: 22는 CONNECT 터널 안으로, 26은 절대 주소 그대로. 둘 다 원천 흉내가 답하고, docs.invalid는 이름이 풀리지 않아 프록시를 거친 것만 온다

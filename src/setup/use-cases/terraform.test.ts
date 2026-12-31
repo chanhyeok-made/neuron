@@ -233,11 +233,11 @@ describe("세우기", () => {
     // 선언·CI가 없는 자리라 plan·apply·check를 말하지 않는다
     expect(bare.all[CLAUDE_LOCAL]).toContain("선언 파일 없이 프로젝트 id로 세웠어요");
     expect(bare.all[CLAUDE_LOCAL]).not.toContain("neuron.config.ts");
-    // 지시 글이 부르는 neuron 명령은 모두 선언 없는 자리에서 돈다(2026-11-10: feedback·intent check를 말하는데 prepare·env만 돌았다)
+    // 지시 글이 부르는 neuron 명령은 모두 선언 없는 자리에서 돈다(2026-11-10: 제보 명령·intent check를 말하는데 prepare·env만 돌았다)
     const told = memory();
-    await prepareProject({ ...config, bare: true, feedback: { inbox: "11111111-2222-4333-8444-555555555555" } }, at(ports(told, docs(1))), {});
+    await prepareProject({ ...config, bare: true }, at(ports(told, docs(1))), {});
     const said = Object.values(told.all).flatMap((t) => [...t.matchAll(/node \.neuron\/neuron\.mjs ([a-z]+)(?: ([a-z]+))?/g)].map((m) => [m[1]!, m[2] ?? ""]));
-    expect(said.map((w) => w[0])).toEqual(expect.arrayContaining(["prepare", "feedback"]));
+    expect(said.map((w) => w[0])).toEqual(expect.arrayContaining(["prepare"]));
     expect(said.filter((w) => !runsBare(w)).map((w) => w.join(" "))).toEqual([]);
     const repo = memory();
     await prepareProject(config, at(ports(repo, docs(1))), {});
@@ -696,29 +696,36 @@ describe("세우기(prepare): 지시 글은 커밋하지 않고 세울 때 원�
   });
   // 문서 하나의 실패는 그 문서를 원한 모듈 몫에 가둔다(설계 문서 a620e34a, principle:code.contain-failure): 판정은 문 한 곳, 모듈은 wants만 낸다
   describe("못 읽은 문서는 그 모듈 몫만 걷는다", () => {
-    const INBOX = "feedback-inbox-0001";
-    const withInbox = defineConfig({ ...config, feedback: { inbox: INBOX } });
-    const onlyFails = (bad: string): DocSource => ({ read: async (id) => (id === bad ? { ok: false, error: "HTTP 404" } : { ok: true, body: PRINCIPLES, revision: 1 }) });
-    const set = async () => { const fs = memory(); await applyProject(withInbox, ports(fs, docs(1))); expect(fs.all[AGENTS_OVERRIDE]).toContain(`제보 데이터베이스(${INBOX})`); return fs; };
-    it("제보함이 404면 의도 몫은 남고 제보 몫만 빠지며, 빠진 몫을 지시 글에 적고 실패한다", async () => {
+    const ALLOW = "00000000-0000-4000-8000-0000000000bb", RULE = "Bash(ls:*)", SETTINGS = ".claude/settings.local.json";
+    const withAllow = defineConfig({ ...config, permissions: { doc: ALLOW } });
+    const fields = PART_SCHEMAS.permissions.fields.map((f) => ({ name: f.name, type: f.type, required: !!f.required, unique: false, noDecrease: false, ...(f.options ? { options: [...f.options] } : {}) }));
+    const good = async (id: string) => (id === ALLOW ? { ok: true as const, body: "", revision: 1, fields, rows: [{ id: "a1", revision: 1, title: "목록 보기", body: "", values: { 규칙: RULE, 종류: "허락" } }] } : { ok: true as const, body: PRINCIPLES, revision: 1 });
+    const all: DocSource = { read: good };
+    const onlyFails = (bad: string): DocSource => ({ read: async (id) => (id === bad ? { ok: false, error: "HTTP 404" } : good(id)) });
+    /** 새로 지은 권한 목록만 본다(set이 지난 설정 파일을 지운다) */
+    const allowed = (fs: { all: Record<string, string> }) => ((JSON.parse(fs.all[SETTINGS] ?? "{}") as { permissions?: { allow?: string[] } }).permissions?.allow ?? []).includes(RULE);
+    const set = async () => { const fs = memory(); await applyProject(withAllow, ports(fs, all)); expect(allowed(fs)).toBe(true); delete fs.all[SETTINGS]; return fs; };
+    it("허락 문서가 404면 의도 몫은 남고 허락 몫만 빠지며, 빠진 몫을 지시 글에 적고 실패한다", async () => {
       const fs = await set();
-      const r = await prepareProject(withInbox, ports(fs, onlyFails(INBOX)), {});
-      expect([r.problems.length, r.problems.join().includes(INBOX), r.problems.join().includes("feedback")]).toEqual([1, true, true]);
+      const r = await prepareProject(withAllow, ports(fs, onlyFails(ALLOW)), {});
+      expect([r.problems.length, r.problems.join().includes(ALLOW), r.problems.join().includes("permissions")]).toEqual([1, true, true]);
       for (const path of [AGENTS_OVERRIDE, CLAUDE_LOCAL]) {
         const t = fs.all[path]!;
-        expect([t.includes("사실만 저장한다"), t.includes(`제보 데이터베이스(${INBOX})`), t.includes("빠진 몫"), t.includes("feedback")]).toEqual([true, false, true, true]);
+        expect([t.includes("사실만 저장한다"), t.includes("빠진 몫"), t.includes("permissions")]).toEqual([true, true, true]);
       }
+      expect(allowed(fs)).toBe(false);
     });
-    it("의도 문서가 404면 의도 몫이 걷히고(지난 글을 쓰지 않는다) 제보 몫은 남으며 실패한다", async () => {
+    it("의도 문서가 404면 의도 몫이 걷히고(지난 글을 쓰지 않는다) 허락 몫은 남으며 실패한다", async () => {
       const fs = await set();
-      const r = await prepareProject(withInbox, ports(fs, onlyFails("d1")), {});
+      const r = await prepareProject(withAllow, ports(fs, onlyFails("d1")), {});
       expect([r.problems.length, r.problems.join().includes("d1"), r.problems.join().includes("intent")]).toEqual([1, true, true]);
       for (const path of [AGENTS_OVERRIDE, CLAUDE_LOCAL]) {
         const t = fs.all[path]!;
-        expect([t.includes("사실만 저장한다"), t.includes(`제보 데이터베이스(${INBOX})`), t.includes("빠진 몫")]).toEqual([false, true, true]);
+        expect([t.includes("사실만 저장한다"), t.includes("빠진 몫")]).toEqual([false, true]);
       }
+      expect(allowed(fs)).toBe(true);
       // 다시 읽히면 빠진 몫 없이 다시 선다
-      expect((await prepareProject(withInbox, ports(fs, docs(1)), {})).problems).toEqual([]);
+      expect((await prepareProject(withAllow, ports(fs, all), {})).problems).toEqual([]);
       expect([fs.all[AGENTS_OVERRIDE]!.includes("사실만 저장한다"), fs.all[AGENTS_OVERRIDE]!.includes("빠진 몫")]).toEqual([true, false]);
     });
   });

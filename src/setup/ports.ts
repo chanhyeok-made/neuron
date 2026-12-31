@@ -63,7 +63,7 @@ export interface Proposals {
   /** 출처 저장소(owner/name)가 없으면 받지 않는 제안함(서버 제안함). 원천 안의 제안함(행 하나)은 비운 칸으로 받는다 */
   readonly repoRequired?: boolean;
   send(inbox: string, p: Proposal): Promise<{ ok: true; id: string } | { ok: false; error: string }>;
-  /** 제안함 아래 끝내지 않은 제안(neuron 주인 저장소가 제보와 함께 본다: 2026-11-06 제안 다섯이 제보 확인에서 빠졌다) */
+  /** 제안함 아래 끝내지 않은 제안(neuron 주인 저장소가 세션을 열 때 본다) */
   open?(inbox: string): Promise<{ ok: true; items: OpenProposal[] } | { ok: false; error: string }>;
   /** 제안 하나의 본문(메모)과 붙은 링크: 열린 목록은 제목만 줘서 본문을 따로 읽는다 */
   read?(id: string): Promise<{ ok: true; notes: string; links: { url: string; title: string }[] } | { ok: false; error: string }>;

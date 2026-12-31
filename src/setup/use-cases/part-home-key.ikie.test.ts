@@ -25,7 +25,7 @@ const stub = (access: unknown) => vi.stubGlobal("fetch", async () => new Respons
 describe("부분 집의 ikie 키", () => {
   const places = neuronPlacesAt("ikie", home);
   it("dna 몫 자리: 제안함은 부분(문서 하나)이고 키도 그 문서에 건다", () => {
-    expect(places).toEqual({ proposals: home.proposals, proposalsPart: true, inbox: home.feedback, projects: home.projects, globals: [home.meta.doc, ...home.principles.map((p) => p.doc)], space: home.space });
+    expect(places).toEqual({ proposals: home.proposals, proposalsPart: true, projects: home.projects, globals: [home.meta.doc, ...home.principles.map((p) => p.doc)], space: home.space });
   });
 
   it("키 주문 몸: 제안함 문서에 넣기만(ikie 덧붙이기, 쓰기를 주면 남의 제안을 고치고 끝낸다), 캘린더 제안 쓰기로는 싣지 않는다", () => {

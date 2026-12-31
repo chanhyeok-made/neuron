@@ -30,7 +30,7 @@ import { shelfSection } from "../domain/shelf";
 import { vocabOf } from "../domain/vocab";
 import { type NeuronPlaces, keyShapeGaps, keyWants, overreadSay, REKEY_WAY } from "../domain/key-shape";
 import { declaredWants } from "../domain/doc-grants";
-import { NEURON_FEEDBACK_INBOX, NEURON_INBOX } from "../../contracts/org";
+import { NEURON_INBOX } from "../../contracts/org";
 import { NEURON_CLI } from "../../contracts/cli";
 import { ignoreSessionFiles } from "../domain/session-files";
 import { PRODUCT } from "../../contracts/neuron-package";
@@ -77,7 +77,7 @@ export { NEURON_INBOX };
 /** neuron 자신의 제품 공간(DNA): 이 공간의 키는 neuron 몫 자리를 따로 갖지 않는다(keyShapeGaps owner). 이식한 저장소의 키는 제안함 자리나 이 공간에 넣기가 있어야 `npx neuron propose`가 된다(init이 본다) */
 export const NEURON_SPACE = ORG.home.space;
 /**
- * neuron 몫의 자리(순수, 원천 종류마다): 키가 제안함 권한을 받는 자리(종류의 제안함 모습 keyRef), neuron 제보함, 프로젝트 목록.
+ * neuron 몫의 자리(순수, 원천 종류마다): 키가 제안함 권한을 받는 자리(종류의 제안함 모습 keyRef), 프로젝트 목록.
  * 프로젝트 키·설정 키 주문과 check의 키 모양이 같이 본다. 종류는 이 저장소 원천 선언의 종류(neuron 집과 같은 원천이다)
  * @intent principle:code.same-check@1 rule:neuron.abstract-first@1
  */
@@ -95,12 +95,12 @@ export function repoKeyGaps(space: string, work: string | undefined, kind: strin
   return keyShapeGaps([...keyWants({ space, work, places: neuronPlacesOf(kind), owner }), ...declared], k, owner ? [] : [{ ref: NEURON_SPACE, name: `${PRODUCT} 공간` }]);
 }
 /** neuron 몫의 자리(순수): 집 하나(이 꾸러미의 집이 아니어도, 예: `dna home new`가 세운 집)에서 */
-export function neuronPlacesAt(kind: string | undefined, home: Pick<Org["home"], "proposals" | "feedback" | "projects"> & Partial<Pick<Org["home"], "meta" | "principles" | "rules" | "space" | "addsInStore">>): NeuronPlaces {
+export function neuronPlacesAt(kind: string | undefined, home: Pick<Org["home"], "proposals" | "projects"> & Partial<Pick<Org["home"], "meta" | "principles" | "rules" | "space" | "addsInStore">>): NeuronPlaces {
   const box = sources().proposalBoxOf(kind, home);
   // 전역 문서(메타·전역 원칙): 모든 프로젝트의 지시 글에 실려 문서 하나씩 읽는다. neuron 공간 읽기를 닫은 뒤(0.424.0) 좁힌 키가 이 문서들을 못 읽었다(전화 대화 ac7cf63f7ce93a3a9aab 차례 16)
   const globals = [...(home.meta ? [home.meta.doc] : []), ...(home.principles ?? []).map((p) => p.doc)];
   const orgRules = (home.rules ?? []).map((r) => r.doc);
-  return { proposals: box.keyRef, proposalsPart: box.part, ...(home.addsInStore ? { addsOffKey: true as const } : {}), inbox: home.feedback, projects: home.projects, ...(globals.length ? { globals } : {}), ...(orgRules.length ? { orgRules } : {}), ...(home.space ? { space: home.space } : {}) };
+  return { proposals: box.keyRef, proposalsPart: box.part, ...(home.addsInStore ? { addsOffKey: true as const } : {}), projects: home.projects, ...(globals.length ? { globals } : {}), ...(orgRules.length ? { orgRules } : {}), ...(home.space ? { space: home.space } : {}) };
 }
 export const META_DOC = { topic: "meta", doc: ORG.home.meta.doc } as const;
 /**
@@ -259,24 +259,24 @@ export function silentEdits(copy: string, source: string): string[] {
 }
 
 /**
- * 이 저장소가 고치는 neuron 데이터베이스(공통 칸을 둘 곳): 선언한 원천 가운데 전역 문서가 아니거나 주인인 것, 제보함, 메모리.
+ * 이 저장소가 고치는 neuron 데이터베이스(공통 칸을 둘 곳): 선언한 원천 가운데 전역 문서가 아니거나 주인인 것, 메모리.
  * 허락 문서는 사람이 만든 것이라 넣지 않는다. `dna fields`와 check가 같은 목록을 본다
  */
 export function neuronDatabasesOf(c: NeuronConfig): string[] {
   const i = c.intent;
   const intents = i ? docsOf(i).filter((d) => !isGlobal(d.doc) || i.owns?.includes(d.topic)).map((d) => d.doc) : [];
-  return [...new Set([...intents, ...(c.feedback ? [c.feedback.inbox] : []), ...(c.session?.memory ? [c.session.memory.doc] : [])])];
+  return [...new Set([...intents, ...(c.session?.memory ? [c.session.memory.doc] : [])])];
 }
 
-/** .dna 자리를 적으라는 알림: 원천에서 neuron 몫(원천·제보·메모리)과 그냥 문서를 사람이 한눈에 가르게 */
-export const HOME_MISSING = `intent.home이 없어요: 원천에 .dna 문서를 두고 이 저장소의 원천(규칙·스펙·맥락·제보·메모리)을 그 아래로 옮긴 뒤 그 id를 적어요. 저장소의 .claude/처럼 ${PRODUCT} 몫과 그냥 문서가 갈려요`;
+/** .dna 자리를 적으라는 알림: 원천에서 neuron 몫(원천·메모리)과 그냥 문서를 사람이 한눈에 가르게 */
+export const HOME_MISSING = `intent.home이 없어요: 원천에 .dna 문서를 두고 이 저장소의 원천(규칙·스펙·맥락·메모리)을 그 아래로 옮긴 뒤 그 id를 적어요. 저장소의 .claude/처럼 ${PRODUCT} 몫과 그냥 문서가 갈려요`;
 /**
- * .dna 자리 검사: 이 저장소가 원천에서 읽고 쓰는 문서(전역 문서 말고 선언한 원천·제보함·메모리)는 모두 .dna 바로 아래에 있다.
+ * .dna 자리 검사: 이 저장소가 원천에서 읽고 쓰는 문서(전역 문서 말고 선언한 원천·메모리)는 모두 .dna 바로 아래에 있다.
  * .dna는 프로젝트 DB여도 되고(행이 곧 부분, v0.215.0) 옛 문서여도 된다. 그 안의 모르는 자리는 프로젝트 DB 대조가 본다. 행 글이 바깥 문서를 링크로 가리키는 것은 막지 않는다(자리만 본다). 2026-11-03 공간마다 neuron 몫과 그냥 문서가 섞여 헷갈린 일
  */
 export function homeProblems(c: NeuronConfig, f: Facts): string[] {
   const i = c.intent!;
-  const own = [...docsOf(i).map((d) => d.doc).filter((d) => !isGlobal(d)), ...(c.feedback ? [c.feedback.inbox] : []), ...(c.session?.memory ? [c.session.memory.doc] : []), ...(c.permissions ? [c.permissions.doc] : [])];
+  const own = [...docsOf(i).map((d) => d.doc).filter((d) => !isGlobal(d)), ...(c.session?.memory ? [c.session.memory.doc] : []), ...(c.permissions ? [c.permissions.doc] : [])];
   if (!own.length) return [];
   if (!i.home) return [HOME_MISSING];
   const h = f.docs[i.home];
@@ -284,7 +284,7 @@ export function homeProblems(c: NeuronConfig, f: Facts): string[] {
   // .dna는 제품 공간 맨 위에(저장소의 .claude/처럼): 다른 문서 아래로 들어가면 공간에서 neuron 몫이 안 보인다(2026-11-05 손으로 공간을 바로잡다 문서 아래로 들어간 일)
   const top = h.parent ? [`.dna(${i.home})가 문서(${h.parent}) 아래에 있어요: 공간 맨 위로 빼요(id는 그대로)`] : [];
   const kids = new Set(h.children ?? []);
-  const name = (id: string) => docsOf(i).find((d) => d.doc === id)?.topic ?? (id === c.feedback?.inbox ? "제보함" : "메모리");
+  const name = (id: string) => docsOf(i).find((d) => d.doc === id)?.topic ?? "메모리";
   return [
     ...top,
     ...own.filter((id) => !kids.has(id)).map((id) => `원천 ${name(id)}(${id})가 .dna 밖에 있어요: .dna(${i.home}) 바로 아래로 옮겨요(id는 그대로)`),
@@ -293,7 +293,7 @@ export function homeProblems(c: NeuronConfig, f: Facts): string[] {
 }
 
 /**
- * 제품 공간 검사: 주인인 원천(.dna 아래 원천·제보함·메모리)은 선언한 제품 공간(intent.space)에 있어야 한다.
+ * 제품 공간 검사: 주인인 원천(.dna 아래 원천·메모리)은 선언한 제품 공간(intent.space)에 있어야 한다.
  * 2026-11-04 v0.31.0 전에 만든 원천이 개인 공간에 남아 있었고 아무 검사도 몰랐다(제보 41ff315a). 원천이 공간을 알려 주지 않으면 보지 않는다.
  * 선언이 없으면 키가 묶인 공간을 쓴다: 2026-11-06 이식한 저장소 일곱 곳 모두에 "intent.space가 없어요" 에이전트 할 일이 떠 있었고 새 판 PR은 혼자 합쳐져 받을 에이전트가 없었다
  */
@@ -411,7 +411,7 @@ export const intentModule: NeuronModule = {
     // CI(확인표 없는 문)는 조직에 neuron이 있으면 원천을 neuron에서 NEURON_KEY로 읽는다: 선언의 원천 키를 CI에 바라지 않는다
     const ci = needsSourceKey(c.intent!), neuron = ORG.neuron;
     return [
-      { feature: "원천(의도·메모리·작업 기록·받은함)", kind: "secret", env: s.keyEnv, vault, host, header: { name: "Authorization", value: `Bearer {{vault:${vault}}}` }, device: `키 파일 ~/${deviceKeyFile(vault)}(node ${AGENT_FILE} key에 표준 입력으로)`, places: ["cloud", "device", ...(ci && !neuron ? (["ci"] as const) : [])] },
+      { feature: "원천(의도·메모리·작업 기록)", kind: "secret", env: s.keyEnv, vault, host, header: { name: "Authorization", value: `Bearer {{vault:${vault}}}` }, device: `키 파일 ~/${deviceKeyFile(vault)}(node ${AGENT_FILE} key에 표준 입력으로)`, places: ["cloud", "device", ...(ci && !neuron ? (["ci"] as const) : [])] },
       ...(ci && neuron ? [{ feature: "원천(CI가 neuron에서 읽기)", kind: "secret" as const, env: NEURON_KEY_ENV, host: new URL(neuron.url).host, places: ["ci" as const] }] : []),
     ];
   },

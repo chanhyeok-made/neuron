@@ -3,7 +3,7 @@
  * 쓰는 저장소가 꾸러미를 받지 않고(비공개 레지스트리 토큰 없이) 빌드하려고 둔다. 정본은 neuron 원본 한 곳이고, 사본은 neuron이 만든 파일이라
  * check가 어긋남을 막는다(principle:meta.one-source, 제품 표 사본과 같은 길). 글은 한 글자도 바꾸지 않고 머리 주석 한 줄만 붙인다.
  * 옮길 수 있는 것: 가져오는 것이 모두 같은 꾸러미 안의 상대 경로인 것. 바깥 꾸러미·node: 가져오기는 쓰는 저장소에서 빌드가 갈라져 멈춘다(principle:data.fail-loudly).
- * 조정 전화 대화 fe13082b699a76347238 차례 5·6(한 소비 저장소 빌드가 tools 꾸러미(dna-tools)의 feedback 하나 때문에 읽기 토큰을 받던 일)
+ * 조정 전화 대화 fe13082b699a76347238 차례 5·6(한 소비 저장소 빌드가 tools 꾸러미(dna-tools)의 feedback 하나 때문에 읽기 토큰을 받던 일). 그 feedback은 걷었다(RETIRED_COPIES)
  * @intent principle:meta.one-source@3 principle:data.fail-loudly@1
  */
 import { NEURON_CLI } from "../../contracts/cli";
@@ -16,7 +16,7 @@ export type CopyDecl = { dir: string; paths: readonly string[] };
 type SubId = keyof typeof SUBPACKAGES;
 
 /**
- * 사본으로 받을 수 있는 이름: "<꾸러미 이름>/<내보내는 경로>"(범위 없이, 예 "<제품>-tools/feedback") → 원본(꾸러미 루트 기준 src/…)
+ * 사본으로 받을 수 있는 이름: "<꾸러미 이름>/<내보내는 경로>"(범위 없이, 예 "<제품>-tools/tools/asc") → 원본(꾸러미 루트 기준 src/…)
  */
 export function copyablePaths(): Record<string, { id: SubId; entry: string }> {
   const out: Record<string, { id: SubId; entry: string }> = {};
@@ -25,6 +25,15 @@ export function copyablePaths(): Record<string, { id: SubId; entry: string }> {
   }
   return out;
 }
+
+/**
+ * 걷은 사본 이름: 예전에 받을 수 있었고 이제 원본이 없다(제보 보내기, neuron은 제보를 받지 않는다). 선언에 남아 있어도 막지 않고 할 일로만 알린다:
+ * 쓰던 저장소의 빌드가 새 판을 받는 순간 깨지지 않게 이미 받은 파일을 그대로 두고, 이름을 지우면 그때 지운다
+ * @intent principle:code.api-compat@1
+ * @until 2027-01-31 걷은 사본 이름 걷기
+ */
+export const RETIRED_COPIES: readonly string[] = ["feedback", "feedback/http"].map((p) => `${unscopedName(PRODUCT, "tools")}/${p}`);
+export const retiredCopies = (c: CopyDecl): string[] => (Array.isArray(c.paths) ? c.paths : []).filter((p) => RETIRED_COPIES.includes(p));
 
 /** 그 꾸러미에 실리는 폴더(꾸러미 루트 기준): 사본이 가져오는 파일은 이 안에서만 찾는다 */
 export function copyDirs(name: string): string[] {
@@ -43,7 +52,7 @@ export function copyProblems(c: CopyDecl): string[] {
   const known = Object.keys(copyablePaths());
   const paths = Array.isArray(c.paths) ? c.paths : [];
   if (!paths.length) out.push(`copy.paths에 받을 경로를 적어요(받을 수 있는 것: ${known.join(", ")})`);
-  const bad = paths.filter((p) => !known.includes(p));
+  const bad = paths.filter((p) => !known.includes(p) && !RETIRED_COPIES.includes(p));
   if (bad.length) out.push(`copy.paths에 모르는 경로가 있어요: ${bad.join(", ")}(받을 수 있는 것: ${known.join(", ")})`);
   return out;
 }
@@ -97,7 +106,7 @@ export type CopyFile = { path: string; text: string; from: string };
 
 /**
  * 저장소에 쓸 사본: dir 아래에 원본의 src 아래 경로 그대로 두고, 받는 이름마다 들어가는 파일(dir/<꾸러미 이름>/<경로>.ts)을 하나 둔다.
- * 들어가는 파일이 있어서 쓰는 쪽은 꾸러미 이름(@scope/dna-tools/feedback)을 사본 폴더로 잇기만 하면 된다(tsconfig paths 등)
+ * 들어가는 파일이 있어서 쓰는 쪽은 꾸러미 이름(@scope/<제품>-tools/tools/asc)을 사본 폴더로 잇기만 하면 된다(tsconfig paths 등)
  */
 export function copyFiles(c: CopyDecl, files: Readonly<Record<string, string | null | undefined>>): { files: CopyFile[]; problems: string[] } {
   const out = new Map<string, CopyFile>(), problems: string[] = [];
@@ -124,7 +133,7 @@ export function copyFiles(c: CopyDecl, files: Readonly<Record<string, string | n
 /** 사본 폴더의 목록 파일: neuron이 쓴 사본 경로들. 다음 apply가 이 목록에서 빠진 것만 지운다(같은 폴더의 손으로 둔 파일은 모른 채 둔다) */
 export const COPY_LIST = "dna-copy.json";
 
-export function copyListOf(files: readonly CopyFile[]): string {
+export function copyListOf<F extends { path: string }>(files: readonly F[]): string {
   return `${JSON.stringify({ note: `${PRODUCT}이 만든 사본 목록이에요. 고치지 말고 ${DECLARATION_LABEL}의 copy를 고쳐 \`${NEURON_CLI} apply\``, files: files.map((f) => f.path) }, null, 2)}\n`;
 }
 

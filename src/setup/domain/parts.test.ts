@@ -44,7 +44,7 @@ describe("원천의 부분 층", () => {
     expect(f[0]!.fix).toContain("node .neuron/neuron.mjs apply");
   });
 
-  it("필수 부분(규칙·맥락·메모리·작업 기록, 코드가 있으면 스펙)은 없으면 오류, 제보함·안내·제품 원칙·허락은 요구하지 않는다(구성도 14df4ee6 8절)", () => {
+  it("필수 부분(규칙·맥락·메모리·작업 기록, 코드가 있으면 스펙)은 없으면 오류, 안내·제품 원칙·허락은 요구하지 않는다(구성도 14df4ee6 8절)", () => {
     expect(PARTS_LAYER.requires(base).needs.map((n) => [n.part, n.level])).toEqual([["rules", "error"], ["context", "error"], ["spec", "error"], ["memory", "error"], ["worklog", "error"]]);
     const noCode = { ...base, intent: { ...base.intent, code: undefined } } as unknown as NeuronConfig;
     expect(PARTS_LAYER.requires(noCode).needs.some((n) => n.part === "spec")).toBe(false);
@@ -67,8 +67,8 @@ describe("원천의 부분 층", () => {
     expect(PARTS_LAYER.build({ ...c, worklog: { docs: { name: "w", id: "w1" } } } as NeuronConfig).worklog).toEqual(["w1"]);
   });
 
-  it("의도 부분 사이에 제목이나 글(공백 빼고)이 같은 행이 있으면 오류, 같은 부분 안·메모리·제보는 보지 않는다", () => {
-    const c = { ...base, intent: { ...base.intent, docs: [...base.intent!.docs, { topic: "context", doc: "c1", layer: "context" }] }, feedback: { inbox: "f1" } } as unknown as NeuronConfig;
+  it("의도 부분 사이에 제목이나 글(공백 빼고)이 같은 행이 있으면 오류, 같은 부분 안·메모리는 보지 않는다", () => {
+    const c = { ...base, intent: { ...base.intent, docs: [...base.intent!.docs, { topic: "context", doc: "c1", layer: "context" }] } } as unknown as NeuronConfig;
     const at = {
       r1: { fields: [], rows: 2, items: [{ id: "rule:a.docs", title: "문서를 먼저 읽는다", body: "Next.js 16. 헷갈리면 문서" }, { id: "rule:a.x", title: "같은 제목", body: "가" }] },
       c1: { fields: [], rows: 2, items: [{ id: "context:a.framework", title: "웹 프레임워크", body: "Next.js 16.  헷갈리면\n문서" }, { id: "context:a.y", title: "다른 제목", body: "나" }] },

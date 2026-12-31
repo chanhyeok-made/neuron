@@ -10,10 +10,10 @@ import type { Hook } from "./setup";
 const config = (x: Partial<NeuronConfig>) => ({ project: { name: "x" }, ...x }) as NeuronConfig;
 
 describe("4층 훅 판정", () => {
-  it("판정은 부분·기능이 있을 때만 켜진다: 메모리·제보함·작업 기록·하네스·경로 규칙", () => {
+  it("판정은 부분·기능이 있을 때만 켜진다: 메모리·작업 기록·하네스·경로 규칙", () => {
     expect(judgeNeeds({ config: config({}), made: { pathRules: 0, workTool: true, phone: true } })).toEqual([]);
-    const all = config({ intent: {}, session: { memory: { doc: "m" } }, feedback: { inbox: "f" }, worklog: {} } as unknown as Partial<NeuronConfig>);
-    expect(judgeNeeds({ config: all, made: { pathRules: 2, workTool: true, phone: true } }).map((n) => n.judge)).toEqual(["memory", "inbox", "worklog", "doc-signals", "one-project", "path-rules", "said", "learn"]);
+    const all = config({ intent: {}, session: { memory: { doc: "m" } }, worklog: {} } as unknown as Partial<NeuronConfig>);
+    expect(judgeNeeds({ config: all, made: { pathRules: 2, workTool: true, phone: true } }).map((n) => n.judge)).toEqual(["memory", "worklog", "doc-signals", "one-project", "path-rules", "said", "learn"]);
     // 작업 문서 신호는 작업 기록 부분이 없어도 원천을 쓰는 프로젝트(intent.home)면 켜진다(worklog.ts signalsOnly)
     expect(judgeNeeds({ config: config({ intent: { home: "h" } } as unknown as Partial<NeuronConfig>), made: { pathRules: 0, workTool: true, phone: true } }).map((n) => n.judge)).toContain("doc-signals");
     expect(judgeNeeds({ config: config({ intent: {} } as unknown as Partial<NeuronConfig>), made: { pathRules: 0, workTool: true, phone: true } }).map((n) => n.judge)).not.toContain("doc-signals");

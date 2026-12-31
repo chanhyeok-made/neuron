@@ -14,8 +14,8 @@ export const RECHECK_FILE = `${PLACE_DIR}/recheck.json`;
 export const RECHECK_GRACE_DAYS = 7;
 
 type IntentLike = { id: string; rev: number; links: readonly { relation: string; to: string }[] };
-/** 다시 볼 것 하나: from이 기대는 to가 판 was→rev로 바뀌었다(since 날, YYYY-MM-DD). report는 알린 제보 행 */
-export type Recheck = { from: string; to: string; relation: string; was: number; rev: number; since: string; report?: string };
+/** 다시 볼 것 하나: from이 기대는 to가 판 was→rev로 바뀌었다(since 날, YYYY-MM-DD). */
+export type Recheck = { from: string; to: string; relation: string; was: number; rev: number; since: string };
 export type Rechecks = Record<string, Recheck>;
 
 export const recheckKey = (from: string, to: string) => `${from} → ${to}`;
@@ -28,7 +28,7 @@ export function readRechecks(text: string | null): Rechecks {
     const out: Rechecks = {};
     for (const [k, v] of Object.entries(open as Record<string, Partial<Recheck>>)) {
       if (typeof v?.from !== "string" || typeof v.to !== "string" || typeof v.was !== "number" || typeof v.rev !== "number" || typeof v.since !== "string") continue;
-      out[k] = { from: v.from, to: v.to, relation: typeof v.relation === "string" ? v.relation : "", was: v.was, rev: v.rev, since: v.since, ...(typeof v.report === "string" ? { report: v.report } : {}) };
+      out[k] = { from: v.from, to: v.to, relation: typeof v.relation === "string" ? v.relation : "", was: v.was, rev: v.rev, since: v.since };
     }
     return out;
   } catch {

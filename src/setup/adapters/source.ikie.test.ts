@@ -120,4 +120,13 @@ describe("ikie 어댑터: 옛 .dna를 프로젝트 DB로 옮기기", () => {
     const got = await s.parts();
     expect(got.ok && got.loose).toEqual(["bare"]);
   });
+
+  it("걷은 제보함 행이 남아 있어도 부분으로도 loose로도 알리지 않는다", async () => {
+    const f = fakeIkie();
+    const s = ikieSource({ home: "home" }, f.write, f.read);
+    await s.provision(PART_SCHEMAS.rules, "demo", "rules");
+    f.docs.set("inbox", { title: "제보 · demo", body: "", parentId: "home", fields: [], values: { 종류: "제보", 이름: "feedback" } });
+    const got = await s.parts();
+    expect(got.ok && [got.parts.map((p) => p.part), got.loose]).toEqual([["rules"], []]);
+  });
 });

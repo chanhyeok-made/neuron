@@ -31,7 +31,7 @@ import type { Fill } from "./fill";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
 import { firstPath, mayLinkEmer, type Me, orgActs, orgRole } from "./me";
-import { type DbDoc, type DbRow, isInbox, isProjectList, type OrgSummary, orgSummary } from "./summary";
+import { type DbDoc, type DbRow, isProjectList, type OrgSummary, orgSummary } from "./summary";
 import { planUse, plans, RENDER_DAYS } from "./plan";
 import { ORG_SCOPE, type Role } from "./policy";
 import { type Caller, DOOR_ONLY, ID, NUMBER, READ_ONLY, Refused, WHO } from "./shapes";
@@ -1478,7 +1478,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
           "select id, line, scope_id, body->'fields' as fields from items where org_id = $1 and kind = 'doc' and jsonb_typeof(body->'fields') = 'array'", [c.org]))
           .filter((r) => see(r.id, r.scope_id))
           .map((r): DbDoc => ({ id: r.id, title: r.line, fields: (r.fields as { name?: unknown }[]).flatMap((f) => (typeof f?.name === "string" ? [f.name] : [])) }))
-          .filter((d) => isInbox(d) || isProjectList(d));
+          .filter(isProjectList);
         const rows = docs.length ? (await s.query<{ id: string; line: string; scope_id: string | null; doc: string; values: unknown }>(
           "select id, line, scope_id, body->>'doc' as doc, body->'values' as values from items where org_id = $1 and body_doc = any($2::text[])", [c.org, docs.map((d) => d.id)]))
           .filter((r) => see(r.id, r.scope_id))

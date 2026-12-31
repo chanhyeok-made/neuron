@@ -48,7 +48,7 @@ export default defineConfig({
 | `intent.code.exts` | 볼 확장자(비우면 `DEFAULT_CODE_EXTS`) |
 | `intent.code.test` | 시험 파일을 가리는 정규식 글. 맞는 파일의 표시는 시험으로 세요 |
 | `intent.owns` | 이 저장소가 주인인 원천(`topic`). 이 저장소의 키로 고칠 수 있어야 하고, 못 고치면 check가 사람 할 일로 알려요 |
-| `intent.home` | 원천에서 neuron 몫 문서(선언한 원천·제보·메모리)를 모은 자리의 id. 원천이 그 밖에 있거나 그 안에 그냥 문서가 섞이면 check가 알려요 |
+| `intent.home` | 원천에서 neuron 몫 문서(선언한 원천·메모리)를 모은 자리의 id. 원천이 그 밖에 있거나 그 안에 그냥 문서가 섞이면 check가 알려요 |
 | `intent.space` | 주인인 원천이 있어야 할 원천 공간의 id. 그 밖에 있는 원천을 check가 알려요 |
 | `intent.changelog` | 의도 바뀐 기록 데이터베이스의 id. 만들기는 `intent log init` |
 | `intent.when` | 이 저장소에 맞는 적용 조건들(예: "서버"). 적으면 조건이 맞지 않는 원칙은 지시 글에 id만 남아요. 비우면 모두 실어요. 선언 없는 자리는 프로젝트 목록의 "적용 조건" 칸(`project when`)이 이 값이에요 |
@@ -56,7 +56,7 @@ export default defineConfig({
 | `intent.excludes` | 선언에 적지 않아요. 같은 칸 "받는 선반"의 `빼기:<조직 규칙 id>; 왜=<까닭>` 줄과 받는 묶음(`묶음:<묶음 행 id>`)의 빼기 줄에서 이 세션의 것을 neuron이 채워요. 그 조직 규칙은 이 자리의 지시 글에서 빠지고 "이 자리에서 뺀 조직 규칙" 한 줄이 남아요(판은 그대로). 까닭은 꼭 적고 메타 원칙은 못 빼요. 쓰는 법은 [선반](shelves.md) |
 | `intent.whenPaths` | 적용 조건 → 이 저장소에서 그 조건이 걸리는 글롭. 그 파일을 만질 때 그 조건의 원칙 전문이 실려요 |
 
-## 작업 기록·제보·사본
+## 작업 기록·사본
 
 | 칸 | 뜻 |
 | :-- | :-- |
@@ -69,8 +69,6 @@ export default defineConfig({
 | `worklog.docs.name` | 그 문서의 이름 |
 | `worklog.docs.id` | 그 문서의 id |
 | `worklog.tasks` | 할 일 줄을 쓰나. 비우면 `WORKLOG_TASKS_DEFAULT`(쓰지 않음)를 따라요 |
-| `feedback` | 이 서비스에 들어온 제보를 받는 함을 켜요. 필수가 아니에요. 조직의 열린 일 도구가 제보를 받으면(조립의 `openWork.feedback`) 새 제보는 여기 들어오지 않고, 남은 옛 제보를 보고 닫는 데만 써요 |
-| `feedback.inbox` | 제보 데이터베이스의 id(`feedback init`이 만들어요) |
 | `copy` | 따로 내는 꾸러미의 경로를, 꾸러미를 받지 않고 neuron이 만든 사본 파일로 둬요(레지스트리 토큰 없이 빌드할 때) |
 | `copy.dir` | 사본을 둘 폴더 |
 | `copy.paths` | 사본으로 둘 꾸러미 경로들(`<꾸러미>/<경로>`) |

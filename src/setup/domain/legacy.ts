@@ -28,7 +28,7 @@ const LIVE = new Set(Object.keys(CLI_EXPORTS).filter((p) => p !== ".").map((p) =
 
 export type LegacyShape = { path: string; kind: "import" | "transpile"; say: string };
 
-/** 옛 속 경로가 옮겨 간 꾸러미 이름: intent·contracts는 <제품>-core, feedback·tools는 <제품>-tools, cli 몫이면 null(옮길 곳 없음) */
+/** 옛 속 경로가 옮겨 간 꾸러미 이름: intent·contracts는 <제품>-core, tools는 <제품>-tools, cli 몫이면 null(옮길 곳 없음) */
 export function newHomeOf(subpath: string): string | null {
   const id = packageOf(`${subpath}/index.ts`);
   return id === "cli" || !ORG.registry ? null : packageName({ scope: ORG.registry.scope, product: PRODUCT }, id);

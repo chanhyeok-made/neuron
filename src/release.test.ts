@@ -78,7 +78,7 @@ describe("따로 내는 꾸러미", () => {
     expect(manifests.directory).toMatchObject({ name: `${S}/ex-directory`, version: base.version, type: "module", bin: { "ex-owner": "./dist/bin/ex-owner.mjs" } });
     expect(Object.keys(manifests.directory.exports)).toEqual(["./directory"]);
     expect(manifests.floor).toMatchObject({ name: `${S}/ex-floor`, version: base.version, type: "module", bin: { "ex-floor": "./dist/bin/ex-floor.mjs" }, files: ["dist"], exports: {} });
-    expect(Object.keys(manifests.tools.exports).sort()).toEqual(["./contracts/owns", "./contracts/permissions", "./contracts/tool", "./directory", "./feedback", "./feedback/http", "./intent", "./tools/asc", "./tools/asc/http"]);
+    expect(Object.keys(manifests.tools.exports).sort()).toEqual(["./contracts/owns", "./contracts/permissions", "./contracts/tool", "./directory", "./intent", "./tools/asc", "./tools/asc/http"]);
     expect(base.exports, "본 꾸러미(cli)는 선언의 입구(층 표가 둔 문의 조립, 0.442.0)와 틀의 문(다른 조립이 우리 층을 거치지 않고 쓰는 길, 0.390.0)과 그 문의 노드 없는 재기 묶음 몫(0.409.0)만 내보낸다: 옛 속 경로는 v0.133.0에서 지웠다").toEqual({ ".": "./src/index.ts", "./frame": "./src/frame.ts", "./frame/eval": "./src/evals/frame.ts" });
     expect(base.exports, "본 꾸러미 package.json의 exports는 꾸러미 표(CLI_EXPORTS)와 같다: 옛 모양 세기가 그 표로 살아 있는 길을 가른다").toEqual(CLI_EXPORTS);
     for (const m of made) {

@@ -11,9 +11,9 @@ export { NEURON_CLI };
 
 /**
  * 선언 없는 자리(저장소 없이 세션 설정의 프로젝트 id로 세운 자리)에서도 도는 명령: 원천과 이 세션 자리만 읽고 쓴다.
- * 세우기(prepare·env·selftest)와, 지시 글이 부르는 원천 명령(의도 읽기·제보·제안·샌 규칙·돌아보기·재기·프로젝트 읽기·사람 말 판정).
+ * 세우기(prepare·env·selftest)와, 지시 글이 부르는 원천 명령(의도 읽기·제안·샌 규칙·돌아보기·재기·프로젝트 읽기·사람 말 판정).
  * 선언·저장소를 읽거나 쓰는 것(apply·plan·check·update·secrets·ci·tool·<부분> init)은 선언이 있는 자리에서만
- * (2026-11-10: 지시 글이 feedback·intent check를 말하는데 prepare·env만 돌았다)
+ * (2026-11-10: 지시 글이 intent check를 말하는데 prepare·env만 돌았다)
  * render(sync·diff)는 prepare가 짓는 것을 neuron 길과 견주니 prepare가 도는 자리에서 같이 돈다(2026-12-09: 저장소 없는 자리 13곳에서 막혔다, 대화 63f5be317c5ed412f6fe)
  * graph는 읽기만 한다(2026-12-27: 선언을 걷은 저장소의 온톨로지가 읽던 의도 층이 막혔다, 대화 0039b942a51d0871ce2f)
  * source rows는 원천을 읽기만 한다(2026-12-27: project relink가 먼저 보라고 한 명령이 막혔다, 대화 74130db9e12bca7221cd 차례 8)
@@ -21,7 +21,7 @@ export { NEURON_CLI };
  * routine(옛 이름 retro)은 이 번호의 전화 깨움과 그 대화만 읽는다(2026-12-27: 선언을 걷은 뒤 루틴 깨움이 시키는 첫 명령이 막혔다, 대화 541f668c652b1c260997)
  * floor는 저장소 뿌리의 floor.json이 바닥이다(선언이 없으면 문은 그 파일만 읽는다)
  */
-export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "feedback", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source", "copies", "routine", "retro", "shelf", "receive"];
+export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source", "copies", "routine", "retro", "shelf", "receive"];
 
 /** 명령(첫 두 말)이 선언 없는 자리에서 도는가: <부분> init은 선언에 쓰니 아니다 */
 export const runsBare = (words: readonly string[]): boolean => BARE_COMMANDS.includes(words[0] ?? "") && words[1] !== "init";
@@ -46,6 +46,7 @@ export const CLI_COMMANDS = {
   review: { options: ["session"], flags: [] },
   metrics: { options: ["days", "rule"], flags: [] },
   propose: { options: ["link", "notes", "repo", "said", "said-via"], flags: [] }, // propose list | propose show <id> | propose close <id> --notes · --said <대화>#<차례>: 이 제안을 낳은 사람 글(contracts/said)
+  // 걷은 명령(아무것도 하지 않고 제보 내는 법을 알리며 실패한다): 옛 부름의 깃발을 모르는 깃발로 막으면 그 안내가 보이지 않아 옛 깃발을 남긴다
   feedback: { options: ["kind", "link", "notes", "from", "to", "rule", "cause", "fixed-at"], flags: ["all"] },
   prepare: { options: [], flags: ["hook", "fresh", "loads", "json"] },
   ci: { options: ["outcome", "woke"], flags: ["merged"] },

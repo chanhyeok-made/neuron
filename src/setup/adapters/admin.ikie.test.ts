@@ -11,7 +11,7 @@ import { ikieAdmin, type IkieApi, type IssuerAccess } from "./ikie-setup";
 function ikie(full: boolean): SourceAdmin {
   const W = { items: "write", docs: "write", propose: "write" };
   const issuer: IssuerAccess = full
-    ? { all: W, picked: [{ id: WORK.id, ...W }], docs: [{ id: dna.inbox, access: "write" }, { id: dna.projects, access: "write" }], makeSpace: W, makeKeys: true }
+    ? { all: W, picked: [{ id: WORK.id, ...W }], docs: [{ id: dna.projects, access: "write" }], makeSpace: W, makeKeys: true }
     : { all: null, picked: [{ id: WORK.id, ...W }], docs: [], makeSpace: null, makeKeys: true };
   const spaces = new Set<string>();
   let n = 0;

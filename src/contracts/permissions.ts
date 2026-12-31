@@ -15,7 +15,7 @@ export const PERMISSION_SCHEMA = [
   { name: PERMISSION_FIELDS.kind, type: "select", required: true, options: Object.values(PERMISSION_KINDS) },
 ] as const;
 
-/** 허락 데이터베이스의 칸이 명세와 맞나: 빠진 칸, 종류가 다른 칸, 필수가 꺼진 칸, 빠진 선택지(제보함과 같은 검사) */
+/** 허락 데이터베이스의 칸이 명세와 맞나: 빠진 칸, 종류가 다른 칸, 필수가 꺼진 칸, 빠진 선택지 */
 export function permissionsSchemaProblems(fields: readonly { name: string; type: string; required?: boolean; options?: readonly string[] }[]): string[] {
   const out: string[] = [];
   for (const want of PERMISSION_SCHEMA) {

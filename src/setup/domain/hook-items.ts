@@ -32,8 +32,6 @@ const isEvent = (m: unknown): m is HookEvent => (HOOK_EVENTS as readonly unknown
 export const WHEN_FACTS = {
   /** 세션 메모리 부분이 켜짐(session.memory) */
   memory: (c: NeuronConfig) => !!c.session?.memory,
-  /** 받은 작업 요청함이 있음(feedback.inbox) */
-  inbox: (c: NeuronConfig) => !!c.feedback?.inbox,
   /** 작업 기록 부분이 켜짐(worklog) */
   worklog: (c: NeuronConfig) => !!c.worklog,
   /** 의도 원천이 있음(하네스 입구, intent) */
@@ -140,12 +138,11 @@ export function checkHookItem(id: string, body: unknown): { ok: true; item: Hook
 }
 
 /**
- * 판정 8개를 우리 층 항목으로(판정 하나의 때마다 항목 하나). 몸은 judges.ts JUDGES의 on·moments를 when 식으로 옮긴 것이다.
+ * 판정 7개를 우리 층 항목으로(판정 하나의 때마다 항목 하나). 몸은 judges.ts JUDGES의 on·moments를 when 식으로 옮긴 것이다.
  * 부르는 것은 꾸러미 안 판정(builtin)이라 pin·승인이 없다(꾸러미 판이 곧 고정). 판정 훅은 막음을 낸다(mayBlock), 판정이 터지면 지금처럼 지나간다(open)
  */
 const JUDGE_WHEN: Record<JudgeId, When> = {
   memory: "memory",
-  inbox: "inbox",
   worklog: { all: ["worklog", "work-tool"] },
   "doc-signals": { all: ["work-tool", { any: ["worklog", "intent-home"] }] },
   "one-project": "intent",

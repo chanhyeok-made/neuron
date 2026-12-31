@@ -10,7 +10,7 @@ import { hasOwnKey } from "../../contracts/own";
 import { PRODUCT_FIELDS } from "../../directory/index";
 import { INTENT_ATTRS, INTENT_KINDS, type IntentKind } from "../../intent/vocabulary";
 
-/** 행 종류: neuron이 따로 모양을 두지 않은 데이터베이스(스펙·맥락·제보·프로젝트 문서 목록)의 행은 row로 들인다 */
+/** 행 종류: neuron이 따로 모양을 두지 않은 데이터베이스(스펙·맥락·프로젝트 문서 목록)의 행은 row로 들인다 */
 export const ROW_KINDS = ["product", "change", "permission", "project", "skill", "row"] as const;
 export type RowKind = (typeof ROW_KINDS)[number];
 /** 원천 문서: 데이터베이스면 칸과 행, 글 문서면 둘 다 없다. 위 문서(parent)·위 데이터베이스의 행 값(row)·아래 문서(children)는 원천이 준 때만 */

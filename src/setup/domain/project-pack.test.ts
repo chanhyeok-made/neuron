@@ -9,7 +9,6 @@ const ACME: FoundPart[] = [
   { part: "spec", ref: "e1f3", topic: "series", name: "스펙 · acme" },
   { part: "rules", ref: "2602", topic: "rules", name: "규칙 · acme" },
   { part: "spec", ref: "9dad", topic: "sharing", name: "스펙 · 공유 · 공간" },
-  { part: "feedback", ref: "022c", topic: "feedback", name: "제보 · acme" },
   { part: "context", ref: "086d", topic: "context", name: "맥락 · acme" },
   { part: "guide", ref: "ff2a", topic: "agent", name: "안내 · acme" },
   { part: "spec", ref: "7949", topic: "items", name: "스펙 · 항목과 관계" },
@@ -21,11 +20,11 @@ const ACME: FoundPart[] = [
 const SOURCE = { origin: "https://x", docPath: "/d/{id}", rowsPath: "/r/{id}", header: "k", keyEnv: "K" };
 
 describe("프로젝트 DB의 부분 목록에서 프로젝트 층 모으기", () => {
-  it("의도 부분은 층을 붙인 문서로(사본 이름은 이름 칸 그대로), 제보·메모리·허락은 그 자리로 간다", () => {
+  it("의도 부분은 층을 붙인 문서로(사본 이름은 이름 칸 그대로), 메모리·허락은 그 자리로 간다", () => {
     const p = projectFromParts(ACME);
     expect(p.problems).toEqual([]);
     expect(p.docs.map((d) => [d.topic, d.layer])).toEqual([["series", "spec"], ["rules", "rule"], ["sharing", "spec"], ["context", "context"], ["agent", "guide"], ["items", "spec"], ["product", "product-principle"], ["screens", "spec"]]);
-    expect([p.feedback, p.memory, p.permissions]).toEqual([{ inbox: "022c" }, "f775", { doc: "bf1a" }]);
+    expect([p.memory, p.permissions]).toEqual(["f775", { doc: "bf1a" }]);
   });
 
   it("하나여야 하는 부분이 여럿이면 고르지 않고 알린다", () => {
@@ -43,7 +42,6 @@ describe("모은 프로젝트를 선언에 얹기", () => {
   const declared = {
     project: { name: "acme" },
     intent: { source: SOURCE, dir: ".dna/intent", code: { roots: ["src"] }, docs: [{ topic: "principles-data", doc: "9b43" }, { topic: "series", doc: "e1f3", layer: "spec" }, { topic: "rules", doc: "2602" }], owns: ["series", "rules"] },
-    feedback: { inbox: "022c" },
   } as unknown as NeuronConfig;
 
   it("프로젝트 DB의 부분이 선언의 같은 문서를 바꾸고, 부분이 아닌 문서(다른 공간의 원칙)는 남는다", () => {
@@ -53,7 +51,7 @@ describe("모은 프로젝트를 선언에 얹기", () => {
     expect(config.intent!.owns).toEqual(["series", "rules", "sharing", "context", "agent", "items", "product", "screens"]);
     expect(config.session?.memory).toEqual({ doc: "f775" });
     expect(config.permissions).toEqual({ doc: "bf1a" });
-    expect(stale).toEqual(["intent.docs의 원천 부분 문서", "feedback.inbox"]);
+    expect(stale).toEqual(["intent.docs의 원천 부분 문서"]);
   });
 
   it("선언이 같은 이름·같은 층에 옛 문서를 걸었으면 프로젝트 DB의 부분 하나만 남고 가려진 문서를 돌려준다", () => {
@@ -71,7 +69,7 @@ describe("모은 프로젝트를 선언에 얹기", () => {
   });
 
   it("선언에 부분을 다시 적지 않으면 지울 것도 없다", () => {
-    const bare = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "principles-data", doc: "9b43" }], owns: [] }, feedback: undefined } as NeuronConfig;
+    const bare = { ...declared, intent: { ...declared.intent!, docs: [{ topic: "principles-data", doc: "9b43" }], owns: [] } } as NeuronConfig;
     expect(withProjectParts(bare, projectFromParts(ACME)).stale).toEqual([]);
   });
 });
@@ -80,18 +78,16 @@ describe("옛 .dna를 프로젝트 DB로 옮기기: 선언이 건 대로 종류�
   const old = {
     project: { name: "acme" },
     intent: { source: SOURCE, dir: ".dna/intent", code: { roots: ["src"] }, docs: [{ topic: "series", doc: "e1f3", layer: "spec" }, { topic: "rules", doc: "2602" }, { topic: "product", doc: "0927", layer: "product-principle" }], agentRules: ["rules"] },
-    feedback: { inbox: "022c" },
     session: { memory: { doc: "f775" } },
     permissions: { doc: "bf1a" },
   } as unknown as NeuronConfig;
 
   it("선언의 topic이 사본 이름이 되고(사본 파일이 바뀌지 않는다), 옛 역할 목록의 층도 읽는다", () => {
-    const { claims, unknown } = claimsFromConfig(old, ["e1f3", "2602", "0927", "022c", "f775", "bf1a"]);
+    const { claims, unknown } = claimsFromConfig(old, ["e1f3", "2602", "0927", "f775", "bf1a"]);
     expect(claims).toEqual([
       { ref: "e1f3", part: "spec", topic: "series" },
       { ref: "2602", part: "rules", topic: "rules" },
       { ref: "0927", part: "principles", topic: "product" },
-      { ref: "022c", part: "feedback", topic: "feedback" },
       { ref: "f775", part: "memory", topic: "memory" },
       { ref: "bf1a", part: "permissions", topic: "permissions" },
     ]);

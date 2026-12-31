@@ -15,7 +15,7 @@ import type { DocSource, Remote, Source, SourceKeyInfo } from "./setup/ports";
 type Env = Readonly<Record<string, string | undefined>>;
 
 /**
- * 사람이 부르는 원천 명령(제보·제안)의 키: 환경 변수, 없고 클라우드 세션이면 ""(키 없이 보내고 환경의 네트워크 시크릿이 원천 주소로 가는 요청에 머리를 붙인다. 세션은 키를 보지 못한다).
+ * 사람이 부르는 원천 명령(제안 등)의 키: 환경 변수, 없고 클라우드 세션이면 ""(키 없이 보내고 환경의 네트워크 시크릿이 원천 주소로 가는 요청에 머리를 붙인다. 세션은 키를 보지 못한다).
  * 클라우드 환경은 저장소마다 나누고 그 저장소의 키를 둔다(2026-11-04). 둘 다 아니면 undefined
  */
 export const sourceKeyOf = (s: DocSourceConfig, env: Env): string | undefined => keyIn(s.keyEnv, env);
@@ -105,7 +105,7 @@ function keyedPrimary(p: SourcePrimary, s: DocSourceConfig, env: Env): Source & 
 
 /**
  * 원천 하나(원천 포트와 키 정보): 키는 sourceKeyOf, 주소는 sourceOriginOf, 어댑터는 선언의 종류로 조립의 원천 표(assembly().sources)에서 고른다.
- * 원천 읽기·쓰기·제보함이 모두 이것에서 나온다(원천 어댑터를 고르는 곳은 표 한 곳). 키가 없으면 null
+ * 원천 읽기·쓰기가 모두 이것에서 나온다(원천 어댑터를 고르는 곳은 표 한 곳). 키가 없으면 null
  * @intent rule:neuron.abstract-first@1 principle:code.one-engine@1
  */
 export function sourceFor(s: DocSourceConfig, env: Env): { source: Source & SourceKeyInfo; origin: string; key: string } | null {
@@ -137,7 +137,7 @@ export function declaredStoreFor(s: DocSourceConfig, home: string, env: Env): So
 }
 
 /**
- * 원천 읽기(feedback list·세우기·프로젝트 목록이 모두 이 길): 키는 sourceKeyOf. 사본을 정했으면 원천 주소와 키마다 가른 자리의 사본 층을 지난다
+ * 원천 읽기(세우기·프로젝트 목록이 모두 이 길): 키는 sourceKeyOf. 사본을 정했으면 원천 주소와 키마다 가른 자리의 사본 층을 지난다
  * (키가 다르면 사본도 다르다: 한 키로 읽은 것을 다른 키가 받지 않는다, rule:neuron.key-no-fallback). 띄운 쪽이 그 키에 시도를 넘어 같은 이름을 주었으면 그 이름으로 가른다(contracts/key-ids)
  */
 export function sourceDocsFor(s: DocSourceConfig, env: Env) {

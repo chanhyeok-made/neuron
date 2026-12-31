@@ -17,8 +17,6 @@ import { askKeySpace, keep, keySpaceDir, readKept, sha256Hex } from "./setup/ada
 /** sha256 16진수(순수 쓰임새에 넣는 해시, 예: 서버 그리기의 조직 값 지문) */
 export { sha256Hex };
 import type { ToolRun } from "./contracts/tool";
-import { sourceInbox } from "./feedback/adapters/source";
-import type { FeedbackInbox } from "./feedback/ports";
 import { httpRemote } from "./setup/adapters/http";
 import { itemsPath } from "./setup/domain/neuron-rows";
 import { bearerOfOrg, type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
@@ -368,12 +366,6 @@ export function shelfUpstreamFor(env: Env): ShelfUpstream {
 export function routinePhoneFor(env: Env): RoutinePhone | NoPhone {
   const o = phoneLineOf(env);
   return o.ok ? o.line.routine : { missing: o.missing };
-}
-
-/** 제보 내기: 원천과 같은 키·주소로(제보 데이터베이스에 행을 더할 수 있는 키). 키가 없으면 null */
-export function feedbackInboxFor(s: DocSourceConfig, env: Env): FeedbackInbox | null {
-  const at = sourceFor(s, env);
-  return at ? sourceInbox(at.source) : null;
 }
 
 /** 출처 저장소(owner/name): CI면 GITHUB_REPOSITORY, 아니면 git origin 주소에서 */

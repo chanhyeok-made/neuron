@@ -8,7 +8,6 @@ import { NEURON_CLI } from "../../contracts/cli";
 import { DECLARATION_FILE, DECLARATION_FILE_MTS, DECLARATION_FILES } from "../../contracts/declaration";
 import { NEURON_REGISTRY, hasNeuron, LOCK_RESYNC, specOf, withNpmrc } from "../domain/update";
 import { DECLARATION_IMPORT } from "../domain/pin";
-import { NEURON_FEEDBACK_INBOX } from "../../contracts/org";
 import { NEURON_PRODUCT_TABLE } from "../../contracts/products";
 import { type NeuronPlaces, repoKeyOrder } from "../domain/key-shape";
 import type { SourceAdmin } from "../domain/source-schema";
@@ -59,7 +58,7 @@ export const HOME_TITLE = ".dna";
 /** .dna 아래 문서 이름: "층 · 저장소"(층이 이름 앞에 보여 사람이 한눈에 가른다) */
 export const homeTitle = (layer: string, name: string) => `${layer} · ${name}`;
 /** .dna의 글: 저장소가 있든 없든 맞는 말로(선언 파일·apply는 저장소 있는 자리의 길일 뿐, 2026-11-10 인프라 주인) */
-export const HOME_BODY = (name: string) => `${name} 프로젝트가 ${PRODUCT}으로 읽고 쓰는 원천이에요. 프로젝트 목록의 행이 이 자리를 가리키고, 이 아래 부분(프로젝트 규칙·스펙·맥락·메모리)을 ${PRODUCT}이 자리를 세울 때(저장소 없는 자리는 \`${NEURON_CLI} prepare\`, 저장소는 \`${NEURON_CLI} apply\`) 지시 글과 의도 사본에 실어요. 작업 문서 같은 그냥 문서는 여기 두지 않아요. 문서 이름은 "층 · 주제"(규칙·스펙·맥락·안내·허락·제보·메모리)로 써서 무엇인지 이름에서 보이게 해요.`;
+export const HOME_BODY = (name: string) => `${name} 프로젝트가 ${PRODUCT}으로 읽고 쓰는 원천이에요. 프로젝트 목록의 행이 이 자리를 가리키고, 이 아래 부분(프로젝트 규칙·스펙·맥락·메모리)을 ${PRODUCT}이 자리를 세울 때(저장소 없는 자리는 \`${NEURON_CLI} prepare\`, 저장소는 \`${NEURON_CLI} apply\`) 지시 글과 의도 사본에 실어요. 작업 문서 같은 그냥 문서는 여기 두지 않아요. 문서 이름은 "층 · 주제"(규칙·스펙·맥락·안내·허락·메모리)로 써서 무엇인지 이름에서 보이게 해요.`;
 /** 프로젝트 메모리 문서(.dna 아래 "메모리 · <이름>"): init과 session init이 같은 모양으로 만든다 */
 /** 선언의 세션 잇기 줄(init과 session init이 같은 글) */
 export const sessionDecl = (memory: string) =>
@@ -75,21 +74,8 @@ export function withSession(config: string, memory: string): string | null {
   const before = config.slice(0, end).replace(/\s*$/, "");
   return `${before}${before.endsWith(",") || before.endsWith("{") ? "" : ","}\n${sessionDecl(memory).replace(/\n$/, "")}${config.slice(end)}`;
 }
-/** 선언의 제보함 줄(feedback init이 쓴다) */
-export const feedbackDecl = (inbox: string) => `  // 이 서비스에 들어온 제보(고객·에이전트)를 받는 원천의 제보 데이터베이스\n  feedback: { inbox: ${JSON.stringify(inbox)} },\n`;
-/**
- * 이미 neuron을 쓰는 저장소의 선언에 제보함을 더한다(순수): withSession과 같다. 새 판의 빚·다시 볼 것이 이 제보함에 쌓인다
- * (2026-11-03 이식한 저장소 다섯 중 넷에 제보함이 없어, 켜는 길이 init뿐이었다)
- */
-export function withFeedback(config: string, inbox: string): string | null {
-  if (/^\s*feedback\s*:/m.test(config)) return null;
-  const end = config.lastIndexOf("\n});");
-  if (end < 0) return null;
-  const before = config.slice(0, end).replace(/\s*$/, "");
-  return `${before}${before.endsWith(",") || before.endsWith("{") ? "" : ","}\n${feedbackDecl(inbox).replace(/\n$/, "")}${config.slice(end)}`;
-}
 export const productsDecl = (table: string) => `  // 제품 표(주인 지도): 제품마다 주인이 하나인 원천 표. 꾸러미 사본으로 퍼지고 주인이 하나인지 check가 본다\n  products: { table: ${JSON.stringify(table)} },\n`;
-/** 선언에 제품 표를 더한다(순수): withFeedback과 같다 */
+/** 선언에 제품 표를 더한다(순수): withSession과 같다 */
 export function withProducts(config: string, table: string): string | null {
   if (/^\s*products\s*:/m.test(config)) return null;
   const end = config.lastIndexOf("\n});");
@@ -198,11 +184,11 @@ export function ignoreModules(files: { read(p: string): string | null; write(p: 
 }
 
 /**
- * 선언이 고치는 neuron 데이터베이스마다 그 부분의 스키마: 제보함·메모리·제품 표는 그 스키마, 나머지(규칙·스펙·맥락·안내)는 의도 스키마.
+ * 선언이 고치는 neuron 데이터베이스마다 그 부분의 스키마: 메모리·제품 표는 그 스키마, 나머지(규칙·스펙·맥락·안내)는 의도 스키마.
  * 제품 표는 products 모듈이 "dna fields로 더해요"라 알리는 곳이라 여기에도 있어야 한다(2026-11-12 칸 `기대 역할`을 더할 때 빠져 있었다)
  */
 export function fieldTargetsOf(c: NeuronConfig): { ref: string; schema: PartSchema }[] {
-  const docs = neuronDatabasesOf(c).map((ref) => ({ ref, schema: ref === c.feedback?.inbox ? PART_SCHEMAS.feedback : ref === c.session?.memory?.doc ? PART_SCHEMAS.memory : PART_SCHEMAS.rules }));
+  const docs = neuronDatabasesOf(c).map((ref) => ({ ref, schema: ref === c.session?.memory?.doc ? PART_SCHEMAS.memory : PART_SCHEMAS.rules }));
   return c.products ? [...docs.filter((d) => d.ref !== c.products!.table), { ref: c.products.table, schema: PART_SCHEMAS.products }] : docs;
 }
 /**
@@ -223,7 +209,7 @@ export async function fixFields(source: SourceStore, targets: readonly { ref: st
   return out;
 }
 
-/** \`<부분> init\`: 이미 neuron을 쓰는 저장소에 부분 하나를 켠다(원천 포트로 스키마대로 만든다). init·session init·feedback init·spec init이 같은 길이다 */
+/** \`<부분> init\`: 이미 neuron을 쓰는 저장소에 부분 하나를 켠다(원천 포트로 스키마대로 만든다). init·session init·spec init이 같은 길이다 */
 /** 부분 하나를 켠다. topic(사본 이름)은 그 부분이 처음 하나일 때 부분 이름 그대로가 기본이다 */
 export const enablePart = (source: SourceStore, part: PartId, name: string, topic: string = part) => source.provision(PART_SCHEMAS[part], name, topic);
 
@@ -242,11 +228,11 @@ export type NeuronAt = { places: NeuronPlaces; space: string };
 const NEW_AT = (): NeuronAt => ({ places: neuronPlacesOf(ORG.home.source?.kind as string | undefined), space: NEURON_SPACE });
 /**
  * 남의 규칙 읽기 판정(readerGaps)에 들지 않는 neuron 몫의 문서(한 곳): 어느 프로젝트 키든 받을 수 있는 neuron의 공용 자리라 "읽는 프로젝트" 칸과 견주지 않는다.
- * 제보함(넣기)·프로젝트 목록(읽기)·제품 표(어느 자리에서든 `neuron products set`으로 고친다). 제품 표는 neuron 저장소 .dna 아래라, 빼지 않으면 그 쓰기를 가진 키(조정)가
+ * 프로젝트 목록(읽기)·제품 표(어느 자리에서든 `neuron products set`으로 고친다). 제품 표는 neuron 저장소 .dna 아래라, 빼지 않으면 그 쓰기를 가진 키(조정)가
  * 늘 "칸에 없는 읽기"로 떠 자리 준비가 막힘으로 보였다(2026-11-13 전화 대화 c31a4ac1a93baab55221)
  * @intent principle:meta.one-source@3
  */
-export const NEURON_SHARED_DOCS: readonly string[] = [NEURON_FEEDBACK_INBOX, NEURON_PROJECT_LIST, NEURON_PRODUCT_TABLE];
+export const NEURON_SHARED_DOCS: readonly string[] = [NEURON_PROJECT_LIST, NEURON_PRODUCT_TABLE];
 /**
  * init이 설정 키로 새 프로젝트를 세우나(순수): 선언이 없는 폴더에서 설정 키가 있으면 언제나.
  * 설정 키(setupKeyEnv: 원천 종류가 정한 환경 변수, 조립 지점이 넘긴다)는 새 프로젝트를 세울 때만 주는 키라, 있으면 그 뜻이 분명하다. 이미 도는 세션(예: neuron 자리)의 원천 키·세션 설정은 그 세션의 프로젝트 것이라

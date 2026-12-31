@@ -14,7 +14,7 @@ function memory(full: boolean): SourceAdmin {
     adds: [dna.proposals],
     issuer: {
       grants: full
-        ? [{ ref: "*", can: ["read", "add", "write"] }, { ref: WORK.id, can: ["read", "write"] }, { ref: dna.proposals, can: ["read", "add"] }, { ref: dna.inbox, can: ["read", "add", "write"], doc: true }, { ref: dna.projects, can: ["read", "add", "write"], doc: true }]
+        ? [{ ref: "*", can: ["read", "add", "write"] }, { ref: WORK.id, can: ["read", "write"] }, { ref: dna.proposals, can: ["read", "add"] }, { ref: dna.projects, can: ["read", "add", "write"], doc: true }]
         : [{ ref: WORK.id, can: ["read", "write"] }],
     },
   });

@@ -10,11 +10,10 @@ const S = `${ORG.registry!.scope}/${PRODUCT}`;
 // 시험 글의 옛 가져오기는 이름을 끼워 만든다: 이 저장소의 check가 시험 글을 옛 모양으로 세지 않게
 
 describe("옛 속 경로의 새 꾸러미", () => {
-  it("꾸러미 표에서 나온다: intent·contracts는 core, feedback·tools는 tools, cli 몫은 없음", () => {
+  it("꾸러미 표에서 나온다: intent·contracts는 core, tools는 tools, cli 몫과 걷은 것(feedback)은 없음", () => {
     expect(newHomeOf("intent")).toBe(`${S}-core`);
     expect(newHomeOf("contracts/tool")).toBe(`${S}-core`);
-    expect(newHomeOf("feedback")).toBe(`${S}-tools`);
-    expect(newHomeOf("feedback/http")).toBe(`${S}-tools`);
+    expect(newHomeOf("feedback")).toBeNull();
     expect(newHomeOf("tools/asc")).toBe(`${S}-tools`);
     expect(newHomeOf("setup/domain/config")).toBeNull();
   });
@@ -23,14 +22,14 @@ describe("옛 속 경로의 새 꾸러미", () => {
 describe("파일 하나의 옛 모양", () => {
   it("from·import()·require의 속 경로를 한 번씩 센다", () => {
     const text = [
-      `import { sendFeedback } from "${D}/feedback";`,
-      `import type { X } from '${D}/feedback';`,
+      `import { findOwner } from "${D}/directory";`,
+      `import type { X } from '${D}/directory';`,
       `const m = await import("${D}/intent");`,
       `const t = require("${D}/tools/asc");`,
     ].join("\n");
     const found = legacyIn("apps/web/lib/a.ts", text);
-    expect(found.map((x) => x.say.split(":")[0])).toEqual([`apps/web/lib/a.ts가 ${D}/feedback를 가져와요`, `apps/web/lib/a.ts가 ${D}/intent를 가져와요`, `apps/web/lib/a.ts가 ${D}/tools/asc를 가져와요`]);
-    expect(found[0]!.say).toContain(`${S}-tools/feedback`);
+    expect(found.map((x) => x.say.split(":")[0])).toEqual([`apps/web/lib/a.ts가 ${D}/directory를 가져와요`, `apps/web/lib/a.ts가 ${D}/intent를 가져와요`, `apps/web/lib/a.ts가 ${D}/tools/asc를 가져와요`]);
+    expect(found[0]!.say).toContain(`${S}-directory/directory`);
     expect(found[1]!.say).toContain(`${S}-core/intent`);
   });
   it("선언 파일의 dna 꾸러미 이름, 꾸러미 이름만 쓴 글, 새 꾸러미, 코드가 아닌 파일, 만든 폴더는 세지 않는다", () => {

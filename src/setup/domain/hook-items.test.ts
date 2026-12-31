@@ -1,4 +1,4 @@
-/** 훅을 항목으로(걸음 6a): 판정 8개의 when 식이 모듈 표와 모든 사실 조합에서 같고, 경계 확인과 승인·pin 빼기가 맞다 @intent principle:code.side-by-side@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 */
+/** 훅을 항목으로(걸음 6a): 판정 7개의 when 식이 모듈 표와 모든 사실 조합에서 같고, 경계 확인과 승인·pin 빼기가 맞다 @intent principle:code.side-by-side@1 principle:code.checked-at-boundary@1 principle:data.fail-loudly@1 */
 import { describe, expect, it } from "vitest";
 import type { NeuronConfig } from "./config";
 import { checkHookApproval, checkHookItem, compareJudgeTables, compareToolHooks, drawHookItems, HOOK_SHADOW_FILE, type HookItem, hookShadowEdits, JUDGE_ITEMS, judgeTableOfItems, shadowTableOf } from "./hook-items";
@@ -9,25 +9,24 @@ import { judgeNeeds } from "./judges";
 const SHA = "a".repeat(64), OTHER = "b".repeat(64);
 const PERSON = { number: "0123456789abcdef", as: "person" as const }, OWNER = { number: "fedcba9876543210", as: "owner" as const };
 
-describe("판정 8개: 항목 표와 모듈 표", () => {
-  it("선언·만든 설정의 모든 조합(2^9)에서 켜진 판정과 때가 같다", () => {
+describe("판정 7개: 항목 표와 모듈 표", () => {
+  it("선언·만든 설정의 모든 조합(2^8)에서 켜진 판정과 때가 같다", () => {
     let both = 0;
-    for (let bits = 0; bits < 1 << 9; bits++) {
+    for (let bits = 0; bits < 1 << 8; bits++) {
       const on = (i: number) => !!(bits & (1 << i));
       const c = {
         ...(on(0) ? { session: { memory: { doc: "m" } } } : {}),
-        ...(on(1) ? { feedback: { inbox: "i" } } : {}),
-        ...(on(2) ? { worklog: {} } : {}),
-        ...(on(3) ? { intent: { ...(on(4) ? { home: "h" } : {}) } } : {}),
-        ...(on(5) ? { guards: false } : {}),
+        ...(on(1) ? { worklog: {} } : {}),
+        ...(on(2) ? { intent: { ...(on(3) ? { home: "h" } : {}) } } : {}),
+        ...(on(4) ? { guards: false } : {}),
       } as unknown as NeuronConfig;
-      const m = { pathRules: on(6) ? 2 : 0, workTool: on(7), phone: on(8) };
+      const m = { pathRules: on(5) ? 2 : 0, workTool: on(6), phone: on(7) };
       const modules = judgeNeeds({ config: c, made: m });
       expect(compareJudgeTables(modules, judgeTableOfItems(JUDGE_ITEMS, c, m))).toEqual({ onlyModules: [], onlyItems: [] });
       if (modules.length) both++;
     }
     // 빈 견줌을 같음으로 세지 않는다: 켜진 판정이 있는 조합이 대부분이어야 한다
-    expect(both).toBeGreaterThan(400);
+    expect(both).toBeGreaterThan(200);
   });
   it("항목 하나가 빠지면 모듈만 쪽에 그 판정의 때가 나온다", () => {
     const c = { intent: {} } as unknown as NeuronConfig, m = { pathRules: 0, workTool: false, phone: false };

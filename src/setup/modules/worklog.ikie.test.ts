@@ -69,7 +69,7 @@ describe("할 일 줄을 쓰지 않는 작업 기록(worklog.tasks false)", () =
   it("판정은 작업 기록이 있으면 켜지고(할 일 줄을 쓰지 않아도 문서 규칙 훅이 돈다), 키 모양은 할 일 줄을 바라지 않는다", () => {
     expect(JUDGES.worklog.on(off, { pathRules: 0, workTool: true, phone: true })).toBe(true);
     expect(JUDGES.worklog.on(on, { pathRules: 0, workTool: true, phone: true })).toBe(true);
-    expect(repoKeyWants(undefined, { proposals: "dna", proposalsPart: false, inbox: "i", projects: "p" }).filter((w) => !w.doc).map((w) => w.ref)).toEqual(["dna"]);
+    expect(repoKeyWants(undefined, { proposals: "dna", proposalsPart: false, projects: "p" }).filter((w) => !w.doc).map((w) => w.ref)).toEqual(["dna"]);
   });
   it("두 절 모두 지난 작업 문서를 일 종류로 찾는 법(find_work_docs)을 싣는다", () => {
     for (const c of [on, off]) expect(worklogModule.contribute(c, facts()).setup!.sections![0]!.body).toMatch(/find_work_docs를 인자 없이 불러.*맞는 종류로 다시 불러/);

@@ -36,7 +36,6 @@ async function world() {
   seed(NEURON_SPACE, "DNA");
   seed(PLACES.proposals, "dna 제안");
   seed(PLACES.projects, "프로젝트 목록");
-  seed(PLACES.inbox, "dna 제보");
   db.close();
   const trails = new Map<string, InitTrail>();
   const trailsPort: InitTrails = {

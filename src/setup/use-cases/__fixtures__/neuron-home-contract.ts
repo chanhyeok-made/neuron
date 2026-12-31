@@ -27,7 +27,7 @@ export function neuronHomeContract(rigs: [string, () => Rig][]): void {
       const home = r.home;
       expect(orgProblems({ ...ORG, home })).toEqual([]);
       expect(home.principles.map((p) => p.topic)).toEqual([...TOPICS]);
-      const ids = [home.meta.doc, ...home.principles.map((p) => p.doc), home.proposals, home.feedback, home.products, home.projects];
+      const ids = [home.meta.doc, ...home.principles.map((p) => p.doc), home.proposals, home.products, home.projects];
       expect(new Set(ids).size).toBe(ids.length);
       expect(ids).not.toContain(home.space);
       // 칸: 의도(id 고유·판 줄지 않음), 제안함, 프로젝트 목록(읽는 프로젝트는 목록 자신을 가리킨다)
@@ -41,7 +41,7 @@ export function neuronHomeContract(rigs: [string, () => Rig][]): void {
       // 이 집을 쓰는 저장소: 제안함은 부분, 키는 그 부분에 넣기만 바란다(읽고 닫는 것은 주인만)
       const box = proposalBoxOf(r0.kind, home);
       expect(box).toEqual({ ref: home.proposals, keyRef: home.proposals, part: true });
-      expect(repoKeyWants(undefined, { proposals: box.keyRef, proposalsPart: box.part, inbox: home.feedback, projects: home.projects }).find((w) => w.ref === home.proposals)).toMatchObject({ can: ["add"], doc: true });
+      expect(repoKeyWants(undefined, { proposals: box.keyRef, proposalsPart: box.part, projects: home.projects }).find((w) => w.ref === home.proposals)).toMatchObject({ can: ["add"], doc: true });
     });
   });
 }

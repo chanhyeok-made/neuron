@@ -59,7 +59,7 @@ export async function withShelves(projects: ProjectStore | null, storeOf: (home:
   return { config: { ...c, intent: { ...c.intent, ...(shelves.length ? { shelves } : {}), ...(excludes.length ? { excludes: excludes.map(({ id, why }) => ({ id, why })) } : {}) } }, problems };
 }
 
-/** 선반이 가진 부분: 의도(규칙·맥락), 메모리(배움), 그 의도의 바뀐 기록(intent add --shelf가 쓴다), 배움의 분류 표(learn). 작업 기록·제보함·명세는 받는 프로젝트의 것이라 두지 않는다 */
+/** 선반이 가진 부분: 의도(규칙·맥락), 메모리(배움), 그 의도의 바뀐 기록(intent add --shelf가 쓴다), 배움의 분류 표(learn). 작업 기록·명세는 받는 프로젝트의 것이라 두지 않는다 */
 export const SHELF_PARTS = ["rules", "context", "memory", "changelog", "vocab"] as const;
 
 /** 목록에서 선반 하나(id나 이름). 선반이 아니면 짐작해 쓰지 않는다 */

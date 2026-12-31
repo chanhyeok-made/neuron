@@ -10,6 +10,7 @@ import { adoptLoose, bareDeclaration, trackedCodeRoots, changeNames, fillParts, 
 const config = {
   project: { name: "demo" },
   intent: { source: { origin: "https://x", docPath: "/d/{id}", header: "k", keyEnv: "K" }, dir: ".dna/intent", code: { roots: ["src"] }, docs: [{ topic: "series", doc: "s1", layer: "spec" }, { topic: "rules", doc: "r1", layer: "rule" }] },
+  // 걷은 제보함을 옛 선언이 아직 적은 저장소: 그 문서는 부분으로 여기지 않는다
   feedback: { inbox: "f1" },
 } as unknown as NeuronConfig;
 
@@ -17,11 +18,11 @@ describe("옛 .dna를 프로젝트 DB로 옮기기", () => {
   it("선언이 건 자리는 종류·사본 이름을 적고, 모르는 자리는 남기며, 다시 돌리면 할 것이 없다", async () => {
     const s = memorySource(["s1", "r1", "f1", "zz"]);
     const r = await adoptLoose(s, config);
-    expect(r).toEqual({ ok: true, claimed: ["series(s1)", "rules(r1)", "feedback(f1)"], unknown: ["zz"], failed: [] });
+    expect(r).toEqual({ ok: true, claimed: ["series(s1)", "rules(r1)"], unknown: ["f1", "zz"], failed: [] });
     const got = await s.parts();
-    expect(got.ok && got.parts.map((p) => [p.part, p.topic])).toEqual([["spec", "series"], ["rules", "rules"], ["feedback", "feedback"]]);
-    expect(got.ok && got.loose).toEqual(["zz"]);
-    expect(await adoptLoose(s, config)).toEqual({ ok: true, claimed: [], unknown: ["zz"], failed: [] });
+    expect(got.ok && got.parts.map((p) => [p.part, p.topic])).toEqual([["spec", "series"], ["rules", "rules"]]);
+    expect(got.ok && got.loose).toEqual(["f1", "zz"]);
+    expect(await adoptLoose(s, config)).toEqual({ ok: true, claimed: [], unknown: ["f1", "zz"], failed: [] });
   });
 });
 
@@ -34,7 +35,6 @@ describe("원천의 프로젝트 + 저장소 선언", () => {
     expect(problems).toEqual([]);
     expect(merged.intent!.docs).toContainEqual({ topic: "context", doc: (ctx as { ref: string }).ref, layer: "context" });
     expect(merged.intent!.docs.map((d) => d.topic).sort()).toEqual(["context", "rules", "series"]);
-    expect(merged.feedback).toEqual({ inbox: "f1" });
   });
 
   it("세션 설정의 waive가 뺀 작업 기록은 걸지 않는다(선언에 worklog가 있어도)", async () => {
@@ -171,7 +171,7 @@ describe("프로젝트 목록(행 하나 = 프로젝트, 행 id = 프로젝트 i
     await adoptLoose(s, config);
     const { config: merged } = await withSourceProject(s, bare);
     expect(merged.intent!.docs.map((d) => d.topic).sort()).toEqual(["principles-code", "principles-data", "rules", "series"]);
-    expect(merged.feedback).toEqual({ inbox: "f1" });
+    expect(merged.feedback).toBeUndefined();
     // 목록 칸 "받는 문서"의 선언을 싣고(키 모양 검사가 넘침으로 세지 않게), 틀린 칸은 싣지 않는다
     const grants = [{ id: "S2", access: "docs", at: "space", why: "실험", approval: "00000000000000000000#1" }] as const;
     const granted = await withSourceProject(s, bareDeclaration({ id: "P1", name: "demo", home: "H1", grants }, source));
@@ -215,7 +215,7 @@ describe("빠진 필수 부분 알기·채우기", () => {
   /** 작업 기록만 없는 옛 프로젝트 DB */
   const legacy = async () => {
     const s = memorySource();
-    for (const part of ["rules", "context", "spec", "feedback", "memory", "changelog"] as const) await s.provision({ part, rows: PART_SCHEMAS[part].rows, fields: [] }, "demo", part);
+    for (const part of ["rules", "context", "spec", "memory", "changelog"] as const) await s.provision({ part, rows: PART_SCHEMAS[part].rows, fields: [] }, "demo", part);
     return s;
   };
 
@@ -223,10 +223,10 @@ describe("빠진 필수 부분 알기·채우기", () => {
     const s = await legacy();
     expect((await withSourceProject(s, bare)).missing).toEqual(["worklog"]);
     const r = await fillParts(s, bare);
-    expect(r.ok && r.added).toEqual([{ part: "worklog", ref: "worklog-7" }]);
+    expect(r.ok && r.added).toEqual([{ part: "worklog", ref: "worklog-6" }]);
     const after = await withSourceProject(s, bare);
     expect(after.missing).toEqual([]);
-    expect(after.config.worklog?.docs?.id).toBe("worklog-7");
+    expect(after.config.worklog?.docs?.id).toBe("worklog-6");
     expect(await fillParts(s, bare)).toEqual({ ok: true, added: [], say: "빠진 필수 부분이 없어요" });
   });
 

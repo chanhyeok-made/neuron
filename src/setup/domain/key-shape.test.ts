@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { KeyView } from "./source-schema";
 import { keyCheckSay, keyShapeGaps, keySpaceOf, keyWants, repoKeyOrder, repoKeyWants, setupKeyOrder, standingKeyOrder, inheritedWork } from "./key-shape";
 
-const dna = { proposals: "dna-cal", proposalsPart: false, inbox: "dna-inbox", projects: "dna-projects" };
+const dna = { proposals: "dna-cal", proposalsPart: false, projects: "dna-projects" };
 /** 만든 키 권한(repoKeyOrder)대로 받은 키의 모습: 원천 어댑터가 권한을 이렇게 옮긴다(그 어댑터의 키 시험) */
 const minted = (work: string, space: string): KeyView => ({
   name: "x 원천 키", home: { id: space, name: "x" },
-  grants: [{ ref: work, name: work, can: ["read", "write"] }, { ref: dna.proposals, name: "DNA", can: ["add"] }, { ref: space, name: "x", can: ["read", "write"] }, { ref: dna.inbox, can: ["add"], doc: true }, { ref: dna.projects, can: ["read"], doc: true }],
+  grants: [{ ref: work, name: work, can: ["read", "write"] }, { ref: dna.proposals, name: "DNA", can: ["add"] }, { ref: space, name: "x", can: ["read", "write"] }, { ref: dna.projects, can: ["read"], doc: true }],
 });
 const gaps = (e: Parameters<typeof keyWants>[0], k: KeyView) => keyShapeGaps(keyWants(e), k);
 
@@ -16,18 +16,17 @@ describe("저장소 키 모양", () => {
     expect(gaps({ space: "x", work: "work-space", places: dna }, minted("work-space", "x"))).toEqual({ missing: [], extra: [] });
   });
 
-  it("바라는 권한은 dna 부분 이름으로: 제품 공간·작업 캘린더 쓰기, 제안함 넣기, 제보함 넣기, 프로젝트 목록 읽기(owner는 제안함 쓰기가 넘치지 않을 뿐)", () => {
+  it("바라는 권한은 dna 부분 이름으로: 제품 공간·작업 캘린더 쓰기, 제안함 넣기, 프로젝트 목록 읽기(owner는 제안함 쓰기가 넘치지 않을 뿐)", () => {
     expect(keyWants({ space: "x", work: "w", places: dna })).toEqual([
       { ref: "x", name: "제품 공간", can: ["write"] },
       { ref: "w", name: "작업 캘린더", can: ["write"], wide: true },
       { ref: "dna-cal", name: "제안함", can: ["add"] },
-      { ref: "dna-inbox", name: "제보함", can: ["add"], may: ["write"], doc: true },
       { ref: "dna-projects", name: "프로젝트 목록", can: ["read"], doc: true },
     ]);
     expect(keyWants({ space: "dna", places: dna, owner: true })).toEqual([{ ref: "dna", name: "제품 공간", can: ["write"] }, { ref: "dna-cal", name: "제안함", can: [], may: ["write"] }]);
   });
 
-  it("넣기 자리가 정본에만 있는 집(addsOffKey): 제안함·제보함 넣기를 바라지 않아, 그 넣기가 없는 키도 빠진 것이 없다", () => {
+  it("넣기 자리가 정본에만 있는 집(addsOffKey): 제안함 넣기를 바라지 않아, 그 넣기가 없는 키도 빠진 것이 없다", () => {
     const off = { ...dna, addsOffKey: true as const };
     expect(repoKeyWants(undefined, off).map((w) => w.name)).toEqual(["프로젝트 목록"]);
     const k: KeyView = { name: "x", home: { id: "x", name: "x" }, grants: [{ ref: "x", can: ["read", "write"] }, { ref: dna.projects, can: ["read"], doc: true }] };
@@ -37,7 +36,7 @@ describe("저장소 키 모양", () => {
   it("다른 저장소의 키: 제품 공간 쓰기와 dna 몫이 빠지고 남의 공간 쓰기가 넘친다", () => {
     const other: KeyView = { name: "acme-dna 쓰기", home: { id: "dna", name: "DNA" }, grants: [{ ref: "dna-cal", name: "DNA", can: ["read", "write"] }, { ref: "dna", name: "DNA 공간", can: ["read", "write"] }] };
     const g = gaps({ space: "shoebox", places: dna }, other);
-    expect(g.missing).toEqual(["제품 공간(shoebox) 쓰기", "제안함(DNA) 넣기", "제보함(dna-inbox) 넣기", "프로젝트 목록(dna-projects) 읽기"]);
+    expect(g.missing).toEqual(["제품 공간(shoebox) 쓰기", "제안함(DNA) 넣기", "프로젝트 목록(dna-projects) 읽기"]);
     expect(g.extra).toEqual(["DNA 쓰기", "DNA 공간 쓰기"]);
   });
 
@@ -75,7 +74,7 @@ describe("저장소 키 모양", () => {
     expect(g).toEqual({ missing: ["제품 공간(x) 쓰기"], missingAt: ["제품 공간"], extra: [] });
   });
 
-  it("dna 자신(owner)은 제안함 쓰기가 맞고 제보함 넣기를 바라지 않는다. 제품 공간 항목이 읽기면 빠진 것이다", () => {
+  it("dna 자신(owner)은 제안함 쓰기가 맞다. 제품 공간 항목이 읽기면 빠진 것이다", () => {
     // 공간의 항목이 읽기(문서만 쓰기)면 원천 어댑터가 일부만 쓰기(part)로 옮긴다
     const self: KeyView = { home: { id: "dna", name: "DNA" }, grants: [{ ref: "dna-cal", name: "DNA", can: ["read", "write"] }, { ref: "dna", name: "DNA", can: ["read", "write"], part: true }] };
     expect(gaps({ space: "dna", places: dna, owner: true }, self)).toEqual({ missing: ["제품 공간(DNA) 쓰기"], missingAt: ["제품 공간"], extra: [] });
@@ -97,7 +96,7 @@ describe("저장소 키 모양", () => {
 describe("키 주문(원천 종류를 모른다)", () => {
   it("프로젝트 키는 새 집 쓰기와 같은 바람(repoKeyWants), 작업 캘린더는 할 일 줄을 쓸 때만", () => {
     expect(repoKeyOrder("x 원천 키", "x", 365, "work", dna)).toEqual({ name: "x 원천 키", homeName: "x", days: 365, home: ["write"], wants: repoKeyWants("work", dna) });
-    expect(repoKeyWants(undefined, dna).map((w) => w.ref)).toEqual(["dna-cal", "dna-inbox", "dna-projects"]);
+    expect(repoKeyWants(undefined, dna).map((w) => w.ref)).toEqual(["dna-cal", "dna-projects"]);
   });
   it("설정 키는 만들 키를 품고, 프로젝트 목록에 행을 더할 읽기·쓰기를 더 갖는다", () => {
     expect(setupKeyOrder("work", dna)).toEqual({ child: { home: ["write"], wants: repoKeyWants("work", dna) }, also: [{ ref: "dna-projects", name: "프로젝트 목록", can: ["read", "write"], doc: true }] });

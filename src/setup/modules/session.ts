@@ -15,7 +15,7 @@ import type { ExecutionBinding, Facts } from "../domain/facts";
 import type { NeuronModule, Need } from "../domain/module";
 import type { Hook } from "../domain/setup";
 import { hookChecks } from "../domain/selftest-checks";
-import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, TAKE_NEW_ENV, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, keyProbeFunctions, keyProbeRuntime, SESSION_CONFIG_NOW_RUNTIME, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
+import { stateHomeOf, deviceHomeOf, deviceKeyFile, embedFunctions, TAKE_NEW_ENV, embedValues, harnessTableFunctions, harnessTableRuntime, HOOK_WAIT_RUNTIME, SESSION_CONFIG_NOW_RUNTIME, PROXY_RESPAWN, wireFunctions, wireRuntime } from "../domain/script";
 import { CLAUDE_EVENTS, HOOK_BUDGET_ENV, HOOK_DEADLINE_ENV, HOOK_IO_FUNCTIONS } from "../domain/hook-io";
 import { HARNESS_ENV, harnessOf } from "../../contracts/harness";
 import { notDatabase, shapeNeeds } from "../domain/source-shape";
@@ -119,7 +119,7 @@ export const sessionModule: NeuronModule = {
 };
 
 // 세션 잇기 훅 스크립트의 글(순수 층이라 글로만 든다: 바깥 이름은 따옴표·globalThis로 적어 층 검사가 이 모듈의 가져오기로 읽지 않게).
-// 색인·같은 사실·상한 판정은 contracts/memory.ts의 함수를 그대로 옮겨 쓴다(구현 하나). 원천에 쓰는 길은 제보 어댑터와 같은 원천 공개 API다
+// 색인·같은 사실·상한 판정은 contracts/memory.ts의 함수를 그대로 옮겨 쓴다(구현 하나).
 
 
 /**
@@ -134,13 +134,12 @@ export function proposalsAsk(kind: string | undefined, home: BoxHome = ORG.home)
 export function sessionScript(c: NeuronConfig, place?: string, execution?: ExecutionBinding): string {
   const s = c.intent!.source;
   // 키의 이름을 묻는 길은 선언의 원천 종류가 고른다(모르는 종류는 멈춘다)
-  const keyAsk = sources().keyProbeOf(s.kind);
   // 원천에 쓰는 요청과 답 읽기도 같은 종류가 고른다(스크립트는 원천의 길·몸·답 모양을 모른다)
   const wireAt = sources().sourceWireOf(s.kind);
   const { memory, brief } = c.session!;
-  // 원천 머리 확인: 키 없이 도는 세션(클라우드)에서 원천 문서 하나를 머리 없이 불러 본다. 401·403이면 네트워크 시크릿에 원천 머리가 빠진 것(규칙 사본·제보·제안이 안 된다)
+  // 원천 머리 확인: 키 없이 도는 세션(클라우드)에서 원천 문서 하나를 머리 없이 불러 본다. 401·403이면 네트워크 시크릿에 원천 머리가 빠진 것(규칙 사본·제안이 안 된다)
   const probe = c.intent!.docs?.[0]?.doc ?? null;
-  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, inbox: c.feedback?.inbox ?? null, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, draw: neuronDrawConf(ORG.neuron, assembly().phone.env) };
+  const conf = { execution: execution ?? null, origin: s.origin, originEnv: sources().sourceOriginEnv(s), source: s, keyEnv: s.keyEnv ?? null, keyFile: ((n) => (n === null ? null : deviceKeyFile(n)))(sources().keyNameOf(s.kind, c.project.name)), keyCmd: DEVICE_KEY_COMMAND, project: c.project.name, id: c.project.id ?? null, space: c.intent!.space ?? null, projectEnv: PROJECT_ENV, sessionConfigEnv: SESSION_CONFIG_ENV, harnessEnv: HARNESS_ENV, sessionDir: SESSION_DIR, probe, proposals: c.intent!.owns?.includes("meta") ? proposalsAsk(s.kind) : null, memory: memory ?? null, brief: brief ?? null, startLedgerEnv: START_LEDGER_ENV, draw: neuronDrawConf(ORG.neuron, assembly().phone.env) };
   return `#!/usr/bin/env node
 // ${PRODUCT}이 만든다. 고치지 말고 ${DECLARATION_LABEL}의 session을 고쳐 \`${NEURON_CLI} apply\`
 // start(Claude SessionStart 훅): 원천에서 프로젝트 메모리 색인과 지금 판을 받아 넣는다. 못 받으면 까닭 한 줄을 넣고 세션은 막지 않는다
@@ -157,7 +156,7 @@ const C = ${JSON.stringify(conf)};
 const MEMORY_FIELDS = ${JSON.stringify(MEMORY_FIELDS)}, MEMORY_STATES = ${JSON.stringify(MEMORY_STATES)}, MEMORY_CHECKS = ${JSON.stringify(MEMORY_CHECKS)}, MEMORY_KINDS = ${JSON.stringify(MEMORY_KINDS)}, MEMORY_SCHEMA = ${JSON.stringify(MEMORY_SCHEMA)};
 const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, REMEMBER_USAGE = ${JSON.stringify(REMEMBER_USAGE)}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
 ${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, NEURON_READ_MS, NEURON_NAMES })}
-${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleNeuron, missingNeuron, ...SESSION_CONFIG_FUNCTIONS, ...keyProbeFunctions(keyAsk), ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
+${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleNeuron, missingNeuron, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 // 키: 환경 변수, 없으면 이 기기의 키 파일(사람 기기에서 연 세션: Claude·Codex), 둘 다 없으면 키 없이(클라우드면 네트워크 시크릿이 붙인다)
 const { existsSync, readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
@@ -169,7 +168,6 @@ const H = runtimeOf(harnessOf(env[C.harnessEnv], (() => { const r = sessionConfi
 ${HOOK_WAIT_RUNTIME}
 ${wireRuntime(wireAt)}
 ${drawRuntime(conf.draw ? sources().neuronRead : null)}
-${keyProbeRuntime(keyAsk)}
 ${SESSION_CONFIG_NOW_RUNTIME}
 // 프로젝트 id를 준 세션 설정은 그 id를 가리키는 자리로 프로젝트를 고른다: 이 자리와 이 기기의 다른 자리(hoist가 적은 것)
 const devicePlacesOf = () => { if (C.execution?.version === 2) return C.execution.places; try { const j = JSON.parse(readFileSync(deviceHomeOf(env, homedir(), existsSync) + "/places.json", "utf8")); return Array.isArray(j) ? j.filter((p) => p && typeof p.project === "string") : []; } catch { return []; } };
@@ -210,17 +208,9 @@ async function get(q) {
 async function keyMissing() {
   // 조직에 neuron이 있으면 원천 키로 원천을 읽지 않으니 원천 키가 빠졌는지 묻지 않는다
   if (C.draw || key || !C.probe || !wire.keyNeeded()) return null;
-  if (!cloud) return noKey + ". 그전엔 이 세션에서 규칙 사본 받기(apply·check)·제보·제안이 안 돼요."; // 사람 기기: 키가 없으면 머리를 붙일 프록시도 없다
+  if (!cloud) return noKey + ". 그전엔 이 세션에서 규칙 사본 받기(apply·check)·제안이 안 돼요."; // 사람 기기: 키가 없으면 머리를 붙일 프록시도 없다
   const say = await wire.unkeyedSay(at(), C.probe, hookWait(5000));
-  return say && say.missing + "(" + C.keyEnv + "도 없어요). 이 세션에선 규칙 사본 받기(apply·check)·제보·제안이 안 돼요. 사람에게 한 번 말해요: " + say.fix + ".";
-}
-// 세션 환경이 붙이는 키가 이 저장소 제보함에 쓸 수 있나(클라우드, 키 없이 도는 세션만). check는 CI 키만 보고, 프로젝트 스레드는 프로젝트에 정한 환경의 키를 받아 다른 저장소 키가 붙을 수 있다(2026-11-06 우편함 스레드 제보 403)
-async function inboxBlocked() {
-  if (C.draw || key || !cloud || !C.inbox) return null;
-  const d = await call(wire.docCall(C.inbox));
-  if (d.error ? !d.refused : wire.docOf(d.json).editable !== false) return null;
-  const me = await call(keyProbe.call);
-  return keyProbe.nameOfAnswer(me.json) ?? "이름 모름";
+  return say && say.missing + "(" + C.keyEnv + "도 없어요). 이 세션에선 규칙 사본 받기(apply·check)·제안이 안 돼요. 사람에게 한 번 말해요: " + say.fix + ".";
 }
 // 이 기기의 ${PRODUCT}이 기본 가지보다 낮나(사람 기기만: 클라우드는 늘 새로 받는다). 기본 가지를 짧게 받아(5초) 그 package.json이 건 판과 깔린 판을 맞댄다. git이 없거나 못 받으면 조용히 넘긴다(세션을 막지 않는다)
 // 걸린 ${PRODUCT} 꾸러미가 이 기기에 없으면 그 판: 클라우드에서도 본다(설정 스크립트가 깔지 않으면 ${NEURON_CLI}가 조용히 안 돌았다, 2026-11-06)
@@ -438,19 +428,19 @@ async function sessionOwnsHere(given) {
 const notOwner = (cmd) => "이 세션은 " + C.project + "가 아닌 프로젝트의 일을 해요: " + C.project + " 메모리엔 쓰지 않아요(rule:neuron.session-project). 세션 프로젝트 자리에서 " + cmd + "해요";
 /**
  * 시작 글의 부분 하나(메모리·제안함·판·키·${PRODUCT} 판)가 던져도 그 부분만 빠지고 나머지는 싣는다: 빠진 부분은 무엇이 멈췄는지 한 줄로 밝힌다.
- * 먼저 띄운 확인(키·제보함·판)도 바로 받아 두어(settled) 늦게 기다려도 처리 안 된 거절로 훅이 죽지 않는다.
+ * 먼저 띄운 확인(키·판)도 바로 받아 두어(settled) 늦게 기다려도 처리 안 된 거절로 훅이 죽지 않는다.
  * 2026-11-16 전수 점검: 부분 하나가 던지면 시작 글 전체가 빠지고 아무 말도 남지 않았다
  * @intent principle:code.contain-failure@1
  */
 const settled = (f) => Promise.resolve().then(f).then((v) => ({ v }), (e) => ({ e: e instanceof Error ? e.message : String(e) }));
-const stopped = (what, e) => "세션 잇기: " + what + "을(를) 싣다 멈췄어요(" + e + "). 나머지는 실었어요. 다시 나면 ${NEURON_CLI} feedback으로 알려요";
+const stopped = (what, e) => "세션 잇기: " + what + "을(를) 싣다 멈췄어요(" + e + "). 나머지는 실었어요. 다시 나면 ${PRODUCT}에 전화로 알려요";
 async function start() {
   if (!(await sessionOwnsHere())) return;
   const parts = [];
   // 부분들(메모리·제안함·판)은 함께 받는다: 차례로 받으면 앞 부분이 느릴 때 뒤 부분은 기한이 다 돼 묻지도 못했다. 싣는 차례는 그대로다(부분마다 자리 하나)
   const slots = [];
   const within = (what, f) => { const out = []; slots.push(out); return settled(() => f(out)).then((r) => { if (r.e !== undefined) out.push(stopped(what, r.e)); }); };
-  const missing = settled(keyMissing), blocked = settled(inboxBlocked), behind = settled(neuronBehind);
+  const missing = settled(keyMissing), behind = settled(neuronBehind);
   const jobs = [];
   if (C.memory) jobs.push(within("프로젝트 메모리", async (parts) => {
     // 문서와 모든 쪽을 한 기한 안에서만 기다린다(쪽이 늘어도 기다림은 늘지 않는다). 원천이 잠깐 답하지 않으면 이 기기의 사본을 언제 것인지 밝혀 싣는다(domain/session-start)
@@ -498,15 +488,13 @@ async function start() {
   }));
   await Promise.all(jobs);
   parts.push(...slots.flat());
-  const m0 = await missing, b0 = await blocked, d0 = await behind;
-  for (const [what, r] of [["원천 키 확인", m0], ["제보함 확인", b0], ["${PRODUCT} 판 확인", d0]]) if (r.e !== undefined) parts.push(stopped(what, r.e));
+  const m0 = await missing, d0 = await behind;
+  for (const [what, r] of [["원천 키 확인", m0], ["${PRODUCT} 판 확인", d0]]) if (r.e !== undefined) parts.push(stopped(what, r.e));
   if (m0.v) parts.push("세션 잇기: " + m0.v);
-  const keyName = m0.v ? null : b0.v;
-  if (keyName) parts.push("세션 잇기: 이 세션 환경이 원천에 붙이는 키(" + keyName + ")로는 이 저장소 제보함(" + C.inbox + ")에 쓸 수 없어요. 이 세션에선 제보가 막혀요. 사람에게 한 번 말해요: 이 저장소의 키가 아니면 이 프로젝트의 클라우드 환경이 다른 저장소의 키를 붙이는 거예요(이 저장소 키를 붙인 환경으로 바꿔요), 이 저장소 키면 그 키 권한에 제보함 쓰기를 더해요. 다른 키로 돌아 내지 않아요.");
   const a0 = await settled(neuronAbsent);
   if (a0.e !== undefined) parts.push(stopped("${PRODUCT} 깔림 확인", a0.e));
   const absent = a0.v;
-  if (absent) parts.push("${PRODUCT} 판: 이 저장소가 건 ${PRODUCT}(" + absent + ")가 이 기기에 깔리지 않았어요. ${NEURON_CLI}(apply·check·feedback·propose)가 안 돌아요. npm ci로 깔아요(비공개 레지스트리 키가 있어야 해요). 클라우드 세션이면 사람에게 한 번 말해요: 이 저장소 클라우드 환경의 설정 스크립트에 npm ci를 더해요.");
+  if (absent) parts.push("${PRODUCT} 판: 이 저장소가 건 ${PRODUCT}(" + absent + ")가 이 기기에 깔리지 않았어요. ${NEURON_CLI}(apply·check·propose)가 안 돌아요. npm ci로 깔아요(비공개 레지스트리 키가 있어야 해요). 클라우드 세션이면 사람에게 한 번 말해요: 이 저장소 클라우드 환경의 설정 스크립트에 npm ci를 더해요.");
   const old = absent ? null : d0.v;
   if (old) parts.push("${PRODUCT} 판: 이 기기에 깔린 ${PRODUCT}(" + old.have + ")가 기본 가지(" + old.base + ")가 건 판(" + old.want + ")보다 낮아요. 낮은 판에선 새 판의 훅·키 파일 같은 길이 없어 막힐 수 있어요. 지금 가지가 이미 합친 가지면 기본 가지로 옮겨 받고, 아니면 기본 가지를 합친 뒤 npm ci로 새 판을 깔아요.");
   if (parts.length) stdout.write(H.outputOf("session-start", { kind: "context", text: parts.join("\\n\\n") }) ?? "");

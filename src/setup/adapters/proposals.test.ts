@@ -30,7 +30,7 @@ describe("부분 제안함과 키 권한", () => {
   it("이식한 저장소 키(부분 제안함에 넣기만, repoKeyWants)는 내기만 하고 열거나 끝내거나 남의 제안을 고치지 못하고, 주인이 끝낸 결과는 읽기에 남는다", async () => {
     const src = memorySource([INBOX]);
     await src.addFields(INBOX, PROPOSAL_SCHEMA);
-    const want = repoKeyWants(undefined, { proposals: INBOX, proposalsPart: true, inbox: "i", projects: "l" }).find((w) => w.ref === INBOX)!;
+    const want = repoKeyWants(undefined, { proposals: INBOX, proposalsPart: true, projects: "l" }).find((w) => w.ref === INBOX)!;
     expect(want.can).toEqual(["add"]);
     expect(want.doc).toBe(true);
     const repo = sourceProposals(memoryKeyed(src, [{ ref: INBOX, can: want.can }]));

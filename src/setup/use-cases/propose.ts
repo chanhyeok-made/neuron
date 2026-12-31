@@ -43,7 +43,7 @@ export function proposalsReadGate(intent: Parameters<typeof ownedGlobalOf>[0]): 
   return ownedGlobalOf(intent).length ? undefined : `제안함은 전역 문서의 주인(${PRODUCT})만 읽고 닫아요. 이 자리는 주인이 아니라 읽을 수 없어요. 낸 제안은 ${PRODUCT}이 읽고 원천을 고치거나 까닭을 적어 닫아요`;
 }
 
-/** 제안함에 남은 제안을 한 줄씩(제보 목록과 같은 모양). 닫는 법을 끝에 */
+/** 제안함에 남은 제안을 한 줄씩. 닫는 법을 끝에 */
 export function renderProposals(items: readonly OpenProposal[]): string[] {
   if (!items.length) return [];
   return [...items.map((p) => `- [제안함] ${p.title} 할 일 ${p.id}`), "제안 본문: " + NEURON_CLI + " propose show <할 일 id>", "제안 닫기: " + NEURON_CLI + " propose close <할 일 id> --notes \"<한 일·PR>\""];

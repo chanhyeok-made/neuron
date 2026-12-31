@@ -6,7 +6,7 @@
 
 ## 지키는 것
 
-- 문은 꾸러미 경계에 맞춰 세 겹이에요. core 꾸러미 몫은 `src/contracts/frame.ts`(조직 값·제품 표 모양)이고, tools 꾸러미 몫은 `src/source/frame.ts`(원천 계약, HTTP 받침, 제보 받는 함)예요. `src/frame.ts`가 둘을 그대로 다시 내요. tools 몫은 core 몫을 가져오지 않아요: 원천 구현이 닿는 길이 조직 값 모양에 닿지 않게요. core·tools 꾸러미에 드는 구현은 cli 꾸러미를 가져올 수 없어서 제 꾸러미 몫의 문으로 닿아요.
+- 문은 꾸러미 경계에 맞춰 세 겹이에요. core 꾸러미 몫은 `src/contracts/frame.ts`(조직 값·제품 표 모양)이고, tools 꾸러미 몫은 `src/source/frame.ts`(원천 계약, HTTP 받침)예요. `src/frame.ts`가 둘을 그대로 다시 내요. tools 몫은 core 몫을 가져오지 않아요: 원천 구현이 닿는 길이 조직 값 모양에 닿지 않게요. core·tools 꾸러미에 드는 구현은 cli 꾸러미를 가져올 수 없어서 제 꾸러미 몫의 문으로 닿아요.
 - 재기 묶음 몫(`src/evals/frame.ts`)은 꾸러미의 `"./frame/eval"` 길로 따로 내요. 지시 글 재기의 묶음 파일이 내는 모양(`EvalSuite` 등)만 있고 노드에 닿지 않아요. `"./frame"`은 명령과 자리 읽기까지 끌어와서, 노드 형(`@types/node`)이 없는 저장소의 tsc는 그 문의 형을 읽지 못하기 때문이에요. 검사가 노드 형 없이(moduleResolution bundler·nodenext) 이 문을 tsc로 읽어 봐요. `src/frame.ts`도 같은 이름을 그대로 다시 내요. 두 길(`"./frame"`·`"./frame/eval"`)은 살아 있는 길이라 `neuron check`의 옛 모양 세기가 막지 않아요(꾸러미 표 `CLI_EXPORTS`에서 가려요, 0.412.0). 그 밖의 속 경로는 여전히 막혀요.
 - 구현 예와 틀 위에 얹은 층도 틀에는 이 문으로만 닿아요. 아직 문 밖으로 닿는 길은 틀의 칸 지도(`src/frame-map.json`의 `reach`)에 까닭과 걷는 조건이 함께 있어요. 표에 없는 길이 생기면 검사가 실패해요.
 - 가짜 조립(`src/__fixtures__/fake-assembly.ts`, `fake-entry.ts`)은 문으로만 닿아요. 다른 조직이 문만 보고 틀을 세울 수 있는지 시험(`src/frame.test.ts`)이 이것으로 봐요.
@@ -69,12 +69,11 @@
 - `storeSourceKind`, `StoreKindParts` — 문서 저장 종류 하나를 원천 칸 한 줄로 지어요. 종류는 저장 짓기, 선언 쪽, 키, 사람 할 일만 주고 엔진·원천 포트·세우기·제안함은 틀이 지어요. `FILE_SOURCE`·`SQL_SOURCE`도 이것으로 지어요.
 - `DocStore`, `StoreDoc`, `StoreOf` — 문서 저장 종류가 짓는 저장(읽기, 쓰기, 거래)과 문서 하나의 모양, 닿는 곳에서 저장을 짓는 함수예요. 짓기는 입구 스크립트에 옮겨 실려서 이름 있는 함수로 두고 가져온 이름을 부르지 않아요.
 - `partStore`, `PartStoreSettings`, `PartWrites` — 문서 저장 원천 위에 프로젝트 데이터를 두는 받침이에요.
-- `PART_LABELS` — 프로젝트 부분마다 원천 행의 종류 칸에 적는 이름이에요(제보는 "제보").
+- `PART_LABELS` — 프로젝트 부분마다 원천 행의 종류 칸에 적는 이름이에요(규칙은 "규칙").
 - `isRetired` — 원천 항목이 걷은(state retired) 것인지 가리는 판정 하나예요. 표를 읽는 길은 모두 이것으로 걷은 행을 건너요.
 - `sourceProposals` — 집의 부분에 있는 제안함이에요. 원천 포트 위에서 돌아요.
 - `bearer`, `blockedSay`, `bodyLine`, `causeOf`, `getRetry`, `jsonOf` — HTTP 원천 구현의 받침이에요. 키 머리, 막힌 까닭, 실패 글에 싣는 답 본문 한 줄, 실패 갈래, 다시 읽기, JSON 읽기예요.
 - `CONCURRENCY`, `limiter`, `ROWS_PAGE`, `TIMEOUT` — HTTP 원천 구현이 지키는 동시 수, 한 쪽 행 수, 시간 상한이에요.
-- `FeedbackInbox`, `sourceInbox` — 제보 받는 함의 계약과, 원천 위의 구현이에요.
 
 ### 전화 자리
 

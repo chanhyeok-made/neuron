@@ -77,7 +77,7 @@ export function leakMomentOf(raw: string | undefined, now: string): { of: string
   return of > now ? { error: `샌 때가 지금보다 늦어요: ${of}` } : { of };
 }
 
-/** 샌 규칙 하나를 적어 달라는 것(명령·MCP·제보 닫기가 같은 모양으로 준다) */
+/** 샌 규칙 하나를 적어 달라는 것(명령·MCP가 같은 모양으로 준다) */
 export type LeakAsk = { rule: string; cause: string | undefined; at?: string; ref?: string; fixed?: string; fixedAt?: string };
 
 /**
@@ -163,7 +163,7 @@ export function renderReview(r: Review, leak: string): string {
     out.push("", `샌 규칙 ${r.leaks.length}개, 고칠 곳:`);
     const mark = (o: LeakOrder, what: string) => (o === "no" ? "" : `, ${what}(${LEAK_ORDERS[o]})`);
     for (const l of r.leaks) out.push(`- ${l.rule} (${l.cause}${mark(l.loaded, "실림")}${mark(l.opened, "열었음")}): ${l.fix}`);
-    out.push("", "고칠 것은 이 일 안에서 원천을 고치거나, 다음 일로 남기면 제보(`" + CLI + " feedback`)·제안(`" + CLI + " propose`)으로 올려요. 다음 일의 돌아보기에서 같은 규칙이 다시 새는지 봐요.");
+    out.push("", "고칠 것은 이 일 안에서 원천을 고치거나, 다음 일로 남기면 제안(`" + CLI + " propose`)이나 열린 일로 올려요. 다음 일의 돌아보기에서 같은 규칙이 다시 새는지 봐요.");
   }
   return out.join("\n");
 }

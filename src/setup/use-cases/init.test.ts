@@ -10,7 +10,7 @@ import { GLOBAL_DOCS } from "../modules/intent";
 import type { Files, Ports } from "../ports";
 import { orgGaps } from "../modules/org";
 import { ORG } from "../../contracts/org";
-import { CONFIG_FILE, NEURON_REPO, fieldTargetsOf, fixFields, ignoreModules, holdRepoKey, initConfig, initsWithSetupKey, setupKeyWork, pinNeuron, REPO_KEY_DAYS, repoKeyDays, nameOf, newConfigFile, configFileOf, declarationProblemsOf, SPEC_TOPIC, withFeedback, withSession, withDocPart, writeInitConfig } from "./init";
+import { CONFIG_FILE, NEURON_REPO, fieldTargetsOf, fixFields, ignoreModules, holdRepoKey, initConfig, initsWithSetupKey, setupKeyWork, pinNeuron, REPO_KEY_DAYS, repoKeyDays, nameOf, newConfigFile, configFileOf, declarationProblemsOf, SPEC_TOPIC, withSession, withDocPart, writeInitConfig } from "./init";
 import { EXAMPLE_BUNDLE, load } from "./__fixtures__/init-config";
 import { COMMON_FIELDS } from "../../contracts/fields";
 import { PART_SCHEMAS } from "../domain/source-schema";
@@ -127,13 +127,13 @@ describe("dna init(원천 키가 있을 때)", () => {
     expect(repoKeyDays(now + 500 * day, now)).toBe(REPO_KEY_DAYS);
     expect(repoKeyDays(now + day / 2, now)).toBeNull();
   });
-  it("dna가 만드는 데이터베이스(규칙·스펙, 제보함, 메모리)는 모두 공통 칸(생성시각)을 한 정의에서 받는다", () => {
-    for (const part of ["rules", "spec", "feedback", "memory"] as const) for (const c of COMMON_FIELDS) expect(PART_SCHEMAS[part].fields.filter((f) => f.name === c.name)).toEqual([expect.objectContaining({ name: c.name, type: c.type })]);
+  it("dna가 만드는 데이터베이스(규칙·스펙, 메모리)는 모두 공통 칸(생성시각)을 한 정의에서 받는다", () => {
+    for (const part of ["rules", "spec", "memory"] as const) for (const c of COMMON_FIELDS) expect(PART_SCHEMAS[part].fields.filter((f) => f.name === c.name)).toEqual([expect.objectContaining({ name: c.name, type: c.type })]);
   });
   it("dna fields는 저장소가 고치는 데이터베이스(전역 문서 빼고, 주인이면 넣고)에 check가 더하라 한 것만 더하고, 실패는 숨기지 않는다", async () => {
     const g = GLOBAL_DOCS[1]!;
-    const c = { project: { name: "x" }, intent: { source: { origin: "https://o", keyEnv: "K", docPath: "/d/{id}" }, docs: [{ topic: "rules", doc: "r1" }, { topic: g.topic, doc: g.doc }], owns: [] }, feedback: { inbox: "box" }, session: { memory: { doc: "m1" } } } as unknown as NeuronConfig;
-    expect(fieldTargetsOf(c).map((t) => [t.ref, t.schema.part])).toEqual([["r1", "rules"], ["box", "feedback"], ["m1", "memory"]]);
+    const c = { project: { name: "x" }, intent: { source: { origin: "https://o", keyEnv: "K", docPath: "/d/{id}" }, docs: [{ topic: "rules", doc: "r1" }, { topic: g.topic, doc: g.doc }], owns: [] }, session: { memory: { doc: "m1" } } } as unknown as NeuronConfig;
+    expect(fieldTargetsOf(c).map((t) => [t.ref, t.schema.part])).toEqual([["r1", "rules"], ["m1", "memory"]]);
     expect(fieldTargetsOf({ ...c, intent: { ...c.intent!, owns: [g.topic] } } as NeuronConfig).map((t) => t.ref)).toContain(g.doc);
     // 제품 표는 제품 표 스키마로(products 모듈이 "dna fields로 더해요"라 알리는 곳)
     expect(fieldTargetsOf({ ...c, products: { table: "p1" } } as NeuronConfig).map((t) => [t.ref, t.schema.part])).toContainEqual(["p1", "products"]);
@@ -141,19 +141,20 @@ describe("dna init(원천 키가 있을 때)", () => {
     const r1 = await s.provision({ part: "rules", rows: "intent", fields: PART_SCHEMAS.rules.fields.filter((f) => f.name !== "생성시각") }, "x", "rules");
     const full = await s.provision(PART_SCHEMAS.memory, "x", "memory");
     const ref = (x: typeof r1) => (x.ok ? x.ref : "");
-    const r = await fixFields(s, [{ ref: ref(r1), schema: PART_SCHEMAS.rules }, { ref: ref(full), schema: PART_SCHEMAS.memory }, { ref: "없음", schema: PART_SCHEMAS.feedback }]);
+    const r = await fixFields(s, [{ ref: ref(r1), schema: PART_SCHEMAS.rules }, { ref: ref(full), schema: PART_SCHEMAS.memory }, { ref: "없음", schema: PART_SCHEMAS.permissions }]);
     expect(r).toEqual({ added: [ref(r1)], had: [ref(full)], failed: [{ id: "없음", error: expect.any(String) }] });
     expect(await fixFields(s, [{ ref: ref(r1), schema: PART_SCHEMAS.rules }])).toMatchObject({ added: [], had: [ref(r1)] });
   });
   it("dna fields는 명세에 새로 생긴 선택지만 더하고, 이름이 다른 선택지가 있으면 건드리지 않는다(사람이 본다)", async () => {
     const s = memorySource();
-    const old = { part: "feedback" as const, rows: "row" as const, fields: PART_SCHEMAS.feedback.fields.map((f) => (f.name === "종류" ? { ...f, options: ["버그", "바람", "질문", "기타"] } : f)) };
-    const renamed = { part: "feedback" as const, rows: "row" as const, fields: PART_SCHEMAS.feedback.fields.map((f) => (f.name === "종류" ? { ...f, options: ["버그", "바램", "질문", "기타"] } : f)) };
-    const a = await s.provision(old, "x", "a"), b = await s.provision(renamed, "x", "b");
+    const schema = PART_SCHEMAS.permissions, kind = schema.fields.find((f) => f.options)!, [first, ...rest] = kind.options!;
+    const at = (options: string[]) => ({ ...schema, fields: schema.fields.map((f) => (f === kind ? { ...f, options } : f)) });
+    const a = await s.provision(at([first!]), "x", "a"), b = await s.provision(at(["옛 이름", ...rest]), "x", "b");
     if (!a.ok || !b.ok) throw new Error("만들기 실패");
-    expect(await fixFields(s, [{ ref: a.ref, schema: PART_SCHEMAS.feedback }, { ref: b.ref, schema: PART_SCHEMAS.feedback }])).toEqual({ added: [a.ref], had: [b.ref], failed: [] });
-    expect(s.store.get(a.ref)!.fields.find((f) => f.name === "종류")!.options).toContain("작업 요청");
-    expect(s.store.get(b.ref)!.fields.find((f) => f.name === "종류")!.options).not.toContain("작업 요청");
+    expect(await fixFields(s, [{ ref: a.ref, schema }, { ref: b.ref, schema }])).toEqual({ added: [a.ref], had: [b.ref], failed: [] });
+    const seen = (ref: string) => s.store.get(ref)!.fields.find((f) => f.name === kind.name)!.options;
+    expect(seen(a.ref)).toEqual(expect.arrayContaining(rest));
+    expect(seen(b.ref)).not.toContain(first);
   });
   it("spec init은 선언의 intent.docs 맨 앞에 스펙을 layer spec으로 더하고, 목록을 못 찾으면 손으로 하라고 한다", async () => {
     const text = initConfig({ name: "fresh", source: HOME_SOURCE, codeRoots: ["src"] });
@@ -244,21 +245,6 @@ describe("dna session init이 이미 쓰는 저장소의 선언에 세션 잇기
   });
   it("닫는 줄을 못 찾으면 짐작해 고치지 않는다", () => {
     expect(withSession("export default x;\n", MEM)).toBeNull();
-  });
-});
-
-describe("dna feedback init이 이미 쓰는 저장소의 선언에 제보함을 더한다", () => {
-  const BOX = "66666666-7777-4888-8999-000000000000";
-  it("닫는 줄 앞에 넣고, 읽은 선언에 feedback이 서고, 다시 돌리면 고치지 않는다", async () => {
-    const before = initConfig({ name: "old", source: HOME_SOURCE, codeRoots: ["src"] });
-    expect(before).not.toContain("feedback:");
-    for (const text of [before, before.replace(/,(\n\}\);)/, "$1")]) {
-      const after = withFeedback(text, BOX)!;
-      expect(after).not.toBeNull();
-      expect((await load(after)).feedback).toEqual({ inbox: BOX });
-      expect(withFeedback(after, BOX)).toBeNull();
-    }
-    expect(withFeedback("export default x;\n", BOX)).toBeNull();
   });
 });
 

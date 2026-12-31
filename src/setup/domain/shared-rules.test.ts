@@ -19,7 +19,7 @@ describe("남의 프로젝트 규칙 읽기(판정)", () => {
     expect(readTarget(self, all(self), "nope")).toMatchObject({ ok: false });
     expect(readTarget(self, all(self), "review")).toMatchObject({ ok: false, error: expect.stringContaining("자신") });
   });
-  it("읽을 부분은 그 .dna 아래 규칙 쪽 부분뿐이고(메모리·제보·작업 기록은 빼고) 규칙부터 차례로", () => {
+  it("읽을 부분은 그 .dna 아래 규칙 쪽 부분뿐이고(메모리·작업 기록은 빼고) 규칙부터 차례로", () => {
     const seen = [doc("m-spec", "HM", "spec"), doc("m-memory", "HM", "memory"), doc("m-rules", "HM", "rules"), doc("s-rules", "HS", "rules")];
     expect(sharedPartsOf(mailbox, seen).map((d) => d.id)).toEqual(["m-rules", "m-spec"]);
   });
@@ -44,7 +44,7 @@ describe("남의 프로젝트 규칙 읽기(판정)", () => {
   });
   it("규칙 쪽이 아닌 부분(메모리)을 읽거나 읽기보다 넓게 받으면 넘치는 것, 넣기(남의 받은함)는 읽지 못하는 권한이라 세지 않는다", () => {
     const self = reader(["PM"]);
-    const seen = [...mailboxRules.slice(0, 2), doc("m-memory", "HM", "memory"), doc("m-spec", "HM", "spec", "write"), doc("s-inbox", "HS", "feedback", "append"), doc("other", "H-unknown", "rules")];
+    const seen = [...mailboxRules.slice(0, 2), doc("m-memory", "HM", "memory"), doc("m-spec", "HM", "spec", "write"), doc("s-inbox", "HS", "worklog", "append"), doc("other", "H-unknown", "rules")];
     expect(readerGaps(self, all(self), seen).extra).toEqual(["post-box의 m-memory(read): 규칙 쪽 부분이 아니에요", "post-box의 m-spec: 읽기만 받아요(지금 write)"]);
   });
   it("이름을 모른다: 둘째로 읽는 쪽도 칸만 채우면 같은 길이다", () => {
@@ -78,8 +78,8 @@ describe("남의 프로젝트 규칙 읽기(판정)", () => {
 });
 
 describe("내가 내놓는 규칙 쪽 부분(ownSharedParts)", () => {
-  it("선언이 건 부분 가운데 규칙 쪽만, 읽는 쪽 몸에 넣을 --read 줄로(메모리·제보·작업 기록은 내지 않는다)", () => {
-    const out = ownSharedParts({ id: "PM", name: "post-box" }, { rules: ["r"], spec: ["s"], memory: ["m"], feedback: ["f"], worklog: ["w"] });
+  it("선언이 건 부분 가운데 규칙 쪽만, 읽는 쪽 몸에 넣을 --read 줄로(메모리·작업 기록은 내지 않는다)", () => {
+    const out = ownSharedParts({ id: "PM", name: "post-box" }, { rules: ["r"], spec: ["s"], memory: ["m"], worklog: ["w"] });
     expect(out.parts).toEqual([{ part: "rules", ref: "r" }, { part: "spec", ref: "s" }]);
     expect(out.read).toEqual(["PM:rules=r", "PM:spec=s"]);
   });
