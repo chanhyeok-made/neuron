@@ -5,10 +5,10 @@
     "url": "https://npm.example.test/example/",
     "downloadHost": "dl.example.test",
     "tokenEnv": "NEURON_NPM_TOKEN",
-    "readVault": "dna-npm-read"
+    "readVault": "neuron-npm-read"
   },
   "repo": "example-org/example-dna",
-  "app": { "name": "example-dna-update", "id": "1000", "actor": 1000, "keyVault": "dna-app-key", "environment": "neuron-app" },
+  "app": { "name": "example-dna-update", "id": "1000", "actor": 1000, "keyVault": "neuron-app-key", "environment": "neuron-app" },
   "ways": [
     "보기 조직이 고른 일하는 법 한 줄이에요.",
     "이 저장소에서 올린 내 PR은 CI가 초록이고 충돌이 없으면 내가 합쳐요."
@@ -16,7 +16,7 @@
   "people": { "approver": "승인자", "coordinator": "coordinator" },
   "phone": {
     "owner": "0000000000000a01",
-    "receiversKeyVault": "dna-phone-receivers-key",
+    "receiversKeyVault": "neuron-phone-receivers-key",
     "receiversKeySecret": "MB_RECEIVERS_KEY",
     "services": {
       "0000000000000a02": "보기 서비스 번호: 제품 주인이 아닌데 받는 번호"

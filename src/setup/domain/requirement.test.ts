@@ -36,7 +36,7 @@ describe("기능이 장소에 바라는 것", () => {
 
   it("글은 기능마다 어느 장소에 무엇이 필요한지 적는다(금고 이름만, 값은 없다)", () => {
     const t = requirementsText(requirementsOf({ ...config, ci: { provider: "github", check: true } }));
-    expect(t).toContain(`  꾸러미 받기\n    클라우드 환경·기기·CI: 비밀 NEURON_NPM_TOKEN = {{vault:dna-npm-read}} → ${new URL(ORG.registry!.url).host}`);
+    expect(t).toContain(`  꾸러미 받기\n    클라우드 환경·기기·CI: 비밀 NEURON_NPM_TOKEN = {{vault:neuron-npm-read}} → ${new URL(ORG.registry!.url).host}`);
     expect(t).toContain("세션 프로젝트 주입");
   });
 
