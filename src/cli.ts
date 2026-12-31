@@ -1643,7 +1643,7 @@ if (cmd === "render" && words[1] === "sync") {
   // 이 에이전트가 켠 묶음(use-cases/agent-packs): pack은 목록, pack show <묶음 id|이름> [<항목 id 앞자리>]는 쓰는 버전의 전문. 고르기는 주인이 화면에서 한다
   const packs = config.intent?.packs ?? [];
   if (!packs.length && packed.problems.length) process.exit(1);
-  if (!sub) console.log(packs.length ? packs.map((p) => `- ${p.line} 버전 ${p.version} \`${p.id}\`${p.read === "find" ? " (필요할 때 찾기)" : ""}: ${p.missed ? `못 읽음(${p.missed})` : `${p.items.length}개`}`).join("\n") : "이 에이전트가 켠 묶음이 없어요");
+  if (!sub) console.log(packs.length ? packs.map((p) => `- ${p.line} 버전 ${p.version} \`${p.id}\`${{ always: "", find: " (필요할 때 찾기)", unknown: " (읽는 법을 이 판이 몰라요)" }[p.read]}: ${p.missed ? `못 읽음(${p.missed})` : `${p.items.length}개`}`).join("\n") : "이 에이전트가 켠 묶음이 없어요");
   else {
     if (sub !== "show" || !arg) fail([`쓰는 법: ${NEURON_CLI} pack | pack show <묶음 id|이름> [<항목 id 앞자리>]`]);
     const v = packView(packs, arg!, words[3]);

@@ -38,10 +38,11 @@ describe("withPacks", () => {
       { id: "rule:x", sort: "guide", line: "규칙", text: "규칙 글" }, { id: "m1", sort: "memory", line: "기억", text: "기억 글" }, { id: "m2", sort: "memory", line: "한 줄", text: "" },
     ] }]);
   });
-  it("읽는 법을 서버의 답대로 얹고, 모르는 값이면 짐작하지 않고 알린다", async () => {
-    const at = async (read: unknown) => withPacks(door({ [`/v1/agents/${N}/packs`]: listed([{ ...on("a", 2), read }]), "/v1/packs/a/2": version }).docs, config, N);
-    expect((await at("find")).config.intent!.packs![0]!.read).toBe("find");
-    expect(await at("sometimes")).toMatchObject({ config, problems: [expect.stringContaining("계약과 달라요")] });
+  it("읽는 법을 서버의 답대로 얹고, 모르는 값은 그 묶음에만 가두고 알린다", async () => {
+    const d = door({ [`/v1/agents/${N}/packs`]: listed([{ ...on("a", 2), read: "find" }, { ...on("b", 1), read: "sometimes" }, on("c", 1)]), "/v1/packs/a/2": version, "/v1/packs/b/1": version, "/v1/packs/c/1": version });
+    const r = await withPacks(d.docs, config, N);
+    expect(r.config.intent!.packs!.map((p) => [p.id, p.read, p.items.length])).toEqual([["a", "find", 3], ["b", "unknown", 3], ["c", "always", 3]]);
+    expect(r.problems).toEqual([expect.stringContaining("묶음 b의 읽는 법")]);
   });
   it("한 묶음을 못 읽거나 모양이 다르면 그 묶음만 못 읽음으로 얹고 알린다", async () => {
     const d = door({ [`/v1/agents/${N}/packs`]: listed([on("a", 1), on("b", 1), on("c", 1)]), "/v1/packs/a/1": version, "/v1/packs/b/1": { items: [{ id: 1 }] } });

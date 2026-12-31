@@ -1,6 +1,6 @@
 /**
  * 이 에이전트가 켠 묶음(조직 안 묶음, docs/packs.md)을 지시 글 절 하나로 그린다(순수). 묶음마다 쓰는 버전의 글이다.
- * 「필요할 때 찾기」(read find)로 고른 묶음은 제목과 id만, 「늘 읽기」는 작은 묶음부터 PACKS_FULL_MAX자까지 전문을 싣고, 넘친 묶음은 통째로 제목과 id만 싣는다(전문은 pack show로): 한 묶음의 글이 중간에 잘려 일부만 규칙이 되지 않게.
+ * 「필요할 때 찾기」(read find)로 고른 묶음과 읽는 법을 모르는 묶음(unknown)은 제목과 id만, 「늘 읽기」는 작은 묶음부터 PACKS_FULL_MAX자까지 전문을 싣고, 넘친 묶음은 통째로 제목과 id만 싣는다(전문은 pack show로): 한 묶음의 글이 중간에 잘려 일부만 규칙이 되지 않게.
  * 다른 절이 이미 전문으로 실은 의도(already)와 앞 묶음이 실은 의도는 다시 싣지 않고 그 수만 적는다.
  * 고르는 것(어느 묶음을, 어느 버전으로)은 서버의 판정이고 여기서는 받은 대로 그리기만 한다
  * @intent principle:meta.lean-context@2 principle:code.server-judges@1 principle:data.fail-loudly@1
@@ -16,6 +16,9 @@ export const PACKS_LIST_MAX = 3_000;
 
 /** 묶음을 읽는 명령(뒤에 묶음 id를 붙인다) */
 const SHOW = `${NEURON_CLI} pack show`;
+
+/** 제목만 실은 까닭 */
+const WHY_LINES: Record<IntentPack["read"], string> = { always: "글이 길어", find: "필요할 때 찾아 읽는 묶음이라", unknown: "고른 읽는 법을 이 판의 neuron이 몰라" };
 
 type Item = IntentPack["items"][number];
 /** 항목의 보이는 id: 의도는 온 id, 기억은 행 id 앞 8자 */
@@ -53,7 +56,7 @@ export function packSection(x: { packs: readonly IntentPack[]; already: Readonly
     else {
       const lines: string[] = [];
       for (const l of items.map(lineOf)) { if (l.length + 1 > room) break; room -= l.length + 1; lines.push(l); }
-      out.push(`${p.read === "find" ? "필요할 때 찾아 읽는 묶음이라" : "글이 길어"} 제목만 실었어요. 닿는 일을 하기 전에 \`${show} <항목 id>\`로 전문을 읽어요.`);
+      out.push(`${WHY_LINES[p.read]} 제목만 실었어요. 닿는 일을 하기 전에 \`${show} <항목 id>\`로 전문을 읽어요.`);
       if (lines.length) out.push(lines.join("\n"));
       if (lines.length < items.length) out.push(`${items.length - lines.length}개 더 있어요: \`${show}\``);
     }

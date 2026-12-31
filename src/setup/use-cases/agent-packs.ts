@@ -23,13 +23,13 @@ async function json(docs: PackDocs, path: string): Promise<{ ok: true; value: un
   try { return { ok: true, value: JSON.parse(r.body) }; } catch { return { ok: false, error: "답이 JSON이 아니에요" }; }
 }
 
-/** 켠 묶음 목록(읽는 법과 쓰는 버전). read가 없으면 그 칸을 모르는 옛 서버라 늘 읽기다. 모양이 다르면 null @intent principle:code.api-compat@1 */
+/** 켠 묶음 목록(읽는 법과 쓰는 버전). read가 없으면 그 칸을 모르는 옛 서버라 늘 읽기, 모르는 값이면 이 판보다 새 서버라 그 묶음만 unknown이다. 모양이 다르면 null @intent principle:code.api-compat@1 */
 function usedOf(x: unknown): Pick<IntentPack, "id" | "line" | "read" | "version">[] | null {
   if (!obj(x) || !Array.isArray(x.packs)) return null;
   const out = x.packs.map((p: unknown) => {
     if (!obj(p) || !str(p.id) || !str(p.line) || !Number.isInteger(p.used)) return null;
     const read = p.read ?? "always";
-    return read === "always" || read === "find" ? { id: p.id, line: p.line, read: read as IntentPack["read"], version: p.used as number } : null;
+    return { id: p.id, line: p.line, read: read === "always" || read === "find" ? (read as IntentPack["read"]) : "unknown" as const, version: p.used as number };
   });
   return out.every((p) => p !== null) ? out : null;
 }
@@ -61,5 +61,8 @@ export async function withPacks(docs: PackDocs | { error: string } | null, confi
     const items = v.ok ? itemsOf(v.value) : null;
     return items ? { ...p, items } : { ...p, items: [], missed: v.ok ? SHAPE : v.error.split("\n")[0]!.slice(0, 200) };
   }));
-  return { config: { ...config, intent: { ...config.intent, packs } }, problems: packs.flatMap((p) => (p.missed ? [`${p.line} 버전 ${p.version}을 읽지 못했어요: ${p.missed}`] : [])) };
+  return { config: { ...config, intent: { ...config.intent, packs } }, problems: packs.flatMap((p) => [
+    ...(p.missed ? [`${p.line} 버전 ${p.version}을 읽지 못했어요: ${p.missed}`] : []),
+    ...(p.read === "unknown" ? [`${p.line}의 읽는 법을 이 판의 neuron이 몰라요: 제목만 실었어요`] : []),
+  ]) };
 }

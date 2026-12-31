@@ -14,6 +14,13 @@ describe("packSection", () => {
     expect(r.body).toContain("### 묶음 a (버전 3)\n\n#### 제목 rule:x\n`rule:x`\n\n글\n\n- 한 줄 기억 `01234567`");
     expect(r.loads).toEqual([{ id: "a", line: "묶음 a", version: 3, how: "full", items: 2, same: 0 }]);
   });
+  it("읽는 법을 모르는 묶음은 짧아도 까닭과 제목만 싣고, 다른 묶음의 전문은 남는다", () => {
+    const r = draw([pack("new", [item("rule:n", "숨은 글")], { read: "unknown" }), pack("a", [item("rule:a", "보일 글")])]);
+    expect(r.loads.map((l) => [l.id, l.how])).toEqual([["a", "full"], ["new", "index"]]);
+    expect(r.body).toContain("읽는 법을 이 판의 neuron이 몰라 제목만 실었어요");
+    expect(r.body).not.toContain("숨은 글");
+    expect(r.body).toContain("보일 글");
+  });
   it("상한을 넘으면 큰 묶음을 통째로 제목만 싣고, 작은 묶음의 전문은 남는다", () => {
     const big = "가".repeat(PACKS_FULL_MAX);
     const r = draw([pack("big", [item("rule:big", big), item("rule:tail", "꼬리글")]), pack("small", [item("rule:s", "작은 글")])]);
