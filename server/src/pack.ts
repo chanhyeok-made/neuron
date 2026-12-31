@@ -229,12 +229,23 @@ export function agentMove(v: unknown): AgentMove | string {
   }
 }
 
-/** 묶음에 담을 항목 찾기: q는 제목·id에 든 말, after는 앞 쪽의 next */
-export type PackFind = { q?: string; sort?: Sort; after?: string };
-export function packFind(p: URLSearchParams): PackFind | string {
-  const q = p.get("q")?.trim(), sort = p.get("sort"), after = p.get("after");
-  if (q && q.length > 100) return "q는 100자까지예요";
+/** 한 번에 거를 태그 수의 위 */
+export const FIND_MAX_TAGS = 10;
+/** 묶음에 담을 항목 찾기: q는 제목·id에 든 말, tags는 모두 맞아야 하는 태그, untagged는 태그 없는 것만, after는 앞 쪽의 next */
+export type PackFind = { q?: string; sort?: Sort; tags?: string[]; untagged?: true; after?: string };
+/** 종류 하나(비우면 모두). 찾기와 태그 세기가 같이 읽는다 */
+export function sortIn(p: URLSearchParams): { sort?: Sort } | string {
+  const sort = p.get("sort");
   if (sort !== null && !(SORTS as readonly string[]).includes(sort)) return `sort는 ${SORTS.join("·")} 가운데 하나예요`;
+  return sort !== null ? { sort: sort as Sort } : {};
+}
+export function packFind(p: URLSearchParams): PackFind | string {
+  const q = p.get("q")?.trim(), sort = sortIn(p), after = p.get("after"), tags = [...new Set(p.getAll("tag").map((t) => t.trim()).filter(Boolean))], untagged = p.get("untagged");
+  if (q && q.length > 100) return "q는 100자까지예요";
+  if (typeof sort === "string") return sort;
+  if (tags.length > FIND_MAX_TAGS || tags.some((t) => t.length > 100)) return `tag는 100자까지, ${FIND_MAX_TAGS}개까지예요`;
+  if (untagged !== null && untagged !== "1") return "untagged는 1이에요";
+  if (untagged !== null && tags.length) return "tag와 untagged는 같이 쓰지 않아요";
   if (after !== null && !ID.test(after)) return "after는 앞 답의 next예요";
-  return { ...(q ? { q } : {}), ...(sort !== null ? { sort: sort as Sort } : {}), ...(after !== null ? { after } : {}) };
+  return { ...(q ? { q } : {}), ...sort, ...(tags.length ? { tags } : {}), ...(untagged !== null ? { untagged: true } : {}), ...(after !== null ? { after } : {}) };
 }

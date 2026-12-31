@@ -5,9 +5,13 @@
  */
 import { randomBytes } from "node:crypto";
 import { fullPacks, PACKS_FULL_MAX, packBodyText, packSize } from "../../src/contracts/pack-load";
+import { MEMORY_FIELDS } from "../../src/contracts/memory";
+import { VOCAB_FIELDS, VOCAB_LABEL } from "../../src/contracts/vocab";
 import { lockItemWrites } from "./item-lock";
 import { itemAccess, NUMBER_BOOK_PREFIX, numberBookOf } from "./memory-access";
 import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, type FirstIn, firstRefusal, type FirstRow, kindsOf, liveOf, makeRefusal, mineWaiting, type MoveRow, movesOf, type Owned, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Read, type Refusal, type RefusalCode, refusal, removeRefusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
+import { hasTags, type TagLine, tagLines, tagsOf, type Words } from "./pack-tags";
+import { wordRules } from "./store-entry";
 import type { Role } from "./policy";
 import type { Sql } from "./ports";
 import type { Caller } from "./shapes";
@@ -26,7 +30,9 @@ export type OrgOut = { id: string; linked: string | null };
 export type PackLine = { id: string; line: string; by: string | null; byNumber: string | null; version: number; updatedAt: string; counts: Counts; /** 고른 적이 있는 에이전트 가운데 지금 이 묶음을 받는 수 */ agents: number; /** 기본 묶음인가 */ first: boolean; canEdit: boolean };
 export type PackOut = PackLine & { items: { id: string; sort: Sort; line: string }[]; versions: { version: number; by: string | null; byNumber: string | null; at: string }[] };
 export type PacksOut = { org: OrgOut; can: { make: boolean; code: RefusalCode | null; why: string | null }; packs: PackLine[] };
-export type FoundOut = { items: { id: string; sort: Sort; line: string }[]; /** 더 있으면 after에 넣을 값 */ next: string | null };
+export type FoundOut = { items: { id: string; sort: Sort; line: string; tags: string[] }[]; /** 더 있으면 after에 넣을 값 */ next: string | null };
+/** 담을 수 있는 항목의 태그마다 몇 개인가. none은 태그 없는 항목 수 */
+export type TagsOut = { tags: TagLine[]; none: number };
 export type PackVersionOut = { id: string; line: string; version: number; at: string; items: (PackText & { sort: Sort })[]; /** 견준 앞 버전(첫 버전이면 null) */ from: number | null; changes: Changes };
 /** 바꿀 수 있나: 못 하면 code·why에 까닭 */
 export type Can = { change: boolean; code: RefusalCode | null; why: string | null };
@@ -44,10 +50,14 @@ export type PackBlocked = { ok: false; blocked: true } & Refusal;
 
 /** 항목 찾기 한 쪽의 수 */
 export const FIND_PAGE = 50;
+/** 태그를 보려고 한 번에 읽는 줄 수 */
+const TAG_READ = 2000;
 const no = (r: Refusal): PackBlocked => ({ ok: false, blocked: true, ...r });
 const iso = (d: Date) => new Date(d).toISOString();
 type ItemRow = PackText & { scope: string | null; seq: string | number | null };
-const ITEM_ROW = `select t.id, t.kind, t.line, t.body, t.scope_id as scope,
+/** 몸에서 버렸나와 태그를 아는 칸만 */
+const light = (body: string) => `jsonb_strip_nulls(jsonb_build_object('attrs', ${body}->'attrs', 'values', ${body}->'values', 'state', ${body}->'state'))`;
+const ITEM_ROW = `select t.id, t.kind, t.line, ${light("t.body")} as body, t.scope_id as scope,
   (select h.seq from item_changes h where h.org_id = t.org_id and h.item_id = t.id and h.after ? 'rev' order by h.seq desc limit 1) as seq from items t`;
 /** 담지 못하는 까닭과 그 말(먼저 볼 것부터) */
 const UNFIT = [
@@ -89,14 +99,14 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
   const orgOf = async (s: Sql, org: string): Promise<OrgOut> => ({ id: org, linked: (await s.query<{ linked: string | null }>("select emer_org as linked from orgs where id = $1", [org]))[0]?.linked ?? null });
   const askerOf = (c: Caller): Promise<Asker> => asOrg(c.org, async (s) => ({ person: askAs(await callerOf(s, c)), linked: (await orgOf(s, c.org)).linked }));
   /**
-   * 버전들에 든 글. 볼 수 없는 책으로 옮겨 간 항목은 빼고 준다(지금 자리로 판정한다). light면 몸은 버렸나를 아는 칸만 온다
+   * 버전들에 든 글. 볼 수 없는 책으로 옮겨 간 항목은 빼고 준다(지금 자리로 판정한다). brief면 몸은 버렸나를 아는 칸만 온다
    */
-  const textsOf = async (s: Sql, c: Caller, want: readonly { pack: string; version: number }[], light = false): Promise<(pack: string, version: number) => PackText[]> => {
+  const textsOf = async (s: Sql, c: Caller, want: readonly { pack: string; version: number }[], brief = false): Promise<(pack: string, version: number) => PackText[]> => {
     // 같은 버전을 여럿이 물어도(에이전트마다 같은 묶음) 한 번만 읽는다
     const uniq = [...new Map(want.map((w) => [`${w.pack}@${w.version}`, w])).values()];
     const rows = uniq.length ? await s.query<TextRow>(
       `select i.pack_id as pack, i.version, i.item_id as id, h.after->>'kind' as kind, h.after->>'line' as line, t.scope_id as scope,
-         ${light ? "jsonb_strip_nulls(jsonb_build_object('attrs', h.after->'body'->'attrs', 'values', h.after->'body'->'values', 'state', h.after->'body'->'state'))" : "h.after->'body'"} as body
+         ${brief ? light("(h.after->'body')") : "h.after->'body'"} as body
        from unnest($2::text[], $3::int[]) as w(pack, version)
          join pack_version_items i on i.org_id = $1 and i.pack_id = w.pack and i.version = w.version
          join item_changes h on h.org_id = i.org_id and h.seq = i.change_seq
@@ -149,6 +159,24 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       return { id: r.id, line: r.line, by: r.by, byNumber: r.byNumber, version: r.version, updatedAt: iso(r.at), counts, agents: using.filter((u) => u.packs.has(r.id)).length, first: first.includes(r.id), canEdit: editRefusal(who, r.by, first.includes(r.id)) === null, items };
     });
   };
+  /** 조직의 분류 표(여럿이면 한데 읽는다). 표가 없거나 틀린 줄이 있어도 찾기는 선다: 태그를 글자 그대로 맞댄다 @intent principle:code.contain-failure@1 */
+  const vocabIn = async (s: Sql, org: string): Promise<Words> => {
+    const rules = await wordRules();
+    const rows = await s.query<{ id: string; line: string; values: Record<string, unknown> | null; up: string[] | null }>(
+      `select w.id, w.line, w.body->'values' as values, (select array_agg(l.to_id) from links l where l.org_id = w.org_id and l.from_id = w.id and l.name = $3) as up
+       from items d join items w on w.org_id = d.org_id and w.body_doc = d.id
+       where d.org_id = $1 and d.kind = 'doc' and d.body->'row'->>'종류' = $2 and w.kind = 'row' order by d.id, w.body->'order', w.id`, [org, VOCAB_LABEL, VOCAB_FIELDS.parent]);
+    return { rules, vocab: rules.vocabOf(rows.map((r) => ({ id: r.id, title: r.line, values: { ...r.values, [VOCAB_FIELDS.parent]: r.up ?? [] } }))).vocab };
+  };
+  /** 담을 수 있는 항목을 id 차례로 size줄씩 읽는다. last는 이어 읽을 자리(끝이면 null) */
+  type Fit = { items: ItemRow[]; last: string | null };
+  const fitRows = async (s: Sql, c: Caller, f: PackFind, after: string, size: number): Promise<Fit> => {
+    const rows = await s.query<ItemRow>(
+      `${ITEM_ROW} where t.org_id = $1 and t.kind = any($2::text[]) and t.id > $3 and ($4 = '' or strpos(lower(t.line), lower($4)) > 0 or strpos(t.id, lower($4)) > 0)
+         and not starts_with(t.id, $5) and not starts_with(coalesce(t.scope_id, ''), $5)
+         and (not $7::boolean or t.body->'values'->>$8 <> '' or t.body->'attrs'->>$8 <> '') order by t.id limit $6`, [c.org, kindsOf(f.sort), after, f.q ?? "", NUMBER_BOOK_PREFIX, size, f.tags !== undefined, MEMORY_FIELDS.when]);
+    return { items: rows.filter((r) => unfit(c, r) === null), last: rows.length < size ? null : rows.at(-1)!.id };
+  };
   /** 담을 항목마다 마지막 글을 남긴 줄. 담을 수 없는 것이 하나라도 있으면 까닭 */
   const pick = async (s: Sql, c: Caller, ids: readonly string[]): Promise<{ ok: true; rows: { id: string; seq: string | number }[] } | ({ ok: false } & Refusal)> => {
     const rows = await s.query<ItemRow>(`${ITEM_ROW} where t.org_id = $1 and t.id = any($2::text[])`, [c.org, ids]);
@@ -183,19 +211,30 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     }),
     /** 묶음에 담을 수 있는 항목 찾기(id 차례로 한 쪽씩) */
     findItems: (c: Caller, f: PackFind): Promise<FoundOut> => asOrg(c.org, async (s) => {
-      const found: FoundOut["items"] = [], size = FIND_PAGE * 4;
+      const found: FoundOut["items"] = [], v = await vocabIn(s, c.org);
+      // 태그로 거르면 맞는 것이 드물어 한 번에 많이 읽는다
+      const size = f.tags || f.untagged ? TAG_READ : FIND_PAGE * 4;
       for (let after = f.after ?? "";;) {
-        const rows = await s.query<ItemRow>(
-          `${ITEM_ROW} where t.org_id = $1 and t.kind = any($2::text[]) and t.id > $3 and ($4 = '' or strpos(lower(t.line), lower($4)) > 0 or strpos(t.id, lower($4)) > 0)
-             and not starts_with(t.id, $5) and not starts_with(coalesce(t.scope_id, ''), $5) order by t.id limit $6`, [c.org, kindsOf(f.sort), after, f.q ?? "", NUMBER_BOOK_PREFIX, size]);
-        for (const r of rows) {
-          if (unfit(c, r) !== null) continue;
+        const rows = await fitRows(s, c, f, after, size);
+        for (const r of rows.items) {
+          const tags = tagsOf(v, r);
+          if (f.untagged ? tags.length > 0 : f.tags && !hasTags(v, tags, f.tags)) continue;
           if (found.length === FIND_PAGE) return { items: found, next: found.at(-1)!.id };
-          found.push({ id: r.id, sort: sortOf(r.kind)!, line: r.line });
+          found.push({ id: r.id, sort: sortOf(r.kind)!, line: r.line, tags });
         }
-        if (rows.length < size) return { items: found, next: null };
-        after = rows.at(-1)!.id;
+        if (rows.last === null) return { items: found, next: null };
+        after = rows.last;
       }
+    }),
+    /** 담을 수 있는 항목의 태그마다 몇 개인가(찾기와 같은 판정) */
+    itemTags: (c: Caller, sort?: Sort): Promise<TagsOut> => asOrg(c.org, async (s) => {
+      const v = await vocabIn(s, c.org), all: string[][] = [];
+      for (let after: string | null = ""; after !== null;) {
+        const rows: Fit = await fitRows(s, c, sort ? { sort } : {}, after, TAG_READ);
+        all.push(...rows.items.map((r) => tagsOf(v, r)));
+        after = rows.last;
+      }
+      return tagLines(v, all);
     }),
     /** 묶음 하나: 마지막 버전에 든 것의 제목과 버전들(새것부터) */
     pack: (c: Caller, id: string): Promise<PackOut | null> => asOrg(c.org, async (s) => {

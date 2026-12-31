@@ -8,7 +8,7 @@ import type { Fill } from "./fill";
 import { proposalIn } from "./approval";
 import { intentEditIn } from "./intent-edit";
 import { publishIn, receiveIn } from "./bundle";
-import { agentMove, firstIn, packEdit, packFind, packIn } from "./pack";
+import { agentMove, firstIn, packEdit, packFind, packIn, sortIn } from "./pack";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
 import type { PoolLoad } from "./ports";
@@ -590,6 +590,11 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
         const f = packFind(url.searchParams);
         return typeof f === "string" ? send(res, 400, { error: f }) : send(res, 200, await d.findItems(caller, f));
+      }
+      if (url.pathname === "/v1/packs/tags") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        const f = sortIn(url.searchParams);
+        return typeof f === "string" ? send(res, 400, { error: f }) : send(res, 200, await d.itemTags(caller, f.sort));
       }
       const pk = /^\/v1\/packs(?:\/([^/]+)(?:\/([1-9]\d{0,8}))?)?$/.exec(url.pathname);
       if (pk) {

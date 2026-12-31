@@ -6,6 +6,8 @@
  * @intent principle:data.fixed-ids@1 principle:data.fail-loudly@1
  */
 
+/** 분류 표 부분의 종류 이름(원천의 종류 칸 값, setup/adapters/part-store PART_LABELS) */
+export const VOCAB_LABEL = "분류 표";
 export const VOCAB_FIELDS = { axis: "축", parent: "위", means: "뜻", same: "같은 말" } as const;
 export const VOCAB_AXES = { area: "영역", concern: "관심" } as const;
 

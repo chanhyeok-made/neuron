@@ -16,7 +16,8 @@
 | 길 | 답 |
 |---|---|
 | `GET /v1/packs` | `{ org, can: { make, code, why }, packs: [{ id, line, by, byNumber, version, updatedAt, counts: { principle, guide, memory }, agents, first, canEdit }] }` |
-| `GET /v1/packs/items?q=&sort=&after=` | 담을 수 있는 항목만 id 차례로 50개씩 `{ items: [{ id, sort, line }], next }`. `next`를 `after`에 넣어 이어 읽어요(끝이면 null) |
+| `GET /v1/packs/items?q=&sort=&tag=&untagged=&after=` | 담을 수 있는 항목만 id 차례로 50개씩 `{ items: [{ id, sort, line, tags: [이름] }], next }`. `next`를 `after`에 넣어 이어 읽어요(끝이면 null) |
+| `GET /v1/packs/tags?sort=` | 담을 수 있는 항목의 태그 `{ tags: [{ name, axis, parent, means, count }], none }` |
 | `POST /v1/packs` `{ line, items: [id] }` | 201 `{ ok, id, version: 1 }` |
 | `GET /v1/packs/<id>` | 목록의 한 줄에 `items: [{ id, sort, line }]`, `versions: [{ version, by, byNumber, at }]`(새것부터) |
 | `PUT /v1/packs/<id>` `{ base, line?, items? }` | `{ ok, id, version }`. `base`는 읽은 버전, `items`는 새 목록 전체 |
@@ -24,6 +25,9 @@
 | `DELETE /v1/packs/<id>` | `{ ok, id }`. 묶음을 치워요. 받는 에이전트가 있거나 기본 묶음이면 409 `pack_in_use` |
 
 - `sort`는 지식의 종류 셋(`principle` 원칙, `guide` 지침, `memory` 기억), `kind`는 항목 본래의 종류예요.
+- 태그는 원칙·지침·기억의 「적용 조건」 칸이고, 낱말은 조직의 분류 표가 정해요. 이 길로 태그를 달거나 고치지는 않아요.
+- `tag`는 여러 번 적을 수 있고(10개까지) 모두 맞는 것만 와요. 같은 말로 찾아도 되고, 위 낱말로 찾으면 아래 낱말을 단 것도 와요. `untagged=1`은 태그가 없는 것만이고 `tag`와 같이 쓰지 못해요(400). 없는 태그로 찾으면 빈 목록이에요.
+- 태그 목록의 `axis`는 `area`(영역), `concern`(관심), null(분류 표에 없는 태그)이에요. `parent`는 위 낱말의 이름, `means`는 뜻이고 없으면 null이에요. `count`는 그 태그 하나로 찾으면 나오는 수라 아래 낱말 몫도 들어 있어요(더해도 전체 수가 아니에요). 분류 표의 낱말은 0개여도 와요. `none`은 태그가 없는 항목 수예요.
 - `items[].body`는 늘 객체이고 본문이 든 칸은 `sort`로 갈라요: `memory`는 `body.body`, `principle`과 `guide`는 `body.text`예요. 그 칸이 없거나 비었거나 글이 아니면 본문이 없는 항목이에요(기억은 `line`이 사실 전부인 때가 많아요). `body`의 다른 칸은 neuron 안쪽 것이라 기대지 않아요.
 - `changes`는 `{ added, changed, removed }`이고 저마다 `[{ id, sort, line }]`이에요.
 - 버전은 든 글이나 담은 목록이 바뀔 때마다 하나씩 저절로 올라요. 이름만 바꾸면 오르지 않아요.
@@ -135,9 +139,9 @@
 - 확인표 없는 로그인(neuron 웹의 쿠키)의 주인 확인: 읽는 서비스 번호가 있어야 해요
 - 에이전트가 주인에게 "이 묶음을 받고 싶다"고 청하는 길
 - 켜기 전 묶음의 읽는 양, 목록의 읽는 양
-- 태그로 고르기, 화면 주소 칸
+- 태그를 묶음에 걸어 새 글이 저절로 들어오게 하기, 화면 주소 칸
 
 ## 구현
 
-- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`, 치운 때: `024_pack_remove.sql`, 읽는 법: `025_pack_read.sql`, 기본 묶음: `026_pack_firsts.sql`.
+- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 태그: `server/src/pack-tags.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`, 치운 때: `024_pack_remove.sql`, 읽는 법: `025_pack_read.sql`, 기본 묶음: `026_pack_firsts.sql`.
 - 세션에 싣기: `src/setup/use-cases/agent-packs.ts`(받기), `src/setup/domain/pack-section.ts`(그리기, 순수), `src/contracts/pack-load.ts`(크기와 상한, 서버와 같이 써요), `src/setup/compose.ts`(마지막 절로 잇기).

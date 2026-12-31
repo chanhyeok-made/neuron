@@ -8,6 +8,7 @@ import type { ItemsPort } from "../../src/setup/adapters/neuron-store";
 import type { ChangeRequest } from "../../src/intent/changes";
 import type { ChangeArgs } from "../../src/setup/use-cases/intent-change";
 import type * as Rows from "../../src/setup/domain/neuron-rows";
+import type * as Words from "../../src/setup/domain/vocab";
 import type { StoreCall } from "../../src/source/adapters/store-wire";
 
 export type StoreEngine = { docKinds: readonly string[]; rows: Pick<typeof Rows, "isRowOf" | "memoryTargets" | "asTarget">; answer(port: ItemsPort, place: string, call: StoreCall): Promise<WireAnswer> };
@@ -17,6 +18,13 @@ export async function storeEngine(): Promise<StoreEngine> {
   const { storeAnswer } = await import("../../src/source/adapters/store-wire");
   const { DOC_ITEM_KINDS, isRowOf, memoryTargets, asTarget } = await import("../../src/setup/domain/neuron-rows");
   return { docKinds: DOC_ITEM_KINDS, rows: { isRowOf, memoryTargets, asTarget }, answer: (port, place, call) => storeAnswer(neuronDocStore(port, place), call) };
+}
+
+/** 분류 표의 낱말 판정(표 읽기·같은 말·위 낱말 펼치기): 배움 선반이 쓰는 것과 같은 함수 */
+export type WordRules = Pick<typeof Words, "vocabOf" | "expandedTags" | "tagName">;
+export async function wordRules(): Promise<WordRules> {
+  const { vocabOf, expandedTags, tagName } = await import("../../src/setup/domain/vocab");
+  return { vocabOf, expandedTags, tagName };
 }
 
 /** 의도 하나를 바꾸는 엔진: 명령(intent edit·retire)과 같은 쓰임새를 조직 항목 위에서 돌린다. 원천 읽기·쓰기보다 싣는 것이 많아 따로 가져온다 */

@@ -268,9 +268,46 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     const one = await d.findItems(me(), { q: "찾기 줄" }), two = await d.findItems(me(), { q: "찾기 줄", after: one.next! });
     expect([one.items.length, two.items.length, two.next]).toEqual([50, 2, null]);
     expect(new Set([...one.items, ...two.items].map((i) => i.id)).size).toBe(52);
-    expect((await d.findItems(me(), { q: "100% word" })).items).toEqual([{ id: "rule:f.07", sort: "guide", line: "찾을 100% Word" }]);
+    expect((await d.findItems(me(), { q: "100% word" })).items).toEqual([{ id: "rule:f.07", sort: "guide", line: "찾을 100% Word", tags: [] }]);
     expect((await d.findItems(me(), { q: "찾기", sort: "principle" })).items.map((i) => i.id)).toEqual(["principle:f.p"]);
     expect((await d.findItems(me(), { q: "찾기 메모" })).items).toEqual([]);
+  });
+
+  it("태그로 찾기: 같은 말과 아래 낱말도 맞고, 여럿이면 모두 맞고, 세어 보인 수가 나오는 수와 같다", async () => {
+    const word = async (id: string, line: string, order: number, values: Record<string, unknown>) => d.putItem({ org }, { id, kind: "row", line, body: { doc: "g-vocab", order, values } });
+    await d.putItem({ org }, { id: "g-vocab", kind: "doc", line: "분류 표", body: { row: { 종류: "분류 표" } } });
+    await word("g-w1", "성능", 1, { 축: "관심", 뜻: "느린 곳", "같은 말": "느림" });
+    await word("g-w2", "렌더링", 2, { 축: "관심" });
+    await word("g-w3", "옛 판과 새 판(배포 사이, 출시된 앱)", 3, { 축: "관심" });
+    await word("g-w4", "캘린더", 4, { 축: "영역" });
+    await d.putLinks({ org }, "g-w2", [{ name: "위", to: "g-w1", rev: null }]);
+    await rule("g.a", "태그 가", { attrs: { "적용 조건": "느림, 서버 앱(설명, 쉼표)" } });
+    await d.putItem({ org }, { id: "principle:g.b", kind: "principle", line: "태그 나", body: { attrs: { "적용 조건": "렌더링, 옛 판과 새 판(배포 사이, 출시된 앱)" } } });
+    await d.putItem({ org }, { id: "g-book", kind: "memory-book", line: "책" });
+    await d.putItem({ org }, { id: "g-mem", kind: "memory", line: "태그 다", scope: "g-book", body: { values: { "적용 조건": "렌더링" } } });
+    await d.putItem({ org }, { id: "g-gone", kind: "memory", line: "태그 라", scope: "g-book", body: { values: { "적용 조건": "렌더링", 상태: "대체됨" } } });
+    const ids = async (f: Parameters<typeof d.findItems>[1]) => (await d.findItems(me(), f)).items.map((i) => i.id);
+    expect((await d.findItems(me(), { q: "태그" })).items).toEqual([
+      { id: "g-mem", sort: "memory", line: "태그 다", tags: ["렌더링"] },
+      { id: "principle:g.b", sort: "principle", line: "태그 나", tags: ["렌더링", "옛 판과 새 판(배포 사이, 출시된 앱)"] },
+      { id: "rule:g.a", sort: "guide", line: "태그 가", tags: ["성능", "서버 앱"] },
+    ]);
+    expect(await ids({ tags: ["느림"] })).toEqual(["g-mem", "principle:g.b", "rule:g.a"]);
+    expect(await ids({ tags: ["성능"], sort: "memory" })).toEqual(["g-mem"]);
+    expect(await ids({ tags: ["성능", "서버 앱"] })).toEqual(["rule:g.a"]);
+    expect(await ids({ tags: ["없는 태그"] })).toEqual([]);
+    expect(await ids({ untagged: true, q: "태그" })).toEqual([]);
+    expect(await ids({ untagged: true, q: "찾을 100%" })).toEqual(["rule:f.07"]);
+    const all = await d.itemTags(me());
+    expect(all.tags).toEqual([
+      { name: "성능", axis: "concern", parent: null, means: "느린 곳", count: 3 },
+      { name: "렌더링", axis: "concern", parent: "성능", means: null, count: 2 },
+      { name: "옛 판과 새 판(배포 사이, 출시된 앱)", axis: "concern", parent: null, means: null, count: 1 },
+      { name: "캘린더", axis: "area", parent: null, means: null, count: 0 },
+      { name: "서버 앱", axis: null, parent: null, means: null, count: 1 },
+    ]);
+    expect(all.none).toBeGreaterThan(50);
+    expect(await d.itemTags(me(), "principle")).toMatchObject({ none: 1, tags: [{ name: "성능", count: 1 }, { count: 1 }, { count: 1 }, { count: 0 }] });
   });
 
   it("다른 조직에는 보이지 않고, 앱 역할은 버전과 고름을 고치지 못한다", async () => {
@@ -305,6 +342,10 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect((await call("DELETE", `/v1/packs/${spare}`)).status).toBe(409);
     expect((await call("GET", "/v1/packs/items?q=nothing-here")).body).toEqual({ items: [], next: null });
     expect((await call("GET", "/v1/packs/items?sort=x")).status).toBe(400);
+    expect((await call("GET", "/v1/packs/items?tag=" + encodeURIComponent("서버 앱") + "&tag=" + encodeURIComponent("성능"))).body).toMatchObject({ items: [{ id: "rule:g.a" }], next: null });
+    expect((await call("GET", "/v1/packs/items?untagged=1&tag=x")).status).toBe(400);
+    expect((await call("GET", "/v1/packs/tags?sort=memory")).body).toMatchObject({ tags: [{ name: "성능", count: 1 }, { name: "렌더링" }, {}, {}] });
+    expect((await call("GET", "/v1/packs/tags?sort=x")).status).toBe(400);
     expect((await call("PUT", "/v1/agents/packs", { base: 0 })).status).toBe(400);
     expect((await call("PUT", "/v1/agents/packs", { base: 0, packs: [] })).status).toBe(409);
   });

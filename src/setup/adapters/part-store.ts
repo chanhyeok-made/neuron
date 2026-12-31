@@ -9,6 +9,7 @@ import { seedFields, type FieldDef, type FoundPart, type Grant, type PartId, typ
 import type { DocSource } from "../ports";
 import type { SeenDoc } from "../domain/shared-rules";
 import { NEURON_CLI } from "../../contracts/cli-name";
+import { VOCAB_LABEL } from "../../contracts/vocab";
 import { PRODUCT } from "../../contracts/neuron-package";
 
 /** 프로젝트 DB 설정: 프로젝트 DB(.dna) 자리 = 프로젝트 id */
@@ -26,7 +27,7 @@ export interface PartWrites {
 }
 
 /** 프로젝트 DB 종류 칸의 선택지(사람이 원천에서 보는 말) */
-export const PART_LABELS: Readonly<Record<PartId, string>> = { rules: "규칙", principles: "제품 원칙", spec: "스펙", context: "맥락", guide: "안내", memory: "메모리", worklog: "작업 기록", permissions: "허락", vault: "금고", products: "제품 표", changelog: "바뀐 기록", vocab: "분류 표" };
+export const PART_LABELS: Readonly<Record<PartId, string>> = { rules: "규칙", principles: "제품 원칙", spec: "스펙", context: "맥락", guide: "안내", memory: "메모리", worklog: "작업 기록", permissions: "허락", vault: "금고", products: "제품 표", changelog: "바뀐 기록", vocab: VOCAB_LABEL };
 /** 걷은 부분의 선택지: neuron은 제보를 받지 않는다. 옛 제보함 행이 원천에 남아 있어도(지우지 않는다) 부분으로도, 종류를 모르는 자리(loose)로도 알리지 않는다 */
 const RETIRED_PART_LABELS: ReadonlySet<string> = new Set(["제보"]);
 /**
