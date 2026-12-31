@@ -27,6 +27,8 @@ export const CONFIG_LAYERS: { readonly [K in Exclude<keyof Required<NeuronConfig
     // 받는 선반·빼기 줄은 원천의 목록 칸이 정본인 프로젝트 쪽이다(조립이 채운다)
     shelves: "project",
     excludes: "project",
+    // 켠 묶음은 이 에이전트의 고름이 정본이고(neuron 서버) 조립이 채운다. 하네스도 자리도 모르는 값이라 프로젝트 쪽에 둔다
+    packs: "project",
     // 이 저장소에 맞는 적용 조건과 그 조건이 걸리는 경로, 사본 폴더, 표시를 찾을 코드는 구현 쪽이다
     when: "place",
     whenPaths: "place",

@@ -16,13 +16,15 @@ export type ShelfOrigin = { shelf: string; depth: "full" | "line" | "ref" | "ind
 export type ContextItem = { id: string; from: string; how: "full" | "guarded" | "index" | "skipped"; shelf?: ShelfOrigin };
 /** 받은 선반의 메모리 줄 수(의도가 아니라 상한 수에는 세지 않고, 지시 글 길이로만 든다) */
 export type ShelfMemory = ShelfOrigin & { count: number };
-/** 맥락 묶음. byPath는 경로 규칙(전문은 그 파일을 만질 때), 그 의도의 색인 줄은 always·onCall 쪽에 있다. memory는 받은 선반이 있을 때만 */
-export type ContextBundle = { always: ContextItem[]; byPath: PathRule[]; onCall: ContextItem[]; memory?: ShelfMemory[] };
+/** 켠 묶음 하나를 어떻게 실었나: 전문·제목만·못 읽음, 실은 항목 수와 이미 실려 뺀 수. 에이전트의 고름이라 의도 상한(maxListed)에는 세지 않는다 */
+export type PackLoad = { id: string; line: string; version: number; how: "full" | "index" | "missed"; items: number; same: number };
+/** 맥락 묶음. byPath는 경로 규칙(전문은 그 파일을 만질 때), 그 의도의 색인 줄은 always·onCall 쪽에 있다. memory는 받은 선반이, packs는 켠 묶음이 있을 때만 */
+export type ContextBundle = { always: ContextItem[]; byPath: PathRule[]; onCall: ContextItem[]; memory?: ShelfMemory[]; packs?: PackLoad[] };
 
 export const emptyBundle = (): ContextBundle => ({ always: [], byPath: [], onCall: [] });
 export const mergeBundles = (xs: readonly (ContextBundle | undefined)[]): ContextBundle => {
-  const memory = xs.flatMap((x) => x?.memory ?? []);
-  return { always: xs.flatMap((x) => x?.always ?? []), byPath: xs.flatMap((x) => x?.byPath ?? []), onCall: xs.flatMap((x) => x?.onCall ?? []), ...(memory.length ? { memory } : {}) };
+  const memory = xs.flatMap((x) => x?.memory ?? []), packs = xs.flatMap((x) => x?.packs ?? []);
+  return { always: xs.flatMap((x) => x?.always ?? []), byPath: xs.flatMap((x) => x?.byPath ?? []), onCall: xs.flatMap((x) => x?.onCall ?? []), ...(memory.length ? { memory } : {}), ...(packs.length ? { packs } : {}) };
 };
 
 /** 지시 글에 이름이 실리는 의도(늘이든 색인이든): 세션마다 드는 몫 */
@@ -53,7 +55,7 @@ export function compareContext(need: ContextNeed, bundle: ContextBundle, seen: C
  * 세션마다(번호마다 적용 조건 when) 실리는 규칙을 실제 세우기로 보인다(조정 2026-11-14 대화 2e956a3b 차례 98: 새 번호를 내기 전에 확인)
  */
 export type ShelfReport = { shelf: string; depth: ShelfOrigin["depth"]; why?: string; ids: string[]; memory: number };
-export function loadsReport(b: ContextBundle, x: { chars: number; budget: number; when?: readonly string[] }): { text: string; json: { when: string[]; full: string[]; guarded: string[]; index: string[]; skipped: string[]; byPath: string[]; chars: number; budget: number; shelves?: ShelfReport[] } } {
+export function loadsReport(b: ContextBundle, x: { chars: number; budget: number; when?: readonly string[] }): { text: string; json: { when: string[]; full: string[]; guarded: string[]; index: string[]; skipped: string[]; byPath: string[]; chars: number; budget: number; shelves?: ShelfReport[]; packs?: PackLoad[] } } {
   const pick = (how: ContextItem["how"]) => [...new Set([...b.always, ...b.onCall].filter((i) => i.how === how).map((i) => i.id))];
   // 받은 선반: 선반·깊이·까닭마다 한 줄(무엇이·어느 깊이로·왜). 선반이 없으면 json에 칸이 없다(옛 모양 그대로)
   const groups = new Map<string, ShelfReport>();
@@ -61,7 +63,7 @@ export function loadsReport(b: ContextBundle, x: { chars: number; budget: number
   for (const i of [...b.always, ...b.onCall]) if (i.shelf) groupOf(i.shelf).ids.push(i.id);
   for (const m of b.memory ?? []) groupOf(m).memory += m.count;
   const shelves = [...groups.values()];
-  const json = { when: [...(x.when ?? [])], full: pick("full"), guarded: pick("guarded"), index: pick("index"), skipped: pick("skipped"), byPath: b.byPath.map((r) => r.id), chars: x.chars, budget: x.budget, ...(shelves.length ? { shelves } : {}) };
+  const json = { when: [...(x.when ?? [])], full: pick("full"), guarded: pick("guarded"), index: pick("index"), skipped: pick("skipped"), byPath: b.byPath.map((r) => r.id), chars: x.chars, budget: x.budget, ...(shelves.length ? { shelves } : {}), ...(b.packs?.length ? { packs: b.packs } : {}) };
   const DEPTH = { full: "전문", line: "한 줄", ref: "열 때와 id", index: "id만" } as const;
   const line = (name: string, ids: readonly string[]) => `- ${name} ${ids.length}개${ids.length ? `: ${ids.join(", ")}` : ""}`;
   const text = [
@@ -72,6 +74,7 @@ export function loadsReport(b: ContextBundle, x: { chars: number; budget: number
     line("조건이 맞지 않아 id만", json.skipped),
     line("경로 규칙(그 파일을 만질 때 전문)", json.byPath),
     ...shelves.map((g) => `- 선반 ${g.shelf} ${DEPTH[g.depth]} ${g.ids.length}개${g.memory ? `·메모리 ${g.memory}줄` : ""}${g.ids.length ? `: ${g.ids.join(", ")}` : ""} (왜: ${g.why ?? "까닭 없음"})`),
+    ...(b.packs ?? []).map((p) => `- 묶음 ${p.line} 버전 ${p.version} ${{ full: "전문", index: "제목과 id", missed: "못 읽음" }[p.how]} ${p.items}개${p.same ? `(이미 실린 ${p.same}개는 뺌)` : ""}`),
     `- 지시 글 ${x.chars}자(상한 ${x.budget}자)`,
   ].join("\n");
   return { text, json };

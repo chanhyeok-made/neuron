@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { agentLoads } from "../../intent/format";
-import { CONTEXT_LAYER, compareContext, listedIds, loadsReport, type ContextBundle } from "./context-bundle";
+import { CONTEXT_LAYER, compareContext, listedIds, loadsReport, mergeBundles, type ContextBundle } from "./context-bundle";
 import { contextItems, contextsOf } from "./context-load";
 
 const DOC = [
@@ -56,6 +56,13 @@ describe("loadsReport(dna prepare --loads)", () => {
     expect(r.text).toContain("- 조건이 맞지 않아 id만 1개: rule:s");
     expect(r.text).toContain("지시 글 1200자(상한 24000자)");
     expect(loadsReport({ always: [], onCall: [], byPath: [] }, { chars: 0, budget: 1 }).text).toContain("적용 조건 없음");
+  });
+  it("켠 묶음은 버전과 실은 모양을 적고, 없으면 json에 칸이 없다", () => {
+    const packs = [{ id: "a", line: "운영", version: 4, how: "full" as const, items: 3, same: 1 }];
+    const r = loadsReport(mergeBundles([{ always: [], onCall: [], byPath: [], packs }]), { chars: 0, budget: 1 });
+    expect(r.json.packs).toEqual(packs);
+    expect(r.text).toContain("- 묶음 운영 버전 4 전문 3개(이미 실린 1개는 뺌)");
+    expect("packs" in loadsReport({ always: [], onCall: [], byPath: [] }, { chars: 0, budget: 1 }).json).toBe(false);
   });
   it("받은 선반은 선반·깊이·까닭마다 한 줄로 무엇을 왜 실었나를 적고, 선반이 없으면 json에 칸이 없다", () => {
     const o = { shelf: "운영 배움", depth: "line" as const, why: "운영 배움" };

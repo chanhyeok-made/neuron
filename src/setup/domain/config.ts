@@ -61,7 +61,12 @@ export type NeuronConfig = {
      * 뺀 조직 규칙: 목록 행의 칸 "받는 선반"의 `빼기:` 줄(domain/receives)에서 조립이 채운다(withShelves). 선언에 적지 않는다(정본은 목록 칸 하나).
      * 이 세션의 줄만 온다. 조직 규칙 절에서 그 id를 빼고 뺀 까닭을 한 줄 남긴다(modules/intent). 없으면 지시 글은 바이트까지 그대로다
      */
-    excludes?: readonly { id: string; why: string }[] };
+    excludes?: readonly { id: string; why: string }[];
+    /**
+     * 이 세션의 에이전트가 켠 묶음과 쓰는 버전의 글: neuron 서버의 답에서 조립이 채운다(use-cases/agent-packs withPacks). 선언에 적지 않는다(정본은 서버의 고름).
+     * 저장소가 아니라 에이전트의 것이라 지시 글을 세우는 명령에서만 얹는다(check는 묶음 없이 잰다). 없으면 지시 글은 바이트까지 그대로다
+     */
+    packs?: readonly IntentPack[] };
   /** 작업 기록 구현: 훅 묶음은 작업 기록 구현이 내는 것({origin}/agent/)을 그대로 깔고, 작업 캘린더·문서 묶음은 그 구현에서 만든 뒤 id를 적는다 */
   /**
    * tasks: 작업 캘린더의 할 일 줄(start_work·finish_work, 작업 기록 훅 묶음)을 쓰나. false면 작업 문서(docs)만 쓰고 열린 일은 열린 일 도구가 맡는다(작업 기록 훅은 할 일 규칙을 끄는 신호(작업 기록 구현의 tasksOffEnv)로 문서 규칙만 돈다)(2026-11-11 결정: 설계안 4까지 진행, 설계 문서 87d7d9c4).
@@ -185,6 +190,9 @@ export type NeuronConfig = {
 
 /** 받는 선반 하나: 선반 행 id·이름, 싣는 부분(규칙·맥락, topic은 사본 이름), 메모리 데이터베이스, 이 세션의 받는 줄 */
 export type IntentShelf = { id: string; name: string; docs: readonly { topic: string; doc: string; layer: "rule" | "context" }[]; memory?: string; changelog?: string; vocab?: string; lines: readonly Receive[] };
+
+/** 켠 묶음 하나: 쓰는 버전과 그 버전의 항목(sort: 원칙·지침·기억). missed: 글을 못 읽은 까닭(그때 items는 비어 있다) */
+export type IntentPack = { id: string; line: string; version: number; items: readonly { id: string; sort: "principle" | "guide" | "memory"; line: string; text: string }[]; missed?: string };
 
 /** 선언 파일이 적는 모양: intent.source는 원천 종류와 그 설정(SourceDecl, 비운 칸은 그 종류의 기본값) */
 export type NeuronDeclaration = Omit<NeuronConfig, "intent"> & { intent?: Omit<NonNullable<NeuronConfig["intent"]>, "source"> & { source: SourceDecl } };

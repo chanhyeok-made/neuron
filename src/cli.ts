@@ -6,7 +6,7 @@
 import { placesPortsFor, placesFailure, executionPlaces, executionState, executionBinding, writeExecution, readExecution, installExecution } from "./app";
 import { resolvePlaces } from "./setup/use-cases/places";
 import { sameUnstamped, stampText } from "./setup/domain/stamp";
-import { PART_LABELS, approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronPrimaryFor, sourceBlocked, useSourceBlocked, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
+import { PART_LABELS, approvalAskFor, checkSupplierFiles, neuronAccessFor, neuronPrimaryFor, sourceBlocked, useSourceBlocked, useSourcePrimary, neuronDocsFor, neuronItemsFor, neuronPacksFor, neuronRenderFor, neuronSeatDocsFor, neuronStoreFor, sha256Hex } from "./app";
 import { SUPPLIER_RUNNER } from "./setup/domain/hook-suppliers";
 import { assembly, harnessIds, harnessTable } from "./assembly";
 import { DOOR_SLOT, ORG, ORG_SHOWN } from "./contracts/org";
@@ -80,6 +80,8 @@ import { MISSED_WHY } from "./contracts/vocab";
 import { conditionChecked, unknownTagsSay, vocabText } from "./setup/domain/vocab";
 import { MEMORY_SHOW, raiseMemory, tagMemory } from "./setup/use-cases/own-memory";
 import { askReceives, bundleList, grantReceives } from "./setup/use-cases/receive-ask";
+import { PACK_COMMANDS, withPacks } from "./setup/use-cases/agent-packs";
+import { packView } from "./setup/domain/pack-section";
 import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
 import { bundlesText, excludesText, receivesText } from "./setup/domain/receives";
 import { RECEIVE_DEPTHS } from "./contracts/project";
@@ -828,7 +830,12 @@ const shelved = !capturedExecution && whenConfig.intent && whenConfig.project.id
   : { config: whenConfig, problems: [] as string[] };
 if (shelved.fatal) stopEarly([shelved.fatal]);
 for (const p of shelved.problems) console.error(`받는 선반: ${p}`);
-const config: NeuronConfig = shelved.config;
+// 이 에이전트가 켠 묶음(docs/packs.md): 지시 글을 세우는 명령과 pack에서만 받는다(다른 명령은 묶음을 쓰지 않는다). 붙잡은 실행이면 띄울 때 받은 것을 그대로 쓴다
+const packed = !capturedExecution && PACK_COMMANDS.includes(words[0] ?? "")
+  ? await withPacks(neuronPacksFor(process.env), shelved.config, process.env[assembly().phone.env.number])
+  : { config: shelved.config, problems: [] as string[] };
+for (const p of packed.problems) console.error(`묶음: ${p}`);
+const config: NeuronConfig = packed.config;
 if (sessionWhen?.length && words[0] === "prepare") console.error(`적용 조건: ${config.intent?.when?.join("·")}(선언 ${fromSource.config.intent?.when?.join("·") || "없음"} + 세션 ${sessionWhen.join("·")})${fromSource.config.intent?.when?.length ? "" : ". 선언에 적용 조건이 없어 세션 조건만으로 걸러요: 조건이 붙은 원칙은 그 조건이 세션에 없으면 id만 실려요"}`);
 
 /** 남의 프로젝트 규칙 읽기의 포트(이 자리의 원천 키로). 프로젝트 id·키가 없으면 멈춘다 */
@@ -1077,6 +1084,8 @@ if (cmd === "prepare") {
     r.skipped ? "" : servedSay([...servedReads].map(([id, at]) => ({ id, at })), Date.now()),
     // 넘긴 자리가 지금 원천으로 돌아갔거나 칸 값을 모르면(조정 답, 대화 63f5be317c5ed412f6fe 차례 90): 조용히 지금 길로 그리지 않는다
     r.skipped ? "" : drawSay(draw),
+    // 켠 묶음을 못 읽었으면 세션이 알게 한다(훅이 아닌 실행은 위에서 stderr로 이미 알렸다)
+    hook && !r.skipped && packed.problems.length ? `묶음: ${packed.problems.join("; ")}` : "",
     hidden?.ok === false ? `세운 파일을 git에서 가리지 못했어요(커밋에 넣지 않게 봐요): ${hidden.error}` : "",
     oldCopies.length ? (placeKept ? `옛 자리의 의도 사본이 남아 있어요(${oldCopies.join(", ")}). ${BARE_INTENT.dir}에 같은 사본이 있으니 커밋에 넣지 말고 지워요` : `옛 자리의 의도 사본을 걷었어요(${oldCopies.join(", ")})`) : "",
     r.partial ? `원천을 잠깐 못 읽어(네트워크) 지난번 세운 지시 글로 열렸어요. 원천의 지금 판이 아닐 수 있어요: ${r.partial.join("; ")}` : "",
@@ -1630,6 +1639,18 @@ if (cmd === "render" && words[1] === "sync") {
   console.log(ok.created ? `${label}을 목록에 새로 만들었어요(\`${ok.project.id}\`)` : ok.same ? `${label}의 "받는 선반"은 이미 그대로예요` : `${label}의 "받는 선반"을 바꿨어요`);
   show(label, ok.receives, ok.excludes, ok.bundles, ok.all, ok.allBundles);
   if (!ok.same) console.log(`${SHELF_KEY_WAY}. 지시 글은 ${bundle ? "이 묶음을 받는 자리" : ok.project.name}의 다음 prepare부터 바뀌어요(목록 사본은 10분, 바로 보려면 --fresh)`);
+} else if (cmd === "pack") {
+  // 이 에이전트가 켠 묶음(use-cases/agent-packs): pack은 목록, pack show <묶음 id|이름> [<항목 id 앞자리>]는 쓰는 버전의 전문. 고르기는 주인이 화면에서 한다
+  const packs = config.intent?.packs ?? [];
+  if (!packs.length && packed.problems.length) process.exit(1);
+  if (!sub) console.log(packs.length ? packs.map((p) => `- ${p.line} 버전 ${p.version} \`${p.id}\`: ${p.missed ? `못 읽음(${p.missed})` : `${p.items.length}개`}`).join("\n") : "이 에이전트가 켠 묶음이 없어요");
+  else {
+    if (sub !== "show" || !arg) fail([`쓰는 법: ${NEURON_CLI} pack | pack show <묶음 id|이름> [<항목 id 앞자리>]`]);
+    const v = packView(packs, arg!, words[3]);
+    if (!v.ok) fail([(v as { error: string }).error]);
+    console.log((v as Extract<typeof v, { ok: true }>).text);
+  }
+  process.exit(0);
 } else if (cmd === "shelf") {
   // 선반(목록에서 종류가 선반인 행, use-cases/shelves): shelf는 선반과 받는 쪽, shelf new <이름>은 이 자리 공간에 선반을 세우고, shelf remember <선반> "<줄>" [--when "a, b"] [--open "<열 때>"]는 선반 메모리에 한 줄, shelf show <선반> [<행 id 앞자리>]는 선반 메모리 보기.
   // 선반의 규칙·맥락은 intent add|edit|retire … --shelf <선반>으로 고친다(같은 바꾸기 길, 바뀐 기록은 선반 것)

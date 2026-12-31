@@ -21,7 +21,7 @@ export { NEURON_CLI };
  * routine(옛 이름 retro)은 이 번호의 전화 깨움과 그 대화만 읽는다(2026-12-27: 선언을 걷은 뒤 루틴 깨움이 시키는 첫 명령이 막혔다, 대화 541f668c652b1c260997)
  * floor는 저장소 뿌리의 floor.json이 바닥이다(선언이 없으면 문은 그 파일만 읽는다)
  */
-export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source", "copies", "routine", "retro", "shelf", "receive"];
+export const BARE_COMMANDS: readonly string[] = ["prepare", "env", "selftest", "intent", "propose", "leak", "review", "metrics", "mcp", "project", "requires", "owner", "skills", "products", "worklog", "setup-key", "project-key", "project-docs", "rules", "install-hooks", "said", "render", "learn", "floor", "graph", "source", "copies", "routine", "retro", "shelf", "receive", "pack"];
 
 /** 명령(첫 두 말)이 선언 없는 자리에서 도는가: <부분> init은 선언에 쓰니 아니다 */
 export const runsBare = (words: readonly string[]): boolean => BARE_COMMANDS.includes(words[0] ?? "") && words[1] !== "init";
@@ -86,6 +86,8 @@ export const CLI_COMMANDS = {
   receive: { options: ["why", "link", "grant"], flags: ["clear", "bundle", "ask"] },
   // shelf | shelf new <이름> | shelf remember <선반> "<줄>" [--when "<적용 조건>, …"] [--open "<열 때>"] | shelf show <선반> [<행 id 앞자리> | --when "<태그>, …"]: 선반 보기·세우기·메모리 한 줄·메모리 보기(use-cases/shelves)
   shelf: { options: ["when", "open"], flags: [] },
+  // pack | pack show <묶음 id|이름> [<항목 id 앞자리>]: 이 에이전트가 켠 묶음과 쓰는 버전, 그 버전의 전문(docs/packs.md)
+  pack: { options: [], flags: [] },
   // learn add "<무엇>" --open "<열 때>" --tags <낱말,…> --basis <근거> [--guess] | learn find <낱말,…> | learn missed <행 id 앞자리> --why <적지 않음|태그 안 맞음|실렸는데 안 엶> [--note <글>] | learn drop <행 id 앞자리> --why <까닭> [--by <고친 행>]
   // | learn words | learn word add <낱말> --axis <영역|관심> [--parent <위 낱말>] [--means <뜻>] [--same <같은 말,…>]: 선반 배움과 분류 표(use-cases/learn). 선반이 여럿이면 --shelf <선반>
   // | learn find --mine <낱말,…>: 이 프로젝트 메모리에서 찾기 | learn tag <메모리 행 id> <낱말,…>: 이 프로젝트 메모리에 태그 | learn up <메모리 행 id> --open "<열 때>" [--tags …] [--basis …] [--by <선반 배움 id>]: 메모리를 선반 배움으로 올리고 원래 행은 가리킴으로(use-cases/own-memory)

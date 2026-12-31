@@ -48,6 +48,7 @@ export default defineConfig({
 | `intent.code.exts` | 볼 확장자(비우면 `DEFAULT_CODE_EXTS`) |
 | `intent.code.test` | 시험 파일을 가리는 정규식 글. 맞는 파일의 표시는 시험으로 세요 |
 | `intent.owns` | 이 저장소가 주인인 원천(`topic`). 이 저장소의 키로 고칠 수 있어야 하고, 못 고치면 check가 사람 할 일로 알려요 |
+| `intent.packs` | 선언에 적지 않아요. 이 세션의 에이전트가 켠 묶음과 쓰는 버전의 글을, 지시 글을 세울 때 neuron이 채워요. 고르기는 에이전트의 주인이 화면에서 해요. 실리는 법은 [조직 안 묶음](packs.md#세션에-싣기) |
 | `intent.home` | 원천에서 neuron 몫 문서(선언한 원천·메모리)를 모은 자리의 id. 원천이 그 밖에 있거나 그 안에 그냥 문서가 섞이면 check가 알려요 |
 | `intent.space` | 주인인 원천이 있어야 할 원천 공간의 id. 그 밖에 있는 원천을 check가 알려요 |
 | `intent.changelog` | 의도 바뀐 기록 데이터베이스의 id. 만들기는 `intent log init` |

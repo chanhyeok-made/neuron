@@ -20,6 +20,7 @@ import type { ToolRun } from "./contracts/tool";
 import { httpRemote } from "./setup/adapters/http";
 import { itemsPath } from "./setup/domain/neuron-rows";
 import { bearerOfOrg, type NeuronBearer, neuronGet, neuronRender, neuronSource, neuronStore } from "./setup/adapters/neuron-source";
+import { jsonDocs } from "./setup/adapters/json-docs";
 import type { Source } from "./contracts/source";
 import { neuronSend } from "./source/adapters/neuron-wire";
 import { type StoreAt, storeSource, type StoreKeyInfo, type StoreSend } from "./source/adapters/store-source";
@@ -117,6 +118,13 @@ export function neuronSeatDocsFor(env: Env, inner: (d: DocSource) => DocSource =
   if ("error" in a) return a;
   const copied = snapshotted(inner(neuronSource(neuronGet(a.url, a.bearer))), a.url, neuronScopeOf(env), null);
   return ledgeredDocs(copied, env[START_LEDGER_ENV])!;
+}
+
+/** 이 에이전트의 묶음 길(docs/packs.md)을 읽는 포트: 문서 읽기와 같은 기기 사본 층을 지난다(사본 자리는 따로). 조직에 neuron이 없으면 null(묶음이 없는 조직) */
+export function neuronPacksFor(env: Env): Pick<DocSource, "read"> | { error: string } | null {
+  if (!ORG.neuron) return null;
+  const a = neuronAccessFor(env, "read");
+  return "error" in a ? a : snapshotted(jsonDocs(neuronGet(a.url, a.bearer)), a.url, `${neuronScopeOf(env)}#packs`, null);
 }
 
 /** neuron 서버 그리기를 부르는 길(걸음 2 ②, render diff --server): 그리기는 읽기만 하니 읽기 확인표로 */
