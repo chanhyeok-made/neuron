@@ -840,13 +840,16 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
      * token(확인표 원문)이 있으면 먼저 그 orgs 줄로 Emer 조직 사본을 맞추고(조직 정본 걸음 4), 부르는 쪽에 실어 판정 때 Emer를 읽게 한다.
      * Emer에서 지운 조직은 막는다(데이터는 그대로)
      */
-    async callerOfAssertion(a: Asserted, org?: string, token?: string): Promise<{ ok: true; caller: Caller } | { ok: false; reason: string }> {
+    async callerOfAssertion(a: Asserted, org?: string, token?: string): Promise<{ ok: true; caller: Caller } | { ok: false; reason: string; code?: "no_neuron_org" }> {
       if (token) await emer.syncClaims(a.number, a.orgs, token);
       const rows = await sql.tx(async (s) => {
         await s.query("select set_config('neuron.number', $1, true)", [a.number]);
         return s.query<{ org_id: string; who: string }>("select org_id, who from member_numbers where number = $1", [a.number]);
       });
       const hit = org === undefined ? rows : rows.filter((r) => r.org_id === org);
+      // 고른 조직이 이 확인표가 든 Emer 조직인데 이은 neuron 조직이 없으면 그렇다고 가른다. 확인표에 없는 조직은 가르지 않는다(남의 조직이 이어졌는지 알리지 않게)
+      if (!hit.length && org !== undefined && a.orgs?.some((o) => o.id === org) && (await sql.tx((s) => s.query<{ org: string | null }>("select neuron_org_of_emer($1) as org", [org])))[0]?.org == null)
+        return { ok: false, code: "no_neuron_org", reason: "이 조직은 아직 neuron과 이어지지 않았어요" };
       if (!rows.length) return { ok: false, reason: NO_ORG };
       if (!hit.length) return { ok: false, reason: "이 번호는 고른 조직의 구성원이 아니에요" };
       if (hit.length > 1) return { ok: false, reason: "이 번호는 여러 조직의 구성원이에요: neuron-org 머리로 조직을 골라요" };

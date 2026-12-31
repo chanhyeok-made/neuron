@@ -138,6 +138,12 @@ export type Owned = { ok: true; owned: boolean } | { ok: false; code: "not_membe
 export function agentRefusal(owned: Owned): Refusal | null {
   return !owned.ok ? { code: owned.code, reason: owned.reason } : owned.owned ? null : { code: "not_owner", reason: "이 에이전트의 주인만 바꿔요" };
 }
+/** 새 버전이 기다리는 에이전트들의 주인 확인 → 보는 사람의 것이 하나라도 기다리나. 주인인 것이 없는데 모르는 것이 남으면 없다고 하지 않고 모름(null)과 까닭 @intent principle:data.fail-loudly@1 */
+export function mineWaiting(owned: readonly Owned[]): { waiting: boolean | null; code: RefusalCode | null; why: string | null } {
+  if (owned.some((o) => o.ok && o.owned)) return { waiting: true, code: null, why: null };
+  const unknown = owned.find((o) => !o.ok && o.code !== "not_member");
+  return unknown && !unknown.ok ? { waiting: null, code: unknown.code, why: unknown.reason } : { waiting: false, code: null, why: null };
+}
 /** 주인인지 물어볼 사람의 번호. 사람이 아니거나 번호가 없으면 null(물을 것도 없이 주인이 아니다) */
 export const askAs = (c: PackCaller): string | null => (!c.scoped && c.person ? c.number : null);
 /** 묶음 만들기: 조직의 글을 고칠 수 있는 구성원과 조직의 서비스 열쇠 */

@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { lockItemWrites } from "./item-lock";
 import { itemAccess, NUMBER_BOOK_PREFIX, numberBookOf } from "./memory-access";
-import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, kindsOf, liveOf, makeRefusal, type MoveRow, movesOf, type Owned, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Refusal, type RefusalCode, refusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
+import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, kindsOf, liveOf, makeRefusal, mineWaiting, type MoveRow, movesOf, type Owned, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Refusal, type RefusalCode, refusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
 import type { Role } from "./policy";
 import type { Sql } from "./ports";
 import type { Caller } from "./shapes";
@@ -32,6 +32,8 @@ export type AgentLine = AgentHead & { packs: (UsingOut & { /** 기다리는 버�
 /** first는 고름을 남긴 적이 없어 agents에 없는 에이전트의 값 */
 export type AgentsOut = { org: OrgOut; first: { rev: number; take: Take; packs: string[] }; agents: AgentLine[] };
 export type AgentOut = AgentHead & { packs: (UsingOut & { /** 기다리는 버전에서 바뀐 것(기다리지 않으면 null) */ changes: Changes | null })[] };
+/** 보는 사람이 주인인 에이전트 가운데 새 버전이 기다리는 것이 있나. null은 주인인지 몰라 답할 수 없음(까닭은 code·why) */
+export type WaitingOut = { org: OrgOut } & ReturnType<typeof mineWaiting>;
 export type PackBlocked = { ok: false; blocked: true } & Refusal;
 
 /** 항목 찾기 한 쪽의 수 */
@@ -63,8 +65,9 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     };
   };
   /** 부르는 쪽이 이 에이전트를 바꿀 수 있나. 바깥(전화망)에 묻는 동안 거래도 잠금도 쥐지 않는다 */
-  const refusedFor = async (c: Caller, agent: string, person: string | null): Promise<Refusal | null> =>
-    agentRefusal(person === null ? { ok: true, owned: false } : ownsAgent ? await ownsAgent(c, agent, person) : NO_OWNERS);
+  const ownedBy = async (c: Caller, agent: string, person: string | null): Promise<Owned> =>
+    person === null ? { ok: true, owned: false } : ownsAgent ? ownsAgent(c, agent, person) : NO_OWNERS;
+  const refusedFor = async (c: Caller, agent: string, person: string | null): Promise<Refusal | null> => agentRefusal(await ownedBy(c, agent, person));
   const canFrom = (r: Refusal | null): Can => ({ change: r === null, code: r?.code ?? null, why: r?.reason ?? null });
   const personOf = (c: Caller) => asOrg(c.org, async (s) => askAs(await callerOf(s, c)));
   const orgOf = async (s: Sql, org: string): Promise<OrgOut> => ({ id: org, linked: (await s.query<{ linked: string | null }>("select emer_org as linked from orgs where id = $1", [org]))[0]?.linked ?? null });
@@ -225,6 +228,12 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       const person = await personOf(c), agents = await Promise.all(read.agents.map(async (a): Promise<AgentLine> => ({ ...a, can: canFrom(await refusedFor(c, a.agent, person)) })));
       const { rev, take, packs: on } = none();
       return { org: read.org, first: { rev, take, packs: [...on.keys()] }, agents: agents.sort((a, b) => (a.agent < b.agent ? -1 : 1)) };
+    },
+    /** 홈의 알림 한 줄: 보는 사람의 에이전트에 새 버전이 기다리나. 기다리는 에이전트의 주인만 묻는다 */
+    packsWaiting: async (c: Caller): Promise<WaitingOut> => {
+      const { org, agents } = await asOrg(c.org, async (s) => ({ org: await orgOf(s, c.org), agents: [...(await statesOf(s, c.org))].filter(([, now]) => [...now.packs.values()].some(waits)).map(([agent]) => agent) }));
+      const person = agents.length ? await personOf(c) : null;
+      return { org, ...mineWaiting(await Promise.all(agents.map((a) => ownedBy(c, a, person)))) };
     },
     /** 에이전트 하나의 받는 법·쓰는 버전·기다리는 버전과 거기서 바뀐 것. 고른 적이 없으면 처음 값 */
     agentPacks: async (c: Caller, agent: string): Promise<AgentOut> => {

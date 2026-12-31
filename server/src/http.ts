@@ -122,33 +122,35 @@ function memberIn(v: unknown): { kind: MemberKind; roles: { scope: string; role:
 /** 막힘의 HTTP: 까닭이 있으면(정책·차례가 막음) 409, 없으면(못 보는 것) 403 */
 const blockedCode = (r: { ok: boolean; reason?: string }) => (r.ok ? 200 : r.reason ? 409 : 403);
 
+/** 부르는 쪽을 찾지 못한 까닭: code는 화면이 가를 수 있는 까닭에만 있다 */
+type Denied = { error: string; code?: string };
 /**
  * 부르는 쪽 찾기: Bearer 값이 확인표 모양이면 전화망 확인표(받는 이름이 설정된 서버만), 아니면 열쇠.
  * Bearer가 없으면 로그인 세션 쿠키(사람, 걸음 5a): 확인표와 같은 길(번호 → 구성원)로 부른다.
  * 확인표·세션에는 조직이 없어 번호가 여러 조직에 이어졌으면 neuron-org 머리로 고른다. 열쇠는 조직 하나에 묶여, 머리가 다른 조직이면 막는다
  */
-async function callerOf(d: Door, check: AssertionCheck | undefined, login: Login | undefined, req: IncomingMessage): Promise<Caller | string> {
+async function callerOf(d: Door, check: AssertionCheck | undefined, login: Login | undefined, req: IncomingMessage): Promise<Caller | Denied> {
   const raw = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
   const org = req.headers["neuron-org"];
   if (!raw) {
     const number = login?.session(req.headers.cookie);
-    if (!number) return "열쇠가 없어요";
+    if (!number) return { error: "열쇠가 없어요" };
     // 쿠키는 다른 사이트의 요청에도 실린다: 읽기 아닌 부르기는 화면만 다는 머리가 있어야 한다(다른 사이트의 폼은 머리를 달지 못한다)
-    if (req.method !== "GET" && req.method !== "HEAD" && req.headers["neuron-web"] !== "1") return "로그인 세션의 쓰기에는 neuron-web 머리가 있어야 해요";
+    if (req.method !== "GET" && req.method !== "HEAD" && req.headers["neuron-web"] !== "1") return { error: "로그인 세션의 쓰기에는 neuron-web 머리가 있어야 해요" };
     const r = await d.callerOfAssertion({ number, kind: "person", scope: "write" }, typeof org === "string" ? org : undefined);
-    return r.ok ? r.caller : r.reason;
+    return r.ok ? r.caller : { error: r.reason, ...(r.code ? { code: r.code } : {}) };
   }
   if (!looksLikeAssertion(raw)) {
     // 열쇠는 조직 하나에 묶인다: 부르는 쪽이 다른 조직을 골랐으면(조직 값 neuron.org) 그 조직의 것인 양 답하지 않는다
     const c = await d.callerOfKey(raw);
-    if (!c) return "열쇠가 맞지 않아요";
-    return typeof org === "string" && org !== c.org ? "이 열쇠는 고른 조직의 열쇠가 아니에요" : c;
+    if (!c) return { error: "열쇠가 맞지 않아요" };
+    return typeof org === "string" && org !== c.org ? { error: "이 열쇠는 고른 조직의 열쇠가 아니에요" } : c;
   }
-  if (!check) return "이 서버는 전화망 확인표를 받지 않아요";
+  if (!check) return { error: "이 서버는 전화망 확인표를 받지 않아요" };
   const a = await check(raw);
-  if (!a.ok) return `확인표가 맞지 않아요: ${a.reason}`;
+  if (!a.ok) return { error: `확인표가 맞지 않아요: ${a.reason}` };
   const r = await d.callerOfAssertion(a.who, typeof org === "string" ? org : undefined, raw);
-  return r.ok ? r.caller : r.reason;
+  return r.ok ? r.caller : { error: r.reason, ...(r.code ? { code: r.code } : {}) };
 }
 
 /**
@@ -157,8 +159,8 @@ async function callerOf(d: Door, check: AssertionCheck | undefined, login: Login
  * 그래서 열쇠 단계만 1초를 넘었다(운영 2026-12-20 10:34Z·13:22Z, 열쇠 1~2초·읽기 0.1초)
  */
 export function sharedLookups() {
-  const running = new Map<string, Promise<Caller | string>>();
-  return (req: IncomingMessage, find: () => Promise<Caller | string>): Promise<Caller | string> => {
+  const running = new Map<string, Promise<Caller | Denied>>();
+  return (req: IncomingMessage, find: () => Promise<Caller | Denied>): Promise<Caller | Denied> => {
     const raw = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
     if (!raw) return find();
     const org = req.headers["neuron-org"];
@@ -354,7 +356,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       // 조직 요약은 주소의 조직(neuron 조직 id나 이은 Emer 조직 id)을 고른 조직으로 삼는다: 그 뒤 판정은 neuron-org 머리와 같다(열쇠는 제 조직만, 번호는 든 조직만)
       const sum = /^\/v1\/orgs\/([^/]+)\/summary$/.exec(url.pathname);
       // 묶음 길은 ?org=로 같은 것을 고른다: 다른 출처의 화면이 neuron 머리를 몰라도 되게
-      const asked = sum ? decodeURIComponent(sum[1]!) : PACK_PATH.test(url.pathname) ? url.searchParams.get("org") : null;
+      const asked = sum ? decodeURIComponent(sum[1]!) : PACK_PATH.test(url.pathname) ? url.searchParams.get("org") || null : null;
       if (asked !== null) {
         const target = await d.orgOfId(asked);
         const picked = req.headers["neuron-org"];
@@ -364,12 +366,12 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       const caller = await step("열쇠", () => sharedCaller(req, () => callerOf(d, check, login, req)));
       // 로그인을 단 서버는 막을 때 로그인 길을 함께 알린다: 화면은 이 칸이 있을 때만 로그인 단추를 그린다(판정은 서버).
       // 로그인 세션의 번호가 어느 조직에도 없으면 새 조직을 만드는 길도 알린다
-      if (typeof caller === "string") {
+      if ("error" in caller) {
         const number = login && !req.headers.authorization ? login.session(req.headers.cookie) : undefined;
-        const found = number && caller === NO_ORG ? { found: FOUND_PATH } : {};
+        const found = number && caller.error === NO_ORG ? { found: FOUND_PATH } : {};
         // 로그인한 번호가 여러 조직에 들었거나 고른 조직에 없으면 든 조직들을 알린다: 화면은 이 칸이 있을 때만 조직 고르기를 그린다
-        const orgs = number && caller !== NO_ORG ? await d.numberOrgs(number) : [];
-        return send(res, 401, login ? { error: caller, login: LOGIN_PATH, ...found, ...(orgs.length ? { orgs } : {}) } : { error: caller });
+        const orgs = number && caller.error !== NO_ORG ? await d.numberOrgs(number) : [];
+        return send(res, 401, login ? { ...caller, login: LOGIN_PATH, ...found, ...(orgs.length ? { orgs } : {}) } : caller);
       }
       org = caller.org;
       by = caller.number ?? caller.who ?? (caller.door !== undefined ? `door:${caller.door}` : undefined);
@@ -581,6 +583,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
         }
         return send(res, 405, { error: "없는 동작이에요" });
       }
+      if (url.pathname === "/v1/packs/waiting") return req.method === "GET" ? send(res, 200, await d.packsWaiting(caller)) : send(res, 405, { error: "없는 동작이에요" });
       if (url.pathname === "/v1/packs/items") {
         if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
         const f = packFind(url.searchParams);

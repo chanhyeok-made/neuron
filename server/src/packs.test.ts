@@ -185,6 +185,26 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     ]);
   });
 
+  it("홈의 알림: 내 에이전트에 새 버전이 기다릴 때만 참이고, 주인을 모르면 없다고 하지 않는다", async () => {
+    await rule("w.a", "1");
+    const id = await make("알림", "rule:w.a");
+    await move({ do: "take", take: "check" });
+    await move({ do: "on", packs: [id] });
+    const clear = async () => { const p = (await d.agentPacks(me(), A)).packs.filter((u) => u.waiting); if (p.length) await move({ do: "update", seen: Object.fromEntries(p.map((u) => [u.id, u.latest])) }); };
+    await clear();
+    const waiting = async (c = me(), x = d) => { const { org: _, ...r } = await x.packsWaiting(c); return r; };
+    // 남의 에이전트(B)에는 앞 시험이 남긴 새 버전이 기다린다: 내 것이 아니라 거짓
+    expect((await d.agentPacks(me(), B)).waiting).toBeGreaterThan(0);
+    expect(await waiting()).toEqual({ waiting: false, code: null, why: null });
+    await rule("w.a", "2");
+    expect(await waiting()).toEqual({ waiting: true, code: null, why: null });
+    expect(await waiting({ org, who: "writer" })).toEqual({ waiting: false, code: null, why: null });
+    expect(await waiting(me(), door(app))).toEqual({ waiting: null, code: "owner_unknown", why: "이 에이전트의 주인을 아직 확인할 수 없어요" });
+    expect(await waiting(me(), door(app, { ownsAgent: async () => ({ ok: false, code: "not_member", reason: "구성원이 아님" }) }))).toEqual({ waiting: false, code: null, why: null });
+    // 하나를 몰라도 내 것이 기다리면 참이다
+    expect(await waiting(me(), door(app, { ownsAgent: async (_c, a) => (a === A ? { ok: true, owned: true } : { ok: false, code: "owner_unknown", reason: "모름" }) }))).toMatchObject({ waiting: true });
+  });
+
   it("담을 항목 찾기: 담을 수 있는 것만, 말과 종류로 거르고, 끝까지 이어 읽는다", async () => {
     for (let i = 0; i < 53; i++) await rule(`f.${String(i).padStart(2, "0")}`, i === 7 ? "찾을 100% Word" : "찾기 줄");
     await d.putItem({ org }, { id: "principle:f.p", kind: "principle", line: "찾기 원칙", body: {} });
@@ -235,6 +255,21 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     const r = await get("?org=emer-1");
     expect([r.status, ((await r.json()) as { org: unknown }).org]).toEqual([200, { id: org, linked: "emer-1" }]);
     expect((await get("?org=org-elsewhere")).status).toBe(401);
+    // 빈 값은 비운 것과 같다
+    expect((await get("?org=")).status).toBe(200);
+    expect(await (await fetch(`${base}/v1/packs/waiting?org=emer-1`, { headers: { authorization: `Bearer ${key}` } })).json()).toEqual({ org: { id: org, linked: "emer-1" }, waiting: false, code: null, why: null });
+  });
+
+  it("HTTP: 확인표가 든 조직인데 neuron에 잇지 않았을 때만 401에 no_neuron_org를 싣는다", async () => {
+    const s = httpServer(d, async () => ({ ok: true, who: { number: "00000000000000dd", kind: "person", scope: "read", orgs: [{ id: "emer-new", role: "member", members_rev: 1 }] } }));
+    await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+    try {
+      const get = async (q: string) => { const r = await fetch(`http://127.0.0.1:${(s.address() as AddressInfo).port}/v1/packs?org=${q}`, { headers: { authorization: "Bearer a.b.c" } }); return [r.status, ((await r.json()) as { code?: string }).code]; };
+      expect(await get("emer-new")).toEqual([401, "no_neuron_org"]);
+      // 들지 않은 조직은 이어졌든(emer-1) 아니든 같은 답이다
+      expect(await get("emer-1")).toEqual([401, undefined]);
+      expect(await get("emer-nowhere")).toEqual([401, undefined]);
+    } finally { s.close(); }
   });
 
   it("HTTP: 다른 출처의 화면이 표를 실어 부를 수 있고, 로그인 쿠키로 쓰는 머리는 열지 않는다", async () => {

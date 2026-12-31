@@ -6,8 +6,9 @@
 
 ## 조직과 출처
 
-- 이 글의 모든 길은 `?org=<조직>`으로 조직을 골라요. neuron 조직 id나, 이은 계정 층 조직 id예요. 비우면 든 조직 하나이고, 여러 조직에 든 번호가 고르지 않으면 401이에요.
-- 한 답에는 한 조직의 것만 있어요. 목록 둘(`/v1/packs`, `/v1/agents/packs`)은 어느 조직인지를 `org: { id, linked }`로 적어요(`linked`는 이은 계정 층 조직 id, 잇지 않았으면 null).
+- 이 글의 모든 길은 `?org=<조직>`으로 조직을 골라요. neuron 조직 id나, 이은 계정 층 조직 id예요. 비우면(빈 값도 같아요) 든 조직 하나이고, 여러 조직에 든 번호가 고르지 않으면 401이에요.
+- 고른 조직으로 들어올 수 없으면 401 `{ error }`예요. 확인표의 `orgs`에 든 조직인데 neuron이 그 조직과 이어지지 않았으면 `code: "no_neuron_org"`가 함께 와요. 확인표에 없는 조직은 이어졌는지를 가르지 않아요(`code` 없음). 이 401은 로그인이 풀렸다는 뜻이 아닐 수 있어요.
+- 한 답에는 한 조직의 것만 있어요. 목록 둘(`/v1/packs`, `/v1/agents/packs`)과 알림(`/v1/packs/waiting`)은 어느 조직인지를 `org: { id, linked }`로 적어요(`linked`는 이은 계정 층 조직 id, 잇지 않았으면 null).
 - 다른 출처의 화면도 `Authorization: Bearer <전화망 확인표>`로 불러요. 쿠키는 다른 출처에서 쓰지 못해요. 읽기는 `read` 표로 되고 바꾸기는 쓰기 표가 있어야 해요.
 
 ## 묶음
@@ -31,9 +32,11 @@
 | 길 | 답 |
 |---|---|
 | `GET /v1/agents/packs` | `{ org, first: { rev, take, packs }, agents: [{ agent, rev, take, waiting, can, packs: [{ id, line, used, latest, waiting, skipped, back, counts }] }] }` |
+| `GET /v1/packs/waiting` | `{ org, waiting, code, why }`. 홈의 알림 한 줄 |
 | `GET /v1/agents/<번호>/packs` | 위 에이전트 하나. 묶음마다 `counts` 대신 `changes` |
 | `POST /v1/agents/<번호>/packs` | `{ ok, now }`. `now`는 바뀐 뒤의 `GET /v1/agents/<번호>/packs`와 같은 모양 |
 
+- 알림의 `waiting`은 **보는 사람이 주인인 에이전트** 가운데 새 버전이 기다리는 것이 있나예요(참·거짓). 주인인지 확인하지 못해 답할 수 없으면 `null`이고 `code`·`why`에 까닭이 와요: 「없음」으로 그리지 않아요. 사람이 아니면 늘 거짓이에요.
 - `packs`에는 **켠 묶음만** 있어요. 끈 묶음은 `GET /v1/packs`와 견줘 그려요.
 - `agents`에는 고른 적이 있는 에이전트만 있어요. 없는 에이전트의 값은 `first`예요(지금은 자동으로 받기, 켠 묶음 없음). 하나를 읽으면 그 값이 그대로 와요.
 - **neuron은 그 에이전트에 neuron이 붙었는지 몰라요.** 붙지 않은 에이전트도 200에 처음 값이 와요. 붙었나는 붙이는 쪽이 제 상태로 판단해요.
@@ -71,7 +74,8 @@
 |---|---|
 | `not_owner` | 이 에이전트의 주인이 아님 |
 | `not_member` | 이 조직의 에이전트가 아님 |
-| `org_not_linked` | neuron이 이 조직의 주인 정보를 읽도록 아직 이어지지 않음 |
+| `no_neuron_org` | 401에만: 이 조직에 이어진 neuron 조직이 없음 |
+| `org_not_linked` | neuron 조직은 있지만, neuron이 이 조직의 주인 정보를 읽도록 아직 이어지지 않음 |
 | `owner_unknown` | 주인인지 지금 확인할 수 없음 |
 | `cannot_make`, `cannot_edit` | 묶음을 만들거나 고칠 수 없는 사람 |
 | `agent_changed`, `pack_changed`, `used_changed`, `newer_version`, `already_latest`, `not_taken` | 그새 바뀜(`stale`) |
@@ -81,10 +85,10 @@
 
 ## 아직 없는 것
 
-- 고른 버전의 글을 세션에 싣기
+- 고른 버전의 글을 세션에 싣기와, 묶음마다 「늘 읽기」·「필요할 때 찾기」 고르기(지금은 받음·안 받음 둘)
 - 운영에서 주인 확인: 이어질 때까지 에이전트의 묶음 바꾸기는 모두 `owner_unknown`으로 막혀요
 - 에이전트가 주인에게 "이 묶음을 받고 싶다"고 청하는 길
-- 새 에이전트에 켜진 채 시작하는 기본 묶음, 태그로 고르기, 새 버전이 기다리는지만 알려 주는 짧은 길(홈 알림), 읽는 양, 화면 주소 칸
+- 새 에이전트에 켜진 채 시작하는 기본 묶음, 태그로 고르기, 읽는 양, 화면 주소 칸
 
 ## 구현
 

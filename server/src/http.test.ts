@@ -64,7 +64,7 @@ describe("부르는 쪽 찾기 나눠 받기", () => {
   it("같은 Bearer·조직으로 동시에 온 찾기는 한 번만 돌고, 끝난 뒤나 다른 조직·쿠키는 따로 돈다", async () => {
     const shared = sharedLookups();
     let runs = 0;
-    const find = async () => { runs++; await new Promise((ok) => setTimeout(ok, 5)); return "c"; };
+    const find = async () => { runs++; await new Promise((ok) => setTimeout(ok, 5)); return { error: "c" }; };
     await Promise.all([shared(req("Bearer t"), find), shared(req("Bearer t"), find), shared(req("Bearer t"), find)]);
     expect(runs).toBe(1);
     await Promise.all([shared(req("Bearer t"), find), shared(req("Bearer t", "org-b"), find), shared(req(undefined), find), shared(req(undefined), find)]);
