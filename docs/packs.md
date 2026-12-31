@@ -15,38 +15,52 @@
 
 | 길 | 답 |
 |---|---|
-| `GET /v1/packs` | `{ org, can: { make, code, why }, packs: [{ id, line, by, byNumber, version, updatedAt, counts: { principle, guide, memory }, agents, first, canEdit }] }` |
+| `GET /v1/packs` | `{ org, can: { make, code, why }, packs: [{ id, line, by, byNumber, version, updatedAt, counts: { principle, guide, memory }, agents, first, tags: [이름], tagsRev, full, canEdit }] }` |
 | `GET /v1/packs/items?q=&sort=&tag=&untagged=&after=` | 담을 수 있는 항목만 id 차례로 50개씩 `{ items: [{ id, sort, line, tags: [이름] }], next }`. `next`를 `after`에 넣어 이어 읽어요(끝이면 null) |
 | `GET /v1/packs/tags?sort=` | 담을 수 있는 항목의 태그 `{ tags: [{ name, axis, parent, means, count }], none }` |
-| `POST /v1/packs` `{ line, items: [id] }` | 201 `{ ok, id, version: 1 }` |
-| `GET /v1/packs/<id>` | 목록의 한 줄에 `items: [{ id, sort, line }]`, `versions: [{ version, by, byNumber, at }]`(새것부터) |
-| `PUT /v1/packs/<id>` `{ base, line?, items? }` | `{ ok, id, version }`. `base`는 읽은 버전, `items`는 새 목록 전체 |
+| `POST /v1/packs` `{ line, items: [id], tags?: [이름] }` | 201 `{ ok, id, version: 1 }` |
+| `GET /v1/packs/<id>` | 목록의 한 줄에 `items: [{ id, sort, line }]`, `versions: [{ version, by, byNumber, at, tagged }]`(새것부터) |
+| `PUT /v1/packs/<id>` `{ base, line?, items?, tags?, tagsBase? }` | `{ ok, id, version }`. `base`는 읽은 버전, `items`와 `tags`는 새 목록 전체. `tags`를 보낼 때는 `tagsBase`(읽은 `tagsRev`)를 꼭 같이 보내요 |
 | `GET /v1/packs/<id>/<버전>?from=<버전>` | `{ id, line, version, at, items: [{ id, kind, sort, line, body }], from, changes }`. `from`을 비우면 바로 앞 버전과 견줘요 |
 | `DELETE /v1/packs/<id>` | `{ ok, id }`. 묶음을 치워요. 받는 에이전트가 있거나 기본 묶음이면 409 `pack_in_use` |
 
 - `sort`는 지식의 종류 셋(`principle` 원칙, `guide` 지침, `memory` 기억), `kind`는 항목 본래의 종류예요.
 - 태그는 원칙·지침·기억의 「적용 조건」 칸이고, 낱말은 조직의 분류 표가 정해요. 이 길로 태그를 달거나 고치지는 않아요.
 - `tag`는 여러 번 적을 수 있고(10개까지) 모두 맞는 것만 와요. 같은 말로 찾아도 되고, 위 낱말로 찾으면 아래 낱말을 단 것도 와요. `untagged=1`은 태그가 없는 것만이고 `tag`와 같이 쓰지 못해요(400). 없는 태그로 찾으면 빈 목록이에요.
-- 태그 목록의 `axis`는 `area`(영역), `concern`(관심), null(분류 표에 없는 태그)이에요. `parent`는 위 낱말의 이름, `means`는 뜻이고 없으면 null이에요. `count`는 그 태그 하나로 찾으면 나오는 수라 아래 낱말 몫도 들어 있어요(더해도 전체 수가 아니에요). 분류 표의 낱말은 0개여도 와요. `none`은 태그가 없는 항목 수예요.
+- 태그 목록의 `axis`는 `area`(영역), `concern`(관심), null이에요. null은 분류 표에 없는 태그이거나, 표에 있지만 축이 적히지 않은 태그예요. `parent`는 위 낱말의 이름, `means`는 뜻이고 없으면 null이에요. `count`는 그 태그 하나로 찾으면 나오는 수라 아래 낱말 몫도 들어 있어요(더해도 전체 수가 아니에요). 분류 표의 낱말은 0개여도 와요. `none`은 태그가 없는 항목 수예요.
 - `items[].body`는 늘 객체이고 본문이 든 칸은 `sort`로 갈라요: `memory`는 `body.body`, `principle`과 `guide`는 `body.text`예요. 그 칸이 없거나 비었거나 글이 아니면 본문이 없는 항목이에요(기억은 `line`이 사실 전부인 때가 많아요). `body`의 다른 칸은 neuron 안쪽 것이라 기대지 않아요.
 - `changes`는 `{ added, changed, removed }`이고 저마다 `[{ id, sort, line }]`이에요.
-- 버전은 든 글이나 담은 목록이 바뀔 때마다 하나씩 저절로 올라요. 이름만 바꾸면 오르지 않아요.
+- 버전은 든 글이나 담은 목록이 바뀔 때마다 하나씩 저절로 올라요. 이름이나 저절로 담는 태그만 바꾸면 오르지 않아요.
 - 만들기는 조직의 글을 고칠 수 있는 구성원, 고치기와 치우기는 만든 이와 조직 주인·관리자가 해요(`canEdit`). **기본 묶음에 든 묶음은 조직 주인(사람)만** 고쳐요: 고른 적이 없는 모든 에이전트에게 가는 글이라서예요(막히면 `not_org_owner`). 묶음에 담긴 글 자체를 고치는 권한은 이 길이 정하지 않아요.
 - 치운 묶음은 목록에도, 하나나 버전을 읽는 길에도 없는 묶음과 같아요(읽기 403, 고치기와 켜기는 409 `no_pack`). 되살리는 길은 없어요. 기록은 neuron에 남아요.
 - `agents`는 고른 적이 있는 에이전트 가운데 이 묶음을 받는 수이고, `first`는 기본 묶음인가예요(참·거짓).
 - 기본 묶음은 기본에서 뺀 뒤에 치워요. 받는 에이전트가 있어도 치우지 못해요: 그 에이전트가 받는 글은 주인만 바꿔요. 주인이 모두 끈 뒤에 치워요.
 
+### 저절로 담는 태그
+
+- 묶음의 `tags`에 태그를 걸면(10개까지), 그 가운데 **하나라도 새로 붙은** 글이 그 묶음의 새 버전에 들어와요. 새로 쓴 글도, 있던 글에 태그를 단 것도, 안 쓰던 글을 다시 쓰는 것도 들어요. 비어 있으면 손으로 고른 것만 있는 묶음이에요.
+- 같은 말과 아래 낱말을 단 글도 들어와요. `tag=`로 찾는 것과 같은 판정이에요. 다만 찾기의 `tag`는 모두 맞아야 하고, 여기는 하나만 맞으면 돼요.
+- **태그를 걸 때 이미 그 태그가 있던 글은 들어오지 않아요.** 함께 담으려면 `GET /v1/packs/items?tag=`로 찾아 `items`에 넣어요. 분류 표의 낱말만 바뀌어도 들어오지 않아요.
+- 들어온 뒤에는 손으로 고른 글과 같아요. 태그를 잃어도 남고, `items`에서 빼면 태그를 떼었다 다시 달기 전까지 들어오지 않아요. 묶음의 `tags`를 비워도 든 글은 그대로예요.
+- `PUT`에 `tags`가 없으면 걸어 둔 태그는 그대로 남아요. 지우기는 빈 목록(`tags: []`)이에요.
+- 태그만 바꾸면 버전이 오르지 않아서 `tagsRev`가 따로 있어요. 그새 다른 이가 태그를 고쳤으면 409 `pack_changed`(`stale: true`)이고, 아무것도 바뀌지 않아요.
+- `versions[].tagged`는 태그가 붙어 들어온 글로 선 버전인가예요(참·거짓). 그때 `by`·`byNumber`는 묶음을 고친 이가 아니라 태그를 단 글을 쓴 이예요.
+- **받는 법이 `auto`(처음 값)인 에이전트는 이렇게 선 버전도 확인 없이 다음 세션부터 받아요.** 그래서 태그를 걸면, 묶음을 고칠 수 없는 이라도 그 태그를 단 글을 써서 이 묶음을 켠 에이전트에게 새 글을 보낼 수 있어요. 화면은 태그를 걸기 전에 이것을 알려요(켠 에이전트 수는 `agents`). `check`인 에이전트는 주인이 업데이트해야 받아요.
+- 500개가 차면 `full`이 참이고 그 뒤에 태그가 붙은 글은 들어오지 않아요. 화면은 이것을 알려요. 자리를 만든 뒤 빠진 글은 찾아서 담아요.
+- **기본 묶음에는 걸 수 없어요**(409 `first_no_tags`). 태그를 건 묶음을 기본 묶음에 넣는 것도 막아요: 글을 쓰는 누구나 모든 에이전트에게 새 글을 보내게 되기 때문이에요.
+
 ## 에이전트마다 받는 법
 
 | 길 | 답 |
 |---|---|
-| `GET /v1/agents/packs` | `{ org, first: { rev, take, packs: [묶음 id], can }, agents: [{ agent, rev, take, waiting, can, packs: [{ id, line, read, used, latest, waiting, skipped, back, counts }] }] }` |
+| `GET /v1/agents/packs` | `{ org, first: { rev, take, packs: [묶음 id], can }, agents: [{ agent, rev, take, waiting, can, packs: [{ id, line, tags, read, used, latest, waiting, skipped, back, counts }] }] }` |
 | `PUT /v1/agents/packs` `{ base, packs: [묶음 id] }` | `{ ok, first }`. 기본 묶음 고치기. `base`는 읽은 `first.rev`, `packs`는 새 목록 전체(비우면 기본 묶음 없음) |
 | `GET /v1/packs/waiting` | `{ org, waiting, code, why }`. 홈의 알림 한 줄 |
 | `GET /v1/agents/<번호>/packs` | 위 에이전트 하나. 묶음마다 `counts` 대신 `changes`이고, `follows`(기본 묶음을 따르는 중인가, 참·거짓)와 읽는 양(`reading: { size, max }`, 묶음마다 `size`·`over`)이 더 있어요 |
 | `POST /v1/agents/<번호>/packs` | `{ ok, now }`. `now`는 바뀐 뒤의 `GET /v1/agents/<번호>/packs`와 같은 모양 |
 
 - 알림의 `waiting`은 **보는 사람이 주인인 에이전트** 가운데 새 버전이 기다리는 것이 있나예요(참·거짓). 주인인지 확인하지 못해 답할 수 없으면 `null`이고 `code`·`why`에 까닭이 와요: 「없음」으로 그리지 않아요. 사람이 아니면 늘 거짓이에요.
+- 묶음의 `tags`는 `GET /v1/packs`의 것과 같아요. 비어 있지 않으면 새 글이 저절로 담기는 묶음이에요: 받는 법이 `auto`면 그 글도 확인 없이 받으니, 화면은 켜는 이에게 이것을 알려요.
 - `packs`에는 **켠 묶음만** 있어요. 끈 묶음은 `GET /v1/packs`와 견줘 그려요.
 - `agents`에는 고른 적이 있는 에이전트만 있어요. 없는 에이전트의 값은 `first`예요(자동으로 받기, 켠 묶음은 기본 묶음). 하나를 읽으면 기본 묶음이 켠 묶음으로 와요.
 - **neuron은 그 에이전트에 neuron이 붙었는지 몰라요.** 붙지 않은 에이전트도 200에 처음 값이 와요. 붙었나는 붙이는 쪽이 제 상태로 판단해요.
@@ -131,6 +145,7 @@
 | `agent_changed`, `first_changed`, `pack_changed`, `used_changed`, `newer_version`, `already_latest`, `not_taken` | 그새 바뀜(`stale`) |
 | `no_pack` | 없는 묶음(치운 묶음도) |
 | `pack_in_use` | 받는 에이전트가 있거나 기본 묶음이라 치울 수 없음 |
+| `first_no_tags` | 기본 묶음에 저절로 담는 태그를 걸거나, 태그를 건 묶음을 기본 묶음에 넣으려 함 |
 | `no_back` | 되돌릴 앞 버전이 없음 |
 | `items_missing`, `items_conversation`, `items_kind`, `items_dropped`, `items_no_record` | 담을 수 없는 항목: 없음, 대화 기억, 지식이 아님, 안 쓰는 글, 바뀐 기록이 없음 |
 
@@ -139,9 +154,9 @@
 - 확인표 없는 로그인(neuron 웹의 쿠키)의 주인 확인: 읽는 서비스 번호가 있어야 해요
 - 에이전트가 주인에게 "이 묶음을 받고 싶다"고 청하는 길
 - 켜기 전 묶음의 읽는 양, 목록의 읽는 양
-- 태그를 묶음에 걸어 새 글이 저절로 들어오게 하기, 화면 주소 칸
+- 화면 주소 칸
 
 ## 구현
 
-- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 태그: `server/src/pack-tags.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`, 치운 때: `024_pack_remove.sql`, 읽는 법: `025_pack_read.sql`, 기본 묶음: `026_pack_firsts.sql`.
+- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 태그: `server/src/pack-tags.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`, 치운 때: `024_pack_remove.sql`, 읽는 법: `025_pack_read.sql`, 기본 묶음: `026_pack_firsts.sql`, 저절로 담는 태그: `027_pack_tags.sql`(담기는 항목 쓰기 거래의 끝에서 `packs.ts`의 `takeTagged`).
 - 세션에 싣기: `src/setup/use-cases/agent-packs.ts`(받기), `src/setup/domain/pack-section.ts`(그리기, 순수), `src/contracts/pack-load.ts`(크기와 상한, 서버와 같이 써요), `src/setup/compose.ts`(마지막 절로 잇기).

@@ -310,6 +310,84 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect(await d.itemTags(me(), "principle")).toMatchObject({ none: 1, tags: [{ name: "성능", count: 1 }, { count: 1 }, { count: 1 }, { count: 0 }] });
   });
 
+  it("저절로 담는 태그: 태그가 새로 붙은 글만 새 버전에 들어오고, 뺀 글은 다시 들어오지 않는다", async () => {
+    const tag = (id: string, when: string, line = id, more: Record<string, unknown> = {}) => rule(id, line, { attrs: { "적용 조건": when, ...more } });
+    await tag("k.old", "성능");
+    await tag("k.hand", "");
+    const made = await d.makePack(me(), { line: "저절로", items: ["rule:k.hand"], tags: ["느림", "서버 앱"] });
+    if (!made.ok) throw new Error(made.reason);
+    const id = made.id, now = async () => { const p = (await d.pack(me(), id))!; return [p.version, ...p.items.map((i) => i.id.slice(7))]; };
+    // 새 글, 같은 말의 아래 낱말, 전부터 있던 글에 붙은 태그
+    await tag("k.new", "렌더링");
+    expect(await now()).toEqual([2, "hand", "new"]);
+    await tag("k.none", "캘린더");
+    await tag("k.none", "캘린더, 서버 앱");
+    expect(await now()).toEqual([3, "hand", "new", "none"]);
+    // 전부터 태그가 있던 글은 고쳐도 들어오지 않는다
+    await tag("k.old", "성능", "고침");
+    expect(await now()).toEqual([3, "hand", "new", "none"]);
+    // 든 글이 태그를 잃어도 남고, 손으로 뺀 글은 고쳐도 다시 들어오지 않는다
+    await tag("k.none", "캘린더");
+    expect(await now()).toEqual([4, "hand", "new", "none"]);
+    expect(await d.editPack(me(), id, { base: 4, items: ["rule:k.hand", "rule:k.none"] })).toMatchObject({ ok: true, version: 5 });
+    await tag("k.new", "렌더링", "또 고침");
+    expect(await now()).toEqual([5, "hand", "none"]);
+    // 안 쓰는 글은 들어오지 않고, 다시 쓰면 들어온다
+    await tag("k.gone", "성능", "k.gone", { 상태: "안 씀" });
+    expect(await now()).toEqual([5, "hand", "none"]);
+    await tag("k.gone", "성능");
+    expect(await now()).toEqual([6, "gone", "hand", "none"]);
+    // 켠 에이전트의 답에도 건 태그가 온다. tags 없이 제목만 고치면 남는다
+    expect(await d.editPack(me(), id, { base: 6, line: "저절로" })).toMatchObject({ ok: true });
+    expect((await move({ do: "on", packs: [id] })).packs.find((p) => p.id === id)?.tags).toEqual(["느림", "서버 앱"]);
+    await move({ do: "off", packs: [id] });
+    // 태그를 떼면 더 들어오지 않고 든 글은 그대로다. 버전도 오르지 않는다
+    expect(await d.editPack(me(), id, { base: 6, tags: [], tagsBase: 0 })).toEqual({ ok: true, id, version: 6 });
+    expect((await d.pack(me(), id))?.versions.map((v) => v.tagged)).toEqual([true, false, false, true, true, false]);
+    // 그새 다른 이가 태그를 고쳤으면 버전이 같아도 막고 그대로 둔다
+    expect(await d.editPack(me(), id, { base: 6, line: "덮기", tags: ["성능"], tagsBase: 0 })).toMatchObject({ ok: false, code: "pack_changed", stale: true });
+    expect(await d.pack(me(), id)).toMatchObject({ line: "저절로", tags: [], tagsRev: 1 });
+    await tag("k.late", "성능");
+    expect(await now()).toEqual([6, "gone", "hand", "none"]);
+  });
+
+  it("저절로 담는 태그: 대화 기억은 담지 않고, 원천 요청 길로 쓴 글도 담는다", async () => {
+    await rule("m.a", "1");
+    const made = await d.makePack(me(), { line: "길", items: ["rule:m.a"], tags: ["캘린더"] });
+    if (!made.ok) throw new Error(made.reason);
+    const book = `number:${OWNER}.peer.${OTHER}`;
+    await d.putItem({ org }, { id: book, kind: "memory-book", line: "대화 책", scope: book });
+    await d.putItem({ org }, { id: `${book}:f-1`, kind: "memory", line: "대화 기억", scope: book, body: { values: { "적용 조건": "캘린더" } } });
+    expect((await d.pack(me(), made.id))?.version).toBe(1);
+    await d.putItem({ org }, { id: "m-book", kind: "memory-book", line: "책" });
+    await d.putItem({ org }, { id: "m-mem", kind: "memory", line: "기억", scope: "m-book", body: { values: { "적용 조건": "캘린더" } } });
+    expect(await d.pack(me(), made.id)).toMatchObject({ version: 2, tags: ["캘린더"], full: false, items: [{ id: "m-mem" }, { id: "rule:m.a" }] });
+  });
+
+  it("저절로 담는 태그: 수가 차면 찬 데까지만 담고 찼다고 알린다", async () => {
+    await inOrg(`insert into items(org_id, id, kind, line, body) select $1, 'rule:n.' || lpad(n::text, 3, '0'), 'rule', 'n', '{}' from generate_series(1, 499) n`, [org]);
+    await inOrg(`insert into item_changes(org_id, item_id, after) select $1, id, jsonb_build_object('id', id, 'kind', kind, 'line', line, 'body', body, 'scope', null, 'rev', 1) from items where org_id = $1 and starts_with(id, 'rule:n.')`, [org]);
+    const made = await d.makePack(me(), { line: "가득", items: Array.from({ length: 499 }, (_, i) => `rule:n.${String(i + 1).padStart(3, "0")}`), tags: ["찰 태그"] });
+    if (!made.ok) throw new Error(made.reason);
+    const state = async () => { const p = (await d.pack(me(), made.id))!; return [p.version, p.items.length, p.full]; };
+    expect(await state()).toEqual([1, 499, false]);
+    for (const id of ["n.x1", "n.x2"]) await rule(id, id, { attrs: { "적용 조건": "찰 태그" } });
+    expect(await state()).toEqual([2, 500, true]);
+  });
+
+  it("기본 묶음에는 저절로 담는 태그를 걸지 못하고, 태그를 건 묶음은 기본 묶음이 되지 못한다", async () => {
+    await rule("q.a", "1");
+    const id = await make("기본 태그", "rule:q.a"), no = { ok: false, blocked: true, code: "first_no_tags", reason: `기본 묶음에는 저절로 담는 태그를 걸지 않아요: ${id}` };
+    const first = async (packs: string[]) => d.setFirst(me(), { base: (await d.agentsPacks(me())).first.rev, packs });
+    const had = (await d.agentsPacks(me())).first.packs;
+    expect(await d.editPack(me(), id, { base: 1, tags: ["성능"], tagsBase: 0 })).toMatchObject({ ok: true });
+    expect(await first([id])).toEqual(no);
+    await d.editPack(me(), id, { base: 1, tags: [], tagsBase: 1 });
+    expect(await first([id])).toMatchObject({ ok: true });
+    expect(await d.editPack(me(), id, { base: 1, tags: ["성능"], tagsBase: 2 })).toEqual(no);
+    expect(await first(had)).toMatchObject({ ok: true });
+  });
+
   it("다른 조직에는 보이지 않고, 앱 역할은 버전과 고름을 고치지 못한다", async () => {
     const id = (await d.packs(me())).packs[0]!.id;
     await d.createOrg(`org-other-${engine.name}`);
@@ -332,6 +410,8 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect((await call("GET", `/v1/packs/${id}/1`)).body).toMatchObject({ version: 1, from: null });
     expect((await call("GET", `/v1/packs/${id}/2`)).status).toBe(403);
     expect((await call("PUT", `/v1/packs/${id}`, { line: "x" })).status).toBe(400);
+    expect((await call("PUT", `/v1/packs/${id}`, { base: 1, tags: ["성능"] })).status).toBe(400);
+    expect((await call("PUT", `/v1/packs/${id}`, { base: 1, tags: ["성능"], tagsBase: 0 })).status).toBe(200);
     expect((await call("POST", `/v1/agents/${A}/packs`, { do: "update", seen: {} })).status).toBe(400);
     expect((await call("POST", `/v1/agents/${A}/packs`, { do: "on", packs: [id] })).status).toBe(400);
     expect((await call("POST", `/v1/agents/${A}/packs`, { do: "on", base: 0, packs: [id] })).status).toBe(409);

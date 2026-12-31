@@ -122,7 +122,7 @@ export type AgentMove = { do: "on"; base: number; packs: string[]; read?: Read }
 /** 막은 까닭: code는 화면이 제 말로 옮길 고정 이름, reason은 사람이 읽는 글. stale이면 다시 읽으면 된다 */
 export type RefusalCode =
   | "not_owner" | "not_member" | "org_not_linked" | "owner_unknown" | "cannot_make" | "cannot_edit" | "not_org_owner"
-  | "no_pack" | "pack_in_use" | "not_taken" | "agent_changed" | "first_changed" | "pack_changed" | "used_changed" | "newer_version" | "already_latest" | "no_back"
+  | "no_pack" | "pack_in_use" | "first_no_tags" | "not_taken" | "agent_changed" | "first_changed" | "pack_changed" | "used_changed" | "newer_version" | "already_latest" | "no_back"
   | "items_missing" | "items_conversation" | "items_kind" | "items_dropped" | "items_no_record";
 export type Refusal = { code: RefusalCode; reason: string; stale?: true };
 /** 이 요청을 지금 받을 수 있나. 여러 묶음이면 모두 되거나 하나도 안 된다. 본 버전이 지금과 다르면 stale(다시 읽으라) */
@@ -177,31 +177,44 @@ export const editRefusal = (c: PackCaller, by: string | null, first: boolean): R
 /** 기본 묶음 고치기: 고른 적 없는 모든 에이전트가 받는 글이 바뀌므로 조직 주인(사람)만 한다 */
 export const firstRefusal = (c: PackCaller): Refusal | null =>
   !c.scoped && c.person && c.role === "owner" ? null : { code: "not_org_owner", reason: "기본 묶음은 조직 주인만 바꿔요" };
+/** 기본 묶음에는 저절로 담는 태그를 걸지 못한다: 글을 쓰는 누구나 모든 에이전트에게 새 글을 보내게 된다(모두에게 가는 것은 조직 주인이 하나씩 고른다) */
+export const firstTagRefusal = (pack: string, first: boolean, tags: readonly string[]): Refusal | null =>
+  first && tags.length ? { code: "first_no_tags", reason: `기본 묶음에는 저절로 담는 태그를 걸지 않아요: ${pack}` } : null;
 /** 묶음 치우기: 고칠 수 있는 이가 하고, 기본 묶음(first)이거나 받는 에이전트(taking)가 하나라도 있으면 막는다 */
 export const removeRefusal = (c: PackCaller, by: string | null, taking: number, first: boolean): Refusal | null =>
   editRefusal(c, by, false) ?? (first ? { code: "pack_in_use", reason: "새 에이전트가 켠 채 시작하는 기본 묶음이에요" } : taking > 0 ? { code: "pack_in_use", reason: `이 묶음을 받는 에이전트가 ${taking}개 있어요` } : null);
 
 const LINE = /^[^\n\r]{1,100}$/;
-export type PackIn = { line: string; items: string[] };
-/** 고치기: base는 읽은 버전(그새 바뀌었으면 막는다). 바꾸는 칸만 온다 */
-export type PackEdit = { base: number; line?: string; items?: string[] };
+/** tags는 저절로 담는 태그: 이 가운데 하나라도 새로 붙은 글이 들어온다 */
+export type PackIn = { line: string; items: string[]; tags?: string[] };
+/** 고치기: base는 읽은 버전, tagsBase는 읽은 tagsRev(그새 바뀌었으면 막는다). 바꾸는 칸만 온다. 태그는 버전을 올리지 않아 제 차례를 따로 견준다 */
+export type PackEdit = { base: number; line?: string; items?: string[]; tags?: string[]; tagsBase?: number };
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const lineIn = (v: unknown): string | null => (typeof v === "string" && LINE.test(v.trim()) ? v.trim() : null);
 const idsIn = (v: unknown): string[] | null =>
   Array.isArray(v) && v.length > 0 && v.length <= PACK_MAX_ITEMS && v.every((i) => typeof i === "string" && ID.test(i)) ? [...new Set(v as string[])].sort() : null;
 const NO_LINE = "line은 한 줄 100자까지의 이름이에요", NO_ITEMS = `items는 항목 id 1~${PACK_MAX_ITEMS}개예요`;
+/** 한 묶음에 거는 태그 수의 위 */
+export const PACK_MAX_TAGS = 10;
+const NO_TAGS = `tags는 100자까지의 태그 이름 ${PACK_MAX_TAGS}개까지예요(없으면 빈 목록)`;
+const tagsIn = (v: unknown): string[] | null => {
+  if (!Array.isArray(v) || !v.every((t): t is string => typeof t === "string" && LINE.test(t.trim()))) return null;
+  const tags = [...new Set(v.map((t) => t.trim()))];
+  return tags.length <= PACK_MAX_TAGS ? tags : null;
+};
 const isVersion = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0 && (v as number) < 2 ** 31;
 
 export function packIn(v: unknown): PackIn | string {
-  const o = obj(v), line = lineIn(o?.line), items = idsIn(o?.items);
-  return line === null ? NO_LINE : items === null ? NO_ITEMS : { line, items };
+  const o = obj(v), line = lineIn(o?.line), items = idsIn(o?.items), tags = o?.tags === undefined ? undefined : tagsIn(o.tags);
+  return line === null ? NO_LINE : items === null ? NO_ITEMS : tags === null ? NO_TAGS : { line, items, ...(tags ? { tags } : {}) };
 }
 export function packEdit(v: unknown): PackEdit | string {
   const o = obj(v);
   if (!isVersion(o?.base)) return "base는 읽은 버전이에요";
-  if (o!.line === undefined && o!.items === undefined) return "바꿀 칸(line·items)을 줘요";
-  const line = o!.line === undefined ? undefined : lineIn(o!.line), items = o!.items === undefined ? undefined : idsIn(o!.items);
-  return line === null ? NO_LINE : items === null ? NO_ITEMS : { base: o!.base as number, ...(line !== undefined ? { line } : {}), ...(items ? { items } : {}) };
+  if (o!.line === undefined && o!.items === undefined && o!.tags === undefined) return "바꿀 칸(line·items·tags)을 줘요";
+  const line = o!.line === undefined ? undefined : lineIn(o!.line), items = o!.items === undefined ? undefined : idsIn(o!.items), tags = o!.tags === undefined ? undefined : tagsIn(o!.tags);
+  if (tags && !(Number.isSafeInteger(o!.tagsBase) && (o!.tagsBase as number) >= 0)) return "tags를 바꿀 때는 tagsBase(읽은 tagsRev)를 줘요";
+  return line === null ? NO_LINE : items === null ? NO_ITEMS : tags === null ? NO_TAGS : { base: o!.base as number, ...(line !== undefined ? { line } : {}), ...(items ? { items } : {}), ...(tags ? { tags, tagsBase: o!.tagsBase as number } : {}) };
 }
 /** 기본 묶음 고치기: base는 읽은 first.rev, packs는 새 목록 전체(비우면 기본 묶음 없음) */
 export type FirstIn = { base: number; packs: string[] };

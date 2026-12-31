@@ -9,8 +9,8 @@ import { MEMORY_FIELDS } from "../../src/contracts/memory";
 import { VOCAB_FIELDS, VOCAB_LABEL } from "../../src/contracts/vocab";
 import { lockItemWrites } from "./item-lock";
 import { itemAccess, NUMBER_BOOK_PREFIX, numberBookOf } from "./memory-access";
-import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, type FirstIn, firstRefusal, type FirstRow, kindsOf, liveOf, makeRefusal, mineWaiting, type MoveRow, movesOf, type Owned, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Read, type Refusal, type RefusalCode, refusal, removeRefusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
-import { hasTags, type TagLine, tagLines, tagsOf, type Words } from "./pack-tags";
+import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, type FirstIn, firstRefusal, type FirstRow, firstTagRefusal, kindsOf, liveOf, makeRefusal, mineWaiting, type MoveRow, movesOf, type Owned, PACK_MAX_ITEMS, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Read, type Refusal, type RefusalCode, refusal, removeRefusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
+import { hasTags, newlyTagged, type TagLine, tagLines, tagsOf, type Words } from "./pack-tags";
 import { wordRules } from "./store-entry";
 import type { Role } from "./policy";
 import type { Sql } from "./ports";
@@ -27,8 +27,8 @@ export type Counts = Record<Sort, number>;
 /** 이 답의 조직: neuron 조직 id와 이은 Emer 조직 id(잇지 않았으면 null). 묶음은 조직 하나에 딸리고 한 답에는 한 조직의 것만 든다 */
 export type OrgOut = { id: string; linked: string | null };
 /** by는 만든 구성원의 이름, byNumber는 그 전화망 번호(열쇠로 만들었으면 null) */
-export type PackLine = { id: string; line: string; by: string | null; byNumber: string | null; version: number; updatedAt: string; counts: Counts; /** 고른 적이 있는 에이전트 가운데 지금 이 묶음을 받는 수 */ agents: number; /** 기본 묶음인가 */ first: boolean; canEdit: boolean };
-export type PackOut = PackLine & { items: { id: string; sort: Sort; line: string }[]; versions: { version: number; by: string | null; byNumber: string | null; at: string }[] };
+export type PackLine = { id: string; line: string; by: string | null; byNumber: string | null; version: number; updatedAt: string; counts: Counts; /** 고른 적이 있는 에이전트 가운데 지금 이 묶음을 받는 수 */ agents: number; /** 기본 묶음인가 */ first: boolean; /** 저절로 담는 태그 */ tags: string[]; /** 태그를 고친 횟수(고칠 때 tagsBase로 돌려준다) */ tagsRev: number; /** 담을 수 있는 수가 다 차 더 들어오지 않나 */ full: boolean; canEdit: boolean };
+export type PackOut = PackLine & { items: { id: string; sort: Sort; line: string }[]; versions: { version: number; by: string | null; byNumber: string | null; at: string; tagged: boolean }[] };
 export type PacksOut = { org: OrgOut; can: { make: boolean; code: RefusalCode | null; why: string | null }; packs: PackLine[] };
 export type FoundOut = { items: { id: string; sort: Sort; line: string; tags: string[] }[]; /** 더 있으면 after에 넣을 값 */ next: string | null };
 /** 담을 수 있는 항목의 태그마다 몇 개인가. none은 태그 없는 항목 수 */
@@ -36,7 +36,7 @@ export type TagsOut = { tags: TagLine[]; none: number };
 export type PackVersionOut = { id: string; line: string; version: number; at: string; items: (PackText & { sort: Sort })[]; /** 견준 앞 버전(첫 버전이면 null) */ from: number | null; changes: Changes };
 /** 바꿀 수 있나: 못 하면 code·why에 까닭 */
 export type Can = { change: boolean; code: RefusalCode | null; why: string | null };
-export type UsingOut = { id: string; line: string; /** 늘 읽기인가 필요할 때 찾기인가 */ read: Read; used: number; latest: number; /** 새 버전이 기다리나 */ waiting: boolean; skipped: boolean; /** 되돌리면 갈 버전(없으면 null) */ back: number | null };
+export type UsingOut = { id: string; line: string; /** 저절로 담는 태그(PackLine과 같다) */ tags: string[]; /** 늘 읽기인가 필요할 때 찾기인가 */ read: Read; used: number; latest: number; /** 새 버전이 기다리나 */ waiting: boolean; skipped: boolean; /** 되돌리면 갈 버전(없으면 null) */ back: number | null };
 type AgentHead = { agent: string; /** on·off·take의 base로 돌려줄 값 */ rev: number; take: Take; /** 새 버전이 기다리는 묶음 수 */ waiting: number; can: Can };
 export type AgentLine = AgentHead & { packs: (UsingOut & { /** 기다리는 버전에서 바뀐 수(기다리지 않으면 null) */ counts: Record<keyof Changes, number> | null })[] };
 /** 고름을 남긴 적이 없는 에이전트의 값. packs는 기본 묶음, can은 기본 묶음을 바꿀 수 있나 */
@@ -142,21 +142,21 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     for (const { agent, ...m } of moves) by.set(agent, [...(by.get(agent) ?? []), { ...m, seq: Number(m.seq) }]);
     return new Map([...by].map(([agent, ms]) => [agent, agentPacks(versions, ms, firsts)]));
   };
-  const usingOf = (now: AgentPacks, lines: ReadonlyMap<string, string>): UsingOut[] => [...now.packs].map(([id, u]) => ({
-    id, line: lines.get(id) ?? "", read: u.read, used: u.used, latest: u.latest, waiting: waits(u), skipped: u.used !== u.latest && u.skipped === u.latest, back: u.prev,
+  const usingOf = (now: AgentPacks, lines: ReadonlyMap<string, { line: string; tags: string[] }>): UsingOut[] => [...now.packs].map(([id, u]) => ({
+    id, line: lines.get(id)?.line ?? "", tags: lines.get(id)?.tags ?? [], read: u.read, used: u.used, latest: u.latest, waiting: waits(u), skipped: u.used !== u.latest && u.skipped === u.latest, back: u.prev,
   })).sort((a, b) => a.line.localeCompare(b.line, "ko") || (a.id < b.id ? -1 : 1));
-  const linesOf = async (s: Sql, org: string) => new Map((await s.query<{ id: string; line: string }>("select id, line from packs where org_id = $1 and removed_at is null", [org])).map((p) => [p.id, p.line]));
+  const linesOf = async (s: Sql, org: string) => new Map((await s.query<{ id: string; line: string; tags: string[] }>("select id, line, tags from packs where org_id = $1 and removed_at is null", [org])).map((p) => [p.id, p]));
 
   const packLines = async (s: Sql, c: Caller, only?: string): Promise<(PackLine & { items: PackText[] })[]> => {
-    const rows = await s.query<{ id: string; line: string; by: string | null; byNumber: string | null; version: number; at: Date }>(
-      `select distinct on (p.id) p.id, p.line, p.by, p.by_number as "byNumber", v.version, v.at from packs p join pack_versions v on v.org_id = p.org_id and v.pack_id = p.id
+    const rows = await s.query<{ id: string; line: string; by: string | null; byNumber: string | null; version: number; at: Date; tags: string[]; tagsRev: number }>(
+      `select distinct on (p.id) p.id, p.line, p.tags, p.tags_rev as "tagsRev", p.by, p.by_number as "byNumber", v.version, v.at from packs p join pack_versions v on v.org_id = p.org_id and v.pack_id = p.id
        where p.org_id = $1 and p.removed_at is null and ($2::text is null or p.id = $2) order by p.id, v.version desc`, [c.org, only ?? null]);
     const texts = await textsOf(s, c, rows.map((r) => ({ pack: r.id, version: r.version })), true);
     const using = [...(await statesOf(s, c.org)).values()], first = (await firstsOf(s, c.org)).at(-1)?.packs ?? [], who = await callerOf(s, c);
     return rows.map((r) => {
       const items = liveOf(texts(r.id, r.version)), counts: Counts = { principle: 0, guide: 0, memory: 0 };
       for (const t of items) { const k = sortOf(t.kind); if (k) counts[k]++; }
-      return { id: r.id, line: r.line, by: r.by, byNumber: r.byNumber, version: r.version, updatedAt: iso(r.at), counts, agents: using.filter((u) => u.packs.has(r.id)).length, first: first.includes(r.id), canEdit: editRefusal(who, r.by, first.includes(r.id)) === null, items };
+      return { id: r.id, line: r.line, by: r.by, byNumber: r.byNumber, version: r.version, updatedAt: iso(r.at), counts, agents: using.filter((u) => u.packs.has(r.id)).length, first: first.includes(r.id), tags: r.tags, tagsRev: r.tagsRev, full: items.length >= PACK_MAX_ITEMS, canEdit: editRefusal(who, r.by, first.includes(r.id)) === null, items };
     });
   };
   /** 조직의 분류 표(여럿이면 한데 읽는다). 표가 없거나 틀린 줄이 있어도 찾기는 선다: 태그를 글자 그대로 맞댄다 @intent principle:code.contain-failure@1 */
@@ -188,8 +188,8 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     }
     return { ok: true, rows: rows.map((r) => ({ id: r.id, seq: r.seq! })) };
   };
-  const putVersion = async (s: Sql, c: Caller, pack: string, version: number, rows: readonly { id: string; seq: string | number }[]) => {
-    await s.query("insert into pack_versions(org_id, pack_id, version, by, by_number) values ($1, $2, $3, $4, $5)", [c.org, pack, version, c.who ?? null, c.number ?? null]);
+  const putVersion = async (s: Sql, c: Pick<Caller, "org" | "who" | "number">, pack: string, version: number, rows: readonly { id: string; seq: string | number }[], tagged = false) => {
+    await s.query("insert into pack_versions(org_id, pack_id, version, by, by_number, tagged) values ($1, $2, $3, $4, $5, $6)", [c.org, pack, version, c.who ?? null, c.number ?? null, tagged]);
     await s.query("insert into pack_version_items(org_id, pack_id, version, item_id, change_seq) select $1, $2, $3, i, q from unnest($4::text[], $5::bigint[]) as w(i, q)",
       [c.org, pack, version, rows.map((r) => r.id), rows.map((r) => String(r.seq))]);
   };
@@ -204,6 +204,34 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
   };
 
   return {
+    /**
+     * 이번 거래가 쓴 글 가운데 저절로 담는 태그가 새로 붙은 것을 그 묶음의 새 버전에 담는다. 항목을 쓰는 길이 여럿이라 모두가 지나는 거래 끝(door.ts asOrg)에서 한 번 부른다.
+     * 새 버전은 든 글의 마지막 글을 모두 담으므로, 같은 거래가 든 글도 고쳤어도 트리거(023)가 버전을 하나 더 올리지 않는다. 수가 차면 찬 데까지만 담고 묶음이 full로 알린다
+     * @intent principle:code.one-implementation@1 principle:code.only-changed@1
+     */
+    takeTagged: async (s: Sql, org: string): Promise<void> => {
+      const watching = await s.query<{ id: string; tags: string[]; version: number }>(
+        `select p.id, p.tags, (select max(v.version) from pack_versions v where v.org_id = p.org_id and v.pack_id = p.id) as version
+         from packs p where p.org_id = $1 and p.removed_at is null and p.tags <> '{}' order by p.id`, [org]);
+      if (watching.length === 0) return;
+      const wrote = await s.query<{ id: string; before: PackText | null; after: PackText; by: string | null; number: string | null }>(
+        `select item_id as id, before, after, by, by_number as number from item_changes where org_id = $1 and at = now() and after ? 'rev' order by seq`, [org]);
+      if (wrote.length === 0) return;
+      const by = { org, who: wrote.at(-1)!.by ?? undefined, number: wrote.at(-1)!.number ?? undefined };
+      // 한 거래가 같은 글을 여러 번 썼으면 처음의 앞과 마지막의 뒤를 견준다
+      const changed = new Map<string, { before: PackText | null; after: PackText }>();
+      for (const w of wrote) changed.set(w.id, { before: changed.has(w.id) ? changed.get(w.id)!.before : w.before, after: w.after });
+      const c: Caller = { org }, words = await vocabIn(s, org);
+      for (const p of watching) {
+        const come = [...changed].filter(([, x]) => newlyTagged(words, x.before, x.after, p.tags)).map(([id]) => id);
+        if (come.length === 0) continue;
+        const had = (await textsOf(s, c, [{ pack: p.id, version: p.version }], true))(p.id, p.version).map((t) => t.id);
+        const rows = await s.query<ItemRow>(`${ITEM_ROW} where t.org_id = $1 and t.id = any($2::text[]) order by t.id`, [org, [...had, ...come]]);
+        const fit = rows.filter((r) => unfit(c, r) === null), kept = fit.filter((r) => had.includes(r.id));
+        const add = fit.filter((r) => !had.includes(r.id)).slice(0, Math.max(0, PACK_MAX_ITEMS - kept.length));
+        if (add.length) await putVersion(s, by, p.id, p.version + 1, [...kept, ...add].map((r) => ({ id: r.id, seq: r.seq! })), true);
+      }
+    },
     /** 묶음 표: 이름·종류마다 몇 개·마지막 버전·받는 에이전트 수 */
     packs: (c: Caller): Promise<PacksOut> => asOrg(c.org, async (s) => {
       const r = makeRefusal(await callerOf(s, c));
@@ -240,7 +268,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     pack: (c: Caller, id: string): Promise<PackOut | null> => asOrg(c.org, async (s) => {
       const [p] = await packLines(s, c, id);
       if (!p) return null;
-      const versions = await s.query<{ version: number; by: string | null; byNumber: string | null; at: Date }>("select version, by, by_number as \"byNumber\", at from pack_versions where org_id = $1 and pack_id = $2 order by version desc", [c.org, id]);
+      const versions = await s.query<{ version: number; by: string | null; byNumber: string | null; at: Date; tagged: boolean }>("select version, by, by_number as \"byNumber\", at, tagged from pack_versions where org_id = $1 and pack_id = $2 order by version desc", [c.org, id]);
       return { ...p, items: p.items.map((t) => ({ id: t.id, sort: sortOf(t.kind)!, line: t.line })), versions: versions.map((v) => ({ ...v, at: iso(v.at) })) };
     }),
     /** 버전 하나의 글과, from(비우면 바로 앞) 버전에서 바뀐 것. 옛 버전도 그때 글 그대로 */
@@ -261,19 +289,19 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       const got = await pick(s, c, v.items);
       if (!got.ok) return no({ code: got.code, reason: got.reason });
       const id = `pack-${randomBytes(8).toString("hex")}`;
-      await s.query("insert into packs(org_id, id, line, by, by_number) values ($1, $2, $3, $4, $5)", [c.org, id, v.line, c.who ?? null, c.number ?? null]);
+      await s.query("insert into packs(org_id, id, line, by, by_number, tags) values ($1, $2, $3, $4, $5, $6)", [c.org, id, v.line, c.who ?? null, c.number ?? null, v.tags ?? []]);
       await putVersion(s, c, id, 1, got.rows);
       return { ok: true, id, version: 1 };
     }),
     /** 묶음 고치기: 든 것이 달라지면 버전이 하나 오르고, 이름만 바꾸면 오르지 않는다 */
     editPack: (c: Caller, id: string, v: PackEdit): Promise<{ ok: true; id: string; version: number } | PackBlocked> => asOrg(c.org, async (s) => {
       await lockItemWrites(s, c.org);
-      const [p] = await s.query<{ by: string | null; version: number }>(
-        "select p.by, (select max(v.version) from pack_versions v where v.org_id = p.org_id and v.pack_id = p.id) as version from packs p where p.org_id = $1 and p.id = $2 and p.removed_at is null", [c.org, id]);
+      const [p] = await s.query<{ by: string | null; version: number; tagsRev: number }>(
+        "select p.by, p.tags_rev as \"tagsRev\", (select max(v.version) from pack_versions v where v.org_id = p.org_id and v.pack_id = p.id) as version from packs p where p.org_id = $1 and p.id = $2 and p.removed_at is null", [c.org, id]);
       if (!p) return no({ code: "no_pack", reason: `없는 묶음이에요: ${id}` });
-      const denied = editRefusal(await callerOf(s, c), p.by, await isFirst(s, c.org, id));
+      const first = await isFirst(s, c.org, id), denied = editRefusal(await callerOf(s, c), p.by, first) ?? firstTagRefusal(id, first, v.tags ?? []);
       if (denied) return no(denied);
-      if (v.base !== p.version) return no({ code: "pack_changed", reason: "그새 묶음이 바뀌었어요", stale: true });
+      if (v.base !== p.version || (v.tags && v.tagsBase !== p.tagsRev)) return no({ code: "pack_changed", reason: "그새 묶음이 바뀌었어요", stale: true });
       let version = p.version;
       if (v.items) {
         const got = await pick(s, c, v.items);
@@ -282,6 +310,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
         if (had.join("\n") !== v.items.join("\n")) await putVersion(s, c, id, ++version, got.rows);
       }
       if (v.line !== undefined) await s.query("update packs set line = $3 where org_id = $1 and id = $2", [c.org, id, v.line]);
+      if (v.tags) await s.query("update packs set tags = $3, tags_rev = tags_rev + 1 where org_id = $1 and id = $2", [c.org, id, v.tags]);
       return { ok: true, id, version };
     }),
     /** 묶음 치우기: 줄과 버전은 남기고 어디에도 보이지 않게 한다. 받는 에이전트가 있으면 막는다(그 에이전트가 받는 글은 주인만 바꾼다). 켜기와 같은 잠금 안에서 본다 @intent principle:data.no-loss@1 */
@@ -316,6 +345,8 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       const now = await firstOut(s, c), known = await linesOf(s, c.org), missing = v.packs.find((p) => !known.has(p));
       if (v.base !== now.rev) return no({ code: "first_changed", reason: "그새 기본 묶음이 바뀌었어요", stale: true });
       if (missing !== undefined) return no({ code: "no_pack", reason: `없는 묶음이에요: ${missing}` });
+      const tagged = (await s.query<{ id: string; tags: string[] }>("select id, tags from packs where org_id = $1 and id = any($2::text[]) order by id", [c.org, v.packs])).map((p) => firstTagRefusal(p.id, true, p.tags)).find((r) => r !== null);
+      if (tagged) return no(tagged);
       if ([...new Set(v.packs)].sort().join("\n") === now.packs.join("\n")) return { ok: true, first: now };
       await s.query("insert into pack_firsts(org_id, packs, by, by_number) values ($1, $2, $3, $4)", [c.org, v.packs, c.who ?? null, c.number ?? null]);
       return { ok: true, first: await firstOut(s, c) };

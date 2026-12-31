@@ -6,4 +6,9 @@
  */
 import type { Sql } from "./ports";
 
-export const lockItemWrites = (s: Sql, org: string) => s.query("select pg_advisory_xact_lock(hashtext($1))", [`neuron-items:${org}`]);
+const locked = new WeakSet<Sql>(), rootOf = new WeakMap<Sql, Sql>();
+/** 같은 거래를 감싼 손잡이(질의 재기)로 잡은 잠금도 그 거래의 것으로 센다 */
+export const sameTx = (wrapped: Sql, tx: Sql): Sql => { rootOf.set(wrapped, tx); return wrapped; };
+export const lockItemWrites = (s: Sql, org: string) => { locked.add(rootOf.get(s) ?? s); return s.query("select pg_advisory_xact_lock(hashtext($1))", [`neuron-items:${org}`]); };
+/** 이 거래가 항목 쓰기 잠금을 잡았나: 쓰기 뒤에 할 일(묶음에 저절로 담기)이 읽기만 한 거래를 지나친다 */
+export const wroteItems = (s: Sql): boolean => locked.has(s);

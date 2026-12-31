@@ -11,7 +11,7 @@ import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } f
 import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, OPEN_ADD, OPEN_CLOSED, OPEN_MARK, OWNER_MARK, type OwnerAt, ownerRefusal, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { type CopyRow, itemCopy } from "./item-copy";
-import { lockItemWrites } from "./item-lock";
+import { lockItemWrites, sameTx, wroteItems } from "./item-lock";
 import type { Written } from "./watch";
 import type { WireAnswer } from "../../src/contracts/source";
 import type { DocHeadBody, ItemOut } from "../../src/setup/domain/neuron-rows";
@@ -256,7 +256,7 @@ export type DoorOpts = { ownsAgent?: OwnsAgent; ownsAgents?: OwnsAgents; firstRe
 export type QueryMeter = { n: number; ms: number; top?: { ms: number; rows: number; what: string } };
 /** 질의 글의 이름표: where 뒤 첫 조건 40자(값 없이 자리표만이라 로그에 남겨도 된다). 가장 느린 질의가 어느 찾기인지 가른다(질의 합만으로는 DB가 느린지 앱이 느린지 못 갈랐다, 2026-12-25) */
 export const queryWhat = (text: string): string => (/\bwhere\b\s+(?:org_id\s*=\s*\$1\s+and\s+)?([\s\S]*)/i.exec(text)?.[1] ?? text).replace(/\s+/g, " ").trim().slice(0, 40);
-const metered = (s: Sql, m: QueryMeter): Sql => ({
+const metered = (s: Sql, m: QueryMeter): Sql => sameTx({
   ...s,
   query: async <T>(text: string, params?: readonly unknown[]) => {
     const t = performance.now();
@@ -267,7 +267,7 @@ const metered = (s: Sql, m: QueryMeter): Sql => ({
       if (!m.top || ms > m.top.ms) m.top = { ms, rows, what: queryWhat(text) };
     }
   },
-});
+}, s);
 
 /**
  * 원천 읽기(op=read)가 몸의 길로 찾는 조건. 몸의 길은 저장 생성 칸(022)으로 찾는다: 앱 역할은 행 보안 아래라
@@ -309,7 +309,13 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   const itemsJsonOf = (org: string, now: Awaited<ReturnType<typeof pieces.fresh>>, kinds: readonly string[] | undefined, visible: "*" | readonly string[], see: ((id: string, scope: string | null) => boolean) | undefined) =>
     itemsJsonCache.get(JSON.stringify([org, [...(kinds ?? [])].sort(), visible]), String(now.gen), async () => { let text: string | undefined; return { get text() { return text ??= now.text(see); }, parts: now.parts(see) }; });
   const asOrg = <T>(org: string, fn: (s: Sql) => Promise<T>) =>
-    sql.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return fn(s); });
+    sql.tx(async (s) => {
+      await s.query("select set_config('neuron.org', $1, true)", [org]);
+      const out = await fn(s);
+      // 항목을 쓰는 모든 길이 여기를 지난다: 태그가 새로 붙은 글을 그 태그를 건 묶음에 같은 거래로 담는다
+      if (wroteItems(s)) await takeTagged(s, org);
+      return out;
+    });
   /** 부르는 쪽이 이 항목을 볼 수 있나(번호 책 판정 itemAccess 한 곳). 공용 길은 모두 이것으로 거른다 */
   const sees = (c: Caller) => (id: string, scope: string | null) => itemAccess(c, id, scope) === null;
   /** 관계 줄의 양 끝(id)의 범위: 번호 책 판정에 쓴다 */
@@ -563,6 +569,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
   const roleOf = async (s: Sql, org: string, who: string): Promise<Role | null> =>
     orgRole(await s.query<{ scope: string; role: Role }>("select scope, role from roles where org_id = $1 and who = $2", [org, who]));
   const emer = emerCopy(sql, asOrg, opts.emer, opts.onEmerCopied);
+  const { takeTagged, ...packDoor } = packs(asOrg, roleOf, opts.ownsAgent, opts.ownsAgents);
   const { installDefaults: policyDefaults, ...approvals } = approval(sql, asOrg, emer.ownersFor, emer.linked);
   /**
    * 새 조직의 기본: 정책 묶음과 첫 받는 줄(배포 값). 받는 줄은 따라 받기로 두고 묶음이 있나는 보지 않는다:
@@ -1392,7 +1399,7 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
       });
     },
     // 조직 안 묶음의 버전과 에이전트마다 받는 법(packs.ts)
-    ...packs(asOrg, roleOf, opts.ownsAgent, opts.ownsAgents),
+    ...packDoor,
     /** 그리기 하나가 받은 묶음 없이·못 읽어 그리지 않은 것을 오늘 줄에 센다 */
     async countFill(c: Caller, fill: Fill): Promise<void> {
       await asOrg(c.org, (s) => s.query("insert into render_fills(org_id, day, fill, n) values ($1, current_date, $2, 1) on conflict (org_id, day, fill) do update set n = render_fills.n + 1", [c.org, fill]));

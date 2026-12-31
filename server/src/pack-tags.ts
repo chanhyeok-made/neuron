@@ -7,7 +7,7 @@ import { MEMORY_FIELDS } from "../../src/contracts/memory";
 import { VOCAB_AXES } from "../../src/contracts/vocab";
 import { conditionsOf } from "../../src/intent/format";
 import type { Vocab } from "../../src/setup/domain/vocab";
-import { sortOf } from "./pack";
+import { dropped, type PackText, sortOf } from "./pack";
 import type { WordRules } from "./store-entry";
 
 export type TagAxis = keyof typeof VOCAB_AXES;
@@ -36,6 +36,12 @@ export function tagsOf({ vocab: v, rules: { tagName } }: Words, t: Tagged): stri
 export function hasTags({ vocab: v, rules: { expandedTags, tagName } }: Words, tags: readonly string[], want: readonly string[]): boolean {
   const all = expandedTags(v, tags);
   return want.every((w) => all.includes(tagName(v, w)));
+}
+
+/** 바뀐 글이 저절로 담을 글이 됐나: 앞에는 이 태그 가운데 어느 것도 없다가(새 글, 안 쓰던 글도) 이제 하나라도 붙었다. 전부터 붙어 있던 글은 아니다 */
+export function newlyTagged(words: Words, before: PackText | null, after: PackText, want: readonly string[]): boolean {
+  const on = (t: PackText | null) => t !== null && sortOf(t.kind) !== null && !dropped(t) && want.some((w) => hasTags(words, tagsOf(words, t), [w]));
+  return on(after) && !on(before);
 }
 
 const axisOf = (axis: string | undefined): TagAxis | null => (Object.keys(VOCAB_AXES) as TagAxis[]).find((k) => VOCAB_AXES[k] === axis) ?? null;
