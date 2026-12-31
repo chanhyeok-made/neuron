@@ -1,4 +1,4 @@
-/** 항목 줄 사본: 안 바뀐 줄의 본문은 다시 받지 않고, 바뀐 줄은 늘 지금 것이다 @intent principle:code.only-changed@1 */
+/** 항목 줄 사본: 안 바뀐 줄의 본문은 다시 받지 않고, 바뀐 줄은 늘 지금 것이다 @intent principle:code.only-changed@2 */
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { ENGINES } from "../scenarios/engines";

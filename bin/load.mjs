@@ -3,7 +3,7 @@
  * (2026-12-27 이 Mac 0.56초 → 0.25초, 전화 대화 541f668c652b1c260997 차례 55). 명령은 세션 훅마다 뜨므로 이 값이 훅마다 든다.
  * 꾸러미 밖의 파일(저장소의 선언 등)을 처음 가져올 때만 tsx와 별칭 로더(alias.mjs)를 붙인다: 그 파일은 tsconfig의 paths나 형만 지워서는 안 되는 글을 쓸 수 있다.
  * 형만 지워 읽을 수 있는 글인지는 형 검사(tsconfig의 erasableSyntaxOnly)가 지킨다
- * @intent principle:code.only-changed@1 principle:code.one-implementation@1
+ * @intent principle:code.only-changed@2 principle:code.one-implementation@1
  */
 import { existsSync, readFileSync } from "node:fs";
 import * as nodeModule from "node:module";

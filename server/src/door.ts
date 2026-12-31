@@ -1527,7 +1527,9 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     },
     /**
      * 데우기: 항목이 있는 조직마다 문서 종류의 조각을 읽고 모두 보이는 목록 글을 지어 둔다(세션 시작이 부르는 그 목록이다. 종류 없이 부르는 쪽은 7일 동안 없었다, 2026-12-28). 새 파드는 이것을 마친 뒤에 받는다:
-     * 배포 직후 첫 GET /v1/items가 DB 읽기와 첫 짓기로 1초를 넘었다(운영 2026-12-17 16:42Z, 배포는 하루 16번)
+     * 배포 직후 첫 GET /v1/items가 DB 읽기와 첫 짓기로 1초를 넘었다(운영 2026-12-17 16:42Z).
+     * 배포마다 되풀이되는 전체 읽기다. 크기: 한 번에 많아야 19MB·약 1초(새 파드의 첫 5분에 DB에서 받은 항목 본문·머리, 그사이 요청 몫도 섞인 값) × 하루 22번 = 많아야 0.42GB(운영 2026-12-31, event db_read와 "데웠어요" 줄)
+     * @intent principle:code.only-changed@2
      */
     async warmItems(): Promise<ItemsJson[]> {
       const orgs = await sql.tx((s) => s.query<{ org: string }>("select neuron_item_orgs() as org"));

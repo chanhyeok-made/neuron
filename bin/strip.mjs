@@ -2,7 +2,7 @@
  * 형 지우기와, 미리 지워 둔 글(dist/plain.json). 명령 하나가 모듈 300여 개의 형을 뜰 때마다 다시 지웠고, 그것이 뜨는 시간의 거의 절반이었다
  * (2026-12-27 이 Mac 약 250ms → 140ms, 전화 대화 541f668c652b1c260997 차례 55). 꾸러미를 쌀 때(package.json prepack)와 시험을 시작할 때(vitest.plain.ts) 한 번 짓는다.
  * 원본의 지문이 맞는 글만 쓴다: 지은 뒤 고친 파일과 지어 두지 않은 저장소는 그 자리에서 지운다(옛 글이 돌 길이 없다)
- * @intent principle:code.only-changed@1 principle:code.one-implementation@1
+ * @intent principle:code.only-changed@2 principle:code.one-implementation@1
  */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";

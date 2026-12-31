@@ -5,7 +5,7 @@
  * 줄 하나를 읽는 길도 이것을 쓴다: 한 줄 읽기가 하루 19만 번이고 거의 모두 안 바뀐 줄이라 그것만으로 하루 약 440MB였다(2026-12-28).
  * 몸은 받은 글 그대로 한 벌만 두고, 풀어 쓰는 길(rows·set)과 글로 내는 길(pieces)이 그것을 나눠 쓴다: 두 길이 같은 줄을 따로 받지 않게.
  * 나누는 줄의 몸은 얼려 둔다: 받은 쪽이 고치면 조용히 섞이지 않고 그 자리에서 실패한다
- * @intent principle:code.only-changed@1 principle:data.fail-loudly@1
+ * @intent principle:code.only-changed@2 principle:data.fail-loudly@1
  */
 import { HEAD_VERSION_SQL, type Head, itemHeads } from "./item-heads";
 import type { Sql } from "./ports";

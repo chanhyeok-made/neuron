@@ -71,7 +71,7 @@ const postgres: Engine = {
 /**
  * 빈 데이터베이스 만들기(initdb)가 여는 값의 거의 다라(0.85초), 시험 한 번에 하나만 만들어 두고 베껴 연다. 마이그레이션은 열 때마다 그대로 돈다.
  * 둘 자리(NEURON_TEST_EMPTY)는 시험 한 번의 임시 폴더 안이고 vitest.tmp.ts가 준다: 없으면(시험 밖) 그냥 새로 만든다.
- * 여러 일꾼이 같은 때 만들면 먼저 이름을 단 것 하나만 남는다(반쯤 만든 것은 그 이름을 갖지 않는다) @intent principle:code.only-changed@1
+ * 여러 일꾼이 같은 때 만들면 먼저 이름을 단 것 하나만 남는다(반쯤 만든 것은 그 이름을 갖지 않는다) @intent principle:code.only-changed@2
  */
 async function emptyCopy(dir: string): Promise<void> {
   const empty = process.env.NEURON_TEST_EMPTY;

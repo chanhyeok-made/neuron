@@ -1,6 +1,6 @@
 /**
  * 미리 형을 지운 글(dist/plain.json)은 원본의 지문이 맞을 때만 쓴다: 지은 뒤 고친 원본 대신 옛 글이 돌면 안 된다
- * @intent principle:code.only-changed@1
+ * @intent principle:code.only-changed@2
  */
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

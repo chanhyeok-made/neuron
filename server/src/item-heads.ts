@@ -4,7 +4,7 @@
  * 묶음 지문도 전체 지문(묶음 지문의 xor)이 달라졌을 때만 받는다: 문서 하나를 읽을 때마다 지문 64개(약 1.1KB)를 받아 하루 약 77MB였다(2026-12-28).
  * 볼 줄과 지문은 늘 DB가 그 자리에서 셈하니 쓰기 바로 뒤 읽기도 그대로다(DB 안의 훑기는 남고, 받는 양만 준다).
  * 지문은 목록보다 먼저 읽는다: 그사이 쓰기가 들면 새 목록이 옛 지문에 붙을 뿐이고, 다음 부름이 새 지문을 보고 다시 받는다
- * @intent principle:code.only-changed@1
+ * @intent principle:code.only-changed@2
  */
 import type { Sql } from "./ports";
 

@@ -2,7 +2,7 @@
  * 같은 글은 한 번만 압축한다: 큰 답을 여럿이 잇달아 읽으면 부름마다 같은 글을 처음부터 압축했다(제보함 4,402줄 4.6MB의 op=read 하나에서
  * CPU 72ms 가운데 53ms가 압축이라, 몰림 11번이 서로를 밀어 모두 1초를 넘었다. 운영 2026-12-30 17:54Z).
  * 사본은 답의 글 자체로 찾는다: 볼 수 있는 범위·판은 앞에서 이미 정해졌고, 글자 하나만 달라도 새로 압축하니 옛 답이나 남의 답이 나갈 수 없다
- * @intent principle:code.only-changed@1
+ * @intent principle:code.only-changed@2
  */
 import { gzip } from "node:zlib";
 import { promisify } from "node:util";
