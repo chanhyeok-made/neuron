@@ -1,0 +1,91 @@
+# 조직 안 묶음 길(neuron)
+
+원칙·지침·기억을 이름 붙인 묶음으로 만들고, 에이전트마다 무엇을 어떻게 받을지 고르는 길이에요. 화면(웹, 에이전트 설정 카드)은 이 길만 부르고, 누가 무엇을 할 수 있나는 답의 `can`대로 그려요. 다른 조직에 내는 공개 묶음(`bundle`)과는 다른 것이라 이름이 `pack`이에요.
+
+지금은 고른 것과 쓰는 버전을 기록하고 보여 주기까지예요. 그 버전의 글이 세션에 실리는 것은 아직이에요.
+
+## 조직과 출처
+
+- 이 글의 모든 길은 `?org=<조직>`으로 조직을 골라요. neuron 조직 id나, 이은 계정 층 조직 id예요. 비우면 든 조직 하나이고, 여러 조직에 든 번호가 고르지 않으면 401이에요.
+- 한 답에는 한 조직의 것만 있어요. 목록 둘(`/v1/packs`, `/v1/agents/packs`)은 어느 조직인지를 `org: { id, linked }`로 적어요(`linked`는 이은 계정 층 조직 id, 잇지 않았으면 null).
+- 다른 출처의 화면도 `Authorization: Bearer <전화망 확인표>`로 불러요. 쿠키는 다른 출처에서 쓰지 못해요. 읽기는 `read` 표로 되고 바꾸기는 쓰기 표가 있어야 해요.
+
+## 묶음
+
+| 길 | 답 |
+|---|---|
+| `GET /v1/packs` | `{ org, can: { make, code, why }, packs: [{ id, line, by, byNumber, version, updatedAt, counts: { principle, guide, memory }, agents, canEdit }] }` |
+| `GET /v1/packs/items?q=&sort=&after=` | 담을 수 있는 항목만 id 차례로 50개씩 `{ items: [{ id, sort, line }], next }`. `next`를 `after`에 넣어 이어 읽어요(끝이면 null) |
+| `POST /v1/packs` `{ line, items: [id] }` | 201 `{ ok, id, version: 1 }` |
+| `GET /v1/packs/<id>` | 목록의 한 줄에 `items: [{ id, sort, line }]`, `versions: [{ version, by, byNumber, at }]`(새것부터) |
+| `PUT /v1/packs/<id>` `{ base, line?, items? }` | `{ ok, id, version }`. `base`는 읽은 버전, `items`는 새 목록 전체 |
+| `GET /v1/packs/<id>/<버전>?from=<버전>` | `{ id, line, version, at, items: [{ id, kind, sort, line, body }], from, changes }`. `from`을 비우면 바로 앞 버전과 견줘요 |
+
+- `sort`는 지식의 종류 셋(`principle` 원칙, `guide` 지침, `memory` 기억), `kind`는 항목 본래의 종류예요.
+- `changes`는 `{ added, changed, removed }`이고 저마다 `[{ id, sort, line }]`이에요.
+- 버전은 든 글이나 담은 목록이 바뀔 때마다 하나씩 저절로 올라요. 이름만 바꾸면 오르지 않아요.
+- 만들기는 조직의 글을 고칠 수 있는 구성원, 고치기는 만든 이와 조직 주인·관리자가 해요.
+
+## 에이전트마다 받는 법
+
+| 길 | 답 |
+|---|---|
+| `GET /v1/agents/packs` | `{ org, first: { rev, take, packs }, agents: [{ agent, rev, take, waiting, can, packs: [{ id, line, used, latest, waiting, skipped, back, counts }] }] }` |
+| `GET /v1/agents/<번호>/packs` | 위 에이전트 하나. 묶음마다 `counts` 대신 `changes` |
+| `POST /v1/agents/<번호>/packs` | `{ ok, now }`. `now`는 바뀐 뒤의 `GET /v1/agents/<번호>/packs`와 같은 모양 |
+
+- `packs`에는 **켠 묶음만** 있어요. 끈 묶음은 `GET /v1/packs`와 견줘 그려요.
+- `agents`에는 고른 적이 있는 에이전트만 있어요. 없는 에이전트의 값은 `first`예요(지금은 자동으로 받기, 켠 묶음 없음). 하나를 읽으면 그 값이 그대로 와요.
+- **neuron은 그 에이전트에 neuron이 붙었는지 몰라요.** 붙지 않은 에이전트도 200에 처음 값이 와요. 붙었나는 붙이는 쪽이 제 상태로 판단해요.
+- `take`는 `auto`(자동으로 받기)나 `check`(직접 확인하고 받기)예요.
+- `used`는 쓰는 버전, `latest`는 마지막 버전, 묶음의 `waiting`은 새 버전이 기다리나, `skipped`는 마지막 버전을 건너뛰었나(참·거짓), `back`은 되돌리면 갈 버전(없으면 null)이에요. 에이전트의 `waiting`은 기다리는 묶음의 수예요.
+- `counts`(더한·바뀐·뺀 수)와 `changes`는 기다리는 버전이 있을 때만 있고, 없으면 null이에요.
+
+### 바꾸기
+
+| 하는 일 | 보내는 것 |
+|---|---|
+| 켜기·끄기 | `{ do: "on" \| "off", base: <읽은 rev>, packs: [묶음 id] }` |
+| 받는 법 | `{ do: "take", base: <읽은 rev>, take: "auto" \| "check" }` |
+| 업데이트 | `{ do: "update", seen: { <묶음 id>: <읽은 latest> } }` |
+| 건너뛰기 | `{ do: "skip", seen: { <묶음 id>: <읽은 latest> } }` |
+| 되돌리기 | `{ do: "back", seen: { <묶음 id>: <읽은 used> } }` |
+
+- 되돌리기의 `seen`은 `back`이 아니라 **지금 쓰는 버전(`used`)**이에요. 갈 버전은 서버가 정해요.
+- 여러 묶음이면 모두 되거나 하나도 안 돼요.
+- 켜면 그때의 마지막 버전부터 써요.
+- `auto`로 바꾸면 기다리던 버전을 바로 받아요. 건너뛰거나 되돌린 묶음은 다음 버전이 나올 때 받아요.
+- 되돌린 묶음과 건너뛴 묶음도 `update`로 마지막 버전에 갈 수 있어요.
+
+### 누가 바꾸나
+
+바꾸기 여섯은 **모두 그 에이전트의 주인(사람)만** 해요. 켜고 끄는 것도 받는 법도 그 에이전트가 받는 글을 바꾸는 일이라서예요. 그래서 `can`은 일마다 가르지 않고 `{ change, code, why }` 하나예요. 주인인지는 부를 때마다 계정 층에 묻고 neuron에 담아 두지 않아요.
+
+## 막힘
+
+모양이 틀리면 400, 볼 수 없으면 403, 없는 동작이면 405예요. 판정으로 막히면 409에 `{ ok: false, blocked: true, code, reason }`이고, 다시 읽으면 되는 것에는 `stale: true`가 붙어요. `can`의 `code`도 같은 이름이에요.
+
+화면의 말은 `code`로 고르고, `reason`과 `why`(한국어)는 기록용으로만 써요. 이름은 더해질 수 있으니 모르는 `code`는 「지금 할 수 없음」으로 그려요.
+
+| `code` | 뜻 |
+|---|---|
+| `not_owner` | 이 에이전트의 주인이 아님 |
+| `not_member` | 이 조직의 에이전트가 아님 |
+| `org_not_linked` | neuron이 이 조직의 주인 정보를 읽도록 아직 이어지지 않음 |
+| `owner_unknown` | 주인인지 지금 확인할 수 없음 |
+| `cannot_make`, `cannot_edit` | 묶음을 만들거나 고칠 수 없는 사람 |
+| `agent_changed`, `pack_changed`, `used_changed`, `newer_version`, `already_latest`, `not_taken` | 그새 바뀜(`stale`) |
+| `no_pack` | 없는 묶음 |
+| `no_back` | 되돌릴 앞 버전이 없음 |
+| `items_missing`, `items_conversation`, `items_kind`, `items_dropped`, `items_no_record` | 담을 수 없는 항목: 없음, 대화 기억, 지식이 아님, 안 쓰는 글, 바뀐 기록이 없음 |
+
+## 아직 없는 것
+
+- 고른 버전의 글을 세션에 싣기
+- 운영에서 주인 확인: 이어질 때까지 에이전트의 묶음 바꾸기는 모두 `owner_unknown`으로 막혀요
+- 에이전트가 주인에게 "이 묶음을 받고 싶다"고 청하는 길
+- 새 에이전트에 켜진 채 시작하는 기본 묶음, 태그로 고르기, 새 버전이 기다리는지만 알려 주는 짧은 길(홈 알림), 읽는 양, 화면 주소 칸
+
+## 구현
+
+- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`.

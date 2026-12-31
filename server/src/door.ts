@@ -28,15 +28,16 @@ import { type Copied, emerCopy, GONE } from "./emer-copy";
 import type { OrgClaim, OrgReader } from "./emer-org";
 import { type BundleCopy, type BundleOut, FILE_KIND, type FileSource, type FirstReceipt, mayManageBundles, pickItems, PUBLIC_NOTICE, type ItemRow, type PublishIn, type ReceiptOut, type RenderFiles, renderFilesOf, resolveReceipt } from "./bundle";
 import type { Fill } from "./fill";
+import { type OwnsAgent, packs } from "./packs";
 import { EXPORT_TABLES, exportOf, type ExportTable, type OrgExport } from "./export";
 import { INVITE_DAYS, invitable, inviteState, type InviteState } from "./invite";
 import { firstPath, mayLinkEmer, type Me, orgActs, orgRole } from "./me";
 import { type DbDoc, type DbRow, isProjectList, type OrgSummary, orgSummary } from "./summary";
 import { planUse, plans, RENDER_DAYS } from "./plan";
 import { ORG_SCOPE, type Role } from "./policy";
-import { type Caller, DOOR_ONLY, ID, NUMBER, READ_ONLY, Refused, WHO } from "./shapes";
+import { type Caller, DOOR_ONLY, ID, MEMORY_KIND, NUMBER, READ_ONLY, Refused, WHO } from "./shapes";
 
-export { type Caller, ID, Refused } from "./shapes";
+export { type Caller, ID, MEMORY_KIND, Refused } from "./shapes";
 export type ItemIn = { id: string; kind: string; line?: string; body?: Record<string, unknown>; scope?: string };
 export type Item = Required<Omit<ItemIn, "scope">> & { scope: string | null; rev: number };
 /**
@@ -83,7 +84,7 @@ const keyOut = (r: { id: string; who: string; created_at: Date | string; revoked
 /** 받지 못한 초대의 까닭(상태마다) */
 const NOT_OPEN: Record<Exclude<InviteState, "open">, string> = { used: "이미 받은 초대예요", revoked: "거둔 초대예요", expired: "기한이 지난 초대예요: 초대한 사람에게 새 초대를 부탁해요" };
 /** 메모리 항목의 종류: 행 하나가 memory, 책(소개 글)이 memory-book. 책 id가 행들의 범위다 */
-export const MEMORY_KIND = "memory", MEMORY_BOOK_KIND = "memory-book";
+export const MEMORY_BOOK_KIND = "memory-book";
 /**
  * 메모리 행 하나를 항목으로(걸음 1a): id·제목·칸 값은 원천 그대로, order는 원천이 낸 차례(색인의 줄 차례와 새로움 동률을 이것으로 가른다).
  * 기한(expires)은 칸만 두고 들일 때 비운다: 원천에 기한이 없고, 짐작으로 채우지 않는다(설계 판 2 5절, 기한은 수명 걸음 7이 정한다)
@@ -246,7 +247,7 @@ export const LIFECYCLE_PROPOSE_MAX = 20;
 /** onWritten: 항목 쓰기(putItem·store)가 확정된 뒤 한 번, 바뀐 항목과 그 부모 문서의 id(쓰기 깨움 watch.ts) */
 /** onOwnerRefused: 주인 표시로 쓰기를 막을 때마다(쓸 수 있나 묻기는 빼고) 한 번. 남의 자리에 쓰다 막히는 곳을 세려고 둔다 */
 export type OwnerRefused = { org: string; number: string | null; item: string; reason: string };
-export type DoorOpts = { firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader; onEmerCopied?: (c: Copied) => void; onOwnerRefused?: (r: OwnerRefused) => void; onWritten?: (w: Written) => void };
+export type DoorOpts = { ownsAgent?: OwnsAgent; firstReceipts?: readonly FirstReceipt[]; emer?: OrgReader; onEmerCopied?: (c: Copied) => void; onOwnerRefused?: (r: OwnerRefused) => void; onWritten?: (w: Written) => void };
 
 /**
  * 질의 재기: 한 부름 안의 질의 수와 질의를 기다린 때(ms) 합. 느림 줄이 저장 단계의 때가 DB에 든 것인지 앱 계산에 든 것인지 가르게 단다
@@ -1387,6 +1388,8 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
         return renderFilesOf(sources);
       });
     },
+    // 조직 안 묶음의 버전과 에이전트마다 받는 법(packs.ts)
+    ...packs(asOrg, roleOf, opts.ownsAgent),
     /** 그리기 하나가 받은 묶음 없이·못 읽어 그리지 않은 것을 오늘 줄에 센다 */
     async countFill(c: Caller, fill: Fill): Promise<void> {
       await asOrg(c.org, (s) => s.query("insert into render_fills(org_id, day, fill, n) values ($1, current_date, $2, 1) on conflict (org_id, day, fill) do update set n = render_fills.n + 1", [c.org, fill]));

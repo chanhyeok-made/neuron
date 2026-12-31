@@ -8,6 +8,7 @@
 export const EXPORT_TABLES = [
   "scopes", "keys", "items", "item_changes", "links", "members", "member_numbers", "roles", "policy_lines",
   "proposals", "proposal_votes", "events", "proposal_due", "render_days", "invites", "bundles", "bundle_versions", "bundle_items", "bundle_receipts", "render_fills",
+  "packs", "pack_versions", "pack_version_items", "pack_moves",
 ] as const;
 export type ExportTable = (typeof EXPORT_TABLES)[number] | "orgs";
 /** 내보내지 않는 칸: 열쇠·초대 원문의 해시(가진 사람이 원문을 짐작해 맞춰 볼 수 있다) */

@@ -16,3 +16,5 @@ export const NUMBER = /^[0-9a-f]{16}$/;
 export const ID = /^[a-z0-9][a-z0-9-]*(?::[a-z0-9][a-z0-9.-]*)*$/;
 /** 계정(사람·에이전트) 이름 */
 export const WHO = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+/** 기억 항목의 종류 */
+export const MEMORY_KIND = "memory";

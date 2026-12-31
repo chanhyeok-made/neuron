@@ -1,0 +1,247 @@
+/** 조직 안 묶음: 든 글이 바뀌면 버전이 저절로 오르고, 에이전트마다 받는 법에 따라 쓰는 버전이 정해지고, 그 주인만 바꾼다. 행 보안이 걸린 진짜 Postgres에서도 같은 시험을 돈다 @intent principle:data.facts-only@1 principle:code.server-judges@1 */
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ENGINES } from "../scenarios/engines";
+import { door } from "./door";
+import { httpServer } from "./http";
+import { migrate } from "./migrate";
+import type { Sql } from "./ports";
+
+const OWNER = "0123456789abcdef", OTHER = "00000000000000aa";
+const A = "00000000000000a1", B = "00000000000000b1", UNKNOWN = "00000000000000c1";
+const OWNERS: Record<string, string> = { [A]: OWNER, [B]: OTHER };
+
+describe.each(ENGINES)("묶음($name)", (engine) => {
+  let d: ReturnType<typeof door>, app: Sql, engineOwner: Sql, org: string, close: () => Promise<void>, stop = () => {}, base = "", key = "";
+  const me = () => ({ org, who: "owner" });
+  const rule = (id: string, line: string, body: Record<string, unknown> = {}) => d.putItem({ org }, { id: `rule:${id}`, kind: "rule", line, body });
+  const make = async (line: string, ...items: string[]) => { const r = await d.makePack(me(), { line, items }); if (!r.ok) throw new Error(r.reason); return r.id; };
+  type Move = { do: "on" | "off"; packs: string[] } | { do: "take"; take: "auto" | "check" } | { do: "update" | "skip" | "back"; seen: Record<string, number> };
+  const move = async (v: Move, agent = A) => { const r = await d.moveAgent(me(), agent, "seen" in v ? v : { ...v, base: (await d.agentPacks(me(), agent)).rev }); if (!r.ok) throw new Error(r.reason); return r.now; };
+  const at = async (id: string, agent = A) => { const u = (await d.agentPacks(me(), agent)).packs.find((p) => p.id === id); return u && [u.used, u.latest, u.waiting, u.skipped, u.back]; };
+  const inOrg = <T>(q: string, args: unknown[] = []) => app.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return s.query<T>(q, args); });
+
+  beforeAll(async () => {
+    const p = await engine.open();
+    engineOwner = p.owner;
+    await migrate(p.owner);
+    app = await p.app();
+    close = p.close;
+    d = door(app, { ownsAgent: async (_c, agent, person) => (OWNERS[agent] ? { ok: true, owned: OWNERS[agent] === person } : { ok: false, code: "owner_unknown", reason: "주인을 몰라요" }) });
+    const f = await d.foundOrg(OWNER, "묶음 조직");
+    if (!f.ok) throw new Error(f.reason);
+    org = f.org;
+    await d.addAgent(me(), "writer", "edit");
+    await d.addAgent(me(), "reader", "read");
+    key = await d.issueKey({ org }, "svc");
+    const s = httpServer(d);
+    await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+    base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    stop = () => s.close();
+  }, 120_000);
+  afterAll(async () => { stop(); await close(); });
+
+  it("든 글이 바뀔 때만 버전이 하나 오르고, 옛 버전은 그때 글 그대로 읽힌다", async () => {
+    await rule("v.a", "가", { text: "하나" });
+    await rule("v.b", "나");
+    await rule("v.out", "밖");
+    const id = await make("글쓰기", "rule:v.a", "rule:v.b");
+    await rule("v.out", "밖 고침");
+    await rule("v.a", "가", { text: "하나" });
+    expect((await d.pack(me(), id))?.version).toBe(1);
+    await rule("v.a", "가 고침", { text: "둘" });
+    expect(await d.pack(me(), id)).toMatchObject({ version: 2, counts: { principle: 0, guide: 2, memory: 0 }, versions: [{ version: 2 }, { version: 1 }] });
+    expect((await d.packVersion(me(), id, 1))?.items[0]).toEqual({ id: "rule:v.a", kind: "rule", sort: "guide", line: "가", body: { text: "하나" } });
+    expect(await d.packVersion(me(), id, 2)).toMatchObject({ from: 1, changes: { added: [], changed: [{ id: "rule:v.a", sort: "guide", line: "가 고침" }], removed: [] } });
+    // 안 쓰기로 한 글은 뺀 것으로 보인다
+    await rule("v.b", "나", { attrs: { 상태: "안 씀" } });
+    expect(await d.packVersion(me(), id, 3)).toMatchObject({ items: [{ id: "rule:v.a" }], changes: { added: [], changed: [], removed: [{ id: "rule:v.b", line: "나" }] } });
+  });
+
+  it("한 거래에서 여러 글이 바뀌면 버전은 하나만 오른다", async () => {
+    await rule("t.a", "가");
+    await rule("t.b", "나");
+    const id = await make("한 번에", "rule:t.a", "rule:t.b");
+    await app.tx(async (s) => {
+      await s.query("select set_config('neuron.org', $1, true)", [org]);
+      for (const [i, line] of [["rule:t.a", "가2"], ["rule:t.b", "나2"]])
+        await s.query("insert into item_changes(org_id, item_id, after) values ($1, $2, $3)", [org, i, JSON.stringify({ id: i, kind: "rule", line, body: {}, scope: null, rev: 2 })]);
+    });
+    expect((await d.pack(me(), id))?.items.map((i) => i.line)).toEqual(["가2", "나2"]);
+    expect((await d.pack(me(), id))?.version).toBe(2);
+  });
+
+  it("묶음 고치기: 든 것이 달라지면 버전이 오르고, 이름만이면 그대로고, 옛 버전을 읽고 고치면 막힌다", async () => {
+    await rule("e.a", "가");
+    await rule("e.b", "나");
+    const id = await make("처음", "rule:e.a");
+    expect(await d.editPack(me(), id, { base: 1, line: "바꾼 이름" })).toEqual({ ok: true, id, version: 1 });
+    expect(await d.editPack(me(), id, { base: 1, items: ["rule:e.a", "rule:e.b"] })).toEqual({ ok: true, id, version: 2 });
+    expect(await d.editPack(me(), id, { base: 1, items: ["rule:e.b"] })).toEqual({ ok: false, blocked: true, code: "pack_changed", reason: "그새 묶음이 바뀌었어요", stale: true });
+    expect(await d.pack(me(), id)).toMatchObject({ line: "바꾼 이름", version: 2 });
+    expect(await d.editPack({ org, who: "writer" }, id, { base: 2, line: "x" })).toMatchObject({ ok: false, reason: "묶음은 만든 이와 조직 주인·관리자만 고쳐요" });
+    expect(await d.makePack({ org, who: "reader" }, { line: "x", items: ["rule:e.a"] })).toMatchObject({ ok: false, reason: "묶음은 조직의 글을 고칠 수 있는 구성원만 만들어요" });
+  });
+
+  it("없는 글과 지식이 아닌 항목은 담지 않는다", async () => {
+    await d.putItem({ org }, { id: "note-x", kind: "note", line: "메모" });
+    expect(await d.makePack(me(), { line: "x", items: ["rule:nope"] })).toEqual({ ok: false, blocked: true, code: "items_missing", reason: "없는 항목이에요: rule:nope" });
+    expect(await d.makePack(me(), { line: "x", items: ["note-x"] })).toEqual({ ok: false, blocked: true, code: "items_kind", reason: "원칙·지침·기억만 담아요: note-x" });
+  });
+
+  it("자동은 새 버전을 따라가고, 직접 확인은 누를 때까지 머물고, 건너뛰면 다음 버전에서 다시 알린다", async () => {
+    await rule("m.a", "1");
+    const id = await make("받는 법", "rule:m.a");
+    expect((await d.agentPacks(me(), A)).take).toBe("auto");
+    await move({ do: "on", packs: [id] });
+    await rule("m.a", "2");
+    expect(await at(id)).toEqual([2, 2, false, false, 1]);
+    await move({ do: "take", take: "check" });
+    await rule("m.a", "3");
+    expect(await at(id)).toEqual([2, 3, true, false, 1]);
+    expect((await d.agentPacks(me(), A)).packs.find((p) => p.id === id)?.changes).toEqual({ added: [], changed: [{ id: "rule:m.a", sort: "guide", line: "3" }], removed: [] });
+    await move({ do: "skip", seen: { [id]: 3 } });
+    expect(await at(id)).toEqual([2, 3, false, true, 1]);
+    await rule("m.a", "4");
+    expect(await at(id)).toEqual([2, 4, true, false, 1]);
+    // 본 버전이 마지막이 아니면 올리지 않는다
+    expect(await d.moveAgent(me(), A, { do: "update", seen: { [id]: 3 } })).toEqual({ ok: false, blocked: true, code: "newer_version", reason: `그새 더 새 버전이 나왔어요: ${id}`, stale: true });
+    expect(await at(id)).toEqual([2, 4, true, false, 1]);
+    await move({ do: "update", seen: { [id]: 4 } });
+    expect(await at(id)).toEqual([4, 4, false, false, 2]);
+    // 기다리던 버전은 자동으로 바꾸면 받는다
+    await rule("m.a", "5");
+    await move({ do: "take", take: "auto" });
+    expect(await at(id)).toEqual([5, 5, false, false, 4]);
+    // 되돌리면 자동이어도 다음 버전까지 머문다
+    await move({ do: "back", seen: { [id]: 5 } });
+    expect(await at(id)).toEqual([4, 5, false, true, null]);
+    expect(await d.moveAgent(me(), A, { do: "back", seen: { [id]: 4 } })).toMatchObject({ ok: false, reason: `되돌릴 앞 버전이 없어요: ${id}` });
+    await move({ do: "take", take: "check" });
+    await move({ do: "take", take: "auto" });
+    expect(await at(id)).toEqual([4, 5, false, true, null]);
+    await rule("m.a", "6");
+    expect(await at(id)).toEqual([6, 6, false, false, 4]);
+    await move({ do: "off", packs: [id] });
+    expect(await at(id)).toBeUndefined();
+  });
+
+  it("여러 묶음 업데이트는 하나라도 본 버전이 다르면 아무것도 올리지 않는다", async () => {
+    await rule("s.a", "1");
+    await rule("s.b", "1");
+    const a = await make("에이", "rule:s.a"), b = await make("비", "rule:s.b");
+    await move({ do: "take", take: "check" });
+    await move({ do: "on", packs: [a, b] });
+    await rule("s.a", "2");
+    await rule("s.b", "2");
+    expect(await d.moveAgent(me(), A, { do: "update", seen: { [a]: 2, [b]: 1 } })).toMatchObject({ ok: false, stale: true });
+    expect([await at(a), await at(b)]).toEqual([[1, 2, true, false, null], [1, 2, true, false, null]]);
+    expect((await move({ do: "update", seen: { [a]: 2, [b]: 2 } })).waiting).toBe(0);
+  });
+
+  it("그 에이전트의 주인만 바꾸고, 주인을 모르면 막는다", async () => {
+    await rule("o.a", "1");
+    const id = await make("주인", "rule:o.a"), on = { do: "on" as const, base: (await d.agentPacks(me(), A)).rev, packs: [id] };
+    const notOwner = { ok: false, blocked: true, code: "not_owner", reason: "이 에이전트의 주인만 바꿔요" };
+    expect(await d.moveAgent(me(), B, on)).toEqual(notOwner);
+    expect(await d.moveAgent({ org }, A, on)).toEqual(notOwner);
+    expect(await d.moveAgent({ org, who: "writer", number: OWNER, kind: "agent" }, A, on)).toEqual(notOwner);
+    expect(await d.moveAgent(me(), UNKNOWN, on)).toEqual({ ok: false, blocked: true, code: "owner_unknown", reason: "주인을 몰라요" });
+    // 확인 길이 준 까닭은 화면이 가르게 그대로 나온다
+    const unlinked = door(app, { ownsAgent: async () => ({ ok: false, code: "org_not_linked", reason: "안 이어짐" }) });
+    expect((await unlinked.agentPacks(me(), A)).can).toEqual({ change: false, code: "org_not_linked", why: "안 이어짐" });
+    expect(await door(app).moveAgent(me(), A, on)).toEqual({ ok: false, blocked: true, code: "owner_unknown", reason: "이 에이전트의 주인을 아직 확인할 수 없어요" });
+    expect((await d.agentPacks(me(), B)).can).toEqual({ change: false, code: "not_owner", why: "이 에이전트의 주인만 바꿔요" });
+    expect((await d.agentPacks(me(), A)).can).toEqual({ change: true, code: null, why: null });
+    expect(await inOrg("select 1 from pack_moves where agent <> $1", [A])).toEqual([]);
+  });
+
+  it("화면이 읽은 뒤 고름이 바뀌었으면 늦게 닿은 켜기·끄기·받는 법을 막는다", async () => {
+    await rule("r.a", "1");
+    const id = await make("늦은 요청", "rule:r.a"), { rev } = await d.agentPacks(me(), A);
+    await move({ do: "on", packs: [id] });
+    const late = { ok: false, blocked: true, code: "agent_changed", reason: "그새 이 에이전트의 묶음이 바뀌었어요", stale: true };
+    expect(await d.moveAgent(me(), A, { do: "off", base: rev, packs: [id] })).toEqual(late);
+    expect(await d.moveAgent(me(), A, { do: "take", base: rev, take: "auto" })).toEqual(late);
+    expect(await at(id)).toEqual([1, 1, false, false, null]);
+  });
+
+  it("에이전트 표: 바꿀 수 있나와 기다리는 버전에서 바뀐 수, 같은 묶음을 여럿이 받아도 수가 불지 않는다", async () => {
+    await rule("l.a", "1");
+    await rule("l.b", "1");
+    const id = await make("표", "rule:l.a", "rule:l.b"), theirs = { org, who: "other" };
+    await d.putMember({ org }, "other", "person", [{ scope: "", role: "edit" }]);
+    await d.memberNumber({ org }, "other", OTHER);
+    await move({ do: "take", take: "check" });
+    await move({ do: "on", packs: [id] });
+    for (const v of [{ do: "take" as const, take: "check" as const }, { do: "on" as const, packs: [id] }])
+      expect(await d.moveAgent(theirs, B, { ...v, base: (await d.agentPacks(theirs, B)).rev })).toMatchObject({ ok: true });
+    await rule("l.a", "2");
+    await rule("l.b", "1", { attrs: { 상태: "안 씀" } });
+    const t = await d.agentsPacks(me());
+    expect(t.first).toEqual({ rev: 0, take: "auto", packs: [] });
+    expect(t.agents.map((a) => [a.agent, a.can.code, a.packs.find((p) => p.id === id)?.counts])).toEqual([
+      [A, null, { added: 0, changed: 1, removed: 1 }], [B, "not_owner", { added: 0, changed: 1, removed: 1 }],
+    ]);
+  });
+
+  it("담을 항목 찾기: 담을 수 있는 것만, 말과 종류로 거르고, 끝까지 이어 읽는다", async () => {
+    for (let i = 0; i < 53; i++) await rule(`f.${String(i).padStart(2, "0")}`, i === 7 ? "찾을 100% Word" : "찾기 줄");
+    await d.putItem({ org }, { id: "principle:f.p", kind: "principle", line: "찾기 원칙", body: {} });
+    await d.putItem({ org }, { id: "note-f", kind: "note", line: "찾기 메모" });
+    await rule("f.old", "찾기 줄", { attrs: { 상태: "안 씀" } });
+    const one = await d.findItems(me(), { q: "찾기 줄" }), two = await d.findItems(me(), { q: "찾기 줄", after: one.next! });
+    expect([one.items.length, two.items.length, two.next]).toEqual([50, 2, null]);
+    expect(new Set([...one.items, ...two.items].map((i) => i.id)).size).toBe(52);
+    expect((await d.findItems(me(), { q: "100% word" })).items).toEqual([{ id: "rule:f.07", sort: "guide", line: "찾을 100% Word" }]);
+    expect((await d.findItems(me(), { q: "찾기", sort: "principle" })).items.map((i) => i.id)).toEqual(["principle:f.p"]);
+    expect((await d.findItems(me(), { q: "찾기 메모" })).items).toEqual([]);
+  });
+
+  it("다른 조직에는 보이지 않고, 앱 역할은 버전과 고름을 고치지 못한다", async () => {
+    const id = (await d.packs(me())).packs[0]!.id;
+    await d.createOrg(`org-other-${engine.name}`);
+    expect((await d.packs({ org: `org-other-${engine.name}` })).packs).toEqual([]);
+    expect((await d.findItems({ org: `org-other-${engine.name}` }, {})).items).toEqual([]);
+    expect(await d.packVersion({ org: `org-other-${engine.name}` }, id, 1)).toBeNull();
+    for (const q of ["update pack_versions set version = 9", "delete from pack_version_items", "delete from pack_moves"]) await expect(inOrg(q)).rejects.toThrow(/permission denied/);
+  });
+
+  it("HTTP: 만들기 201, 모양이 틀리면 400, 막히면 409, 없으면 403", async () => {
+    const call = async (method: string, path: string, body?: unknown) => {
+      const r = await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+    };
+    await rule("h.a", "1");
+    const made = await call("POST", "/v1/packs", { line: "문", items: ["rule:h.a"] });
+    expect(made.status).toBe(201);
+    const id = made.body.id as string;
+    expect((await call("GET", `/v1/packs/${id}`)).body).toMatchObject({ id, line: "문", version: 1, items: [{ id: "rule:h.a", line: "1" }] });
+    expect((await call("GET", `/v1/packs/${id}/1`)).body).toMatchObject({ version: 1, from: null });
+    expect((await call("GET", `/v1/packs/${id}/2`)).status).toBe(403);
+    expect((await call("PUT", `/v1/packs/${id}`, { line: "x" })).status).toBe(400);
+    expect((await call("POST", `/v1/agents/${A}/packs`, { do: "update", seen: {} })).status).toBe(400);
+    expect((await call("POST", `/v1/agents/${A}/packs`, { do: "on", packs: [id] })).status).toBe(400);
+    expect((await call("POST", `/v1/agents/${A}/packs`, { do: "on", base: 0, packs: [id] })).status).toBe(409);
+    expect((await call("GET", `/v1/agents/${A}/packs`)).body).toMatchObject({ agent: A, can: { change: false } });
+    expect((await call("GET", "/v1/agents/packs")).body.agents).toMatchObject([{ agent: A }, { agent: B }]);
+    expect((await call("GET", "/v1/packs/items?q=nothing-here")).body).toEqual({ items: [], next: null });
+    expect((await call("GET", "/v1/packs/items?sort=x")).status).toBe(400);
+  });
+
+  it("HTTP: ?org=는 이은 Emer 조직 id로도 고르고, 다른 조직이면 막는다", async () => {
+    await engineOwner.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); await s.query("update orgs set emer_org = 'emer-1' where id = $1", [org]); });
+    const get = (q: string) => fetch(`${base}/v1/packs${q}`, { headers: { authorization: `Bearer ${key}` } });
+    const r = await get("?org=emer-1");
+    expect([r.status, ((await r.json()) as { org: unknown }).org]).toEqual([200, { id: org, linked: "emer-1" }]);
+    expect((await get("?org=org-elsewhere")).status).toBe(401);
+  });
+
+  it("HTTP: 다른 출처의 화면이 표를 실어 부를 수 있고, 로그인 쿠키로 쓰는 머리는 열지 않는다", async () => {
+    const pre = await fetch(`${base}/v1/packs`, { method: "OPTIONS", headers: { origin: "https://app.example", "access-control-request-method": "PUT" } });
+    expect([pre.status, pre.headers.get("access-control-allow-origin"), pre.headers.get("access-control-allow-methods"), pre.headers.get("access-control-allow-headers"), pre.headers.get("access-control-allow-credentials")])
+      .toEqual([204, "*", "GET, POST, PUT", "authorization, content-type", null]);
+    const no = await fetch(`${base}/v1/packs`);
+    expect([no.status, no.headers.get("access-control-allow-origin")]).toEqual([401, "*"]);
+  });
+});

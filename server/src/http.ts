@@ -8,6 +8,7 @@ import type { Fill } from "./fill";
 import { proposalIn } from "./approval";
 import { intentEditIn } from "./intent-edit";
 import { publishIn, receiveIn } from "./bundle";
+import { agentMove, packEdit, packFind, packIn } from "./pack";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
 import type { PoolLoad } from "./ports";
@@ -15,7 +16,7 @@ import { gzipParts } from "./gzip-parts";
 import { gzipSame } from "./gzip-same";
 import { type Door, ID, type ItemsJson, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, type QueryMeter, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
-import { type Caller, DOOR_ONLY, READ_ONLY, WHO } from "./shapes";
+import { type Caller, DOOR_ONLY, NUMBER, READ_ONLY, WHO } from "./shapes";
 import { addressOf, counter, type RateLimits, rateLimits } from "./rate";
 import { serveWeb } from "./web";
 
@@ -303,6 +304,11 @@ export async function warmItems(d: Door): Promise<number> {
   return all.length;
 }
 
+/** 다른 출처에 여는 것: 동작과 머리 */
+const PREFLIGHT = { "access-control-allow-methods": "GET, POST, PUT", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "7200" };
+/** 조직 안 묶음의 길들 */
+const PACK_PATH = /^\/v1\/(?:packs(?:\/.*)?|agents\/(?:[^/]+\/)?packs)$/;
+
 /** ready: 준비됐나(문의 readinessProbe가 /healthz로 본다). 아니면 /healthz는 503이라 문이 이 파드에 부름을 보내지 않는다 */
 export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, login?: Login, rate: Rate = { limits: rateLimits, hops: null }, log: (line: string) => void = console.log, ready: () => boolean = () => true, load?: () => PoolLoad): Server {
   const counted = counter();
@@ -334,6 +340,11 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       if (url.pathname === "/healthz") return ready() ? send(res, 200, { ok: true }) : send(res, 503, { error: "데우는 중이에요" });
       // 웹 껍데기(데이터 없음)는 열쇠 없이 내준다: 데이터는 화면이 열쇠로 아래 /v1/*를 불러 받는다
       if (serveWeb(url.pathname, req.method, res)) return;
+      // 다른 출처의 화면도 표를 실어 부른다. 쿠키는 받지 않고(credentials를 열지 않는다) 쿠키 쓰기에 필요한 neuron-web 머리도 열지 않아, 로그인 세션은 다른 출처에서 쓰이지 않는다
+      if (url.pathname.startsWith("/v1/")) {
+        res.setHeader("access-control-allow-origin", "*");
+        if (req.method === "OPTIONS") { res.writeHead(204, PREFLIGHT); return res.end(); }
+      }
       // 주소 한도는 열쇠를 찾기 전에 센다: 틀린 열쇠·로그인 길을 쏟는 부름도 DB에 닿기 전에 막는다
       if (rate.hops !== null) {
         const t = counted.take(`a:${addressOf(req.headers["x-forwarded-for"], req.socket.remoteAddress, rate.hops)}`, rate.limits.address.perMinute, Date.now());
@@ -342,8 +353,10 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       if (await serveLogin(d, login, url, req, res, log)) return;
       // 조직 요약은 주소의 조직(neuron 조직 id나 이은 Emer 조직 id)을 고른 조직으로 삼는다: 그 뒤 판정은 neuron-org 머리와 같다(열쇠는 제 조직만, 번호는 든 조직만)
       const sum = /^\/v1\/orgs\/([^/]+)\/summary$/.exec(url.pathname);
-      if (sum) {
-        const target = await d.orgOfId(decodeURIComponent(sum[1]!));
+      // 묶음 길은 ?org=로 같은 것을 고른다: 다른 출처의 화면이 neuron 머리를 몰라도 되게
+      const asked = sum ? decodeURIComponent(sum[1]!) : PACK_PATH.test(url.pathname) ? url.searchParams.get("org") : null;
+      if (asked !== null) {
+        const target = await d.orgOfId(asked);
         const picked = req.headers["neuron-org"];
         if (typeof picked === "string" && picked !== target) return send(res, 400, { error: "neuron-org 머리와 주소의 조직이 달라요" });
         req.headers["neuron-org"] = target;
@@ -565,6 +578,52 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
           if (url.searchParams.get("heads") === "1") { const h = await d.bundleHeads(caller, id, Number(bu[2]), from); return send(res, h.ok ? 200 : 403, h); }
           const r = await d.bundleVersion(caller, id, Number(bu[2]), from);
           return send(res, r.ok ? 200 : 403, r.ok ? r.copy : r);
+        }
+        return send(res, 405, { error: "없는 동작이에요" });
+      }
+      if (url.pathname === "/v1/packs/items") {
+        if (req.method !== "GET") return send(res, 405, { error: "없는 동작이에요" });
+        const f = packFind(url.searchParams);
+        return typeof f === "string" ? send(res, 400, { error: f }) : send(res, 200, await d.findItems(caller, f));
+      }
+      const pk = /^\/v1\/packs(?:\/([^/]+)(?:\/([1-9]\d{0,8}))?)?$/.exec(url.pathname);
+      if (pk) {
+        const id = pk[1] ? decodeURIComponent(pk[1]) : undefined;
+        if (id !== undefined && !ID.test(id)) return send(res, 400, { error: `묶음 id 모양이 아니에요: ${id}` });
+        const none = { ok: false, blocked: true };
+        if (!id && req.method === "GET") return send(res, 200, await d.packs(caller));
+        if (!id && req.method === "POST") {
+          const v = packIn(await json(req));
+          if (typeof v === "string") return send(res, 400, { error: v });
+          const r = await d.makePack(caller, v);
+          return send(res, r.ok ? 201 : blockedCode(r), r);
+        }
+        if (id && pk[2] && req.method === "GET") {
+          // ?from=<버전>: 그 버전에서 무엇이 바뀌었나. 비우면 바로 앞 버전
+          const from = url.searchParams.get("from");
+          if (from !== null && !/^[1-9]\d{0,8}$/.test(from)) return send(res, 400, { error: "from은 버전 번호예요" });
+          const r = await d.packVersion(caller, id, Number(pk[2]), from === null ? undefined : Number(from));
+          return send(res, r ? 200 : 403, r ?? none);
+        }
+        if (id && !pk[2] && req.method === "GET") { const r = await d.pack(caller, id); return send(res, r ? 200 : 403, r ?? none); }
+        if (id && !pk[2] && req.method === "PUT") {
+          const v = packEdit(await json(req));
+          if (typeof v === "string") return send(res, 400, { error: v });
+          const r = await d.editPack(caller, id, v);
+          return send(res, blockedCode(r), r);
+        }
+        return send(res, 405, { error: "없는 동작이에요" });
+      }
+      const ap = /^\/v1\/agents(?:\/([^/]+))?\/packs$/.exec(url.pathname);
+      if (ap) {
+        if (!ap[1]) return req.method === "GET" ? send(res, 200, await d.agentsPacks(caller)) : send(res, 405, { error: "없는 동작이에요" });
+        if (!NUMBER.test(ap[1])) return send(res, 400, { error: "에이전트 번호(16자리)예요" });
+        if (req.method === "GET") return send(res, 200, await d.agentPacks(caller, ap[1]));
+        if (req.method === "POST") {
+          const v = agentMove(await json(req));
+          if (typeof v === "string") return send(res, 400, { error: v });
+          const r = await d.moveAgent(caller, ap[1], v);
+          return send(res, blockedCode(r), r);
         }
         return send(res, 405, { error: "없는 동작이에요" });
       }
