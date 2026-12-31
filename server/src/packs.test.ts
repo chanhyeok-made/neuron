@@ -174,6 +174,8 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     const had = (await d.agentPacks(me(), A)).packs.map((p) => p.id);
     if (had.length) await move({ do: "off", packs: had });
     const small = await make("작은 묶음", "rule:z.a"), big = await make("큰 묶음", "rule:z.b");
+    // 켜기 전에도 묶음의 답에서 읽는 양을 안다: 켠 뒤의 값과 같다
+    expect((await Promise.all([small, big].map((id) => d.pack(me(), id)))).map((p) => p?.size)).toEqual([24, 8_022]);
     const seen = (now: Awaited<ReturnType<typeof d.agentPacks>>) => [now.reading, ...[small, big].map((id) => { const p = now.packs.find((u) => u.id === id)!; return [p.size, p.over]; })];
     expect(seen(await move({ do: "on", packs: [small, big] }))).toEqual([{ size: 8_046, max: 8_000 }, [24, false], [8_022, true]]);
     expect(seen(await move({ do: "on", packs: [big], read: "find" }))).toEqual([{ size: 24, max: 8_000 }, [24, false], [8_022, false]]);

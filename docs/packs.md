@@ -15,7 +15,7 @@
 
 | 길 | 답 |
 |---|---|
-| `GET /v1/packs` | `{ org, can: { make, code, why }, packs: [{ id, line, by, byNumber, version, updatedAt, counts: { principle, guide, memory }, agents, first, tags: [이름], tagsRev, full, canEdit }] }` |
+| `GET /v1/packs` | `{ org, can: { make, code, why }, packs: [{ id, line, by, byNumber, version, updatedAt, counts: { principle, guide, memory }, size, agents, first, tags: [이름], tagsRev, full, canEdit }] }` |
 | `GET /v1/packs/items?q=&sort=&tag=&untagged=&after=` | 담을 수 있는 항목만 id 차례로 50개씩 `{ items: [{ id, sort, line, tags: [이름] }], next }`. `next`를 `after`에 넣어 이어 읽어요(끝이면 null) |
 | `GET /v1/packs/tags?sort=` | 담을 수 있는 항목의 태그 `{ tags: [{ name, axis, parent, means, count }], none }` |
 | `POST /v1/packs` `{ line, items: [id], tags?: [이름] }` | 201 `{ ok, id, version: 1 }` |
@@ -71,10 +71,11 @@
 
 ### 읽는 양
 
-에이전트 하나의 답에만 있어요(목록에는 없어요). 모두 글자 수이고, 세션이 묶음을 싣는 것과 같은 셈이에요.
+`reading`·`over`는 에이전트 하나의 답에만 있고(에이전트 목록에는 없어요), `size`는 묶음의 답(`GET /v1/packs`, `GET /v1/packs/<id>`)에도 있어요. 모두 글자 수이고, 세션이 묶음을 싣는 것과 같은 셈이에요.
 
 - `reading.size`는 「늘 읽기」 묶음의 전문을 모두 더한 것, `reading.max`는 한 세션에 전문으로 싣는 상한이에요. `size`가 `max`를 넘으면 큰 묶음부터 제목만 실려요. 묶음이 아닌 글(모두가 받는 규칙, 에이전트 자기 기억)은 들지 않아요.
-- 묶음의 `size`는 쓰는 버전(`used`)의 전문 크기예요. 「필요할 때 찾기」 묶음에도 와서, 「늘 읽기」로 바꾸면 얼마나 느는지 보여 줄 수 있어요.
+- **켜기 전**: 묶음의 답의 `size`는 마지막 버전의 전문 크기예요. 지금 `reading.size`에 이것을 더하면 「늘 읽기」로 켠 뒤의 양이고, `reading.max`를 넘으면 큰 묶음부터 제목만 실려요. 「필요할 때 찾기」로 켜면 더하지 않아요.
+- 에이전트의 답에서 묶음의 `size`는 쓰는 버전(`used`)의 전문 크기예요. 「필요할 때 찾기」 묶음에도 와서, 「늘 읽기」로 바꾸면 얼마나 느는지 보여 줄 수 있어요.
 - 묶음의 `over`가 참이면 「늘 읽기」로 골랐지만 상한에 밀려 제목만 실려요. 화면은 이 묶음을 「필요할 때 찾기」로 바꾸자고 알려요. 바꾸는 것은 주인이 골라요.
 - 많게 잡은 값이에요: 다른 절에 이미 실린 의도를 세션이 빼고 실으면 실제로는 이보다 적고, `over`인 묶음이 전문으로 실릴 수도 있어요.
 

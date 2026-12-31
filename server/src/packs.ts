@@ -27,7 +27,7 @@ export type Counts = Record<Sort, number>;
 /** 이 답의 조직: neuron 조직 id와 이은 Emer 조직 id(잇지 않았으면 null). 묶음은 조직 하나에 딸리고 한 답에는 한 조직의 것만 든다 */
 export type OrgOut = { id: string; linked: string | null };
 /** by는 만든 구성원의 이름, byNumber는 그 전화망 번호(열쇠로 만들었으면 null) */
-export type PackLine = { id: string; line: string; by: string | null; byNumber: string | null; version: number; updatedAt: string; counts: Counts; /** 고른 적이 있는 에이전트 가운데 지금 이 묶음을 받는 수 */ agents: number; /** 기본 묶음인가 */ first: boolean; /** 저절로 담는 태그 */ tags: string[]; /** 태그를 고친 횟수(고칠 때 tagsBase로 돌려준다) */ tagsRev: number; /** 담을 수 있는 수가 다 차 더 들어오지 않나 */ full: boolean; canEdit: boolean };
+export type PackLine = { id: string; line: string; by: string | null; byNumber: string | null; version: number; updatedAt: string; counts: Counts; /** 마지막 버전의 전문 글자 수: 늘 읽기로 켜면 느는 읽는 양 */ size: number; /** 고른 적이 있는 에이전트 가운데 지금 이 묶음을 받는 수 */ agents: number; /** 기본 묶음인가 */ first: boolean; /** 저절로 담는 태그 */ tags: string[]; /** 태그를 고친 횟수(고칠 때 tagsBase로 돌려준다) */ tagsRev: number; /** 담을 수 있는 수가 다 차 더 들어오지 않나 */ full: boolean; canEdit: boolean };
 export type PackOut = PackLine & { items: { id: string; sort: Sort; line: string }[]; versions: { version: number; by: string | null; byNumber: string | null; at: string; tagged: boolean }[] };
 export type PacksOut = { org: OrgOut; can: { make: boolean; code: RefusalCode | null; why: string | null }; packs: PackLine[] };
 export type FoundOut = { items: { id: string; sort: Sort; line: string; tags: string[] }[]; /** 더 있으면 after에 넣을 값 */ next: string | null };
@@ -55,6 +55,8 @@ const TAG_READ = 2000;
 const no = (r: Refusal): PackBlocked => ({ ok: false, blocked: true, ...r });
 const iso = (d: Date) => new Date(d).toISOString();
 type ItemRow = PackText & { scope: string | null; seq: string | number | null };
+/** 묶음에 든 글의 읽는 양(글자 수): 세션이 싣는 것과 같은 셈이다 @intent principle:code.same-check@1 */
+const sizeOf = (items: readonly PackText[]): number => packSize(items.map((t) => { const sort = sortOf(t.kind)!; return { id: t.id, sort, line: t.line, text: packBodyText(sort, t.body) }; }));
 /** 몸에서 버렸나와 태그를 아는 칸만 */
 const light = (body: string) => `jsonb_strip_nulls(jsonb_build_object('attrs', ${body}->'attrs', 'values', ${body}->'values', 'state', ${body}->'state'))`;
 const ITEM_ROW = `select t.id, t.kind, t.line, ${light("t.body")} as body, t.scope_id as scope,
@@ -151,12 +153,12 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     const rows = await s.query<{ id: string; line: string; by: string | null; byNumber: string | null; version: number; at: Date; tags: string[]; tagsRev: number }>(
       `select distinct on (p.id) p.id, p.line, p.tags, p.tags_rev as "tagsRev", p.by, p.by_number as "byNumber", v.version, v.at from packs p join pack_versions v on v.org_id = p.org_id and v.pack_id = p.id
        where p.org_id = $1 and p.removed_at is null and ($2::text is null or p.id = $2) order by p.id, v.version desc`, [c.org, only ?? null]);
-    const texts = await textsOf(s, c, rows.map((r) => ({ pack: r.id, version: r.version })), true);
+    const texts = await textsOf(s, c, rows.map((r) => ({ pack: r.id, version: r.version })));
     const using = [...(await statesOf(s, c.org)).values()], first = (await firstsOf(s, c.org)).at(-1)?.packs ?? [], who = await callerOf(s, c);
     return rows.map((r) => {
       const items = liveOf(texts(r.id, r.version)), counts: Counts = { principle: 0, guide: 0, memory: 0 };
       for (const t of items) { const k = sortOf(t.kind); if (k) counts[k]++; }
-      return { id: r.id, line: r.line, by: r.by, byNumber: r.byNumber, version: r.version, updatedAt: iso(r.at), counts, agents: using.filter((u) => u.packs.has(r.id)).length, first: first.includes(r.id), tags: r.tags, tagsRev: r.tagsRev, full: items.length >= PACK_MAX_ITEMS, canEdit: editRefusal(who, r.by, first.includes(r.id)) === null, items };
+      return { id: r.id, line: r.line, by: r.by, byNumber: r.byNumber, version: r.version, updatedAt: iso(r.at), counts, size: sizeOf(items), agents: using.filter((u) => u.packs.has(r.id)).length, first: first.includes(r.id), tags: r.tags, tagsRev: r.tagsRev, full: items.length >= PACK_MAX_ITEMS, canEdit: editRefusal(who, r.by, first.includes(r.id)) === null, items };
     });
   };
   /** 조직의 분류 표(여럿이면 한데 읽는다). 표가 없거나 틀린 줄이 있어도 찾기는 선다: 태그를 글자 그대로 맞댄다 @intent principle:code.contain-failure@1 */
@@ -197,7 +199,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     const now = await stateOf(s, c.org, agent);
     const using = usingOf(now, await linesOf(s, c.org));
     const texts = await textsOf(s, c, using.flatMap((u) => [{ pack: u.id, version: u.used }, ...(u.waiting ? [{ pack: u.id, version: u.latest }] : [])]));
-    const sizes = new Map(using.map((u) => [u.id, packSize(liveOf(texts(u.id, u.used)).map((t) => { const sort = sortOf(t.kind)!; return { id: t.id, sort, line: t.line, text: packBodyText(sort, t.body) }; }))]));
+    const sizes = new Map(using.map((u) => [u.id, sizeOf(liveOf(texts(u.id, u.used)))]));
     const always = using.filter((u) => u.read === "always").map((u) => ({ id: u.id, size: sizes.get(u.id)! })), full = fullPacks(always);
     return { agent, rev: now.rev, follows: now.follows, take: now.take, waiting: using.filter((u) => u.waiting).length, can, reading: { size: always.reduce((n, p) => n + p.size, 0), max: PACKS_FULL_MAX },
       packs: using.map((u) => ({ ...u, size: sizes.get(u.id)!, over: u.read === "always" && !full.has(u.id), changes: u.waiting ? changesOf(texts(u.id, u.used), texts(u.id, u.latest)) : null })) };

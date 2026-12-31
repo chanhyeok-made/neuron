@@ -45,8 +45,8 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
   if (cmd === "migrate") {
     const owner = openPostgres(url, { max: 1 });
     try {
-      const ran = await migrate(owner);
-      console.log(ran.length ? `neuron: 마이그레이션 ${ran.join(", ")}` : "neuron: 돌릴 마이그레이션이 없어요");
+      const from = performance.now(), ran = await migrate(owner);
+      console.log(ran.length ? `neuron: 마이그레이션 ${ran.join(", ")} (${Math.round(performance.now() - from)}ms)` : "neuron: 돌릴 마이그레이션이 없어요");
     } finally {
       await owner.close();
     }
