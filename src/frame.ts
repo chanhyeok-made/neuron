@@ -64,7 +64,7 @@ export type { KeySinkPlace } from "./setup/domain/key-sink";
 export type { InstalledMetrics, MetricQuery, MetricWire } from "./metrics/ports";
 export type { EventKind, RuleEvent } from "./metrics/domain/event";
 export type { QuestionArgs, QuestionId } from "./metrics/domain/questions";
-export { answerOf, type EventRow, type Filter, type TrendAsk, type TrendReader } from "./metrics/domain/answers";
+export { answerOf, type EventRow, type Filter, type PairAsk, type PairValue, type TrendAsk, type TrendReader } from "./metrics/domain/answers";
 
 // ── 재기 자리(지시 글 재기, neuron eval): 묶음 파일이 내는 모양(시나리오·가짜 도구·채점, docs/eval.md). 노드 없는 몫의 문 src/evals/frame.ts(꾸러미 길 ./frame/eval)를 그대로 다시 낸다
 export type * from "./evals/frame";

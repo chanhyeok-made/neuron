@@ -85,7 +85,7 @@
 
 - `InstalledMetrics`, `MetricWire`, `MetricQuery` — 재기를 보내고 묻는 계약이에요.
 - `EventKind`, `RuleEvent` — 보내는 사건의 모양이에요.
-- `QuestionId`, `QuestionArgs`, `answerOf`, `EventRow`, `Filter`, `TrendAsk`, `TrendReader` — 묻기 구현의 받침이에요. 질문과 답 짓기, 읽는 포트예요.
+- `QuestionId`, `QuestionArgs`, `answerOf`, `EventRow`, `Filter`, `TrendAsk`, `PairAsk`, `PairValue`, `TrendReader` — 묻기 구현의 받침이에요. 질문과 답 짓기, 읽는 포트예요. `PairAsk`와 `PairValue`는 속성 두 개로 나눠 묻는 것과 그 짝의 값이에요.
 
 ### 지시 글 재기 자리
 

@@ -1,6 +1,6 @@
 /** 재기 읽기: 질문 검사, 표 그리기, 질문마다 답 짓기, MCP 한 줄 주고받기(구현 예의 읽기 모양은 그 구현 시험 ask.<구현>.test.ts) */
 import { describe, expect, it } from "vitest";
-import { answerOf, type EventRow, type Filter, RECIPES, type TrendAsk, type TrendReader } from "./domain/answers";
+import { answerOf, type EventRow, type Filter, type PairAsk, type PairValue, RECIPES, type TrendAsk, type TrendReader } from "./domain/answers";
 import { askProblems, QUESTIONS, questionOf, renderAnswer } from "./domain/questions";
 import { handleMcp, MCP_TOOLS } from "./mcp";
 import type { MetricQuery } from "./ports";
@@ -32,11 +32,12 @@ describe("묻기", () => {
 
 /** 가짜 읽는 곳: 사건·잴 것·거르기마다 정한 값을 준다 */
 type Vals = Record<string, number | null>;
-function fakeReader(values: (a: TrendAsk) => Vals, events: Record<string, EventRow[]> = {}): TrendReader & { asks: TrendAsk[] } {
+function fakeReader(values: (a: TrendAsk) => Vals, events: Record<string, EventRow[]> = {}, pairs: (a: PairAsk) => PairValue[] = () => [{ labels: ["a", "b"], value: 1 }]): TrendReader & { asks: TrendAsk[] } {
   const asks: TrendAsk[] = [];
   return {
     asks,
     async trend(a) { asks.push(a); return new Map(Object.entries(values(a))); },
+    async pairs(a) { return pairs(a); },
     async events(e: string, _f?: readonly Filter[]) { return events[e] ?? []; },
   };
 }
@@ -54,14 +55,20 @@ describe("질문마다 답 짓기", () => {
     }
   });
   it("턴의 입력 토큰은 입력·캐시 읽기·캐시 쓰기의 합을 토큰을 적은 턴 수로 나눈다(저장소·판 두 속성으로 묶는다)", async () => {
-    const r = fakeReader((a): Vals => {
-      if (a.by === "repo") return { "o/r": 1 };
-      expect(has(a, "repo", "o/r")).toBe(true);
-      if (a.event === "session.started") return a.measure === "avg" ? { "0.301.0": 1200 } : { "0.301.0": 3 };
-      if (a.measure === "sum") return { "0.301.0": a.property === "tokens_input" ? 100 : a.property === "tokens_cacheRead" ? 800 : 300 };
-      return { "0.301.0": has(a, "tokens_input") ? 4 : 6 };
+    const one = (value: number): PairValue[] => [{ labels: ["o/r", "0.301.0"], value }];
+    const r = fakeReader(() => ({}), {}, (a) => {
+      expect(a.by).toEqual(["repo", "dna"]);
+      if (a.event === "session.started") return a.measure === "avg" ? one(1200) : [...one(3), { labels: ["o/r", ""], value: 2 }];
+      if (a.measure === "sum") return one(a.property === "tokens_input" ? 100 : a.property === "tokens_cacheRead" ? 800 : 300);
+      // 시작 없이 턴만 있는 짝도 줄이 된다. 이으면 같은 글이 되는 짝도 섞이지 않는다
+      return (a.filters ?? []).some((f) => f.key === "tokens_input") ? one(4) : [...one(6), { labels: ["a / b", "c"], value: 7 }, { labels: ["a", "b / c"], value: 8 }];
     });
-    expect((await answerOf(r, "context", { days: 7 })).rows).toEqual([["o/r", "0.301.0", 3, 1200, 6, 300]]);
+    expect((await answerOf(r, "context", { days: 7 })).rows).toEqual([
+      ["a", "b / c", 0, null, 8, null],
+      ["a / b", "c", 0, null, 7, null],
+      ["o/r", null, 2, null, 0, null],
+      ["o/r", "0.301.0", 3, 1200, 6, 300],
+    ]);
   });
   it("500줄을 넘으면 앞 500줄만 주고 뺀 줄 수를 표 앞에 알린다. 딱 500줄이면 알리지 않는다", async () => {
     const answer = (size: number) => answerOf(fakeReader(() => Object.fromEntries(Array.from({ length: size }, (_, i) => [`c${i}`, 1]))), "commands", { days: 7 });

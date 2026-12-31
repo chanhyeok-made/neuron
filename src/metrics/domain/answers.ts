@@ -1,7 +1,7 @@
 /**
- * 질문마다 답을 짓는 법(읽는 곳만 받는다): 재기 싱크의 질의는 사건 하나를 속성 하나로 나눠 한 값(세기·합·평균·중앙값·최대)을 내므로,
- * 질문의 열마다 질의 하나를 하고 열을 나눈 값(속성 값)으로 맞춰 표를 짓는다. 비율·두 속성 묶기·배열 펼치기는 여기서 한다
- * (2026-11-15 전화 대화 4cf6401b3251a278e480 차례 11·13·15: 나누기는 하나, 비율은 neuron이, 안쪽 칸은 `칸_키`로 펴서 보낸다).
+ * 질문마다 답을 짓는 법(읽는 곳만 받는다): 재기 싱크의 질의는 사건 하나를 속성 하나나 둘로 나눠 한 값(세기·합·평균·중앙값·최대)을 내므로,
+ * 질문의 열마다 질의 하나를 하고 열을 나눈 값(속성 값, 두 속성이면 짝)으로 맞춰 표를 짓는다. 비율·배열 펼치기는 여기서 한다
+ * (2026-11-15 전화 대화 4cf6401b3251a278e480 차례 11·13·15: 비율은 neuron이, 안쪽 칸은 `칸_키`로 펴서 보낸다).
  * 읽는 곳(TrendReader)은 기간(최근 N일)을 쥐고 있고, 실패는 던진다(묻기가 받아 알린다)
  * @intent principle:code.ports-adapters@1 principle:code.pure-largest@1
  */
@@ -12,11 +12,17 @@ import { QUESTIONS } from "./questions";
 export type Filter = { key: string; operator: "eq" | "neq"; value: string } | { key: string; operator: "is_set" | "is_not_set" };
 /** 사건 하나를 속성 하나(by)로 나눈 기간 전체의 값 하나. property는 sum·avg·p50·max가 셈하는 수 칸 */
 export type TrendAsk = { event: EventKind; by: string; measure: "total" | "sum" | "avg" | "p50" | "max"; property?: string; filters?: readonly Filter[] };
+/** 사건 하나를 속성 두 개(by, 차례대로)로 나눈 기간 전체의 값. 평균·백분위는 짝마다 따로 셈한 값이라 짝을 합쳐 첫 속성의 값을 만들지 않는다 */
+export type PairAsk = Omit<TrendAsk, "by"> & { by: readonly [string, string] };
+/** 짝 하나의 값: labels는 by의 차례대로 나눈 값(속성이 없으면 빈 글) */
+export type PairValue = { labels: readonly [string, string]; value: number | null };
 export type EventRow = { uuid: string; timestamp: string; properties: Record<string, unknown> };
 
 /** 읽는 곳: 나눈 값(속성이 없으면 빈 글)마다 값 하나, 그리고 원본 사건 줄. 기간은 읽는 곳이 쥔다 */
 export interface TrendReader {
   trend(a: TrendAsk): Promise<ReadonlyMap<string, number | null>>;
+  /** 있던 짝만 온다. 다 주지 못하면 자르지 않고 던진다 */
+  pairs(a: PairAsk): Promise<readonly PairValue[]>;
   events(event: EventKind, filters?: readonly Filter[]): Promise<readonly EventRow[]>;
 }
 
@@ -24,8 +30,6 @@ type Cell = string | number | null;
 type Row = Cell[];
 const LIMIT = 500;
 
-/** 나눈 값이 이 값인 줄만(빈 글은 그 속성이 없는 줄) */
-export const whereIs = (key: string, label: string): Filter => (label === "" ? { key, operator: "is_not_set" } : { key, operator: "eq", value: label });
 const eq = (key: string, value: string): Filter => ({ key, operator: "eq", value });
 
 const round = (v: number | null | undefined, digits = 0): number | null => (v === null || v === undefined || !Number.isFinite(v) ? null : Math.round(v * 10 ** digits) / 10 ** digits);
@@ -52,11 +56,17 @@ async function columns<T extends string>(r: TrendReader, by: string, cols: Recor
 const total = (event: EventKind, ...filters: Filter[]): Omit<TrendAsk, "by"> => ({ event, measure: "total", filters });
 const of = (event: EventKind, measure: TrendAsk["measure"], property: string, ...filters: Filter[]): Omit<TrendAsk, "by"> => ({ event, measure, property, filters });
 
-/** 두 속성으로 묶기(나누기는 하나라): 첫 속성으로 나눈 값마다 거르고 둘째 속성으로 다시 묻는다 */
-async function twoBy(r: TrendReader, first: string, firstOf: Omit<TrendAsk, "by">[], second: string, rows: (filters: readonly Filter[]) => Promise<Row[]>): Promise<Row[]> {
-  const heads = await Promise.all(firstOf.map((a) => r.trend({ ...a, by: first })));
-  const parts = await Promise.all(keysOf(...heads).map(async (k) => (await rows([whereIs(first, k)])).map((row) => [label(k), ...row])));
-  return parts.flat();
+/** 두 속성으로 묶기: 열마다 질의 하나로 짝의 값을 읽어 짝(첫·둘째 값)으로 맞추고, 줄마다 짝의 두 칸을 앞에 단다. 줄은 rowsOf가 준 열에 있는 짝이다 */
+async function pairRows<T extends string>(r: TrendReader, by: readonly [string, string], cols: Record<T, Omit<TrendAsk, "by">>, rowsOf: readonly NoInfer<T>[], cells: (c: Record<NoInfer<T>, ReadonlyMap<string, number | null>>, k: string) => Row): Promise<Row[]> {
+  const names = Object.keys(cols) as T[];
+  const labels = new Map<string, readonly [string, string]>();
+  const got = await Promise.all(names.map(async (c): Promise<ReadonlyMap<string, number | null>> => new Map((await r.pairs({ ...cols[c], by })).map((p) => {
+    const k = JSON.stringify(p.labels);
+    labels.set(k, p.labels);
+    return [k, p.value] as const;
+  }))));
+  const c = Object.fromEntries(names.map((name, i) => [name, got[i]!])) as Record<T, ReadonlyMap<string, number | null>>;
+  return keysOf(...rowsOf.map((name) => c[name])).map((k): Row => { const [a, b] = labels.get(k)!; return [label(a), label(b), ...cells(c, k)]; }).sort(order([0, "asc"], [1, "asc"]));
 }
 
 async function blockedLeaked(r: TrendReader, by: string, filters: readonly Filter[] = []): Promise<Row[]> {
@@ -255,10 +265,10 @@ export const RECIPES: Record<QuestionId, Recipe> = {
     return [...exposed].map(([k, s]) => [k, s.size, n(opened, k)] as Row).sort(order([2, "asc"], [1, "desc"], [0, "asc"]));
   },
   // 턴의 입력 토큰 = 입력 + 캐시 읽기 + 캐시 쓰기(토큰을 적은 턴마다 평균)
-  context: async (r) => twoBy(r, "repo", [total("session.started"), total("turn.ended")], "dna", async (f) => {
-    const c = await columns(r, "dna", { sessions: total("session.started"), chars: of("session.started", "avg", "chars"), turns: total("turn.ended"), counted: total("turn.ended", { key: "tokens_input", operator: "is_set" }), input: of("turn.ended", "sum", "tokens_input"), read: of("turn.ended", "sum", "tokens_cacheRead"), write: of("turn.ended", "sum", "tokens_cacheWrite") }, f);
-    return keysOf(c.sessions, c.turns).map((k) => { const m = n(c.counted, k); return [label(k), n(c.sessions, k), round(c.chars.get(k)), n(c.turns, k), m === 0 ? null : round((n(c.input, k) + n(c.read, k) + n(c.write, k)) / m)]; });
-  }).then((rows) => rows.sort(order([0, "asc"], [1, "asc"]))),
+  context: (r) => pairRows(r, ["repo", "dna"], { sessions: total("session.started"), chars: of("session.started", "avg", "chars"), turns: total("turn.ended"), counted: total("turn.ended", { key: "tokens_input", operator: "is_set" }), input: of("turn.ended", "sum", "tokens_input"), read: of("turn.ended", "sum", "tokens_cacheRead"), write: of("turn.ended", "sum", "tokens_cacheWrite") }, ["sessions", "turns"], (c, k) => {
+    const m = n(c.counted, k);
+    return [n(c.sessions, k), round(c.chars.get(k)), n(c.turns, k), m === 0 ? null : round((n(c.input, k) + n(c.read, k) + n(c.write, k)) / m)];
+  }),
   commands: async (r) => {
     const c = await columns(r, "command", { runs: total("command.ran"), failed: total("command.ran", { key: "exit", operator: "is_set" }, { key: "exit", operator: "neq", value: "0" }), avg: of("command.ran", "avg", "ms"), max: of("command.ran", "max", "ms") });
     return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.failed, k), round(c.avg.get(k)), round(c.max.get(k))] as Row).sort(order([1, "desc"], [0, "asc"]));
@@ -267,10 +277,8 @@ export const RECIPES: Record<QuestionId, Recipe> = {
     const c = await columns(r, "repo", { reads: total("source.read"), docs: of("source.read", "avg", "docs"), rows: of("source.read", "avg", "rows"), auth: of("source.read", "sum", "unread_auth"), network: of("source.read", "sum", "unread_network"), missing: of("source.read", "sum", "unread_missing") });
     return keysOf(c.reads).map((k) => [label(k), n(c.reads, k), round(c.docs.get(k), 1), round(c.rows.get(k), 1), n(c.auth, k), n(c.network, k), n(c.missing, k)] as Row).sort(order([1, "desc"], [0, "asc"]));
   },
-  composed: async (r) => twoBy(r, "repo", [total("context.composed")], "dna", async (f) => {
-    const c = await columns(r, "dna", { times: total("context.composed"), always: of("context.composed", "avg", "always"), indexed: of("context.composed", "avg", "indexed"), path: of("context.composed", "avg", "pathRules"), chars: of("context.composed", "avg", "chars") }, f);
-    return keysOf(c.times).map((k) => [label(k), n(c.times, k), round(c.always.get(k), 1), round(c.indexed.get(k), 1), round(c.path.get(k), 1), round(c.chars.get(k))]);
-  }).then((rows) => rows.sort(order([0, "asc"], [1, "asc"]))),
+  composed: (r) => pairRows(r, ["repo", "dna"], { times: total("context.composed"), always: of("context.composed", "avg", "always"), indexed: of("context.composed", "avg", "indexed"), path: of("context.composed", "avg", "pathRules"), chars: of("context.composed", "avg", "chars") }, ["times"], (c, k) =>
+    [n(c.times, k), round(c.always.get(k), 1), round(c.indexed.get(k), 1), round(c.path.get(k), 1), round(c.chars.get(k))]),
   hooks: async (r) => {
     const c = await columns(r, "hook", { runs: total("hook.ran"), block: total("hook.ran", eq("verdict", "block")), note: total("hook.ran", eq("verdict", "note")), crashed: total("hook.ran", { key: "crashed", operator: "is_set" }), avg: of("hook.ran", "avg", "ms"), max: of("hook.ran", "max", "ms") });
     return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.block, k), n(c.note, k), n(c.crashed, k), round(c.avg.get(k)), round(c.max.get(k))] as Row).sort(order([1, "desc"], [0, "asc"]));
@@ -300,10 +308,8 @@ export const RECIPES: Record<QuestionId, Recipe> = {
     .map((s): Row => [s.seat, s.runs, s.same, s.differ, s.missed, s.lastAt])
     .sort((a, b) => Number(b[3]) + Number(b[4]) - Number(a[3]) - Number(a[4]) || byText(a[0]!, b[0]!)),
   "mirrored-off": async (r) => mirroredOffsOf(await r.events("source.mirrored")).map((o): Row => [o.at, o.seat, o.op, o.id, o.what]),
-  ci: async (r) => twoBy(r, "repo", [total("ci.ran")], "job", async (f) => {
-    const c = await columns(r, "job", { runs: total("ci.ran"), success: total("ci.ran", eq("outcome", "success")), failure: total("ci.ran", eq("outcome", "failure")), merged: total("ci.ran", eq("merged", "true")) }, f);
-    return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.success, k), n(c.failure, k), n(c.merged, k)]);
-  }).then((rows) => rows.sort(order([0, "asc"], [1, "asc"]))),
+  ci: (r) => pairRows(r, ["repo", "job"], { runs: total("ci.ran"), success: total("ci.ran", eq("outcome", "success")), failure: total("ci.ran", eq("outcome", "failure")), merged: total("ci.ran", eq("merged", "true")) }, ["runs"], (c, k) =>
+    [n(c.runs, k), n(c.success, k), n(c.failure, k), n(c.merged, k)]),
   // 그때 스스로 정함(self)·알린 뒤 정함(hook)·규칙 아님·거르기가 놓침(cue 없이 규칙으로 간 것)·걸린 초(중앙값·최대)
   said: async (r) => {
     const s = "said.settled" as const;

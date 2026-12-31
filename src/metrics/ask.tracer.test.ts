@@ -37,6 +37,23 @@ describe("묻기", () => {
     const text = (async () => Response.json({ series: [{ label: "a", points: [{ value: "1" }] }] })) as unknown as typeof fetch;
     expect((await ask(tracerQuery("https://t.example", "k", text), "by-rule", { days: 7 })).ok).toBe(false);
   });
+  it("두 속성 묶기는 열마다 breakdowns 질의 하나로 묻고 짝을 labels로 가른다", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return Response.json({ interval: "all", series: [{ label: "x", labels: ["o/a", "check"], points: [{ value: 3 }] }, { label: "x", labels: ["o/b", ""], points: [{ value: 2 }] }] });
+    }) as unknown as typeof fetch;
+    const r = await ask(tracerQuery("https://t.example", "k", fake, () => new Date("2026-11-15T00:00:00Z")), "ci", { days: 30 });
+    expect(r).toMatchObject({ ok: true, answer: { rows: [["o/a", "check", 3, 3, 3, 3], ["o/b", null, 2, 2, 2, 2]] } });
+    expect(bodies).toHaveLength(4);
+    expect(bodies[0]).toEqual({ event: "ci.ran", from: "2026-10-16T00:00:00.000Z", to: "2026-11-15T00:00:00.000Z", interval: "all", measure: "total", breakdowns: ["repo", "job"] });
+  });
+  it("labels가 없거나 짝이 상한을 넘으면 실패로 알린다", async () => {
+    const old = (async () => Response.json({ series: [{ label: "a", points: [{ value: 1 }] }] })) as unknown as typeof fetch;
+    expect(await ask(tracerQuery("https://t.example", "k", old), "ci", { days: 7 })).toMatchObject({ ok: false, error: expect.stringContaining("labels") });
+    const many = (async () => Response.json({ error: "result_too_large", series: 53894, points: 53894, limit: 10000 }, { status: 400 })) as unknown as typeof fetch;
+    expect(await ask(tracerQuery("https://t.example", "k", many), "context", { days: 7 })).toEqual({ ok: false, error: "tracer query.trends 400: 나눈 값이 53894개라 상한 10000개를 넘어요. 기간(days)을 줄여요" });
+  });
   it("원본 줄은 쪽마다 마지막 시각부터 이어 읽고 겹친 줄은 uuid로 거른다", async () => {
     const all = Array.from({ length: EVENTS_PAGE + 5 }, (_, i) => ({ uuid: `u${i}`, event: "session.started", timestamp: new Date(Date.UTC(2026, 10, 1) + Math.floor(i / 2) * 1000).toISOString(), properties: { index: ["rule:a.b@1"] } }));
     const froms: string[] = [];
