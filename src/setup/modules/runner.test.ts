@@ -198,7 +198,9 @@ describe("slot.sh: 무거운 일 문의 손님", () => {
   }, 20_000);
   it("줄 서다 끊기면 같은 id로 기다린 길이를 실어 다시 잇는다", async () => {
     const seen = await desk((s, n) => { if (n === 1) { line(s, { wait: { ahead: 1 } }); setTimeout(() => s.res.destroy(), 100); } else line(s, { go: "run" }); });
-    expect((await run(["--", "true"]).done).code).toBe(0);
+    // 벽시계가 부를 때마다 1초씩 뒤로 가도 길이는 맞는다(맥 VM 러너)
+    writeFileSync(join(dir, "BackClock.pm"), "package BackClock; use Time::HiRes (); no warnings; my $n = 2e9; *Time::HiRes::time = sub { $n -= 1 }; 1;\n");
+    expect((await run(["--", "true"], { PERL5OPT: `-I${dir} -MBackClock` }).done).code).toBe(0);
     expect(seen[1]!.ask.run).toEqual(seen[0]!.ask.run);
     expect(seen[1]!.ask.forMs).toBeGreaterThan(50);
     expect(seen[1]!.ask.running).toBeUndefined();

@@ -33,7 +33,9 @@ export async function heardOf(phone: SaidPhone | NoPhone, said: string, via?: st
   if ("missing" in phone) return { ok: false, lines: [noPhone(phone)] };
   const readRef = receipt ?? ref;
   const [conv, owner] = await Promise.all([phone.read(readRef.conv), phone.owner()]);
-  if (!conv.ok) return { ok: false, lines: [conv.error] };
+  // 원 대화를 못 읽거나 전달한 글을 준 때는 전달 글의 서버 인용으로 가는 길을 함께 적는다(제보 p-myaf2kxp0)
+  const viaHint = receipt ? [] : ["전달받은 사람 말이면 --said <원문 대화>#<차례> --said-via <전달 대화>#<차례>로 줘요"];
+  if (!conv.ok) return { ok: false, lines: [conv.error, ...viaHint] };
   if (!owner.ok) return { ok: false, lines: [owner.error] };
   const delivered = conv.messages.find((x) => x.seq === readRef.seq);
   if (!delivered) return { ok: false, lines: [turnMissing(readRef.conv, readRef.seq, conv.gone)] };
@@ -41,7 +43,7 @@ export async function heardOf(phone: SaidPhone | NoPhone, said: string, via?: st
   const cited = receipt ? (delivered.cites ?? []).filter((c) => c.conv === ref.conv && c.seq === ref.seq) : [];
   if (receipt && cited.length !== 1) return { ok: false, lines: [`전달 글 ${via}에 ${said}의 서버 인용이 정확히 하나 있어야 해요(찾은 수 ${cited.length})`] };
   const m = receipt ? cited[0]! : delivered;
-  if (m.from !== owner.number) return { ok: false, lines: [`대화 ${ref.conv} 차례 ${ref.seq}는 사람(주인 ${owner.number})이 쓴 글이 아니에요`] };
+  if (m.from !== owner.number) return { ok: false, lines: [`대화 ${ref.conv} 차례 ${ref.seq}는 사람(주인 ${owner.number})이 쓴 글이 아니에요`, ...viaHint] };
   const by = receipt ? cited[0]!.fromLabel || m.from : Object.hasOwn(conv.labels, m.from) ? conv.labels[m.from]! : m.from;
   return { ok: true, heard: { ref: `${ref.conv}#${ref.seq}`, body: m.body.trim(), at: m.at, by, from: m.from, ...(receipt ? { via: `${receipt.conv}#${receipt.seq}` } : {}) }, m, human: !receipt || Object.hasOwn(conv.labels, owner.number) };
 }

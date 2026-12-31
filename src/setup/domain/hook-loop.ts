@@ -28,11 +28,11 @@ export const HOOK_LOOP_FUNCTIONS = [inlineHookOf, ...CALL_OBSERVATION_CALLER_FUN
 
 /** 고리(입구의 공통 이름 spawn·later·env·input·hookRunOf·hookWavesOf·hookIdOf 등을 쓴다) */
 export const HOOK_LOOP_RUNTIME = `
-// 훅 하나를 띄워 끝을 기다린다(spawnSync와 같은 끝: status·stdout·stderr). 한도(ms)가 지나면 끊고 status는 null이다(spawnSync의 timeout과 같다). 끊을 때 관도 닫는다: 셸만 끊기고 그 자식이 관을 쥐고 있으면 close가 오지 않아 한도를 넘겨 기다린다
+// 훅 하나를 띄워 끝을 기다린다(spawnSync와 같은 끝: status·stdout·stderr). 한도(ms)가 지나면 끊고 status는 null, late는 true다(spawnSync의 timeout과 같다. 부른 쪽이 시계로 다시 짐작하지 않는다: 벽시계는 뒤로 가기도 한다). 끊을 때 관도 닫는다: 셸만 끊기고 그 자식이 관을 쥐고 있으면 close가 오지 않아 한도를 넘겨 기다린다
 function runHookProcess(bin, args, opts, stdin, ms) {
   return new Promise((done) => {
     let out = "", err = "", cut = false, ended = false;
-    const end = (status, why) => { if (ended) return; ended = true; clearTimeout(timer); done({ status: cut ? null : status, stdout: out, stderr: why ? (err ? err + "\\n" : "") + why : err }); };
+    const end = (status, why) => { if (ended) return; ended = true; clearTimeout(timer); done({ status: cut ? null : status, late: cut, stdout: out, stderr: why ? (err ? err + "\\n" : "") + why : err }); };
     let p;
     try { p = spawn(bin, args, { ...opts, stdio: ["pipe", "pipe", "pipe"] }); } catch (e) { done({ status: null, stdout: "", stderr: String(e?.message ?? e) }); return; }
     const timer = later(() => { cut = true; try { p.kill("SIGTERM"); p.stdout.destroy(); p.stderr.destroy(); } catch {} }, ms);

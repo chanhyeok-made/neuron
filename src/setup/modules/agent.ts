@@ -41,6 +41,7 @@ import { stateHomeOf, deviceHomeOf, oldHomeNotice, deviceKeyFile, embedFunctions
 import { builtCommitOf, LAUNCHER_FILE, runsFromSource } from "../domain/pin";
 import { NEURON_STAMP } from "../domain/stamp";
 import { ownOf } from "../../contracts/own";
+import { MISSED_WHY } from "../../contracts/vocab";
 import { ORG } from "../../contracts/org";
 import type { Org } from "../../contracts/org-shape";
 import { PLACE_DIRS, PLACE_ENTRIES, PLACE_MARKERS, placeFileOf } from "../../contracts/place";
@@ -452,12 +453,10 @@ async function bootText(h) {
     // 제 한도와 바깥 기한(boot를 훅으로 부른 쪽의 것) 가운데 먼저 오는 것까지(hookRunOf). 바깥 기한이 다 됐으면 돌리지 않고 그렇다고 싣는다
     const run = hookRunOf(Number(h.timeout) || 60, outer, Clock.now());
     if (!run) { out.push(JSON.parse(hookSkippedOutput("SessionStart", hookIdOf(h.command))).hookSpecificOutput.additionalContext); return; }
-    const t0 = Clock.now();
     const r = await runHookProcess("sh", ["-c", bare(h.command)], { cwd: root, env: { ...env, CLAUDE_PROJECT_DIR: root, ...(inside ? {} : { [C.bootEnv]: "1" }), ...run.env } }, stdin, run.ms);
     // 멈춘 훅은 조용히 건너뛰지 않는다: 무엇이 안 됐는지(그 훅이 stderr에 낸 마지막 줄)를 싣는다(실행기가 꾸러미를 못 받아 지시 글을 다시 세우지 않았는데 boot는 아무 말이 없었다)
     if (r.status !== 0) {
-      const late = r.status === null && Clock.now() - t0 >= run.ms;
-      const why = late ? "기한(" + run.ms + "ms) 안에 끝나지 않았어요" : String(r.stderr ?? "").trim().split("\\n").filter(Boolean).pop() ?? "까닭을 내지 않았어요";
+      const why = r.late ? "기한(" + run.ms + "ms) 안에 끝나지 않았어요" : String(r.stderr ?? "").trim().split("\\n").filter(Boolean).pop() ?? "까닭을 내지 않았어요";
       const line = "세션 시작 훅(" + hookIdOf(h.command) + ")이 " + (r.status === null ? "" : "끝 코드 " + r.status + "로 ") + "멈춰 그 일을 하지 않았어요: " + why;
       stderr.write(line + "\\n");
       out.push(line);
@@ -664,7 +663,7 @@ function askLearn() {
   try { made = execFileSync("git", ["log", "--first-parent", "--no-merges", "--since=" + base.at, "--format=%H", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: hookWait(5000) }).trim(); } catch { return; }
   if (!made) return;
   work({ t: "learn-asked", at: new Clock().toISOString(), root });
-  return '이 세션에서 커밋했어요. 다른 에이전트도 다시 겪을 배움(증상과 원인, 다음에 열 때)이 있으면 끝내기 전에 한 줄 남겨요: ${NEURON_CLI} learn add "<무엇>" --open "<열 때: 증상 / 짓는 일>" --tags <낱말,…> --basis <PR·문서 주소>(낱말은 ${NEURON_CLI} learn words). 선반에 있던 배움을 못 보고 다시 겪었으면 ${NEURON_CLI} learn missed <행 id> --why "<까닭>"으로 남겨요. 없으면 그대로 끝내요(세션에 한 번 물어요)';
+  return '이 세션에서 커밋했어요. 다른 에이전트도 다시 겪을 배움(증상과 원인, 다음에 열 때)이 있으면 끝내기 전에 한 줄 남겨요: ${NEURON_CLI} learn add "<무엇>" --open "<열 때: 증상 / 짓는 일>" --tags <낱말,…> --basis <PR·문서 주소>(낱말은 ${NEURON_CLI} learn words). 선반에 있던 배움을 못 보고 다시 겪었으면 ${NEURON_CLI} learn missed <행 id> --why "<${Object.values(MISSED_WHY).join("|")}>"으로 남겨요. 없으면 그대로 끝내요(세션에 한 번 물어요)';
 }
 // 문(scope project 훅 앞): 이 자리가 세션 프로젝트이거나 프로젝트가 정해지지 않았으면 뒤 명령을 같은 입력으로 돌리고 그 종료 코드로 끝난다
 // 시작 훅 증거(contracts/start-proof): 띄운 쪽이 파일 자리를 주었고 이 자리의 기다리는 시작 훅이 모두 끝까지 돌았을 때만 쓴다.
@@ -812,8 +811,9 @@ async function judged(name, moment, f) {
 // 한도가 지나면 끝 코드 없이(null) 끝낸다(띄운 자식을 끊은 것과 같은 끝): 판정은 이 프로세스가 끝날 때 함께 끝난다. 턴 끝의 잰 줄은 쌓아 두고 자리 입구가 한 번에 보낸다(inlineStopped)
 let inlineStopped = false;
 // 이 프로세스가 뜬 뒤에 세우기가 입구 파일을 바꿨으면 맡지 않는다(띄운 자식이 새 입구를 읽는다): 옛 판인 여기서 시작 줄이 돌면 session.started가 옛 커밋으로 나간다.
-// 뜬 때는 프로세스 시각으로 본다: 안에서 파일을 재 두면, 글을 읽고 재기 전에 바뀐 파일을 제 것으로 안다(2026-12-27 CI)
-const entryChanged = () => { try { return statSync(argv[1]).ctimeMs > globalThis['performance'].timeOrigin; } catch { return true; } };
+// 때가 아니라 글로 가린다: 지금 파일에 이 프로세스가 든 값(C, 커밋도 든다)이 그대로 있나를 본다. 파일의 때와 프로세스가 뜬 때를 견주면 벽시계가 뒤로 간 러너에서 바뀐 입구를 놓쳤고(2026-12-31 CI),
+// 안에서 파일을 재 두면 글을 읽고 재기 전에 바뀐 파일을 제 것으로 안다(2026-12-27 CI)
+const entryChanged = () => { try { return !readFileSync(argv[1], "utf8").includes("\\nconst C = " + JSON.stringify(C) + ";"); } catch { return true; } };
 function inlineHook(command, dir) {
   const own = inlineHookOf(command, dir, C.placeEntries, Object.keys(JUDGES));
   if (!own || resolve(own.file) !== resolve(argv[1] ?? "") || entryChanged()) return null;

@@ -39,7 +39,8 @@ const HEAD = `# ${PRODUCT}이 만든다` + NEURON_STAMP + ". 고치지 말고 " 
 // slot.sh의 줄 서는 부분(perl: macOS에 늘 있다. 러너 계정에는 node가 없을 수 있다). sh의 홑따옴표 안에 실리므로 홑따옴표를 쓰지 않는다
 const DESK_PERL = String.raw`
   use strict; use warnings;
-  use Errno; use IO::Socket::UNIX; use JSON::PP; use POSIX (); use Time::HiRes qw(time sleep);
+  use Errno; use IO::Socket::UNIX; use JSON::PP; use POSIX (); use Time::HiRes qw(sleep clock_gettime CLOCK_MONOTONIC);
+  sub now_ { clock_gettime(CLOCK_MONOTONIC) } # 길이만 재므로 단조 시계: 맥 VM 러너의 벽시계는 뒤로 간다(2026-12-31, 기다린 길이가 -1168ms)
   my ($desk, $heldName, $stepName, $label, $mode) = splice @ARGV, 0, 5;
   sub say_ { print STDERR "무거운 일 문: $_[0]\n" }
   sub stop_ { say_("$_[0]. 명령을 시작하지 않았어요"); exit NOT_RUN }
@@ -84,7 +85,7 @@ const DESK_PERL = String.raw`
   }
   # 답의 한 줄(JSON)을 $wait초까지 기다린다. 없으면 undef이고, 끊겼으면 end가 선다. 머리에서는 상태만 읽는다
   sub line_ { my ($c, $wait) = @_;
-    my $until = time + $wait;
+    my $until = now_() + $wait;
     while (1) {
       while ($c->{buf} =~ s/^([^\n]*)\n//) {
         my $l = $1;
@@ -92,7 +93,7 @@ const DESK_PERL = String.raw`
         next unless $l =~ /^\{/;
         my $j = eval { decode_json($l) }; return $j if ref $j eq "HASH";
       }
-      my $left = $until - time; return undef if $c->{end} || $left <= 0;
+      my $left = $until - now_(); return undef if $c->{end} || $left <= 0;
       vec(my $r = "", fileno $c->{s}, 1) = 1;
       my $n = select($r, undef, undef, $left);
       next if $n < 0; return undef if $n == 0;
@@ -106,7 +107,7 @@ const DESK_PERL = String.raw`
   # 칸은 연결이 쥔다. 이 프로세스는 곧 받은 명령이 되므로(pid·끝 코드·신호가 그대로) 연결은 지키미가 쥐고, 명령이 끝나면 닫는다.
   # 지키미는 받은 명령의 자식이 아니다(두 번 fork): 모든 자식을 기다리는 명령(xargs 등)이 지키미를 기다려 스스로 막히지 않게
   sub guard_ { my ($c) = @_;
-    my $p = $$; my $got = time;
+    my $p = $$; my $got = now_();
     my $kid = fork // stop_("지키미를 못 띄웠어요: $!");
     if ($kid) { waitpid($kid, 0); stop_("지키미를 못 띄웠어요") if $?; return }
     POSIX::setsid();
@@ -117,8 +118,8 @@ const DESK_PERL = String.raw`
     my ($pause, $next) = (1, 0);
     while (kill(0, $p) || $!{EPERM}) {
       if (!$c) { # 끊겼다(문이 다시 뜸): 이미 도는 일이라고 알려 다시 세어지게 한다
-        if (time < $next) { sleep 0.2; next }
-        $c = dial_(running => JSON::PP::true, forMs => int((time - $got) * 1000)) and next;
+        if (now_() < $next) { sleep 0.2; next }
+        $c = dial_(running => JSON::PP::true, forMs => int((now_() - $got) * 1000)) and next;
       } else {
         my $j = line_($c, 0.2);
         if ($j) { $pause = 1 if $j->{go}; POSIX::_exit(0) if defined $j->{stop}; next }
@@ -126,19 +127,19 @@ const DESK_PERL = String.raw`
         POSIX::_exit(0) if refused_($c);
         undef $c;
       }
-      $next = time + $pause; $pause = $pause * 2 > 10 ? 10 : $pause * 2;
+      $next = now_() + $pause; $pause = $pause * 2 > 10 ? 10 : $pause * 2;
     }
     POSIX::_exit(0);
   }
 
-  my $came = time;
+  my $came = now_();
   my ($since, $pause, $told) = ($came, 1, 0); # since: 문에 못 닿기 시작한 때. 문에 닿아 줄 선 동안은 세지 않는다
   while (1) {
-    my $for = int((time - $came) * 1000);
+    my $for = int((now_() - $came) * 1000);
     my $c = dial_($told ? (forMs => $for) : ());
-    my ($first, $heard, $why, $again) = (time + 10, 0, "까닭 없음", 0);
+    my ($first, $heard, $why, $again) = (now_() + 10, 0, "까닭 없음", 0);
     while ($c) {
-      my $j = line_($c, $heard ? 3600 : $first - time);
+      my $j = line_($c, $heard ? 3600 : $first - now_());
       if (!$j) { next if $heard && !$c->{end}; last }
       if (defined $j->{go}) {
         stop_("모르는 답이에요(go)") unless $j->{go} =~ /^(run|forced)$/;
@@ -160,8 +161,8 @@ const DESK_PERL = String.raw`
       say_("이 계정의 앞 일이 끝나기를 기다려요") unless $told++;
       undef $since; undef $c; sleep 5; next;
     }
-    undef $c; $since //= time;
-    stop_(($again ? "문이 이 명령(pid $$)을 보지 못했어요" : "못 닿았어요") . ". $lost초 동안 다시 이었지만 칸을 못 받았어요") if time - $since >= $lost;
+    undef $c; $since //= now_();
+    stop_(($again ? "문이 이 명령(pid $$)을 보지 못했어요" : "못 닿았어요") . ". $lost초 동안 다시 이었지만 칸을 못 받았어요") if now_() - $since >= $lost;
     sleep $pause; $pause = $pause * 2 > 10 ? 10 : $pause * 2;
   }
 `.replace(/\bNOT_RUN\b/, () => String(NOT_RUN)).replace("// NICE;", () => `// ${NICE};`).replace("// LOST;", () => `// ${LOST_SECONDS};`);

@@ -279,8 +279,11 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     const meet = (me: string, you: string) => ({ type: "command", command: `: > "$CLAUDE_PROJECT_DIR/${me}.here"; n=0; while [ ! -e "$CLAUDE_PROJECT_DIR/${you}.here" ] && [ $n -lt 50 ]; do sleep 0.1; n=$((n+1)); done; [ -e "$CLAUDE_PROJECT_DIR/${you}.here" ] && echo "${me} 만남" || echo "${me} 혼자"`, timeout: 20 });
     settings.hooks.SessionStart = [{ hooks: [meet("a", "b"), { type: "command", command: "sleep 30; true", timeout: 1 }, meet("b", "a")] }];
     writeFileSync(settingsPath, JSON.stringify(settings));
+    // 끊은 까닭은 끊은 쪽이 안다: 벽시계가 느리거나 뒤로 가도 같은 글이다(CI 러너의 시계가 0.4초까지 뒤로 가 "까닭을 내지 않았어요"가 나왔다)
+    const slowClock = join(r.root, "slow-clock.cjs");
+    writeFileSync(slowClock, "const real = Date.now; Date.now = () => real() - performance.now() / 2;");
     const t0 = Date.now();
-    expect((await r.run(["boot"], null)).out.trim().split("\n\n")).toEqual(["a 만남", "세션 시작 훅(other)이 멈춰 그 일을 하지 않았어요: 기한(1000ms) 안에 끝나지 않았어요", "b 만남"]);
+    expect((await r.run(["boot"], null, { NODE_OPTIONS: `--require ${slowClock}` })).out.trim().split("\n\n")).toEqual(["a 만남", "세션 시작 훅(other)이 멈춰 그 일을 하지 않았어요: 기한(1000ms) 안에 끝나지 않았어요", "b 만남"]);
     expect(Date.now() - t0).toBeLessThan(15_000);
     // 시작 훅이 없는 저장소면 분명히 실패한다
     settings.hooks.SessionStart = [];
@@ -684,8 +687,8 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
       { hooks: own },
     ];
     writeFileSync(settingsPath, JSON.stringify(settings));
-    const fire = (bg: boolean, session = "new-entry") => new Promise<number | null>((done) => {
-      const c = spawn("sh", ["-c", lines.find((h: { async?: boolean }) => !!h.async === bg).command], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, CLAUDE_PROJECT_DIR: r.root, GITHUB_REPOSITORY: "o/r" }, stdio: ["pipe", "ignore", "ignore"] });
+    const fire = (bg: boolean, session = "new-entry", more: Record<string, string> = {}) => new Promise<number | null>((done) => {
+      const c = spawn("sh", ["-c", lines.find((h: { async?: boolean }) => !!h.async === bg).command], { cwd: r.root, env: { PATH: process.env.PATH, HOME: home, TMPDIR: r.tmp, CLAUDE_PROJECT_DIR: r.root, GITHUB_REPOSITORY: "o/r", ...more }, stdio: ["pipe", "ignore", "ignore"] });
       c.on("close", done);
       c.stdin.end(JSON.stringify({ session_id: session, cwd: r.root, hook_event_name: "SessionStart", source: "startup" }));
     });
@@ -695,7 +698,10 @@ describe("빈 저장소에서 처음부터 끝까지", { timeout: 30_000 }, () =
     expect(old.split(loaded)).toHaveLength(2);
     expect(await fire(false, "early")).toBe(0);
     writeFileSync(entry, old.replace(loaded, `${loaded}\nwriteFileSync(argv[1], readFileSync(${JSON.stringify(next)}));`));
-    expect(await fire(true, "early")).toBe(0);
+    // 프로세스가 뜬 뒤 벽시계가 뒤로 가도(파일의 때가 뜬 때보다 이르다) 바뀐 입구를 안다
+    const lateOrigin = join(r.tmp, "late-origin.cjs");
+    writeFileSync(lateOrigin, 'Object.defineProperty(performance, "timeOrigin", { value: performance.timeOrigin + 5000 });');
+    expect(await fire(true, "early", { NODE_OPTIONS: `--require ${lateOrigin}` })).toBe(0);
     ph.close();
     expect(ph.got.filter((e) => e.event === "session.started").map((e) => e.properties.commit)).toEqual([sha, sha]);
   });

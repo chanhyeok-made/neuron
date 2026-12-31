@@ -96,7 +96,7 @@ export async function learnAdd(store: SourceStore, at: { memory: string; vocab?:
 /** 배움 찾기(learn find, 순수): 쓰는 중인 행 가운데 태그(같은 말·위 낱말 펼침)가 맞는 것, 최근 것부터 ref 줄로. 표에 없는 태그는 짐작하지 않고 실패한다 */
 export function learnFind(rows: readonly MemoryRow[], vocab: Vocab, ask: string, read: string): Result<{ text: string; count: number }> {
   const want = tagsChecked(vocab, conditionsOf(ask));
-  if (!want.ok) return { ok: false, error: unknownTagsSay(want.unknown) };
+  if (!want.ok) return { ok: false, error: `${unknownTagsSay(want.unknown)}. 있는 낱말은 \`${NEURON_CLI} learn words\`로 봐요` };
   const hit = liveMemory(rows).filter((r) => {
     const w = r.values[MEMORY_FIELDS.when];
     const tags = expandedTags(vocab, typeof w === "string" ? conditionsOf(w) : []);

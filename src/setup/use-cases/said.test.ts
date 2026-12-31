@@ -45,6 +45,8 @@ describe("판정 남기기(settleSaid)", () => {
     const r = await settleSaid(f.ports, { ref: `${CONV}#55`, settle: "intent", to: "rule:x.y" });
     expect(r.ok).toBe(false);
     expect(r.lines[0]).toContain("사람");
+    // 전달받은 사람 말이면 갈 길을 알려 준다
+    expect(r.lines[1]).toBe("전달받은 사람 말이면 --said <원문 대화>#<차례> --said-via <전달 대화>#<차례>로 줘요");
     expect(f.marks).toEqual([]);
   });
   it("규칙 아님에는 까닭, 넘김에는 대화 id가 있어야 한다. 전화기가 없으면 멈춘다", async () => {
