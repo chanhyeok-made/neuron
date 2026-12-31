@@ -2,7 +2,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fetchOwnsAgent } from "./owner-check";
+import { fetchOwnsAgent, fetchOwnsAgents } from "./owner-check";
 
 const AGENT = "00000000000000a1", PERSON = "0123456789abcdef";
 const me = { org: "n1", number: PERSON, kind: "person" as const, assertion: "표" };
@@ -40,5 +40,35 @@ describe("주인 확인 어댑터", () => {
     expect(await owns(me, AGENT, PERSON, null)).toMatchObject({ ok: false, code: "org_not_linked" });
     expect(await owns({ org: "n1", number: PERSON }, AGENT, PERSON, "org_1")).toMatchObject({ ok: false, code: "owner_unknown" });
     expect(asked).toEqual([]);
+  });
+
+  describe("여럿을 한 번에", () => {
+    const B = "00000000000000b2", C = "00000000000000c3";
+    const all = (a: [number, string] | null, lost?: (r: { agents: string[] }) => void) => { answer = a; return fetchOwnsAgents(base, lost, a ? 3000 : 50)({ ...me, assertion: "pass" }, [C, AGENT, B], PERSON, "org_1"); };
+
+    it("한 번 물어 넣은 차례대로 답하고, null은 그 에이전트만 모름, 없는 줄은 조직 밖이다", async () => {
+      const lost: string[][] = [];
+      expect(await all([200, JSON.stringify({ agents: [{ number: AGENT, owned: true }, { number: C, owned: null }] })], (r) => lost.push(r.agents)))
+        .toMatchObject([{ ok: false, code: "owner_unknown" }, { ok: true, owned: true }, { ok: false, code: "not_member" }]);
+      expect(asked).toEqual([`/org/org_1/owner/${PERSON}`, "Bearer pass"]);
+      expect(lost).toEqual([[C]]);
+    });
+
+    it.each<[string, [number, string] | null]>([
+      ["확인표가 만료됨", [401, '{"error":"expired"}']],
+      ["누른 사람이 그 조직의 구성원이 아님", [404, '{"error":"no_org"}']],
+      ["모양이 다름", [200, '{"agents":{}}']],
+      ["번호를 못 읽는 줄이 있음", [200, '{"agents":[{"owned":true}]}']],
+      ["답이 없음", null],
+    ])("%s: 없다고 하지 않고 모두 모름이다", async (_n, a) =>
+      expect((await all(a)).map((o) => !o.ok && o.code)).toEqual(["owner_unknown", "owner_unknown", "owner_unknown"]));
+
+    it("물을 에이전트가 없거나 잇지 않은 조직이면 묻지 않는다", async () => {
+      asked = [];
+      const owns = fetchOwnsAgents(base);
+      expect(await owns(me, [], PERSON, "org_1")).toEqual([]);
+      expect(await owns(me, [AGENT], PERSON, null)).toMatchObject([{ ok: false, code: "org_not_linked" }]);
+      expect(asked).toEqual([]);
+    });
   });
 });

@@ -16,7 +16,7 @@
  */
 import { assertionVerifier, fetchJwks, PHONE_ISSUER } from "./assertion";
 import { fetchOrgReader } from "./emer-org";
-import { fetchOwnsAgent } from "./owner-check";
+import { fetchOwnsAgent, fetchOwnsAgents } from "./owner-check";
 import { door } from "./door";
 import { dbReadLines, dbReads } from "./db-reads";
 import { httpServer, warmItems } from "./http";
@@ -62,9 +62,10 @@ async function main(cmd: string | undefined, args: string[]): Promise<void> {
     // 쓰기 깨움: 부름마다 한 줄(event write_watch): `ship logs neuron --query 'event:=write_watch'`
     const watch = writeWatch(watchesIn(process.env.NEURON_WATCHES, process.env.NEURON_WATCH_TOKEN), fetchPost(process.env.NEURON_WATCH_TOKEN ?? ""), console.log);
     const emerUrl = process.env.NEURON_EMER_URL ?? PHONE_ISSUER;
+    // 에이전트의 주인 확인이 답을 못 얻을 때마다 한 줄(event owner_unknown): `ship logs neuron --query 'event:=owner_unknown'`
+    const ownerUnknown = (r: object) => console.log(JSON.stringify({ event: "owner_unknown", ...r }));
     const d = door(sql, { onWritten: watch.wrote, firstReceipts: firstReceiptsIn(process.env.NEURON_FIRST_RECEIPTS), emer: fetchOrgReader(emerUrl),
-      // 에이전트의 주인 확인이 답을 못 얻을 때마다 한 줄(event owner_unknown): `ship logs neuron --query 'event:=owner_unknown'`
-      ownsAgent: fetchOwnsAgent(emerUrl, (r) => console.log(JSON.stringify({ event: "owner_unknown", ...r }))),
+      ownsAgent: fetchOwnsAgent(emerUrl, ownerUnknown), ownsAgents: fetchOwnsAgents(emerUrl, ownerUnknown),
       // 사본 맞춤마다 한 줄(event emer_copy): 새 번호가 손 없이 첫 부르기에 구성원이 된 것을 `ship logs neuron --query 'event:=emer_copy'`로 본다
       onEmerCopied: (c) => console.log(JSON.stringify({ event: "emer_copy", ...c })),
       // 주인 표시로 막은 쓰기마다 한 줄(event owner_refused): `ship logs neuron --query 'event:=owner_refused'`로 하루 거절을 센다
