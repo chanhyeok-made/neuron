@@ -86,6 +86,22 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect(await d.makePack({ org, who: "reader" }, { line: "x", items: ["rule:e.a"] })).toMatchObject({ ok: false, reason: "묶음은 조직의 글을 고칠 수 있는 구성원만 만들어요" });
   });
 
+  it("묶음 치우기: 받는 에이전트가 있으면 막고, 치우면 어디에도 없지만 줄과 버전은 남는다", async () => {
+    await rule("x.a", "1");
+    const id = await make("치울 것", "rule:x.a"), none = { ok: false, blocked: true, code: "no_pack", reason: `없는 묶음이에요: ${id}` };
+    await move({ do: "on", packs: [id] });
+    expect(await d.removePack(me(), id)).toEqual({ ok: false, blocked: true, code: "pack_in_use", reason: "이 묶음을 받는 에이전트가 1개 있어요" });
+    await move({ do: "off", packs: [id] });
+    expect(await d.removePack({ org, who: "writer" }, id)).toMatchObject({ ok: false, code: "cannot_edit" });
+    expect(await d.removePack(me(), id)).toEqual({ ok: true, id });
+    expect((await d.packs(me())).packs.map((p) => p.id)).not.toContain(id);
+    expect([await d.pack(me(), id), await d.packVersion(me(), id, 1)]).toEqual([null, null]);
+    expect(await d.editPack(me(), id, { base: 1, line: "x" })).toEqual(none);
+    expect(await d.moveAgent(me(), A, { do: "on", base: (await d.agentPacks(me(), A)).rev, packs: [id] })).toEqual(none);
+    expect(await d.removePack(me(), id)).toEqual(none);
+    expect(await inOrg("select p.removed_by, v.version from packs p join pack_versions v on v.org_id = p.org_id and v.pack_id = p.id where p.id = $1", [id])).toEqual([{ removed_by: "owner", version: 1 }]);
+  });
+
   it("없는 글과 지식이 아닌 항목은 담지 않는다", async () => {
     await d.putItem({ org }, { id: "note-x", kind: "note", line: "메모" });
     expect(await d.makePack(me(), { line: "x", items: ["rule:nope"] })).toEqual({ ok: false, blocked: true, code: "items_missing", reason: "없는 항목이에요: rule:nope" });
@@ -248,6 +264,9 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect((await call("POST", `/v1/agents/${A}/packs`, { do: "on", base: 0, packs: [id] })).status).toBe(409);
     expect((await call("GET", `/v1/agents/${A}/packs`)).body).toMatchObject({ agent: A, can: { change: false } });
     expect((await call("GET", "/v1/agents/packs")).body.agents).toMatchObject([{ agent: A }, { agent: B }]);
+    const spare = (await call("POST", "/v1/packs", { line: "치울 문", items: ["rule:h.a"] })).body.id as string;
+    expect(await call("DELETE", `/v1/packs/${spare}`)).toEqual({ status: 200, body: { ok: true, id: spare } });
+    expect((await call("DELETE", `/v1/packs/${spare}`)).status).toBe(409);
     expect((await call("GET", "/v1/packs/items?q=nothing-here")).body).toEqual({ items: [], next: null });
     expect((await call("GET", "/v1/packs/items?sort=x")).status).toBe(400);
   });
@@ -278,7 +297,9 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
   it("HTTP: 다른 출처의 화면이 표를 실어 부를 수 있고, 로그인 쿠키로 쓰는 머리는 열지 않는다", async () => {
     const pre = await fetch(`${base}/v1/packs`, { method: "OPTIONS", headers: { origin: "https://app.example", "access-control-request-method": "PUT" } });
     expect([pre.status, pre.headers.get("access-control-allow-origin"), pre.headers.get("access-control-allow-methods"), pre.headers.get("access-control-allow-headers"), pre.headers.get("access-control-allow-credentials")])
-      .toEqual([204, "*", "GET, POST, PUT", "authorization, content-type", null]);
+      .toEqual([204, "*", "GET, POST, PUT, DELETE", "authorization, content-type", null]);
+    // 지우기는 묶음의 길에만 열린다
+    expect((await fetch(`${base}/v1/members/x`, { method: "OPTIONS" })).headers.get("access-control-allow-methods")).toBe("GET, POST, PUT");
     const no = await fetch(`${base}/v1/packs`);
     expect([no.status, no.headers.get("access-control-allow-origin")]).toEqual([401, "*"]);
   });

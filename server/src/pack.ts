@@ -101,7 +101,7 @@ export type AgentMove = { do: "on" | "off"; base: number; packs: string[] } | { 
 /** 막은 까닭: code는 화면이 제 말로 옮길 고정 이름, reason은 사람이 읽는 글. stale이면 다시 읽으면 된다 */
 export type RefusalCode =
   | "not_owner" | "not_member" | "org_not_linked" | "owner_unknown" | "cannot_make" | "cannot_edit"
-  | "no_pack" | "not_taken" | "agent_changed" | "pack_changed" | "used_changed" | "newer_version" | "already_latest" | "no_back"
+  | "no_pack" | "pack_in_use" | "not_taken" | "agent_changed" | "pack_changed" | "used_changed" | "newer_version" | "already_latest" | "no_back"
   | "items_missing" | "items_conversation" | "items_kind" | "items_dropped" | "items_no_record";
 export type Refusal = { code: RefusalCode; reason: string; stale?: true };
 /** 이 요청을 지금 받을 수 있나. 여러 묶음이면 모두 되거나 하나도 안 된다. 본 버전이 지금과 다르면 stale(다시 읽으라) */
@@ -152,6 +152,9 @@ export const makeRefusal = (c: PackCaller): Refusal | null =>
 /** 묶음 고치기: 만든 이와 조직 주인·관리자, 조직의 서비스 열쇠 */
 export const editRefusal = (c: PackCaller, by: string | null): Refusal | null =>
   makeRefusal(c) ?? (c.who === null || c.who === by || c.role === "owner" || c.role === "admin" ? null : { code: "cannot_edit", reason: "묶음은 만든 이와 조직 주인·관리자만 고쳐요" });
+/** 묶음 치우기: 고칠 수 있는 이가 하고, 받는 에이전트(taking)가 하나라도 있으면 막는다 */
+export const removeRefusal = (c: PackCaller, by: string | null, taking: number): Refusal | null =>
+  editRefusal(c, by) ?? (taking > 0 ? { code: "pack_in_use", reason: `이 묶음을 받는 에이전트가 ${taking}개 있어요` } : null);
 
 const LINE = /^[^\n\r]{1,100}$/;
 export type PackIn = { line: string; items: string[] };

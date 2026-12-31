@@ -21,11 +21,15 @@
 | `GET /v1/packs/<id>` | 목록의 한 줄에 `items: [{ id, sort, line }]`, `versions: [{ version, by, byNumber, at }]`(새것부터) |
 | `PUT /v1/packs/<id>` `{ base, line?, items? }` | `{ ok, id, version }`. `base`는 읽은 버전, `items`는 새 목록 전체 |
 | `GET /v1/packs/<id>/<버전>?from=<버전>` | `{ id, line, version, at, items: [{ id, kind, sort, line, body }], from, changes }`. `from`을 비우면 바로 앞 버전과 견줘요 |
+| `DELETE /v1/packs/<id>` | `{ ok, id }`. 묶음을 치워요. 받는 에이전트가 있으면 409 `pack_in_use` |
 
 - `sort`는 지식의 종류 셋(`principle` 원칙, `guide` 지침, `memory` 기억), `kind`는 항목 본래의 종류예요.
+- `items[].body`는 늘 객체이고 본문이 든 칸은 `sort`로 갈라요: `memory`는 `body.body`, `principle`과 `guide`는 `body.text`예요. 그 칸이 없거나 비었거나 글이 아니면 본문이 없는 항목이에요(기억은 `line`이 사실 전부인 때가 많아요). `body`의 다른 칸은 neuron 안쪽 것이라 기대지 않아요.
 - `changes`는 `{ added, changed, removed }`이고 저마다 `[{ id, sort, line }]`이에요.
 - 버전은 든 글이나 담은 목록이 바뀔 때마다 하나씩 저절로 올라요. 이름만 바꾸면 오르지 않아요.
-- 만들기는 조직의 글을 고칠 수 있는 구성원, 고치기는 만든 이와 조직 주인·관리자가 해요.
+- 만들기는 조직의 글을 고칠 수 있는 구성원, 고치기와 치우기는 만든 이와 조직 주인·관리자가 해요(`canEdit`).
+- 치운 묶음은 목록에도, 하나나 버전을 읽는 길에도 없는 묶음과 같아요(읽기 403, 고치기와 켜기는 409 `no_pack`). 되살리는 길은 없어요. 기록은 neuron에 남아요.
+- 받는 에이전트가 있으면 치우지 못해요: 그 에이전트가 받는 글은 주인만 바꿔요. 주인이 모두 끈 뒤에 치워요.
 
 ## 에이전트마다 받는 법
 
@@ -93,7 +97,8 @@
 | `owner_unknown` | 주인인지 지금 확인할 수 없음 |
 | `cannot_make`, `cannot_edit` | 묶음을 만들거나 고칠 수 없는 사람 |
 | `agent_changed`, `pack_changed`, `used_changed`, `newer_version`, `already_latest`, `not_taken` | 그새 바뀜(`stale`) |
-| `no_pack` | 없는 묶음 |
+| `no_pack` | 없는 묶음(치운 묶음도) |
+| `pack_in_use` | 받는 에이전트가 있어 치울 수 없음 |
 | `no_back` | 되돌릴 앞 버전이 없음 |
 | `items_missing`, `items_conversation`, `items_kind`, `items_dropped`, `items_no_record` | 담을 수 없는 항목: 없음, 대화 기억, 지식이 아님, 안 쓰는 글, 바뀐 기록이 없음 |
 
@@ -106,5 +111,5 @@
 
 ## 구현
 
-- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`.
+- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`, 치운 때: `024_pack_remove.sql`.
 - 세션에 싣기: `src/setup/use-cases/agent-packs.ts`(받기), `src/setup/domain/pack-section.ts`(그리기, 순수), `src/setup/compose.ts`(마지막 절로 잇기).

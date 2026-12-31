@@ -308,6 +308,8 @@ export async function warmItems(d: Door): Promise<number> {
 
 /** 다른 출처에 여는 것: 동작과 머리 */
 const PREFLIGHT = { "access-control-allow-methods": "GET, POST, PUT", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "7200" };
+/** 묶음의 길만 지우기도 연다(다른 길의 지우기는 다른 출처에 닫힌 그대로) */
+const PACK_PREFLIGHT = { ...PREFLIGHT, "access-control-allow-methods": "GET, POST, PUT, DELETE" };
 /** 조직 안 묶음의 길들 */
 const PACK_PATH = /^\/v1\/(?:packs(?:\/.*)?|agents\/(?:[^/]+\/)?packs)$/;
 
@@ -345,7 +347,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       // 다른 출처의 화면도 표를 실어 부른다. 쿠키는 받지 않고(credentials를 열지 않는다) 쿠키 쓰기에 필요한 neuron-web 머리도 열지 않아, 로그인 세션은 다른 출처에서 쓰이지 않는다
       if (url.pathname.startsWith("/v1/")) {
         res.setHeader("access-control-allow-origin", "*");
-        if (req.method === "OPTIONS") { res.writeHead(204, PREFLIGHT); return res.end(); }
+        if (req.method === "OPTIONS") { res.writeHead(204, PACK_PATH.test(url.pathname) ? PACK_PREFLIGHT : PREFLIGHT); return res.end(); }
       }
       // 주소 한도는 열쇠를 찾기 전에 센다: 틀린 열쇠·로그인 길을 쏟는 부름도 DB에 닿기 전에 막는다
       if (rate.hops !== null) {
@@ -615,6 +617,7 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
           const r = await d.editPack(caller, id, v);
           return send(res, blockedCode(r), r);
         }
+        if (id && !pk[2] && req.method === "DELETE") { const r = await d.removePack(caller, id); return send(res, blockedCode(r), r); }
         return send(res, 405, { error: "없는 동작이에요" });
       }
       const ap = /^\/v1\/agents(?:\/([^/]+))?\/packs$/.exec(url.pathname);

@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { lockItemWrites } from "./item-lock";
 import { itemAccess, NUMBER_BOOK_PREFIX, numberBookOf } from "./memory-access";
-import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, kindsOf, liveOf, makeRefusal, mineWaiting, type MoveRow, movesOf, type Owned, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Refusal, type RefusalCode, refusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
+import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, kindsOf, liveOf, makeRefusal, mineWaiting, type MoveRow, movesOf, type Owned, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Refusal, type RefusalCode, refusal, removeRefusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
 import type { Role } from "./policy";
 import type { Sql } from "./ports";
 import type { Caller } from "./shapes";
@@ -122,12 +122,12 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
   const usingOf = (now: AgentPacks, lines: ReadonlyMap<string, string>): UsingOut[] => [...now.packs].map(([id, u]) => ({
     id, line: lines.get(id) ?? "", used: u.used, latest: u.latest, waiting: waits(u), skipped: u.used !== u.latest && u.skipped === u.latest, back: u.prev,
   })).sort((a, b) => a.line.localeCompare(b.line, "ko") || (a.id < b.id ? -1 : 1));
-  const linesOf = async (s: Sql, org: string) => new Map((await s.query<{ id: string; line: string }>("select id, line from packs where org_id = $1", [org])).map((p) => [p.id, p.line]));
+  const linesOf = async (s: Sql, org: string) => new Map((await s.query<{ id: string; line: string }>("select id, line from packs where org_id = $1 and removed_at is null", [org])).map((p) => [p.id, p.line]));
 
   const packLines = async (s: Sql, c: Caller, only?: string): Promise<(PackLine & { items: PackText[] })[]> => {
     const rows = await s.query<{ id: string; line: string; by: string | null; byNumber: string | null; version: number; at: Date }>(
       `select distinct on (p.id) p.id, p.line, p.by, p.by_number as "byNumber", v.version, v.at from packs p join pack_versions v on v.org_id = p.org_id and v.pack_id = p.id
-       where p.org_id = $1 and ($2::text is null or p.id = $2) order by p.id, v.version desc`, [c.org, only ?? null]);
+       where p.org_id = $1 and p.removed_at is null and ($2::text is null or p.id = $2) order by p.id, v.version desc`, [c.org, only ?? null]);
     const texts = await textsOf(s, c, rows.map((r) => ({ pack: r.id, version: r.version })), true);
     const using = [...(await statesOf(s, c.org)).values()], who = await callerOf(s, c);
     return rows.map((r) => {
@@ -192,7 +192,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     packVersion: (c: Caller, id: string, version: number, from?: number): Promise<PackVersionOut | null> => asOrg(c.org, async (s) => {
       const prev = from ?? (version > 1 ? version - 1 : null);
       const rows = await s.query<{ version: number; line: string; at: Date }>(
-        "select v.version, p.line, v.at from pack_versions v join packs p on p.org_id = v.org_id and p.id = v.pack_id where v.org_id = $1 and v.pack_id = $2 and v.version = any($3::int[])", [c.org, id, [version, ...(prev === null ? [] : [prev])]]);
+        "select v.version, p.line, v.at from pack_versions v join packs p on p.org_id = v.org_id and p.id = v.pack_id where v.org_id = $1 and v.pack_id = $2 and p.removed_at is null and v.version = any($3::int[])", [c.org, id, [version, ...(prev === null ? [] : [prev])]]);
       const v = rows.find((r) => r.version === version);
       if (!v || (prev !== null && !rows.some((r) => r.version === prev))) return null;
       const texts = await textsOf(s, c, rows.map((r) => ({ pack: id, version: r.version }))), now = texts(id, version);
@@ -214,7 +214,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     editPack: (c: Caller, id: string, v: PackEdit): Promise<{ ok: true; id: string; version: number } | PackBlocked> => asOrg(c.org, async (s) => {
       await lockItemWrites(s, c.org);
       const [p] = await s.query<{ by: string | null; version: number }>(
-        "select p.by, (select max(v.version) from pack_versions v where v.org_id = p.org_id and v.pack_id = p.id) as version from packs p where p.org_id = $1 and p.id = $2", [c.org, id]);
+        "select p.by, (select max(v.version) from pack_versions v where v.org_id = p.org_id and v.pack_id = p.id) as version from packs p where p.org_id = $1 and p.id = $2 and p.removed_at is null", [c.org, id]);
       if (!p) return no({ code: "no_pack", reason: `없는 묶음이에요: ${id}` });
       const denied = editRefusal(await callerOf(s, c), p.by);
       if (denied) return no(denied);
@@ -228,6 +228,16 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       }
       if (v.line !== undefined) await s.query("update packs set line = $3 where org_id = $1 and id = $2", [c.org, id, v.line]);
       return { ok: true, id, version };
+    }),
+    /** 묶음 치우기: 줄과 버전은 남기고 어디에도 보이지 않게 한다. 받는 에이전트가 있으면 막는다(그 에이전트가 받는 글은 주인만 바꾼다). 켜기와 같은 잠금 안에서 본다 @intent principle:data.no-loss@1 */
+    removePack: (c: Caller, id: string): Promise<{ ok: true; id: string } | PackBlocked> => asOrg(c.org, async (s) => {
+      await lockItemWrites(s, c.org);
+      const [p] = await s.query<{ by: string | null }>("select by from packs where org_id = $1 and id = $2 and removed_at is null", [c.org, id]);
+      if (!p) return no({ code: "no_pack", reason: `없는 묶음이에요: ${id}` });
+      const denied = removeRefusal(await callerOf(s, c), p.by, [...(await statesOf(s, c.org)).values()].filter((u) => u.packs.has(id)).length);
+      if (denied) return no(denied);
+      await s.query("update packs set removed_at = clock_timestamp(), removed_by = $3, removed_by_number = $4 where org_id = $1 and id = $2", [c.org, id, c.who ?? null, c.number ?? null]);
+      return { ok: true, id };
     }),
     /** 고름을 남긴 적이 있는 에이전트마다 받는 법과 쓰는·기다리는 버전, 바꿀 수 있나, 기다리는 버전에서 바뀐 수 */
     agentsPacks: async (c: Caller): Promise<AgentsOut> => {
