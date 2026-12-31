@@ -39,7 +39,7 @@
 | `GET /v1/agents/packs` | `{ org, first: { rev, take, packs: [묶음 id], can }, agents: [{ agent, rev, take, waiting, can, packs: [{ id, line, read, used, latest, waiting, skipped, back, counts }] }] }` |
 | `PUT /v1/agents/packs` `{ base, packs: [묶음 id] }` | `{ ok, first }`. 기본 묶음 고치기. `base`는 읽은 `first.rev`, `packs`는 새 목록 전체(비우면 기본 묶음 없음) |
 | `GET /v1/packs/waiting` | `{ org, waiting, code, why }`. 홈의 알림 한 줄 |
-| `GET /v1/agents/<번호>/packs` | 위 에이전트 하나. 묶음마다 `counts` 대신 `changes`이고, `follows`(기본 묶음을 따르는 중인가, 참·거짓)가 더 있어요 |
+| `GET /v1/agents/<번호>/packs` | 위 에이전트 하나. 묶음마다 `counts` 대신 `changes`이고, `follows`(기본 묶음을 따르는 중인가, 참·거짓)와 읽는 양(`reading: { size, max }`, 묶음마다 `size`·`over`)이 더 있어요 |
 | `POST /v1/agents/<번호>/packs` | `{ ok, now }`. `now`는 바뀐 뒤의 `GET /v1/agents/<번호>/packs`와 같은 모양 |
 
 - 알림의 `waiting`은 **보는 사람이 주인인 에이전트** 가운데 새 버전이 기다리는 것이 있나예요(참·거짓). 주인인지 확인하지 못해 답할 수 없으면 `null`이고 `code`·`why`에 까닭이 와요: 「없음」으로 그리지 않아요. 사람이 아니면 늘 거짓이에요.
@@ -50,6 +50,15 @@
 - `read`는 그 묶음을 읽는 법이에요: `always`(늘 읽기, 세션마다 전문)나 `find`(필요할 때 찾기, 제목만 싣고 전문은 에이전트가 찾아 읽어요). 화면의 「안 받음」은 끈 묶음이에요.
 - `used`는 쓰는 버전, `latest`는 마지막 버전, 묶음의 `waiting`은 새 버전이 기다리나, `skipped`는 마지막 버전을 건너뛰었나(참·거짓), `back`은 되돌리면 갈 버전(없으면 null)이에요. 에이전트의 `waiting`은 기다리는 묶음의 수예요.
 - `counts`(더한·바뀐·뺀 수)와 `changes`는 기다리는 버전이 있을 때만 있고, 없으면 null이에요.
+
+### 읽는 양
+
+에이전트 하나의 답에만 있어요(목록에는 없어요). 모두 글자 수이고, 세션이 묶음을 싣는 것과 같은 셈이에요.
+
+- `reading.size`는 「늘 읽기」 묶음의 전문을 모두 더한 것, `reading.max`는 한 세션에 전문으로 싣는 상한이에요. `size`가 `max`를 넘으면 큰 묶음부터 제목만 실려요. 묶음이 아닌 글(모두가 받는 규칙, 에이전트 자기 기억)은 들지 않아요.
+- 묶음의 `size`는 쓰는 버전(`used`)의 전문 크기예요. 「필요할 때 찾기」 묶음에도 와서, 「늘 읽기」로 바꾸면 얼마나 느는지 보여 줄 수 있어요.
+- 묶음의 `over`가 참이면 「늘 읽기」로 골랐지만 상한에 밀려 제목만 실려요. 화면은 이 묶음을 「필요할 때 찾기」로 바꾸자고 알려요. 바꾸는 것은 주인이 골라요.
+- 많게 잡은 값이에요: 다른 절에 이미 실린 의도를 세션이 빼고 실으면 실제로는 이보다 적고, `over`인 묶음이 전문으로 실릴 수도 있어요.
 
 ### 기본 묶음
 
@@ -125,9 +134,10 @@
 
 - 확인표 없는 로그인(neuron 웹의 쿠키)의 주인 확인: 읽는 서비스 번호가 있어야 해요
 - 에이전트가 주인에게 "이 묶음을 받고 싶다"고 청하는 길
-- 태그로 고르기, 읽는 양, 화면 주소 칸
+- 켜기 전 묶음의 읽는 양, 목록의 읽는 양
+- 태그로 고르기, 화면 주소 칸
 
 ## 구현
 
 - 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`, 치운 때: `024_pack_remove.sql`, 읽는 법: `025_pack_read.sql`, 기본 묶음: `026_pack_firsts.sql`.
-- 세션에 싣기: `src/setup/use-cases/agent-packs.ts`(받기), `src/setup/domain/pack-section.ts`(그리기, 순수), `src/setup/compose.ts`(마지막 절로 잇기).
+- 세션에 싣기: `src/setup/use-cases/agent-packs.ts`(받기), `src/setup/domain/pack-section.ts`(그리기, 순수), `src/contracts/pack-load.ts`(크기와 상한, 서버와 같이 써요), `src/setup/compose.ts`(마지막 절로 잇기).

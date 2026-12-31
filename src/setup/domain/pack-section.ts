@@ -6,11 +6,10 @@
  * @intent principle:meta.lean-context@2 principle:code.server-judges@1 principle:data.fail-loudly@1
  */
 import { NEURON_CLI } from "../../contracts/cli";
+import { fullPacks, packItemTag, packItemText, packSize } from "../../contracts/pack-load";
 import type { IntentPack } from "./config";
 import type { PackLoad } from "./context-bundle";
 
-/** 한 세션에 전문으로 싣는 묶음 글의 상한(모든 묶음을 더해, 글자 수) */
-export const PACKS_FULL_MAX = 8_000;
 /** 전문으로 싣지 못한 묶음의 제목 목록 상한(모든 묶음을 더해, 글자 수) */
 export const PACKS_LIST_MAX = 3_000;
 
@@ -21,23 +20,11 @@ const SHOW = `${NEURON_CLI} pack show`;
 const WHY_LINES: Record<IntentPack["read"], string> = { always: "글이 길어", find: "필요할 때 찾아 읽는 묶음이라", unknown: "고른 읽는 법을 이 판의 neuron이 몰라" };
 
 type Item = IntentPack["items"][number];
-/** 항목의 보이는 id: 의도는 온 id, 기억은 행 id 앞 8자 */
-export const packItemTag = (i: Item): string => (i.sort === "memory" ? i.id.slice(0, 8) : i.id);
-/** 항목 하나의 전문 */
-export const packItemText = (i: Item): string => (i.text ? `#### ${i.line}\n\`${packItemTag(i)}\`\n\n${i.text}` : `- ${i.line} \`${packItemTag(i)}\``);
 const lineOf = (i: Item) => `- ${i.line} \`${packItemTag(i)}\``;
-const sizeOf = (xs: readonly Item[]) => xs.reduce((n, i) => n + packItemText(i).length + 2, 0);
 
 export function packSection(x: { packs: readonly IntentPack[]; already: ReadonlySet<string> }): { body: string; loads: PackLoad[] } {
   const own = new Map(x.packs.map((p) => [p.id, p.items.filter((i) => !x.already.has(i.id))]));
-  // 작은 묶음부터 상한까지 전문(크기가 같으면 받은 차례)
-  const full = new Set<string>();
-  let used = 0;
-  for (const p of x.packs.filter((q) => !q.missed && q.read === "always").sort((a, b) => sizeOf(own.get(a.id)!) - sizeOf(own.get(b.id)!))) {
-    used += sizeOf(own.get(p.id)!);
-    if (used > PACKS_FULL_MAX) break;
-    full.add(p.id);
-  }
+  const full = fullPacks(x.packs.filter((p) => !p.missed && p.read === "always").map((p) => ({ id: p.id, size: packSize(own.get(p.id)!) })));
   const seen = new Set<string>(), loads: PackLoad[] = [], parts: string[] = [];
   let room = PACKS_LIST_MAX;
   // 전문인 묶음을 먼저 정해, 목록만 싣는 묶음과 겹친 의도는 전문 쪽에 남긴다

@@ -168,6 +168,19 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     await move({ do: "take", take: "auto" });
   });
 
+  it("읽는 양: 늘 읽기 묶음의 전문을 더하고, 상한을 넘으면 큰 묶음이 제목만 실린다고 답한다", async () => {
+    await rule("z.a", "작은", { text: "글자" });
+    await rule("z.b", "큰글", { text: "x".repeat(8_000) });
+    const had = (await d.agentPacks(me(), A)).packs.map((p) => p.id);
+    if (had.length) await move({ do: "off", packs: had });
+    const small = await make("작은 묶음", "rule:z.a"), big = await make("큰 묶음", "rule:z.b");
+    const seen = (now: Awaited<ReturnType<typeof d.agentPacks>>) => [now.reading, ...[small, big].map((id) => { const p = now.packs.find((u) => u.id === id)!; return [p.size, p.over]; })];
+    expect(seen(await move({ do: "on", packs: [small, big] }))).toEqual([{ size: 8_046, max: 8_000 }, [24, false], [8_022, true]]);
+    expect(seen(await move({ do: "on", packs: [big], read: "find" }))).toEqual([{ size: 24, max: 8_000 }, [24, false], [8_022, false]]);
+    await move({ do: "off", packs: [small, big] });
+    if (had.length) await move({ do: "on", packs: had });
+  });
+
   it("여러 묶음 업데이트는 하나라도 본 버전이 다르면 아무것도 올리지 않는다", async () => {
     await rule("s.a", "1");
     await rule("s.b", "1");

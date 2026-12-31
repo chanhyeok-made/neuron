@@ -4,6 +4,7 @@
  * @intent principle:code.one-owner@1 principle:code.server-judges@1 principle:code.same-check@1
  */
 import { randomBytes } from "node:crypto";
+import { fullPacks, PACKS_FULL_MAX, packBodyText, packSize } from "../../src/contracts/pack-load";
 import { lockItemWrites } from "./item-lock";
 import { itemAccess, NUMBER_BOOK_PREFIX, numberBookOf } from "./memory-access";
 import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, type FirstIn, firstRefusal, type FirstRow, kindsOf, liveOf, makeRefusal, mineWaiting, type MoveRow, movesOf, type Owned, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Read, type Refusal, type RefusalCode, refusal, removeRefusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
@@ -36,7 +37,7 @@ export type AgentLine = AgentHead & { packs: (UsingOut & { /** 기다리는 버�
 export type FirstOut = { rev: number; take: Take; packs: string[]; can: Can };
 /** first는 고름을 남긴 적이 없어 agents에 없는 에이전트의 값 */
 export type AgentsOut = { org: OrgOut; first: FirstOut; agents: AgentLine[] };
-export type AgentOut = AgentHead & { /** 고른 적이 없어 기본 묶음을 따르는 중인가 */ follows: boolean; packs: (UsingOut & { /** 기다리는 버전에서 바뀐 것(기다리지 않으면 null) */ changes: Changes | null })[] };
+export type AgentOut = AgentHead & { /** 고른 적이 없어 기본 묶음을 따르는 중인가 */ follows: boolean; /** 「늘 읽기」 묶음의 전문을 더한 글자 수와 한 세션에 전문으로 싣는 상한 */ reading: { size: number; max: number }; packs: (UsingOut & { /** 쓰는 버전의 전문 글자 수 */ size: number; /** 늘 읽기인데 상한에 밀려 제목만 실리나 */ over: boolean; /** 기다리는 버전에서 바뀐 것(기다리지 않으면 null) */ changes: Changes | null })[] };
 /** 보는 사람이 주인인 에이전트 가운데 새 버전이 기다리는 것이 있나. null은 주인인지 몰라 답할 수 없음(까닭은 code·why) */
 export type WaitingOut = { org: OrgOut } & ReturnType<typeof mineWaiting>;
 export type PackBlocked = { ok: false; blocked: true } & Refusal;
@@ -166,9 +167,12 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
   };
   const agentOut = async (s: Sql, c: Caller, agent: string, can: Can): Promise<AgentOut> => {
     const now = await stateOf(s, c.org, agent);
-    const using = usingOf(now, await linesOf(s, c.org)), wait = using.filter((u) => u.waiting);
-    const texts = await textsOf(s, c, wait.flatMap((u) => [{ pack: u.id, version: u.used }, { pack: u.id, version: u.latest }]));
-    return { agent, rev: now.rev, follows: now.follows, take: now.take, waiting: wait.length, can, packs: using.map((u) => ({ ...u, changes: u.waiting ? changesOf(texts(u.id, u.used), texts(u.id, u.latest)) : null })) };
+    const using = usingOf(now, await linesOf(s, c.org));
+    const texts = await textsOf(s, c, using.flatMap((u) => [{ pack: u.id, version: u.used }, ...(u.waiting ? [{ pack: u.id, version: u.latest }] : [])]));
+    const sizes = new Map(using.map((u) => [u.id, packSize(liveOf(texts(u.id, u.used)).map((t) => { const sort = sortOf(t.kind)!; return { id: t.id, sort, line: t.line, text: packBodyText(sort, t.body) }; }))]));
+    const always = using.filter((u) => u.read === "always").map((u) => ({ id: u.id, size: sizes.get(u.id)! })), full = fullPacks(always);
+    return { agent, rev: now.rev, follows: now.follows, take: now.take, waiting: using.filter((u) => u.waiting).length, can, reading: { size: always.reduce((n, p) => n + p.size, 0), max: PACKS_FULL_MAX },
+      packs: using.map((u) => ({ ...u, size: sizes.get(u.id)!, over: u.read === "always" && !full.has(u.id), changes: u.waiting ? changesOf(texts(u.id, u.used), texts(u.id, u.latest)) : null })) };
   };
 
   return {

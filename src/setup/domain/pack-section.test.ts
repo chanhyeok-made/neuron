@@ -1,8 +1,9 @@
 /** 켠 묶음을 지시 글 절로: 전문은 작은 묶음부터 상한까지, 넘친 묶음은 통째로 제목만, 이미 실린 의도는 겹치지 않는다 */
 import { describe, expect, it } from "vitest";
 import { NEURON_CLI } from "../../contracts/cli";
+import { PACKS_FULL_MAX } from "../../contracts/pack-load";
 import type { IntentPack } from "./config";
-import { PACKS_FULL_MAX, PACKS_LIST_MAX, packSection, packView } from "./pack-section";
+import { PACKS_LIST_MAX, packSection, packView } from "./pack-section";
 
 const item = (id: string, text = "글", sort: "principle" | "guide" | "memory" = "guide") => ({ id, sort, line: `제목 ${id}`, text });
 const pack = (id: string, items: IntentPack["items"], more: Partial<IntentPack> = {}): IntentPack => ({ id, line: `묶음 ${id}`, read: "always", version: 3, items, ...more });

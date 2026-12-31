@@ -4,6 +4,7 @@
  * 바깥 답의 모양은 여기서 한 번 확인한다(계약: docs/packs.md)
  * @intent principle:code.server-judges@1 principle:code.checked-at-boundary@1 principle:code.contain-failure@1 principle:data.fail-loudly@1
  */
+import { packBodyText } from "../../contracts/pack-load";
 import type { IntentPack, NeuronConfig } from "../domain/config";
 import type { DocSource } from "../ports";
 
@@ -38,8 +39,8 @@ function itemsOf(x: unknown): IntentPack["items"] | null {
   if (!obj(x) || !Array.isArray(x.items)) return null;
   const out = x.items.map((i: unknown) => {
     if (!obj(i) || !str(i.id) || !str(i.line) || !SORTS.includes(i.sort as Sort)) return null;
-    const body = obj(i.body) ? i.body : {}, text = i.sort === "memory" ? body.body : body.text;
-    return { id: i.id, sort: i.sort as Sort, line: i.line, text: typeof text === "string" ? text.trim() : "" };
+    const sort = i.sort as Sort;
+    return { id: i.id, sort, line: i.line, text: packBodyText(sort, obj(i.body) ? i.body : {}) };
   });
   return out.every((i) => i !== null) ? out : null;
 }
