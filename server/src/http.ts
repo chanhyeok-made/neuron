@@ -1,6 +1,5 @@
 /** HTTP 문(스스로 띄운 서버·우리 서비스 꼴): 열쇠로 부르는 쪽을 찾고 문(door)만 부른다. 판단은 문과 DB에 있다 @intent principle:code.one-api@1 principle:code.checked-at-boundary@1 */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { gzip } from "node:zlib";
 import { DOCS_MAX, DOCS_PATH } from "../../src/contracts/docs-path";
 import type { MemoryRow } from "../../src/contracts/memory";
 import { type RenderRequest, renderRequestIn, type RenderResponse } from "../../src/contracts/render";
@@ -13,6 +12,7 @@ import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
 import type { PoolLoad } from "./ports";
 import { gzipParts } from "./gzip-parts";
+import { gzipSame } from "./gzip-same";
 import { type Door, ID, type ItemsJson, type ItemIn, type Link, LINK_NAME, LINK_TO, NO_ORG, type QueryMeter, Refused } from "./door";
 import { MEMBER_KINDS, type MemberKind, ORG_SCOPE, type Role, ROLES } from "./policy";
 import { type Caller, DOOR_ONLY, READ_ONLY, WHO } from "./shapes";
@@ -21,15 +21,16 @@ import { serveWeb } from "./web";
 
 /** 이보다 짧은 답은 압축하지 않는다(글자 수): 줄어드는 양보다 품이 크다 */
 const GZIP_MIN = 1024;
+/** 같은 글의 답은 한 번만 압축한다(gzip-same.ts) */
+const gzipText = gzipSame();
 /** JSON 답. 받는 쪽이 gzip을 받고 답이 길면 압축한다(압축은 스레드 풀에서): 관계 줄·원천 읽기 답이 압축 없이 나가 몇 배를 내보냈다(2026-12-26, 전화 대화 0f024e86a9ba5cb03b59) */
 const send = (res: ServerResponse, code: number, body: unknown): void => {
   const text = JSON.stringify(body), plain = () => { res.writeHead(code, { "content-type": "application/json", vary: "accept-encoding" }); res.end(text); };
   if (text.length < GZIP_MIN || !acceptsGzip(res.req)) return plain();
-  gzip(text, (e, z) => {
-    if (e) return plain();
+  gzipText(text).then((z) => {
     res.writeHead(code, { "content-type": "application/json", "content-encoding": "gzip", vary: "accept-encoding" });
     res.end(z);
-  });
+  }, plain);
 };
 /** 본문 상한: 넘으면 읽기를 멈추고 413(공개 문 뒤에서 메모리를 지킨다) */
 export const MAX_BODY = 1 << 20;

@@ -51,7 +51,8 @@ export function storeRefOk(id: unknown): id is string {
 export async function storeAnswer(store: DocStore, call: StoreCall): Promise<WireAnswer> {
   type Field = StoreFieldDef;
   type Doc = StoreDoc;
-  const ok = (json: unknown): WireAnswer => ({ text: JSON.stringify(json), json });
+  // 글(text)은 싣지 않는다: 이 저장들의 답은 모두 json으로 읽고, 큰 데이터베이스(4.6MB)를 읽을 때마다 버릴 글을 짓는 데 엔진 시간의 절반이 들었다(2026-12-31)
+  const ok = (json: unknown): WireAnswer => ({ json });
   const fail = (error: string): WireAnswer => ({ error });
   const WRITES = ["add", "addDoc", "set", "setText", "append", "addFields", "addOptions"];
   // 읽기 요청 하나 안에서는 같은 문서를 한 번만 읽는다: read가 관계 값마다 그 행과 위 데이터베이스를 다시 읽어 메모리 책 하나에 저장을 189번 불렀다
