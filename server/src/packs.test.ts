@@ -353,6 +353,18 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect(await now()).toEqual([6, "gone", "hand", "none"]);
   });
 
+  it("이름 고치기: 읽은 이름을 주면 그새 바뀐 이름을 덮지 않고, 주지 않으면 전처럼 고친다", async () => {
+    await rule("l.a", "1");
+    const id = await make("처음", "rule:l.a"), line = async () => (await d.pack(me(), id))?.line;
+    expect(await d.editPack(me(), id, { base: 1, line: "먼저", lineBase: "처음" })).toEqual({ ok: true, id, version: 1 });
+    expect(await d.editPack(me(), id, { base: 1, line: "나중", lineBase: "처음", tags: ["성능"], tagsBase: 0 })).toEqual({ ok: false, blocked: true, code: "pack_changed", reason: "그새 묶음이 바뀌었어요", stale: true });
+    expect(await d.pack(me(), id)).toMatchObject({ line: "먼저", tags: [], tagsRev: 0 });
+    expect(await d.editPack(me(), id, { base: 1, tags: ["성능"], tagsBase: 0 })).toMatchObject({ ok: true });
+    expect(await line()).toBe("먼저");
+    expect(await d.editPack(me(), id, { base: 1, line: "옛 화면" })).toMatchObject({ ok: true });
+    expect(await line()).toBe("옛 화면");
+  });
+
   it("저절로 담는 태그: 대화 기억은 담지 않고, 원천 요청 길로 쓴 글도 담는다", async () => {
     await rule("m.a", "1");
     const made = await d.makePack(me(), { line: "길", items: ["rule:m.a"], tags: ["캘린더"] });
@@ -414,6 +426,9 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect((await call("PUT", `/v1/packs/${id}`, { line: "x" })).status).toBe(400);
     expect((await call("PUT", `/v1/packs/${id}`, { base: 1, tags: ["성능"] })).status).toBe(400);
     expect((await call("PUT", `/v1/packs/${id}`, { base: 1, tags: ["성능"], tagsBase: 0 })).status).toBe(200);
+    expect((await call("PUT", `/v1/packs/${id}`, { base: 1, line: "문", lineBase: 1 })).status).toBe(400);
+    expect((await call("PUT", `/v1/packs/${id}`, { base: 1, line: "새 문", lineBase: "다른 문" })).status).toBe(409);
+    expect((await call("PUT", `/v1/packs/${id}`, { base: 1, line: "문", lineBase: "문" })).status).toBe(200);
     expect((await call("POST", `/v1/agents/${A}/packs`, { do: "update", seen: {} })).status).toBe(400);
     expect((await call("POST", `/v1/agents/${A}/packs`, { do: "on", packs: [id] })).status).toBe(400);
     expect((await call("POST", `/v1/agents/${A}/packs`, { do: "on", base: 0, packs: [id] })).status).toBe(409);

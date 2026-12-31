@@ -20,7 +20,7 @@
 | `GET /v1/packs/tags?sort=` | 담을 수 있는 항목의 태그 `{ tags: [{ name, axis, parent, means, count }], none }` |
 | `POST /v1/packs` `{ line, items: [id], tags?: [이름] }` | 201 `{ ok, id, version: 1 }` |
 | `GET /v1/packs/<id>` | 목록의 한 줄에 `items: [{ id, sort, line }]`, `versions: [{ version, by, byNumber, at, tagged }]`(새것부터) |
-| `PUT /v1/packs/<id>` `{ base, line?, items?, tags?, tagsBase? }` | `{ ok, id, version }`. `base`는 읽은 버전, `items`와 `tags`는 새 목록 전체. `tags`를 보낼 때는 `tagsBase`(읽은 `tagsRev`)를 꼭 같이 보내요 |
+| `PUT /v1/packs/<id>` `{ base, line?, lineBase?, items?, tags?, tagsBase? }` | `{ ok, id, version }`. `base`는 읽은 버전, `items`와 `tags`는 새 목록 전체. `tags`를 보낼 때는 `tagsBase`(읽은 `tagsRev`)를 꼭 같이 보내고, `line`을 보낼 때는 `lineBase`(읽은 `line`)를 같이 보내요 |
 | `GET /v1/packs/<id>/<버전>?from=<버전>` | `{ id, line, version, at, items: [{ id, kind, sort, line, body }], from, changes }`. `from`을 비우면 바로 앞 버전과 견줘요 |
 | `DELETE /v1/packs/<id>` | `{ ok, id }`. 묶음을 치워요. 받는 에이전트가 있거나 기본 묶음이면 409 `pack_in_use` |
 
@@ -31,6 +31,7 @@
 - `items[].body`는 늘 객체이고 본문이 든 칸은 `sort`로 갈라요: `memory`는 `body.body`, `principle`과 `guide`는 `body.text`예요. 그 칸이 없거나 비었거나 글이 아니면 본문이 없는 항목이에요(기억은 `line`이 사실 전부인 때가 많아요). `body`의 다른 칸은 neuron 안쪽 것이라 기대지 않아요.
 - `changes`는 `{ added, changed, removed }`이고 저마다 `[{ id, sort, line }]`이에요.
 - 버전은 든 글이나 담은 목록이 바뀔 때마다 하나씩 저절로 올라요. 이름이나 저절로 담는 태그만 바꾸면 오르지 않아요.
+- 이름은 버전으로 겹침을 알 수 없어서 `lineBase`로 견줘요. 지금 이름과 다르면 409 `pack_changed`(`stale: true`)이고, 아무것도 바뀌지 않아요. `lineBase`가 없으면 견주지 않고 덮어요: 이 칸을 모르는 화면을 위한 것이라, 새로 짓는 화면은 꼭 보내요. `line` 없이 온 `lineBase`는 보지 않아요.
 - 만들기는 조직의 글을 고칠 수 있는 구성원, 고치기와 치우기는 만든 이와 조직 주인·관리자가 해요(`canEdit`). **기본 묶음에 든 묶음은 조직 주인(사람)만** 고쳐요: 고른 적이 없는 모든 에이전트에게 가는 글이라서예요(막히면 `not_org_owner`). 묶음에 담긴 글 자체를 고치는 권한은 이 길이 정하지 않아요.
 - 치운 묶음은 목록에도, 하나나 버전을 읽는 길에도 없는 묶음과 같아요(읽기 403, 고치기와 켜기는 409 `no_pack`). 되살리는 길은 없어요. 기록은 neuron에 남아요.
 - `agents`는 고른 적이 있는 에이전트 가운데 이 묶음을 받는 수이고, `first`는 기본 묶음인가예요(참·거짓).

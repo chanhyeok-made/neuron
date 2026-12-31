@@ -187,8 +187,8 @@ export const removeRefusal = (c: PackCaller, by: string | null, taking: number, 
 const LINE = /^[^\n\r]{1,100}$/;
 /** tags는 저절로 담는 태그: 이 가운데 하나라도 새로 붙은 글이 들어온다 */
 export type PackIn = { line: string; items: string[]; tags?: string[] };
-/** 고치기: base는 읽은 버전, tagsBase는 읽은 tagsRev(그새 바뀌었으면 막는다). 바꾸는 칸만 온다. 태그는 버전을 올리지 않아 제 차례를 따로 견준다 */
-export type PackEdit = { base: number; line?: string; items?: string[]; tags?: string[]; tagsBase?: number };
+/** 고치기: base는 읽은 버전, lineBase는 읽은 이름, tagsBase는 읽은 tagsRev(그새 바뀌었으면 막는다). 바꾸는 칸만 온다. 이름과 태그는 버전을 올리지 않아 읽은 바탕을 따로 견준다. lineBase는 이 칸을 모르는 화면이 있어 없어도 된다 */
+export type PackEdit = { base: number; line?: string; lineBase?: string; items?: string[]; tags?: string[]; tagsBase?: number };
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const lineIn = (v: unknown): string | null => (typeof v === "string" && LINE.test(v.trim()) ? v.trim() : null);
 const idsIn = (v: unknown): string[] | null =>
@@ -213,8 +213,10 @@ export function packEdit(v: unknown): PackEdit | string {
   if (!isVersion(o?.base)) return "base는 읽은 버전이에요";
   if (o!.line === undefined && o!.items === undefined && o!.tags === undefined) return "바꿀 칸(line·items·tags)을 줘요";
   const line = o!.line === undefined ? undefined : lineIn(o!.line), items = o!.items === undefined ? undefined : idsIn(o!.items), tags = o!.tags === undefined ? undefined : tagsIn(o!.tags);
+  const lineBase = line === undefined || o!.lineBase === undefined ? undefined : lineIn(o!.lineBase);
+  if (lineBase === null) return "lineBase는 읽은 이름(line)이에요";
   if (tags && !(Number.isSafeInteger(o!.tagsBase) && (o!.tagsBase as number) >= 0)) return "tags를 바꿀 때는 tagsBase(읽은 tagsRev)를 줘요";
-  return line === null ? NO_LINE : items === null ? NO_ITEMS : tags === null ? NO_TAGS : { base: o!.base as number, ...(line !== undefined ? { line } : {}), ...(items ? { items } : {}), ...(tags ? { tags, tagsBase: o!.tagsBase as number } : {}) };
+  return line === null ? NO_LINE : items === null ? NO_ITEMS : tags === null ? NO_TAGS : { base: o!.base as number, ...(line !== undefined ? { line } : {}), ...(lineBase !== undefined ? { lineBase } : {}), ...(items ? { items } : {}), ...(tags ? { tags, tagsBase: o!.tagsBase as number } : {}) };
 }
 /** 기본 묶음 고치기: base는 읽은 first.rev, packs는 새 목록 전체(비우면 기본 묶음 없음) */
 export type FirstIn = { base: number; packs: string[] };

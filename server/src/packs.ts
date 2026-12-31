@@ -298,12 +298,12 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     /** 묶음 고치기: 든 것이 달라지면 버전이 하나 오르고, 이름만 바꾸면 오르지 않는다 */
     editPack: (c: Caller, id: string, v: PackEdit): Promise<{ ok: true; id: string; version: number } | PackBlocked> => asOrg(c.org, async (s) => {
       await lockItemWrites(s, c.org);
-      const [p] = await s.query<{ by: string | null; version: number; tagsRev: number }>(
-        "select p.by, p.tags_rev as \"tagsRev\", (select max(v.version) from pack_versions v where v.org_id = p.org_id and v.pack_id = p.id) as version from packs p where p.org_id = $1 and p.id = $2 and p.removed_at is null", [c.org, id]);
+      const [p] = await s.query<{ line: string; by: string | null; version: number; tagsRev: number }>(
+        "select p.line, p.by, p.tags_rev as \"tagsRev\", (select max(v.version) from pack_versions v where v.org_id = p.org_id and v.pack_id = p.id) as version from packs p where p.org_id = $1 and p.id = $2 and p.removed_at is null", [c.org, id]);
       if (!p) return no({ code: "no_pack", reason: `없는 묶음이에요: ${id}` });
       const first = await isFirst(s, c.org, id), denied = editRefusal(await callerOf(s, c), p.by, first) ?? firstTagRefusal(id, first, v.tags ?? []);
       if (denied) return no(denied);
-      if (v.base !== p.version || (v.tags && v.tagsBase !== p.tagsRev)) return no({ code: "pack_changed", reason: "그새 묶음이 바뀌었어요", stale: true });
+      if (v.base !== p.version || (v.lineBase !== undefined && v.lineBase !== p.line) || (v.tags && v.tagsBase !== p.tagsRev)) return no({ code: "pack_changed", reason: "그새 묶음이 바뀌었어요", stale: true });
       let version = p.version;
       if (v.items) {
         const got = await pick(s, c, v.items);
