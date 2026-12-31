@@ -34,9 +34,14 @@ describe("withPacks", () => {
     const r = await withPacks(d.docs, config, N);
     expect(d.calls).toEqual([`/v1/agents/${N}/packs`, "/v1/packs/a/2"]);
     expect(r.problems).toEqual([]);
-    expect(r.config.intent!.packs).toEqual([{ id: "a", line: "묶음 a", version: 2, items: [
+    expect(r.config.intent!.packs).toEqual([{ id: "a", line: "묶음 a", read: "always", version: 2, items: [
       { id: "rule:x", sort: "guide", line: "규칙", text: "규칙 글" }, { id: "m1", sort: "memory", line: "기억", text: "기억 글" }, { id: "m2", sort: "memory", line: "한 줄", text: "" },
     ] }]);
+  });
+  it("읽는 법을 서버의 답대로 얹고, 모르는 값이면 짐작하지 않고 알린다", async () => {
+    const at = async (read: unknown) => withPacks(door({ [`/v1/agents/${N}/packs`]: listed([{ ...on("a", 2), read }]), "/v1/packs/a/2": version }).docs, config, N);
+    expect((await at("find")).config.intent!.packs![0]!.read).toBe("find");
+    expect(await at("sometimes")).toMatchObject({ config, problems: [expect.stringContaining("계약과 달라요")] });
   });
   it("한 묶음을 못 읽거나 모양이 다르면 그 묶음만 못 읽음으로 얹고 알린다", async () => {
     const d = door({ [`/v1/agents/${N}/packs`]: listed([on("a", 1), on("b", 1), on("c", 1)]), "/v1/packs/a/1": version, "/v1/packs/b/1": { items: [{ id: 1 }] } });
@@ -66,7 +71,7 @@ describe("지시 글에 싣기(compose)", () => {
   const agents = { claude: { edits: (s: AgentSetup) => [{ path: "RULES.md", next: () => renderSections(s.sections) }] } } as never;
   const text = (c: NeuronConfig) => compose(c, facts, [mod], agents).edits.find((e) => e.path === "RULES.md")!.next(null);
   it("묶음 절은 저장소 규칙 뒤에 오고 이미 전문으로 실린 의도는 겹치지 않으며, 묶음이 없으면 절도 없다", () => {
-    const packs = [{ id: "a", line: "운영", version: 2, items: [{ id: "rule:x", sort: "guide" as const, line: "규칙", text: "겹친 글" }, { id: "rule:y", sort: "guide" as const, line: "새 규칙", text: "새 글" }] }];
+    const packs = [{ id: "a", line: "운영", read: "always" as const, version: 2, items: [{ id: "rule:x", sort: "guide" as const, line: "규칙", text: "겹친 글" }, { id: "rule:y", sort: "guide" as const, line: "새 규칙", text: "새 글" }] }];
     const t = text({ ...config, intent: { ...config.intent!, packs } });
     expect(t.indexOf("새 글")).toBeGreaterThan(t.indexOf("저장소 규칙"));
     expect(t).not.toContain("겹친 글");

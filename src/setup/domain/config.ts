@@ -191,8 +191,8 @@ export type NeuronConfig = {
 /** 받는 선반 하나: 선반 행 id·이름, 싣는 부분(규칙·맥락, topic은 사본 이름), 메모리 데이터베이스, 이 세션의 받는 줄 */
 export type IntentShelf = { id: string; name: string; docs: readonly { topic: string; doc: string; layer: "rule" | "context" }[]; memory?: string; changelog?: string; vocab?: string; lines: readonly Receive[] };
 
-/** 켠 묶음 하나: 쓰는 버전과 그 버전의 항목(sort: 원칙·지침·기억). missed: 글을 못 읽은 까닭(그때 items는 비어 있다) */
-export type IntentPack = { id: string; line: string; version: number; items: readonly { id: string; sort: "principle" | "guide" | "memory"; line: string; text: string }[]; missed?: string };
+/** 켠 묶음 하나: 읽는 법(always 늘 읽기, find 필요할 때 찾기), 쓰는 버전과 그 버전의 항목(sort: 원칙·지침·기억). missed: 글을 못 읽은 까닭(그때 items는 비어 있다) */
+export type IntentPack = { id: string; line: string; read: "always" | "find"; version: number; items: readonly { id: string; sort: "principle" | "guide" | "memory"; line: string; text: string }[]; missed?: string };
 
 /** 선언 파일이 적는 모양: intent.source는 원천 종류와 그 설정(SourceDecl, 비운 칸은 그 종류의 기본값) */
 export type NeuronDeclaration = Omit<NeuronConfig, "intent"> & { intent?: Omit<NonNullable<NeuronConfig["intent"]>, "source"> & { source: SourceDecl } };

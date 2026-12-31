@@ -23,10 +23,14 @@ async function json(docs: PackDocs, path: string): Promise<{ ok: true; value: un
   try { return { ok: true, value: JSON.parse(r.body) }; } catch { return { ok: false, error: "답이 JSON이 아니에요" }; }
 }
 
-/** 켠 묶음 목록(쓰는 버전만). 모양이 다르면 null */
-function usedOf(x: unknown): { id: string; line: string; version: number }[] | null {
+/** 켠 묶음 목록(읽는 법과 쓰는 버전). read가 없으면 그 칸을 모르는 옛 서버라 늘 읽기다. 모양이 다르면 null @intent principle:code.api-compat@1 */
+function usedOf(x: unknown): Pick<IntentPack, "id" | "line" | "read" | "version">[] | null {
   if (!obj(x) || !Array.isArray(x.packs)) return null;
-  const out = x.packs.map((p: unknown) => (obj(p) && str(p.id) && str(p.line) && Number.isInteger(p.used) ? { id: p.id, line: p.line, version: p.used as number } : null));
+  const out = x.packs.map((p: unknown) => {
+    if (!obj(p) || !str(p.id) || !str(p.line) || !Number.isInteger(p.used)) return null;
+    const read = p.read ?? "always";
+    return read === "always" || read === "find" ? { id: p.id, line: p.line, read: read as IntentPack["read"], version: p.used as number } : null;
+  });
   return out.every((p) => p !== null) ? out : null;
 }
 /** 버전 하나의 항목(의도의 글은 body.text, 기억의 글은 body.body). 모양이 다르면 null */

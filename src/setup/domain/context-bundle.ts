@@ -16,8 +16,8 @@ export type ShelfOrigin = { shelf: string; depth: "full" | "line" | "ref" | "ind
 export type ContextItem = { id: string; from: string; how: "full" | "guarded" | "index" | "skipped"; shelf?: ShelfOrigin };
 /** 받은 선반의 메모리 줄 수(의도가 아니라 상한 수에는 세지 않고, 지시 글 길이로만 든다) */
 export type ShelfMemory = ShelfOrigin & { count: number };
-/** 켠 묶음 하나를 어떻게 실었나: 전문·제목만·못 읽음, 실은 항목 수와 이미 실려 뺀 수. 에이전트의 고름이라 의도 상한(maxListed)에는 세지 않는다 */
-export type PackLoad = { id: string; line: string; version: number; how: "full" | "index" | "missed"; items: number; same: number };
+/** 켠 묶음 하나를 어떻게 실었나: 전문(full)·길어서 제목만(index)·찾기로 골라 제목만(find)·못 읽음(missed), 실은 항목 수와 이미 실려 뺀 수. 에이전트의 고름이라 의도 상한(maxListed)에는 세지 않는다 */
+export type PackLoad = { id: string; line: string; version: number; how: "full" | "index" | "find" | "missed"; items: number; same: number };
 /** 맥락 묶음. byPath는 경로 규칙(전문은 그 파일을 만질 때), 그 의도의 색인 줄은 always·onCall 쪽에 있다. memory는 받은 선반이, packs는 켠 묶음이 있을 때만 */
 export type ContextBundle = { always: ContextItem[]; byPath: PathRule[]; onCall: ContextItem[]; memory?: ShelfMemory[]; packs?: PackLoad[] };
 
@@ -74,7 +74,7 @@ export function loadsReport(b: ContextBundle, x: { chars: number; budget: number
     line("조건이 맞지 않아 id만", json.skipped),
     line("경로 규칙(그 파일을 만질 때 전문)", json.byPath),
     ...shelves.map((g) => `- 선반 ${g.shelf} ${DEPTH[g.depth]} ${g.ids.length}개${g.memory ? `·메모리 ${g.memory}줄` : ""}${g.ids.length ? `: ${g.ids.join(", ")}` : ""} (왜: ${g.why ?? "까닭 없음"})`),
-    ...(b.packs ?? []).map((p) => `- 묶음 ${p.line} 버전 ${p.version} ${{ full: "전문", index: "제목과 id", missed: "못 읽음" }[p.how]} ${p.items}개${p.same ? `(이미 실린 ${p.same}개는 뺌)` : ""}`),
+    ...(b.packs ?? []).map((p) => `- 묶음 ${p.line} 버전 ${p.version} ${{ full: "전문", index: "제목과 id", find: "제목만(필요할 때 찾기)", missed: "못 읽음" }[p.how]} ${p.items}개${p.same ? `(이미 실린 ${p.same}개는 뺌)` : ""}`),
     `- 지시 글 ${x.chars}자(상한 ${x.budget}자)`,
   ].join("\n");
   return { text, json };

@@ -35,7 +35,7 @@
 
 | 길 | 답 |
 |---|---|
-| `GET /v1/agents/packs` | `{ org, first: { rev, take, packs }, agents: [{ agent, rev, take, waiting, can, packs: [{ id, line, used, latest, waiting, skipped, back, counts }] }] }` |
+| `GET /v1/agents/packs` | `{ org, first: { rev, take, packs }, agents: [{ agent, rev, take, waiting, can, packs: [{ id, line, read, used, latest, waiting, skipped, back, counts }] }] }` |
 | `GET /v1/packs/waiting` | `{ org, waiting, code, why }`. 홈의 알림 한 줄 |
 | `GET /v1/agents/<번호>/packs` | 위 에이전트 하나. 묶음마다 `counts` 대신 `changes` |
 | `POST /v1/agents/<번호>/packs` | `{ ok, now }`. `now`는 바뀐 뒤의 `GET /v1/agents/<번호>/packs`와 같은 모양 |
@@ -45,6 +45,7 @@
 - `agents`에는 고른 적이 있는 에이전트만 있어요. 없는 에이전트의 값은 `first`예요(지금은 자동으로 받기, 켠 묶음 없음). 하나를 읽으면 그 값이 그대로 와요.
 - **neuron은 그 에이전트에 neuron이 붙었는지 몰라요.** 붙지 않은 에이전트도 200에 처음 값이 와요. 붙었나는 붙이는 쪽이 제 상태로 판단해요.
 - `take`는 `auto`(자동으로 받기)나 `check`(직접 확인하고 받기)예요.
+- `read`는 그 묶음을 읽는 법이에요: `always`(늘 읽기, 세션마다 전문)나 `find`(필요할 때 찾기, 제목만 싣고 전문은 에이전트가 찾아 읽어요). 화면의 「안 받음」은 끈 묶음이에요.
 - `used`는 쓰는 버전, `latest`는 마지막 버전, 묶음의 `waiting`은 새 버전이 기다리나, `skipped`는 마지막 버전을 건너뛰었나(참·거짓), `back`은 되돌리면 갈 버전(없으면 null)이에요. 에이전트의 `waiting`은 기다리는 묶음의 수예요.
 - `counts`(더한·바뀐·뺀 수)와 `changes`는 기다리는 버전이 있을 때만 있고, 없으면 null이에요.
 
@@ -52,7 +53,8 @@
 
 | 하는 일 | 보내는 것 |
 |---|---|
-| 켜기·끄기 | `{ do: "on" \| "off", base: <읽은 rev>, packs: [묶음 id] }` |
+| 켜기(읽는 법 고르기) | `{ do: "on", base: <읽은 rev>, packs: [묶음 id], read?: "always" \| "find" }` |
+| 끄기 | `{ do: "off", base: <읽은 rev>, packs: [묶음 id] }` |
 | 받는 법 | `{ do: "take", base: <읽은 rev>, take: "auto" \| "check" }` |
 | 업데이트 | `{ do: "update", seen: { <묶음 id>: <읽은 latest> } }` |
 | 건너뛰기 | `{ do: "skip", seen: { <묶음 id>: <읽은 latest> } }` |
@@ -60,7 +62,9 @@
 
 - 되돌리기의 `seen`은 `back`이 아니라 **지금 쓰는 버전(`used`)**이에요. 갈 버전은 서버가 정해요.
 - 여러 묶음이면 모두 되거나 하나도 안 돼요.
-- 켜면 그때의 마지막 버전부터 써요.
+- 켜면 그때의 마지막 버전부터 써요. `read`를 비우면 `always`예요.
+- 이미 켠 묶음에 `read`를 주어 켜면 **읽는 법만** 바뀌고 쓰는 버전·건너뜀은 그대로예요. `read`를 비우면 아무것도 바뀌지 않아요.
+- 껐다 켜면 전에 고른 읽는 법은 남지 않아요. `off`에 `read`를 주면 400이에요.
 - `auto`로 바꾸면 기다리던 버전을 바로 받아요. 건너뛰거나 되돌린 묶음은 다음 버전이 나올 때 받아요.
 - 되돌린 묶음과 건너뛴 묶음도 `update`로 마지막 버전에 갈 수 있어요.
 
@@ -76,7 +80,8 @@
 ## 세션에 싣기
 
 - 세션을 세울 때(`prepare`) 그 세션의 에이전트 번호로 켠 묶음을 읽고, 묶음마다 `used` 버전의 글을 받아 지시 글의 마지막 절 「묶음」에 실어요. 켠 묶음이 없으면 지시 글은 전과 똑같아요.
-- 전문은 모든 묶음을 더해 8,000자까지, 작은 묶음부터 실어요. 넘친 묶음은 통째로 제목과 id만 싣고(목록은 더해 3,000자까지), 에이전트가 `pack show <묶음 id> <항목 id>`로 읽어요.
+- 「필요할 때 찾기」(`read: "find"`)로 고른 묶음은 짧아도 제목과 id만 실어요. 찾아 읽을 때도 쓰는 버전(`used`)의 글이 나와요. 이 칸을 모르는 옛 판의 세션은 늘 읽기로 실어요.
+- 「늘 읽기」의 전문은 모든 묶음을 더해 8,000자까지, 작은 묶음부터 실어요. 넘친 묶음은 통째로 제목과 id만 싣고(목록은 더해 3,000자까지), 에이전트가 `pack show <묶음 id> <항목 id>`로 읽어요.
 - 지시 글의 다른 절에 이미 전문으로 실린 의도나, 다른 묶음에 실린 의도는 다시 싣지 않고 그 수만 적어요. 이때는 묶음의 버전이 아니라 **다른 절의 지금 글**이 쓰여요.
 - 한 묶음을 못 읽으면 그 자리에 못 읽었다고 적고 나머지로 세워요. neuron에 잠깐 닿지 못하면 기기에 남은 지난 사본을 써요. 켠 묶음의 목록부터 못 읽었고 사본도 없으면 묶음 없이 세우고 세션 시작 글에 그렇게 적어요.
 - 의도의 적용 조건(`when`)은 보지 않아요: 묶음에 담은 것은 모두 실어요.
@@ -104,12 +109,11 @@
 
 ## 아직 없는 것
 
-- 묶음마다 「늘 읽기」·「필요할 때 찾기」 고르기(지금은 받음·안 받음 둘)
 - 확인표 없는 로그인(neuron 웹의 쿠키)의 주인 확인: 읽는 서비스 번호가 있어야 해요
 - 에이전트가 주인에게 "이 묶음을 받고 싶다"고 청하는 길
 - 새 에이전트에 켜진 채 시작하는 기본 묶음, 태그로 고르기, 읽는 양, 화면 주소 칸
 
 ## 구현
 
-- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`, 치운 때: `024_pack_remove.sql`.
+- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`, 치운 때: `024_pack_remove.sql`, 읽는 법: `025_pack_read.sql`.
 - 세션에 싣기: `src/setup/use-cases/agent-packs.ts`(받기), `src/setup/domain/pack-section.ts`(그리기, 순수), `src/setup/compose.ts`(마지막 절로 잇기).

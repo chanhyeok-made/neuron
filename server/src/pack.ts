@@ -17,6 +17,12 @@ export type Take = "auto" | "check";
 /** 새 에이전트의 처음 받는 법 */
 export const FIRST_TAKE: Take = "auto";
 
+/** 켠 묶음을 읽는 법: 늘 읽기(세션마다 전문)·필요할 때 찾기(제목만 싣고 전문은 찾아 읽는다) */
+export type Read = "always" | "find";
+export const READS = ["always", "find"] as const satisfies readonly Read[];
+/** 고르지 않고 켠 묶음의 읽는 법 */
+export const FIRST_READ: Read = "always";
+
 /** 지식의 종류 셋 */
 export type Sort = "principle" | "guide" | "memory";
 /** 항목 종류가 어느 지식인가. 지식이 아닌 항목(파일·승인 목록 따위)은 null이고 묶음에 담지 않는다 */
@@ -55,9 +61,9 @@ export function changesOf(from: readonly PackText[], to: readonly PackText[]): C
 
 /** 버전 하나가 선 일과 고름 하나. seq는 둘이 나눠 쓰는 순서다 */
 export type VersionRow = { pack: string; version: number; seq: number };
-export type MoveRow = { seq: number; move: "on" | "off" | "take" | "update" | "skip" | "back"; pack: string | null; version: number | null; take: Take | null };
-/** 켠 묶음 하나의 지금: 쓰는 버전, 되돌리면 갈 버전, 건너뛴 버전, 마지막 버전 */
-export type Using = { used: number; prev: number | null; skipped: number | null; latest: number };
+export type MoveRow = { seq: number; move: "on" | "off" | "take" | "update" | "skip" | "back"; pack: string | null; version: number | null; take: Take | null; /** on에만: 고른 읽는 법(고르지 않았으면 null) */ read: Read | null };
+/** 켠 묶음 하나의 지금: 읽는 법, 쓰는 버전, 되돌리면 갈 버전, 건너뛴 버전, 마지막 버전 */
+export type Using = { read: Read; used: number; prev: number | null; skipped: number | null; latest: number };
 /** rev는 마지막 고름의 차례(고른 적이 없으면 0): 화면이 읽은 상태가 그대로인지 본다 */
 export type AgentPacks = { rev: number; take: Take; packs: Map<string, Using> };
 
@@ -85,7 +91,12 @@ export function agentPacks(versions: readonly VersionRow[], moves: readonly Move
     }
     const id = m.pack!;
     if (m.move === "off") { packs.delete(id); continue; }
-    if (m.move === "on") { const v = latest.get(id)!; if (!packs.has(id)) packs.set(id, { used: v, prev: null, skipped: null, latest: v }); continue; }
+    if (m.move === "on") {
+      const v = latest.get(id)!, had = packs.get(id);
+      if (!had) packs.set(id, { read: m.read ?? FIRST_READ, used: v, prev: null, skipped: null, latest: v });
+      else if (m.read) had.read = m.read; // 이미 켠 묶음은 읽는 법만 바뀌고 쓰는 버전은 그대로다
+      continue;
+    }
     const u = packs.get(id)!;
     if (m.move === "update") go(u, m.version!);
     else if (m.move === "skip") u.skipped = m.version;
@@ -96,8 +107,8 @@ export function agentPacks(versions: readonly VersionRow[], moves: readonly Move
 /** 새 버전이 기다리나: 마지막 버전을 쓰지도 건너뛰지도 않았다 */
 export const waits = (u: Using): boolean => u.used !== u.latest && u.skipped !== u.latest;
 
-/** 에이전트의 묶음을 바꾸는 요청. base는 화면이 읽은 rev, seen은 화면에서 본 버전이다(update·skip은 새 버전, back은 쓰는 버전) */
-export type AgentMove = { do: "on" | "off"; base: number; packs: string[] } | { do: "take"; base: number; take: Take } | { do: "update" | "skip" | "back"; seen: Record<string, number> };
+/** 에이전트의 묶음을 바꾸는 요청. base는 화면이 읽은 rev, seen은 화면에서 본 버전이다(update·skip은 새 버전, back은 쓰는 버전). 이미 켠 묶음에 read를 주어 켜면 읽는 법만 바뀐다 */
+export type AgentMove = { do: "on"; base: number; packs: string[]; read?: Read } | { do: "off"; base: number; packs: string[] } | { do: "take"; base: number; take: Take } | { do: "update" | "skip" | "back"; seen: Record<string, number> };
 /** 막은 까닭: code는 화면이 제 말로 옮길 고정 이름, reason은 사람이 읽는 글. stale이면 다시 읽으면 된다 */
 export type RefusalCode =
   | "not_owner" | "not_member" | "org_not_linked" | "owner_unknown" | "cannot_make" | "cannot_edit"
@@ -125,9 +136,10 @@ export function refusal(now: AgentPacks, v: AgentMove, known: ReadonlySet<string
 }
 /** 남길 고름 줄(이미 그대로인 켜기·끄기·받는 법은 남기지 않는다) */
 export function movesOf(now: AgentPacks, v: AgentMove): Omit<MoveRow, "seq">[] {
-  if (v.do === "take") return v.take === now.take ? [] : [{ move: "take", pack: null, version: null, take: v.take }];
-  if ("packs" in v) return v.packs.filter((p) => now.packs.has(p) !== (v.do === "on")).map((pack) => ({ move: v.do, pack, version: null, take: null }));
-  return Object.entries(v.seen).map(([pack, version]) => ({ move: v.do, pack, version, take: null }));
+  if (v.do === "take") return v.take === now.take ? [] : [{ move: "take", pack: null, version: null, take: v.take, read: null }];
+  if (v.do === "off") return v.packs.filter((p) => now.packs.has(p)).map((pack) => ({ move: v.do, pack, version: null, take: null, read: null }));
+  if (v.do === "on") return v.packs.filter((p) => { const u = now.packs.get(p); return !u || (v.read !== undefined && v.read !== u.read); }).map((pack) => ({ move: v.do, pack, version: null, take: null, read: v.read ?? null }));
+  return Object.entries(v.seen).map(([pack, version]) => ({ move: v.do, pack, version, take: null, read: null }));
 }
 
 /** 부르는 쪽의 사실(문이 읽어 준다): number는 부르는 구성원의 전화망 번호 */
@@ -183,7 +195,12 @@ export function agentMove(v: unknown): AgentMove | string {
   if ((o?.do === "take" || o?.do === "on" || o?.do === "off") && !(Number.isSafeInteger(base) && (base as number) >= 0)) return "base는 읽은 rev예요";
   switch (o?.do) {
     case "take": return o.take === "auto" || o.take === "check" ? { do: "take", base: base as number, take: o.take } : "take는 auto나 check예요";
-    case "on": case "off": { const packs = idsIn(o.packs); return packs ? { do: o.do, base: base as number, packs } : "packs는 묶음 id 목록이에요"; }
+    case "on": case "off": {
+      const packs = idsIn(o.packs), read = o.read;
+      if (!packs) return "packs는 묶음 id 목록이에요";
+      if (read === undefined) return { do: o.do, base: base as number, packs };
+      return o.do === "on" && (READS as readonly unknown[]).includes(read) ? { do: "on", base: base as number, packs, read: read as Read } : `read는 켤 때(on)만 주고 ${READS.join("이나 ")}예요`;
+    }
     case "update": case "skip": case "back": {
       const seen = obj(o.seen), all = Object.entries(seen ?? {});
       return all.length > 0 && all.length <= PACK_MAX_ITEMS && all.every(([id, n]) => ID.test(id) && isVersion(n)) ? { do: o.do, seen: seen as Record<string, number> } : "seen은 { 묶음 id: 화면에서 본 버전 }이에요";

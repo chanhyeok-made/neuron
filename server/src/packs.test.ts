@@ -19,7 +19,7 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
   const me = () => ({ org, who: "owner" });
   const rule = (id: string, line: string, body: Record<string, unknown> = {}) => d.putItem({ org }, { id: `rule:${id}`, kind: "rule", line, body });
   const make = async (line: string, ...items: string[]) => { const r = await d.makePack(me(), { line, items }); if (!r.ok) throw new Error(r.reason); return r.id; };
-  type Move = { do: "on" | "off"; packs: string[] } | { do: "take"; take: "auto" | "check" } | { do: "update" | "skip" | "back"; seen: Record<string, number> };
+  type Move = { do: "on" | "off"; packs: string[] } | { do: "on"; packs: string[]; read: "always" | "find" } | { do: "take"; take: "auto" | "check" } | { do: "update" | "skip" | "back"; seen: Record<string, number> };
   const move = async (v: Move, agent = A) => { const r = await d.moveAgent(me(), agent, "seen" in v ? v : { ...v, base: (await d.agentPacks(me(), agent)).rev }); if (!r.ok) throw new Error(r.reason); return r.now; };
   const at = async (id: string, agent = A) => { const u = (await d.agentPacks(me(), agent)).packs.find((p) => p.id === id); return u && [u.used, u.latest, u.waiting, u.skipped, u.back]; };
   const inOrg = <T>(q: string, args: unknown[] = []) => app.tx(async (s) => { await s.query("select set_config('neuron.org', $1, true)", [org]); return s.query<T>(q, args); });
@@ -143,6 +143,29 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect(await at(id)).toEqual([6, 6, false, false, 4]);
     await move({ do: "off", packs: [id] });
     expect(await at(id)).toBeUndefined();
+  });
+
+  it("읽는 법: 고르지 않고 켜면 늘 읽기, 이미 켠 묶음은 쓰는 버전을 두고 읽는 법만 바뀌고, 다시 켜면 처음 값이다", async () => {
+    await rule("r.a", "1");
+    const id = await make("읽는 법", "rule:r.a");
+    const read = async () => (await d.agentPacks(me(), A)).packs.find((p) => p.id === id)?.read;
+    await move({ do: "take", take: "check" });
+    await move({ do: "on", packs: [id] });
+    expect(await read()).toBe("always");
+    await rule("r.a", "2");
+    await move({ do: "on", packs: [id], read: "find" });
+    expect([await read(), await at(id)]).toEqual(["find", [1, 2, true, false, null]]);
+    // 읽는 법 없이 다시 켜거나 같은 것을 고르면 아무 줄도 남기지 않는다
+    const { rev } = await d.agentPacks(me(), A);
+    await move({ do: "on", packs: [id] });
+    await move({ do: "on", packs: [id], read: "find" });
+    expect((await d.agentPacks(me(), A)).rev).toBe(rev);
+    expect((await d.agentsPacks(me())).agents.find((a) => a.agent === A)?.packs.find((p) => p.id === id)?.read).toBe("find");
+    await move({ do: "off", packs: [id] });
+    await move({ do: "on", packs: [id] });
+    expect(await read()).toBe("always");
+    await move({ do: "off", packs: [id] });
+    await move({ do: "take", take: "auto" });
   });
 
   it("여러 묶음 업데이트는 하나라도 본 버전이 다르면 아무것도 올리지 않는다", async () => {

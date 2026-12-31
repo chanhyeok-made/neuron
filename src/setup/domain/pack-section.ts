@@ -1,6 +1,6 @@
 /**
  * 이 에이전트가 켠 묶음(조직 안 묶음, docs/packs.md)을 지시 글 절 하나로 그린다(순수). 묶음마다 쓰는 버전의 글이다.
- * 작은 묶음부터 PACKS_FULL_MAX자까지 전문을 싣고, 넘친 묶음은 통째로 제목과 id만 싣는다(전문은 pack show로): 한 묶음의 글이 중간에 잘려 일부만 규칙이 되지 않게.
+ * 「필요할 때 찾기」(read find)로 고른 묶음은 제목과 id만, 「늘 읽기」는 작은 묶음부터 PACKS_FULL_MAX자까지 전문을 싣고, 넘친 묶음은 통째로 제목과 id만 싣는다(전문은 pack show로): 한 묶음의 글이 중간에 잘려 일부만 규칙이 되지 않게.
  * 다른 절이 이미 전문으로 실은 의도(already)와 앞 묶음이 실은 의도는 다시 싣지 않고 그 수만 적는다.
  * 고르는 것(어느 묶음을, 어느 버전으로)은 서버의 판정이고 여기서는 받은 대로 그리기만 한다
  * @intent principle:meta.lean-context@2 principle:code.server-judges@1 principle:data.fail-loudly@1
@@ -30,7 +30,7 @@ export function packSection(x: { packs: readonly IntentPack[]; already: Readonly
   // 작은 묶음부터 상한까지 전문(크기가 같으면 받은 차례)
   const full = new Set<string>();
   let used = 0;
-  for (const p of x.packs.filter((q) => !q.missed).sort((a, b) => sizeOf(own.get(a.id)!) - sizeOf(own.get(b.id)!))) {
+  for (const p of x.packs.filter((q) => !q.missed && q.read === "always").sort((a, b) => sizeOf(own.get(a.id)!) - sizeOf(own.get(b.id)!))) {
     used += sizeOf(own.get(p.id)!);
     if (used > PACKS_FULL_MAX) break;
     full.add(p.id);
@@ -53,15 +53,15 @@ export function packSection(x: { packs: readonly IntentPack[]; already: Readonly
     else {
       const lines: string[] = [];
       for (const l of items.map(lineOf)) { if (l.length + 1 > room) break; room -= l.length + 1; lines.push(l); }
-      out.push(`글이 길어 제목만 실었어요. 닿는 일을 하기 전에 \`${show} <항목 id>\`로 전문을 읽어요.`);
+      out.push(`${p.read === "find" ? "필요할 때 찾아 읽는 묶음이라" : "글이 길어"} 제목만 실었어요. 닿는 일을 하기 전에 \`${show} <항목 id>\`로 전문을 읽어요.`);
       if (lines.length) out.push(lines.join("\n"));
       if (lines.length < items.length) out.push(`${items.length - lines.length}개 더 있어요: \`${show}\``);
     }
     if (same) out.push(`이 글의 다른 자리에 이미 실린 ${same}개는 다시 싣지 않았어요.`);
     parts.push([head, ...out].join("\n\n"));
-    loads.push({ id: p.id, line: p.line, version: p.version, how: full.has(p.id) ? "full" : "index", items: items.length, same });
+    loads.push({ id: p.id, line: p.line, version: p.version, how: full.has(p.id) ? "full" : p.read === "find" ? "find" : "index", items: items.length, same });
   }
-  const intro = `이 에이전트가 켠 묶음이에요: ${x.packs.map((p) => `${p.line}(버전 ${p.version}, \`${p.id}\`)`).join(", ")}. 여기 실린 원칙·지침은 다른 절의 규칙처럼 지켜요. 무엇을 켜고 어느 버전을 쓸지는 이 에이전트의 주인이 골라요. 글이 끊겨 보이면 \`${SHOW} <묶음 id>\`로 읽어요.`;
+  const intro = `이 에이전트가 켠 묶음이에요: ${x.packs.map((p) => `${p.line}(버전 ${p.version}, \`${p.id}\`)`).join(", ")}. 여기 실린 원칙·지침은 다른 절의 규칙처럼 지켜요. 무엇을 켜고 어떻게 읽고 어느 버전을 쓸지는 이 에이전트의 주인이 골라요. 글이 끊겨 보이면 \`${SHOW} <묶음 id>\`로 읽어요.`;
   return { body: [intro, ...parts].join("\n\n"), loads };
 }
 

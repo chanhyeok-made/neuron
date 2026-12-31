@@ -5,7 +5,7 @@ import type { IntentPack } from "./config";
 import { PACKS_FULL_MAX, PACKS_LIST_MAX, packSection, packView } from "./pack-section";
 
 const item = (id: string, text = "글", sort: "principle" | "guide" | "memory" = "guide") => ({ id, sort, line: `제목 ${id}`, text });
-const pack = (id: string, items: IntentPack["items"], more: Partial<IntentPack> = {}): IntentPack => ({ id, line: `묶음 ${id}`, version: 3, items, ...more });
+const pack = (id: string, items: IntentPack["items"], more: Partial<IntentPack> = {}): IntentPack => ({ id, line: `묶음 ${id}`, read: "always", version: 3, items, ...more });
 const draw = (packs: IntentPack[], already: string[] = []) => packSection({ packs, already: new Set(already) });
 
 describe("packSection", () => {
@@ -22,6 +22,18 @@ describe("packSection", () => {
     expect(r.body).not.toContain("꼬리글");
     expect(r.body).toContain("- 제목 rule:tail `rule:tail`");
     expect(r.body).toContain("neuron.mjs pack show big <항목 id>`");
+  });
+  it("필요할 때 찾기로 고른 묶음은 짧아도 제목만 싣고, 늘 읽기와 겹친 의도는 전문 쪽에 남는다", () => {
+    const r = draw([pack("f", [item("rule:f", "찾을 글"), item("rule:both", "둘 다 든 글")], { read: "find" }), pack("a", [item("rule:both", "둘 다 든 글")])]);
+    expect(r.loads.map((l) => [l.id, l.how, l.items, l.same])).toEqual([["a", "full", 1, 0], ["f", "find", 1, 1]]);
+    expect(r.body).toContain("둘 다 든 글");
+    expect(r.body).not.toContain("찾을 글");
+    expect(r.body).toContain("- 제목 rule:f `rule:f`");
+    expect(r.body).toContain("필요할 때 찾아 읽는 묶음이라 제목만 실었어요");
+  });
+  it("필요할 때 찾기 묶음은 전문 상한을 쓰지 않는다", () => {
+    const r = draw([pack("f", [item("rule:f", "가".repeat(100))], { read: "find" }), pack("a", [item("rule:a", "나".repeat(PACKS_FULL_MAX - 100))])]);
+    expect(r.loads.map((l) => [l.id, l.how])).toEqual([["a", "full"], ["f", "find"]]);
   });
   it("제목 목록도 상한이 있고, 싣지 못한 수와 보는 명령을 적는다", () => {
     const many = Array.from({ length: 400 }, (_, i) => item(`rule:${i}`, "글".repeat(50)));

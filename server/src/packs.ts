@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import { lockItemWrites } from "./item-lock";
 import { itemAccess, NUMBER_BOOK_PREFIX, numberBookOf } from "./memory-access";
-import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, kindsOf, liveOf, makeRefusal, mineWaiting, type MoveRow, movesOf, type Owned, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Refusal, type RefusalCode, refusal, removeRefusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
+import { type AgentMove, type AgentPacks, agentPacks, agentRefusal, askAs, type Changes, changesOf, dropped, editRefusal, kindsOf, liveOf, makeRefusal, mineWaiting, type MoveRow, movesOf, type Owned, type PackCaller, type PackEdit, type PackFind, type PackIn, type PackText, type Read, type Refusal, type RefusalCode, refusal, removeRefusal, type Sort, sortOf, type Take, type VersionRow, waits } from "./pack";
 import type { Role } from "./policy";
 import type { Sql } from "./ports";
 import type { Caller } from "./shapes";
@@ -29,7 +29,7 @@ export type FoundOut = { items: { id: string; sort: Sort; line: string }[]; /** 
 export type PackVersionOut = { id: string; line: string; version: number; at: string; items: (PackText & { sort: Sort })[]; /** 견준 앞 버전(첫 버전이면 null) */ from: number | null; changes: Changes };
 /** 바꿀 수 있나: 못 하면 code·why에 까닭 */
 export type Can = { change: boolean; code: RefusalCode | null; why: string | null };
-export type UsingOut = { id: string; line: string; used: number; latest: number; /** 새 버전이 기다리나 */ waiting: boolean; skipped: boolean; /** 되돌리면 갈 버전(없으면 null) */ back: number | null };
+export type UsingOut = { id: string; line: string; /** 늘 읽기인가 필요할 때 찾기인가 */ read: Read; used: number; latest: number; /** 새 버전이 기다리나 */ waiting: boolean; skipped: boolean; /** 되돌리면 갈 버전(없으면 null) */ back: number | null };
 type AgentHead = { agent: string; /** on·off·take의 base로 돌려줄 값 */ rev: number; take: Take; /** 새 버전이 기다리는 묶음 수 */ waiting: number; can: Can };
 export type AgentLine = AgentHead & { packs: (UsingOut & { /** 기다리는 버전에서 바뀐 수(기다리지 않으면 null) */ counts: Record<keyof Changes, number> | null })[] };
 /** first는 고름을 남긴 적이 없어 agents에 없는 에이전트의 값 */
@@ -109,8 +109,8 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
   };
   /** 에이전트들의 지금(고름을 남긴 적이 있는 에이전트, only면 그 하나) */
   const statesOf = async (s: Sql, org: string, only?: string): Promise<Map<string, AgentPacks>> => {
-    const moves = await s.query<{ agent: string; seq: string | number; move: MoveRow["move"]; pack: string | null; version: number | null; take: Take | null }>(
-      "select agent, seq, move, pack_id as pack, version, take from pack_moves where org_id = $1 and ($2::text is null or agent = $2) order by seq", [org, only ?? null]);
+    const moves = await s.query<{ agent: string; seq: string | number; move: MoveRow["move"]; pack: string | null; version: number | null; take: Take | null; read: Read | null }>(
+      "select agent, seq, move, pack_id as pack, version, take, read from pack_moves where org_id = $1 and ($2::text is null or agent = $2) order by seq", [org, only ?? null]);
     const ids = [...new Set(moves.flatMap((m) => m.pack ?? []))];
     const versions = (ids.length ? await s.query<{ pack: string; version: number; seq: string | number }>("select pack_id as pack, version, seq from pack_versions where org_id = $1 and pack_id = any($2::text[])", [org, ids]) : [])
       .map((v): VersionRow => ({ ...v, seq: Number(v.seq) }));
@@ -120,7 +120,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
   };
   const none = (): AgentPacks => agentPacks([], []);
   const usingOf = (now: AgentPacks, lines: ReadonlyMap<string, string>): UsingOut[] => [...now.packs].map(([id, u]) => ({
-    id, line: lines.get(id) ?? "", used: u.used, latest: u.latest, waiting: waits(u), skipped: u.used !== u.latest && u.skipped === u.latest, back: u.prev,
+    id, line: lines.get(id) ?? "", read: u.read, used: u.used, latest: u.latest, waiting: waits(u), skipped: u.used !== u.latest && u.skipped === u.latest, back: u.prev,
   })).sort((a, b) => a.line.localeCompare(b.line, "ko") || (a.id < b.id ? -1 : 1));
   const linesOf = async (s: Sql, org: string) => new Map((await s.query<{ id: string; line: string }>("select id, line from packs where org_id = $1 and removed_at is null", [org])).map((p) => [p.id, p.line]));
 
@@ -239,7 +239,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       await s.query("update packs set removed_at = clock_timestamp(), removed_by = $3, removed_by_number = $4 where org_id = $1 and id = $2", [c.org, id, c.who ?? null, c.number ?? null]);
       return { ok: true, id };
     }),
-    /** 고름을 남긴 적이 있는 에이전트마다 받는 법과 쓰는·기다리는 버전, 바꿀 수 있나, 기다리는 버전에서 바뀐 수 */
+    /** 고름을 남긴 적이 있는 에이전트마다 받는 법과 묶음의 읽는 법, 쓰는·기다리는 버전, 바꿀 수 있나, 기다리는 버전에서 바뀐 수 */
     agentsPacks: async (c: Caller): Promise<AgentsOut> => {
       const read = await asOrg(c.org, async (s) => {
         const lines = await linesOf(s, c.org), states = [...(await statesOf(s, c.org))].map(([agent, now]) => ({ agent, now, using: usingOf(now, lines) }));
@@ -265,7 +265,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       return asOrg(c.org, (s) => agentOut(s, c, agent, can));
     },
     /**
-     * 에이전트의 묶음 바꾸기: 켜기·끄기·받는 법·업데이트·건너뛰기·되돌리기. 여럿이면 모두 되거나 하나도 안 된다. 답은 바뀐 뒤의 지금
+     * 에이전트의 묶음 바꾸기: 켜기(읽는 법)·끄기·받는 법·업데이트·건너뛰기·되돌리기. 여럿이면 모두 되거나 하나도 안 된다. 답은 바뀐 뒤의 지금
      * @intent principle:data.fail-loudly@1
      */
     moveAgent: async (c: Caller, agent: string, v: AgentMove): Promise<{ ok: true; now: AgentOut } | PackBlocked> => {
@@ -277,7 +277,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
         const bad = refusal(now, v, new Set((await linesOf(s, c.org)).keys()));
         if (bad) return no(bad);
         for (const m of movesOf(now, v))
-          await s.query("insert into pack_moves(org_id, agent, move, pack_id, version, take, by, by_number) values ($1, $2, $3, $4, $5, $6, $7, $8)", [c.org, agent, m.move, m.pack, m.version, m.take, c.who ?? null, c.number ?? null]);
+          await s.query("insert into pack_moves(org_id, agent, move, pack_id, version, take, read, by, by_number) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)", [c.org, agent, m.move, m.pack, m.version, m.take, m.read, c.who ?? null, c.number ?? null]);
         return { ok: true, now: await agentOut(s, c, agent, canFrom(null)) };
       });
     },
