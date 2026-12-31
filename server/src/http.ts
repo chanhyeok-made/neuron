@@ -8,7 +8,7 @@ import type { Fill } from "./fill";
 import { proposalIn } from "./approval";
 import { intentEditIn } from "./intent-edit";
 import { publishIn, receiveIn } from "./bundle";
-import { agentMove, packEdit, packFind, packIn } from "./pack";
+import { agentMove, firstIn, packEdit, packFind, packIn } from "./pack";
 import { type AssertionCheck, looksLikeAssertion } from "./assertion";
 import type { Login } from "./login";
 import type { PoolLoad } from "./ports";
@@ -622,6 +622,12 @@ export function httpServer(d: Door, check?: AssertionCheck, render?: Renderer, l
       }
       const ap = /^\/v1\/agents(?:\/([^/]+))?\/packs$/.exec(url.pathname);
       if (ap) {
+        if (!ap[1] && req.method === "PUT") {
+          const v = firstIn(await json(req));
+          if (typeof v === "string") return send(res, 400, { error: v });
+          const r = await d.setFirst(caller, v);
+          return send(res, blockedCode(r), r);
+        }
         if (!ap[1]) return req.method === "GET" ? send(res, 200, await d.agentsPacks(caller)) : send(res, 405, { error: "없는 동작이에요" });
         if (!NUMBER.test(ap[1])) return send(res, 400, { error: "에이전트 번호(16자리)예요" });
         if (req.method === "GET") return send(res, 200, await d.agentPacks(caller, ap[1]));

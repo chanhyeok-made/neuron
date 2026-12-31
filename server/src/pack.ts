@@ -62,25 +62,35 @@ export function changesOf(from: readonly PackText[], to: readonly PackText[]): C
 /** 버전 하나가 선 일과 고름 하나. seq는 둘이 나눠 쓰는 순서다 */
 export type VersionRow = { pack: string; version: number; seq: number };
 export type MoveRow = { seq: number; move: "on" | "off" | "take" | "update" | "skip" | "back"; pack: string | null; version: number | null; take: Take | null; /** on에만: 고른 읽는 법(고르지 않았으면 null) */ read: Read | null };
+/** 기본 묶음을 고친 일 하나: 그때의 목록 전체 */
+export type FirstRow = { seq: number; packs: readonly string[] };
 /** 켠 묶음 하나의 지금: 읽는 법, 쓰는 버전, 되돌리면 갈 버전, 건너뛴 버전, 마지막 버전 */
 export type Using = { read: Read; used: number; prev: number | null; skipped: number | null; latest: number };
-/** rev는 마지막 고름의 차례(고른 적이 없으면 0): 화면이 읽은 상태가 그대로인지 본다 */
+/** rev는 이 상태를 정한 마지막 일(고름, 고른 적이 없으면 기본 묶음을 고친 일, 그것도 없으면 0)의 차례: 화면이 읽은 상태가 그대로인지 본다 */
 export type AgentPacks = { rev: number; take: Take; packs: Map<string, Using> };
 
 /**
  * 버전과 고름을 순서대로 접어 에이전트의 지금을 낸다. 고름이 맞는지는 쓸 때 본다(refusal).
+ * 처음 고르기 전까지는 기본 묶음(firsts)이 켜지고 꺼지는 대로 따라가고, 고른 뒤에는 기본 묶음이 바뀌어도 그대로다.
  * 자동이면 새 버전이 서는 때 쓰는 버전이 따라가고, 되돌리거나 건너뛴 버전에는 다음 버전이 설 때까지 다시 가지 않는다
  */
-export function agentPacks(versions: readonly VersionRow[], moves: readonly MoveRow[]): AgentPacks {
+export function agentPacks(versions: readonly VersionRow[], moves: readonly MoveRow[], firsts: readonly FirstRow[] = []): AgentPacks {
   const latest = new Map<string, number>(), packs = new Map<string, Using>();
   let take: Take = FIRST_TAKE;
   const go = (u: Using, v: number) => { u.prev = u.used; u.used = v; u.skipped = null; };
-  const steps = [...versions.map((v) => ({ seq: v.seq, v })), ...moves.map((m) => ({ seq: m.seq, m }))].sort((a, b) => a.seq - b.seq);
+  const chose = moves.reduce((n, m) => Math.min(n, m.seq), Infinity), before = firsts.filter((f) => f.seq < chose);
+  const start = (id: string, read: Read) => { const v = latest.get(id)!; packs.set(id, { read, used: v, prev: null, skipped: null, latest: v }); };
+  const steps = [...versions.map((v) => ({ seq: v.seq, v })), ...before.map((f) => ({ seq: f.seq, f })), ...moves.map((m) => ({ seq: m.seq, m }))].sort((a, b) => a.seq - b.seq);
   for (const e of steps) {
     if ("v" in e) {
       latest.set(e.v.pack, e.v.version);
       const u = packs.get(e.v.pack);
       if (u) { u.latest = e.v.version; if (take === "auto") go(u, e.v.version); }
+      continue;
+    }
+    if ("f" in e) {
+      for (const id of packs.keys()) if (!e.f.packs.includes(id)) packs.delete(id);
+      for (const id of e.f.packs) if (!packs.has(id)) start(id, FIRST_READ);
       continue;
     }
     const m = e.m;
@@ -92,8 +102,8 @@ export function agentPacks(versions: readonly VersionRow[], moves: readonly Move
     const id = m.pack!;
     if (m.move === "off") { packs.delete(id); continue; }
     if (m.move === "on") {
-      const v = latest.get(id)!, had = packs.get(id);
-      if (!had) packs.set(id, { read: m.read ?? FIRST_READ, used: v, prev: null, skipped: null, latest: v });
+      const had = packs.get(id);
+      if (!had) start(id, m.read ?? FIRST_READ);
       else if (m.read) had.read = m.read; // 이미 켠 묶음은 읽는 법만 바뀌고 쓰는 버전은 그대로다
       continue;
     }
@@ -102,7 +112,7 @@ export function agentPacks(versions: readonly VersionRow[], moves: readonly Move
     else if (m.move === "skip") u.skipped = m.version;
     else { u.skipped = u.used; u.used = u.prev!; u.prev = null; }
   }
-  return { rev: moves.reduce((n, m) => Math.max(n, m.seq), 0), take, packs };
+  return { rev: [...before, ...moves].reduce((n, m) => Math.max(n, m.seq), 0), take, packs };
 }
 /** 새 버전이 기다리나: 마지막 버전을 쓰지도 건너뛰지도 않았다 */
 export const waits = (u: Using): boolean => u.used !== u.latest && u.skipped !== u.latest;
@@ -111,8 +121,8 @@ export const waits = (u: Using): boolean => u.used !== u.latest && u.skipped !==
 export type AgentMove = { do: "on"; base: number; packs: string[]; read?: Read } | { do: "off"; base: number; packs: string[] } | { do: "take"; base: number; take: Take } | { do: "update" | "skip" | "back"; seen: Record<string, number> };
 /** 막은 까닭: code는 화면이 제 말로 옮길 고정 이름, reason은 사람이 읽는 글. stale이면 다시 읽으면 된다 */
 export type RefusalCode =
-  | "not_owner" | "not_member" | "org_not_linked" | "owner_unknown" | "cannot_make" | "cannot_edit"
-  | "no_pack" | "pack_in_use" | "not_taken" | "agent_changed" | "pack_changed" | "used_changed" | "newer_version" | "already_latest" | "no_back"
+  | "not_owner" | "not_member" | "org_not_linked" | "owner_unknown" | "cannot_make" | "cannot_edit" | "not_org_owner"
+  | "no_pack" | "pack_in_use" | "not_taken" | "agent_changed" | "first_changed" | "pack_changed" | "used_changed" | "newer_version" | "already_latest" | "no_back"
   | "items_missing" | "items_conversation" | "items_kind" | "items_dropped" | "items_no_record";
 export type Refusal = { code: RefusalCode; reason: string; stale?: true };
 /** 이 요청을 지금 받을 수 있나. 여러 묶음이면 모두 되거나 하나도 안 된다. 본 버전이 지금과 다르면 stale(다시 읽으라) */
@@ -164,9 +174,12 @@ export const makeRefusal = (c: PackCaller): Refusal | null =>
 /** 묶음 고치기: 만든 이와 조직 주인·관리자, 조직의 서비스 열쇠 */
 export const editRefusal = (c: PackCaller, by: string | null): Refusal | null =>
   makeRefusal(c) ?? (c.who === null || c.who === by || c.role === "owner" || c.role === "admin" ? null : { code: "cannot_edit", reason: "묶음은 만든 이와 조직 주인·관리자만 고쳐요" });
-/** 묶음 치우기: 고칠 수 있는 이가 하고, 받는 에이전트(taking)가 하나라도 있으면 막는다 */
-export const removeRefusal = (c: PackCaller, by: string | null, taking: number): Refusal | null =>
-  editRefusal(c, by) ?? (taking > 0 ? { code: "pack_in_use", reason: `이 묶음을 받는 에이전트가 ${taking}개 있어요` } : null);
+/** 기본 묶음 고치기: 고른 적 없는 모든 에이전트가 받는 글이 바뀌므로 조직 주인(사람)만 한다 */
+export const firstRefusal = (c: PackCaller): Refusal | null =>
+  !c.scoped && c.person && c.role === "owner" ? null : { code: "not_org_owner", reason: "기본 묶음은 조직 주인만 바꿔요" };
+/** 묶음 치우기: 고칠 수 있는 이가 하고, 기본 묶음(first)이거나 받는 에이전트(taking)가 하나라도 있으면 막는다 */
+export const removeRefusal = (c: PackCaller, by: string | null, taking: number, first: boolean): Refusal | null =>
+  editRefusal(c, by) ?? (first ? { code: "pack_in_use", reason: "새 에이전트가 켠 채 시작하는 기본 묶음이에요" } : taking > 0 ? { code: "pack_in_use", reason: `이 묶음을 받는 에이전트가 ${taking}개 있어요` } : null);
 
 const LINE = /^[^\n\r]{1,100}$/;
 export type PackIn = { line: string; items: string[] };
@@ -189,6 +202,13 @@ export function packEdit(v: unknown): PackEdit | string {
   if (o!.line === undefined && o!.items === undefined) return "바꿀 칸(line·items)을 줘요";
   const line = o!.line === undefined ? undefined : lineIn(o!.line), items = o!.items === undefined ? undefined : idsIn(o!.items);
   return line === null ? NO_LINE : items === null ? NO_ITEMS : { base: o!.base as number, ...(line !== undefined ? { line } : {}), ...(items ? { items } : {}) };
+}
+/** 기본 묶음 고치기: base는 읽은 first.rev, packs는 새 목록 전체(비우면 기본 묶음 없음) */
+export type FirstIn = { base: number; packs: string[] };
+export function firstIn(v: unknown): FirstIn | string {
+  const o = obj(v), packs = Array.isArray(o?.packs) && o.packs.length === 0 ? [] : idsIn(o?.packs);
+  if (!(Number.isSafeInteger(o?.base) && (o!.base as number) >= 0)) return "base는 읽은 first.rev예요";
+  return packs ? { base: o!.base as number, packs } : "packs는 묶음 id 목록이에요(없으면 빈 목록)";
 }
 export function agentMove(v: unknown): AgentMove | string {
   const o = obj(v), base = o?.base;

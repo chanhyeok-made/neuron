@@ -221,7 +221,7 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     await rule("l.a", "2");
     await rule("l.b", "1", { attrs: { 상태: "안 씀" } });
     const t = await d.agentsPacks(me());
-    expect(t.first).toEqual({ rev: 0, take: "auto", packs: [] });
+    expect(t.first).toMatchObject({ rev: 0, take: "auto", packs: [] });
     expect(t.agents.map((a) => [a.agent, a.can.code, a.packs.find((p) => p.id === id)?.counts])).toEqual([
       [A, null, { added: 0, changed: 1, removed: 1 }], [B, "not_owner", { added: 0, changed: 1, removed: 1 }],
     ]);
@@ -266,7 +266,7 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect((await d.packs({ org: `org-other-${engine.name}` })).packs).toEqual([]);
     expect((await d.findItems({ org: `org-other-${engine.name}` }, {})).items).toEqual([]);
     expect(await d.packVersion({ org: `org-other-${engine.name}` }, id, 1)).toBeNull();
-    for (const q of ["update pack_versions set version = 9", "delete from pack_version_items", "delete from pack_moves"]) await expect(inOrg(q)).rejects.toThrow(/permission denied/);
+    for (const q of ["update pack_versions set version = 9", "delete from pack_version_items", "delete from pack_moves", "delete from pack_firsts"]) await expect(inOrg(q)).rejects.toThrow(/permission denied/);
   });
 
   it("HTTP: 만들기 201, 모양이 틀리면 400, 막히면 409, 없으면 403", async () => {
@@ -292,6 +292,8 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect((await call("DELETE", `/v1/packs/${spare}`)).status).toBe(409);
     expect((await call("GET", "/v1/packs/items?q=nothing-here")).body).toEqual({ items: [], next: null });
     expect((await call("GET", "/v1/packs/items?sort=x")).status).toBe(400);
+    expect((await call("PUT", "/v1/agents/packs", { base: 0 })).status).toBe(400);
+    expect((await call("PUT", "/v1/agents/packs", { base: 0, packs: [] })).status).toBe(409);
   });
 
   it("HTTP: ?org=는 이은 Emer 조직 id로도 고르고, 다른 조직이면 막는다", async () => {
@@ -343,5 +345,45 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
       expect((await x.agentPacks(me(), A)).can.change).toBe(true);
       asked = 0;
     }
+  });
+
+  it("기본 묶음: 고른 적 없는 에이전트만 따라가고, 처음 고른 뒤에는 기본 묶음이 바뀌어도 그대로다", async () => {
+    const C = "00000000000000d1", fresh = "00000000000000d2", x = door(app, owns(async () => ({ ok: true, owned: true })));
+    const on = async (agent: string) => (await x.agentPacks(me(), agent)).packs.map((p) => [p.id, p.used]);
+    const set = async (packs: string[]) => { const r = await d.setFirst(me(), { base: (await d.agentsPacks(me())).first.rev, packs }); if (!r.ok) throw new Error(r.reason); return r.first; };
+    await rule("d.a", "1");
+    await rule("d.b", "1");
+    const a = await make("기본 가", "rule:d.a"), b = await make("기본 나", "rule:d.b"), had = (await d.agentPacks(me(), A)).packs.map((p) => p.id);
+    const old = (await x.agentPacks(me(), C)).rev;
+    expect((await set([a])).packs).toEqual([a]);
+    // 이미 고른 에이전트는 그대로, 고른 적 없으면 켜지고 새 버전을 따라간다
+    expect((await d.agentPacks(me(), A)).packs.map((p) => p.id)).toEqual(had);
+    await rule("d.a", "2");
+    expect(await on(C)).toEqual([[a, 2]]);
+    // 기본 묶음이 바뀌기 전에 읽은 화면의 고름은 막는다
+    expect(await x.moveAgent(me(), C, { do: "take", base: old, take: "check" })).toMatchObject({ ok: false, code: "agent_changed", stale: true });
+    // 처음 고르면 그때의 기본 묶음을 쥔 채 갈라진다. 되돌릴 앞 버전도 남는다
+    expect(await x.moveAgent(me(), C, { do: "back", seen: { [a]: 2 } })).toMatchObject({ ok: true });
+    await set([b]);
+    expect([await on(C), await on(fresh)]).toEqual([[[a, 1]], [[b, 1]]]);
+    expect(await x.moveAgent(me(), fresh, { do: "off", base: (await x.agentPacks(me(), fresh)).rev, packs: [b] })).toMatchObject({ ok: true });
+    expect(await on(fresh)).toEqual([]);
+    // 기본 묶음은 받는 에이전트가 없어도 치우지 못한다
+    expect((await d.packs(me())).packs.find((p) => p.id === b)).toMatchObject({ first: true, agents: 0 });
+    expect(await d.removePack(me(), b)).toMatchObject({ ok: false, code: "pack_in_use" });
+    const { rev } = (await d.agentsPacks(me())).first;
+    await set([]);
+    expect(await d.setFirst(me(), { base: rev, packs: [a] })).toMatchObject({ ok: false, code: "first_changed", stale: true });
+    expect(await d.removePack(me(), b)).toEqual({ ok: true, id: b });
+  });
+
+  it("기본 묶음은 조직 주인인 사람만 바꾸고, 없는 묶음은 담지 않는다", async () => {
+    const base = (await d.agentsPacks(me())).first.rev;
+    for (const c of [{ org }, { org, who: "writer" }, { ...me(), kind: "agent" as const }]) {
+      expect(await d.setFirst(c, { base, packs: [] })).toMatchObject({ ok: false, code: "not_org_owner" });
+      expect((await d.agentsPacks(c)).first.can).toMatchObject({ change: false, code: "not_org_owner" });
+    }
+    expect((await d.agentsPacks(me())).first.can).toEqual({ change: true, code: null, why: null });
+    expect(await d.setFirst(me(), { base, packs: ["pack-none"] })).toMatchObject({ ok: false, code: "no_pack" });
   });
 });
