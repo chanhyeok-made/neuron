@@ -5,10 +5,13 @@ import { ENGINES } from "../scenarios/engines";
 import { door } from "./door";
 import { httpServer } from "./http";
 import { migrate } from "./migrate";
+import type { OwnsAgent } from "./packs";
 import type { Sql } from "./ports";
 
 const OWNER = "0123456789abcdef", OTHER = "00000000000000aa";
 const A = "00000000000000a1", B = "00000000000000b1", UNKNOWN = "00000000000000c1";
+/** 하나씩 묻는 자리와 한 번에 묻는 자리가 같은 답을 하게 단다 */
+const owns = (one: OwnsAgent) => ({ ownsAgent: one, ownsAgents: (c: Parameters<OwnsAgent>[0], agents: readonly string[], person: string, linked: string | null) => Promise.all(agents.map((a) => one(c, a, person, linked))) });
 const OWNERS: Record<string, string> = { [A]: OWNER, [B]: OTHER };
 
 describe.each(ENGINES)("묶음($name)", (engine) => {
@@ -27,7 +30,7 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     await migrate(p.owner);
     app = await p.app();
     close = p.close;
-    d = door(app, { ownsAgent: async (_c, agent, person) => (OWNERS[agent] ? { ok: true, owned: OWNERS[agent] === person } : { ok: false, code: "owner_unknown", reason: "주인을 몰라요" }) });
+    d = door(app, owns(async (_c, agent, person) => (OWNERS[agent] ? { ok: true, owned: OWNERS[agent] === person } : { ok: false, code: "owner_unknown", reason: "주인을 몰라요" })));
     const f = await d.foundOrg(OWNER, "묶음 조직");
     if (!f.ok) throw new Error(f.reason);
     org = f.org;
@@ -200,9 +203,9 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect(await waiting()).toEqual({ waiting: true, code: null, why: null });
     expect(await waiting({ org, who: "writer" })).toEqual({ waiting: false, code: null, why: null });
     expect(await waiting(me(), door(app))).toEqual({ waiting: null, code: "owner_unknown", why: "이 에이전트의 주인을 아직 확인할 수 없어요" });
-    expect(await waiting(me(), door(app, { ownsAgent: async () => ({ ok: false, code: "not_member", reason: "구성원이 아님" }) }))).toEqual({ waiting: false, code: null, why: null });
+    expect(await waiting(me(), door(app, owns(async () => ({ ok: false, code: "not_member", reason: "구성원이 아님" }))))).toEqual({ waiting: false, code: null, why: null });
     // 하나를 몰라도 내 것이 기다리면 참이다
-    expect(await waiting(me(), door(app, { ownsAgent: async (_c, a) => (a === A ? { ok: true, owned: true } : { ok: false, code: "owner_unknown", reason: "모름" }) }))).toMatchObject({ waiting: true });
+    expect(await waiting(me(), door(app, owns(async (_c, a) => (a === A ? { ok: true, owned: true } : { ok: false, code: "owner_unknown", reason: "모름" }))))).toMatchObject({ waiting: true });
   });
 
   it("담을 항목 찾기: 담을 수 있는 것만, 말과 종류로 거르고, 끝까지 이어 읽는다", async () => {
@@ -278,5 +281,23 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
       .toEqual([204, "*", "GET, POST, PUT", "authorization, content-type", null]);
     const no = await fetch(`${base}/v1/packs`);
     expect([no.status, no.headers.get("access-control-allow-origin")]).toEqual([401, "*"]);
+  });
+
+  it("표와 알림은 에이전트마다 따로 묻지 않고, 한 번에 묻는 자리가 없거나 던지면 모름으로 선다", async () => {
+    await rule("m.a", "1");
+    const id = await make("여러 에이전트", "rule:m.a");
+    await move({ do: "take", take: "check" });
+    await move({ do: "on", packs: [id] });
+    await rule("m.a", "2");
+    let asked = 0;
+    const one = async () => { asked++; return { ok: true as const, owned: true }; };
+    for (const x of [door(app, { ownsAgent: one }), door(app, { ownsAgent: one, ownsAgents: async () => { throw new Error("끊김"); } })]) {
+      expect((await x.agentsPacks(me())).agents.find((a) => a.agent === A)?.can).toMatchObject({ change: false, code: "owner_unknown" });
+      expect(await x.packsWaiting(me())).toMatchObject({ waiting: null, code: "owner_unknown" });
+      expect(asked).toBe(0);
+      // 하나를 읽으면 그때 묻는다
+      expect((await x.agentPacks(me(), A)).can.change).toBe(true);
+      asked = 0;
+    }
   });
 });

@@ -64,6 +64,11 @@
 
 바꾸기 여섯은 **모두 그 에이전트의 주인(사람)만** 해요. 켜고 끄는 것도 받는 법도 그 에이전트가 받는 글을 바꾸는 일이라서예요. 그래서 `can`은 일마다 가르지 않고 `{ change, code, why }` 하나예요. 주인인지는 부를 때마다 계정 층에 묻고 neuron에 담아 두지 않아요.
 
+- 요청에 실린 **누른 사람의 전화망 확인표**로 물어요(`GET /org/<이은 조직>/members/<에이전트>/owner/<사람>`). 표가 없는 로그인(neuron 웹의 쿠키)은 아직 물을 수 없어 `owner_unknown`이에요.
+- **에이전트 하나를 읽거나 바꿀 때만** 물어요. 목록(`GET /v1/agents/packs`)과 알림(`GET /v1/packs/waiting`)은 에이전트 수만큼 묻게 되어 아직 묻지 않아요: 사람이 읽으면 목록의 `can`과 알림이 `owner_unknown`이에요.
+- 그래서 목록의 `owner_unknown`은 아직 모른다는 뜻이에요. 그 에이전트 하나를 읽으면 그때 물으니, 화면은 목록의 답만으로 단추를 잠가 두지 않아요.
+- 계정 층의 답은 이렇게 옮겨요. 404 `no_member`는 `not_member`예요. 404 `no_org`는 누른 사람이 그 조직의 구성원이 아니라는 뜻이라 `org_not_linked`가 아니라 `owner_unknown`이에요. 401(확인표가 만료됨)·403·5xx·시간 넘김·모르는 모양도 `owner_unknown`이에요.
+
 ## 세션에 싣기
 
 - 세션을 세울 때(`prepare`) 그 세션의 에이전트 번호로 켠 묶음을 읽고, 묶음마다 `used` 버전의 글을 받아 지시 글의 마지막 절 「묶음」에 실어요. 켠 묶음이 없으면 지시 글은 전과 똑같아요.
@@ -95,11 +100,12 @@
 ## 아직 없는 것
 
 - 묶음마다 「늘 읽기」·「필요할 때 찾기」 고르기(지금은 받음·안 받음 둘)
-- 운영에서 주인 확인: 이어질 때까지 에이전트의 묶음 바꾸기는 모두 `owner_unknown`으로 막혀요
+- 목록과 알림의 주인 확인: 계정 층에 여러 에이전트를 한 번에 묻는 길이 있어야 해요
+- 확인표 없는 로그인(neuron 웹의 쿠키)의 주인 확인: 읽는 서비스 번호가 있어야 해요
 - 에이전트가 주인에게 "이 묶음을 받고 싶다"고 청하는 길
 - 새 에이전트에 켜진 채 시작하는 기본 묶음, 태그로 고르기, 읽는 양, 화면 주소 칸
 
 ## 구현
 
-- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`.
+- 길: `server/src/http.ts`, 문: `server/src/packs.ts`(읽고 쓰기), 판정: `server/src/pack.ts`(순수), 주인 확인: `server/src/owner-check.ts`(전화망 어댑터), 표와 저절로 오르는 버전: `server/migrations/023_packs.sql`.
 - 세션에 싣기: `src/setup/use-cases/agent-packs.ts`(받기), `src/setup/domain/pack-section.ts`(그리기, 순수), `src/setup/compose.ts`(마지막 절로 잇기).

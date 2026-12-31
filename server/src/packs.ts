@@ -11,8 +11,11 @@ import type { Role } from "./policy";
 import type { Sql } from "./ports";
 import type { Caller } from "./shapes";
 
-/** 이 사람(번호)이 그 에이전트의 주인인지 그때 묻는 자리(주인은 neuron이 갖지도 담아 두지도 않는다). 달지 않으면 모름이라 바꾸기를 막는다 */
-export type OwnsAgent = (c: Caller, agent: string, person: string) => Promise<Owned>;
+/** 이 사람(번호)이 그 에이전트의 주인인지 그때 묻는 자리(주인은 neuron이 갖지도 담아 두지도 않는다). linked는 이은 Emer 조직 id(잇지 않았으면 null). 달지 않으면 모름이라 바꾸기를 막는다 */
+export type OwnsAgent = (c: Caller, agent: string, person: string, linked: string | null) => Promise<Owned>;
+/** 여러 에이전트의 주인을 한 번에 묻는 자리(답은 넣은 차례대로). 하나씩 묻기를 되풀이해 채우지 않는다: 목록을 읽을 때마다 바깥에 에이전트 수만큼 물음이 간다. 달지 않으면 목록과 알림은 모름이다 */
+export type OwnsAgents = (c: Caller, agents: readonly string[], person: string, linked: string | null) => Promise<readonly Owned[]>;
+const FAILED: Owned = { ok: false, code: "owner_unknown", reason: "이 에이전트의 주인을 지금 확인할 수 없어요" };
 const NO_OWNERS: Owned = { ok: false, code: "owner_unknown", reason: "이 에이전트의 주인을 아직 확인할 수 없어요" };
 
 export type Counts = Record<Sort, number>;
@@ -54,7 +57,7 @@ const unfit = (c: Caller, r: ItemRow): (typeof UNFIT)[number][0] | null =>
     : sortOf(r.kind) === null ? "items_kind" : dropped(r) ? "items_dropped" : r.seq === null ? "items_no_record" : null;
 type TextRow = PackText & { pack: string; version: number; scope: string | null };
 
-export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Promise<T>, roleOf: (s: Sql, org: string, who: string) => Promise<Role | null>, ownsAgent?: OwnsAgent) {
+export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Promise<T>, roleOf: (s: Sql, org: string, who: string) => Promise<Role | null>, ownsAgent?: OwnsAgent, ownsAgents?: OwnsAgents) {
   const callerOf = async (s: Sql, c: Caller): Promise<PackCaller> => {
     const [m] = c.who === undefined ? [] : await s.query<{ kind: string; number: string | null }>(
       "select m.kind, n.number from members m left join member_numbers n on n.org_id = m.org_id and n.who = m.who where m.org_id = $1 and m.who = $2", [c.org, c.who]);
@@ -65,12 +68,23 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     };
   };
   /** 부르는 쪽이 이 에이전트를 바꿀 수 있나. 바깥(전화망)에 묻는 동안 거래도 잠금도 쥐지 않는다 */
-  const ownedBy = async (c: Caller, agent: string, person: string | null): Promise<Owned> =>
-    person === null ? { ok: true, owned: false } : ownsAgent ? ownsAgent(c, agent, person) : NO_OWNERS;
-  const refusedFor = async (c: Caller, agent: string, person: string | null): Promise<Refusal | null> => agentRefusal(await ownedBy(c, agent, person));
+  type Asker = { person: string | null; linked: string | null };
+  const ownedBy = async (c: Caller, agent: string, by: Asker): Promise<Owned> => {
+    if (by.person === null) return { ok: true, owned: false };
+    if (!ownsAgent) return NO_OWNERS;
+    try { return await ownsAgent(c, agent, by.person, by.linked); } catch { return FAILED; }
+  };
+  /** 여러 에이전트의 주인(넣은 차례대로). 못 물어도 목록은 선다 @intent principle:code.contain-failure@1 */
+  const ownedByAll = async (c: Caller, agents: readonly string[], by: Asker): Promise<Owned[]> => {
+    const { person, linked } = by;
+    if (person === null) return agents.map(() => ({ ok: true, owned: false }));
+    if (!ownsAgents) return agents.map(() => NO_OWNERS);
+    const got = await ownsAgents(c, agents, person, linked).catch((): readonly Owned[] => []);
+    return agents.map((_, i) => got[i] ?? FAILED);
+  };
   const canFrom = (r: Refusal | null): Can => ({ change: r === null, code: r?.code ?? null, why: r?.reason ?? null });
-  const personOf = (c: Caller) => asOrg(c.org, async (s) => askAs(await callerOf(s, c)));
   const orgOf = async (s: Sql, org: string): Promise<OrgOut> => ({ id: org, linked: (await s.query<{ linked: string | null }>("select emer_org as linked from orgs where id = $1", [org]))[0]?.linked ?? null });
+  const askerOf = (c: Caller): Promise<Asker> => asOrg(c.org, async (s) => ({ person: askAs(await callerOf(s, c)), linked: (await orgOf(s, c.org)).linked }));
   /**
    * 버전들에 든 글. 볼 수 없는 책으로 옮겨 간 항목은 빼고 준다(지금 자리로 판정한다). light면 몸은 버렸나를 아는 칸만 온다
    */
@@ -225,19 +239,19 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
           agent, rev: now.rev, take: now.take, waiting: using.filter((u) => u.waiting).length, packs: using.map((u) => ({ ...u, counts: u.waiting ? countsOf(u) : null })),
         })) };
       });
-      const person = await personOf(c), agents = await Promise.all(read.agents.map(async (a): Promise<AgentLine> => ({ ...a, can: canFrom(await refusedFor(c, a.agent, person)) })));
+      const owned = await ownedByAll(c, read.agents.map((a) => a.agent), await askerOf(c));
+      const agents = read.agents.map((a, i): AgentLine => ({ ...a, can: canFrom(agentRefusal(owned[i]!)) }));
       const { rev, take, packs: on } = none();
       return { org: read.org, first: { rev, take, packs: [...on.keys()] }, agents: agents.sort((a, b) => (a.agent < b.agent ? -1 : 1)) };
     },
     /** 홈의 알림 한 줄: 보는 사람의 에이전트에 새 버전이 기다리나. 기다리는 에이전트의 주인만 묻는다 */
     packsWaiting: async (c: Caller): Promise<WaitingOut> => {
       const { org, agents } = await asOrg(c.org, async (s) => ({ org: await orgOf(s, c.org), agents: [...(await statesOf(s, c.org))].filter(([, now]) => [...now.packs.values()].some(waits)).map(([agent]) => agent) }));
-      const person = agents.length ? await personOf(c) : null;
-      return { org, ...mineWaiting(await Promise.all(agents.map((a) => ownedBy(c, a, person)))) };
+      return { org, ...mineWaiting(agents.length ? await ownedByAll(c, agents, await askerOf(c)) : []) };
     },
     /** 에이전트 하나의 받는 법·쓰는 버전·기다리는 버전과 거기서 바뀐 것. 고른 적이 없으면 처음 값 */
     agentPacks: async (c: Caller, agent: string): Promise<AgentOut> => {
-      const can = canFrom(await refusedFor(c, agent, await personOf(c)));
+      const can = canFrom(agentRefusal(await ownedBy(c, agent, await askerOf(c))));
       return asOrg(c.org, (s) => agentOut(s, c, agent, can));
     },
     /**
@@ -245,7 +259,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
      * @intent principle:data.fail-loudly@1
      */
     moveAgent: async (c: Caller, agent: string, v: AgentMove): Promise<{ ok: true; now: AgentOut } | PackBlocked> => {
-      const denied = await refusedFor(c, agent, await personOf(c));
+      const denied = agentRefusal(await ownedBy(c, agent, await askerOf(c)));
       if (denied) return no(denied);
       return asOrg(c.org, async (s) => {
         await lockItemWrites(s, c.org);
