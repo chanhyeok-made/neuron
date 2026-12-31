@@ -67,7 +67,7 @@ export type FirstRow = { seq: number; packs: readonly string[] };
 /** 켠 묶음 하나의 지금: 읽는 법, 쓰는 버전, 되돌리면 갈 버전, 건너뛴 버전, 마지막 버전 */
 export type Using = { read: Read; used: number; prev: number | null; skipped: number | null; latest: number };
 /** rev는 이 상태를 정한 마지막 일(고름, 고른 적이 없으면 기본 묶음을 고친 일, 그것도 없으면 0)의 차례: 화면이 읽은 상태가 그대로인지 본다 */
-export type AgentPacks = { rev: number; take: Take; packs: Map<string, Using> };
+export type AgentPacks = { rev: number; /** 고른 적이 없어 기본 묶음을 따르는 중인가 */ follows: boolean; take: Take; packs: Map<string, Using> };
 
 /**
  * 버전과 고름을 순서대로 접어 에이전트의 지금을 낸다. 고름이 맞는지는 쓸 때 본다(refusal).
@@ -112,7 +112,7 @@ export function agentPacks(versions: readonly VersionRow[], moves: readonly Move
     else if (m.move === "skip") u.skipped = m.version;
     else { u.skipped = u.used; u.used = u.prev!; u.prev = null; }
   }
-  return { rev: [...before, ...moves].reduce((n, m) => Math.max(n, m.seq), 0), take, packs };
+  return { rev: [...before, ...moves].reduce((n, m) => Math.max(n, m.seq), 0), follows: moves.length === 0, take, packs };
 }
 /** 새 버전이 기다리나: 마지막 버전을 쓰지도 건너뛰지도 않았다 */
 export const waits = (u: Using): boolean => u.used !== u.latest && u.skipped !== u.latest;
@@ -171,15 +171,15 @@ export const askAs = (c: PackCaller): string | null => (!c.scoped && c.person ? 
 /** 묶음 만들기: 조직의 글을 고칠 수 있는 구성원과 조직의 서비스 열쇠 */
 export const makeRefusal = (c: PackCaller): Refusal | null =>
   !c.scoped && (c.who === null || (c.role !== null && c.role !== "read")) ? null : { code: "cannot_make", reason: "묶음은 조직의 글을 고칠 수 있는 구성원만 만들어요" };
-/** 묶음 고치기: 만든 이와 조직 주인·관리자, 조직의 서비스 열쇠 */
-export const editRefusal = (c: PackCaller, by: string | null): Refusal | null =>
-  makeRefusal(c) ?? (c.who === null || c.who === by || c.role === "owner" || c.role === "admin" ? null : { code: "cannot_edit", reason: "묶음은 만든 이와 조직 주인·관리자만 고쳐요" });
+/** 묶음 고치기: 만든 이와 조직 주인·관리자, 조직의 서비스 열쇠. 기본 묶음에 든 것(first)은 고르지 않은 모든 에이전트에게 가므로 조직 주인만 */
+export const editRefusal = (c: PackCaller, by: string | null, first: boolean): Refusal | null =>
+  makeRefusal(c) ?? (first ? firstRefusal(c) : c.who === null || c.who === by || c.role === "owner" || c.role === "admin" ? null : { code: "cannot_edit", reason: "묶음은 만든 이와 조직 주인·관리자만 고쳐요" });
 /** 기본 묶음 고치기: 고른 적 없는 모든 에이전트가 받는 글이 바뀌므로 조직 주인(사람)만 한다 */
 export const firstRefusal = (c: PackCaller): Refusal | null =>
   !c.scoped && c.person && c.role === "owner" ? null : { code: "not_org_owner", reason: "기본 묶음은 조직 주인만 바꿔요" };
 /** 묶음 치우기: 고칠 수 있는 이가 하고, 기본 묶음(first)이거나 받는 에이전트(taking)가 하나라도 있으면 막는다 */
 export const removeRefusal = (c: PackCaller, by: string | null, taking: number, first: boolean): Refusal | null =>
-  editRefusal(c, by) ?? (first ? { code: "pack_in_use", reason: "새 에이전트가 켠 채 시작하는 기본 묶음이에요" } : taking > 0 ? { code: "pack_in_use", reason: `이 묶음을 받는 에이전트가 ${taking}개 있어요` } : null);
+  editRefusal(c, by, false) ?? (first ? { code: "pack_in_use", reason: "새 에이전트가 켠 채 시작하는 기본 묶음이에요" } : taking > 0 ? { code: "pack_in_use", reason: `이 묶음을 받는 에이전트가 ${taking}개 있어요` } : null);
 
 const LINE = /^[^\n\r]{1,100}$/;
 export type PackIn = { line: string; items: string[] };

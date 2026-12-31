@@ -362,19 +362,36 @@ describe.each(ENGINES)("묶음($name)", (engine) => {
     expect(await on(C)).toEqual([[a, 2]]);
     // 기본 묶음이 바뀌기 전에 읽은 화면의 고름은 막는다
     expect(await x.moveAgent(me(), C, { do: "take", base: old, take: "check" })).toMatchObject({ ok: false, code: "agent_changed", stale: true });
+    expect([(await x.agentPacks(me(), C)).follows, (await x.agentPacks(me(), A)).follows]).toEqual([true, false]);
     // 처음 고르면 그때의 기본 묶음을 쥔 채 갈라진다. 되돌릴 앞 버전도 남는다
     expect(await x.moveAgent(me(), C, { do: "back", seen: { [a]: 2 } })).toMatchObject({ ok: true });
     await set([b]);
     expect([await on(C), await on(fresh)]).toEqual([[[a, 1]], [[b, 1]]]);
     expect(await x.moveAgent(me(), fresh, { do: "off", base: (await x.agentPacks(me(), fresh)).rev, packs: [b] })).toMatchObject({ ok: true });
-    expect(await on(fresh)).toEqual([]);
+    expect([await on(fresh), (await x.agentPacks(me(), fresh)).follows]).toEqual([[], false]);
     // 기본 묶음은 받는 에이전트가 없어도 치우지 못한다
     expect((await d.packs(me())).packs.find((p) => p.id === b)).toMatchObject({ first: true, agents: 0 });
     expect(await d.removePack(me(), b)).toMatchObject({ ok: false, code: "pack_in_use" });
     const { rev } = (await d.agentsPacks(me())).first;
+    // 차례만 다른 같은 목록은 바꿈이 아니다(열어 둔 화면의 고름을 헛되이 막지 않는다)
+    expect((await set([a, b])).rev).toBe((await set([b, a])).rev);
     await set([]);
     expect(await d.setFirst(me(), { base: rev, packs: [a] })).toMatchObject({ ok: false, code: "first_changed", stale: true });
     expect(await d.removePack(me(), b)).toEqual({ ok: true, id: b });
+  });
+
+  it("기본 묶음에 든 묶음은 만든 이나 관리자도 고치지 못하고, 빼면 다시 고친다", async () => {
+    await rule("d.c", "1");
+    const w = { org, who: "writer" }, made = await d.makePack(w, { line: "만든 이", items: ["rule:d.c"] });
+    if (!made.ok) throw new Error(made.reason);
+    const set = async (packs: string[]) => d.setFirst(me(), { base: (await d.agentsPacks(me())).first.rev, packs });
+    const canEdit = async (c: Parameters<typeof d.packs>[0]) => (await d.packs(c)).packs.find((p) => p.id === made.id)!.canEdit;
+    expect(await set([made.id])).toMatchObject({ ok: true });
+    expect([await canEdit(w), await canEdit(me())]).toEqual([false, true]);
+    expect(await d.editPack(w, made.id, { base: 1, line: "몰래" })).toMatchObject({ ok: false, code: "not_org_owner" });
+    expect(await d.editPack(me(), made.id, { base: 1, line: "주인이" })).toMatchObject({ ok: true });
+    await set([]);
+    expect(await d.editPack(w, made.id, { base: 1, line: "만든 이" })).toMatchObject({ ok: true });
   });
 
   it("기본 묶음은 조직 주인인 사람만 바꾸고, 없는 묶음은 담지 않는다", async () => {

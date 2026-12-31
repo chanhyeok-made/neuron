@@ -36,7 +36,7 @@ export type AgentLine = AgentHead & { packs: (UsingOut & { /** 기다리는 버�
 export type FirstOut = { rev: number; take: Take; packs: string[]; can: Can };
 /** first는 고름을 남긴 적이 없어 agents에 없는 에이전트의 값 */
 export type AgentsOut = { org: OrgOut; first: FirstOut; agents: AgentLine[] };
-export type AgentOut = AgentHead & { packs: (UsingOut & { /** 기다리는 버전에서 바뀐 것(기다리지 않으면 null) */ changes: Changes | null })[] };
+export type AgentOut = AgentHead & { /** 고른 적이 없어 기본 묶음을 따르는 중인가 */ follows: boolean; packs: (UsingOut & { /** 기다리는 버전에서 바뀐 것(기다리지 않으면 null) */ changes: Changes | null })[] };
 /** 보는 사람이 주인인 에이전트 가운데 새 버전이 기다리는 것이 있나. null은 주인인지 몰라 답할 수 없음(까닭은 code·why) */
 export type WaitingOut = { org: OrgOut } & ReturnType<typeof mineWaiting>;
 export type PackBlocked = { ok: false; blocked: true } & Refusal;
@@ -112,6 +112,8 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
   /** 기본 묶음을 고친 일들(차례대로) */
   const firstsOf = async (s: Sql, org: string): Promise<FirstRow[]> =>
     (await s.query<{ seq: string | number; packs: string[] }>("select seq, packs from pack_firsts where org_id = $1 order by seq", [org])).map((f) => ({ packs: f.packs, seq: Number(f.seq) }));
+  /** 지금 기본 묶음에 들었나 */
+  const isFirst = async (s: Sql, org: string, id: string): Promise<boolean> => (await firstsOf(s, org)).at(-1)?.packs.includes(id) ?? false;
   const versionsOf = async (s: Sql, org: string, ids: readonly string[]): Promise<VersionRow[]> =>
     (ids.length ? await s.query<{ pack: string; version: number; seq: string | number }>("select pack_id as pack, version, seq from pack_versions where org_id = $1 and pack_id = any($2::text[])", [org, ids]) : []).map((v) => ({ ...v, seq: Number(v.seq) }));
   /** 고른 적이 없는 에이전트의 지금 */
@@ -143,7 +145,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     return rows.map((r) => {
       const items = liveOf(texts(r.id, r.version)), counts: Counts = { principle: 0, guide: 0, memory: 0 };
       for (const t of items) { const k = sortOf(t.kind); if (k) counts[k]++; }
-      return { id: r.id, line: r.line, by: r.by, byNumber: r.byNumber, version: r.version, updatedAt: iso(r.at), counts, agents: using.filter((u) => u.packs.has(r.id)).length, first: first.includes(r.id), canEdit: editRefusal(who, r.by) === null, items };
+      return { id: r.id, line: r.line, by: r.by, byNumber: r.byNumber, version: r.version, updatedAt: iso(r.at), counts, agents: using.filter((u) => u.packs.has(r.id)).length, first: first.includes(r.id), canEdit: editRefusal(who, r.by, first.includes(r.id)) === null, items };
     });
   };
   /** 담을 항목마다 마지막 글을 남긴 줄. 담을 수 없는 것이 하나라도 있으면 까닭 */
@@ -166,7 +168,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
     const now = await stateOf(s, c.org, agent);
     const using = usingOf(now, await linesOf(s, c.org)), wait = using.filter((u) => u.waiting);
     const texts = await textsOf(s, c, wait.flatMap((u) => [{ pack: u.id, version: u.used }, { pack: u.id, version: u.latest }]));
-    return { agent, rev: now.rev, take: now.take, waiting: wait.length, can, packs: using.map((u) => ({ ...u, changes: u.waiting ? changesOf(texts(u.id, u.used), texts(u.id, u.latest)) : null })) };
+    return { agent, rev: now.rev, follows: now.follows, take: now.take, waiting: wait.length, can, packs: using.map((u) => ({ ...u, changes: u.waiting ? changesOf(texts(u.id, u.used), texts(u.id, u.latest)) : null })) };
   };
 
   return {
@@ -226,7 +228,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       const [p] = await s.query<{ by: string | null; version: number }>(
         "select p.by, (select max(v.version) from pack_versions v where v.org_id = p.org_id and v.pack_id = p.id) as version from packs p where p.org_id = $1 and p.id = $2 and p.removed_at is null", [c.org, id]);
       if (!p) return no({ code: "no_pack", reason: `없는 묶음이에요: ${id}` });
-      const denied = editRefusal(await callerOf(s, c), p.by);
+      const denied = editRefusal(await callerOf(s, c), p.by, await isFirst(s, c.org, id));
       if (denied) return no(denied);
       if (v.base !== p.version) return no({ code: "pack_changed", reason: "그새 묶음이 바뀌었어요", stale: true });
       let version = p.version;
@@ -244,7 +246,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       await lockItemWrites(s, c.org);
       const [p] = await s.query<{ by: string | null }>("select by from packs where org_id = $1 and id = $2 and removed_at is null", [c.org, id]);
       if (!p) return no({ code: "no_pack", reason: `없는 묶음이에요: ${id}` });
-      const denied = removeRefusal(await callerOf(s, c), p.by, [...(await statesOf(s, c.org)).values()].filter((u) => u.packs.has(id)).length, ((await firstsOf(s, c.org)).at(-1)?.packs ?? []).includes(id));
+      const denied = removeRefusal(await callerOf(s, c), p.by, [...(await statesOf(s, c.org)).values()].filter((u) => u.packs.has(id)).length, await isFirst(s, c.org, id));
       if (denied) return no(denied);
       await s.query("update packs set removed_at = clock_timestamp(), removed_by = $3, removed_by_number = $4 where org_id = $1 and id = $2", [c.org, id, c.who ?? null, c.number ?? null]);
       return { ok: true, id };
@@ -271,7 +273,7 @@ export function packs(asOrg: <T>(org: string, fn: (s: Sql) => Promise<T>) => Pro
       const now = await firstOut(s, c), known = await linesOf(s, c.org), missing = v.packs.find((p) => !known.has(p));
       if (v.base !== now.rev) return no({ code: "first_changed", reason: "그새 기본 묶음이 바뀌었어요", stale: true });
       if (missing !== undefined) return no({ code: "no_pack", reason: `없는 묶음이에요: ${missing}` });
-      if (v.packs.join("\n") === now.packs.join("\n")) return { ok: true, first: now };
+      if ([...new Set(v.packs)].sort().join("\n") === now.packs.join("\n")) return { ok: true, first: now };
       await s.query("insert into pack_firsts(org_id, packs, by, by_number) values ($1, $2, $3, $4)", [c.org, v.packs, c.who ?? null, c.number ?? null]);
       return { ok: true, first: await firstOut(s, c) };
     }),
