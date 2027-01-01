@@ -75,14 +75,14 @@ import { DEFAULT_CONTEXT_BUDGET } from "./setup/domain/context";
 import type { Need } from "./setup/domain/module";
 import { checkIntents, intentGraph, intentImpact, intentShow, INTENT_PROBLEM_RULE, intentRuleOf, lintDoc, revsOf } from "./setup/use-cases/intent";
 import { adoptLoose, BARE_INTENT, bareDeclaration, trackedCodeRoots, changeNames, skillNamesProblem, fillParts, ownedBy, withProjectId, withSourceProject } from "./setup/use-cases/project";
-import { learnAdd, learnDrop, learnFind, learnMissed, missedWhy, openLearnShelf, vocabAt, wordAdd, WORD_WAY } from "./setup/use-cases/learn";
+import { learnAdd, learnDrop, learnFind, learnMissed, missedWhy, openLearnShelf, vocabAt, wordAdd } from "./setup/use-cases/learn";
 import { MISSED_WHY } from "./contracts/vocab";
-import { conditionChecked, unknownTagsSay, vocabText } from "./setup/domain/vocab";
+import { conditionChecked, unknownTagsSay, vocabText, WORD_WAY } from "./setup/domain/vocab";
 import { MEMORY_SHOW, raiseMemory, tagMemory } from "./setup/use-cases/own-memory";
 import { askReceives, bundleList, grantReceives } from "./setup/use-cases/receive-ask";
 import { PACK_COMMANDS, withPacks } from "./setup/use-cases/agent-packs";
 import { packView } from "./setup/domain/pack-section";
-import { changeReceives, newShelf, shelfAsked, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
+import { changeReceives, newShelf, shelfAsked, shelfShown, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./setup/use-cases/shelves";
 import { bundlesText, excludesText, receivesText } from "./setup/domain/receives";
 import { RECEIVE_DEPTHS } from "./contracts/project";
 import { DOC_ACCESS, PLACE_ACCESS, PROJECT_LIST_FIELDS, type DocGrant, type ProjectNamesField, type ProjectRecord } from "./contracts/project";
@@ -1685,13 +1685,15 @@ if (cmd === "render" && words[1] === "sync") {
     process.exit(0);
   }
   if (sub === "remember" || sub === "show") {
-    const line = words[3];
+    let line = words[3];
     if (!arg || (sub === "remember" && !line)) fail([sub === "show" ? `쓰는 법: ${NEURON_CLI} shelf show <선반> [<행 id 앞자리> | --when "<태그>, …"]` : `쓰는 법: ${NEURON_CLI} shelf remember <선반> "<한 줄>" [--when "<적용 조건>, …"] [--open "<열 때: 증상과 짓는 일>"]`]);
     const all = await store!.all!({ fresh: true });
     if (!all.ok) fail([all.error]);
-    const sh = shelfAsked((all as Extract<typeof all, { ok: true }>).projects, arg!);
+    const projects = (all as Extract<typeof all, { ok: true }>).projects;
+    const sh: ReturnType<typeof shelfShown> = sub === "show" ? shelfShown(projects, arg!, line) : shelfAsked(projects, arg!);
     if (!sh.ok) fail([sh.error]);
     const shelf = (sh as Extract<typeof sh, { ok: true }>).shelf;
+    if (sh.ok && sh.row) line = sh.row;
     const at = sourceStoreFor(src, shelf.home, process.env);
     const parts = at ? await at.parts() : { ok: false as const, error: "원천 키가 없어요" };
     if (!parts.ok) fail([`선반 ${shelf.name}을 읽지 못했어요: ${(parts as { error: string }).error}`, NO_FALLBACK]);

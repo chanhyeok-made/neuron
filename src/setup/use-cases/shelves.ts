@@ -5,7 +5,7 @@
  * 설계 문서 3700bfd1(2026-11-22)
  * @intent principle:data.fail-loudly@1 principle:code.ports-adapters@1 principle:meta.layers@4
  */
-import { expandedTags, tagsChecked, unknownTagsSay, type Vocab } from "../domain/vocab";
+import { expandedTags, tagsChecked, unknownTagsSay, WORD_WAY, WORDS_SEE, type Vocab } from "../domain/vocab";
 import { liveMemory, memoryDate, MEMORY_FIELDS, MEMORY_STATES, REMEMBER_MAX, type MemoryRow } from "../../contracts/memory";
 import type { Bundle, BundleUse, ProjectRecord, ProjectStore, Receive, RuleExclude } from "../../contracts/project";
 import type { Result } from "../../contracts/source";
@@ -68,6 +68,20 @@ export function shelfAsked(all: readonly ProjectRecord[], ask: string): { ok: tr
   if (!s) return { ok: false, error: `프로젝트 목록에 선반 "${ask}"가 없어요(\`${NEURON_CLI} shelf\`로 선반 목록을 봐요)` };
   if (s.kind !== "shelf") return { ok: false, error: `${s.name}(${s.id})는 선반이 아니라 프로젝트예요: 선반만 줘요` };
   return { ok: true, shelf: s };
+}
+
+/**
+ * 보기(shelf show)가 가리킨 선반과 행: 선반 이름 없이 행 id 앞자리만 주면, 선반이 하나일 때는 그 선반의 행으로 읽는다(learn이 선반을 고르는 법과 같다).
+ * 여럿이면 짐작하지 않고 선반을 넣는 꼴을 알린다
+ */
+export function shelfShown(all: readonly ProjectRecord[], ask: string, row: string | undefined): { ok: true; shelf: ProjectRecord; row?: string } | { ok: false; error: string } {
+  if (!row && /^[0-9a-f][0-9a-f-]{5,}$/i.test(ask) && !projectAsked(all, ask)) {
+    const shelves = all.filter((p) => p.kind === "shelf");
+    if (shelves.length === 1) return { ok: true, shelf: shelves[0]!, row: ask };
+    if (shelves.length) return { ok: false, error: `행 id 앞에 선반을 줘요: \`${NEURON_CLI} shelf show <선반> ${ask}\` (선반: ${shelves.map((s) => s.name).join(", ")})` };
+  }
+  const s = shelfAsked(all, ask);
+  return s.ok ? { ...s, ...(row ? { row } : {}) } : s;
 }
 
 export type NewShelfPorts = {
@@ -170,7 +184,7 @@ export async function shelfRemember(store: SourceStore, memory: string, line: st
   let when = whenText ? conditionsOf(whenText) : [];
   if (when.length && vocab) {
     const c = tagsChecked(vocab, when);
-    if (!c.ok) return { ok: false, error: unknownTagsSay(c.unknown) };
+    if (!c.ok) return { ok: false, error: `${unknownTagsSay(c.unknown)}. ${WORD_WAY}` };
     when = c.tags;
   }
   const opens = opensText?.trim() ?? "";
@@ -197,7 +211,7 @@ export function shelfMemoryView(rows: readonly MemoryRow[], read: string, prefix
     if (only) {
       const { vocab } = only;
       const want = vocab ? tagsChecked(vocab, conditionsOf(only.tags)) : { ok: true as const, tags: conditionsOf(only.tags) };
-      if (!want.ok) return { ok: false, error: unknownTagsSay(want.unknown) };
+      if (!want.ok) return { ok: false, error: `${unknownTagsSay(want.unknown)}. ${WORDS_SEE}` };
       if (!want.tags.length) return { ok: false, error: "--when에 태그가 비었어요" };
       live = live.filter((r) => {
         const w = r.values[MEMORY_FIELDS.when];

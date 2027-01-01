@@ -12,6 +12,7 @@ describe("분류 표", () => {
     expect(problems).toEqual([]);
     expect(tagsChecked(vocab, ["IOS", "느림", "성능"])).toEqual({ ok: true, tags: ["ios", "성능"] });
     expect(tagsChecked(vocab, ["ios", "렌더"])).toEqual({ ok: false, unknown: [{ tag: "렌더", near: "렌더링" }] });
+    expect(tagsChecked(vocab, ["결제"])).toEqual({ ok: false, unknown: [{ tag: "결제" }] });
   });
   it("펼치기는 위 낱말 한 층을 더하고, 표에 없는 옛 태그는 그대로 둔다", () => {
     const { vocab } = vocabOf(rows);
@@ -39,7 +40,7 @@ describe("규칙의 적용 조건 판정", () => {
     expect(conditionChecked(v, "서버, 우리 조건", new Set(["우리 조건"]))).toEqual({ ok: true, text: "서버, 우리 조건" });
   });
   it("표에도 선언에도 없으면 막는다", () => {
-    expect(conditionChecked(v, "서버, 서바")).toMatchObject({ ok: false, unknown: [{ tag: "서바" }] });
+    expect(conditionChecked(v, "서버, 서바")).toEqual({ ok: false, unknown: [{ tag: "서바", near: "서버" }] });
     expect(conditionChecked(v, "몰라(설명)")).toMatchObject({ ok: false });
   });
 });

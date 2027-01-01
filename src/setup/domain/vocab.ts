@@ -6,6 +6,7 @@
  * @intent principle:code.same-check@1 principle:data.fail-loudly@1 principle:data.fixed-ids@1
  */
 import { VOCAB_AXES, VOCAB_FIELDS } from "../../contracts/vocab";
+import { NEURON_CLI } from "../../contracts/cli-name";
 import { conditionsOf } from "../../intent/format";
 
 export type Word = { id: string; name: string; axis?: string; parent?: string; means?: string; same: readonly string[] };
@@ -61,12 +62,13 @@ function distance(a: string, b: string): number {
   }
   return d[b.length]!;
 }
-/** 표에서 가장 가까운 낱말(이름 또는 같은 말과 견준다). 표가 비면 없다 */
+/** 표에서 가장 가까운 낱말(이름 또는 같은 말과 견준다). 한쪽이 다른 쪽을 품거나 다른 글자가 절반까지일 때만 가깝다고 하고, 아니면 없다(상관없는 낱말을 권하지 않는다) */
 export function nearestWord(v: Vocab, tag: string): Word | undefined {
   const k = key(tag);
   let best: { w: Word; d: number } | undefined;
   for (const [s, w] of v.byKey) {
     const d = s.includes(k) || k.includes(s) ? 0.5 : distance(k, s);
+    if (d * 2 > Math.max(k.length, s.length)) continue;
     if (!best || d < best.d) best = { w, d };
   }
   return best?.w;
@@ -74,7 +76,7 @@ export function nearestWord(v: Vocab, tag: string): Word | undefined {
 
 /**
  * 적는 태그 판정(learn add): 모두 표에 있으면 표의 이름으로 바로잡아(같은 말 → 이름, 겹친 것은 하나로) 돌려준다.
- * 하나라도 없으면 짐작해 바꾸지 않고, 없는 태그마다 가장 가까운 낱말을 붙여 실패한다
+ * 하나라도 없으면 짐작해 바꾸지 않고, 없는 태그마다 가까운 낱말이 있으면 붙여 실패한다
  */
 export function tagsChecked(v: Vocab, tags: readonly string[]): { ok: true; tags: string[] } | { ok: false; unknown: { tag: string; near?: string }[] } {
   const unknown: { tag: string; near?: string }[] = [];
@@ -90,6 +92,10 @@ export function tagsChecked(v: Vocab, tags: readonly string[]): { ok: true; tags
 
 /** 표에 없는 태그를 알리는 글(더하기·찾기·메모리 태그·적용 조건이 같은 글을 쓴다) */
 export const unknownTagsSay = (unknown: readonly { tag: string; near?: string }[]): string => `분류 표에 없는 태그예요: ${unknown.map((u) => `"${u.tag}"${u.near ? `(가까운 낱말: ${u.near})` : ""}`).join(", ")}`;
+/** 찾는 쪽에 붙이는 다음 걸음: 있는 낱말 보기 */
+export const WORDS_SEE = `있는 낱말은 \`${NEURON_CLI} learn words\`로 봐요`;
+/** 태그가 표에 없을 때 갈 길: 있는 낱말로 바꾸거나 새 낱말을 제안한다(배움·메모리·적용 조건이 같은 글) */
+export const WORD_WAY = `표의 낱말로 바꾸거나(\`${NEURON_CLI} learn words\`), 이 낱말을 쓸 것이 둘 이상이면 \`${NEURON_CLI} propose "분류 표 낱말 <낱말>: <뜻 한 줄>" --link <근거> --notes "<축, 위 낱말, 쓸 배움·규칙>"\`로 제안해요`;
 
 /**
  * 규칙의 적용 조건 글 판정(intent add|edit): 배움의 태그와 같은 표로 본다. 괄호 설명은 뗀 이름이 표에 있으면 되고(글은 그대로 둔다), 괄호가 없으면 같은 말을 표의 이름으로 바로잡는다.

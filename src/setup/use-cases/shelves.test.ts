@@ -7,7 +7,7 @@ import type { Bundle, ProjectRecord, ProjectStore } from "../../contracts/projec
 import type { FoundPart, SourceStore } from "../../contracts/source";
 import type { NeuronConfig } from "../domain/config";
 import { MEMORY_FIELDS, MEMORY_STATES } from "../../contracts/memory";
-import { changeReceives, newShelf, shelfIntent, shelfMemoryView, shelfRemember, withShelves } from "./shelves";
+import { changeReceives, newShelf, shelfIntent, shelfMemoryView, shelfRemember, shelfShown, withShelves } from "./shelves";
 import { VOCAB_FIELDS } from "../../contracts/vocab";
 import { vocabOf } from "../domain/vocab";
 
@@ -126,8 +126,15 @@ describe("선반 메모리의 열 때(shelf remember --open, shelf show)", () =>
     expect(shelfMemoryView(rows, "show", undefined, { tags: "서버" })).toEqual({ ok: true, text: "서버에 맞는 배움이 없어요" });
     const { vocab } = vocabOf([{ id: "w1", title: "화면", values: { [VOCAB_FIELDS.axis]: "영역" } }, { id: "w2", title: "ios", values: { [VOCAB_FIELDS.axis]: "영역", [VOCAB_FIELDS.parent]: ["w1"] } }]);
     expect(shelfMemoryView(rows, "show", undefined, { tags: "화면", vocab })).toMatchObject({ ok: true, text: expect.stringContaining("show aa11bbbb") });
-    expect(shelfMemoryView(rows, "show", undefined, { tags: "없는말", vocab })).toMatchObject({ ok: false, error: expect.stringContaining("없는말") });
+    expect(shelfMemoryView(rows, "show", undefined, { tags: "없는말", vocab })).toMatchObject({ ok: false, error: expect.stringMatching(/"없는말"\. .*learn words/) });
     expect(shelfMemoryView(rows, "show", "aa11", { tags: "ios" })).toMatchObject({ ok: false });
+  });
+  it("선반 이름 없이 행 id만 주면 하나뿐인 선반의 행으로 읽고, 선반이 여럿이면 선반을 넣으라고 알린다", () => {
+    expect(shelfShown([me, shelf], "aa11bbbb", undefined)).toEqual({ ok: true, shelf, row: "aa11bbbb" });
+    expect(shelfShown([me, shelf], "운영 배움", "aa11")).toEqual({ ok: true, shelf, row: "aa11" });
+    expect(shelfShown([me, shelf], S, undefined)).toEqual({ ok: true, shelf });
+    expect(shelfShown([shelf, { ...shelf, id: "S2", name: "둘째" }], "aa11bbbb", undefined)).toMatchObject({ ok: false, error: expect.stringContaining("shelf show <선반> aa11bbbb") });
+    expect(shelfShown([me, shelf], "없는 선반", undefined)).toMatchObject({ ok: false });
   });
   it("앞자리가 여럿에 맞거나 없으면 실패한다", () => {
     expect(shelfMemoryView(rows, "show", "aa")).toEqual({ ok: false, error: "aa로 시작하는 행이 2개예요: 더 길게 줘요" });

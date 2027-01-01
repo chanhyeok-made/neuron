@@ -8,8 +8,8 @@ import { liveMemory, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_KINDS, REMEMBER_MAX, s
 import { NEURON_CLI } from "../../contracts/cli-name";
 import type { Result, Source, SourceStore } from "../../contracts/source";
 import { conditionsOf } from "../../intent/format";
-import { tagsChecked, unknownTagsSay } from "../domain/vocab";
-import { learnAdd, vocabAt, WORD_WAY } from "./learn";
+import { tagsChecked, unknownTagsSay, WORD_WAY } from "../domain/vocab";
+import { learnAdd, vocabAt } from "./learn";
 import { SESSION_FILE } from "../modules/session";
 
 /** 이 프로젝트 메모리의 행 하나를 펼치는 명령(뒤에 행 id) */

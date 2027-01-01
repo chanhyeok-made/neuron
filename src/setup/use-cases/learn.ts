@@ -11,7 +11,7 @@ import { NEURON_CLI } from "../../contracts/cli-name";
 import type { FoundPart, Result, SourceStore } from "../../contracts/source";
 import { conditionsOf } from "../../intent/format";
 import { refLine } from "../domain/shelf";
-import { expandedTags, tagsChecked, unknownTagsSay, vocabOf, type Vocab } from "../domain/vocab";
+import { expandedTags, tagsChecked, unknownTagsSay, vocabOf, WORD_WAY, WORDS_SEE, type Vocab } from "../domain/vocab";
 import type { ProjectRecord, ProjectStore } from "../../contracts/project";
 import { shelfAsked } from "./shelves";
 
@@ -55,8 +55,6 @@ export async function openLearnShelf(p: { projects: Pick<ProjectStore, "all">; s
   return refs.ok ? { ok: true, shelf: sh.shelf, at, refs: { memory: refs.memory, ...(refs.vocab ? { vocab: refs.vocab } : {}) } } : refs;
 }
 
-/** 태그가 표에 없을 때 갈 길: 있는 낱말로 바꾸거나 새 낱말을 제안한다(배움·메모리·적용 조건이 같은 글) */
-export const WORD_WAY = `표의 낱말로 바꾸거나(\`${NEURON_CLI} learn words\`), 이 낱말을 쓸 것이 둘 이상이면 \`${NEURON_CLI} propose "분류 표 낱말 <낱말>: <뜻 한 줄>" --link <근거> --notes "<축, 위 낱말, 쓸 배움·규칙>"\`로 제안해요`;
 
 export type LearnInput = { what: string; opens?: string; tags?: string; basis?: string; guess?: boolean };
 
@@ -96,7 +94,7 @@ export async function learnAdd(store: SourceStore, at: { memory: string; vocab?:
 /** 배움 찾기(learn find, 순수): 쓰는 중인 행 가운데 태그(같은 말·위 낱말 펼침)가 맞는 것, 최근 것부터 ref 줄로. 표에 없는 태그는 짐작하지 않고 실패한다 */
 export function learnFind(rows: readonly MemoryRow[], vocab: Vocab, ask: string, read: string): Result<{ text: string; count: number }> {
   const want = tagsChecked(vocab, conditionsOf(ask));
-  if (!want.ok) return { ok: false, error: `${unknownTagsSay(want.unknown)}. 있는 낱말은 \`${NEURON_CLI} learn words\`로 봐요` };
+  if (!want.ok) return { ok: false, error: `${unknownTagsSay(want.unknown)}. ${WORDS_SEE}` };
   const hit = liveMemory(rows).filter((r) => {
     const w = r.values[MEMORY_FIELDS.when];
     const tags = expandedTags(vocab, typeof w === "string" ? conditionsOf(w) : []);
