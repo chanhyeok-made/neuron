@@ -26,6 +26,9 @@ const escaped = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const DEVICE_HOME_DIR = ".dna";
 /** neuron이 세운 훅 명령의 표시: 모든 훅은 자리 폴더(contracts/place PLACE_DIRS)나 기기 자리의 옛 폴더(DEVICE_HOME_DIR) 아래 스크립트, 아니면 neuron 명령을 부른다 */
 export const MANAGED = new RegExp(`/(?:${[...PLACE_DIRS, DEVICE_HOME_DIR].map(escaped).join("|")})/|^(?:${[...new Set([NEURON_CLI, ...PLACE_MARKERS.map((m) => `node ${m}`)])].map(escaped).join("|")}) |^npx dna `);
+/** 0.768.0이 `<뿌리>/node .neuron/…`으로 잘못 만든 명령: MANAGED가 알아보지 못해 세울 때마다 쌓였다. 이미 선 자리에서 걷으려고 알아본다 */
+const MISMADE = new RegExp(`/node (?:${PLACE_DIRS.map(escaped).join("|")})/`);
+const isManaged = (command: string) => MANAGED.test(command) || MISMADE.test(command);
 /**
  * 저장소 훅 앞에 붙는 건너뛰기: 사용자 설정에 이 저장소 자리로 옮긴 훅(neuron hoist)이 있으면 그쪽이 돌므로 저장소 훅은 건너뛴다.
  * 옮긴 훅은 늘 돈다: 클라우드 프로젝트 스레드처럼 세션이 저장소 자리에서 떠도 저장소 설정을 읽지 않는 세션이 있어, 옮긴 훅이 "저장소 자리면 건너뛴다"를 쓰면 훅이 하나도 돌지 않았다(2026-11-06 한 소비 저장소).
@@ -108,14 +111,17 @@ const matcherOf = (h: Hook, s: HookShape) => (EDIT_EVENTS.includes(h.event) ? s.
 export function settingsHooks(current: Json["hooks"], hooks: readonly Hook[], shape: HookShape, directory?: string): Record<string, HookEntry[]> {
   const out: Record<string, HookEntry[]> = {};
   for (const [event, entries] of Object.entries((current ?? {}) as Record<string, HookEntry[]>)) {
-    const kept = entries.map((e) => ({ ...e, hooks: e.hooks.filter((h) => !MANAGED.test(h.command)) })).filter((e) => e.hooks.length);
+    const kept = entries.map((e) => ({ ...e, hooks: e.hooks.filter((h) => !isManaged(h.command)) })).filter((e) => e.hooks.length);
     if (kept.length) out[event] = kept;
   }
   checkBudgets(ours(hooks, shape));
   for (const h of ours(hooks, shape)) {
     const event = CLAUDE_EVENTS[h.event];
     const matcher = matcherOf(h, shape);
-    const hook = { type: "command" as const, command: command(h, directory), ...(h.async ? { async: true } : {}), timeout: secOf(h) };
+    const cmd = command(h, directory);
+    // 제 것으로 알아보지 못할 명령을 달면 다음에 세울 때 걷지 못하고 쌓인다: 만들 때 멈춘다(principle:data.fail-loudly)
+    if (!MANAGED.test(cmd)) throw new Error(`${h.by}의 ${h.event} 훅(${h.run})은 다음에 세울 때 걷을 수 없어요: run을 자리 폴더(${PLACE_DIRS[0]}/) 아래 파일로 시작해요`);
+    const hook = { type: "command" as const, command: cmd, ...(h.async ? { async: true } : {}), timeout: secOf(h) };
     (out[event] ??= []).push({ ...(matcher ? { matcher } : {}), hooks: [hook] });
   }
   return out;

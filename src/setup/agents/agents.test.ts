@@ -114,6 +114,11 @@ describe("Claude", () => {
     expect(JSON.stringify(once)).toContain("./mine.sh");
     expect(JSON.stringify(once)).not.toContain("old.sh");
   });
+  it("0.768.0이 잘못 만들어 쌓인 훅은 걷고, 걷지 못할 훅은 만들지 않는다", () => {
+    const bad = { matcher: "x", hooks: [{ type: "command", command: 'NEURON_HOOK_BUDGET=10 "$CLAUDE_PROJECT_DIR"/node .neuron/pack/doc-kinds.mjs' }] };
+    expect(settingsHooks({ PostToolUse: [bad, bad] }, [], CLAUDE_HOOKS)).toEqual({});
+    expect(() => settingsHooks({}, [{ by: "m", event: "session-start", run: "node .neuron/m.mjs" }], CLAUDE_HOOKS)).toThrow(/걷을 수 없어요/);
+  });
 });
 
 describe("AGENTS.md", () => {
