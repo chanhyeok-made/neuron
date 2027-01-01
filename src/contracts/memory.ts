@@ -52,7 +52,7 @@ export const MEMORY_SCHEMA: readonly { name: string; type: "date" | "select" | "
 /** 메모리 행 하나(칸 이름 → 값을 읽은 모양) */
 export type MemoryRow = { id: string; title: string; values: Readonly<Record<string, unknown>> };
 
-// 아래 함수는 만든 세션 스크립트에도 글로 옮겨진다(embedFunctions): 바깥 이름은 MEMORY_FIELDS·MEMORY_STATES·MEMORY_CHECKS·MEMORY_KINDS·MEMORY_MAX·MEMORY_FOLD_AT·DREAM_MAX·DREAM_FOLD_MAX·DREAM_WHY와 서로뿐이다(bundleBasis 포함)
+// 아래 함수는 만든 세션 스크립트에도 글로 옮겨진다(embedFunctions): 바깥 이름은 MEMORY_FIELDS·MEMORY_STATES·MEMORY_CHECKS·MEMORY_KINDS·MEMORY_MAX·MEMORY_FOLD_AT·FOLD_DEBT·DREAM_MAX·DREAM_FOLD_MAX·DREAM_WHY와 서로뿐이다(bundleBasis 포함)
 
 /** 행을 더한 때: 원천의 생성시각(ISO 시각), 없으면 날짜. 차례(새로 더함·같은 날 안의 앞뒤)는 이것으로 가른다 */
 export function memoryAddedAt(r: MemoryRow): string {
@@ -174,14 +174,21 @@ export function memoryIndex(intro: string, rows: readonly MemoryRow[]): { text: 
  */
 export const MEMORY_FOLD_AT = 2_400;
 /**
- * 접을 몫(순수): 이 세션이 더한 사실(added: 행 id) 가운데 아직 쓰는 중이고 묶이지 않은 것. 색인이 물금 아래면 없다.
- * 한 세션은 제가 더한 만큼만 진다: 남이 쌓은 빚은 맥락을 모르는 줄이라 묶음 질이 낮아, 꿈꾸기가 받는다(조정 2026-11-15)
+ * 상한을 넘은 색인에서 사실을 더한 세션 하나가 갚는 묵은 사실의 수. 꿈꾸기(몰아서 돌아보기)가 도는 자리는 몇 안 되어, 그것만 믿은 자리에는 빚이 쌓이기만 했다
+ * (한 자리 292줄·52,365자, 전화 대화 cd724c4b2db769ee5e54 차례 1). 더하는 수보다 많이 갚아야 줄어든다
  */
-export function foldDue(intro: string, rows: readonly MemoryRow[], added: readonly string[]): { due: MemoryRow[]; size: number } {
+export const FOLD_DEBT = 10;
+/**
+ * 접을 몫(순수): due는 이 세션이 더한 사실(added: 행 id) 가운데 아직 쓰는 중이고 묶이지 않은 것(색인이 물금 아래면 없다),
+ * debt는 색인이 상한까지 넘었을 때 함께 갚을 남은 사실, 오래된 것부터 FOLD_DEBT개(실리지 않아 아무 세션도 못 보는 줄이 먼저다). 더한 것이 없는 세션은 지지 않는다
+ */
+export function foldDue(intro: string, rows: readonly MemoryRow[], added: readonly string[]): { due: MemoryRow[]; debt: MemoryRow[]; size: number } {
   const size = memoryIndex(intro, rows).size;
-  if (size <= MEMORY_FOLD_AT) return { due: [], size };
+  if (size <= MEMORY_FOLD_AT || !added.length) return { due: [], debt: [], size };
   const folded = foldedIds(rows), mine = new Set(added);
-  return { due: liveMemory(rows).filter((r) => mine.has(r.id) && !isBundle(r) && !folded.has(r.id)), size };
+  const loose = liveMemory(rows).filter((r) => !isBundle(r) && !folded.has(r.id));
+  const debt = size > MEMORY_MAX ? loose.filter((r) => !mine.has(r.id)).sort((a, b) => memoryAddedAt(a).localeCompare(memoryAddedAt(b))).slice(0, FOLD_DEBT) : [];
+  return { due: loose.filter((r) => mine.has(r.id)), debt, size };
 }
 /**
  * 넣을 만한 묶음(순수, 길잡이): 사실과 낱말(두 글자 넘는 띄어쓴 말)이 많이 겹치는 쓰는 중인 묶음부터 n개. 겹치지 않으면 내지 않는다.

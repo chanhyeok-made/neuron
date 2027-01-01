@@ -34,6 +34,8 @@ export const worklogStartHook = (c: NeuronConfig): string | null => { const t = 
 const packFiles = (c: NeuronConfig, t: WorklogTool): readonly string[] => (worklogTasks(c) || signalsOnly(c) ? t.packFiles : [...t.packFiles, ...t.docsPackFiles]);
 /** 작업 기록 묶음의 자리와 파일(걸음 6c 나란히: 도구가 neuron에 낸 훅 항목 가운데 이 묶음의 것을 고른다) */
 export const worklogPackOf = (c: NeuronConfig): { by: "worklog"; dir: string; files: readonly string[] } | null => { const t = toolOf(c); return t ? { by: "worklog", dir: t.packDir, files: packFiles(c, t) } : null; };
+/** 구현이 스스로 다는 훅(WorklogTool.own): 판정 묶음이 아니라 알림이라 judge가 없다 */
+const ownHooksOf = (t: WorklogTool): Hook[] => (t.own?.afterTool ?? []).map((h) => ({ by: "worklog", event: "after-tool" as const, run: `node ${t.packDir}/${h.run}`, tools: h.tools, timeoutSec: 10 }));
 const originOf = (c: NeuronConfig, t: WorklogTool) => c.worklog?.origin ?? t.origin;
 const packUrl = (c: NeuronConfig, t: WorklogTool, f: string) => `${originOf(c, t)}/agent/${f}`;
 
@@ -119,7 +121,7 @@ export const worklogModule: NeuronModule = {
     const hooksJson = pack?.[t.hooksFile] ?? f.files[`${t.packDir}/${t.hooksFile}`] ?? null;
     const parsed = hooksJson === null ? { hooks: [], problems: [`${t.say.pack}의 hooks.json이 받은 것에도 저장소에도 없어 훅을 달지 않아요`] } : packHooks(t, hooksJson, tasks ? undefined : t.tasksOffEnv);
     for (const say of parsed.problems) needs.push({ by: "worklog", who: "agent", say });
-    const hooks = parsed.hooks;
+    const hooks = [...parsed.hooks, ...ownHooksOf(t)];
     if (!tasks) return docsOnly(c, t, needs, edits, hooks, ownDocsLine(c, f, t));
     // 저장소 없는 자리는 작업 캘린더를 고르는 사람 자리가 없다: 작업 문서(프로젝트 DB의 부분)만으로 쓴다
     if (!w.calendar && !c.bare) needs.push({ by: "worklog", who: "human", say: t.say.calendarHowTo });
@@ -180,10 +182,10 @@ function signals(c: NeuronConfig, t: WorklogTool, f: Facts): Contribution {
   const hooksJson = pack?.[t.hooksFile] ?? f.files[`${t.packDir}/${t.hooksFile}`] ?? null;
   const parsed = hooksJson === null ? { hooks: [], problems: [`${t.say.pack}의 hooks.json이 받은 것에도 자리에도 없어 작업 문서 신호를 달지 않아요`] } : packHooks(t, hooksJson, t.tasksOffEnv);
   for (const say of parsed.problems) needs.push({ by: "worklog", who: "agent", say });
-  return { edits, needs, setup: { hooks: parsed.hooks.filter((h) => h.judge === "doc-signals") } };
+  return { edits, needs, setup: { hooks: [...parsed.hooks.filter((h) => h.judge === "doc-signals"), ...ownHooksOf(t)] } };
 }
 
 /** 받은 묶음을 neuron 자리에 까는 고침(세울 때 받는다, 커밋하지 않는다: 정적 0) */
 function packEdits(c: NeuronConfig, t: WorklogTool, pack: Record<string, string> | null, what: string): Contribution["edits"] {
-  return [...(pack ? packFiles(c, t).map((name) => ({ path: `${t.packDir}/${name}`, by: "worklog", what, drift: "warn" as const, executable: name.endsWith(".sh"), at: "session" as const, serves: "guard" as const, next: () => ownOf(t.ownFiles ?? {}, name) ?? pack[name] ?? "" })) : []), ignoreSessionFiles("worklog", [`${t.packDir}/`])];
+  return [...(pack ? packFiles(c, t).map((name) => ({ path: `${t.packDir}/${name}`, by: "worklog", what, drift: "warn" as const, executable: name.endsWith(".sh"), at: "session" as const, serves: "guard" as const, next: () => ownOf(t.ownFiles ?? {}, name) ?? pack[name] ?? "" })) : []), ...Object.entries(t.own?.files ?? {}).map(([name, text]) => ({ path: `${t.packDir}/${name}`, by: "worklog", what: "작업 기록 구현의 훅", drift: "warn" as const, at: "session" as const, serves: "guard" as const, next: () => text })), ignoreSessionFiles("worklog", [`${t.packDir}/`])];
 }

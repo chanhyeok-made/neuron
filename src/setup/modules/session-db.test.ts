@@ -592,8 +592,8 @@ describe("메모리 묶음(만든 세션 스크립트): 사실은 그대로 두�
     expect(members()).toContain(heir.id);
     expect(await start()).not.toContain("묶음 안 사실의 새 판");
   });
-  it("접기(끝 훅 fold): 물금을 넘은 채 이 세션이 묶지 않고 더한 사실이 남으면 한 번만 막고(이어 가는 끝이어도), 두 번째엔 보낸다. 더한 것이 없거나 묶음에 넣어 더한 세션은 막지 않는다", async () => {
-    // 한 세션은 제가 더한 만큼만 지고, 막기는 딱 한 번이다(조정 2026-11-15, 전화 대화 d3cd1214e36d9cdc961c 차례 3)
+  it("접기(끝 훅 fold): 물금을 넘은 채 이 세션이 묶지 않고 더한 사실이 남으면 한 번만 막고(이어 가는 끝이어도), 두 번째엔 보낸다. 더한 것이 없거나 묶음에 넣어 더한 세션은 막지 않는다. 상한까지 넘었으면 제 몫을 접은 세션도 묵은 사실을 갚는다", async () => {
+    // 막기는 딱 한 번이다(조정 2026-11-15, 전화 대화 d3cd1214e36d9cdc961c 차례 3)
     const tmp = mkdtempSync(join(tmpdir(), "dna-fold-"));
     const as = (session: string, ...args: string[]) => runWith({ NEURON_SESSION: session, TMPDIR: tmp }, ...args);
     restore(st, bundled);
@@ -609,16 +609,21 @@ describe("메모리 묶음(만든 세션 스크립트): 사실은 그대로 두�
     expect(out.decision).toBe("block");
     expect(out.reason).toContain("접기 시험으로 더한 사실 하나");
     expect(out.reason).toContain("bundle");
+    // 상한을 넘은 색인: 남이 더한 가장 오래된 사실도 열 개 함께 준다
+    expect(out.reason.match(/가{80}\d/g)).toHaveLength(10);
     // 같은 까닭으로 두 번 막지 않는다
     expect((await as("s1", "fold")).out).toBe("");
     expect((await runInput({ NEURON_SESSION: "s1", TMPDIR: tmp }, JSON.stringify({ session_id: "s1", hook_event_name: "Stop", stop_hook_active: true }), "fold")).out).toBe("");
     expect((await as("s2", "fold")).out).toBe("");
     expect((await as("s3", "remember", "--in", b.id.slice(0, 8), "묶음에 바로 넣은 접기 사실")).code).toBe(0);
     expect((await as("s3", "fold")).out).toBe("");
-    // 접었으면(묶음에 넣었으면) 막지 않는다
+    // 제 몫을 접었어도 색인이 상한을 넘었으면 묵은 사실을 갚게 한 번 막는다
     expect((await as("s4", "remember", "접기 시험으로 더한 사실 둘")).code).toBe(0);
     const two = st.rows.find((x) => x.title === "접기 시험으로 더한 사실 둘")!;
     expect((await run("bundle", b.id.slice(0, 8), "--add", two.id.slice(0, 8))).code).toBe(0);
+    const s4 = (JSON.parse((await as("s4", "fold")).out) as { reason: string }).reason;
+    expect(s4).not.toContain("접기 시험으로 더한 사실 둘");
+    expect(s4.match(/가{80}\d/g)).toHaveLength(10);
     expect((await as("s4", "fold")).out).toBe("");
     rmSync(tmp, { recursive: true, force: true });
   });
@@ -784,6 +789,15 @@ describe("메모리 묶음 판정(순수)", () => {
     const rows = [...small, f("d", "클라우드 키는 환경에 사본"), b("z", "클라우드 환경", ["p0"]), b("y", "스킬 선반", ["p1"]), ...pad];
     expect(memoryIndex("", rows).size).toBeGreaterThan(MEMORY_FOLD_AT);
     expect(foldDue("", rows, ["a", "d", "p0", "gone"]).due.map((r) => r.id)).toEqual(["a", "d"]);
+    // 상한까지 넘었으면 남은 사실을 오래된 것부터 열 개: 묶인 것(p0·p1)·제 몫은 빼고, 더한 것이 없는 세션은 지지 않는다
+    const made = { p7: "2026-10-01T00:00:00Z" } as Record<string, string>;
+    const old = rows.map((r) => ({ ...r, values: { ...r.values, ["생성시각"]: made[r.id] ?? "2026-11-01T00:00:00Z" } }));
+    const debt = foldDue("", old, ["a"]).debt.map((r) => r.id);
+    expect(debt).toHaveLength(10);
+    expect(debt[0]).toBe("p7");
+    expect(debt).not.toContain("a");
+    expect(debt).not.toContain("p0");
+    expect(foldDue("", old, []).debt).toEqual([]);
     expect(foldHints(rows[2]!, rows, 2).map((r) => r.id)).toEqual(["z"]);
     expect(foldHints(f("q", "전혀 다른 것"), rows, 2)).toEqual([]);
   });

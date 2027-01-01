@@ -9,7 +9,7 @@ import { assembly, sources } from "../../assembly";
 import { isSourceRef } from "../../contracts/source";
 import { DECLARATION_FILES, DECLARATION_LABEL } from "../../contracts/declaration";
 import { ignoreSessionFiles } from "../domain/session-files";
-import { bundleBasis, bundleProblems, DREAM_FOLD_MAX, DREAM_MAX, DREAM_WHY, dreamQueue, dreamSize, foldDue, foldedIds, foldHints, isBundle, liveMemory, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_FOLD_AT, MEMORY_KINDS, MEMORY_MAX, MEMORY_SCHEMA, MEMORY_STATES, membersOf, memoryAddedAt, memoryDate, memoryFieldsOf, memoryFreshness, memoryIndex, memoryLine, memoryRowsOf, REMEMBER_MAX, rowTag, sameFact, similarFact } from "../../contracts/memory";
+import { bundleBasis, bundleProblems, DREAM_FOLD_MAX, DREAM_MAX, DREAM_WHY, dreamQueue, dreamSize, FOLD_DEBT, foldDue, foldedIds, foldHints, isBundle, liveMemory, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_FOLD_AT, MEMORY_KINDS, MEMORY_MAX, MEMORY_SCHEMA, MEMORY_STATES, membersOf, memoryAddedAt, memoryDate, memoryFieldsOf, memoryFreshness, memoryIndex, memoryLine, memoryRowsOf, REMEMBER_MAX, rowTag, sameFact, similarFact } from "../../contracts/memory";
 import { type NeuronConfig, MEMORY_MIRRORS, mirrorsMemory } from "../domain/config";
 import type { ExecutionBinding, Facts } from "../domain/facts";
 import type { NeuronModule, Need } from "../domain/module";
@@ -69,7 +69,7 @@ export function memoryNeeds(doc: string, f: Facts): Need[] {
   const out: Need[] = shapeNeeds("session", `메모리 원천(${doc})`, PART_SCHEMAS.memory, d.fields!);
   const idx = memoryIndex(d.body, (d.rows ?? []).map((r) => ({ id: r.id, title: r.title, values: r.values })));
   // 넘침은 빚이다: 사실은 다 쌓여 있고 시작 글에 오래된 줄이 덜 실릴 뿐이라 막지 않고 알린다(꿈꾸기·묶기로 갚는다)
-  if (idx.over) out.push({ by: "session", who: "agent", say: `메모리 빚: 색인이 상한 ${MEMORY_MAX}자를 넘었어요(${idx.size}자). 시작 글에 가장 오래된 줄 ${idx.hidden}개가 실리지 않아요(원천엔 그대로 있어요). 사실을 더한 세션이 끝낼 때 제 몫을 접고, 남은 빚은 꿈꾸기가 받아요. \`node ${SESSION_FILE} list\`로 다 보고, 같은 주제의 사실을 \`${BUNDLE_COMMAND}\`로 묶음 한 줄로 접거나(사실은 그대로), 낡은 줄을 \`node ${SESSION_FILE} remember --replaces <행 id> "<합친 한 줄>"\`로 바꿔요` });
+  if (idx.over) out.push({ by: "session", who: "agent", say: `메모리 빚: 색인이 상한 ${MEMORY_MAX}자를 넘었어요(${idx.size}자). 시작 글에 가장 오래된 줄 ${idx.hidden}개가 실리지 않아요(원천엔 그대로 있어요). 사실을 더한 세션이 끝낼 때 제 몫과 가장 오래된 사실 몇 개를 접어요. \`node ${SESSION_FILE} list\`로 다 보고, 같은 주제의 사실을 \`${BUNDLE_COMMAND}\`로 묶음 한 줄로 접거나(사실은 그대로), 낡은 줄을 \`node ${SESSION_FILE} remember --replaces <행 id> "<합친 한 줄>"\`로 바꿔요` });
   for (const p of bundleProblems((d.rows ?? []).map((r) => ({ id: r.id, title: r.title, values: r.values })))) out.push({ by: "session", who: "agent", say: `메모리 ${p.stale ? "다시 볼 것" : "묶음"}: ${p.say}` });
   return out;
 }
@@ -145,7 +145,7 @@ export function sessionScript(c: NeuronConfig, place?: string, execution?: Execu
 // start(Claude SessionStart 훅): 원천에서 프로젝트 메모리 색인과 지금 판을 받아 넣는다. 못 받으면 까닭 한 줄을 넣고 세션은 막지 않는다
 // remember [--replaces <행 id>] [--distinct] "<한 줄>": 메모리에 사실 한 줄(행 하나)을 더한다. 같은 사실이 있으면 더하지 않고, 닮은 사실이 있으면 묻는다(--distinct면 다른 사실로 더한다)(상한과 상관없이 쌓는다: 넘침은 싣는 때에 자르고 빚으로 알린다)
 // list: 쓰는 중인 색인을 자르지 않고 다 본다 · remember --in <묶음 id> "<한 줄>": 더한 사실을 그 묶음에 넣는다 · bundle "<요약>" <사실 id>…: 사실 여럿을 묶음 한 줄로 접는다(사실은 그대로) · bundle <묶음 id> [--add <id>…] [--remove <id>…] [--title "<요약>"]
-// fold(Claude Stop 훅): 이 세션이 더한 사실이 묶이지 않은 채 색인이 물금(MEMORY_FOLD_AT)을 넘었으면 한 번 막고 제 몫을 접으라고 알린다(두 번째엔 보낸다)
+// fold(Claude Stop 훅): 이 세션이 더한 사실이 묶이지 않은 채 색인이 물금(MEMORY_FOLD_AT)을 넘었으면 한 번 막고 제 몫을(상한까지 넘었으면 오래된 사실 몇 개도) 접으라고 알린다(두 번째엔 보낸다)
 // dream [--max <n>]: 몰아서 돌아보기가 작업 흔적과 대조할 메모리 행 차례(읽기만) · confirm <행 id> "<근거>": 대조해 맞은 사실을 확인함으로 · forget <행 id>…: 끝난 사실을 새 줄 없이 대체됨으로(지우지 않는다)
 // show <행 id>: 사실은 본문, 묶음은 본문과 그 안 사실들 · migrate: 문서인 메모리를 데이터베이스로 옮기고 빠진 칸을 더한다(여러 번 돌려도 같다) · mirror: Claude 자기 메모리에 쓴 사실을 옮긴다
 const { argv, env, exit, stdout, stderr, execPath } = globalThis['process'];
@@ -154,7 +154,7 @@ ${PROXY_RESPAWN}
 const Clock = globalThis['Date'];
 const C = ${JSON.stringify(conf)};
 const MEMORY_FIELDS = ${JSON.stringify(MEMORY_FIELDS)}, MEMORY_STATES = ${JSON.stringify(MEMORY_STATES)}, MEMORY_CHECKS = ${JSON.stringify(MEMORY_CHECKS)}, MEMORY_KINDS = ${JSON.stringify(MEMORY_KINDS)}, MEMORY_SCHEMA = ${JSON.stringify(MEMORY_SCHEMA)};
-const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, REMEMBER_USAGE = ${JSON.stringify(REMEMBER_USAGE)}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
+const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, FOLD_DEBT = ${FOLD_DEBT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, REMEMBER_USAGE = ${JSON.stringify(REMEMBER_USAGE)}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
 ${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, NEURON_READ_MS, NEURON_NAMES })}
 ${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleNeuron, missingNeuron, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
@@ -501,7 +501,7 @@ async function start() {
 }
 const today = () => new Clock().toISOString().slice(0, 10);
 /** 색인이 상한을 넘었을 때의 한 줄(시작 글·remember·list가 같은 말을 쓴다) */
-const overNote = (idx) => "색인이 상한 " + MEMORY_MAX + "자를 넘어(" + idx.size + "자) " + "가장 오래된 줄 " + idx.hidden + "개를 싣지 않았어요(원천엔 그대로 있어요: node ${SESSION_FILE} list로 다 봐요). 메모리 빚이에요: 사실을 더한 세션은 끝낼 때 제 몫을 접고, 남은 빚은 꿈꾸기가 받아요";
+const overNote = (idx) => "색인이 상한 " + MEMORY_MAX + "자를 넘어(" + idx.size + "자) " + "가장 오래된 줄 " + idx.hidden + "개를 싣지 않았어요(원천엔 그대로 있어요: node ${SESSION_FILE} list로 다 봐요). 메모리 빚이에요: 사실을 더한 세션이 끝낼 때 제 몫과 가장 오래된 사실 몇 개를 접어요. 한 번에 갚으려면 list로 보고 같은 주제끼리 bundle로 묶어요";
 /**
  * 이 세션이 더한 사실(접을 몫의 바탕): 기기 임시 폴더의 세션 파일 하나({ added: 행 id[], asked }). 세션 id가 없으면(터미널에서 손으로) 적지 않는다.
  * 원천 행에 세션을 적지 않는다: 누가 더했나는 이 세션의 끝 훅만 쓰는 일시 상태다
@@ -618,7 +618,7 @@ async function remember(args, quiet, session = sessionIdOf(env, HARNESS_TABLE)) 
  * fold(Claude Stop 훅): 이 세션이 묶지 않고 더한 사실이 남았고 색인이 물금을 넘었으면 한 번 막고, 그 사실과 넣을 만한 묶음·명령을 준다.
  * 막기는 세션마다 한 번이다: 막기 전에 막았다고 적고(asked), 적힌 뒤 끝낼 때는 접었든 못 접었든 보낸다. 고리는 이 표시가 막는다: stop_hook_active로 건너뛰지 않는다(남의 훅이 첫 끝을 막은 뒤 더한 사실도 본다)
  * 메모리를 못 읽거나 세션 id가 없으면 짐작하지 않고 보낸다(끝내기를 막는 판정은 갈릴 때만: 갈리지 않는 판정으로 끝내기를 막은 꼴을 되풀이하지 않는다)
- * 한 세션의 몫은 제가 더한 사실까지다. 남은 빚은 꿈꾸기가 받는다(조정 2026-11-15)
+ * 한 세션의 몫은 제가 더한 사실과, 색인이 상한을 넘었으면 가장 오래된 사실 FOLD_DEBT개까지다(foldDue)
  */
 async function fold() {
   const input = await hookInput();
@@ -628,14 +628,16 @@ async function fold() {
   if (!st.file || st.asked || !st.added.length) return;
   const m = await memoryNow(true);
   if (m.error || !m.db) return;
-  const { due, size } = foldDue(m.intro, m.rows, st.added);
-  if (!due.length) return;
+  const { due, debt, size } = foldDue(m.intro, m.rows, st.added);
+  if (!due.length && !debt.length) return;
   st.asked = true;
   // 표시를 못 적으면 이어 가는 끝(again)에선 막지 않는다: 표시 없이 막으면 끝없이 막는다
   if (!(await saveFold(st)) && f.again) return;
   const S = "node ${SESSION_FILE}";
-  const lines = due.map((r) => { const h = foldHints(r, m.rows, 2); return memoryLine(r) + (h.length ? "\\n    넣을 만한 묶음: " + h.map((b) => b.title.slice(0, 40) + " (" + b.id.slice(0, 8) + ")").join(" · ") : ""); });
-  const reason = "메모리 접기: 색인이 " + size + "자로 접기 물금 " + MEMORY_FOLD_AT + "자(상한 " + MEMORY_MAX + "자)를 넘었는데, 이 세션이 더한 사실 " + due.length + "개가 묶이지 않았어요. 끝내기 전에 이 세션 몫만 접어요(남의 줄은 꿈꾸기가 받아요):\\n" + lines.join("\\n")
+  const linesOf = (rows) => rows.map((r) => { const h = foldHints(r, m.rows, 2); return memoryLine(r) + (h.length ? "\\n    넣을 만한 묶음: " + h.map((b) => b.title.slice(0, 40) + " (" + b.id.slice(0, 8) + ")").join(" · ") : ""); }).join("\\n");
+  const reason = "메모리 접기: 색인이 " + size + "자로 접기 물금 " + MEMORY_FOLD_AT + "자(상한 " + MEMORY_MAX + "자)를 넘었어요. 끝내기 전에 접어요."
+    + (due.length ? "\\n이 세션이 더하고 묶지 않은 사실 " + due.length + "개:\\n" + linesOf(due) : "")
+    + (debt.length ? "\\n상한을 넘어 실리지 않는 묵은 사실도 오래된 것부터 " + debt.length + "개를 함께 접어요(주제를 모르겠으면 show로 읽어요):\\n" + linesOf(debt) : "")
     + "\\n- 맞는 묶음이 있으면 " + S + " bundle <묶음 id> --add <행 id>…, 같은 주제끼리면 " + S + " bundle \\"<요약 한 줄>\\" <행 id>…, 끝난 사실이면 " + S + " forget <행 id>"
     + "\\n- 한 번만 막아요: 접지 못하면(맞는 묶음이 없거나 다른 세션과 겹쳐 실패) 그대로 끝내도 돼요. 사실은 원천에 남아요";
   stdout.write(H.outputOf("stop", { kind: "block", reason }) ?? "");

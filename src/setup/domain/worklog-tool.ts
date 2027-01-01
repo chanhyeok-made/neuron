@@ -19,6 +19,11 @@ export type WorklogTool = {
   readonly docsPackFiles: readonly string[];
   /** 묶음의 파일 가운데 이 구현이 자기 글로 대신 까는 것(파일 이름 → 내용): 훅이 읽는 글 파일만. 묶음의 코드는 대신하지 않는다 */
   readonly ownFiles?: Readonly<Record<string, string>>;
+  /**
+   * 이 구현이 묶음 밖에 스스로 다는 훅: 스크립트(파일 이름 → 내용, packDir에 깐다)와 도구 뒤에 도는 명령(packDir의 파일 이름과 인자).
+   * 작업 기록 부분이 없는 자리에도 단다(문서는 거기서도 만든다). 묶음을 못 받아도 깔린다
+   */
+  readonly own?: { readonly files: Readonly<Record<string, string>>; readonly afterTool: readonly { readonly run: string; readonly tools: string }[] };
   /** 묶음의 명령이 가리키는 그 구현의 설치 자리: 이 앞부분을 packDir로 바꾼다. 맞지 않는 명령은 달지 않는다 */
   readonly packHome: RegExp;
   /** 작업 문서 신호 훅의 명령(작업 기록 부분이 없어도 다는 것) */
