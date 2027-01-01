@@ -9,7 +9,7 @@
  * - 여러 번 돌려도 같다: 글·경로가 같은 항목은 쓰지 않고, 틀 묶음은 최신 판의 (id, rev)가 지금과 다를 때만 낸다.
  * - main에서 지워진 파일의 항목은 지우지 않고 종류를 file-retired로 바꿔 남긴다(그리기 파일에서 빠지고, 글은 잃지 않는다. 다시 생기면 file로 돌아온다).
  * - 틀 묶음에 넣지 않는 것(FRAME_LEAVES_OUT)은 조정 결정 그대로다(대화 63f5be317c5ed412f6fe 차례 311: 우리 조직·제품 값이 든 파일과 remotion 스킬).
- * - 배포마다 돌아서, 글은 지문으로만 견주고(걷을 항목의 글만 받는다) 묶음도 (id, rev)만 받는다: 모두 받으면 바뀐 것이 없어도 한 번에 약 5.3MB였다(2026-12-28).
+ * - 입력이 바뀐 합치기와 하루 한 번 돌고(.github/workflows/frame-sync.yml·daily.yml), 글은 지문으로만 견주고(걷을 항목의 글만 받는다) 묶음도 (id, rev)만 받는다: 모두 받으면 바뀐 것이 없어도 한 번에 약 5.3MB였다(2026-12-28).
  * - 경로를 id로 바꿀 수 없거나 두 경로가 한 id가 되면 짐작하지 않고 멈춘다.
  * @intent principle:code.side-by-side@1 principle:data.fail-loudly@1 principle:data.no-loss@1 principle:meta.check-over-memory@1 principle:code.pure-largest@1
  */
