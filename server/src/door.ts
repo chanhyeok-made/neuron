@@ -8,7 +8,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { approvalWriterProblem, HOOK_APPROVAL_KIND } from "../../src/contracts/hook-approval";
 import { MEMORY_FIELDS, MEMORY_STATES, type MemoryRow, memoryIndex, REMEMBER_MAX, rowTag } from "../../src/contracts/memory";
 import { CONTEXT_KIND, contextLineProblem, type RecentContext, recentContext } from "../../src/contracts/context";
-import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, OPEN_ADD, OPEN_CLOSED, OPEN_MARK, OWNER_MARK, type OwnerAt, ownerRefusal, payloadIdsOnly, proposalIds, writeRefusal } from "./memory-access";
+import { bookMove, isNumberBook, itemAccess, memoryAccess, numberBookOf, OPEN_ADD, OPEN_CLOSED, OPEN_MARK, OWNER_MARK, type OwnerAt, ownerRefusal, payloadIdsOnly, proposalIds, ROW_OWNER_MARK, writeRefusal } from "./memory-access";
 import { approval, type ProposalGot, type ProposalIn, type Proposed } from "./approval";
 import { type CopyRow, itemCopy } from "./item-copy";
 import { lockItemWrites, sameTx, wroteItems } from "./item-lock";
@@ -354,11 +354,15 @@ export function door(sql: Sql, opts: DoorOpts = {}) {
     const beforeOwner = before ? (typeof markOf(before.body, OWNER_MARK) === "string" ? markOf(before.body, OWNER_MARK) as string : (await ownerUp(s, org, parentOfRow(before.kind, before.body, before.scope_id))).owner) : null;
     const up = await ownerUp(s, org, parentOfRow(it.kind, it.body, it.scope ?? before?.scope_id ?? null));
     const changed = (k: string) => JSON.stringify(markOf(before?.body, k) ?? null) !== JSON.stringify(markOf(it.body, k) ?? null);
-    return { isNew: !before, beforeOwner, afterOwner: up.owner, openAdd: markOf(up.top?.body, OPEN_MARK) === OPEN_ADD, markChanged: changed(OWNER_MARK) || changed(OPEN_MARK) };
+    // 행이 적은 주인: 있던 몸의 칸에서만 읽는다(새 몸에 제 번호를 적어 남의 행을 갖지 못하게). 다른 문서로 옮기는 쓰기와 제 owner 표시가 있는 행은 보통 판정을 따른다
+    const field = markOf(up.top?.body, ROW_OWNER_MARK);
+    const stays = before !== undefined && before.kind === it.kind && parentOfRow(before.kind, before.body, before.scope_id) === up.top?.id && typeof markOf(before.body, OWNER_MARK) !== "string";
+    const named = stays && typeof field === "string" ? markOf(markOf(before.body, "values"), field) : undefined;
+    return { isNew: !before, beforeOwner, afterOwner: up.owner, openAdd: markOf(up.top?.body, OPEN_MARK) === OPEN_ADD, rowOwner: typeof named === "string" ? named : null, markChanged: changed(OWNER_MARK) || changed(OPEN_MARK) || changed(ROW_OWNER_MARK) };
   };
   /** 책에 쓰기(메모리 길): 책 자리의 가장 가까운 주인(책 자기부터)을 항목 쓰기와 같은 판정으로 본다 */
   const bookOwnerDenied = async (s: Sql, c: Caller, book: string): Promise<string | null> =>
-    c.kind === "agent" ? ownerRefusal(c, { isNew: false, beforeOwner: (await ownerUp(s, c.org, book)).owner, afterOwner: null, openAdd: false, markChanged: false }) : null;
+    c.kind === "agent" ? ownerRefusal(c, { isNew: false, beforeOwner: (await ownerUp(s, c.org, book)).owner, afterOwner: null, openAdd: false, rowOwner: null, markChanged: false }) : null;
   /**
    * 닫은 자리 판정(쓰기 전): 바로 위 문서가 새 행을 받지 않으면(open "closed") 거기에 새로 두거나 옮겨 오는 쓰기를 누구에게나 막는다.
    * 쓰기 잠금을 잡은 거래 안에서 읽고 표시도 같은 잠금 안에서 달린다: 표시가 저장되면 앞서 받은 더하기는 이미 끝났고 뒤의 더하기는 모두 거절된다(뒤늦게 저장되는 행이 없다)

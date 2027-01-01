@@ -166,6 +166,32 @@ it("프로젝트 단위 쓰기: 에이전트 확인표는 남의 주인 자리�
   expect(by[0]?.by_number).toBe(N1);
 });
 
+it("행마다 주인을 적는 표(rowOwner): 칸에 적힌 번호는 자기 행만 고치고, 남의 행·새 행·표 자신·제 번호로 바꿔 갖기는 막힌다", async () => {
+  const org = "org-s", svc = { org };
+  const N1 = "1111111111111111", N2 = "2222222222222222";
+  const other = { org, who: "p2", number: N2, kind: "agent" as const };
+  const T = "t2aaaaaaaaaaaaaaaa", PLAIN = "t3aaaaaaaaaaaaaaaa", MINE = "m2aaaaaaaaaaaaaaaa", THEIRS = "h2aaaaaaaaaaaaaaaa", UNMARKED = "n2aaaaaaaaaaaaaaaa";
+  const table = { revision: 1, body: "", parent: null, owner: N1, fields: [field("담당"), field("메모")], rowKind: "row" };
+  await d.putItem(svc, { id: T, kind: "doc", line: "표", body: { ...table, rowOwner: "담당" } });
+  await d.putItem(svc, { id: PLAIN, kind: "doc", line: "표시 없는 표", body: table });
+  const row = (doc: string, who: string) => ({ doc, revision: 1, order: 0, values: { 담당: who }, text: "" });
+  await d.putItem(svc, { id: MINE, kind: "row", line: "내 줄", body: row(T, N2) });
+  await d.putItem(svc, { id: THEIRS, kind: "row", line: "남의 줄", body: row(T, "3333333333333333") });
+  await d.putItem(svc, { id: UNMARKED, kind: "row", line: "표시 없는 표의 줄", body: row(PLAIN, N2) });
+
+  expect((await d.store(other, { op: "space", ref: MINE })).json).toMatchObject({ writable: true });
+  expect((await d.store(other, { op: "set", row: MINE, values: { 메모: "주인이 고침" } })).error).toBeUndefined();
+  expect(await d.getItem(svc, MINE)).toMatchObject({ ok: true, item: { body: { values: { 담당: N2, 메모: "주인이 고침" } } } });
+
+  const refused = `주인 ${N1}에게 부탁하거나 제안으로 내요`;
+  expect((await d.store(other, { op: "space", ref: THEIRS })).json).toMatchObject({ writable: false });
+  expect((await d.store(other, { op: "set", row: THEIRS, values: { 담당: N2 } })).error).toContain(refused);
+  expect((await d.store(other, { op: "set", row: UNMARKED, values: { 메모: "a" } })).error).toContain(refused);
+  expect((await d.store(other, { op: "add", ref: T, row: { title: "새 줄", body: "", values: { 담당: N2 } } })).error).toContain(refused);
+  expect((await d.store(other, { op: "setText", row: T, body: "고침", revision: 1 })).error).toContain(refused);
+  expect(await d.putItem(other, { id: MINE, kind: "row", line: "내 줄", body: row(PLAIN, N2) }).catch((e: Error) => e.message)).toContain(refused);
+});
+
 it("문 열쇠는 원천 요청 길에서 그 문서와 바로 아래 행만 읽고, 그 아래에 새 행만 더한다", async () => {
   const org = "org-s", c = { org }, FB = "fbaaaaaaaaaaaaaaaa", OTHER = "obaaaaaaaaaaaaaaaa";
   await d.putItem(c, { id: FB, kind: "doc", line: "제보", body: { revision: 1, body: "", fields: [field("종류")] } });
