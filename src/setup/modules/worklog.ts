@@ -34,8 +34,8 @@ export const worklogStartHook = (c: NeuronConfig): string | null => { const t = 
 const packFiles = (c: NeuronConfig, t: WorklogTool): readonly string[] => (worklogTasks(c) || signalsOnly(c) ? t.packFiles : [...t.packFiles, ...t.docsPackFiles]);
 /** 작업 기록 묶음의 자리와 파일(걸음 6c 나란히: 도구가 neuron에 낸 훅 항목 가운데 이 묶음의 것을 고른다) */
 export const worklogPackOf = (c: NeuronConfig): { by: "worklog"; dir: string; files: readonly string[] } | null => { const t = toolOf(c); return t ? { by: "worklog", dir: t.packDir, files: packFiles(c, t) } : null; };
-/** 구현이 스스로 다는 훅(WorklogTool.own): 판정 묶음이 아니라 알림이라 judge가 없다 */
-const ownHooksOf = (t: WorklogTool): Hook[] => (t.own?.afterTool ?? []).map((h) => ({ by: "worklog", event: "after-tool" as const, run: `node ${t.packDir}/${h.run}`, tools: h.tools, timeoutSec: 10 }));
+/** 구현이 스스로 다는 훅(WorklogTool.own): 판정 묶음이 아니라 알림이라 judge가 없다. 훅 명령은 자리 뿌리를 앞에 붙이므로(hook-settings command) run은 파일 길만이고, 파일은 첫 줄(#!)과 실행 권한으로 스스로 돈다 */
+const ownHooksOf = (t: WorklogTool): Hook[] => (t.own?.afterTool ?? []).map((h) => ({ by: "worklog", event: "after-tool" as const, run: `${t.packDir}/${h.run}`, tools: h.tools, timeoutSec: 10 }));
 const originOf = (c: NeuronConfig, t: WorklogTool) => c.worklog?.origin ?? t.origin;
 const packUrl = (c: NeuronConfig, t: WorklogTool, f: string) => `${originOf(c, t)}/agent/${f}`;
 
@@ -187,5 +187,5 @@ function signals(c: NeuronConfig, t: WorklogTool, f: Facts): Contribution {
 
 /** 받은 묶음을 neuron 자리에 까는 고침(세울 때 받는다, 커밋하지 않는다: 정적 0) */
 function packEdits(c: NeuronConfig, t: WorklogTool, pack: Record<string, string> | null, what: string): Contribution["edits"] {
-  return [...(pack ? packFiles(c, t).map((name) => ({ path: `${t.packDir}/${name}`, by: "worklog", what, drift: "warn" as const, executable: name.endsWith(".sh"), at: "session" as const, serves: "guard" as const, next: () => ownOf(t.ownFiles ?? {}, name) ?? pack[name] ?? "" })) : []), ...Object.entries(t.own?.files ?? {}).map(([name, text]) => ({ path: `${t.packDir}/${name}`, by: "worklog", what: "작업 기록 구현의 훅", drift: "warn" as const, at: "session" as const, serves: "guard" as const, next: () => text })), ignoreSessionFiles("worklog", [`${t.packDir}/`])];
+  return [...(pack ? packFiles(c, t).map((name) => ({ path: `${t.packDir}/${name}`, by: "worklog", what, drift: "warn" as const, executable: name.endsWith(".sh"), at: "session" as const, serves: "guard" as const, next: () => ownOf(t.ownFiles ?? {}, name) ?? pack[name] ?? "" })) : []), ...Object.entries(t.own?.files ?? {}).map(([name, text]) => ({ path: `${t.packDir}/${name}`, by: "worklog", what: "작업 기록 구현의 훅", drift: "warn" as const, executable: true, at: "session" as const, serves: "guard" as const, next: () => text })), ignoreSessionFiles("worklog", [`${t.packDir}/`])];
 }
