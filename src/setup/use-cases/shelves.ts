@@ -14,7 +14,7 @@ import type { NeuronConfig, IntentShelf } from "../domain/config";
 import { projectFromParts, withProjectParts } from "../domain/project-pack";
 import { REKEY_WAY } from "../domain/key-shape";
 import { bundledLines, changedReceives } from "../domain/receives";
-import { refLine } from "../domain/shelf";
+import { refHead, refLine } from "../domain/shelf";
 import { projectAsked } from "../domain/shared-rules";
 import type { SourceStore } from "../domain/source-schema";
 import { conditionsOf } from "../../intent/format";
@@ -220,7 +220,7 @@ export function shelfMemoryView(rows: readonly MemoryRow[], read: string, prefix
       });
       if (!live.length) return { ok: true, text: `${want.tags.join(", ")}에 맞는 배움이 없어요` };
     }
-    return { ok: true, text: live.length ? live.map((r) => refLine(r, read)).join("\n") : "선반 메모리에 쓰는 중인 줄이 없어요" };
+    return { ok: true, text: live.length ? [`${refHead(read)}:`, ...live.map(refLine)].join("\n") : "선반 메모리에 쓰는 중인 줄이 없어요" };
   }
   const hit = rows.filter((r) => r.id.startsWith(prefix));
   if (hit.length !== 1) return { ok: false, error: hit.length ? `${prefix}로 시작하는 행이 ${hit.length}개예요: 더 길게 줘요` : `선반 메모리에 ${prefix}로 시작하는 행이 없어요`, slip: "unknown-row" };

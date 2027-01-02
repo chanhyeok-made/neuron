@@ -10,7 +10,7 @@ import { DROP_HEAD, MISSED_HEAD, MISSED_WHY, VOCAB_AXES, VOCAB_FIELDS } from "..
 import { NEURON_CLI } from "../../contracts/cli-name";
 import type { FoundPart, Result, SourceStore } from "../../contracts/source";
 import { conditionsOf } from "../../intent/format";
-import { refLine } from "../domain/shelf";
+import { refHead, refLine } from "../domain/shelf";
 import { expandedTags, tagsChecked, unknownTagsSay, vocabOf, WORD_WAY, WORDS_SEE, type Vocab } from "../domain/vocab";
 import type { ProjectRecord, ProjectStore } from "../../contracts/project";
 import { shelfAsked } from "./shelves";
@@ -100,7 +100,7 @@ export function learnFind(rows: readonly MemoryRow[], vocab: Vocab, ask: string,
     const tags = expandedTags(vocab, typeof w === "string" ? conditionsOf(w) : []);
     return want.tags.every((t) => tags.includes(t));
   }).sort((a, b) => memoryAddedAt(b).localeCompare(memoryAddedAt(a)));
-  return { ok: true, count: hit.length, text: hit.length ? hit.map((r) => refLine(r, read)).join("\n") : `${want.tags.join(", ")}에 맞는 배움이 없어요` };
+  return { ok: true, count: hit.length, text: hit.length ? [`${refHead(read)}:`, ...hit.map(refLine)].join("\n") : `${want.tags.join(", ")}에 맞는 배움이 없어요` };
 }
 
 /** 놓침 까닭: 계약의 이름 그대로 받는다(띄어쓰기는 보지 않는다) */

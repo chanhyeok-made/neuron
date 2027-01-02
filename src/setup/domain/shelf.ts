@@ -19,8 +19,8 @@ export type ShelfItem = { id: string; how: "full" | "index"; depth: Exclude<Rece
 export type ShelfMemoryLoad = { depth: Exclude<ReceiveDepth, "none">; count: number; why?: string };
 
 const RETIRED = "안 씀";
-/** ref 깊이로 싣는 선반 메모리 줄의 상한(선반 하나, 글자 수) */
-export const REF_MAX = 1_500;
+/** ref 깊이로 싣는 선반 메모리 줄의 상한(선반 하나, 글자 수). 여는 명령을 줄에서 빼며 그 몫만큼 낮췄다: 그대로 두면 줄어든 자리를 배움이 더 채워 지시 글이 줄지 않는다(실리는 줄 수는 앞과 비슷하다, 2027-01-02) */
+export const REF_MAX = 1_100;
 /**
  * full·line 깊이로 싣는 선반 메모리 줄의 상한(선반 하나, 글자 수): 선반 메모리는 받는 쪽 몰래 늘어나 지시 글 상한을 넘긴다(2026-12-22, 70줄).
  * 최근 것부터 싣고 넘친 줄은 ref 줄로 내려 REF_MAX 아래에 싣는다(그것도 넘치면 세어 다 보는 명령)
@@ -29,11 +29,13 @@ export const LINE_MAX = 3_000;
 /** ref 줄에 싣는 무엇(제목)의 앞머리 글자 수 */
 const REF_HEAD = 40;
 
-/** 메모리 행 하나의 ref 줄(순수): 열 때가 없으면 무엇 앞머리만 */
-export function refLine(row: MemoryRow, read: string): string {
+/** ref 줄 묶음의 머리(순수): 여는 명령은 줄마다 되풀이하지 않고 여기 한 번만 적는다 @intent principle:meta.lean-context@2 */
+export const refHead = (read: string): string => `열 때가 맞으면 \`${read} <줄 끝 id>\`로 전문을 읽어요`;
+/** 메모리 행 하나의 ref 줄(순수): 열 때가 없으면 무엇 앞머리만. 여는 명령은 refHead가 준다 */
+export function refLine(row: MemoryRow): string {
   const o = row.values[MEMORY_FIELDS.opens];
   const head = row.title.length > REF_HEAD ? `${row.title.slice(0, REF_HEAD)}…` : row.title;
-  return `- ${typeof o === "string" && o.trim() ? `열 때: ${o.trim()} → ` : ""}${head} \`${read} ${rowTag(row.id)}\``;
+  return `- ${typeof o === "string" && o.trim() ? `열 때: ${o.trim()} → ` : ""}${head} \`${rowTag(row.id)}\``;
 }
 const whyOf = (l?: Receive) => (l ? l.why ?? receivesText([l]) : undefined);
 
@@ -44,7 +46,7 @@ export function shelfSection(x: {
   lines: readonly Receive[];
   when?: ReadonlySet<string>;
   show: string;
-  /** 선반 메모리 한 줄을 다 읽는 명령(뒤에 행 id 앞자리를 붙인다). ref 줄과 넘침 안내에 쓴다 */
+  /** 선반 메모리 한 줄을 다 읽는 명령(뒤에 행 id 앞자리를 붙인다). ref 줄의 머리와 넘침 안내에 쓴다 */
   showRow: string;
   /** 선반의 분류 표(없으면 태그를 글자 그대로 맞댄다) */
   vocab?: Vocab;
@@ -109,7 +111,7 @@ export function shelfSection(x: {
   let refChars = 0;
   const overTags: (readonly string[])[] = [];
   for (const row of [...memRefs].sort((a, b) => memoryAddedAt(b).localeCompare(memoryAddedAt(a)))) {
-    const l = refLine(row, x.showRow);
+    const l = refLine(row);
     if (refChars + l.length + 1 > REF_MAX) { refOver++; overTags.push(tagsBy.get(row.id) ?? []); continue; }
     refLines.push(l);
     refChars += l.length + 1;
@@ -122,7 +124,7 @@ export function shelfSection(x: {
     ...full,
     [...line, ...ref, ...(index.length ? [`- 부를 때 읽는 것: ${index.join(" ")}`] : [])].join("\n"),
     memLines.length ? `선반 메모리:\n${memLines.join("\n")}` : "",
-    refLines.length || refOver ? `선반 배움(열 때가 맞으면 끝의 명령으로 전문을 읽어요):\n${[...refLines, ...(refOver ? [`- ${refOver}줄 더: \`${showMore}\``] : [])].join("\n")}` : "",
+    refLines.length || refOver ? `선반 배움(${refHead(x.showRow)}):\n${[...refLines, ...(refOver ? [`- ${refOver}줄 더: \`${showMore}\``] : [])].join("\n")}` : "",
     memIndex ? `- 선반 메모리 ${memIndex}줄은 이 세션에 싣지 않았어요(선반 메모리 ${x.memory!.doc})` : "",
   ].filter(Boolean);
   return { body: items.length || memory.length ? blocks.join("\n\n") : "", items, memory, problems };

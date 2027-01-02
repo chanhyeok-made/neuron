@@ -45,7 +45,7 @@ describe("선반 절(받는 줄의 깊이로 그리기)", () => {
     const r = shelfSection({ ...base, memory: { doc: "M", rows: [mem("m1aaaaaaaa", "옛 배움", "ios", undefined, "2026-11-01"), mem("m2bbbbbbbb", long, "ios", "타이핑·스크롤이 끊길 때 / 반복 애니메이션을 지을 때", "2026-12-19")] }, lines: [{ shelf: S, depth: "ref", tags: ["ios", "배포"] }] });
     expect(r.problems).toEqual([]);
     expect(r.body).toContain("- **배포는 태그로만** `rule:ops.tag-deploy`");
-    expect(r.body).toContain(`선반 배움(열 때가 맞으면 끝의 명령으로 전문을 읽어요):\n- 열 때: 타이핑·스크롤이 끊길 때 / 반복 애니메이션을 지을 때 → ${long.slice(0, 40)}… \`dna shelf show "운영 배움" m2bbbbbb\`\n- 옛 배움 \`dna shelf show "운영 배움" m1aaaaaa\``);
+    expect(r.body).toContain(`선반 배움(열 때가 맞으면 \`dna shelf show "운영 배움" <줄 끝 id>\`로 전문을 읽어요):\n- 열 때: 타이핑·스크롤이 끊길 때 / 반복 애니메이션을 지을 때 → ${long.slice(0, 40)}… \`m2bbbbbb\`\n- 옛 배움 \`m1aaaaaa\``);
     expect(r.body).not.toContain("스크롤을 끊는다");
     expect(r.memory).toEqual([{ depth: "ref", count: 2, why: `${S}:ref; 태그=ios, 배포` }]);
   });
