@@ -631,6 +631,33 @@ describe("세우기(prepare): 지시 글은 커밋하지 않고 세울 때 원�
     expect(other.changes.map((c) => c.path).filter((p) => p.startsWith("../"))).toEqual([]);
     for (const p of shared) expect(fs.all[p]).toBeDefined();
   });
+  it("지시 파일마다 조각의 출처를 낸다: 자르면 제 절이고 안 덮은 곳은 공백뿐이며, 만든 글과 다른 파일은 빠진다(대화 c057ef44a0e7754f15cf 차례 4)", async () => {
+    const packs = [{ id: "ops", line: "운영", read: "always" as const, version: 2, items: [{ id: "rule:y", sort: "guide" as const, line: "새 규칙", text: "새 글" }] }];
+    const packed = { ...config, intent: { ...config.intent!, packs } };
+    for (const [harness, above] of [["claude-code", undefined], ["claude-code", ".."], ["codex", undefined]] as const) {
+      const fs = memory({ "AGENTS.md": "# 사람 글\n\n사람이 쓴 지시" });
+      const r = await prepareProject(packed, ports(fs, docs(1)), { harness, above });
+      const table = r.origins!(() => "지문");
+      const main = harness === "codex" ? AGENTS_OVERRIDE : CLAUDE_LOCAL;
+      expect(table.map((f) => f.file).sort()).toEqual([main, ...Object.keys(fs.all).filter((x) => x.startsWith(`../${SHARED_DIR}/`))].sort());
+      const got: Record<string, string> = {};
+      for (const f of table) {
+        const raw = Buffer.from(fs.all[f.file]!);
+        let at = 0;
+        for (const part of f.parts) {
+          expect(raw.subarray(at, part.start).toString().trim()).toBe("");
+          got[part.id] = raw.subarray(part.start, at = part.end).toString();
+        }
+        expect(raw.subarray(at).toString().trim()).toBe("");
+      }
+      expect(got["doc:d1"]).toContain("사실만 저장한다");
+      expect(got["pack:ops"]).toMatch(/^### [^]*새 글$/);
+      expect(got["file:AGENTS.md"]).toBe(harness === "codex" ? "# 사람 글\n\n사람이 쓴 지시" : undefined);
+      // 세운 뒤 누가 고친 파일은 표에 없다
+      fs.all[main] = fs.all[main]!.replace("neuron", "고침");
+      expect(r.origins!(() => "지문").map((f) => f.file)).not.toContain(main);
+    }
+  });
   it("세션 프로젝트가 아닌 자리는 세우지 않고 전에 세운 맥락만 걷는다(두 지시 글이 실리지 않게), 지킴 장치는 둔다", async () => {
     const fs = memory();
     await applyProject(config, ports(fs, docs(1)));

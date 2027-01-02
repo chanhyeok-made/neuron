@@ -5,6 +5,7 @@
  * neuron 판을 올리면 새 판이 따라온다. 원천을 읽으면 원천이 앞선다(2026-11-01 원클릭)
  * @intent rule:neuron.one-click@1
  */
+import { guideOf, type Origin, type OriginKind } from "../domain/origins";
 import { sources } from "../../assembly";
 import { DECLARATION_FILES } from "../../contracts/declaration";
 import { ORG, type Org } from "../../contracts/org";
@@ -537,6 +538,7 @@ export const intentModule: NeuronModule = {
       for (const x of hit) excludedFound.add(x.id);
       return hit;
     };
+    const docOrigin = (topic: string, kind: OriginKind, label: string): Origin => ({ id: `doc:${docsOf(i).find((x) => x.topic === topic)!.doc}`, kind, name: `${label}: ${topic}` });
     const inline = (topics: readonly string[] | undefined, kind: "meta" | "principles" | "org-rules" | "rules", base: string): Section[] => (topics ?? []).flatMap((topic) => {
       const label = kind === "principles" && layerOfTopic(i, topic) === "product-principle" ? "제품 원칙" : base;
       const d = latest(i, f, topic, docsOf(i).find((x) => x.topic === topic)!.doc);
@@ -552,7 +554,8 @@ export const intentModule: NeuronModule = {
       const body = out.length ? `${nested(loaded.text)}\n\n${out.map((x) => `- 이 자리에서 뺀 조직 규칙: \`${x.id}\` (${x.why})`).join("\n")}` : nested(loaded.text);
       // 메타 규칙과 전역 원칙은 어느 프로젝트에나 같은 글이다(제품 원칙·프로젝트 규칙은 아니다)
       const global = kind === "meta" || kind === "org-rules" || (kind === "principles" && layerOfTopic(i, topic) !== "product-principle");
-      return [{ id: `${kind}-${topic}`, title: `${label}: ${topic} (판 ${d.revision})`, body: later.length ? `${body}\n\n${contextSection(later, "규칙")}` : body, ...(global ? { scope: "global" as const } : {}) }];
+      const whose: OriginKind = kind === "meta" ? "everyone" : kind === "org-rules" ? "org" : kind === "principles" && global ? "everyone" : "project";
+      return [{ id: `${kind}-${topic}`, title: `${label}: ${topic} (판 ${d.revision})`, from: docOrigin(topic, whose, label), body: later.length ? `${body}\n\n${contextSection(later, "규칙")}` : body, ...(global ? { scope: "global" as const } : {}) }];
     });
     // 네 층: 메타 규칙(neuron, 늘) → 전역 원칙 → 프로젝트 규칙 → (코드 의도는 사본·검사로만)
     // 맥락: 늘은 전문, 경로·부를 때는 색인. 경로 맥락마다 경로 규칙을 낸다
@@ -565,7 +568,7 @@ export const intentModule: NeuronModule = {
       for (const x of r.contexts.filter((y) => y.load === "경로")) pathRules.push(pathRuleOf(x, doc, d.revision, `경로 맥락 ← ${topic} 판 ${d.revision}`));
       const body = contextSection(r.contexts);
       parts.push(contextItems(r.contexts, topic));
-      return body ? [{ id: `context-${topic}`, title: `맥락: ${topic} (판 ${d.revision})`, body }] : [];
+      return body ? [{ id: `context-${topic}`, title: `맥락: ${topic} (판 ${d.revision})`, from: docOrigin(topic, "project", "맥락"), body }] : [];
     });
     // 스펙: 실리는 때를 적은 의도만 맥락과 같은 길로(경로면 규칙 파일, 지시 글에는 색인). 적지 않은 의도는 사본·검사로만.
     // 안내는 싣지 않는다: 사용자 에이전트에게 주는 글이라(제품이 MCP 안내 등으로 낸다) 이 저장소에서 일하는 에이전트의 지시 글이 아니다(구성도 14df4ee6 9절)
@@ -580,7 +583,7 @@ export const intentModule: NeuronModule = {
       for (const p of r.problems) needs.push({ by: "intent", who: "agent", say: `${LOADED_LAYERS[layer]} ${topic}: ${p}` });
       for (const x of r.contexts.filter((y) => y.load === "경로")) pathRules.push(pathRuleOf(x, doc, d.revision, `경로 ${LOADED_LAYERS[layer]} ← ${topic} 판 ${d.revision}`));
       parts.push(contextItems(r.contexts, topic));
-      return [{ id: `${layer}-${topic}`, title: `${LOADED_LAYERS[layer]}: ${topic} (판 ${d.revision})`, body: contextSection(r.contexts, LOADED_LAYERS[layer]) }];
+      return [{ id: `${layer}-${topic}`, title: `${LOADED_LAYERS[layer]}: ${topic} (판 ${d.revision})`, from: docOrigin(topic, "project", LOADED_LAYERS[layer]), body: contextSection(r.contexts, LOADED_LAYERS[layer]) }];
     });
     // 경로 규칙을 모두 모은 뒤에 이름이 겹치는지 본다(프로젝트 규칙의 경로 행도 경로 규칙이 된다)
     const inlined = [...inline([META_DOC.topic], "meta", "메타 규칙"), ...inline([...topicsAt("principle"), ...topicsAt("product-principle")], "principles", "원칙"), ...inline(topicsAt("org-rule"), "org-rules", "조직 규칙"), ...inline(topicsAt("rule"), "rules", "프로젝트 규칙")];
@@ -603,7 +606,7 @@ export const intentModule: NeuronModule = {
       const origin = (x: { depth: ShelfOrigin["depth"]; why?: string }): ShelfOrigin => ({ shelf: sh.name, depth: x.depth, ...(x.why ? { why: x.why } : {}) });
       parts.push({ always: r.items.filter((x) => x.how === "full").map((x) => ({ id: x.id, from: x.from, how: x.how, shelf: origin(x) })), onCall: r.items.filter((x) => x.how === "index").map((x) => ({ id: x.id, from: x.from, how: x.how, shelf: origin(x) })) });
       shelfMemory.push(...r.memory.map((x) => ({ ...origin(x), count: x.count })));
-      return r.body ? [{ id: `shelf-${sh.id.slice(0, 8)}`, title: `선반: ${sh.name}`, body: r.body }] : [];
+      return r.body ? [{ id: `shelf-${sh.id.slice(0, 8)}`, title: `선반: ${sh.name}`, from: { id: `shelf:${sh.id}`, kind: "pack", name: `선반: ${sh.name}` }, body: r.body }] : [];
     });
     const sections = [...inlined, ...specSections, ...contextSections, ...shelfSections];
     if (!topicsAt("rule").length) needs.push({ by: "intent", who: "agent", say: "이 저장소의 프로젝트 규칙 문서가 없어요: 메타 규칙을 이 저장소에 맞게 구체화한 문서를 원천에 만들고 intent.docs에 layer: \"rule\"로 걸어요" });
@@ -611,6 +614,6 @@ export const intentModule: NeuronModule = {
     const moves = legacyRoles(i);
     if (moves.length) needs.push({ by: "intent", who: "agent", say: `층을 정하는 옛 목록이 선언에 있어요: ${moves.join("; ")}` });
     const context = mergeBundles([...parts.map((x) => ({ always: x.always ?? [], byPath: [], onCall: x.onCall ?? [] })), { always: [], byPath: pathRules, onCall: [], ...(shelfMemory.length ? { memory: shelfMemory } : {}) }]);
-    return { edits, needs, setup: { pathRules, context, sections: [{ id: "intent", title: "의도(원칙·개념·명령·규칙)", body: `${howOf()}${i.owns?.includes(META_DOC.topic) ? "" : `\n${PROPOSE_HOW}`}${i.changelog ? `\n${CHANGE_HOW(ownedGlobalOf(i).length > 0)}` : ""}${split && (topicsAt("principle").length || topicsAt("product-principle").length) ? `\n${INDEX_HOW}` : ""}\n- 사본 폴더: \`${i.dir}\`${unknownWhen.length ? `\n- 적용 조건 ${unknownWhen.map((w) => `"${w}"`).join("·")}는 어느 원천 행에도 없어요: 오타면 자리 설정(세션 설정 when)이나 선언(intent.when)을 고쳐요. 그 조건으로 실릴 행이 없어요` : ""}` }, ...sections] } };
+    return { edits, needs, setup: { pathRules, context, sections: [{ id: "intent", title: "의도(원칙·개념·명령·규칙)", from: guideOf("intent", "의도(원칙·개념·명령·규칙)"), body: `${howOf()}${i.owns?.includes(META_DOC.topic) ? "" : `\n${PROPOSE_HOW}`}${i.changelog ? `\n${CHANGE_HOW(ownedGlobalOf(i).length > 0)}` : ""}${split && (topicsAt("principle").length || topicsAt("product-principle").length) ? `\n${INDEX_HOW}` : ""}\n- 사본 폴더: \`${i.dir}\`${unknownWhen.length ? `\n- 적용 조건 ${unknownWhen.map((w) => `"${w}"`).join("·")}는 어느 원천 행에도 없어요: 오타면 자리 설정(세션 설정 when)이나 선언(intent.when)을 고쳐요. 그 조건으로 실릴 행이 없어요` : ""}` }, ...sections] } };
   },
 };

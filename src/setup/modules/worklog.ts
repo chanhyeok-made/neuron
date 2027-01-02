@@ -5,6 +5,7 @@
  * 열린 일 도구와 그 절의 글은 조립의 openWork가 고른다
  * @intent rule:neuron.worklog-bundle@2 rule:neuron.abstract-first@1
  */
+import { guideOf } from "../domain/origins";
 import { assembly, sources } from "../../assembly";
 import { ignoreSessionFiles } from "../domain/session-files";
 import { type NeuronConfig, worklogTasks } from "../domain/config";
@@ -133,7 +134,7 @@ export const worklogModule: NeuronModule = {
       where && `- ${where}예요.`,
       ownDocsLine(c, f, t),
     ].filter(Boolean).join("\n");
-    return { edits, needs, setup: { hooks, sections: [{ id: "worklog", title: t.say.tasksTitle, body }] } };
+    return { edits, needs, setup: { hooks, sections: [{ id: "worklog", title: t.say.tasksTitle, from: guideOf("worklog", t.say.tasksTitle), body }] } };
   },
 };
 
@@ -150,7 +151,7 @@ function docsOnly(c: NeuronConfig, t: WorklogTool, needs: Need[], edits: Contrib
     ownDocs,
   ].filter(Boolean).join("\n");
   const { guide, tool } = assembly().openWork;
-  const sections = [{ id: "worklog", title: t.say.docsTitle, body }, ...(guide ? [{ id: "open-work", title: guide.title, body: guide.body }] : [])];
+  const sections = [{ id: "worklog", title: t.say.docsTitle, from: guideOf("worklog", t.say.docsTitle), body }, ...(guide ? [{ id: "open-work", title: guide.title, from: guideOf("open-work", guide.title), body: guide.body }] : [])];
   if (!guide) needs.push({ by: "worklog", who: "agent", say: `열린 일을 부르는 절(${tool})의 글을 아직 받지 않았어요: 조립을 짓는 쪽이 ${tool}에게 받아 조립의 openWork에 싣고 새 판을 내요` });
   return { edits, needs, setup: { hooks, sections } };
 }
@@ -171,7 +172,7 @@ export function noTool(c: NeuronConfig): Contribution {
       `- 한 일·결과: \`${NEURON_CLI} worklog note <id> "<한 일>" --link <PR·배포 주소>\`, 끝낼 때 \`--done\`을 붙여 어떻게 끝났는지 적어요.`,
     ].join("\n")
     : `이 원천(${label})에는 작업 기록 묶음(worklog.docs)이 없어요. 부탁 하나마다 무엇을 왜 했고 어떻게 끝났는지를 PR 본문(PR이 없으면 커밋 글)에 남겨요.`;
-  return { edits: [], needs: [], setup: { sections: [{ id: "worklog", title: "작업 기록", body }] } };
+  return { edits: [], needs: [], setup: { sections: [{ id: "worklog", title: "작업 기록", from: guideOf("worklog", "작업 기록"), body }] } };
 }
 
 /** 작업 기록 부분이 없는 원천 프로젝트(signalsOnly): 묶음을 받아 작업 문서 신호 훅만 단다. 절·열쇠 알림은 없다(작업 기록을 쓰라고 하지 않는다) */

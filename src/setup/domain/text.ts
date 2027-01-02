@@ -14,6 +14,14 @@ function blockAt(text: string, id: string): { from: number; to: number } | null 
   return null;
 }
 
+/** 구간 id와 그 안 글의 자리(표시 줄은 뺀 곳). 표시 줄이 제 줄에 있지 않으면 null */
+export function blockSpan(text: string, id: string): { from: number; bodyFrom: number; bodyTo: number; to: number } | null {
+  const at = blockAt(text, id);
+  if (!at) return null;
+  const bodyFrom = text.indexOf("\n", at.from) + 1, bodyTo = text.lastIndexOf("\n", at.to - 1);
+  return bodyFrom > 0 && bodyTo >= bodyFrom && bodyTo < at.to ? { ...at, bodyFrom, bodyTo } : null;
+}
+
 /** 글 안의 구간 id를 body로 바꾼다(없으면 끝에 더하고, 파일이 없으면 head 다음에 구간만) */
 export function setBlock(current: string | null, id: string, body: string, head = ""): string {
   const part = `${START(id)} (${PRODUCT}이 만든다. 손으로 고치지 않는다: 선언·원천에서 고친다) -->\n${body.trim()}\n${END(id)}`;

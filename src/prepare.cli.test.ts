@@ -4,6 +4,7 @@
  * @intent principle:data.fail-loudly@1
  */
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -158,7 +159,7 @@ describe("시작 훅은 일찍 멈춰도 막지 않는다", () => {
  */
 describe("미리 받기는 정한 키로만", () => {
   const place = async (answer: (key: string | undefined, url: string) => { status: number; body: unknown }) => {
-    const seen: { url: string; key: string | undefined }[] = [];
+    const seen: { url: string; key: string | undefined }[] = [], said: string[] = [];
     const server = createServer((q, res) => {
       const auth = q.headers.authorization;
       const key = typeof auth === "string" ? auth.replace(/^Bearer /, "") : (q.headers["x-k"] as string | undefined);
@@ -180,11 +181,12 @@ describe("미리 받기는 정한 키로만", () => {
     const env = { PATH: process.env.PATH ?? "", HOME: home, NEURON_HOME: join(home, ".dna"), CLAUDE_CONFIG_DIR: join(home, "claude"), NEURON_HARNESS: "claude-code", EXAMPLE_ORG_PLAIN: "1", [ORIGIN_ENV]: origin, DOCS_KEY: "repo-key" };
     const run = (session: object, more: Record<string, string> = {}, args: string[] = []) => new Promise<number | null>((done) => {
       const p = spawn(process.execPath, [BIN, "prepare", ...args], { cwd: repo, env: { ...env, NEURON_SESSION_CONFIG: JSON.stringify(session), ...more } });
-      p.stdout.resume();
+      let out = "";
+      p.stdout.on("data", (d) => { out += d; });
       p.stderr.resume();
-      p.on("close", (code) => done(code));
+      p.on("close", (code) => { said.push(out); done(code); });
     });
-    return { seen, run, repo, home, env, close: () => { server.closeAllConnections(); server.close(); } };
+    return { seen, said, run, repo, home, env, close: () => { server.closeAllConnections(); server.close(); } };
   };
   const ok = (url: string) => ({ status: 200, body: url.includes("/agent/key") ? { name: "k", daysLeft: 30, access: { madeSpace: { id: "s-1", name: "w" }, spaces: [] } } : { title: "규칙", body: "데모 규칙이에요.\n", revision: 1 } });
 
@@ -194,6 +196,21 @@ describe("미리 받기는 정한 키로만", () => {
       const code = await p.run({ project: "demo", keys: { source: "SESSION_KEY" } }, { SESSION_KEY: "sess" });
       const hook = await p.run({ project: "demo", keys: { source: "SESSION_KEY" } }, { SESSION_KEY: "sess" }, ["--hook"]);
       expect([code, hook, [...new Set(p.seen.map((s) => s.key))], p.seen.some((s) => s.url.includes("/agent/key")), p.seen.some((s) => s.url.includes("doc-1"))]).toEqual([0, 0, ["sess"], true, true]);
+    } finally { p.close(); }
+  }, 120_000);
+
+  // 세션을 띄우는 자리가 조각마다의 출처를 이 줄에서 읽는다(전화 대화 c057ef44a0e7754f15cf 차례 4)
+  it("prepare --json은 stdout 마지막 줄에 지시 파일의 지문과 출처 표를 내고, 멈추면 까닭을 내며 끝 코드는 그대로다", async () => {
+    const p = await place((key, url) => (key === "sess" ? ok(url) : { status: 401, body: { error: "unauthorized" } }));
+    try {
+      const session = { project: "demo", keys: { source: "SESSION_KEY" } };
+      const built = await p.run(session, { SESSION_KEY: "sess" }, ["--json"]);
+      const raw = readFileSync(join(p.repo, "CLAUDE.local.md"));
+      const codes = [built, await p.run(session, { SESSION_KEY: "bad" }, ["--json"])];
+      const [good, bad] = p.said.map((t) => JSON.parse(t.trimEnd().split("\n").at(-1)!));
+      const file = good.instructions.find((f: { file: string }) => f.file === "CLAUDE.local.md");
+      const doc = file.parts.find((x: { id: string }) => x.id === "doc:doc-1");
+      expect([codes, good.ok, file.sha256, raw.subarray(doc.start, doc.end).toString().includes("데모 규칙이에요."), bad.ok, typeof bad.why]).toEqual([[0, 1], true, createHash("sha256").update(raw).digest("hex"), true, false, "string"]);
     } finally { p.close(); }
   }, 120_000);
 

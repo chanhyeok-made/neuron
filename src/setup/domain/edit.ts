@@ -1,5 +1,6 @@
 /** 파일 고치기 한 건과 계획: 지금 글 → 바랄 글(순수). 계획은 견주기만 하고 쓰기는 쓰임새가 포트로 한다 */
 import { NEURON_STAMP, sameUnstamped, stampText } from "./stamp";
+import type { PartsOf } from "./origins";
 import { declarationIn } from "../../contracts/declaration";
 
 /**
@@ -25,6 +26,8 @@ type EditBase = {
   onlyIfExists?: true;
   /** 이 고치기가 .gitignore에 더하는 세션 자리: 예전에 커밋했던 것은 apply가 git에서 뺀다(파일은 그대로) */
   ignores?: readonly string[];
+  /** 지시 파일이면 실제 글에서 조각마다의 출처를 낸다(출처 표) */
+  parts?: PartsOf;
   next(current: string | null): string;
 };
 

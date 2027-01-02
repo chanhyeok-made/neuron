@@ -9,6 +9,7 @@ import { NEURON_CLI } from "../../contracts/cli";
 import { fullPacks, packItemTag, packItemText, packSize } from "../../contracts/pack-load";
 import type { IntentPack } from "./config";
 import type { PackLoad } from "./context-bundle";
+import { guideOf, joinPieces, type Origin, type Piece } from "./origins";
 
 /** 전문으로 싣지 못한 묶음의 제목 목록 상한(모든 묶음을 더해, 글자 수) */
 export const PACKS_LIST_MAX = 3_000;
@@ -22,16 +23,17 @@ const WHY_LINES: Record<IntentPack["read"], string> = { always: "글이 길어",
 type Item = IntentPack["items"][number];
 const lineOf = (i: Item) => `- ${i.line} \`${packItemTag(i)}\``;
 
-export function packSection(x: { packs: readonly IntentPack[]; already: ReadonlySet<string> }): { body: string; loads: PackLoad[] } {
+export function packSection(x: { packs: readonly IntentPack[]; already: ReadonlySet<string> }): { body: string; /** 머리글과 묶음마다의 조각(이으면 body) */ pieces: Piece[]; from: Origin; loads: PackLoad[] } {
   const own = new Map(x.packs.map((p) => [p.id, p.items.filter((i) => !x.already.has(i.id))]));
   const full = fullPacks(x.packs.filter((p) => !p.missed && p.read === "always").map((p) => ({ id: p.id, size: packSize(own.get(p.id)!) })));
-  const seen = new Set<string>(), loads: PackLoad[] = [], parts: string[] = [];
+  const seen = new Set<string>(), loads: PackLoad[] = [], parts: Piece[] = [];
+  const put = (p: IntentPack, text: string) => parts.push({ text: text.trim(), from: { id: `pack:${p.id}`, kind: "pack", name: p.line, rev: p.version } });
   let room = PACKS_LIST_MAX;
   // 전문인 묶음을 먼저 정해, 목록만 싣는 묶음과 겹친 의도는 전문 쪽에 남긴다
   for (const p of [...x.packs.filter((q) => full.has(q.id)), ...x.packs.filter((q) => !full.has(q.id))]) {
     const head = `### ${p.line} (버전 ${p.version})`, show = `${SHOW} ${p.id}`;
     if (p.missed) {
-      parts.push(`${head}\n\n이번에 글을 읽지 못해 싣지 않았어요(${p.missed}). \`${show}\`로 읽고 시작해요.`);
+      put(p, `${head}\n\n이번에 글을 읽지 못해 싣지 않았어요(${p.missed}). \`${show}\`로 읽고 시작해요.`);
       loads.push({ id: p.id, line: p.line, version: p.version, how: "missed", items: 0, same: 0 });
       continue;
     }
@@ -48,11 +50,12 @@ export function packSection(x: { packs: readonly IntentPack[]; already: Readonly
       if (lines.length < items.length) out.push(`${items.length - lines.length}개 더 있어요: \`${show}\``);
     }
     if (same) out.push(`이 글의 다른 자리에 이미 실린 ${same}개는 다시 싣지 않았어요.`);
-    parts.push([head, ...out].join("\n\n"));
+    put(p, [head, ...out].join("\n\n"));
     loads.push({ id: p.id, line: p.line, version: p.version, how: full.has(p.id) ? "full" : p.read === "find" ? "find" : "index", items: items.length, same });
   }
   const intro = `이 에이전트가 켠 묶음이에요: ${x.packs.map((p) => `${p.line}(버전 ${p.version}, \`${p.id}\`)`).join(", ")}. 여기 실린 원칙·지침은 다른 절의 규칙처럼 지켜요. 무엇을 켜고 어떻게 읽고 어느 버전을 쓸지는 이 에이전트의 주인이 골라요. 글이 끊겨 보이면 \`${SHOW} <묶음 id>\`로 읽어요.`;
-  return { body: [intro, ...parts].join("\n\n"), loads };
+  const from = guideOf("packs", "묶음"), pieces = [{ text: intro, from }, ...parts];
+  return { body: joinPieces(pieces), pieces, from, loads };
 }
 
 /** 묶음 하나나 그 항목 하나의 전문(pack show): 묶음은 id나 이름, 항목은 id나 그 앞자리. 못 찾거나 여럿이면 까닭 */

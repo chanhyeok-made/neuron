@@ -58,5 +58,5 @@ export const orgModule: NeuronModule = {
   enabled: () => true,
   problems: (c) => orgGaps(c),
   // 실을 줄이 없으면(일하는 법도 전화망도 없는 조직) 조각째 싣지 않는다
-  contribute: () => ({ setup: { sections: ORG_LINES.length ? [{ id: "org", title: "조직(에이전트끼리 일하는 법)", body: ORG_LINES.join("\n") }] : [] } }),
+  contribute: () => ({ setup: { sections: ORG_LINES.length ? [{ id: "org", title: "조직(에이전트끼리 일하는 법)", from: { id: "neuron:org", kind: "org", name: "조직(에이전트끼리 일하는 법)" }, body: ORG_LINES.join("\n") }] : [] } }),
 };

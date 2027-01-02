@@ -14,6 +14,7 @@ import { manifestVersion } from "../domain/pin";
 import { olderThan, stampedVersion } from "../domain/stamp";
 import { type ExecutionBinding, type Facts, productSpaceOf, type ReadCause, unreadable } from "../domain/facts";
 import { keyScopeSay } from "../domain/key-shape";
+import { guideOf, type InstructionFile, instructionFile } from "../domain/origins";
 import type { Section } from "../domain/setup";
 import { type NeuronModule, type Need, needFindings } from "../domain/module";
 import { MODULES, SESSION_MODULES } from "../modules";
@@ -167,6 +168,8 @@ export type PrepareResult = {
   cause?: ReadCause;
   /** 세운 맥락(3층 묶음)과 세션 하네스가 읽는 지시 글의 글자 수 */
   context?: { bundle: ContextBundle; chars: number };
+  /** 지시 파일마다의 출처 표(지금 파일이 만든 글과 같은 것만). 세우기의 결과를 바꾸지 않게 부를 때 낸다 */
+  origins?: (sha256: (text: string) => string) => InstructionFile[];
   /** 봉인된 지시 글(sealedInstructions) 가운데 원천과 달라졌지만 세션 안이라 다시 쓰지 않은 것: 다음 준비가 세운다 */
   held?: string[];
   /** 선언 없는 자리(bare)가 세우는 파일의 자리: 커밋할 .gitignore가 없어 문이 git의 exclude에 적는다(use-cases/exclude) */
@@ -191,7 +194,7 @@ export function modulesWanting(c: NeuronConfig, ids: readonly string[], modules:
   return modules.filter((m) => m.enabled(c) && (m.wants?.(c).docs ?? []).some((d) => d.ids.some((id) => gone.has(id) && !d.checkOnly?.includes(id))));
 }
 /** 빠진 몫을 알리는 지시 글 한 묶음(모듈이 아니라 문이 낸다): 맨 앞에 두어 세션이 규칙 일부가 없다는 것을 먼저 본다 */
-const droppedSection = (dropped: readonly NeuronModule[], why: string): Section => ({ id: "neuron-dropped", title: "빠진 몫(원천을 못 읽음)", body: `${dropped.length ? `원천을 못 읽어 이 몫을 빼고 세웠어요: ${dropped.map((m) => m.id).join(", ")}.` : "원천을 못 읽었어요(빠진 몫은 없어요)."} ${why}` });
+const droppedSection = (dropped: readonly NeuronModule[], why: string): Section => ({ id: "neuron-dropped", title: "빠진 몫(원천을 못 읽음)", from: guideOf("dropped", "빠진 몫"), body: `${dropped.length ? `원천을 못 읽어 이 몫을 빼고 세웠어요: ${dropped.map((m) => m.id).join(", ")}.` : "원천을 못 읽었어요(빠진 몫은 없어요)."} ${why}` });
 const noteModule = (section: Section): NeuronModule => ({ id: "neuron-dropped", enabled: () => true, contribute: () => ({ setup: { sections: [section] } }) });
 /** above: 세션 폴더가 이 자리 위에 있으면 자리에서 세션 폴더까지의 상대 경로(세션 설정 6층이 준다, facts.above) */
 /**
@@ -209,6 +212,18 @@ export async function sessionFileTexts(c: NeuronConfig, p: Ports, paths: readonl
 
 export async function sessionFileText(c: NeuronConfig, p: Ports, path: string, harness?: Harness, tools: readonly ToolSpec[] = [], hookSuppliers?: HookSuppliers): Promise<string | null> {
   return (await sessionFileTexts(c, p, [path], harness, tools, hookSuppliers))[path] ?? null;
+}
+
+/**
+ * 지시 파일의 출처 표: 지금 파일을 다시 지어도 바뀔 것이 없을 때만 낸다(옛 글을 두었거나 손으로 고친 파일은 뺀다).
+ * @intent principle:data.fail-loudly@1
+ */
+function originsOf(edits: readonly FileEdit[], files: Ports["files"], version: string | null, sha256: (text: string) => string): InstructionFile[] {
+  return edits.flatMap((e) => {
+    const text = e.parts && inScope("session")(e) ? files.read(e.path) : null;
+    if (text === null || planEdits(edits.filter((x) => x.path === e.path), () => text, version).length) return [];
+    return instructionFile(e.path, text, e.parts!, sha256) ?? [];
+  });
 }
 
 /** 세우기 전에 원천 문서에 기대지 않는 바깥 받기를 미리 띄운다(prepare와 같은 모듈·같은 몫, facts warmFacts) */
@@ -303,7 +318,7 @@ export async function prepareProject(c: NeuronConfig, p: Ports, session: { proje
   const loaded = (path: string) => loadedFrom(path, readNow).map((x) => x.text).join("\n\n");
   const late = [...reads].filter((path) => session.unread || created.has(path)).flatMap((path) => (readNow(path) === null ? [] : [{ path, text: loaded(path) }]));
   const chars = [...(reads.size ? reads : instructions)].reduce((n, path) => n + (readNow(path) === null ? 0 : loaded(path).length), 0);
-  return { problems: why ? [why] : [], changes: written, ...(held.length ? { held } : {}), ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), ...(exclude ? { exclude } : {}), context: { bundle: plan.context, chars } };
+  return { problems: why ? [why] : [], changes: written, ...(held.length ? { held } : {}), ...(executionFiles ? { executionFiles } : {}), ...(rebuild ? causeOf : failed.length ? { partial: failed, ...causeOf } : {}), ...(late.length ? { late } : {}), ...(exclude ? { exclude } : {}), context: { bundle: plan.context, chars }, origins: (sha256) => originsOf(compose(c, facts, modules).edits, p.files, runningVersion(facts), sha256) };
 }
 
 /** 이 선언의 하네스가 읽는 지시 글 가운데 자리에 생긴 것(init 끝 말이 만들지 않은 파일을 읽으라 하지 않게) */

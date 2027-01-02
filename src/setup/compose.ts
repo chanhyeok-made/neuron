@@ -31,7 +31,7 @@ export function compose(c: NeuronConfig, facts: Facts, modules: readonly NeuronM
   // 켠 묶음은 모든 모듈의 글 뒤 마지막 절이다: 앞 절이 전문으로 실은 의도를 알아야 겹치지 않고, 글 상한이 있는 하네스가 뒤를 자르면 묶음부터 잘린다(저장소 규칙이 먼저다)
   if (c.intent?.packs?.length) {
     const p = packSection({ packs: c.intent.packs, already: new Set((setup.context?.always ?? []).filter((i) => i.how === "full").map((i) => i.id)) });
-    setup.sections = [...setup.sections, { id: "packs", title: "묶음", body: p.body }];
+    setup.sections = [...setup.sections, { id: "packs", title: "묶음", body: p.body, pieces: p.pieces, from: p.from }];
     setup.context = mergeBundles([setup.context, { ...emptyBundle(), packs: p.loads }]);
   }
   if (f.hookExecution) setup.executionRoot = f.hookExecution.directory;

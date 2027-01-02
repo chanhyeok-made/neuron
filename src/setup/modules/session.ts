@@ -5,6 +5,7 @@
  * 훅 스크립트는 의존성 없이 돈다(새 세션엔 node_modules가 없다). 넣는 글은 상한(SESSION_MAX)까지라 check가 지시 글 크기에 그만큼 센다
  * @intent rule:neuron.source-copy@1 rule:neuron.context-size@1 principle:data.facts-only@3 principle:data.fail-loudly@1
  */
+import { guideOf } from "../domain/origins";
 import { assembly, sources } from "../../assembly";
 import { isSourceRef } from "../../contracts/source";
 import { DECLARATION_FILES, DECLARATION_LABEL } from "../../contracts/declaration";
@@ -113,7 +114,7 @@ export const sessionModule: NeuronModule = {
         { path: SESSION_FILE, by: "session", what: "세션 잇기 훅(세션을 열 때·메모리 더하기)", executable: true, at: "session" as const, serves: "guard" as const, next: () => sessionScript(c, f.hookExecution?.place, f.hookExecution) },
         ignoreSessionFiles("session", [SESSION_FILE]),
       ],
-      setup: { sections: [{ id: "session", title: "세션 잇기", body }], hooks: sessionHooks(c) },
+      setup: { sections: [{ id: "session", title: "세션 잇기", from: guideOf("session", "세션 잇기"), body }], hooks: sessionHooks(c) },
     };
   },
 };

@@ -1,3 +1,4 @@
+import { guideOf } from "../domain/origins";
 import { hookRoot } from "../domain/hook-settings";
 import { SUPPLIER_RUNNER } from "../domain/hook-suppliers";
 import { PRODUCT } from "../../contracts/neuron-package";
@@ -955,7 +956,7 @@ export const agentModule: NeuronModule = {
         ...OLD_AGENT_FILES.map((path) => ({ path, by: "agent", what: `예전 입구(${AGENT_FILE}로 옮김)`, remove: true, next: () => "" })),
       ],
       setup: {
-        sections: [{ id: "boot", title: "시작 글이 없을 때", body: `- ${BOOT_SAY}` }],
+        sections: [{ id: "boot", title: "시작 글이 없을 때", from: guideOf("boot", "시작 글이 없을 때"), body: `- ${BOOT_SAY}` }],
         // 묻지 않고 부른다: 읽기·기기 기록·이름과 숫자의 재기뿐이다
         allow: AGENT_MODES.map((x) => `node ${AGENT_FILE} ${x}`),
         // scope project 훅의 문: 세션 프로젝트를 아는 것은 이 입구라 문을 낸다(판정은 판정 층 loadsHere, 도식 8e)

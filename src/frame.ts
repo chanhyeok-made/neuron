@@ -79,7 +79,8 @@ export { embedFunctions, TAKE_NEW_ENV, type HarnessScript } from "./setup/domain
 export { HARNESS_MODULE_CONTRACT, type HarnessModule, type HarnessParts } from "./harness-module";
 export { hoistFree } from "./setup/domain/hook-settings";
 export type { AgentAdapter } from "./setup/domain/agent";
-export { renderSections, type AgentSetup, type PathRule, type Section } from "./setup/domain/setup";
+export { blockParts, FRAME, guideOf, joinPieces, type Origin, type Piece } from "./setup/domain/origins";
+export { renderSections, sectionPieces, type AgentSetup, type PathRule, type Section } from "./setup/domain/setup";
 export type { FileEdit } from "./setup/domain/edit";
 export { dropBlock, editJson, handWritten, setBlock } from "./setup/domain/text";
 export { MANAGED, settingsHooks, hookRoot, type HookEntry, type HookShape } from "./setup/domain/hook-settings";

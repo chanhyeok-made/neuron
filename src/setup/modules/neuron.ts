@@ -1,3 +1,4 @@
+import { guideOf } from "../domain/origins";
 import type { ExecutionBinding } from "../domain/facts";
 import { PRODUCT } from "../../contracts/neuron-package";
 /** neuron 자신: 만든 구간을 손으로 고치지 않는다는 지시와, 묻지 않고 돌려도 되는 세우기 명령(도구 명령은 도구가 정한 허락을 따른다: tools 모듈) */
@@ -32,7 +33,7 @@ export const neuronModule: NeuronModule = {
   contribute: (c, f) => ({
     setup: {
       sections: [{
-        id: "dna", title: `기본 틀(${PRODUCT})`,
+        id: "dna", title: `기본 틀(${PRODUCT})`, from: guideOf("base", "기본 틀"),
         // 저장소 없는 자리(bare)엔 선언·커밋·CI가 없다: 세우기(prepare)만 돌고 바꿀 것은 원천에서 고친다
         body: (c.bare ? [
           `이 자리(${c.project.name})는 선언 파일 없이 프로젝트 id로 세웠어요. 지시 글·훅은 세션을 열 때 원천에서 만들고 저장소에는 커밋하지 않아요.`,

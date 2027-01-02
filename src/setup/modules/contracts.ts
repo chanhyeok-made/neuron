@@ -4,6 +4,7 @@
  * 쓰는 제품은 선언에 적지 않는다: 표의 "기대는 제품"이 정본이다. 표에 없는 이름, 이 프로젝트에 속하지 않는 제품, 맞는 파일이 없는 글롭은 막는다
  * @intent concept:product@2 principle:meta.one-source@3 principle:code.decisive-checks@1
  */
+import { guideOf } from "../domain/origins";
 import { NEURON_CLI } from "../../contracts/cli";
 import { CONTRACTS_FILE, contractsDeclProblems, contractsJsonOf, handsOf, pushersDeclProblems, renderJson } from "../../contracts/product-contracts";
 import { parseProductsJson, PRODUCTS_JSON } from "../../directory";
@@ -32,7 +33,7 @@ export const contractsModule: NeuronModule = {
     return {
       edits: [{ path: CONTRACTS_FILE, by: "contracts", what: `계약 선언 ${r.json.contracts.length}개(제품 표 판 ${table.json.revision}의 행 id로)`, next: () => renderJson(r.json) }],
       // 늘 싣는 글이라 짧게: 어느 경로가 누구의 계약인지와, 그 제품에 기대는 쪽을 찾는 길만
-      setup: { sections: [{ id: "contracts", title: "계약 경로", body: `이 경로는 그 제품의 계약이에요. 바꾸는 PR은 합치기 전에 그 제품에 기대는 쪽의 주인에게 보여 줘요(\`${NEURON_CLI} owner <제품>\`의 "기대는 쪽").\n${lines.join("\n")}${owned.length ? `\n\n맡는 길이 있는 제품: ${owned.join(", ")}. 어느 길이 누구 것인지는 \`${CONTRACTS_FILE}\`의 owns에 있어요("!"는 빼기): 남의 맡는 길을 바꾸는 PR은 합치기 전에 그 제품의 주인에게 보여 줘요.` : ""}` }] },
+      setup: { sections: [{ id: "contracts", title: "계약 경로", from: guideOf("contracts", "계약 경로"), body: `이 경로는 그 제품의 계약이에요. 바꾸는 PR은 합치기 전에 그 제품에 기대는 쪽의 주인에게 보여 줘요(\`${NEURON_CLI} owner <제품>\`의 "기대는 쪽").\n${lines.join("\n")}${owned.length ? `\n\n맡는 길이 있는 제품: ${owned.join(", ")}. 어느 길이 누구 것인지는 \`${CONTRACTS_FILE}\`의 owns에 있어요("!"는 빼기): 남의 맡는 길을 바꾸는 PR은 합치기 전에 그 제품의 주인에게 보여 줘요.` : ""}` }] },
     };
   },
 };

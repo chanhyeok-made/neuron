@@ -12,7 +12,7 @@ import { assembly, harnessIds } from "../../assembly";
 const AGENTS = assembly().harnesses.agents;
 
 const setup: AgentSetup = {
-  sections: [{ id: "rules", title: "프로젝트 규칙", body: "- **원천에서 고친다** `rule:x.fix-at-source`\n- **기억보다 검사** `rule:x.check`" }],
+  sections: [{ id: "rules", title: "프로젝트 규칙", from: { id: "neuron:t", kind: "guide", name: "t" }, body: "- **원천에서 고친다** `rule:x.fix-at-source`\n- **기억보다 검사** `rule:x.check`" }],
   context: { always: [{ id: "rule:x.fix-at-source", from: "rules", how: "full" }], byPath: [], onCall: [{ id: "rule:x.check", from: "rules", how: "index" }] },
   pathRules: [],
   hooks: [

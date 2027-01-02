@@ -4,6 +4,7 @@
  * 훅도 같은 파일을 부른다(start·tool·stop·loaded·edit·guard). 사람이 쓰는 `npx neuron intent show|leak|review`는 같은 함수를 부르는 다른 문이다
  * @intent principle:code.one-implementation@1 rule:neuron.checks-guard@1
  */
+import type { InstructionFile } from "./origins";
 import { PLACE_DIR } from "../../contracts/place";
 
 export const AGENT_FILE = `${PLACE_DIR}/agent.mjs`;
@@ -57,6 +58,11 @@ export type InstallHooksJson =
       sealed: { path: string; what: string }[];
     }
   | { ok: false; why: string };
+/**
+ * prepare --json이 stdout 마지막에 내는 한 줄(사람이 읽는 줄은 그 앞에 그대로). 표를 못 냈으면 instructions가 비고 까닭은 stderr에 있다.
+ * 표에 없는 파일·바이트는 출처를 모르는 것이다(공백뿐인 틈은 빼고). --hook과 --loads --json에는 내지 않는다
+ */
+export type PrepareJson = { ok: true; instructions: InstructionFile[] } | { ok: false; why: string };
 /** 예전 이름(v0.235.0까지): 부르는 쪽이 install-hooks로 옮길 때까지 같은 일을 하는 별명 */
 export const HOIST_MODE = "hoist";
 /** 예전 입구(v0.46.0까지): apply가 지운다 */

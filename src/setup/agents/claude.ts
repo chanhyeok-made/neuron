@@ -4,7 +4,7 @@
  * 커밋한 CLAUDE.md는 사람이 쓴 것만 남긴다(예전 판의 neuron 구간은 걷는다).
  * 커밋한 .claude/settings.json은 사람 것만 남긴다: 예전 판이 단 neuron 훅(명령으로 알아본다, MANAGED)과 neuron 허락을 걷고, 남은 것이 없으면 지운다(정적 0, ikie 9c9ab32c)
  */
-import { type AgentAdapter, type AgentId, type AgentSetup, alwaysLoaded, NEURON_CLI, dropBlock, editJson, type FileEdit, handWritten, type HookShape, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, type PathRule, renderSections, retireInstructions, type Section, setBlock, settingsHooks, sharedSectionsOf, skillPlacement } from "../../frame";
+import { blockParts, FRAME, guideOf, joinPieces, sectionPieces, type AgentAdapter, type AgentId, type AgentSetup, alwaysLoaded, NEURON_CLI, dropBlock, editJson, type FileEdit, handWritten, type HookShape, ignoreSessionFiles, INSTRUCTIONS_BLOCK, loadedFrom, type PathRule, renderSections, retireInstructions, type Section, setBlock, settingsHooks, sharedSectionsOf, skillPlacement } from "../../frame";
 import { PRODUCT } from "../../frame";
 export { MANAGED, settingsHooks } from "../../frame";
 import { CLAUDE_LOCAL, CLAUDE_SETTINGS_LOCAL } from "../domain/harness/claude-code";
@@ -73,7 +73,7 @@ function claudeNotes(setup: AgentSetup): Section[] {
     setup.pathRules.length ? "- 그때 읽는 것 가운데 경로가 있는 것은 경로가 맞으면 .claude/rules에서 저절로 실려요." : "",
     setup.hooks.some((h) => h.needs?.includes("memory")) ? "- Claude 자기 메모리에 쓴 사실은 훅이 원천 메모리로 한 줄씩 옮겨요." : "",
   ].filter(Boolean);
-  return lines.length ? [{ id: "claude", title: "Claude Code", body: lines.join("\n") }] : [];
+  return lines.length ? [{ id: "claude", title: "Claude Code", from: guideOf("claude", "Claude Code"), body: lines.join("\n") }] : [];
 }
 
 const allowRules = (s: AgentSetup) => s.allow.map((c) => `Bash(${c}:*)`);
@@ -159,12 +159,13 @@ export const claude: AgentAdapter = {
     // 파일마다 하네스가 머리글을 붙이므로 칸마다가 아니라 이어진 같은 층(전역·프로젝트)끼리 한 파일로 둔다(칸마다 두면 다른 프로젝트 둘에서 줄어든 것의 70%를 머리글이 먹었다)
     const sections = [...setup.sections, ...claudeNotes(setup)];
     const skills = skillsOf(setup, listed);
-    const shared = sharedSectionsOf(runsOf(sections).map((run) => ({ id: run[0]!.scope === "global" ? "global" : project.name, text: renderSections(run) })), above, "claude");
+    const shared = sharedSectionsOf(runsOf(sections).map((run) => ({ id: run[0]!.scope === "global" ? "global" : project.name, pieces: sectionPieces(run) })), above, "claude");
     // 사람이 쓴 AGENTS.md를 맨 앞에(Codex의 AGENTS.override.md처럼 사람 글이 먼저)
     const human = agentsImportOf(files, `# ${project.name}`);
-    const body = [human, shared ? shared.body : renderSections(sections)].filter(Boolean).join("\n\n");
+    const pieces = [...(human ? [{ text: human, from: FRAME }] : []), ...(shared ? [{ text: shared.body, from: FRAME }] : sectionPieces(sections))];
+    const head = `# ${project.name}`;
     return [
-    { path: CLAUDE_LOCAL, by: "claude", what: "지시 글(세울 때 원천에서)", at: "session" as const, serves: "context" as const, next: (cur: string | null) => setBlock(cur, INSTRUCTIONS_BLOCK, body, `# ${project.name}`) },
+    { path: CLAUDE_LOCAL, by: "claude", what: "지시 글(세울 때 원천에서)", at: "session" as const, serves: "context" as const, parts: blockParts(INSTRUCTIONS_BLOCK, pieces, [{ text: head, from: FRAME }]), next: (cur: string | null) => setBlock(cur, INSTRUCTIONS_BLOCK, joinPieces(pieces), head) },
     ...(shared?.edits ?? []),
     ...ruleEdits(setup.pathRules, listed[RULES_DIR] ?? []),
     ...retireInstructions("CLAUDE.md", "claude", files["CLAUDE.md"], `# ${project.name}`),

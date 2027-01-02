@@ -25,7 +25,7 @@ describe("gemini 읽기(순수)", () => {
 
 describe("gemini 어댑터", () => {
   const setup: AgentSetup = {
-    sections: [{ id: "r", title: "규칙", body: "본문" }], pathRules: [], allow: [],
+    sections: [{ id: "r", title: "규칙", from: { id: "neuron:t", kind: "guide", name: "t" }, body: "본문" }], pathRules: [], allow: [],
     hooks: [
       { by: "m", judge: "memory", event: "session-start", run: ".dna/m.mjs start" },
       { by: "m", judge: "one-project", event: "before-edit", run: ".dna/a.mjs place", needs: ["edits"] },

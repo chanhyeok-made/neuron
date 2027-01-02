@@ -6,6 +6,7 @@
  * @intent rule:neuron.source-copy@1 rule:neuron.one-channel@1 rule:neuron.session-project@1
  */
 import type { FileEdit } from "./edit";
+import { joinPieces, type Piece, wholeParts } from "./origins";
 import { dropBlock, handWritten, withLines } from "./text";
 import { PRODUCT } from "../../contracts/neuron-package";
 
@@ -49,12 +50,12 @@ export const sharedFileOf = (above: string, id: string, text: string) => `${abov
  * 자리 하나만 만져도 그 자리의 칸이 모두 실린다: 빠지는 것은 이미 실린 같은 글뿐이다
  * @intent principle:meta.lean-context@2 rule:neuron.one-channel@1
  */
-export function sharedSectionsOf(rendered: readonly { id: string; text: string }[], above: string | undefined, by: string): { body: string; edits: FileEdit[] } | null {
+export function sharedSectionsOf(rendered: readonly { id: string; pieces: readonly Piece[] }[], above: string | undefined, by: string): { body: string; edits: FileEdit[] } | null {
   if (!above) return null;
-  const files = rendered.map((s) => ({ path: sharedFileOf(above, s.id, s.text), text: `${s.text.trim()}\n` }));
+  const files = rendered.map((s) => { const text = joinPieces(s.pieces); return { path: sharedFileOf(above, s.id, text), text: `${text.trim()}\n`, parts: wholeParts(s.pieces) }; });
   return {
     body: files.map((f) => `@${f.path}`).join("\n"),
-    edits: files.map((f) => ({ path: f.path, by, what: "지시 글의 칸(세션 폴더에 한 번, 같은 글은 같은 파일)", at: "session" as const, serves: "context" as const, next: () => f.text })),
+    edits: files.map((f) => ({ path: f.path, by, what: "지시 글의 칸(세션 폴더에 한 번, 같은 글은 같은 파일)", at: "session" as const, serves: "context" as const, parts: f.parts, next: () => f.text })),
   };
 }
 

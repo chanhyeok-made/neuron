@@ -10,7 +10,7 @@ import { importsOf, loadedFrom } from "../domain/context";
 import { SHARED_DIR } from "../domain/session-files";
 
 const setup: AgentSetup = {
-  sections: [{ id: "a", title: "원칙", body: "사실만 저장해요" }],
+  sections: [{ id: "a", title: "원칙", from: { id: "neuron:t", kind: "guide", name: "t" }, body: "사실만 저장해요" }],
   pathRules: [],
   hooks: [
     { by: "w", event: "session-start", run: ".neuron/pack/pack-hook.sh session-start", timeoutSec: 30 },
@@ -25,9 +25,9 @@ const text = (edits: ReturnType<typeof claude.edits>, read: (p: string) => strin
 describe("Claude", () => {
   it("세션 폴더가 자리 위면(저장소 여럿) 칸마다 세션 폴더의 지문 파일로 두고 부른다: 같은 칸은 한 파일, 다른 칸은 다른 파일, 한 자리만 만져도 빠지는 칸이 없다", () => {
     // 두 프로젝트: 메타 규칙은 같고 프로젝트 규칙은 다르다
-    const meta = { id: "meta-meta", title: "메타 규칙: meta (판 3)", body: "같은 사실은 한 곳에 둬요", scope: "global" as const };
-    const a: AgentSetup = { ...setup, sections: [meta, { id: "rules-a", title: "프로젝트 규칙: a", body: "a만의 규칙" }] };
-    const b: AgentSetup = { ...setup, sections: [meta, { id: "rules-b", title: "프로젝트 규칙: b", body: "b만의 규칙" }] };
+    const meta: AgentSetup["sections"][number] = { id: "meta-meta", title: "메타 규칙: meta (판 3)", from: { id: "neuron:t", kind: "guide", name: "t" }, body: "같은 사실은 한 곳에 둬요", scope: "global" as const };
+    const a: AgentSetup = { ...setup, sections: [meta, { id: "rules-a", title: "프로젝트 규칙: a", from: { id: "neuron:t", kind: "guide", name: "t" }, body: "a만의 규칙" }] };
+    const b: AgentSetup = { ...setup, sections: [meta, { id: "rules-b", title: "프로젝트 규칙: b", from: { id: "neuron:t", kind: "guide", name: "t" }, body: "b만의 규칙" }] };
     const files: Record<string, string> = {};
     for (const [place, s] of [["A", a], ["B", b]] as const) for (const [path, t] of Object.entries(text(claude.edits(s, { name: place }, [], {}, {}, "..")))) files[path.startsWith("../") ? path.slice(3) : `${place}/${path}`] = t;
     const shared = Object.keys(files).filter((p) => p.startsWith(`${SHARED_DIR}/`));

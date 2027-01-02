@@ -8,6 +8,7 @@
  * @until 2027-03-31 러너와 워크플로가 모두 새 이름을 쓰면 옛 이름 읽기를 걷는다
  * @intent rule:neuron.checks-guard@1 principle:code.one-implementation@1
  */
+import { guideOf } from "../domain/origins";
 import type { NeuronConfig } from "../domain/config";
 import type { Contribution, NeuronModule } from "../domain/module";
 import { NEURON_CLI } from "../../contracts/cli";
@@ -318,7 +319,7 @@ export const runnerModule: NeuronModule = {
       ...(m.slots === undefined ? {} : { needs: [{ by: "runner", who: "agent" as const, say: `${DECLARATION_LABEL}의 runner.mac.slots는 이제 읽지 않아요: 몇 개가 함께 도는지는 Mac의 무거운 일 문이 정해요. 그 칸을 빼요` }] }),
       // 러너 등록은 할 일로 띄우지 않는다: check는 러너가 있는지 볼 수 없어 등록한 뒤에도 늘 떴다(2026-11-06 소비 저장소 셋, 러너는 돌고 있었다).
       // 처음 한 번 하는 사람 손이라 README "사람 허락"에 두고, 등록하지 않으면 자체 러너 잡이 기다리기만 해 드러난다
-      setup: { sections: [{ id: "runner", title: "Mac 자체 러너", body }] },
+      setup: { sections: [{ id: "runner", title: "Mac 자체 러너", from: guideOf("runner", "Mac 자체 러너"), body }] },
     };
   },
 };

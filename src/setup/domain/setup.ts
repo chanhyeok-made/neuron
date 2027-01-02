@@ -7,9 +7,16 @@
  * 지시 글 한 묶음(Markdown). scope global: 프로젝트를 가리지 않고 같은 글(메타 규칙·전역 원칙, 의도 모듈이 층으로 정한다).
  * 저장소 여럿을 붙인 세션에서 어댑터가 프로젝트 몫과 나눠 한 번만 싣는 데 쓴다(어댑터가 모르면 그냥 차례대로 싣는다)
  */
-export type Section = { id: string; title: string; body: string; scope?: "global" };
+export type Section = {
+  id: string; title: string; body: string; scope?: "global";
+  /** 이 글을 누가 정했나(출처 표, origins.ts) */
+  from: Origin;
+  /** 출처가 여럿인 절: body를 차례대로 나눈 것(이으면 body다). 없으면 절 하나가 한 조각 */
+  pieces?: readonly Piece[];
+};
 /** 훅이 붙는 때: 세션 시작, 사람이 말한 때, 파일 고치기 전·뒤(어느 도구가 고치나는 에이전트 어댑터가 안다), 도구를 쓰기 전, 도구를 쓴 뒤, 끝낼 때, 규칙 글이 나중에 실린 때(경로가 맞거나 하위 폴더에 들어가서) */
 import type { Moment, Need } from "../../contracts/harness";
+import { joinPieces, type Origin, type Piece } from "./origins";
 import { type ContextBundle, mergeBundles } from "./context-bundle";
 import type { JudgeId } from "./judges";
 import type { ShelfSkill } from "../../contracts/skills";
@@ -101,4 +108,9 @@ export const mergeSetups = (xs: readonly Partial<AgentSetup>[]): AgentSetup => {
 };
 
 /** 지시 글 전체(Markdown, ##부터) */
-export const renderSections = (s: readonly Section[]) => s.map((x) => `## ${x.title}\n\n${x.body.trim()}`).join("\n\n");
+export const renderSections = (s: readonly Section[]) => joinPieces(sectionPieces(s));
+/** 지시 글 전체를 출처마다 나눈 조각(이으면 renderSections의 글이다: 글과 출처 표가 같은 조각에서 나온다) */
+export const sectionPieces = (s: readonly Section[]): Piece[] => s.flatMap((x) => {
+  const [first, ...rest] = x.pieces?.length ? x.pieces : [{ text: x.body.trim(), from: x.from }];
+  return [{ text: `## ${x.title}\n\n${first!.text}`, from: first!.from }, ...rest];
+});
