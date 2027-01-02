@@ -3,7 +3,7 @@
  * @intent principle:code.checked-at-boundary@1 principle:data.fail-loudly@1
  */
 import { describe, expect, it } from "vitest";
-import { dayAfter, memoryExpired, memoryFieldsOf, memoryRowsOf } from "./memory";
+import { dayAfter, memoryExpired, memoryFieldsOf, memoryRowsOf, sharePointers } from "./memory";
 
 describe("메모리 행 경계 판정", () => {
   it("칸 정의: id·이름이 글자인 칸만, 보기도 같은 판정", () => {
@@ -50,5 +50,17 @@ describe("달력 날 더하기", () => {
   it("달·해·윤날을 넘는다", () => {
     expect([dayAfter("2026-01-01", 30), dayAfter("2024-02-28", 1), dayAfter("2023-02-28", 1), dayAfter("2026-12-13", 90), dayAfter("2000-01-01", 90), dayAfter("1999-12-31", 1)])
       .toEqual(["2026-01-31", "2024-02-29", "2023-03-01", "2027-03-13", "2000-03-31", "2000-01-01"]);
+  });
+});
+
+describe("선반 가리킴 줄 그리기", () => {
+  const line = (say: string, id: string) => `- 열 때: ${say} → \`node n.mjs shelf show "자리 배움" ${id}\` (2026-12-08, e044ffd0)`;
+  it("같은 여는 명령이 둘 이상이면 줄에는 id만 남기고 명령은 끝에 한 번만 적는다", () => {
+    expect(sharePointers([line("가", "29296f44"), "- 다른 사실 (2026-12-28, 4815fc86)", line("나", "11112222")].join("\n"))).toBe(
+      '- 열 때: 가 → 배움 29296f44 (2026-12-08, e044ffd0)\n- 다른 사실 (2026-12-28, 4815fc86)\n- 열 때: 나 → 배움 11112222 (2026-12-08, e044ffd0)\n- "열 때" 줄의 증상이나 일을 만나면 먼저 `node n.mjs shelf show "자리 배움" <배움 id>`로 열어요',
+    );
+  });
+  it("한 번뿐인 명령은 그대로 둔다", () => {
+    expect(sharePointers(line("가", "29296f44"))).toBe(line("가", "29296f44"));
   });
 });

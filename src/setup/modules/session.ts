@@ -10,7 +10,7 @@ import { assembly, sources } from "../../assembly";
 import { isSourceRef } from "../../contracts/source";
 import { DECLARATION_FILES, DECLARATION_LABEL } from "../../contracts/declaration";
 import { ignoreSessionFiles } from "../domain/session-files";
-import { bundleBasis, bundleProblems, DREAM_FOLD_MAX, DREAM_MAX, DREAM_WHY, dreamQueue, dreamSize, FOLD_DEBT, foldDue, foldedIds, foldHints, isBundle, liveMemory, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_FOLD_AT, MEMORY_KINDS, MEMORY_MAX, MEMORY_SCHEMA, MEMORY_STATES, membersOf, memoryAddedAt, memoryDate, memoryFieldsOf, memoryFreshness, memoryIndex, memoryLine, memoryRowsOf, REMEMBER_MAX, rowTag, sameFact, similarFact } from "../../contracts/memory";
+import { bundleBasis, bundleProblems, DREAM_FOLD_MAX, DREAM_MAX, DREAM_WHY, dreamQueue, dreamSize, FOLD_DEBT, foldDue, foldedIds, foldHints, isBundle, liveMemory, MEMORY_CHECKS, MEMORY_FIELDS, MEMORY_FOLD_AT, MEMORY_KINDS, MEMORY_MAX, MEMORY_SCHEMA, MEMORY_STATES, membersOf, memoryAddedAt, memoryDate, memoryFieldsOf, memoryFreshness, memoryIndex, memoryLine, memoryRowsOf, REMEMBER_MAX, rowTag, sameFact, sharePointers, similarFact } from "../../contracts/memory";
 import { type NeuronConfig, MEMORY_MIRRORS, mirrorsMemory } from "../domain/config";
 import type { ExecutionBinding, Facts } from "../domain/facts";
 import type { NeuronModule, Need } from "../domain/module";
@@ -157,7 +157,7 @@ const C = ${JSON.stringify(conf)};
 const MEMORY_FIELDS = ${JSON.stringify(MEMORY_FIELDS)}, MEMORY_STATES = ${JSON.stringify(MEMORY_STATES)}, MEMORY_CHECKS = ${JSON.stringify(MEMORY_CHECKS)}, MEMORY_KINDS = ${JSON.stringify(MEMORY_KINDS)}, MEMORY_SCHEMA = ${JSON.stringify(MEMORY_SCHEMA)};
 const MEMORY_MAX = ${MEMORY_MAX}, MEMORY_FOLD_AT = ${MEMORY_FOLD_AT}, FOLD_DEBT = ${FOLD_DEBT}, BRIEF_MAX = ${BRIEF_MAX}, REMEMBER_MAX = ${REMEMBER_MAX}, REMEMBER_USAGE = ${JSON.stringify(REMEMBER_USAGE)}, DREAM_MAX = ${DREAM_MAX}, DREAM_FOLD_MAX = ${DREAM_FOLD_MAX}, DREAM_WHY = ${JSON.stringify(DREAM_WHY)};
 ${embedValues({ CLAUDE_EVENTS, HOOK_DEADLINE_ENV, HOOK_BUDGET_ENV, KEY_IDS_ENV, SNAPSHOT_DIR, BLOCKED_LOG, MEMORY_WAIT_MS, NEURON_READ_MS, NEURON_NAMES })}
-${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleNeuron, missingNeuron, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
+${embedFunctions([...HOOK_IO_FUNCTIONS, harnessOf, memoryDate, memoryAddedAt, isBundle, membersOf, memoryFieldsOf, memoryRowsOf, liveMemory, foldedIds, rowTag, memoryLine, sharePointers, memoryFreshness, memoryIndex, foldDue, foldHints, bundleBasis, bundleProblems, dreamQueue, dreamSize, sameFact, similarFact, staleNeuron, missingNeuron, ...SESSION_CONFIG_FUNCTIONS, ...wireFunctions(wireAt), sessionConfigCandidates, injectedCandidates, openedFolder, envCandidates, folderCandidates, openedState, placeOf, sessionStateName, pickProject, sessionContext, loadsHere, stateHomeOf, deviceHomeOf, keyIdOf, snapshotSeed, agoOf, blockedLine, memoryCopyName, memoryCopyOf, passingFailure, callTrailSay, drawPlan, drawFallbackOf, drawFellSay, ...(conf.draw ? sources().neuronRead.functions : []), ...harnessTableFunctions(assembly().harnesses.scripts)])}
 ${harnessTableRuntime(assembly().harnesses.scripts)}
 // 키: 환경 변수, 없으면 이 기기의 키 파일(사람 기기에서 연 세션: Claude·Codex), 둘 다 없으면 키 없이(클라우드면 네트워크 시크릿이 붙인다)
 const { existsSync, readFileSync } = await import("node:fs"), { homedir } = await import("node:os");
@@ -467,7 +467,7 @@ async function start() {
       const idx = memoryIndex(m.intro, m.rows);
       // 상한을 넘으면 최근 줄부터 상한까지만 싣고, 뺀 줄이 있다고 밝힌다(몰래 자르지 않는다). 사실은 원천에 다 있다.
       // 묶음 문제(낡은 요약 등)는 대체된 행까지 봐야 해서 시작 글에서 세지 않는다: check가 메모리 원천을 다 읽어 알린다(memoryNeeds)
-      parts.push(head + (idx.text || "(비어 있어요)") + (idx.over ? "\\n(" + overNote(idx) + ")" : "") + (m.dropped ? "\\n(원천 답에서 모양이 다른 행 " + m.dropped + "개는 싣지 않았어요: 원천엔 그대로 있어요)" : "") + note);
+      parts.push(head + (sharePointers(idx.text) || "(비어 있어요)") + (idx.over ? "\\n(" + overNote(idx) + ")" : "") + (m.dropped ? "\\n(원천 답에서 모양이 다른 행 " + m.dropped + "개는 싣지 않았어요: 원천엔 그대로 있어요)" : "") + note);
       await ledger({ index: idx.size });
     }
     // 시작 글에 실은 메모리 몫(바이트): 받지 못했다는 알림 한 줄은 메모리 몫이 아니다

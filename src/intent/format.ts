@@ -181,6 +181,7 @@ const RETIRED = "안 씀";
  * index: 원칙 목록 줄을 색인(굵은 문장 + 한 줄 칸이 있으면 그것 + id)으로만 싣는다(context.split). 전문은 `npx neuron intent show <id>`로 읽는다.
  * "title"이면 한 줄 칸이 있어도 굵은 문장과 id만 싣는다(전역 원칙).
  * "line"이면 한 줄 칸이 있는 원칙만 색인으로 싣고 나머지는 전문이다(메타 규칙: 행마다 한 줄을 채운 만큼 줄어든다).
+ * 한 줄의 까닭(— 왜: …)은 색인에 싣지 않는다(전문에 있다).
  * drop: 이 id의 의도(### 머리 덩이)는 싣지 않는다(실리는 때가 경로·부를 때인 프로젝트 규칙: 색인과 규칙 파일로 따로 싣는다)
  * @intent rule:neuron.nodes@1 rule:neuron.context-size@1
  */
@@ -259,7 +260,9 @@ export function agentLoads(body: string, opts: AgentTextOptions = {}): { text: s
       continue;
     }
     // 색인: 원칙 한 줄을 굵은 문장과 id만으로(실리는 때가 늘이면 전문). 적용 조건이 있으면 함께 적어 언제 읽을지 보인다
-    const line = attrs.find((m) => m[1] === "한 줄")?.[2];
+    const whole = attrs.find((m) => m[1] === "한 줄")?.[2];
+    // 한 줄 끝의 까닭(— 왜: …)은 싣지 않는다: 할 일은 앞 글에 다 있고, 까닭은 전문(show)에 있다. 까닭뿐인 한 줄은 그대로 둔다
+    const line = whole?.replace(/\s+— 왜:[^]*$/, "") || whole;
     if (opts.index && (opts.index !== "line" || line) && sg.kind === "bullet" && !attrs.some((m) => m[1] === "실리는 때" && m[2] === "늘")) {
       const head = /^(\s*-\s*\*\*.+?\*\*)/.exec(kept[0]!)?.[1];
       const id = /`([a-z]+:[^`\s]+)` · 판 \d+\s*$/.exec(kept[0]!)?.[1];

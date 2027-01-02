@@ -169,6 +169,21 @@ export function memoryIndex(intro: string, rows: readonly MemoryRow[]): { text: 
   return { text: text(), over: true, hidden: lines.length - keep.size, size: all.length };
 }
 /**
+ * 시작 글에 그릴 때 선반 가리킴 줄(use-cases/own-memory pointerTitle)이 줄마다 되풀이하는 여는 명령을 한 번만 적는다(순수): 줄에는 행 id만 남고, 명령은 끝의 한 줄이 준다.
+ * 같은 명령이 한 번뿐이면 그대로 둔다. 원천의 행과 상한 셈(memoryIndex)은 바꾸지 않는다
+ * @intent principle:meta.lean-context@2
+ */
+export function sharePointers(text: string): string {
+  const POINTER = / → `([^`]* shelf show "[^"]+") ([0-9a-f]{8})`/g;
+  const count = new Map<string, number>();
+  for (const m of text.matchAll(POINTER)) count.set(m[1]!, (count.get(m[1]!) ?? 0) + 1);
+  const shared = [...count].filter(([, n]) => n > 1).map(([cmd]) => cmd);
+  if (!shared.length) return text;
+  const name = (cmd: string) => `배움${shared.length > 1 ? shared.indexOf(cmd) + 1 : ""}`;
+  return text.replace(POINTER, (whole, cmd: string, id: string) => (shared.includes(cmd) ? ` → ${name(cmd)} ${id}` : whole))
+    + shared.map((cmd) => `\n- "열 때" 줄의 증상이나 일을 만나면 먼저 \`${cmd} <${name(cmd)} id>\`로 열어요`).join("");
+}
+/**
  * 접기 물금(글자 수): 색인이 이보다 크면 사실을 더한 세션이 끝내기 전에 제 몫을 접는다(끝 훅이 한 번 막는다).
  * 상한보다 낮게 두어, 세션 여럿이 동시에 한 줄씩 더해도 상한에 닿기 전에 접힌다(상한에 맞추면 여유 6자로 모두가 늘 막혔다, 조정 2026-11-15)
  */
