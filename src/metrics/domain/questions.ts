@@ -27,6 +27,7 @@ const QUESTION_LIST = [
   { id: "opened", title: "색인으로 실린 규칙마다 실린 세션과 본문을 연 횟수(열린 적 없으면 지우거나 접을 후보)", columns: ["rule", "exposed", "opened"] },
   { id: "context", title: `저장소·${PRODUCT} 판마다 늘 실리는 글자 수와 턴의 입력 토큰(비용)`, columns: ["repo", "dna", "sessions", "avg_chars", "turns", "avg_input_tokens"] },
   // 층마다 한 일과 결과(판 3 추적): 체크표 단계의 증빙이 이 질문들이다
+  { id: "command-slips", title: `${PRODUCT} 명령이 준 말이 틀려 멈춘 까닭`, columns: ["command", "slip", "times"] },
   { id: "commands", title: `${PRODUCT} 명령마다 돈 횟수·실패·걸린 시간(0층)`, columns: ["command", "runs", "failed", "avg_ms", "max_ms"] },
   { id: "sources", title: "저장소마다 원천 읽기: 읽은 횟수·문서·행·못 읽은 까닭(2층)", columns: ["repo", "reads", "avg_docs", "avg_rows", "auth", "network", "missing"] },
   { id: "composed", title: "저장소마다 세운 맥락: 늘 싣는 의도·색인·경로 규칙·글자 수(3층)", columns: ["repo", "dna", "times", "avg_always", "avg_indexed", "avg_path_rules", "avg_chars"] },

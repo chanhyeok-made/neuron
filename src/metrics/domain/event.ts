@@ -5,6 +5,7 @@
  * @intent rule:neuron.measure-events@1 rule:neuron.checks-guard@1 principle:code.ports-adapters@1 principle:code.one-implementation@1
  */
 import { HARNESS_ID, type Harness, MOMENTS, TOOL_KINDS, type ToolKind } from "../../contracts/harness";
+import { SLIPS, type Slip } from "../../contracts/source";
 import { SAID_FOUND, SAID_REF, SAID_SETTLES } from "../../contracts/said";
 
 /**
@@ -156,6 +157,8 @@ export type EventDraft = {
   failed?: number;
   /** setup.prepared·source.read·command.ran: 원천을 못 읽은 까닭 · 바뀐 파일 수 */
   reason?: (typeof READ_CAUSES)[number];
+  /** command.ran: 준 말이 틀려 멈춘 까닭(준 글은 싣지 않는다) */
+  slip?: Slip;
   changed?: number;
   /** setup.prepared: 원천에 묻지 않고 기기의 사본으로 답한 문서 수(age는 그 가운데 가장 오래된 사본의 나이, 초). 훅으로 불렸으면 hook에 그 때(session-start) */
   served?: number;
@@ -288,6 +291,7 @@ export const SHAPE = {
     crashed: { t: "enum", of: CRASH_STAGES },
     outcome: { t: "enum", of: [...OUTCOMES, ...SETUP_OUTCOMES] },
     reason: { t: "enum", of: READ_CAUSES },
+    slip: { t: "enum", of: SLIPS },
     via: { t: "enum", of: DRAW_VIAS },
     fallback: { t: "enum", of: DRAW_FALLBACKS },
     command: { t: "enum", of: COMMANDS },
@@ -331,7 +335,7 @@ export const SHAPE = {
     "setup.prepared": ["outcome", "reason", "changed", "served", "checked", "age", "hook", "via", "fallback", "httpStatus", "fellBack"],
     "source.read": ["docs", "rows", "bytes", "unread", "adapter"],
     "context.composed": ["parts", "chars", "always", "indexed", "pathRules"],
-    "command.ran": ["command", "exit", "reason", "errors", "notes"],
+    "command.ran": ["command", "exit", "slip", "reason", "errors", "notes"],
     "ci.ran": ["job", "outcome", "woke", "merged"],
     "render.compared": ["outcome", "files", "same", "differ", "onlyNow", "onlyNeuron", "judged", "judgeDiffer", "missed", "hook"],
     // 나란히 쓰기(명령 하나에 한 건): 정본에 쓴 뒤 그림자(neuron)에 같은 쓰기를 보내 되읽어 견준 수. 같다 · 다르다 · 그림자에 못 씀, 어긋난 쓰기의 줄(offs, 0.596.0부터)

@@ -62,7 +62,14 @@ export type PartRef = string;
  */
 export const isSourceRef = (x: unknown): x is PartRef => typeof x === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(x);
 
-export type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
+/**
+ * 명령에 준 말이 틀린 까닭(원천·열쇠 문제가 아니라 부른 쪽이 고쳐 다시 부르면 되는 것): 꼴이 틀림 · 꼭 줄 칸이 빠짐 · 글자 상한 넘김 · 없는 선반 이름 · 없는(또는 여럿에 맞는) 행 id · 분류 표에 없는 태그.
+ * 이 까닭이 있으면 "다른 권한으로 하지 말라"는 말을 붙이지 않고, 재기에는 이 이름만 싣는다(준 글은 싣지 않는다)
+ */
+export const SLIPS = ["usage", "missing", "too-long", "unknown-name", "unknown-row", "unknown-tag"] as const;
+export type Slip = (typeof SLIPS)[number];
+
+export type Result<T> = ({ ok: true } & T) | { ok: false; error: string; slip?: Slip };
 
 /** 원천을 못 읽은 까닭: missing 키가 없음, auth 키가 막힘, network 닿지 못함 */
 export type ReadCause = "missing" | "auth" | "network";

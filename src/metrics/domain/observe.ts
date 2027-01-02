@@ -3,14 +3,15 @@
  * 받는 모양은 구조로만 적는다(층의 타입을 가져오지 않는다). 싣는 것은 열거·수뿐이다(경로·글은 싣지 않는다)
  * @intent rule:neuron.measure-events@1 principle:code.ports-adapters@1
  */
+import type { Slip } from "../../contracts/source";
 import { CI_JOBS, COMMANDS, type DRAW_FALLBACKS, type DRAW_VIAS, type EventDraft, OUTCOMES, READ_CAUSES } from "./event";
 
-/** neuron 명령 하나(뿌리 span): 명령 이름(모르면 other) · 끝난 코드 */
-export function commandOf(name: string | undefined, exit: number, sub?: string): EventDraft {
+/** neuron 명령 하나(뿌리 span): 명령 이름(모르면 other) · 끝난 코드 · 준 말이 틀려 멈췄으면 그 까닭 */
+export function commandOf(name: string | undefined, exit: number, sub?: string, slip?: Slip): EventDraft {
   // 아래 명령까지 재는 것(선반 배움의 엶·남김·놓침: shelf-show·learn-find…)은 그 이름으로, 나머지는 명령 이름으로
   const named = (COMMANDS as readonly string[]).includes(`${name}-${sub}`) ? `${name}-${sub}` : (name ?? "");
   const command = (COMMANDS as readonly string[]).includes(named) ? (named as (typeof COMMANDS)[number]) : "other";
-  return { kind: "command.ran", source: "cli", command, exit: Number.isInteger(exit) && exit >= 0 ? exit : 1 };
+  return { kind: "command.ran", source: "cli", command, exit: Number.isInteger(exit) && exit >= 0 ? exit : 1, ...(slip ? { slip } : {}) };
 }
 
 /**

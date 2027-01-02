@@ -41,9 +41,9 @@ describe("learn add", () => {
   it("표에 없는 태그·빠진 열 때는 적지 않고 실패한다", async () => {
     const f = fake({ M: { rows: [], fields: [] }, V: { rows: table, fields: [] } });
     const bad = await learnAdd(f.store, at, "org", { ...x, tags: "렌더" }, "2026-12-20");
-    expect(bad.ok ? "" : bad.error).toContain('"렌더"(가까운 낱말: 렌더링)');
+    expect(bad).toMatchObject({ ok: false, error: expect.stringContaining("\"렌더\"(가까운 낱말: 렌더링)"), slip: "unknown-tag" });
     const noOpen = await learnAdd(f.store, at, "org", { ...x, opens: "" }, "2026-12-20");
-    expect(noOpen.ok ? "" : noOpen.error).toContain("--open");
+    expect(noOpen).toMatchObject({ ok: false, error: expect.stringContaining("--open"), slip: "missing" });
     expect(f.added).toEqual([]);
   });
 });

@@ -63,10 +63,10 @@ export async function withShelves(projects: ProjectStore | null, storeOf: (home:
 export const SHELF_PARTS = ["rules", "context", "memory", "changelog", "vocab"] as const;
 
 /** 목록에서 선반 하나(id나 이름). 선반이 아니면 짐작해 쓰지 않는다 */
-export function shelfAsked(all: readonly ProjectRecord[], ask: string): { ok: true; shelf: ProjectRecord } | { ok: false; error: string } {
+export function shelfAsked(all: readonly ProjectRecord[], ask: string): Result<{ shelf: ProjectRecord }> {
   const s = projectAsked(all, ask);
-  if (!s) return { ok: false, error: `프로젝트 목록에 선반 "${ask}"가 없어요(\`${NEURON_CLI} shelf\`로 선반 목록을 봐요)` };
-  if (s.kind !== "shelf") return { ok: false, error: `${s.name}(${s.id})는 선반이 아니라 프로젝트예요: 선반만 줘요` };
+  if (!s) return { ok: false, error: `프로젝트 목록에 선반 "${ask}"가 없어요(\`${NEURON_CLI} shelf\`로 선반 목록을 봐요)`, slip: "unknown-name" };
+  if (s.kind !== "shelf") return { ok: false, error: `${s.name}(${s.id})는 선반이 아니라 프로젝트예요: 선반만 줘요`, slip: "unknown-name" };
   return { ok: true, shelf: s };
 }
 
@@ -74,11 +74,11 @@ export function shelfAsked(all: readonly ProjectRecord[], ask: string): { ok: tr
  * 보기(shelf show)가 가리킨 선반과 행: 선반 이름 없이 행 id 앞자리만 주면, 선반이 하나일 때는 그 선반의 행으로 읽는다(learn이 선반을 고르는 법과 같다).
  * 여럿이면 짐작하지 않고 선반을 넣는 꼴을 알린다
  */
-export function shelfShown(all: readonly ProjectRecord[], ask: string, row: string | undefined): { ok: true; shelf: ProjectRecord; row?: string } | { ok: false; error: string } {
+export function shelfShown(all: readonly ProjectRecord[], ask: string, row: string | undefined): Result<{ shelf: ProjectRecord; row?: string }> {
   if (!row && /^[0-9a-f][0-9a-f-]{5,}$/i.test(ask) && !projectAsked(all, ask)) {
     const shelves = all.filter((p) => p.kind === "shelf");
     if (shelves.length === 1) return { ok: true, shelf: shelves[0]!, row: ask };
-    if (shelves.length) return { ok: false, error: `행 id 앞에 선반을 줘요: \`${NEURON_CLI} shelf show <선반> ${ask}\` (선반: ${shelves.map((s) => s.name).join(", ")})` };
+    if (shelves.length) return { ok: false, error: `행 id 앞에 선반을 줘요: \`${NEURON_CLI} shelf show <선반> ${ask}\` (선반: ${shelves.map((s) => s.name).join(", ")})`, slip: "missing" };
   }
   const s = shelfAsked(all, ask);
   return s.ok ? { ...s, ...(row ? { row } : {}) } : s;
@@ -184,7 +184,7 @@ export async function shelfRemember(store: SourceStore, memory: string, line: st
   let when = whenText ? conditionsOf(whenText) : [];
   if (when.length && vocab) {
     const c = tagsChecked(vocab, when);
-    if (!c.ok) return { ok: false, error: `${unknownTagsSay(c.unknown)}. ${WORD_WAY}` };
+    if (!c.ok) return { ok: false, error: `${unknownTagsSay(c.unknown)}. ${WORD_WAY}`, slip: "unknown-tag" };
     when = c.tags;
   }
   const opens = opensText?.trim() ?? "";
@@ -205,14 +205,14 @@ export async function shelfRemember(store: SourceStore, memory: string, line: st
  * 받는 깊이 ref가 싣는 줄의 끝 명령이 이것이다. 앞자리가 둘 이상에 맞거나 없으면 짐작하지 않고 실패한다
  */
 export function shelfMemoryView(rows: readonly MemoryRow[], read: string, prefix?: string, only?: { tags: string; vocab?: Vocab }): Result<{ text: string }> {
-  if (prefix && only) return { ok: false, error: "행 id 앞자리와 --when은 같이 쓰지 않아요: 하나만 줘요" };
+  if (prefix && only) return { ok: false, error: "행 id 앞자리와 --when은 같이 쓰지 않아요: 하나만 줘요", slip: "usage" };
   if (!prefix) {
     let live = liveMemory(rows);
     if (only) {
       const { vocab } = only;
       const want = vocab ? tagsChecked(vocab, conditionsOf(only.tags)) : { ok: true as const, tags: conditionsOf(only.tags) };
-      if (!want.ok) return { ok: false, error: `${unknownTagsSay(want.unknown)}. ${WORDS_SEE}` };
-      if (!want.tags.length) return { ok: false, error: "--when에 태그가 비었어요" };
+      if (!want.ok) return { ok: false, error: `${unknownTagsSay(want.unknown)}. ${WORDS_SEE}`, slip: "unknown-tag" };
+      if (!want.tags.length) return { ok: false, error: "--when에 태그가 비었어요", slip: "missing" };
       live = live.filter((r) => {
         const w = r.values[MEMORY_FIELDS.when];
         const tags = typeof w === "string" ? conditionsOf(w) : [];
@@ -223,7 +223,7 @@ export function shelfMemoryView(rows: readonly MemoryRow[], read: string, prefix
     return { ok: true, text: live.length ? live.map((r) => refLine(r, read)).join("\n") : "선반 메모리에 쓰는 중인 줄이 없어요" };
   }
   const hit = rows.filter((r) => r.id.startsWith(prefix));
-  if (hit.length !== 1) return { ok: false, error: hit.length ? `${prefix}로 시작하는 행이 ${hit.length}개예요: 더 길게 줘요` : `선반 메모리에 ${prefix}로 시작하는 행이 없어요` };
+  if (hit.length !== 1) return { ok: false, error: hit.length ? `${prefix}로 시작하는 행이 ${hit.length}개예요: 더 길게 줘요` : `선반 메모리에 ${prefix}로 시작하는 행이 없어요`, slip: "unknown-row" };
   const r = hit[0]!;
   const v = (k: string) => { const x = r.values[k]; return typeof x === "string" && x.trim() ? x.trim() : ""; };
   const lines = [

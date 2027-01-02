@@ -266,6 +266,9 @@ describe("릴레이 trace와 에이전트 id", () => {
 describe("층이 한 일 → 초안", () => {
   it("명령: 모르는 이름은 other", () => {
     expect(commandOf("check", 1)).toEqual({ kind: "command.ran", source: "cli", command: "check", exit: 1 });
+    // 준 말이 틀려 멈췄으면 까닭 이름만 싣고, 그 모양은 보내기 전의 가림을 지난다
+    expect(commandOf("learn", 1, "add", "unknown-tag")).toEqual({ kind: "command.ran", source: "cli", command: "learn-add", exit: 1, slip: "unknown-tag" });
+    expect(checkEvent({ ...commandOf("learn", 1, "add", "unknown-tag") }, SHAPE)).toEqual([]);
     expect(commandOf("leak", 0).command).toBe("other");
     expect(commandOf(undefined, 0).command).toBe("other");
     // 선반 배움은 아래 명령까지 가른다(엶·남김·놓침), 재지 않는 아래 명령은 그 명령 그대로

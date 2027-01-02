@@ -273,6 +273,7 @@ export const RECIPES: Record<QuestionId, Recipe> = {
     const c = await columns(r, "command", { runs: total("command.ran"), failed: total("command.ran", { key: "exit", operator: "is_set" }, { key: "exit", operator: "neq", value: "0" }), avg: of("command.ran", "avg", "ms"), max: of("command.ran", "max", "ms") });
     return keysOf(c.runs).map((k) => [label(k), n(c.runs, k), n(c.failed, k), round(c.avg.get(k)), round(c.max.get(k))] as Row).sort(order([1, "desc"], [0, "asc"]));
   },
+  "command-slips": (r) => pairRows(r, ["command", "slip"], { times: total("command.ran", { key: "slip", operator: "is_set" }) }, ["times"], (c, k) => [n(c.times, k)]),
   sources: async (r) => {
     const c = await columns(r, "repo", { reads: total("source.read"), docs: of("source.read", "avg", "docs"), rows: of("source.read", "avg", "rows"), auth: of("source.read", "sum", "unread_auth"), network: of("source.read", "sum", "unread_network"), missing: of("source.read", "sum", "unread_missing") });
     return keysOf(c.reads).map((k) => [label(k), n(c.reads, k), round(c.docs.get(k), 1), round(c.rows.get(k), 1), n(c.auth, k), n(c.network, k), n(c.missing, k)] as Row).sort(order([1, "desc"], [0, "asc"]));

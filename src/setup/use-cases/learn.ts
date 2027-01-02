@@ -66,13 +66,13 @@ export async function learnAdd(store: SourceStore, at: { memory: string; vocab?:
   const what = x.what.trim(), opens = x.opens?.trim() ?? "", basis = x.basis?.trim() ?? "";
   const tags = x.tags ? conditionsOf(x.tags) : [];
   const missing = [!what && "무엇(한 줄)", !opens && "--open \"<열 때: 증상과 짓는 일>\"", !tags.length && "--tags <낱말,…>", !basis && "--basis <PR·문서·대화 주소>"].filter(Boolean);
-  if (missing.length) return { ok: false, error: `배움에 ${missing.join(", ")}이 없어요` };
-  if (what.length > REMEMBER_MAX) return { ok: false, error: `무엇은 ${REMEMBER_MAX}자까지예요(${what.length}자)` };
-  if (opens.length > REMEMBER_MAX) return { ok: false, error: `열 때는 ${REMEMBER_MAX}자까지예요(${opens.length}자)` };
+  if (missing.length) return { ok: false, error: `배움에 ${missing.join(", ")}이 없어요`, slip: "missing" };
+  if (what.length > REMEMBER_MAX) return { ok: false, error: `무엇은 ${REMEMBER_MAX}자까지예요(${what.length}자)`, slip: "too-long" };
+  if (opens.length > REMEMBER_MAX) return { ok: false, error: `열 때는 ${REMEMBER_MAX}자까지예요(${opens.length}자)`, slip: "too-long" };
   const v = await vocabAt(store, at.vocab, shelf);
   if (!v.ok) return v;
   const t = tagsChecked(v.vocab, tags);
-  if (!t.ok) return { ok: false, error: `${unknownTagsSay(t.unknown)}. ${WORD_WAY}` };
+  if (!t.ok) return { ok: false, error: `${unknownTagsSay(t.unknown)}. ${WORD_WAY}`, slip: "unknown-tag" };
   // 빠진 칸만 더한다: 덧붙이기만 하는 키(표 주인이 아닌 에이전트)는 칸을 더하지 못하니, 칸이 있으면 부르지 않는다
   const seen = await store.fields(at.memory);
   if (!seen.ok) return { ok: false, error: `선반 메모리의 칸을 읽지 못했어요(더하지 않았어요): ${seen.error}` };
@@ -94,7 +94,7 @@ export async function learnAdd(store: SourceStore, at: { memory: string; vocab?:
 /** 배움 찾기(learn find, 순수): 쓰는 중인 행 가운데 태그(같은 말·위 낱말 펼침)가 맞는 것, 최근 것부터 ref 줄로. 표에 없는 태그는 짐작하지 않고 실패한다 */
 export function learnFind(rows: readonly MemoryRow[], vocab: Vocab, ask: string, read: string): Result<{ text: string; count: number }> {
   const want = tagsChecked(vocab, conditionsOf(ask));
-  if (!want.ok) return { ok: false, error: `${unknownTagsSay(want.unknown)}. ${WORDS_SEE}` };
+  if (!want.ok) return { ok: false, error: `${unknownTagsSay(want.unknown)}. ${WORDS_SEE}`, slip: "unknown-tag" };
   const hit = liveMemory(rows).filter((r) => {
     const w = r.values[MEMORY_FIELDS.when];
     const tags = expandedTags(vocab, typeof w === "string" ? conditionsOf(w) : []);
@@ -107,7 +107,7 @@ export function learnFind(rows: readonly MemoryRow[], vocab: Vocab, ask: string,
 export function missedWhy(ask: string | undefined): Result<{ why: string }> {
   const k = (s: string) => s.replace(/\s+/g, "");
   const hit = Object.values(MISSED_WHY).find((w) => ask && k(w) === k(ask));
-  return hit ? { ok: true, why: hit } : { ok: false, error: `--why는 ${Object.values(MISSED_WHY).join(" · ")} 가운데 하나예요` };
+  return hit ? { ok: true, why: hit } : { ok: false, error: `--why는 ${Object.values(MISSED_WHY).join(" · ")} 가운데 하나예요`, slip: "missing" };
 }
 
 /**
@@ -118,7 +118,7 @@ export async function learnMissed(p: { rows: readonly MemoryRow[]; append(row: s
   const w = missedWhy(why);
   if (!w.ok) return w;
   const hit = p.rows.filter((r) => r.id.startsWith(prefix));
-  if (hit.length !== 1) return { ok: false, error: hit.length ? `${prefix}로 시작하는 배움이 ${hit.length}개예요: 더 길게 줘요` : `선반 메모리에 ${prefix}로 시작하는 배움이 없어요(적지 않은 배움이면 먼저 learn add로 적고 그 id로 불러요)` };
+  if (hit.length !== 1) return { ok: false, error: hit.length ? `${prefix}로 시작하는 배움이 ${hit.length}개예요: 더 길게 줘요` : `선반 메모리에 ${prefix}로 시작하는 배움이 없어요(적지 않은 배움이면 먼저 learn add로 적고 그 id로 불러요)`, slip: "unknown-row" };
   const line = `- ${MISSED_HEAD} ${today} ${w.why}${note?.trim() ? `: ${note.trim()}` : ""}`;
   const r = await p.append(hit[0]!.id, line);
   return r.ok ? { ok: true, id: hit[0]!.id, line } : { ok: false, error: `배움 ${hit[0]!.id}에 놓침을 덧붙이지 못했어요: ${r.error}` };

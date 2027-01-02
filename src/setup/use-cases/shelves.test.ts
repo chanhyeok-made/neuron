@@ -134,10 +134,10 @@ describe("선반 메모리의 열 때(shelf remember --open, shelf show)", () =>
     expect(shelfShown([me, shelf], "운영 배움", "aa11")).toEqual({ ok: true, shelf, row: "aa11" });
     expect(shelfShown([me, shelf], S, undefined)).toEqual({ ok: true, shelf });
     expect(shelfShown([shelf, { ...shelf, id: "S2", name: "둘째" }], "aa11bbbb", undefined)).toMatchObject({ ok: false, error: expect.stringContaining("shelf show <선반> aa11bbbb") });
-    expect(shelfShown([me, shelf], "없는 선반", undefined)).toMatchObject({ ok: false });
+    expect(shelfShown([me, shelf], "없는 선반", undefined)).toMatchObject({ ok: false, slip: "unknown-name" });
   });
   it("앞자리가 여럿에 맞거나 없으면 실패한다", () => {
-    expect(shelfMemoryView(rows, "show", "aa")).toEqual({ ok: false, error: "aa로 시작하는 행이 2개예요: 더 길게 줘요" });
-    expect(shelfMemoryView(rows, "show", "zz")).toEqual({ ok: false, error: "선반 메모리에 zz로 시작하는 행이 없어요" });
+    expect(shelfMemoryView(rows, "show", "aa")).toEqual({ ok: false, error: "aa로 시작하는 행이 2개예요: 더 길게 줘요", slip: "unknown-row" });
+    expect(shelfMemoryView(rows, "show", "zz")).toEqual({ ok: false, error: "선반 메모리에 zz로 시작하는 행이 없어요", slip: "unknown-row" });
   });
 });

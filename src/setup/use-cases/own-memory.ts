@@ -39,7 +39,7 @@ export async function tagMemory(p: { own: SourceStore; memory: string; shelf: So
   const v = await vocabAt(p.shelf, p.vocab, p.shelfName);
   if (!v.ok) return v;
   const t = tagsChecked(v.vocab, want);
-  if (!t.ok) return { ok: false, error: `${unknownTagsSay(t.unknown)}. ${WORD_WAY}` };
+  if (!t.ok) return { ok: false, error: `${unknownTagsSay(t.unknown)}. ${WORD_WAY}`, slip: "unknown-tag" };
   const rows = await p.own.rows(p.memory);
   if (!rows.ok) return { ok: false, error: `메모리를 읽지 못했어요: ${rows.error}` };
   const r = liveRow(rows.rows, prefix, "이 프로젝트 메모리");
